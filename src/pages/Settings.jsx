@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Settings as SettingsIcon, Plus, Trash2, Save, Users, Clock, Tag, Shield, Calendar } from "lucide-react";
+import { Settings as SettingsIcon, Plus, Trash2, Save, Users, Clock, Tag, Shield, Calendar, Server } from "lucide-react";
+import MeshCentralSettings from "@/components/settings/MeshCentralSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -86,6 +87,7 @@ export default function Settings() {
     { key: "categories", label: "Categories", icon: Tag },
     { key: "permissions", label: "Permissions", icon: Shield },
     { key: "holidays", label: "Holidays", icon: Calendar },
+    { key: "meshcentral", label: "MeshCentral", icon: Server },
   ];
 
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
@@ -296,6 +298,10 @@ export default function Settings() {
               ))}
             </div>
           </div>
+        )}
+
+        {tab === "meshcentral" && (
+          <MeshCentralSettings />
         )}
       </div>
     </div>
