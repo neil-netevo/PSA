@@ -1,0 +1,196 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, Filter, Clock, AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Link } from "react-router-dom";
+import TicketFormModal from "@/components/tickets/TicketFormModal";
+
+const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
+const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
+const ALL_STATUSES = [...new Set([...WORKSHOP_STATUSES, ...RMM_STATUSES])];
+const TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"];
+
+export default function Tickets() {
+  const [tickets, setTickets] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [priorityFilter, setPriorityFilter] = useState("All");
+  const [view, setView] = useState("list");
+  const [sortField, setSortField] = useState("created_date");
+  const [sortDir, setSortDir] = useState("desc");
+  const [showModal, setShowModal] = useState(false);
+  const [editTicket, setEditTicket] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = () => {
+    Promise.all([
+      base44.entities.Ticket.list("-created_date", 100),
+      base44.entities.Client.list()
+    ]).then(([t, c]) => { setTickets(t); setClients(c); setLoading(false); });
+  };
+  useEffect(load, []);
+
+  const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
+
+  const handleSort = (field) => {
+    if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
+    else { setSortField(field); setSortDir("asc"); }
+  };
+
+  const filtered = tickets
+    .filter(t => {
+      const q = search.toLowerCase();
+      return t.title?.toLowerCase().includes(q) || t.ticket_number?.includes(q);
+    })
+    .filter(t => typeFilter === "All" || t.ticket_type === typeFilter)
+    .filter(t => statusFilter === "All" || t.status === statusFilter)
+    .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
+    .sort((a, b) => {
+      const av = a[sortField] || ""; const bv = b[sortField] || "";
+      return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+    });
+
+  const SortIcon = ({ field }) => sortField === field
+    ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
+    : <ChevronUp className="h-3 w-3 opacity-20" />;
+
+  const priorityColors = { Critical: "red", High: "orange", Medium: "yellow", Low: "blue" };
+  const statusColors = { New: "blue", Assigned: "purple", Resolved: "green", Escalated: "red", "Waiting on Client": "yellow", "In Diagnosis": "orange", "Repair in Progress": "purple", "QC Testing": "cyan", "Ready for Collection": "green", "Awaiting Parts": "yellow", "Awaiting Device": "slate" };
+
+  const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
+
+  if (view === "board") {
+    const statuses = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? WORKSHOP_STATUSES : ALL_STATUSES;
+    return (
+      <div className="p-6 space-y-4 h-full flex flex-col">
+        <div className="flex items-center justify-between flex-shrink-0">
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-400" /> Tickets</h1>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setView("list")} className="border-slate-700 text-slate-300">List</Button>
+            <Button size="sm" className="bg-slate-700">Board</Button>
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditTicket(null); setShowModal(true); }}>
+              <Plus className="h-4 w-4 mr-1" /> New Ticket
+            </Button>
+          </div>
+        </div>
+        <div className="flex gap-4 overflow-x-auto pb-4 flex-1">
+          {statuses.map(status => {
+            const col = filtered.filter(t => t.status === status);
+            const sc = statusColors[status] || "slate";
+            return (
+              <div key={status} className="flex-shrink-0 w-64 bg-slate-900 border border-slate-800 rounded-xl">
+                <div className={`px-3 py-2 border-b border-slate-800 flex items-center justify-between`}>
+                  <span className={`text-xs font-semibold text-${sc}-400`}>{status}</span>
+                  <span className="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">{col.length}</span>
+                </div>
+                <div className="p-2 space-y-2 overflow-y-auto max-h-96">
+                  {col.map(t => (
+                    <Link key={t.id} to={`/tickets/${t.id}`} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
+                      className="block p-3 bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors">
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <span className="text-xs font-mono text-slate-500">#{t.ticket_number}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-400`}>{t.priority}</span>
+                      </div>
+                      <p className="text-sm text-white font-medium leading-snug">{t.title}</p>
+                      <p className="text-xs text-slate-500 mt-1">{getClientName(t.client_id)}</p>
+                      {isSLABreached(t) && <div className="flex items-center gap-1 mt-1 text-red-400 text-xs"><AlertTriangle className="h-3 w-3" /> SLA Breached</div>}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-400" /> Tickets</h1>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-slate-700 border-slate-600 text-white">List</Button>
+          <Button variant="outline" size="sm" onClick={() => setView("board")} className="border-slate-700 text-slate-300">Board</Button>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditTicket(null); setShowModal(true); }}>
+            <Plus className="h-4 w-4 mr-1" /> New Ticket
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex gap-3 flex-wrap">
+        <div className="relative flex-1 min-w-48">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tickets..." className="pl-9 bg-slate-900 border-slate-700 text-white" />
+        </div>
+        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2">
+          <option value="All">All Types</option>
+          {TYPES.map(t => <option key={t}>{t}</option>)}
+        </select>
+        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2">
+          <option value="All">All Statuses</option>
+          {ALL_STATUSES.map(s => <option key={s}>{s}</option>)}
+        </select>
+        <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2">
+          {["All", "Critical", "High", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
+        </select>
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-slate-800">
+              {[["ticket_number", "#"], ["title", "Title"], ["ticket_type", "Type"], ["client_id", "Client"], ["status", "Status"], ["priority", "Priority"], ["sla_due_date", "SLA Due"]].map(([f, l]) => (
+                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-slate-400 cursor-pointer hover:text-white" onClick={() => handleSort(f)}>
+                  <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
+                </th>
+              ))}
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={8} className="text-center py-12 text-slate-500">Loading...</td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={8} className="text-center py-12 text-slate-500">No tickets found</td></tr>
+            ) : filtered.map(t => (
+              <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
+                className="border-b border-slate-800/50 hover:bg-slate-800/50 transition-colors cursor-pointer">
+                <td className="px-4 py-3 font-mono text-xs text-slate-500">#{t.ticket_number || t.id?.slice(0, 6)}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Link to={`/tickets/${t.id}`} className="font-medium text-white hover:text-blue-400">{t.title}</Link>
+                    {isSLABreached(t) && <AlertTriangle className="h-3.5 w-3.5 text-red-400 flex-shrink-0" />}
+                  </div>
+                </td>
+                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-slate-700 text-slate-300 text-xs">{t.ticket_type}</span></td>
+                <td className="px-4 py-3 text-slate-400">{getClientName(t.client_id)}</td>
+                <td className="px-4 py-3">
+                  <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[t.status] || "slate"}-500/20 text-${statusColors[t.status] || "slate"}-400`}>{t.status}</span>
+                </td>
+                <td className="px-4 py-3">
+                  <span className={`px-2 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-400`}>{t.priority}</span>
+                </td>
+                <td className="px-4 py-3 text-xs text-slate-400">
+                  {t.sla_due_date ? (
+                    <span className={isSLABreached(t) ? "text-red-400" : "text-slate-400"}>
+                      {new Date(t.sla_due_date).toLocaleDateString("en-GB")}
+                    </span>
+                  ) : "-"}
+                </td>
+                <td className="px-4 py-3">
+                  <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-slate-400 hover:text-white text-xs h-7">View</Button></Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+    </div>
+  );
+}

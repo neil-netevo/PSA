@@ -1,57 +1,48 @@
-import { Toaster } from "@/components/ui/toaster"
-import { QueryClientProvider } from '@tanstack/react-query'
-import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
-import PageNotFound from './lib/PageNotFound';
-import { AuthProvider, useAuth } from '@/lib/AuthContext';
-import UserNotRegisteredError from '@/components/UserNotRegisteredError';
-// Add page imports here
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { Toaster } from "@/components/ui/toaster";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import AppLayout from "@/components/layout/AppLayout";
+import Dashboard from "@/pages/Dashboard";
+import Clients from "@/pages/Clients";
+import Tickets from "@/pages/Tickets";
+import Assets from "@/pages/Assets";
+import RMM from "@/pages/RMM";
+import Products from "@/pages/Products";
+import EPOS from "@/pages/EPOS";
+import Quotes from "@/pages/Quotes";
+import Invoices from "@/pages/Invoices";
+import Contracts from "@/pages/Contracts";
+import Reports from "@/pages/Reports";
+import Security from "@/pages/Security";
+import Settings from "@/pages/Settings";
 
-const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+const queryClient = new QueryClient();
 
-  // Show loading spinner while checking app public settings or auth
-  if (isLoadingPublicSettings || isLoadingAuth) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
-  // Handle authentication errors
-  if (authError) {
-    if (authError.type === 'user_not_registered') {
-      return <UserNotRegisteredError />;
-    } else if (authError.type === 'auth_required') {
-      // Redirect to login automatically
-      navigateToLogin();
-      return null;
-    }
-  }
-
-  // Render the main app
+export default function App() {
   return (
-    <Routes>
-      {/* Add your page Route elements here */}
-      <Route path="*" element={<PageNotFound />} />
-    </Routes>
-  );
-};
-
-
-function App() {
-
-  return (
-    <AuthProvider>
-      <QueryClientProvider client={queryClientInstance}>
-        <Router>
-          <AuthenticatedApp />
-        </Router>
+    <QueryClientProvider client={queryClient}>
+      <Router>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/clients" element={<Clients />} />
+            <Route path="/clients/:id" element={<Clients />} />
+            <Route path="/tickets" element={<Tickets />} />
+            <Route path="/tickets/:id" element={<Tickets />} />
+            <Route path="/assets" element={<Assets />} />
+            <Route path="/rmm" element={<RMM />} />
+            <Route path="/products" element={<Products />} />
+            <Route path="/epos" element={<EPOS />} />
+            <Route path="/quotes" element={<Quotes />} />
+            <Route path="/invoices" element={<Invoices />} />
+            <Route path="/contracts" element={<Contracts />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/security" element={<Security />} />
+            <Route path="/settings" element={<Settings />} />
+          </Route>
+        </Routes>
         <Toaster />
-      </QueryClientProvider>
-    </AuthProvider>
-  )
+      </Router>
+    </QueryClientProvider>
+  );
 }
-
-export default App
