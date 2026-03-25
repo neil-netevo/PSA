@@ -26,15 +26,17 @@ const navItems = [
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "dark");
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const location = useLocation();
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === "light") {
-      root.classList.add("light");
-    } else {
+    if (theme === "dark") {
+      root.classList.add("dark");
       root.classList.remove("light");
+    } else {
+      root.classList.remove("dark");
+      root.classList.add("light");
     }
     localStorage.setItem("theme", theme);
   }, [theme]);
