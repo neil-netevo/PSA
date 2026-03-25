@@ -70,6 +70,7 @@ export default function Clients() {
         <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Building2 className="h-6 w-6 text-blue-400" /> Clients</h1>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={exportCSV} className="border-slate-700 text-slate-300"><Download className="h-4 w-4 mr-1" /> Export</Button>
+          <Button variant="outline" size="sm" onClick={() => setShowImport(true)} className="border-slate-700 text-slate-300"><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditClient(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Client
           </Button>
@@ -133,6 +134,16 @@ export default function Clients() {
         </table>
       </div>
 
+      {showImport && (
+        <ImportCSVModal
+          title="Clients"
+          fieldMap={CLIENT_FIELD_MAP}
+          requiredFields={["company_name"]}
+          sampleRow={{ company_name: "Acme Ltd", contact_name: "John Smith", email: "john@acme.com", phone: "01234567890", client_type: "Managed Services", status: "Active", city: "London" }}
+          onImport={handleImport}
+          onClose={() => setShowImport(false)}
+        />
+      )}
       {showModal && (
         <ClientFormModal client={editClient} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
       )}
