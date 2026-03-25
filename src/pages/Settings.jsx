@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Settings as SettingsIcon, Plus, Trash2, Save, Users, Clock, Tag, Shield, Calendar, Server } from "lucide-react";
 import MeshCentralSettings from "@/components/settings/MeshCentralSettings";
+import UserAdmin from "@/components/settings/UserAdmin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -259,32 +260,7 @@ export default function Settings() {
         )}
 
         {tab === "permissions" && (
-          <div>
-            <h2 className="text-lg font-semibold text-white mb-4">User Permissions</h2>
-            <div className="space-y-3">
-              {users.map(user => {
-                const perm = permissions.find(p => p.user_email === user.email);
-                return (
-                  <div key={user.id} className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between gap-4">
-                    <div>
-                      <p className="font-medium text-white">{user.full_name}</p>
-                      <p className="text-sm text-slate-400">{user.email}</p>
-                    </div>
-                    <select value={perm?.role || user.role || "Technician"}
-                      onChange={async (e) => {
-                        if (perm?.id) await base44.entities.UserPermission.update(perm.id, { role: e.target.value });
-                        else await base44.entities.UserPermission.create({ user_email: user.email, role: e.target.value });
-                        const perms = await base44.entities.UserPermission.list();
-                        setPermissions(perms);
-                      }}
-                      className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2">
-                      {["Admin", "Technician", "Manager", "Billing", "ReadOnly", "EPOS"].map(r => <option key={r}>{r}</option>)}
-                    </select>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <UserAdmin />
         )}
 
         {tab === "holidays" && (
