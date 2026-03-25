@@ -40,14 +40,14 @@ export default function AppLayout() {
   }, [theme]);
 
   return (
-    <div className="flex h-screen bg-slate-950 text-white overflow-hidden">
+    <div className="flex h-screen bg-background text-foreground overflow-hidden">
       {/* Sidebar */}
-      <aside className={`flex flex-col bg-slate-900 border-r border-slate-800 transition-all duration-300 ${collapsed ? "w-16" : "w-56"}`}>
-        <div className="flex items-center justify-between px-3 py-4 border-b border-slate-800">
+      <aside className={`flex flex-col bg-card border-r border-border transition-all duration-300 ${collapsed ? "w-16" : "w-56"}`}>
+        <div className="flex items-center justify-between px-3 py-4 border-b border-border">
           {!collapsed && (
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 bg-blue-600 rounded flex items-center justify-center text-xs font-bold">CI</div>
-              <span className="text-sm font-semibold text-white">ClickIT PSA</span>
+              <span className="text-sm font-semibold text-foreground">ClickIT PSA</span>
             </div>
           )}
           <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-white" onClick={() => setCollapsed(!collapsed)}>
@@ -60,7 +60,7 @@ export default function AppLayout() {
             const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
             return (
               <Link key={path} to={path}
-                className={`flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${active ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white hover:bg-slate-800"}`}>
+                className={`flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
                 <Icon className="h-4 w-4 flex-shrink-0" />
                 {!collapsed && <span>{label}</span>}
               </Link>
@@ -68,7 +68,7 @@ export default function AppLayout() {
           })}
         </nav>
 
-        <div className="border-t border-slate-800 p-2">
+        <div className="border-t border-border p-2">
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-slate-400 hover:text-white"
             onClick={() => base44.auth.logout()}>
             <LogOut className="h-4 w-4" />
@@ -79,10 +79,10 @@ export default function AppLayout() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="bg-slate-900 border-b border-slate-800 px-4 py-2 flex items-center gap-3">
-          <div className="flex-1 flex items-center gap-2 bg-slate-800 rounded-md px-3 py-1.5 max-w-md">
-            <Search className="h-4 w-4 text-slate-400" />
-            <input placeholder="Search tickets, clients, assets..." className="bg-transparent text-sm text-white placeholder-slate-500 outline-none flex-1" />
+        <header className="bg-card border-b border-border px-4 py-2 flex items-center gap-3">
+          <div className="flex-1 flex items-center gap-2 bg-muted rounded-md px-3 py-1.5 max-w-md">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input placeholder="Search tickets, clients, assets..." className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1" />
           </div>
           <Button variant="ghost" size="icon" className="text-slate-400 hover:text-white" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -91,7 +91,7 @@ export default function AppLayout() {
             <Bell className="h-4 w-4" />
           </Button>
         </header>
-        <main className="flex-1 overflow-auto bg-slate-950">
+        <main className="flex-1 overflow-auto bg-background">
           <Outlet />
         </main>
       </div>
