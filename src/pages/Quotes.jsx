@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { ClipboardList, Plus, Search, ChevronUp, ChevronDown, Mail, Copy, Download } from "lucide-react";
+import { ClipboardList, Plus, Search, ChevronUp, ChevronDown, Mail, Copy, Download, Trash2 } from "lucide-react";
 import ExportModal from "@/components/shared/ExportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,21 @@ export default function Quotes() {
   const [duplicateQuote, setDuplicateQuote] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showExport, setShowExport] = useState(false);
+  const [selected, setSelected] = useState([]);
+
+  const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+  const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(q => q.id));
+
+  const bulkDelete = async () => {
+    if (!confirm(`Delete ${selected.length} quotes?`)) return;
+    await Promise.all(selected.map(id => base44.entities.Quote.delete(id)));
+    setSelected([]); load();
+  };
+
+  const bulkUpdateStatus = async (status) => {
+    await Promise.all(selected.map(id => base44.entities.Quote.update(id, { status })));
+    setSelected([]); load();
+  };
 
   const EXPORT_COLUMNS = [
     { key: "quote_number", label: "Quote #" }, { key: "title", label: "Title" },
@@ -96,13 +111,26 @@ export default function Quotes() {
 
   return (
     <div className="p-6 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><ClipboardList className="h-6 w-6 text-blue-400" /> Quotes</h1>
-        <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditQuote(null); setDuplicateQuote(null); setShowModal(true); }}>
-          <Plus className="h-4 w-4 mr-1" /> New Quote
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditQuote(null); setDuplicateQuote(null); setShowModal(true); }}>
+            <Plus className="h-4 w-4 mr-1" /> New Quote
+          </Button>
+        </div>
       </div>
+
+      {selected.length > 0 && (
+        <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg flex-wrap">
+          <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Sent")}>Mark Sent</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Accepted")}>Mark Accepted</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Expired")}>Mark Expired</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
+          <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
+        </div>
+      )}
 
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
@@ -119,6 +147,7 @@ export default function Quotes() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
+              <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
               {[["quote_number", "Quote #"],
                ["title", "Title"], ["client_id", "Client"], ["quote_date", "Date"], ["expiry_date", "Expires"], ["total", "Total"], ["status", "Status"]].map(([f, l]) => (
                 <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
@@ -133,7 +162,10 @@ export default function Quotes() {
               : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No quotes found</td></tr>
                 : filtered.map(q => (
                   <tr key={q.id} onDoubleClick={() => { setEditQuote(q); setDuplicateQuote(null); setShowModal(true); }}
-                    className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
+                    className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(q.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
+                    <td className="px-4 py-2.5" onClick={e => { e.stopPropagation(); toggleSelect(q.id); }}>
+                      <input type="checkbox" checked={selected.includes(q.id)} onChange={() => toggleSelect(q.id)} className="rounded" />
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">{q.quote_number}</td>
                     <td className="px-4 py-3 text-foreground">{q.title}</td>
                     <td className="px-4 py-3 text-muted-foreground">{getClientName(q.client_id)}</td>
