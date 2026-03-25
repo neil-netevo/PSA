@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download } from "lucide-react";
+import ExportModal from "@/components/shared/ExportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -15,6 +16,15 @@ export default function Invoices() {
   const [showModal, setShowModal] = useState(false);
   const [editInvoice, setEditInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showExport, setShowExport] = useState(false);
+
+  const EXPORT_COLUMNS = [
+    { key: "invoice_number", label: "Invoice #" }, { key: "client_id", label: "Client" },
+    { key: "invoice_date", label: "Date" }, { key: "due_date", label: "Due Date" },
+    { key: "subtotal", label: "Subtotal" }, { key: "vat_amount", label: "VAT" },
+    { key: "total", label: "Total" }, { key: "amount_paid", label: "Paid" },
+    { key: "status", label: "Status" }
+  ];
 
   const load = () => {
     Promise.all([
@@ -85,6 +95,7 @@ export default function Invoices() {
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Receipt className="h-6 w-6 text-blue-400" /> Invoices</h1>
+        <Button variant="outline" size="sm" onClick={() => setShowExport(true)} className="border-slate-700 text-slate-300"><Download className="h-4 w-4 mr-1" /> Export</Button>
         <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditInvoice(null); setShowModal(true); }}>
           <Plus className="h-4 w-4 mr-1" /> New Invoice
         </Button>
@@ -141,6 +152,9 @@ export default function Invoices() {
         </table>
       </div>
 
+      {showExport && (
+        <ExportModal title="Invoices" columns={EXPORT_COLUMNS} rows={invoices} clients={clients} onClose={() => setShowExport(false)} />
+      )}
       {showModal && <InvoiceFormModal invoice={editInvoice} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
     </div>
   );
