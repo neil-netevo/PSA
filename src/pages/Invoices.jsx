@@ -94,9 +94,9 @@ export default function Invoices() {
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Receipt className="h-6 w-6 text-blue-400" /> Invoices</h1>
-        <Button variant="outline" size="sm" onClick={() => setShowExport(true)} className="border-slate-700 text-slate-300"><Download className="h-4 w-4 mr-1" /> Export</Button>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditInvoice(null); setShowModal(true); }}>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Receipt className="h-6 w-6 text-blue-500" /> Invoices</h1>
+        <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
+        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditInvoice(null); setShowModal(true); }}>
           <Plus className="h-4 w-4 mr-1" /> New Invoice
         </Button>
       </div>
@@ -104,20 +104,20 @@ export default function Invoices() {
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search invoices..." className="pl-9 bg-slate-900 border-slate-700 text-white" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search invoices..." className="pl-9" />
         </div>
         {["All", "Draft", "Sent", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
           <button key={s} onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-400 hover:bg-slate-700"}`}>{s}</button>
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
         ))}
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-800">
+            <tr className="border-b border-border bg-muted/50">
               {[["invoice_number", "Invoice #"], ["client_id", "Client"], ["invoice_date", "Date"], ["due_date", "Due Date"], ["total", "Total"], ["amount_paid", "Paid"], ["status", "Status"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-slate-400 cursor-pointer hover:text-white" onClick={() => handleSort(f)}>
+                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
                   <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
                 </th>
               ))}
@@ -125,25 +125,25 @@ export default function Invoices() {
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={8} className="text-center py-12 text-slate-500">Loading...</td></tr>
-              : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-slate-500">No invoices found</td></tr>
+            {loading ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No invoices found</td></tr>
                 : filtered.map(inv => (
                   <tr key={inv.id} onDoubleClick={() => { setEditInvoice(inv); setShowModal(true); }}
-                    className="border-b border-slate-800/50 hover:bg-slate-800/50 transition-colors cursor-pointer">
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-white">{inv.invoice_number}</td>
-                    <td className="px-4 py-3 text-slate-300">{getClientName(inv.client_id)}</td>
-                    <td className="px-4 py-3 text-slate-400">{inv.invoice_date}</td>
-                    <td className="px-4 py-3 text-slate-400">{inv.due_date || "-"}</td>
-                    <td className="px-4 py-3 font-medium text-white">£{(inv.total || 0).toFixed(2)}</td>
-                    <td className="px-4 py-3 text-green-400">£{(inv.amount_paid || 0).toFixed(2)}</td>
+                  className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">{inv.invoice_number}</td>
+                    <td className="px-4 py-3 text-foreground">{getClientName(inv.client_id)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{inv.invoice_date}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{inv.due_date || "-"}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">£{(inv.total || 0).toFixed(2)}</td>
+                    <td className="px-4 py-3 text-green-600">£{(inv.amount_paid || 0).toFixed(2)}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[inv.status] || "slate"}-500/20 text-${statusColors[inv.status] || "slate"}-400`}>{inv.status}</span>
+                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[inv.status] || "slate"}-500/20 text-${statusColors[inv.status] || "slate"}-600`}>{inv.status}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-white" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-white" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white text-xs h-7" onClick={() => { setEditInvoice(inv); setShowModal(true); }}>Edit</Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => { setEditInvoice(inv); setShowModal(true); }}>Edit</Button>
                       </div>
                     </td>
                   </tr>
