@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProductFormModal from "@/components/products/ProductFormModal";
@@ -28,7 +28,22 @@ export default function Products() {
   const [showModal, setShowModal] = useState(false);
   const [editProduct, setEditProduct] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState([]);
   const fileRef = useRef();
+
+  const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+  const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(p => p.id));
+
+  const bulkDelete = async () => {
+    if (!confirm(`Delete ${selected.length} products?`)) return;
+    await Promise.all(selected.map(id => base44.entities.Product.delete(id)));
+    setSelected([]); load();
+  };
+
+  const bulkSetActive = async (val) => {
+    await Promise.all(selected.map(id => base44.entities.Product.update(id, { is_active: val })));
+    setSelected([]); load();
+  };
 
   const load = () => {
     Promise.all([
@@ -131,6 +146,16 @@ export default function Products() {
         </div>
       </div>
 
+      {selected.length > 0 && (
+        <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg">
+          <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Activate</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Deactivate</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
+          <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
+        </div>
+      )}
+
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -149,6 +174,7 @@ export default function Products() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
+              <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground w-12"></th>
               {[["name", "Product"], ["sku", "SKU"], ["barcode", "Barcode"], ["category_id", "Category"], ["product_type", "Type"], ["sell_price", "Price"], ["stock_quantity", "Stock"]].map(([f, l]) => (
                 <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
@@ -160,12 +186,15 @@ export default function Products() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={10} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No products found</td></tr>
+              <tr><td colSpan={10} className="text-center py-12 text-muted-foreground">No products found</td></tr>
             ) : filtered.map(p => (
               <tr key={p.id} onDoubleClick={() => { setEditProduct(p); setShowModal(true); }}
-                className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
+                className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(p.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
+                <td className="px-4 py-2.5 pl-4" onClick={e => { e.stopPropagation(); toggleSelect(p.id); }}>
+                  <input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggleSelect(p.id)} className="rounded" />
+                </td>
                 <td className="px-4 py-3">
                   {p.photo_url ? <img src={p.photo_url} className="w-8 h-8 rounded object-cover" alt="" /> : <div className="w-8 h-8 rounded bg-muted flex items-center justify-center"><Package className="h-4 w-4 text-muted-foreground" /></div>}
                 </td>
