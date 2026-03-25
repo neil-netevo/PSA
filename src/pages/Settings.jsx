@@ -30,19 +30,28 @@ export default function Settings() {
       base44.entities.Holiday.list(),
       base44.entities.SLAPolicy.list(),
       base44.entities.ProductCategory.list(),
-      base44.entities.User.list(),
-      base44.entities.UserPermission.list()
-    ]).then(([s, wh, h, sla, cat, u, p]) => {
+    ]).then(([s, wh, h, sla, cat]) => {
       setStatuses(s);
       setWorkingHours(wh.length ? wh : DAYS.map((_, i) => ({ day_of_week: i, is_working_day: i >= 1 && i <= 5, start_time: "09:00", end_time: "17:30", out_of_hours_rate: 1.5 })));
       setHolidays(h);
       setSLAPolicies(sla);
       setCategories(cat);
-      setUsers(u);
-      setPermissions(p);
       setLoading(false);
     });
   }, []);
+
+  useEffect(() => {
+    if (tab !== "permissions") return;
+    Promise.all([
+      base44.entities.User.list(),
+      base44.entities.UserPermission.list()
+    ]).then(([u, p]) => {
+      setUsers(u);
+      setPermissions(p);
+    }).catch(() => {
+      // Not an admin — permissions tab will show empty
+    });
+  }, [tab]);
 
   const saveWorkingHours = async () => {
     setSaving(true);
