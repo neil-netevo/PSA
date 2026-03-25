@@ -83,30 +83,49 @@ export default function Products() {
     const reader = new FileReader();
     reader.onload = async (ev) => {
       const text = ev.target.result;
-      const parseCSVLine = (line) => {
-        const result = [];
-        let cur = "", inQuotes = false;
-        for (let i = 0; i < line.length; i++) {
-          const ch = line[i];
+
+      // Full CSV parser that handles quoted newlines and multiple delimiters
+      const parseCSV = (raw) => {
+        const rows = [];
+        let row = [];
+        let cur = "";
+        let inQuotes = false;
+        // Auto-detect delimiter from header line
+        const firstLine = raw.split(/\r?\n/)[0];
+        const delim = firstLine.includes("\t") ? "\t" : firstLine.includes(";") ? ";" : ",";
+        for (let i = 0; i < raw.length; i++) {
+          const ch = raw[i];
+          const next = raw[i + 1];
           if (inQuotes) {
-            if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+            if (ch === '"' && next === '"') { cur += '"'; i++; }
             else if (ch === '"') inQuotes = false;
             else cur += ch;
           } else {
-            if (ch === '"') inQuotes = true;
-            else if (ch === ',') { result.push(cur.trim()); cur = ""; }
-            else cur += ch;
+            if (ch === '"') { inQuotes = true; }
+            else if (ch === delim) { row.push(cur.trim()); cur = ""; }
+            else if (ch === '\n' || (ch === '\r' && next === '\n')) {
+              if (ch === '\r') i++;
+              row.push(cur.trim()); cur = "";
+              if (row.some(v => v !== "")) rows.push(row);
+              row = [];
+            } else if (ch === '\r') {
+              row.push(cur.trim()); cur = "";
+              if (row.some(v => v !== "")) rows.push(row);
+              row = [];
+            } else { cur += ch; }
           }
         }
-        result.push(cur.trim());
-        return result;
+        row.push(cur.trim());
+        if (row.some(v => v !== "")) rows.push(row);
+        return rows;
       };
-      const lines = text.split(/\r?\n/).filter(l => l.trim());
-      const headers = parseCSVLine(lines[0]).map(h => h.replace(/^"|"$/g, ""));
-      const rows = lines.slice(1).map(line => {
-        const vals = parseCSVLine(line);
+
+      const allRows = parseCSV(text);
+      if (allRows.length < 2) return;
+      const headers = allRows[0].map(h => h.replace(/^"|"$/g, ""));
+      const REQUIRED_NUM = ["sell_price"];
+      const rows = allRows.slice(1).map(vals => {
         const obj = headers.reduce((o, h, i) => { o[h] = vals[i] ?? ""; return o; }, {});
-        const REQUIRED_NUM = ["sell_price"];
         NUM_FIELDS.forEach(f => {
           if (obj[f] === "" || obj[f] === undefined) {
             if (REQUIRED_NUM.includes(f)) obj[f] = 0; else delete obj[f];
