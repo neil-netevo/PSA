@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Plus, Search, Phone, Mail, Building2, ChevronUp, ChevronDown, Download, Upload, Eye } from "lucide-react";
+import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
@@ -15,6 +16,7 @@ export default function Clients() {
   const [editClient, setEditClient] = useState(null);
   const [filterType, setFilterType] = useState("All");
   const [loading, setLoading] = useState(true);
+  const [showImport, setShowImport] = useState(false);
 
   const load = () => {
     base44.entities.Client.list().then(data => { setClients(data); setLoading(false); });
@@ -48,6 +50,18 @@ export default function Clients() {
     const rows = filtered.map(c => [c.company_name, c.contact_name, c.email, c.phone, c.client_type, c.status, c.city].join(","));
     const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "clients.csv"; a.click();
+  };
+
+  const CLIENT_FIELD_MAP = {
+    "Company Name": "company_name", "Contact Name": "contact_name",
+    "Email": "email", "Phone": "phone", "Type": "client_type",
+    "Status": "status", "City": "city", "Postcode": "postcode",
+    "Address": "address_line1", "Notes": "notes"
+  };
+
+  const handleImport = async (rows) => {
+    await base44.entities.Client.bulkCreate(rows.map(r => ({ ...r, status: r.status || "Active", client_type: r.client_type || "Break/Fix" })));
+    load();
   };
 
   return (
