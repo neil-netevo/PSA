@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Tag } from "lucide-react";
+import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Tag, Upload } from "lucide-react";
+import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import AssetFormModal from "@/components/assets/AssetFormModal";
@@ -16,6 +17,19 @@ export default function Assets() {
   const [showModal, setShowModal] = useState(false);
   const [editAsset, setEditAsset] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showImport, setShowImport] = useState(false);
+
+  const ASSET_FIELD_MAP = {
+    "Asset Tag": "asset_tag", "Name": "name", "Type": "asset_type",
+    "Serial Number": "serial_number", "Manufacturer": "manufacturer",
+    "Model": "model", "Status": "status", "IP Address": "ip_address",
+    "Location": "location", "Warranty Expiry": "warranty_expiry", "Notes": "notes"
+  };
+
+  const handleImport = async (rows) => {
+    await base44.entities.Asset.bulkCreate(rows.map(r => ({ ...r, status: r.status || "Active", asset_type: r.asset_type || "Other" })));
+    load();
+  };
 
   const load = () => {
     Promise.all([
@@ -63,6 +77,7 @@ export default function Assets() {
         <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Monitor className="h-6 w-6 text-blue-400" /> Assets</h1>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={exportCSV} className="border-slate-700 text-slate-300"><Download className="h-4 w-4 mr-1" /> Export</Button>
+          <Button variant="outline" size="sm" onClick={() => setShowImport(true)} className="border-slate-700 text-slate-300"><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditAsset(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Asset
           </Button>
@@ -128,6 +143,16 @@ export default function Assets() {
         </table>
       </div>
 
+      {showImport && (
+        <ImportCSVModal
+          title="Assets"
+          fieldMap={ASSET_FIELD_MAP}
+          requiredFields={["name"]}
+          sampleRow={{ asset_tag: "AST-001", name: "Dell Laptop", asset_type: "Laptop", serial_number: "SN123456", manufacturer: "Dell", model: "Latitude 5520", status: "Active", ip_address: "192.168.1.10" }}
+          onImport={handleImport}
+          onClose={() => setShowImport(false)}
+        />
+      )}
       {showModal && <AssetFormModal asset={editAsset} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
     </div>
   );
