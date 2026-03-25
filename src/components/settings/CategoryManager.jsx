@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { Plus, Trash2, ChevronRight, ChevronDown, FolderOpen, Folder } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+export default function CategoryManager({ categories, setCategories }) {
+  const [adding, setAdding] = useState({}); // { parentId: "name" }
+  const [expanded, setExpanded] = useState({});
+
+  const topLevel = categories.filter(c => !c.parent_id);
+  const children = (parentId) => categories.filter(c => c.parent_id === parentId);
+
+  const addCategory = async (parentId = null) => {
+    const name = adding[parentId || "root"] || "";
+    if (!name.trim()) return;
+    const created = await base44.entities.ProductCategory.create({ name: name.trim(), parent_id: parentId || undefined });
+    setCategories(prev => [...prev, created]);
+    setAdding(prev => ({ ...prev, [parentId || "root"]: "" }));
+    if (parentId) setExpanded(prev => ({ ...prev, [parentId]: true }));
+  };
+
+  const deleteCategory = async (id) => {
+    const hasChildren = categories.some(c => c.parent_id === id);
+    if (hasChildren) { alert("Remove sub-categories first."); return; }
+    await base44.entities.ProductCategory.delete(id);
+    setCategories(prev => prev.filter(c => c.id !== id));
+  };
+
+  const toggle = (id) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
+
+  const AddRow = ({ parentId }) => {
+    const key = parentId || "root";
+    return (
+      <div className="flex gap-2 mt-2">
+        <Input
+          value={adding[key] || ""}
+          onChange={e => setAdding(prev => ({ ...prev, [key]: e.target.value }))}
+          placeholder="New category name..."
+          className="bg-slate-800 border-slate-700 text-white text-sm h-8"
+          onKeyDown={e => e.key === "Enter" && addCategory(parentId)}
+        />
+        <Button size="sm" onClick={() => addCategory(parentId)} disabled={!adding[key]?.trim()} className="bg-blue-600 hover:bg-blue-700 h-8 px-3 flex-shrink-0">
+          <Plus className="h-3 w-3 mr-1" /> Add
+        </Button>
+      </div>
+    );
+  };
+
+  const renderL3 = (cat) => (
+    <div key={cat.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg hover:bg-slate-800/50 group">
+      <span className="text-sm text-slate-300 flex items-center gap-2">
+        <span className="w-1.5 h-1.5 rounded-full bg-slate-600 flex-shrink-0" />
+        {cat.name}
+      </span>
+      <button onClick={() => deleteCategory(cat.id)} className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 transition-opacity">
+        <Trash2 className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+
+  const renderL2 = (cat) => {
+    const subs = children(cat.id);
+    const open = expanded[cat.id];
+    return (
+      <div key={cat.id} className="ml-4 mb-1">
+        <div className="flex items-center justify-between py-1.5 px-3 rounded-lg hover:bg-slate-800/50 group cursor-pointer" onClick={() => toggle(cat.id)}>
+          <span className="text-sm text-slate-200 flex items-center gap-2">
+            {open ? <ChevronDown className="h-3 w-3 text-slate-400" /> : <ChevronRight className="h-3 w-3 text-slate-400" />}
+            <Folder className="h-3.5 w-3.5 text-blue-400" />
+            {cat.name}
+            {subs.length > 0 && <span className="text-xs text-slate-500">({subs.length})</span>}
+          </span>
+          <button onClick={e => { e.stopPropagation(); deleteCategory(cat.id); }} className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 transition-opacity">
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+        {open && (
+          <div className="ml-4 mt-1 border-l border-slate-800 pl-2">
+            {subs.map(renderL3)}
+            <AddRow parentId={cat.id} />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderL1 = (cat) => {
+    const subs = children(cat.id);
+    const open = expanded[cat.id];
+    return (
+      <div key={cat.id} className="bg-slate-900 border border-slate-800 rounded-xl mb-2 overflow-hidden">
+        <div className="flex items-center justify-between py-3 px-4 cursor-pointer hover:bg-slate-800/50" onClick={() => toggle(cat.id)}>
+          <span className="font-medium text-white flex items-center gap-2">
+            {open ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
+            <FolderOpen className="h-4 w-4 text-yellow-400" />
+            {cat.name}
+            {subs.length > 0 && <span className="text-xs text-slate-500 font-normal">({subs.length} sub)</span>}
+          </span>
+          <button onClick={e => { e.stopPropagation(); deleteCategory(cat.id); }} className="text-slate-500 hover:text-red-400">
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+        {open && (
+          <div className="px-4 pb-3 border-t border-slate-800">
+            <div className="mt-2">
+              {subs.map(renderL2)}
+              <AddRow parentId={cat.id} />
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4 max-w-2xl">
+      <div>
+        <h2 className="text-lg font-semibold text-white mb-1">Product Categories</h2>
+        <p className="text-sm text-slate-400">Organise products with up to 3 levels: Category → Sub-category → Sub-sub-category.</p>
+      </div>
+
+      <div>{topLevel.map(renderL1)}</div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <p className="text-xs text-slate-500 mb-2 font-semibold uppercase tracking-wider">Add Top-Level Category</p>
+        <AddRow parentId={null} />
+      </div>
+    </div>
+  );
+}
