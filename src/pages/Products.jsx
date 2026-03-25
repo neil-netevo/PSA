@@ -5,6 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProductFormModal from "@/components/products/ProductFormModal";
 
+const ALL_FIELDS = [
+  "product_id", "name", "sku", "barcode", "description", "long_description",
+  "product_type", "condition", "category_id", "sub_category", "sub_sub_category",
+  "cost_price", "sell_price", "discount_percent", "vat_rate", "taxable",
+  "maintain_stock", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level",
+  "location", "warranty", "vendor", "supplier", "pdf",
+  "is_active", "disabled", "can_be_asset", "can_be_rmm"
+];
+
+const NUM_FIELDS = ["cost_price", "sell_price", "discount_percent", "vat_rate", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level"];
+const BOOL_FIELDS = ["taxable", "maintain_stock", "is_active", "disabled", "can_be_asset", "can_be_rmm"];
+
 export default function Products() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -52,13 +64,17 @@ export default function Products() {
 
   const importCSV = (e) => {
     const file = e.target.files[0]; if (!file) return;
+    e.target.value = "";
     const reader = new FileReader();
     reader.onload = async (ev) => {
-      const lines = ev.target.result.split("\n");
-      const headers = lines[0].split(",").map(h => h.trim());
-      const rows = lines.slice(1).filter(l => l.trim()).map(line => {
-        const vals = line.split(",");
-        return headers.reduce((obj, h, i) => { obj[h] = vals[i]?.trim(); return obj; }, {});
+      const lines = ev.target.result.split("\n").filter(l => l.trim());
+      const headers = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
+      const rows = lines.slice(1).map(line => {
+        const vals = line.match(/("(?:[^"]|"")*"|[^,]*)/g).map(v => v.replace(/^"|"$/g, "").replace(/""/g, '"'));
+        const obj = headers.reduce((o, h, i) => { o[h] = vals[i]?.trim() ?? ""; return o; }, {});
+        NUM_FIELDS.forEach(f => { if (obj[f] !== "" && obj[f] !== undefined) obj[f] = parseFloat(obj[f]) || 0; });
+        BOOL_FIELDS.forEach(f => { if (obj[f] !== undefined) obj[f] = obj[f] === "true" || obj[f] === "1"; });
+        return obj;
       });
       await base44.entities.Product.bulkCreate(rows);
       load();
@@ -67,9 +83,9 @@ export default function Products() {
   };
 
   const exportCSV = () => {
-    const headers = ["name", "sku", "barcode", "product_type", "cost_price", "sell_price", "stock_quantity", "supplier"];
-    const rows = filtered.map(p => headers.map(h => p[h] ?? "").join(","));
-    const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
+    const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filtered.map(p => ALL_FIELDS.map(h => escape(p[h] ?? "")).join(","));
+    const blob = new Blob([ALL_FIELDS.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "products.csv"; a.click();
   };
 
