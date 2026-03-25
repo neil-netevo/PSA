@@ -91,6 +91,19 @@ export default function Products() {
       const rows = lines.slice(1).map(line => {
         const vals = parseCSVLine(line);
         const obj = headers.reduce((o, h, i) => { o[h] = vals[i] ?? ""; return o; }, {});
+        const REQUIRED_NUM = ["sell_price"];
+        NUM_FIELDS.forEach(f => {
+          if (obj[f] === "" || obj[f] === undefined) {
+            if (REQUIRED_NUM.includes(f)) obj[f] = 0; else delete obj[f];
+          } else {
+            const n = parseFloat(obj[f]);
+            if (isNaN(n)) { if (REQUIRED_NUM.includes(f)) obj[f] = 0; else delete obj[f]; }
+            else obj[f] = n;
+          }
+        });
+        BOOL_FIELDS.forEach(f => { if (obj[f] !== undefined) obj[f] = obj[f] === "true" || obj[f] === "1"; });
+        return obj;
+      });
       await base44.entities.Product.bulkCreate(rows);
       load();
     };
