@@ -68,12 +68,59 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
             </div>
           ))}
 
-          <div>
-            <label className="text-xs text-slate-400 mb-1 block">Category</label>
-            <select value={form.category_id || ""} onChange={e => set("category_id", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
-              <option value="">None</option>
-              {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+          <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-3">
+            {/* Level 1 */}
+            {(() => {
+              const l1 = categories.filter(c => !c.parent_id);
+              const selL1 = categories.find(c => c.id === form.category_id);
+              // Determine what level the current selection is
+              const selL1direct = l1.find(c => c.id === form.category_id);
+              const selAsL2 = !selL1direct && categories.find(c => c.id === form.category_id && c.parent_id && l1.some(l => l.id === c.parent_id));
+              const selAsL3 = !selL1direct && !selAsL2 && categories.find(c => c.id === form.category_id);
+              const currentL1Id = selL1direct?.id || selAsL2?.parent_id || (selAsL3 ? categories.find(c => c.id === selAsL3?.parent_id)?.parent_id : null);
+              const l2 = categories.filter(c => c.parent_id === currentL1Id);
+              const currentL2Id = selAsL2?.id || (selAsL3 ? selAsL3.parent_id : null);
+              const l3 = categories.filter(c => c.parent_id === currentL2Id);
+              return (
+                <>
+                  <div>
+                    <label className="text-xs text-slate-400 mb-1 block">Category</label>
+                    <select
+                      value={currentL1Id || ""}
+                      onChange={e => set("category_id", e.target.value || "")}
+                      className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2"
+                    >
+                      <option value="">None</option>
+                      {l1.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-slate-400 mb-1 block">Sub-category</label>
+                    <select
+                      value={currentL2Id || ""}
+                      onChange={e => set("category_id", e.target.value || currentL1Id || "")}
+                      disabled={!currentL1Id || l2.length === 0}
+                      className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 disabled:opacity-40"
+                    >
+                      <option value="">{l2.length === 0 ? "No sub-categories" : "None"}</option>
+                      {l2.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-slate-400 mb-1 block">Sub-sub-category</label>
+                    <select
+                      value={(selAsL3 ? selAsL3.id : "")}
+                      onChange={e => set("category_id", e.target.value || currentL2Id || currentL1Id || "")}
+                      disabled={!currentL2Id || l3.length === 0}
+                      className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 disabled:opacity-40"
+                    >
+                      <option value="">{l3.length === 0 ? "No sub-sub-categories" : "None"}</option>
+                      {l3.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </div>
+                </>
+              );
+            })()}
           </div>
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Type</label>
