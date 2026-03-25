@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Image, Tag } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProductFormModal from "@/components/products/ProductFormModal";
@@ -76,12 +76,12 @@ export default function Products() {
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Package className="h-6 w-6 text-blue-400" /> Products</h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="h-6 w-6 text-blue-500" /> Products</h1>
         <div className="flex gap-2">
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={importCSV} />
-          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} className="border-slate-700 text-slate-300"><Upload className="h-4 w-4 mr-1" /> Import CSV</Button>
-          <Button variant="outline" size="sm" onClick={exportCSV} className="border-slate-700 text-slate-300"><Download className="h-4 w-4 mr-1" /> Export</Button>
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditProduct(null); setShowModal(true); }}>
+          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4 mr-1" /> Import CSV</Button>
+          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditProduct(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Product
           </Button>
         </div>
@@ -89,53 +89,53 @@ export default function Products() {
 
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9 bg-slate-900 border-slate-700 text-white" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9" />
         </div>
-        <select value={catFilter} onChange={e => setCatFilter(e.target.value)} className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2">
+        <select value={catFilter} onChange={e => setCatFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           <option value="All">All Categories</option>
           {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2">
+        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           {["All", "Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
         </select>
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-800">
-              <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 w-12"></th>
+            <tr className="border-b border-border bg-muted/50">
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground w-12"></th>
               {[["name", "Product"], ["sku", "SKU"], ["barcode", "Barcode"], ["category_id", "Category"], ["product_type", "Type"], ["sell_price", "Price"], ["stock_quantity", "Stock"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-slate-400 cursor-pointer hover:text-white" onClick={() => handleSort(f)}>
+                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
                   <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
                 </th>
               ))}
-              <th className="px-4 py-3 text-left text-xs font-medium text-slate-400">Actions</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="text-center py-12 text-slate-500">Loading...</td></tr>
+              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={9} className="text-center py-12 text-slate-500">No products found</td></tr>
+              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No products found</td></tr>
             ) : filtered.map(p => (
               <tr key={p.id} onDoubleClick={() => { setEditProduct(p); setShowModal(true); }}
-                className="border-b border-slate-800/50 hover:bg-slate-800/50 transition-colors cursor-pointer">
+                className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
                 <td className="px-4 py-3">
-                  {p.photo_url ? <img src={p.photo_url} className="w-8 h-8 rounded object-cover" alt="" /> : <div className="w-8 h-8 rounded bg-slate-700 flex items-center justify-center"><Package className="h-4 w-4 text-slate-500" /></div>}
+                  {p.photo_url ? <img src={p.photo_url} className="w-8 h-8 rounded object-cover" alt="" /> : <div className="w-8 h-8 rounded bg-muted flex items-center justify-center"><Package className="h-4 w-4 text-muted-foreground" /></div>}
                 </td>
-                <td className="px-4 py-3 font-medium text-white">{p.name}</td>
-                <td className="px-4 py-3 text-slate-400 font-mono text-xs">{p.sku}</td>
-                <td className="px-4 py-3 text-slate-400 font-mono text-xs">{p.barcode}</td>
-                <td className="px-4 py-3 text-slate-400">{getCatName(p.category_id)}</td>
-                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-slate-700 text-slate-300 text-xs">{p.product_type}</span></td>
-                <td className="px-4 py-3 text-green-400 font-medium">£{(p.sell_price || 0).toFixed(2)}</td>
+                <td className="px-4 py-3 font-medium text-foreground">{p.name}</td>
+                <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{p.sku}</td>
+                <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{p.barcode}</td>
+                <td className="px-4 py-3 text-muted-foreground">{getCatName(p.category_id)}</td>
+                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{p.product_type}</span></td>
+                <td className="px-4 py-3 text-green-600 font-medium">£{(p.sell_price || 0).toFixed(2)}</td>
                 <td className="px-4 py-3">
-                  <span className={`font-medium ${p.stock_quantity <= (p.min_stock_level || 0) ? "text-red-400" : "text-slate-300"}`}>{p.stock_quantity || 0}</span>
+                  <span className={`font-medium ${p.stock_quantity <= (p.min_stock_level || 0) ? "text-red-500" : "text-foreground"}`}>{p.stock_quantity || 0}</span>
                 </td>
                 <td className="px-4 py-3">
-                  <Button variant="ghost" size="sm" onClick={() => { setEditProduct(p); setShowModal(true); }} className="text-slate-400 hover:text-white text-xs h-7">Edit</Button>
+                  <Button variant="ghost" size="sm" onClick={() => { setEditProduct(p); setShowModal(true); }} className="text-xs h-7">Edit</Button>
                 </td>
               </tr>
             ))}
