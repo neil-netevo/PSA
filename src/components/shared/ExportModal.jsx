@@ -71,25 +71,25 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-md">
-        <div className="flex items-center justify-between p-4 border-b border-slate-800">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2"><Download className="h-5 w-5 text-blue-400" /> Export {title}</h2>
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+      <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-xl">
+        <div className="flex items-center justify-between p-4 border-b border-border">
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2"><Download className="h-5 w-5 text-blue-500" /> Export {title}</h2>
           <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
         <div className="p-5 space-y-4">
           {/* Date range */}
           {dateField && (
             <div>
-              <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-2">Date Range</p>
+              <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-2">Date Range</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-slate-500 mb-1 block">From</label>
-                  <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                  <label className="text-xs text-muted-foreground mb-1 block">From</label>
+                  <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs text-slate-500 mb-1 block">To</label>
-                  <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                  <label className="text-xs text-muted-foreground mb-1 block">To</label>
+                  <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="text-sm" />
                 </div>
               </div>
             </div>
@@ -98,8 +98,8 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
           {/* Client filter */}
           {uniqueClients.length > 0 && (
             <div>
-              <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-2 block">Client</label>
-              <select value={clientFilter} onChange={e => setClientFilter(e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+              <label className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-2 block">Client</label>
+              <select value={clientFilter} onChange={e => setClientFilter(e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                 <option value="All">All Clients</option>
                 {uniqueClients.map(id => <option key={id} value={id}>{getClientName(id)}</option>)}
               </select>
@@ -109,11 +109,11 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
           {/* Status filter */}
           {uniqueStatuses.length > 0 && (
             <div>
-              <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-2 block">Status</label>
+              <label className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-2 block">Status</label>
               <div className="flex flex-wrap gap-2">
                 {["All", ...uniqueStatuses].map(s => (
                   <button key={s} onClick={() => setStatusFilter(s)}
-                    className={`px-3 py-1 rounded-lg text-xs transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-400 hover:bg-slate-700"}`}>{s}</button>
+                    className={`px-3 py-1 rounded-lg text-xs transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{s}</button>
                 ))}
               </div>
             </div>
@@ -121,11 +121,11 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
 
           {/* Format */}
           <div>
-            <label className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-2 block">Format</label>
+            <label className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-2 block">Format</label>
             <div className="flex gap-2">
               {[["csv", "CSV File"], ["pdf", "Print / PDF"]].map(([v, l]) => (
                 <button key={v} onClick={() => setFormat(v)}
-                  className={`flex-1 py-2 rounded-lg text-sm flex items-center justify-center gap-2 transition-colors border ${format === v ? "bg-blue-600 border-blue-600 text-white" : "bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700"}`}>
+                  className={`flex-1 py-2 rounded-lg text-sm flex items-center justify-center gap-2 transition-colors border ${format === v ? "bg-blue-600 border-blue-600 text-white" : "bg-muted border-border text-muted-foreground hover:bg-accent"}`}>
                   {v === "csv" ? <FileText className="h-4 w-4" /> : <Download className="h-4 w-4" />}{l}
                 </button>
               ))}
@@ -133,14 +133,14 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
           </div>
 
           {/* Summary */}
-          <div className="bg-slate-800 rounded-lg p-3 text-sm">
-            <span className="text-slate-400">Records to export: </span>
-            <span className="text-white font-semibold">{filtered.length}</span>
-            <span className="text-slate-500 ml-2">of {rows.length} total</span>
+          <div className="bg-muted rounded-lg p-3 text-sm">
+            <span className="text-muted-foreground">Records to export: </span>
+            <span className="text-foreground font-semibold">{filtered.length}</span>
+            <span className="text-muted-foreground ml-2">of {rows.length} total</span>
           </div>
 
           <div className="flex justify-end gap-2 pt-1">
-            <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+            <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button onClick={exportData} disabled={filtered.length === 0} className="bg-blue-600 hover:bg-blue-700">
               <Download className="h-4 w-4 mr-1" /> Export {filtered.length} Records
             </Button>
