@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, Filter, Clock, AlertTriangle } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
@@ -67,11 +67,11 @@ export default function Tickets() {
     return (
       <div className="p-6 space-y-4 h-full flex flex-col">
         <div className="flex items-center justify-between flex-shrink-0">
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-400" /> Tickets</h1>
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setView("list")} className="border-slate-700 text-slate-300">List</Button>
-            <Button size="sm" className="bg-slate-700">Board</Button>
-            <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditTicket(null); setShowModal(true); }}>
+            <Button variant="outline" size="sm" onClick={() => setView("list")}>List</Button>
+            <Button size="sm" className="bg-blue-600 text-white">Board</Button>
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
               <Plus className="h-4 w-4 mr-1" /> New Ticket
             </Button>
           </div>
@@ -81,22 +81,22 @@ export default function Tickets() {
             const col = filtered.filter(t => t.status === status);
             const sc = statusColors[status] || "slate";
             return (
-              <div key={status} className="flex-shrink-0 w-64 bg-slate-900 border border-slate-800 rounded-xl">
-                <div className={`px-3 py-2 border-b border-slate-800 flex items-center justify-between`}>
-                  <span className={`text-xs font-semibold text-${sc}-400`}>{status}</span>
-                  <span className="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">{col.length}</span>
+              <div key={status} className="flex-shrink-0 w-64 bg-card border border-border rounded-xl">
+                <div className="px-3 py-2 border-b border-border flex items-center justify-between">
+                  <span className={`text-xs font-semibold text-${sc}-500`}>{status}</span>
+                  <span className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{col.length}</span>
                 </div>
                 <div className="p-2 space-y-2 overflow-y-auto max-h-96">
                   {col.map(t => (
                     <Link key={t.id} to={`/tickets/${t.id}`} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
-                      className="block p-3 bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors">
+                      className="block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
                       <div className="flex items-start justify-between gap-2 mb-1">
-                        <span className="text-xs font-mono text-slate-500">#{t.ticket_number}</span>
-                        <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-400`}>{t.priority}</span>
+                        <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
                       </div>
-                      <p className="text-sm text-white font-medium leading-snug">{t.title}</p>
-                      <p className="text-xs text-slate-500 mt-1">{getClientName(t.client_id)}</p>
-                      {isSLABreached(t) && <div className="flex items-center gap-1 mt-1 text-red-400 text-xs"><AlertTriangle className="h-3 w-3" /> SLA Breached</div>}
+                      <p className="text-sm text-foreground font-medium leading-snug">{t.title}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{getClientName(t.client_id)}</p>
+                      {isSLABreached(t) && <div className="flex items-center gap-1 mt-1 text-red-500 text-xs"><AlertTriangle className="h-3 w-3" /> SLA Breached</div>}
                     </Link>
                   ))}
                 </div>
@@ -112,11 +112,11 @@ export default function Tickets() {
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-400" /> Tickets</h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-slate-700 border-slate-600 text-white">List</Button>
-          <Button variant="outline" size="sm" onClick={() => setView("board")} className="border-slate-700 text-slate-300">Board</Button>
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditTicket(null); setShowModal(true); }}>
+          <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-accent">List</Button>
+          <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Ticket
           </Button>
         </div>
@@ -124,28 +124,28 @@ export default function Tickets() {
 
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tickets..." className="pl-9 bg-slate-900 border-slate-700 text-white" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tickets..." className="pl-9" />
         </div>
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2">
+        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           <option value="All">All Types</option>
           {TYPES.map(t => <option key={t}>{t}</option>)}
         </select>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2">
+        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           <option value="All">All Statuses</option>
           {ALL_STATUSES.map(s => <option key={s}>{s}</option>)}
         </select>
-        <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2">
+        <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           {["All", "Critical", "High", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-800">
+            <tr className="border-b border-border bg-muted/50">
               {[["ticket_number", "#"], ["title", "Title"], ["ticket_type", "Type"], ["client_id", "Client"], ["status", "Status"], ["priority", "Priority"], ["sla_due_date", "SLA Due"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-slate-400 cursor-pointer hover:text-white" onClick={() => handleSort(f)}>
+                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
                   <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
                 </th>
               ))}
@@ -154,36 +154,36 @@ export default function Tickets() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} className="text-center py-12 text-slate-500">Loading...</td></tr>
+              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={8} className="text-center py-12 text-slate-500">No tickets found</td></tr>
+              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
             ) : filtered.map(t => (
               <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
-                className="border-b border-slate-800/50 hover:bg-slate-800/50 transition-colors cursor-pointer">
-                <td className="px-4 py-3 font-mono text-xs text-slate-500">#{t.ticket_number || t.id?.slice(0, 6)}</td>
+                className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
+                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{t.ticket_number || t.id?.slice(0, 6)}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <Link to={`/tickets/${t.id}`} className="font-medium text-white hover:text-blue-400">{t.title}</Link>
-                    {isSLABreached(t) && <AlertTriangle className="h-3.5 w-3.5 text-red-400 flex-shrink-0" />}
+                    <Link to={`/tickets/${t.id}`} className="font-medium text-foreground hover:text-blue-500">{t.title}</Link>
+                    {isSLABreached(t) && <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />}
                   </div>
                 </td>
-                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-slate-700 text-slate-300 text-xs">{t.ticket_type}</span></td>
-                <td className="px-4 py-3 text-slate-400">{getClientName(t.client_id)}</td>
+                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{t.ticket_type}</span></td>
+                <td className="px-4 py-3 text-muted-foreground">{getClientName(t.client_id)}</td>
                 <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[t.status] || "slate"}-500/20 text-${statusColors[t.status] || "slate"}-400`}>{t.status}</span>
+                  <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[t.status] || "slate"}-500/20 text-${statusColors[t.status] || "slate"}-600`}>{t.status}</span>
                 </td>
                 <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-400`}>{t.priority}</span>
+                  <span className={`px-2 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
                 </td>
-                <td className="px-4 py-3 text-xs text-slate-400">
+                <td className="px-4 py-3 text-xs text-muted-foreground">
                   {t.sla_due_date ? (
-                    <span className={isSLABreached(t) ? "text-red-400" : "text-slate-400"}>
+                    <span className={isSLABreached(t) ? "text-red-500" : "text-muted-foreground"}>
                       {new Date(t.sla_due_date).toLocaleDateString("en-GB")}
                     </span>
                   ) : "-"}
                 </td>
                 <td className="px-4 py-3">
-                  <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-slate-400 hover:text-white text-xs h-7">View</Button></Link>
+                  <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7">View</Button></Link>
                 </td>
               </tr>
             ))}
