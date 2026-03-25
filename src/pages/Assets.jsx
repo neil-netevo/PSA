@@ -31,11 +31,14 @@ export default function Assets() {
     load();
   };
 
+  const [products, setProducts] = useState([]);
+
   const load = () => {
     Promise.all([
       base44.entities.Asset.list(),
-      base44.entities.Client.list()
-    ]).then(([a, c]) => { setAssets(a); setClients(c); setLoading(false); });
+      base44.entities.Client.list(),
+      base44.entities.Product.list()
+    ]).then(([a, c, p]) => { setAssets(a); setClients(c); setProducts(p); setLoading(false); });
   };
   useEffect(load, []);
 
@@ -148,7 +151,7 @@ export default function Assets() {
           sampleRow={{ asset_tag: "AST-001", name: "Dell Laptop", asset_type: "Laptop", serial_number: "SN123456", manufacturer: "Dell", model: "Latitude 5520", status: "Active", ip_address: "192.168.1.10" }}
           onImport={handleImport} onClose={() => setShowImport(false)} />
       )}
-      {showModal && <AssetFormModal asset={editAsset} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      {showModal && <AssetFormModal asset={editAsset} clients={clients} products={products} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
     </div>
   );
 }
