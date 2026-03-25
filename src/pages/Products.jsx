@@ -72,7 +72,10 @@ export default function Products() {
       const rows = lines.slice(1).map(line => {
         const vals = line.match(/("(?:[^"]|"")*"|[^,]*)/g).map(v => v.replace(/^"|"$/g, "").replace(/""/g, '"'));
         const obj = headers.reduce((o, h, i) => { o[h] = vals[i]?.trim() ?? ""; return o; }, {});
-        NUM_FIELDS.forEach(f => { if (obj[f] !== "" && obj[f] !== undefined) obj[f] = parseFloat(obj[f]) || 0; });
+        NUM_FIELDS.forEach(f => {
+          if (obj[f] === "" || obj[f] === undefined) { delete obj[f]; }
+          else { const n = parseFloat(obj[f]); obj[f] = isNaN(n) ? undefined : n; if (obj[f] === undefined) delete obj[f]; }
+        });
         BOOL_FIELDS.forEach(f => { if (obj[f] !== undefined) obj[f] = obj[f] === "true" || obj[f] === "1"; });
         return obj;
       });
