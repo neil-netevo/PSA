@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   Receipt, ClipboardList, Settings, ShieldCheck, BarChart2,
-  ChevronLeft, ChevronRight, Bell, Search, LogOut, Zap, ShoppingCart, Building2
+  ChevronLeft, ChevronRight, Bell, Search, LogOut, Zap, ShoppingCart, Building2, Sun, Moon
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,18 @@ const navItems = [
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "dark");
   const location = useLocation();
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "light") {
+      root.classList.add("light");
+    } else {
+      root.classList.remove("light");
+    }
+    localStorage.setItem("theme", theme);
+  }, [theme]);
 
   return (
     <div className="flex h-screen bg-slate-950 text-white overflow-hidden">
@@ -73,6 +84,9 @@ export default function AppLayout() {
             <Search className="h-4 w-4 text-slate-400" />
             <input placeholder="Search tickets, clients, assets..." className="bg-transparent text-sm text-white placeholder-slate-500 outline-none flex-1" />
           </div>
+          <Button variant="ghost" size="icon" className="text-slate-400 hover:text-white" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
           <Button variant="ghost" size="icon" className="text-slate-400 hover:text-white relative">
             <Bell className="h-4 w-4" />
           </Button>
