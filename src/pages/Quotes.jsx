@@ -97,9 +97,9 @@ export default function Quotes() {
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2"><ClipboardList className="h-6 w-6 text-blue-400" /> Quotes</h1>
-        <Button variant="outline" size="sm" onClick={() => setShowExport(true)} className="border-slate-700 text-slate-300"><Download className="h-4 w-4 mr-1" /> Export</Button>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditQuote(null); setDuplicateQuote(null); setShowModal(true); }}>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><ClipboardList className="h-6 w-6 text-blue-400" /> Quotes</h1>
+        <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
+        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditQuote(null); setDuplicateQuote(null); setShowModal(true); }}>
           <Plus className="h-4 w-4 mr-1" /> New Quote
         </Button>
       </div>
@@ -107,20 +107,21 @@ export default function Quotes() {
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search quotes..." className="pl-9 bg-slate-900 border-slate-700 text-white" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search quotes..." className="pl-9" />
         </div>
         {["All", "Draft", "Sent", "Accepted", "Rejected", "Expired", "Converted"].map(s => (
           <button key={s} onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-400 hover:bg-slate-700"}`}>{s}</button>
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{s}</button>
         ))}
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-800">
-              {[["quote_number", "Quote #"], ["title", "Title"], ["client_id", "Client"], ["quote_date", "Date"], ["expiry_date", "Expires"], ["total", "Total"], ["status", "Status"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-slate-400 cursor-pointer hover:text-white" onClick={() => handleSort(f)}>
+            <tr className="border-b border-border bg-muted/50">
+              {[["quote_number", "Quote #"],
+               ["title", "Title"], ["client_id", "Client"], ["quote_date", "Date"], ["expiry_date", "Expires"], ["total", "Total"], ["status", "Status"]].map(([f, l]) => (
+                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
                   <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
                 </th>
               ))}
@@ -128,26 +129,26 @@ export default function Quotes() {
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={8} className="text-center py-12 text-slate-500">Loading...</td></tr>
-              : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-slate-500">No quotes found</td></tr>
+            {loading ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No quotes found</td></tr>
                 : filtered.map(q => (
                   <tr key={q.id} onDoubleClick={() => { setEditQuote(q); setDuplicateQuote(null); setShowModal(true); }}
-                    className="border-b border-slate-800/50 hover:bg-slate-800/50 transition-colors cursor-pointer">
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-white">{q.quote_number}</td>
-                    <td className="px-4 py-3 text-slate-300">{q.title}</td>
-                    <td className="px-4 py-3 text-slate-400">{getClientName(q.client_id)}</td>
-                    <td className="px-4 py-3 text-slate-400">{q.quote_date}</td>
+                    className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">{q.quote_number}</td>
+                    <td className="px-4 py-3 text-foreground">{q.title}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{getClientName(q.client_id)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{q.quote_date}</td>
                     <td className="px-4 py-3 text-xs">
-                      {q.expiry_date ? <span className={new Date(q.expiry_date) < new Date() ? "text-red-400" : "text-slate-400"}>{q.expiry_date}</span> : "-"}
+                      {q.expiry_date ? <span className={new Date(q.expiry_date) < new Date() ? "text-red-500" : "text-muted-foreground"}>{q.expiry_date}</span> : "-"}
                     </td>
-                    <td className="px-4 py-3 font-medium text-white">£{(q.total || 0).toFixed(2)}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">£{(q.total || 0).toFixed(2)}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[q.status] || "slate"}-500/20 text-${statusColors[q.status] || "slate"}-400`}>{q.status}</span>
+                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[q.status] || "slate"}-500/20 text-${statusColors[q.status] || "slate"}-600`}>{q.status}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-white" onClick={() => emailQuote(q)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-white" onClick={() => duplicate(q)} title="Duplicate"><Copy className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailQuote(q)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => duplicate(q)} title="Duplicate"><Copy className="h-3.5 w-3.5" /></Button>
                         {q.status === "Accepted" && (
                           <Button variant="ghost" size="sm" className="h-7 text-xs text-green-400 hover:text-green-300" onClick={() => convertToInvoice(q)}>Invoice</Button>
                         )}
