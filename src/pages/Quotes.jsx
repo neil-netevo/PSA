@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { ClipboardList, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Copy } from "lucide-react";
+import { ClipboardList, Plus, Search, ChevronUp, ChevronDown, Mail, Copy, Download } from "lucide-react";
+import ExportModal from "@/components/shared/ExportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import QuoteFormModal from "@/components/quotes/QuoteFormModal";
@@ -16,6 +17,15 @@ export default function Quotes() {
   const [editQuote, setEditQuote] = useState(null);
   const [duplicateQuote, setDuplicateQuote] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showExport, setShowExport] = useState(false);
+
+  const EXPORT_COLUMNS = [
+    { key: "quote_number", label: "Quote #" }, { key: "title", label: "Title" },
+    { key: "client_id", label: "Client" }, { key: "quote_date", label: "Date" },
+    { key: "expiry_date", label: "Expiry" }, { key: "subtotal", label: "Subtotal" },
+    { key: "vat_amount", label: "VAT" }, { key: "total", label: "Total" },
+    { key: "status", label: "Status" }
+  ];
 
   const load = () => {
     Promise.all([
@@ -88,6 +98,7 @@ export default function Quotes() {
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2"><ClipboardList className="h-6 w-6 text-blue-400" /> Quotes</h1>
+        <Button variant="outline" size="sm" onClick={() => setShowExport(true)} className="border-slate-700 text-slate-300"><Download className="h-4 w-4 mr-1" /> Export</Button>
         <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditQuote(null); setDuplicateQuote(null); setShowModal(true); }}>
           <Plus className="h-4 w-4 mr-1" /> New Quote
         </Button>
@@ -148,6 +159,9 @@ export default function Quotes() {
         </table>
       </div>
 
+      {showExport && (
+        <ExportModal title="Quotes" columns={EXPORT_COLUMNS} rows={quotes} clients={clients} onClose={() => setShowExport(false)} />
+      )}
       {showModal && <QuoteFormModal quote={duplicateQuote || editQuote} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
     </div>
   );
