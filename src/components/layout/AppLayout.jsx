@@ -52,7 +52,7 @@ export default function AppLayout() {
               <span className="text-sm font-semibold text-foreground">ClickIT PSA</span>
             </div>
           )}
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-white" onClick={() => setCollapsed(!collapsed)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setCollapsed(!collapsed)}>
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
         </div>
@@ -73,7 +73,7 @@ export default function AppLayout() {
         <div className="border-t border-border p-2">
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-slate-400 hover:text-white"
             onClick={() => base44.auth.logout()}>
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-4 w-4 text-muted-foreground" />
             {!collapsed && "Logout"}
           </Button>
         </div>
@@ -86,10 +86,10 @@ export default function AppLayout() {
             <Search className="h-4 w-4 text-muted-foreground" />
             <input placeholder="Search tickets, clients, assets..." className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1" />
           </div>
-          <Button variant="ghost" size="icon" className="text-slate-400 hover:text-white" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
+          <Button variant="ghost" size="icon" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
-          <Button variant="ghost" size="icon" className="text-slate-400 hover:text-white relative">
+          <Button variant="ghost" size="icon" className="relative">
             <Bell className="h-4 w-4" />
           </Button>
         </header>
