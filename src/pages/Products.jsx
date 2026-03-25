@@ -67,24 +67,30 @@ export default function Products() {
     e.target.value = "";
     const reader = new FileReader();
     reader.onload = async (ev) => {
-      const lines = ev.target.result.split("\n").filter(l => l.trim());
-      const headers = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
-      const rows = lines.slice(1).map(line => {
-        const vals = line.match(/("(?:[^"]|"")*"|[^,]*)/g).map(v => v.replace(/^"|"$/g, "").replace(/""/g, '"'));
-        const obj = headers.reduce((o, h, i) => { o[h] = vals[i]?.trim() ?? ""; return o; }, {});
-        const REQUIRED_NUM = ["sell_price"];
-        NUM_FIELDS.forEach(f => {
-          if (obj[f] === "" || obj[f] === undefined) {
-            if (REQUIRED_NUM.includes(f)) obj[f] = 0; else delete obj[f];
+      const text = ev.target.result;
+      const parseCSVLine = (line) => {
+        const result = [];
+        let cur = "", inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (inQuotes) {
+            if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+            else if (ch === '"') inQuotes = false;
+            else cur += ch;
           } else {
-            const n = parseFloat(obj[f]);
-            if (isNaN(n)) { if (REQUIRED_NUM.includes(f)) obj[f] = 0; else delete obj[f]; }
-            else obj[f] = n;
+            if (ch === '"') inQuotes = true;
+            else if (ch === ',') { result.push(cur.trim()); cur = ""; }
+            else cur += ch;
           }
-        });
-        BOOL_FIELDS.forEach(f => { if (obj[f] !== undefined) obj[f] = obj[f] === "true" || obj[f] === "1"; });
-        return obj;
-      });
+        }
+        result.push(cur.trim());
+        return result;
+      };
+      const lines = text.split(/\r?\n/).filter(l => l.trim());
+      const headers = parseCSVLine(lines[0]).map(h => h.replace(/^"|"$/g, ""));
+      const rows = lines.slice(1).map(line => {
+        const vals = parseCSVLine(line);
+        const obj = headers.reduce((o, h, i) => { o[h] = vals[i] ?? ""; return o; }, {});
       await base44.entities.Product.bulkCreate(rows);
       load();
     };
