@@ -125,9 +125,15 @@ export default function EPOS() {
             </Button>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1">
-            {["All", ...categories.map(c => c.name)].map(cat => (
-              <button key={cat} onClick={() => setCatFilter(cat === "All" ? "All" : categories.find(c => c.name === cat)?.id || "All")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex-shrink-0 transition-colors ${(cat === "All" && catFilter === "All") || (catFilter !== "All" && getCatName(catFilter) === cat) ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{cat}</button>
+            {[{ id: "All", name: "All" }, ...categories].map(cat => (
+              <button key={cat.id} onClick={() => setCatFilter(cat.id === "All" ? "All" : cat.id)}
+                className={`flex-shrink-0 px-5 py-3 rounded-xl text-sm font-semibold transition-all border-2 ${
+                  (cat.id === "All" && catFilter === "All") || catFilter === cat.id
+                    ? "bg-blue-600 border-blue-600 text-white shadow-md scale-105"
+                    : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
+                }`}>
+                {cat.name}
+              </button>
             ))}
           </div>
         </div>

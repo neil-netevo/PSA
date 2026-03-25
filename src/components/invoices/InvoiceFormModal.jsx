@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Plus, Trash2 } from "lucide-react";
+import { X, Plus, Trash2, Package } from "lucide-react";
+import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -12,6 +13,13 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
     items: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: ""
   });
   const [saving, setSaving] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
+
+  const addProductAsItem = (p) => {
+    const items = [...(form.items || []), { description: p.name, qty: 1, price: p.sell_price || 0, vat_rate: p.vat_rate || 20, product_id: p.id }];
+    const totals = calcTotals(items);
+    setForm(f => ({ ...f, items, ...totals }));
+  };
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -49,6 +57,7 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      {showPicker && <ProductPickerModal onSelect={addProductAsItem} onClose={() => setShowPicker(false)} />}
       <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-4 border-b border-slate-800">
           <h2 className="text-lg font-semibold text-white">{invoice ? "Edit Invoice" : "New Invoice"}</h2>
@@ -90,7 +99,10 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-sm font-medium text-slate-300">Line Items</label>
-              <Button variant="outline" size="sm" onClick={addItem} className="border-slate-700 text-slate-300 h-7 text-xs"><Plus className="h-3 w-3 mr-1" /> Add Line</Button>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} className="border-slate-700 text-slate-300 h-7 text-xs"><Package className="h-3 w-3 mr-1" /> From Products</Button>
+                <Button variant="outline" size="sm" onClick={addItem} className="border-slate-700 text-slate-300 h-7 text-xs"><Plus className="h-3 w-3 mr-1" /> Manual</Button>
+              </div>
             </div>
             <div className="space-y-2">
               {(form.items || []).map((item, idx) => (
