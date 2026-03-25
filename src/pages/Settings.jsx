@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Settings as SettingsIcon, Plus, Trash2, Save, Users, Clock, Tag, Shield, Calendar, Server } from "lucide-react";
 import MeshCentralSettings from "@/components/settings/MeshCentralSettings";
 import UserAdmin from "@/components/settings/UserAdmin";
+import CategoryManager from "@/components/settings/CategoryManager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -242,21 +243,7 @@ export default function Settings() {
         )}
 
         {tab === "categories" && (
-          <div>
-            <h2 className="text-lg font-semibold text-white mb-4">Product Categories</h2>
-            <div className="flex gap-2 mb-4">
-              <Input value={newCategory.name} onChange={e => setNewCategory({ name: e.target.value })} placeholder="Category name" className="bg-slate-900 border-slate-700 text-white" onKeyDown={e => e.key === "Enter" && addCategory()} />
-              <Button onClick={addCategory} size="sm" className="bg-blue-600 hover:bg-blue-700 flex-shrink-0"><Plus className="h-4 w-4 mr-1" /> Add</Button>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {categories.map(c => (
-                <div key={c.id} className="flex items-center justify-between p-3 bg-slate-900 border border-slate-800 rounded-xl">
-                  <span className="text-sm text-white">{c.name}</span>
-                  <button onClick={async () => { await base44.entities.ProductCategory.delete(c.id); setCategories(prev => prev.filter(x => x.id !== c.id)); }} className="text-slate-500 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
-                </div>
-              ))}
-            </div>
-          </div>
+          <CategoryManager categories={categories} setCategories={setCategories} />
         )}
 
         {tab === "permissions" && (
