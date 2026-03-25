@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function AssetFormModal({ asset, clients, onClose, onSave }) {
+export default function AssetFormModal({ asset, clients, products = [], onClose, onSave }) {
   const [form, setForm] = useState(asset || {
     name: "", asset_type: "Desktop", status: "Active", client_id: ""
   });
@@ -38,6 +38,13 @@ export default function AssetFormModal({ asset, clients, onClose, onSave }) {
             <select value={form.client_id || ""} onChange={e => set("client_id", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
               <option value="">None</option>
               {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Linked Product</label>
+            <select value={form.product_id || ""} onChange={e => set("product_id", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+              <option value="">None</option>
+              {products.map(p => <option key={p.id} value={p.id}>{p.name}{p.sku ? ` (${p.sku})` : ""}</option>)}
             </select>
           </div>
           <div>
