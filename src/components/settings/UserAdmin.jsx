@@ -51,14 +51,22 @@ export default function UserAdmin() {
   const [inviteMsg, setInviteMsg] = useState("");
   const [expandedUser, setExpandedUser] = useState(null);
 
+  const [unauthorized, setUnauthorized] = useState(false);
+
   const load = async () => {
     setLoading(true);
-    const [u, p] = await Promise.all([
-      base44.entities.User.list(),
-      base44.entities.UserPermission.list(),
-    ]);
-    setUsers(u);
-    setPermissions(p);
+    try {
+      const [u, p] = await Promise.all([
+        base44.entities.User.list(),
+        base44.entities.UserPermission.list(),
+      ]);
+      setUsers(u);
+      setPermissions(p);
+    } catch (err) {
+      if (err?.response?.status === 401 || err?.response?.status === 403) {
+        setUnauthorized(true);
+      }
+    }
     setLoading(false);
   };
 
@@ -118,6 +126,14 @@ export default function UserAdmin() {
   if (loading) return (
     <div className="flex items-center justify-center py-16">
       <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+    </div>
+  );
+
+  if (unauthorized) return (
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <Shield className="h-10 w-10 text-slate-600 mb-3" />
+      <p className="text-white font-semibold">Access Restricted</p>
+      <p className="text-sm text-slate-400 mt-1">Only administrators can manage users and permissions.</p>
     </div>
   );
 
