@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, AlertTriangle, CheckCircle2, Wifi, WifiOff, Cpu, HardDrive, MemoryStick, Play, ExternalLink, Search, RefreshCw } from "lucide-react";
+import { Monitor, AlertTriangle, CheckCircle2, Wifi, WifiOff, Cpu, HardDrive, MemoryStick, Play, ExternalLink, Search, RefreshCw, Plus } from "lucide-react";
+import AddNodeModal from "@/components/rmm/AddNodeModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
@@ -10,20 +11,23 @@ const MESH_URL = "https://agent.clickitservice.co.uk";
 export default function RMM() {
   const [nodes, setNodes] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [clients, setClients] = useState([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [selected, setSelected] = useState(null);
   const [tab, setTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [showAddNode, setShowAddNode] = useState(false);
 
   const load = async () => {
     setRefreshing(true);
-    const [n, a] = await Promise.all([
+    const [n, a, c] = await Promise.all([
       base44.entities.RMMNode.list("-updated_date"),
-      base44.entities.RMMAlert.list("-created_date", 50)
+      base44.entities.RMMAlert.list("-created_date", 50),
+      base44.entities.Client.list()
     ]);
-    setNodes(n); setAlerts(a);
+    setNodes(n); setAlerts(a); setClients(c);
     setLoading(false); setRefreshing(false);
   };
   useEffect(() => { load(); }, []);
@@ -54,7 +58,10 @@ export default function RMM() {
         <div className="p-3 border-b border-border space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold text-foreground flex items-center gap-2"><Monitor className="h-4 w-4 text-blue-500" /> RMM Nodes</span>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={load}><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /></Button>
+            <div className="flex gap-1">
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowAddNode(true)}><Plus className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={load}><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /></Button>
+            </div>
           </div>
           <div className="relative">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -216,6 +223,7 @@ export default function RMM() {
           </>
         )}
       </div>
+      {showAddNode && <AddNodeModal clients={clients} onClose={() => setShowAddNode(false)} onSave={() => { load(); }} />}
     </div>
   );
 }
