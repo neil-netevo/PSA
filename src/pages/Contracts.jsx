@@ -61,29 +61,29 @@ export default function Contracts() {
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2"><FileText className="h-6 w-6 text-blue-400" /> Contracts</h1>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditContract(null); setShowModal(true); }}>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><FileText className="h-6 w-6 text-blue-500" /> Contracts</h1>
+        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditContract(null); setShowModal(true); }}>
           <Plus className="h-4 w-4 mr-1" /> New Contract
         </Button>
       </div>
 
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..." className="pl-9 bg-slate-900 border-slate-700 text-white" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..." className="pl-9" />
         </div>
         {["All", "Draft", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => (
           <button key={s} onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-400 hover:bg-slate-700"}`}>{s}</button>
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
         ))}
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-800">
+            <tr className="border-b border-border bg-muted/50">
               {[["contract_number", "#"], ["title", "Title"], ["client_id", "Client"], ["billing_cycle", "Billing"], ["value", "Value"], ["start_date", "Start"], ["end_date", "End"], ["status", "Status"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-slate-400 cursor-pointer hover:text-white" onClick={() => handleSort(f)}>
+                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
                   <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
                 </th>
               ))}
@@ -91,27 +91,27 @@ export default function Contracts() {
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={9} className="text-center py-12 text-slate-500">Loading...</td></tr>
-              : filtered.length === 0 ? <tr><td colSpan={9} className="text-center py-12 text-slate-500">No contracts found</td></tr>
+            {loading ? <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              : filtered.length === 0 ? <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No contracts found</td></tr>
                 : filtered.map(c => (
                   <tr key={c.id} onDoubleClick={() => { setEditContract(c); setShowModal(true); }}
-                    className="border-b border-slate-800/50 hover:bg-slate-800/50 transition-colors cursor-pointer">
-                    <td className="px-4 py-3 font-mono text-xs text-slate-500">{c.contract_number}</td>
-                    <td className="px-4 py-3 font-medium text-white">{c.title}</td>
-                    <td className="px-4 py-3 text-slate-400">{getClientName(c.client_id)}</td>
-                    <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-slate-700 text-slate-300 text-xs">{c.billing_cycle}</span></td>
-                    <td className="px-4 py-3 font-medium text-white">£{(c.value || 0).toFixed(2)}</td>
-                    <td className="px-4 py-3 text-slate-400 text-xs">{c.start_date}</td>
+                    className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{c.contract_number}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">{c.title}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{getClientName(c.client_id)}</td>
+                    <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.billing_cycle}</span></td>
+                    <td className="px-4 py-3 font-medium text-foreground">£{(c.value || 0).toFixed(2)}</td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">{c.start_date}</td>
                     <td className="px-4 py-3 text-xs">
-                      {c.end_date ? <span className={new Date(c.end_date) < new Date() && c.status === "Active" ? "text-red-400" : "text-slate-400"}>{c.end_date}</span> : "-"}
+                      {c.end_date ? <span className={new Date(c.end_date) < new Date() && c.status === "Active" ? "text-red-500" : "text-muted-foreground"}>{c.end_date}</span> : "-"}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-400`}>{c.status}</span>
+                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-white" onClick={() => emailContract(c)}><Mail className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="sm" className="h-7 text-xs text-slate-400 hover:text-white" onClick={() => { setEditContract(c); setShowModal(true); }}>Edit</Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailContract(c)}><Mail className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setEditContract(c); setShowModal(true); }}>Edit</Button>
                       </div>
                     </td>
                   </tr>
