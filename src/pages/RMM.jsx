@@ -34,7 +34,7 @@ export default function RMM() {
 
   const nodeAlerts = selected ? alerts.filter(a => a.node_id === selected.id) : [];
 
-  const statusIcon = (s) => s === "Online" ? <Wifi className="h-4 w-4 text-green-400" /> : s === "Warning" ? <AlertTriangle className="h-4 w-4 text-yellow-400" /> : s === "Critical" ? <AlertTriangle className="h-4 w-4 text-red-400" /> : <WifiOff className="h-4 w-4 text-slate-500" />;
+  const statusIcon = (s) => s === "Online" ? <Wifi className="h-4 w-4 text-green-500" /> : s === "Warning" ? <AlertTriangle className="h-4 w-4 text-yellow-500" /> : s === "Critical" ? <AlertTriangle className="h-4 w-4 text-red-500" /> : <WifiOff className="h-4 w-4 text-muted-foreground" />;
 
   const ackAlert = async (alertId) => {
     await base44.entities.RMMAlert.update(alertId, { status: "Acknowledged" });
@@ -50,39 +50,39 @@ export default function RMM() {
   return (
     <div className="flex h-[calc(100vh-52px)] overflow-hidden">
       {/* Node List */}
-      <div className="w-72 flex flex-col bg-slate-900 border-r border-slate-800">
-        <div className="p-3 border-b border-slate-800 space-y-2">
+      <div className="w-72 flex flex-col bg-card border-r border-border">
+        <div className="p-3 border-b border-border space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-white flex items-center gap-2"><Monitor className="h-4 w-4 text-blue-400" /> RMM Nodes</span>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={load}><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /></Button>
+            <span className="text-sm font-semibold text-foreground flex items-center gap-2"><Monitor className="h-4 w-4 text-blue-500" /> RMM Nodes</span>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={load}><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /></Button>
           </div>
           <div className="relative">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search nodes..." className="pl-7 bg-slate-800 border-slate-700 text-white text-xs h-8" />
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search nodes..." className="pl-7 text-xs h-8" />
           </div>
           <div className="flex gap-1 flex-wrap">
             {["All", "Online", "Warning", "Critical", "Offline"].map(s => (
               <button key={s} onClick={() => setStatusFilter(s)}
-                className={`px-2 py-0.5 rounded text-xs transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-400 hover:bg-slate-700"}`}>{s}</button>
+                className={`px-2 py-0.5 rounded text-xs transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{s}</button>
             ))}
           </div>
         </div>
         <div className="flex-1 overflow-y-auto">
-          {loading ? <p className="text-slate-500 text-sm text-center py-8">Loading...</p>
-            : filtered.length === 0 ? <p className="text-slate-500 text-sm text-center py-8">No nodes found</p>
+          {loading ? <p className="text-muted-foreground text-sm text-center py-8">Loading...</p>
+            : filtered.length === 0 ? <p className="text-muted-foreground text-sm text-center py-8">No nodes found</p>
               : filtered.map(n => (
                 <div key={n.id} onClick={() => setSelected(n)} onDoubleClick={() => openRemote(n)}
-                  className={`p-3 border-b border-slate-800/50 cursor-pointer transition-colors hover:bg-slate-800 ${selected?.id === n.id ? "bg-slate-800 border-l-2 border-l-blue-500" : ""}`}>
+                  className={`p-3 border-b border-border/50 cursor-pointer transition-colors hover:bg-muted ${selected?.id === n.id ? "bg-muted border-l-2 border-l-blue-500" : ""}`}>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       {statusIcon(n.status)}
-                      <span className="text-sm text-white truncate">{n.name}</span>
+                      <span className="text-sm text-foreground truncate">{n.name}</span>
                     </div>
                     {(n.alerts_count || 0) > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 text-xs flex-shrink-0">{n.alerts_count}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-red-500/20 text-red-500 text-xs flex-shrink-0">{n.alerts_count}</span>
                     )}
                   </div>
-                  <div className="flex gap-3 mt-1 text-xs text-slate-500">
+                  <div className="flex gap-3 mt-1 text-xs text-muted-foreground">
                     <span>{n.os?.slice(0, 12)}</span>
                     <span>{n.ip_address}</span>
                   </div>
@@ -90,8 +90,8 @@ export default function RMM() {
                     <div className="flex gap-2 mt-1.5">
                       {[["CPU", n.cpu_usage], ["RAM", n.ram_usage], ["Disk", n.disk_usage]].map(([l, v]) => (
                         <div key={l} className="flex-1">
-                          <div className="flex justify-between text-xs text-slate-500 mb-0.5"><span>{l}</span><span>{v || 0}%</span></div>
-                          <div className="h-1 bg-slate-700 rounded-full">
+                          <div className="flex justify-between text-xs text-muted-foreground mb-0.5"><span>{l}</span><span>{v || 0}%</span></div>
+                          <div className="h-1 bg-muted rounded-full">
                             <div className={`h-1 rounded-full ${(v || 0) > 90 ? "bg-red-500" : (v || 0) > 70 ? "bg-yellow-500" : "bg-green-500"}`} style={{ width: `${v || 0}%` }} />
                           </div>
                         </div>
@@ -107,7 +107,7 @@ export default function RMM() {
       <div className="flex-1 overflow-hidden flex flex-col">
         {!selected ? (
           <div className="flex-1 flex items-center justify-center">
-            <div className="text-center text-slate-500">
+            <div className="text-center text-muted-foreground">
               <Monitor className="h-16 w-16 mx-auto mb-3 opacity-30" />
               <p className="text-lg">Select a node to view details</p>
               <p className="text-sm mt-1">Double-click to open remote session</p>
@@ -115,32 +115,32 @@ export default function RMM() {
           </div>
         ) : (
           <>
-            <div className="bg-slate-900 border-b border-slate-800 p-4 flex items-center justify-between">
+            <div className="bg-card border-b border-border p-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {statusIcon(selected.status)}
                 <div>
-                  <h2 className="text-lg font-semibold text-white">{selected.name}</h2>
-                  <p className="text-xs text-slate-400">{selected.ip_address} • {selected.os} • Last seen: {selected.last_seen ? new Date(selected.last_seen).toLocaleString("en-GB") : "Unknown"}</p>
+                  <h2 className="text-lg font-semibold text-foreground">{selected.name}</h2>
+                  <p className="text-xs text-muted-foreground">{selected.ip_address} • {selected.os} • Last seen: {selected.last_seen ? new Date(selected.last_seen).toLocaleString("en-GB") : "Unknown"}</p>
                 </div>
               </div>
               <div className="flex gap-2">
-                <Button size="sm" onClick={() => openRemote(selected)} className="bg-blue-600 hover:bg-blue-700">
+                <Button size="sm" onClick={() => openRemote(selected)} className="bg-blue-600 hover:bg-blue-700 text-white">
                   <ExternalLink className="h-4 w-4 mr-1" /> Remote Control
                 </Button>
                 <Link to={`/assets?rmm=${selected.id}`}>
-                  <Button variant="outline" size="sm" className="border-slate-700 text-slate-300">View Asset</Button>
+                  <Button variant="outline" size="sm">View Asset</Button>
                 </Link>
               </div>
             </div>
 
-            <div className="border-b border-slate-800 px-4 flex gap-1">
+            <div className="border-b border-border px-4 flex gap-1 bg-card">
               {["overview", "alerts", "remote"].map(t => (
                 <button key={t} onClick={() => setTab(t)}
-                  className={`px-4 py-2 text-sm capitalize transition-colors border-b-2 ${tab === t ? "border-blue-500 text-blue-400" : "border-transparent text-slate-400 hover:text-white"}`}>{t}</button>
+                  className={`px-4 py-2 text-sm capitalize transition-colors border-b-2 ${tab === t ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{t}</button>
               ))}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4">
+            <div className="flex-1 overflow-y-auto p-4 bg-background">
               {tab === "overview" && (
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   {[["CPU Usage", `${selected.cpu_usage || 0}%`, Cpu, selected.cpu_usage > 90 ? "red" : "green"],
@@ -148,21 +148,21 @@ export default function RMM() {
                     ["Disk Usage", `${selected.disk_usage || 0}%`, HardDrive, selected.disk_usage > 90 ? "red" : "green"],
                     ["Active Alerts", selected.alerts_count || 0, AlertTriangle, (selected.alerts_count || 0) > 0 ? "red" : "green"]
                   ].map(([label, val, Icon, color]) => (
-                    <div key={label} className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                    <div key={label} className="bg-card border border-border rounded-xl p-4">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs text-slate-400">{label}</span>
-                        <Icon className={`h-4 w-4 text-${color}-400`} />
+                        <span className="text-xs text-muted-foreground">{label}</span>
+                        <Icon className={`h-4 w-4 text-${color}-500`} />
                       </div>
-                      <p className={`text-2xl font-bold text-${color}-400`}>{val}</p>
+                      <p className={`text-2xl font-bold text-${color}-500`}>{val}</p>
                     </div>
                   ))}
-                  <div className="col-span-2 lg:col-span-4 bg-slate-900 border border-slate-800 rounded-xl p-4">
-                    <h3 className="text-sm font-semibold text-slate-300 mb-3">MeshCentral Remote Access</h3>
+                  <div className="col-span-2 lg:col-span-4 bg-card border border-border rounded-xl p-4">
+                    <h3 className="text-sm font-semibold text-foreground mb-3">MeshCentral Remote Access</h3>
                     {selected.meshcentral_id ? (
                       <iframe src={`${MESH_URL}/control.ashx?nodeid=${selected.meshcentral_id}&viewmode=1`}
-                        className="w-full h-64 rounded-lg border border-slate-700" title="Remote View" />
+                        className="w-full h-64 rounded-lg border border-border" title="Remote View" />
                     ) : (
-                      <div className="h-32 flex items-center justify-center text-slate-500 bg-slate-800 rounded-lg">
+                      <div className="h-32 flex items-center justify-center text-muted-foreground bg-muted rounded-lg">
                         <p>No MeshCentral ID set for this node</p>
                       </div>
                     )}
@@ -173,21 +173,21 @@ export default function RMM() {
               {tab === "alerts" && (
                 <div className="space-y-2">
                   {nodeAlerts.length === 0 ? (
-                    <div className="flex flex-col items-center py-12 text-slate-500">
+                    <div className="flex flex-col items-center py-12 text-muted-foreground">
                       <CheckCircle2 className="h-8 w-8 mb-2 text-green-500" />
                       <p>No alerts for this node</p>
                     </div>
                   ) : nodeAlerts.map(a => (
-                    <div key={a.id} className={`flex items-center gap-4 p-3 rounded-xl bg-slate-900 border ${a.severity === "Critical" ? "border-red-500/50" : a.severity === "Warning" ? "border-yellow-500/50" : "border-slate-800"}`}>
-                      <AlertTriangle className={`h-5 w-5 flex-shrink-0 ${a.severity === "Critical" ? "text-red-400" : "text-yellow-400"}`} />
+                    <div key={a.id} className={`flex items-center gap-4 p-3 rounded-xl bg-card border ${a.severity === "Critical" ? "border-red-500/50" : a.severity === "Warning" ? "border-yellow-500/50" : "border-border"}`}>
+                      <AlertTriangle className={`h-5 w-5 flex-shrink-0 ${a.severity === "Critical" ? "text-red-500" : "text-yellow-500"}`} />
                       <div className="flex-1">
-                        <p className="text-sm font-medium text-white">{a.message}</p>
-                        <p className="text-xs text-slate-400">{a.alert_type} • {new Date(a.created_date).toLocaleString("en-GB")}</p>
+                        <p className="text-sm font-medium text-foreground">{a.message}</p>
+                        <p className="text-xs text-muted-foreground">{a.alert_type} • {new Date(a.created_date).toLocaleString("en-GB")}</p>
                       </div>
                       <div className="flex gap-2">
-                        <span className={`px-2 py-0.5 rounded text-xs ${a.status === "Open" ? "bg-red-500/20 text-red-400" : "bg-slate-700 text-slate-400"}`}>{a.status}</span>
+                        <span className={`px-2 py-0.5 rounded text-xs ${a.status === "Open" ? "bg-red-500/20 text-red-500" : "bg-muted text-muted-foreground"}`}>{a.status}</span>
                         {a.status === "Open" && (
-                          <Button size="sm" variant="outline" className="border-slate-700 text-xs h-7" onClick={() => ackAlert(a.id)}>Ack</Button>
+                          <Button size="sm" variant="outline" className="text-xs h-7" onClick={() => ackAlert(a.id)}>Ack</Button>
                         )}
                       </div>
                     </div>
@@ -197,16 +197,16 @@ export default function RMM() {
 
               {tab === "remote" && (
                 <div className="space-y-4">
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-                    <div className="p-3 border-b border-slate-800">
-                      <h3 className="text-sm font-semibold text-slate-300">MeshCentral Remote Session</h3>
+                  <div className="bg-card border border-border rounded-xl overflow-hidden">
+                    <div className="p-3 border-b border-border">
+                      <h3 className="text-sm font-semibold text-foreground">MeshCentral Remote Session</h3>
                     </div>
                     {selected.meshcentral_id ? (
                       <iframe src={`${MESH_URL}/control.ashx?nodeid=${selected.meshcentral_id}&viewmode=11`}
                         className="w-full h-[calc(100vh-300px)]" title="Remote Control" allow="fullscreen" />
                     ) : (
-                      <div className="h-64 flex items-center justify-center text-slate-500">
-                        No MeshCentral ID configured. Set the meshcentral_id on this node&apos;s asset record.
+                      <div className="h-64 flex items-center justify-center text-muted-foreground">
+                        No MeshCentral ID configured.
                       </div>
                     )}
                   </div>
