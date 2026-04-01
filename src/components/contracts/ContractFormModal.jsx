@@ -17,7 +17,9 @@ export default function ContractFormModal({ contract, clients, templates, onClos
     const t = templates.find(t => t.id === templateId);
     if (!t) return;
     set("title", t.name);
+    set("template_id", t.id);
     if (t.default_billing_cycle) set("billing_cycle", t.default_billing_cycle);
+    if (t.content) set("content", t.content);
   };
 
   const save = async () => {
@@ -89,6 +91,11 @@ export default function ContractFormModal({ contract, clients, templates, onClos
           <div className="md:col-span-2 flex items-center gap-2">
             <input type="checkbox" checked={form.auto_renew || false} onChange={e => set("auto_renew", e.target.checked)} className="rounded" />
             <label className="text-sm text-slate-300">Auto Renew</label>
+          </div>
+          <div className="md:col-span-2">
+            <label className="text-xs text-slate-400 mb-1 block">Contract Content</label>
+            <p className="text-xs text-slate-500 mb-1">Placeholders: {"{{client_name}}"}, {"{{start_date}}"}, {"{{end_date}}"}, {"{{value}}"}</p>
+            <textarea value={form.content || ""} onChange={e => set("content", e.target.value)} rows={8} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-y font-mono" />
           </div>
           <div className="md:col-span-2">
             <label className="text-xs text-slate-400 mb-1 block">Notes</label>

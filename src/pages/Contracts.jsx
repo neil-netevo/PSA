@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { FileText, Plus, Search, ChevronUp, ChevronDown, Mail } from "lucide-react";
+import { FileText, Plus, Search, ChevronUp, ChevronDown, Mail, LayoutTemplate } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
+import ContractTemplateManager from "@/components/contracts/ContractTemplateManager";
 
 export default function Contracts() {
   const [contracts, setContracts] = useState([]);
@@ -16,6 +17,7 @@ export default function Contracts() {
   const [showModal, setShowModal] = useState(false);
   const [editContract, setEditContract] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState("contracts");
 
   const load = () => {
     Promise.all([
@@ -62,63 +64,80 @@ export default function Contracts() {
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><FileText className="h-6 w-6 text-blue-500" /> Contracts</h1>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditContract(null); setShowModal(true); }}>
-          <Plus className="h-4 w-4 mr-1" /> New Contract
-        </Button>
+        {tab === "contracts" && (
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditContract(null); setShowModal(true); }}>
+            <Plus className="h-4 w-4 mr-1" /> New Contract
+          </Button>
+        )}
       </div>
 
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..." className="pl-9" />
-        </div>
-        {["All", "Draft", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => (
-          <button key={s} onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
+      <div className="flex gap-1 border-b border-border">
+        {[["contracts", FileText, "Contracts"], ["templates", LayoutTemplate, "Templates"]].map(([k, Icon, l]) => (
+          <button key={k} onClick={() => setTab(k)}
+            className={`flex items-center gap-2 px-4 py-2 text-sm border-b-2 transition-colors ${tab === k ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            <Icon className="h-4 w-4" />{l}
+          </button>
         ))}
       </div>
 
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted/50">
-              {[["contract_number", "#"], ["title", "Title"], ["client_id", "Client"], ["billing_cycle", "Billing"], ["value", "Value"], ["start_date", "Start"], ["end_date", "End"], ["status", "Status"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
-                  <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
-                </th>
-              ))}
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
-              : filtered.length === 0 ? <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No contracts found</td></tr>
-                : filtered.map(c => (
-                  <tr key={c.id} onDoubleClick={() => { setEditContract(c); setShowModal(true); }}
-                    className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{c.contract_number}</td>
-                    <td className="px-4 py-3 font-medium text-foreground">{c.title}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{getClientName(c.client_id)}</td>
-                    <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.billing_cycle}</span></td>
-                    <td className="px-4 py-3 font-medium text-foreground">£{(c.value || 0).toFixed(2)}</td>
-                    <td className="px-4 py-3 text-muted-foreground text-xs">{c.start_date}</td>
-                    <td className="px-4 py-3 text-xs">
-                      {c.end_date ? <span className={new Date(c.end_date) < new Date() && c.status === "Active" ? "text-red-500" : "text-muted-foreground"}>{c.end_date}</span> : "-"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailContract(c)}><Mail className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setEditContract(c); setShowModal(true); }}>Edit</Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-          </tbody>
-        </table>
-      </div>
+      {tab === "templates" && <ContractTemplateManager templates={templates} setTemplates={setTemplates} />}
+
+      {tab === "contracts" && (
+        <>
+          <div className="flex gap-3 flex-wrap">
+            <div className="relative flex-1 min-w-48">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..." className="pl-9" />
+            </div>
+            {["All", "Draft", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => (
+              <button key={s} onClick={() => setStatusFilter(s)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
+            ))}
+          </div>
+
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/50">
+                  {[["contract_number", "#"], ["title", "Title"], ["client_id", "Client"], ["billing_cycle", "Billing"], ["value", "Value"], ["start_date", "Start"], ["end_date", "End"], ["status", "Status"]].map(([f, l]) => (
+                    <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
+                      <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
+                    </th>
+                  ))}
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+                  : filtered.length === 0 ? <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No contracts found</td></tr>
+                    : filtered.map(c => (
+                      <tr key={c.id} onDoubleClick={() => { setEditContract(c); setShowModal(true); }}
+                        className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
+                        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{c.contract_number}</td>
+                        <td className="px-4 py-3 font-medium text-foreground">{c.title}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{getClientName(c.client_id)}</td>
+                        <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.billing_cycle}</span></td>
+                        <td className="px-4 py-3 font-medium text-foreground">£{(c.value || 0).toFixed(2)}</td>
+                        <td className="px-4 py-3 text-muted-foreground text-xs">{c.start_date}</td>
+                        <td className="px-4 py-3 text-xs">
+                          {c.end_date ? <span className={new Date(c.end_date) < new Date() && c.status === "Active" ? "text-red-500" : "text-muted-foreground"}>{c.end_date}</span> : "-"}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex gap-1">
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailContract(c)}><Mail className="h-3.5 w-3.5" /></Button>
+                            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setEditContract(c); setShowModal(true); }}>Edit</Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       {showModal && <ContractFormModal contract={editContract} clients={clients} templates={templates} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
     </div>

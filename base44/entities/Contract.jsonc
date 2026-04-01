@@ -1,0 +1,99 @@
+{
+  "name": "Contract",
+  "type": "object",
+  "properties": {
+    "contract_number": {
+      "type": "string",
+      "title": "Contract #"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "template_id": {
+      "type": "string",
+      "title": "Template"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Draft",
+        "Active",
+        "Expired",
+        "Cancelled",
+        "Pending Renewal"
+      ]
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+    },
+    "value": {
+      "type": "number",
+      "title": "Value"
+    },
+    "billing_cycle": {
+      "type": "string",
+      "title": "Billing Cycle",
+      "enum": [
+        "Monthly",
+        "Quarterly",
+        "Annually",
+        "One-off"
+      ]
+    },
+    "auto_renew": {
+      "type": "boolean",
+      "title": "Auto Renew"
+    },
+    "sla_policy_id": {
+      "type": "string",
+      "title": "SLA Policy"
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Services"
+    },
+    "content": {
+      "type": "string",
+      "title": "Contract Content"
+    },
+    "out_of_hours_contact": {
+      "type": "string",
+      "title": "Out of Hours Contact"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "signed_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Signed Date"
+    },
+    "next_invoice_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Next Invoice Date"
+    }
+  },
+  "required": [
+    "client_id",
+    "title",
+    "status"
+  ]
+}
