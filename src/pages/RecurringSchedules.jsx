@@ -1,0 +1,132 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
+
+const FREQ_COLORS = {
+  Daily: "bg-purple-100 text-purple-700",
+  Weekly: "bg-blue-100 text-blue-700",
+  Monthly: "bg-green-100 text-green-700",
+  Annually: "bg-orange-100 text-orange-700",
+};
+
+export default function RecurringSchedules() {
+  const [schedules, setSchedules] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editSchedule, setEditSchedule] = useState(null);
+
+  const load = async () => {
+    setLoading(true);
+    const data = await base44.entities.RecurringSchedule.list("-created_date");
+    setSchedules(data);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const toggleActive = async (s) => {
+    await base44.entities.RecurringSchedule.update(s.id, { is_active: !s.is_active });
+    load();
+  };
+
+  const deleteSchedule = async (id) => {
+    if (!confirm("Delete this recurring schedule?")) return;
+    await base44.entities.RecurringSchedule.delete(id);
+    load();
+  };
+
+  return (
+    <div className="p-6 space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <RefreshCw className="h-6 w-6 text-blue-500" /> Recurring Schedules
+        </h1>
+        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white"
+          onClick={() => { setEditSchedule(null); setShowModal(true); }}>
+          <Plus className="h-4 w-4 mr-1" /> New Schedule
+        </Button>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/50">
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Name</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Frequency</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Start Date</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Next Run</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Last Run</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+            ) : schedules.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="text-center py-16">
+                  <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-muted-foreground">No recurring schedules yet</p>
+                  <Button size="sm" className="mt-3 bg-blue-600 hover:bg-blue-700 text-white"
+                    onClick={() => { setEditSchedule(null); setShowModal(true); }}>
+                    <Plus className="h-4 w-4 mr-1" /> Create First Schedule
+                  </Button>
+                </td>
+              </tr>
+            ) : schedules.map(s => (
+              <tr key={s.id} className="border-b border-border hover:bg-muted/50 cursor-pointer"
+                onDoubleClick={() => { setEditSchedule(s); setShowModal(true); }}>
+                <td className="px-4 py-3 font-medium text-foreground">{s.name}</td>
+                <td className="px-4 py-3">
+                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.reference_entity_type === 'Invoice' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
+                    {s.reference_entity_type}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${FREQ_COLORS[s.frequency] || 'bg-muted text-muted-foreground'}`}>
+                    {s.interval > 1 ? `Every ${s.interval} ` : ''}{s.frequency}
+                  </span>
+                </td>
+                <td className="px-4 py-3 text-muted-foreground">{s.start_date}</td>
+                <td className="px-4 py-3 text-foreground font-medium">{s.next_run_date}</td>
+                <td className="px-4 py-3 text-muted-foreground">{s.last_run_date || '—'}</td>
+                <td className="px-4 py-3">
+                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.is_active ? 'bg-green-100 text-green-700' : 'bg-muted text-muted-foreground'}`}>
+                    {s.is_active ? 'Active' : 'Paused'}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" className="h-7 text-xs"
+                      onClick={() => { setEditSchedule(s); setShowModal(true); }}>Edit</Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleActive(s)}>
+                      {s.is_active
+                        ? <ToggleRight className="h-4 w-4 text-green-500" />
+                        : <ToggleLeft className="h-4 w-4 text-muted-foreground" />}
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600"
+                      onClick={() => deleteSchedule(s.id)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {showModal && (
+        <RecurringScheduleFormModal
+          schedule={editSchedule}
+          onClose={() => setShowModal(false)}
+          onSave={() => { setShowModal(false); load(); }}
+        />
+      )}
+    </div>
+  );
+}

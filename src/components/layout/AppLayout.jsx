@@ -3,7 +3,7 @@ import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   Receipt, ClipboardList, Settings, ShieldCheck, BarChart2,
-  ChevronLeft, ChevronRight, Bell, Search, LogOut, Zap, ShoppingCart, Building2, Sun, Moon
+  ChevronLeft, ChevronRight, Bell, Search, LogOut, Zap, ShoppingCart, Building2, Sun, Moon, RefreshCw
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ const navItems = [
   { path: "/quotes", icon: ClipboardList, label: "Quotes" },
   { path: "/invoices", icon: Receipt, label: "Invoices" },
   { path: "/contracts", icon: FileText, label: "Contracts" },
+  { path: "/recurring", icon: RefreshCw, label: "Recurring" },
   { path: "/reports", icon: BarChart2, label: "Reports" },
   { path: "/security", icon: ShieldCheck, label: "Security" },
   { path: "/settings", icon: Settings, label: "Settings" },

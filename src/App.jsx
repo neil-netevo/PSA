@@ -12,6 +12,7 @@ import EPOS from "@/pages/EPOS";
 import Quotes from "@/pages/Quotes";
 import Invoices from "@/pages/Invoices";
 import Contracts from "@/pages/Contracts";
+import RecurringSchedules from "@/pages/RecurringSchedules";
 import Reports from "@/pages/Reports";
 import Security from "@/pages/Security";
 import Settings from "@/pages/Settings";
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="/quotes" element={<Quotes />} />
             <Route path="/invoices" element={<Invoices />} />
             <Route path="/contracts" element={<Contracts />} />
+            <Route path="/recurring" element={<RecurringSchedules />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/security" element={<Security />} />
             <Route path="/settings" element={<Settings />} />
