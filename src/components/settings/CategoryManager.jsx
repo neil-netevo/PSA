@@ -25,6 +25,7 @@ function AddRow({ value, onChange, onAdd }) {
 export default function CategoryManager({ categories, setCategories }) {
   const [adding, setAdding] = useState({});
   const [expanded, setExpanded] = useState({});
+  const [editing, setEditing] = useState({}); // { id: name }
 
   const topLevel = categories.filter(c => !c.parent_id);
   const children = (parentId) => categories.filter(c => c.parent_id === parentId);
@@ -39,6 +40,16 @@ export default function CategoryManager({ categories, setCategories }) {
     if (parentId) setExpanded(prev => ({ ...prev, [parentId]: true }));
   };
 
+  const startEdit = (cat) => setEditing(prev => ({ ...prev, [cat.id]: cat.name }));
+
+  const saveEdit = async (id) => {
+    const name = editing[id]?.trim();
+    if (!name) return;
+    await base44.entities.ProductCategory.update(id, { name });
+    setCategories(prev => prev.map(c => c.id === id ? { ...c, name } : c));
+    setEditing(prev => { const n = { ...prev }; delete n[id]; return n; });
+  };
+
   const deleteCategory = async (id) => {
     const hasChildren = categories.some(c => c.parent_id === id);
     if (hasChildren) { alert("Remove sub-categories first."); return; }
@@ -50,11 +61,17 @@ export default function CategoryManager({ categories, setCategories }) {
 
   const renderL3 = (cat) => (
     <div key={cat.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg hover:bg-slate-800/50 group">
-      <span className="text-sm text-slate-300 flex items-center gap-2">
-        <span className="w-1.5 h-1.5 rounded-full bg-slate-600 flex-shrink-0" />
-        {cat.name}
-      </span>
-      <button onClick={() => deleteCategory(cat.id)} className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 transition-opacity">
+      {editing[cat.id] !== undefined ? (
+        <input autoFocus value={editing[cat.id]} onChange={e => setEditing(p => ({ ...p, [cat.id]: e.target.value }))}
+          onBlur={() => saveEdit(cat.id)} onKeyDown={e => { if (e.key === "Enter") saveEdit(cat.id); if (e.key === "Escape") setEditing(p => { const n={...p}; delete n[cat.id]; return n; }); }}
+          className="flex-1 bg-slate-700 border border-blue-500 rounded px-2 py-0.5 text-sm text-white outline-none" />
+      ) : (
+        <span className="text-sm text-slate-300 flex items-center gap-2 flex-1 cursor-pointer" onDoubleClick={() => startEdit(cat)}>
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-600 flex-shrink-0" />
+          {cat.name}
+        </span>
+      )}
+      <button onClick={() => deleteCategory(cat.id)} className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 transition-opacity ml-2">
         <Trash2 className="h-3.5 w-3.5" />
       </button>
     </div>
@@ -65,13 +82,19 @@ export default function CategoryManager({ categories, setCategories }) {
     const open = expanded[cat.id];
     return (
       <div key={cat.id} className="ml-4 mb-1">
-        <div className="flex items-center justify-between py-1.5 px-3 rounded-lg hover:bg-slate-800/50 group cursor-pointer" onClick={() => toggle(cat.id)}>
-          <span className="text-sm text-slate-200 flex items-center gap-2">
-            {open ? <ChevronDown className="h-3 w-3 text-slate-400" /> : <ChevronRight className="h-3 w-3 text-slate-400" />}
-            <Folder className="h-3.5 w-3.5 text-blue-400" />
-            {cat.name}
-            {subs.length > 0 && <span className="text-xs text-slate-500">({subs.length})</span>}
-          </span>
+        <div className="flex items-center justify-between py-1.5 px-3 rounded-lg hover:bg-slate-800/50 group cursor-pointer" onClick={() => !editing[cat.id] && toggle(cat.id)}>
+          {editing[cat.id] !== undefined ? (
+            <input autoFocus value={editing[cat.id]} onChange={e => setEditing(p => ({ ...p, [cat.id]: e.target.value }))}
+              onBlur={() => saveEdit(cat.id)} onKeyDown={e => { if (e.key === "Enter") saveEdit(cat.id); if (e.key === "Escape") setEditing(p => { const n={...p}; delete n[cat.id]; return n; }); }}
+              className="flex-1 bg-slate-700 border border-blue-500 rounded px-2 py-0.5 text-sm text-slate-200 outline-none" onClick={e => e.stopPropagation()} />
+          ) : (
+            <span className="text-sm text-slate-200 flex items-center gap-2">
+              {open ? <ChevronDown className="h-3 w-3 text-slate-400" /> : <ChevronRight className="h-3 w-3 text-slate-400" />}
+              <Folder className="h-3.5 w-3.5 text-blue-400" />
+              <span className="cursor-text" onDoubleClick={e => { e.stopPropagation(); startEdit(cat); }}>{cat.name}</span>
+              {subs.length > 0 && <span className="text-xs text-slate-500">({subs.length})</span>}
+            </span>
+          )}
           <button onClick={e => { e.stopPropagation(); deleteCategory(cat.id); }} className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 transition-opacity">
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -95,13 +118,19 @@ export default function CategoryManager({ categories, setCategories }) {
     const open = expanded[cat.id];
     return (
       <div key={cat.id} className="bg-slate-900 border border-slate-800 rounded-xl mb-2 overflow-hidden">
-        <div className="flex items-center justify-between py-3 px-4 cursor-pointer hover:bg-slate-800/50" onClick={() => toggle(cat.id)}>
-          <span className="font-medium text-white flex items-center gap-2">
-            {open ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
-            <FolderOpen className="h-4 w-4 text-yellow-400" />
-            {cat.name}
-            {subs.length > 0 && <span className="text-xs text-slate-500 font-normal">({subs.length} sub)</span>}
-          </span>
+        <div className="flex items-center justify-between py-3 px-4 cursor-pointer hover:bg-slate-800/50" onClick={() => !editing[cat.id] && toggle(cat.id)}>
+          {editing[cat.id] !== undefined ? (
+            <input autoFocus value={editing[cat.id]} onChange={e => setEditing(p => ({ ...p, [cat.id]: e.target.value }))}
+              onBlur={() => saveEdit(cat.id)} onKeyDown={e => { if (e.key === "Enter") saveEdit(cat.id); if (e.key === "Escape") setEditing(p => { const n={...p}; delete n[cat.id]; return n; }); }}
+              className="flex-1 bg-slate-700 border border-blue-500 rounded px-2 py-1 text-sm font-medium text-white outline-none" onClick={e => e.stopPropagation()} />
+          ) : (
+            <span className="font-medium text-white flex items-center gap-2">
+              {open ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
+              <FolderOpen className="h-4 w-4 text-yellow-400" />
+              <span onDoubleClick={e => { e.stopPropagation(); startEdit(cat); }}>{cat.name}</span>
+              {subs.length > 0 && <span className="text-xs text-slate-500 font-normal">({subs.length} sub)</span>}
+            </span>
+          )}
           <button onClick={e => { e.stopPropagation(); deleteCategory(cat.id); }} className="text-slate-500 hover:text-red-400">
             <Trash2 className="h-4 w-4" />
           </button>
