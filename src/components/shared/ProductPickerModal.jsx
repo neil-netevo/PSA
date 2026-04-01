@@ -18,12 +18,24 @@ export default function ProductPickerModal({ onSelect, onClose }) {
     ]).then(([p, c]) => { setProducts(p); setCategories(c); setLoading(false); });
   }, []);
 
+  // Get all descendant category IDs for a given parent (recursive)
+  const getDescendantIds = (parentId) => {
+    const children = categories.filter(c => c.parent_id === parentId);
+    return [parentId, ...children.flatMap(c => getDescendantIds(c.id))];
+  };
+
+  const topLevelCats = categories.filter(c => !c.parent_id);
+
   const filtered = products
     .filter(p => {
       const q = search.toLowerCase();
       return p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
     })
-    .filter(p => catFilter === "All" || p.category_id === catFilter);
+    .filter(p => {
+      if (catFilter === "All") return true;
+      const validIds = getDescendantIds(catFilter);
+      return validIds.includes(p.category_id);
+    });
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -45,7 +57,7 @@ export default function ProductPickerModal({ onSelect, onClose }) {
               className={`px-3 py-1 rounded-lg text-xs font-medium flex-shrink-0 transition-colors ${catFilter === "All" ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
               All
             </button>
-            {categories.map(c => (
+            {topLevelCats.map(c => (
               <button key={c.id} onClick={() => setCatFilter(c.id)}
                 className={`px-3 py-1 rounded-lg text-xs font-medium flex-shrink-0 transition-colors ${catFilter === c.id ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
                 {c.name}
