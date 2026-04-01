@@ -4,19 +4,38 @@ import { Plus, Trash2, ChevronRight, ChevronDown, FolderOpen, Folder } from "luc
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+// AddRow must be outside the component to avoid remounting on every render (which causes input focus loss)
+function AddRow({ value, onChange, onAdd }) {
+  return (
+    <div className="flex gap-2 mt-2">
+      <Input
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder="New category name..."
+        className="bg-slate-800 border-slate-700 text-white text-sm h-8"
+        onKeyDown={e => e.key === "Enter" && onAdd()}
+      />
+      <Button size="sm" onClick={onAdd} disabled={!value?.trim()} className="bg-blue-600 hover:bg-blue-700 h-8 px-3 flex-shrink-0">
+        <Plus className="h-3 w-3 mr-1" /> Add
+      </Button>
+    </div>
+  );
+}
+
 export default function CategoryManager({ categories, setCategories }) {
-  const [adding, setAdding] = useState({}); // { parentId: "name" }
+  const [adding, setAdding] = useState({});
   const [expanded, setExpanded] = useState({});
 
   const topLevel = categories.filter(c => !c.parent_id);
   const children = (parentId) => categories.filter(c => c.parent_id === parentId);
 
   const addCategory = async (parentId = null) => {
-    const name = adding[parentId || "root"] || "";
+    const key = parentId || "root";
+    const name = adding[key] || "";
     if (!name.trim()) return;
     const created = await base44.entities.ProductCategory.create({ name: name.trim(), parent_id: parentId || undefined });
     setCategories(prev => [...prev, created]);
-    setAdding(prev => ({ ...prev, [parentId || "root"]: "" }));
+    setAdding(prev => ({ ...prev, [key]: "" }));
     if (parentId) setExpanded(prev => ({ ...prev, [parentId]: true }));
   };
 
@@ -28,24 +47,6 @@ export default function CategoryManager({ categories, setCategories }) {
   };
 
   const toggle = (id) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
-
-  const AddRow = ({ parentId }) => {
-    const key = parentId || "root";
-    return (
-      <div className="flex gap-2 mt-2">
-        <Input
-          value={adding[key] || ""}
-          onChange={e => setAdding(prev => ({ ...prev, [key]: e.target.value }))}
-          placeholder="New category name..."
-          className="bg-slate-800 border-slate-700 text-white text-sm h-8"
-          onKeyDown={e => e.key === "Enter" && addCategory(parentId)}
-        />
-        <Button size="sm" onClick={() => addCategory(parentId)} disabled={!adding[key]?.trim()} className="bg-blue-600 hover:bg-blue-700 h-8 px-3 flex-shrink-0">
-          <Plus className="h-3 w-3 mr-1" /> Add
-        </Button>
-      </div>
-    );
-  };
 
   const renderL3 = (cat) => (
     <div key={cat.id} className="flex items-center justify-between py-1.5 px-3 rounded-lg hover:bg-slate-800/50 group">
@@ -78,7 +79,11 @@ export default function CategoryManager({ categories, setCategories }) {
         {open && (
           <div className="ml-4 mt-1 border-l border-slate-800 pl-2">
             {subs.map(renderL3)}
-            <AddRow parentId={cat.id} />
+            <AddRow
+              value={adding[cat.id] || ""}
+              onChange={v => setAdding(prev => ({ ...prev, [cat.id]: v }))}
+              onAdd={() => addCategory(cat.id)}
+            />
           </div>
         )}
       </div>
@@ -105,7 +110,11 @@ export default function CategoryManager({ categories, setCategories }) {
           <div className="px-4 pb-3 border-t border-slate-800">
             <div className="mt-2">
               {subs.map(renderL2)}
-              <AddRow parentId={cat.id} />
+              <AddRow
+                value={adding[cat.id] || ""}
+                onChange={v => setAdding(prev => ({ ...prev, [cat.id]: v }))}
+                onAdd={() => addCategory(cat.id)}
+              />
             </div>
           </div>
         )}
@@ -124,7 +133,11 @@ export default function CategoryManager({ categories, setCategories }) {
 
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
         <p className="text-xs text-slate-500 mb-2 font-semibold uppercase tracking-wider">Add Top-Level Category</p>
-        <AddRow parentId={null} />
+        <AddRow
+          value={adding["root"] || ""}
+          onChange={v => setAdding(prev => ({ ...prev, root: v }))}
+          onAdd={() => addCategory(null)}
+        />
       </div>
     </div>
   );

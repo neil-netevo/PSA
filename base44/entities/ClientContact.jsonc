@@ -1,0 +1,46 @@
+{
+  "name": "ClientContact",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "first_name": {
+      "type": "string",
+      "title": "First Name"
+    },
+    "last_name": {
+      "type": "string",
+      "title": "Last Name"
+    },
+    "job_title": {
+      "type": "string",
+      "title": "Job Title"
+    },
+    "email": {
+      "type": "string",
+      "title": "Email"
+    },
+    "phone": {
+      "type": "string",
+      "title": "Phone"
+    },
+    "mobile": {
+      "type": "string",
+      "title": "Mobile"
+    },
+    "is_primary": {
+      "type": "boolean",
+      "title": "Primary Contact"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "client_id",
+    "first_name"
+  ]
+}

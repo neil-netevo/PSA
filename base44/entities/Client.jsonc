@@ -1,0 +1,137 @@
+{
+  "name": "Client",
+  "type": "object",
+  "properties": {
+    "company_name": {
+      "type": "string",
+      "title": "Company Name"
+    },
+    "first_name": {
+      "type": "string",
+      "title": "First Name"
+    },
+    "last_name": {
+      "type": "string",
+      "title": "Last Name"
+    },
+    "email": {
+      "type": "string",
+      "title": "Email"
+    },
+    "phone": {
+      "type": "string",
+      "title": "Phone"
+    },
+    "mobile": {
+      "type": "string",
+      "title": "Mobile"
+    },
+    "address_line1": {
+      "type": "string",
+      "title": "Address Line 1"
+    },
+    "address_line2": {
+      "type": "string",
+      "title": "Address Line 2"
+    },
+    "city": {
+      "type": "string",
+      "title": "City"
+    },
+    "county": {
+      "type": "string",
+      "title": "County"
+    },
+    "postcode": {
+      "type": "string",
+      "title": "Postcode"
+    },
+    "country": {
+      "type": "string",
+      "title": "Country",
+      "default": "UK"
+    },
+    "client_type": {
+      "type": "string",
+      "title": "Client Type",
+      "enum": [
+        "Managed Services",
+        "Break/Fix",
+        "Retail",
+        "Internal",
+        "Prospect"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Active",
+        "Inactive",
+        "Prospect",
+        "On Hold"
+      ]
+    },
+    "sla_policy_id": {
+      "type": "string",
+      "title": "SLA Policy"
+    },
+    "contract_id": {
+      "type": "string",
+      "title": "Contract"
+    },
+    "website": {
+      "type": "string",
+      "title": "Website"
+    },
+    "vat_number": {
+      "type": "string",
+      "title": "VAT Number"
+    },
+    "company_number": {
+      "type": "string",
+      "title": "Company Number"
+    },
+    "account_number": {
+      "type": "string",
+      "title": "Account Number"
+    },
+    "credit_limit": {
+      "type": "number",
+      "title": "Credit Limit"
+    },
+    "payment_terms": {
+      "type": "string",
+      "title": "Payment Terms",
+      "enum": [
+        "Immediate",
+        "7 Days",
+        "14 Days",
+        "30 Days",
+        "60 Days"
+      ]
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "caller_id": {
+      "type": "string",
+      "title": "Caller ID"
+    },
+    "is_walk_in": {
+      "type": "boolean",
+      "title": "Walk-in Client"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    }
+  },
+  "required": [
+    "company_name"
+  ]
+}

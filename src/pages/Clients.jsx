@@ -31,7 +31,8 @@ export default function Clients() {
   const filtered = clients
     .filter(c => {
       const q = search.toLowerCase();
-      return (c.company_name?.toLowerCase().includes(q) || c.contact_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || c.phone?.includes(q));
+      const contact = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase();
+      return (c.company_name?.toLowerCase().includes(q) || contact.includes(q) || c.email?.toLowerCase().includes(q) || c.phone?.includes(q));
     })
     .filter(c => filterType === "All" || c.client_type === filterType)
     .sort((a, b) => {
@@ -46,8 +47,8 @@ export default function Clients() {
   const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
   const exportCSV = () => {
-    const headers = ["Company", "Contact", "Email", "Phone", "Type", "Status", "City"];
-    const rows = filtered.map(c => [c.company_name, c.contact_name, c.email, c.phone, c.client_type, c.status, c.city].join(","));
+    const headers = ["Company", "First Name", "Last Name", "Email", "Phone", "Type", "Status", "City"];
+    const rows = filtered.map(c => [c.company_name, c.first_name, c.last_name, c.email, c.phone, c.client_type, c.status, c.city].join(","));
     const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "clients.csv"; a.click();
   };
@@ -92,7 +93,7 @@ export default function Clients() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              {[["company_name", "Company"], ["contact_name", "Contact"], ["email", "Email"], ["phone", "Phone"], ["client_type", "Type"], ["status", "Status"], ["city", "City"]].map(([f, l]) => (
+              {[["company_name", "Company"], ["first_name", "Contact"], ["email", "Email"], ["phone", "Phone"], ["client_type", "Type"], ["status", "Status"], ["city", "City"]].map(([f, l]) => (
                 <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground"
                   onClick={() => handleSort(f)}>
                   <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
@@ -109,7 +110,7 @@ export default function Clients() {
             ) : filtered.map(c => (
               <tr key={c.id} className="border-b border-border hover:bg-muted/50 transition-colors">
                 <td className="px-4 py-3 font-medium text-foreground">{c.company_name}</td>
-                <td className="px-4 py-3 text-foreground">{c.contact_name}</td>
+                <td className="px-4 py-3 text-foreground">{[c.first_name, c.last_name].filter(Boolean).join(" ") || "-"}</td>
                 <td className="px-4 py-3 text-muted-foreground">
                   {c.email && <a href={`mailto:${c.email}`} className="hover:text-blue-500">{c.email}</a>}
                 </td>

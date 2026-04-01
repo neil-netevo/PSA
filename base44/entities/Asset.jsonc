@@ -1,0 +1,130 @@
+{
+  "name": "Asset",
+  "type": "object",
+  "properties": {
+    "asset_tag": {
+      "type": "string",
+      "title": "Asset Tag"
+    },
+    "name": {
+      "type": "string",
+      "title": "Asset Name"
+    },
+    "asset_type": {
+      "type": "string",
+      "title": "Type",
+      "enum": [
+        "Desktop",
+        "Laptop",
+        "Server",
+        "Network Device",
+        "Printer",
+        "Mobile",
+        "Tablet",
+        "Monitor",
+        "Phone System",
+        "Other"
+      ]
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "contact_id": {
+      "type": "string",
+      "title": "Contact"
+    },
+    "product_id": {
+      "type": "string",
+      "title": "Product"
+    },
+    "serial_number": {
+      "type": "string",
+      "title": "Serial Number"
+    },
+    "barcode": {
+      "type": "string",
+      "title": "Barcode"
+    },
+    "manufacturer": {
+      "type": "string",
+      "title": "Manufacturer"
+    },
+    "model": {
+      "type": "string",
+      "title": "Model"
+    },
+    "purchase_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Purchase Date"
+    },
+    "warranty_expiry": {
+      "type": "string",
+      "format": "date",
+      "title": "Warranty Expiry"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Active",
+        "Inactive",
+        "In Repair",
+        "Retired",
+        "Lost/Stolen"
+      ]
+    },
+    "location": {
+      "type": "string",
+      "title": "Location"
+    },
+    "ip_address": {
+      "type": "string",
+      "title": "IP Address"
+    },
+    "mac_address": {
+      "type": "string",
+      "title": "MAC Address"
+    },
+    "os": {
+      "type": "string",
+      "title": "Operating System"
+    },
+    "os_version": {
+      "type": "string",
+      "title": "OS Version"
+    },
+    "rmm_node_id": {
+      "type": "string",
+      "title": "RMM Node ID"
+    },
+    "custom_data": {
+      "type": "object",
+      "title": "Custom Data"
+    },
+    "snmp_data": {
+      "type": "object",
+      "title": "SNMP Data"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "photo_url": {
+      "type": "string",
+      "title": "Photo URL"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    }
+  },
+  "required": [
+    "name",
+    "asset_type"
+  ]
+}

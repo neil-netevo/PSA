@@ -12,7 +12,8 @@ export default function Security() {
   const [showPasswordId, setShowPasswordId] = useState(null);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
-  const [form, setForm] = useState({ name: "", credential_type: "Login", username: "", encrypted_password: "", url: "", notes: "" });
+  const [contacts, setContacts] = useState([]);
+  const [form, setForm] = useState({ name: "", credential_type: "Login", client_id: "", contact_id: "", username: "", encrypted_password: "", url: "", notes: "" });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -25,12 +26,22 @@ export default function Security() {
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
 
+  const loadContactsForClient = async (clientId) => {
+    if (clientId) {
+      const c = await base44.entities.ClientContact.filter({ client_id: clientId });
+      setContacts(c);
+    } else {
+      setContacts([]);
+    }
+  };
+
   const saveCredential = async () => {
     await base44.entities.SecureCredential.create(form);
     const creds = await base44.entities.SecureCredential.list();
     setCredentials(creds);
     setShowModal(false);
-    setForm({ name: "", credential_type: "Login", username: "", encrypted_password: "", url: "", notes: "" });
+    setForm({ name: "", credential_type: "Login", client_id: "", contact_id: "", username: "", encrypted_password: "", url: "", notes: "" });
+    setContacts([]);
   };
 
   const startPenTest = async () => {
@@ -182,6 +193,22 @@ export default function Security() {
                   {["Login", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Client</label>
+                <select value={form.client_id || ""} onChange={e => { setForm(f => ({ ...f, client_id: e.target.value, contact_id: "" })); loadContactsForClient(e.target.value); }} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                  <option value="">None</option>
+                  {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+                </select>
+              </div>
+              {contacts.length > 0 && (
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">Contact</label>
+                  <select value={form.contact_id || ""} onChange={e => setForm(f => ({ ...f, contact_id: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                    <option value="">None</option>
+                    {contacts.map(c => <option key={c.id} value={c.id}>{c.first_name} {c.last_name}{c.job_title ? ` (${c.job_title})` : ""}</option>)}
+                  </select>
+                </div>
+              )}
             </div>
             <div className="flex justify-end gap-2 p-4 border-t border-border">
               <Button variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
