@@ -15,7 +15,7 @@ export default function ProductPickerModal({ onSelect, onClose }) {
     Promise.all([
       base44.entities.Product.list(),
       base44.entities.ProductCategory.list()
-    ]).then(([p, c]) => { setProducts(p.filter(x => x.is_active !== false)); setCategories(c); setLoading(false); });
+    ]).then(([p, c]) => { setProducts(p); setCategories(c); setLoading(false); });
   }, []);
 
   // Get all descendant category IDs for a given parent (recursive)
