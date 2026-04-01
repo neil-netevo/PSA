@@ -1,12 +1,10 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, AlertTriangle, CheckCircle2, Wifi, WifiOff, Cpu, HardDrive, MemoryStick, Play, ExternalLink, Search, RefreshCw, Plus } from "lucide-react";
+import { Monitor, AlertTriangle, CheckCircle2, Wifi, WifiOff, Cpu, HardDrive, MemoryStick, Search, RefreshCw, Plus } from "lucide-react";
 import AddNodeModal from "@/components/rmm/AddNodeModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
-
-const MESH_URL = "https://agent.clickitservice.co.uk";
 
 export default function RMM() {
   const [nodes, setNodes] = useState([]);
@@ -45,11 +43,7 @@ export default function RMM() {
     load();
   };
 
-  const openRemote = (node) => {
-    if (node.meshcentral_id) {
-      window.open(`${MESH_URL}/control.ashx?nodeid=${node.meshcentral_id}&viewmode=11`, "_blank");
-    }
-  };
+
 
   return (
     <div className="flex h-[calc(100vh-52px)] overflow-hidden">
@@ -78,7 +72,7 @@ export default function RMM() {
           {loading ? <p className="text-muted-foreground text-sm text-center py-8">Loading...</p>
             : filtered.length === 0 ? <p className="text-muted-foreground text-sm text-center py-8">No nodes found</p>
               : filtered.map(n => (
-                <div key={n.id} onClick={() => setSelected(n)} onDoubleClick={() => openRemote(n)}
+                <div key={n.id} onClick={() => setSelected(n)}
                   className={`p-3 border-b border-border/50 cursor-pointer transition-colors hover:bg-muted ${selected?.id === n.id ? "bg-muted border-l-2 border-l-blue-500" : ""}`}>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -117,7 +111,6 @@ export default function RMM() {
             <div className="text-center text-muted-foreground">
               <Monitor className="h-16 w-16 mx-auto mb-3 opacity-30" />
               <p className="text-lg">Select a node to view details</p>
-              <p className="text-sm mt-1">Double-click to open remote session</p>
             </div>
           </div>
         ) : (
@@ -131,9 +124,6 @@ export default function RMM() {
                 </div>
               </div>
               <div className="flex gap-2">
-                <Button size="sm" onClick={() => openRemote(selected)} className="bg-blue-600 hover:bg-blue-700 text-white">
-                  <ExternalLink className="h-4 w-4 mr-1" /> Remote Control
-                </Button>
                 <Link to={`/assets?rmm=${selected.id}`}>
                   <Button variant="outline" size="sm">View Asset</Button>
                 </Link>
@@ -141,7 +131,7 @@ export default function RMM() {
             </div>
 
             <div className="border-b border-border px-4 flex gap-1 bg-card">
-              {["overview", "alerts", "remote"].map(t => (
+              {["overview", "alerts"].map(t => (
                 <button key={t} onClick={() => setTab(t)}
                   className={`px-4 py-2 text-sm capitalize transition-colors border-b-2 ${tab === t ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{t}</button>
               ))}
@@ -163,17 +153,7 @@ export default function RMM() {
                       <p className={`text-2xl font-bold text-${color}-500`}>{val}</p>
                     </div>
                   ))}
-                  <div className="col-span-2 lg:col-span-4 bg-card border border-border rounded-xl p-4">
-                    <h3 className="text-sm font-semibold text-foreground mb-3">MeshCentral Remote Access</h3>
-                    {selected.meshcentral_id ? (
-                      <iframe src={`${MESH_URL}/control.ashx?nodeid=${selected.meshcentral_id}&viewmode=1`}
-                        className="w-full h-64 rounded-lg border border-border" title="Remote View" />
-                    ) : (
-                      <div className="h-32 flex items-center justify-center text-muted-foreground bg-muted rounded-lg">
-                        <p>No MeshCentral ID set for this node</p>
-                      </div>
-                    )}
-                  </div>
+
                 </div>
               )}
 
@@ -202,23 +182,7 @@ export default function RMM() {
                 </div>
               )}
 
-              {tab === "remote" && (
-                <div className="space-y-4">
-                  <div className="bg-card border border-border rounded-xl overflow-hidden">
-                    <div className="p-3 border-b border-border">
-                      <h3 className="text-sm font-semibold text-foreground">MeshCentral Remote Session</h3>
-                    </div>
-                    {selected.meshcentral_id ? (
-                      <iframe src={`${MESH_URL}/control.ashx?nodeid=${selected.meshcentral_id}&viewmode=11`}
-                        className="w-full h-[calc(100vh-300px)]" title="Remote Control" allow="fullscreen" />
-                    ) : (
-                      <div className="h-64 flex items-center justify-center text-muted-foreground">
-                        No MeshCentral ID configured.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
+
             </div>
           </>
         )}
