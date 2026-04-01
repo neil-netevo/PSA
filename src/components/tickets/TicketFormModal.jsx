@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { X } from "lucide-react";
+import AITicketAssistant from "@/components/tickets/AITicketAssistant";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -81,6 +82,10 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             <label className="text-xs text-slate-400 mb-1 block">Description</label>
             <textarea value={form.description || ""} onChange={e => set("description", e.target.value)} rows={4} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
           </div>
+          <AITicketAssistant
+            ticket={form}
+            onApplyResolution={(note) => set("description", (form.description ? form.description + "\n\n--- AI Resolution ---\n" : "") + note)}
+          />
         </div>
         <div className="flex justify-end gap-2 p-4 border-t border-slate-800">
           <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
