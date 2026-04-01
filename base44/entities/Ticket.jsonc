@@ -1,0 +1,143 @@
+{
+  "name": "Ticket",
+  "type": "object",
+  "properties": {
+    "ticket_number": {
+      "type": "string",
+      "title": "Ticket #"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "ticket_type": {
+      "type": "string",
+      "title": "Ticket Type",
+      "enum": [
+        "Managed Services",
+        "Break/Fix Onsite",
+        "Workshop Repair",
+        "Internal IT",
+        "Projects"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "title": "Status"
+    },
+    "priority": {
+      "type": "string",
+      "title": "Priority",
+      "enum": [
+        "Critical",
+        "High",
+        "Medium",
+        "Low"
+      ]
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "asset_id": {
+      "type": "string",
+      "title": "Asset"
+    },
+    "assigned_to": {
+      "type": "string",
+      "title": "Assigned To"
+    },
+    "template_id": {
+      "type": "string",
+      "title": "Template"
+    },
+    "sla_policy_id": {
+      "type": "string",
+      "title": "SLA Policy"
+    },
+    "sla_due_date": {
+      "type": "string",
+      "format": "date-time",
+      "title": "SLA Due Date"
+    },
+    "sla_paused": {
+      "type": "boolean",
+      "title": "SLA Paused"
+    },
+    "sla_pause_reason": {
+      "type": "string",
+      "title": "SLA Pause Reason"
+    },
+    "time_spent_minutes": {
+      "type": "number",
+      "title": "Time Spent (mins)"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Due Date"
+    },
+    "resolved_date": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Resolved Date"
+    },
+    "custom_fields": {
+      "type": "object",
+      "title": "Custom Fields"
+    },
+    "workflow_id": {
+      "type": "string",
+      "title": "Workflow"
+    },
+    "workflow_step": {
+      "type": "string",
+      "title": "Workflow Step"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Parts Used"
+    },
+    "intake_signed": {
+      "type": "boolean",
+      "title": "Intake Form Signed"
+    },
+    "label_printed": {
+      "type": "boolean",
+      "title": "Label Printed"
+    },
+    "receipt_printed": {
+      "type": "boolean",
+      "title": "Receipt Printed"
+    },
+    "is_recurring": {
+      "type": "boolean",
+      "title": "Recurring",
+      "default": false
+    },
+    "recurring_schedule_id": {
+      "type": "string",
+      "title": "Recurring Schedule"
+    }
+  },
+  "required": [
+    "title",
+    "ticket_type",
+    "status",
+    "priority"
+  ]
+}

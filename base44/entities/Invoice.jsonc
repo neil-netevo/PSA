@@ -1,0 +1,110 @@
+{
+  "name": "Invoice",
+  "type": "object",
+  "properties": {
+    "invoice_number": {
+      "type": "string",
+      "title": "Invoice #"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Draft",
+        "Sent",
+        "Paid",
+        "Overdue",
+        "Cancelled",
+        "Partial"
+      ]
+    },
+    "invoice_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Invoice Date"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Due Date"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Line Items"
+    },
+    "subtotal": {
+      "type": "number",
+      "title": "Subtotal"
+    },
+    "vat_amount": {
+      "type": "number",
+      "title": "VAT Amount"
+    },
+    "total": {
+      "type": "number",
+      "title": "Total"
+    },
+    "amount_paid": {
+      "type": "number",
+      "title": "Amount Paid"
+    },
+    "payment_terms": {
+      "type": "string",
+      "title": "Payment Terms"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "source_type": {
+      "type": "string",
+      "title": "Source",
+      "enum": [
+        "Manual",
+        "Ticket",
+        "Contract",
+        "Quote",
+        "EPOS",
+        "Sale",
+        "Recurring"
+      ]
+    },
+    "source_id": {
+      "type": "string",
+      "title": "Source ID"
+    },
+    "ticket_id": {
+      "type": "string",
+      "title": "Ticket"
+    },
+    "quote_id": {
+      "type": "string",
+      "title": "Quote"
+    },
+    "contract_id": {
+      "type": "string",
+      "title": "Contract"
+    },
+    "is_recurring": {
+      "type": "boolean",
+      "title": "Recurring",
+      "default": false
+    },
+    "recurring_schedule_id": {
+      "type": "string",
+      "title": "Recurring Schedule"
+    }
+  },
+  "required": [
+    "client_id",
+    "invoice_date",
+    "status"
+  ]
+}
