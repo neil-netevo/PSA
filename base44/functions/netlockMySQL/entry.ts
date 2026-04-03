@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { createConnection } from 'npm:mysql2@3.11.0/promise';
 
 // Strip protocol and trailing slashes/spaces from host if user entered a full URL
-const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "");
+const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
 
 const dbConfig = {
   host: rawHost,
