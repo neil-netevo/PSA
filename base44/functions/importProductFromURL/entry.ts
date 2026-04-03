@@ -26,7 +26,10 @@ Deno.serve(async (req) => {
 
     let response;
     try {
-      response = await fetch(url, { timeout: 5000 });
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      response = await fetch(url, { signal: controller.signal });
+      clearTimeout(timeout);
     } catch (err) {
       return Response.json({ error: 'Failed to fetch URL', details: err.message }, { status: 400 });
     }
