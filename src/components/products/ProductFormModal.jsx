@@ -46,10 +46,10 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
         const imported = res.data.data;
         setForm(f => ({
           ...f,
-          name: imported.name || f.name,
-          description: imported.description || f.description,
-          sell_price: imported.sell_price || f.sell_price,
-          pdf: imported.pdf || f.pdf,
+          name: imported.name ? String(imported.name).trim() : f.name,
+          description: imported.description ? String(imported.description).trim() : f.description,
+          sell_price: imported.sell_price ? Number(imported.sell_price) : f.sell_price,
+          pdf: imported.pdf ? String(imported.pdf).trim() : f.pdf,
         }));
         setImportUrl("");
       } else {
