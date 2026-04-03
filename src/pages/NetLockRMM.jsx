@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, Shield, Server, RefreshCw, ExternalLink, Users, Bell, Settings, Zap } from "lucide-react";
+import { Monitor, Shield, Server, RefreshCw, ExternalLink, Users, Bell, Settings, Zap, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import NetLockSyncPanel from "@/components/netlock/NetLockSyncPanel";
@@ -20,10 +20,34 @@ export default function NetLockRMM() {
   const [automations, setAutomations] = useState([]);
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [userPermission, setUserPermission] = useState(null);
+  const [permLoading, setPermLoading] = useState(true);
 
   useEffect(() => {
-    loadData();
+    checkPermissionsAndLoad();
   }, []);
+
+  const checkPermissionsAndLoad = async () => {
+    const me = await base44.auth.me();
+    // Get UserPermission record for this user
+    const perms = await base44.entities.UserPermission.filter({ user_email: me.email });
+    const perm = perms[0] || null;
+    setUserPermission(perm);
+    setPermLoading(false);
+
+    // Determine if user can access RMM console
+    const role = perm?.role || me.role;
+    const canAccessRMM = ["Admin", "Technician", "Manager"].includes(role) ||
+      me.role === "admin" ||
+      (perm?.can_access_modules || []).includes("rmm");
+
+    if (canAccessRMM) {
+      // Auto-open the NetLock console
+      window.open(NETLOCK_URL, "_blank");
+    }
+
+    loadData();
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -76,6 +100,16 @@ export default function NetLockRMM() {
           </Button>
         </div>
       </div>
+
+      {/* Permission status banner */}
+      {!permLoading && userPermission && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/50 border border-border rounded-lg px-3 py-2">
+          {["Admin", "Technician", "Manager"].includes(userPermission.role) || (userPermission.can_access_modules || []).includes("rmm")
+            ? <><ExternalLink className="h-3.5 w-3.5 text-green-500" /> Console auto-opened for <strong>{userPermission.role}</strong></>
+            : <><Lock className="h-3.5 w-3.5 text-amber-500" /> Read-only view — your role (<strong>{userPermission.role}</strong>) cannot open the RMM console</>
+          }
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
