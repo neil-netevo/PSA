@@ -6,7 +6,7 @@ const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^http
 
 const dbConfig = {
   host: rawHost,
-  port: parseInt(Deno.env.get("NETLOCK_MYSQL_PORT") || "3306"),
+  port: parseInt(Deno.env.get("NETLOCK_MYSQL_PORT") || "3307"),
   database: (Deno.env.get("NETLOCK_MYSQL_DATABASE") || "").trim(),
   user: (Deno.env.get("NETLOCK_MYSQL_USER") || "").trim(),
   password: Deno.env.get("NETLOCK_MYSQL_PASSWORD"),
