@@ -7,9 +7,11 @@ import { Input } from "@/components/ui/input";
 export default function ClientFormModal({ client, onClose, onSave }) {
   const [tab, setTab] = useState("details");
   const [form, setForm] = useState(client || {
-    company_name: "", first_name: "", last_name: "", email: "", phone: "", mobile: "",
-    address_line1: "", city: "", postcode: "", country: "UK",
-    client_type: "Break/Fix", status: "Active", payment_terms: "30 Days"
+    company_name: "", first_name: "", last_name: "", email: "", phone: "", home_phone: "", mobile: "",
+    address_line1: "", address_line2: "", city: "", county: "", postcode: "", country: "UK", location: "",
+    client_type: "Break/Fix", status: "Active", payment_terms: "30 Days",
+    sms_opt_in: false, email_opt_in: false, newsletter_opt_in: false, gdpr_consent: false,
+    archived: false, tax_rate: "", notes: "", custom_notes: ""
   });
   const [saving, setSaving] = useState(false);
   const [contacts, setContacts] = useState([]);
@@ -54,7 +56,7 @@ export default function ClientFormModal({ client, onClose, onSave }) {
         </div>
 
         <div className="flex gap-1 px-4 border-b border-slate-800 flex-shrink-0">
-          {[["details", "Details"], ["contacts", "Contacts"]].map(([k, l]) => (
+          {[["details", "Details"], ["marketing", "Marketing / GDPR"], ["contacts", "Contacts"]].map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)}
               className={`px-4 py-2 text-sm border-b-2 transition-colors ${tab === k ? "border-blue-500 text-blue-400" : "border-transparent text-slate-400 hover:text-white"}`}>
               {l}
@@ -66,10 +68,10 @@ export default function ClientFormModal({ client, onClose, onSave }) {
           {tab === "details" && (
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Company Name *</label>
+                <label className="text-xs text-slate-400 mb-1 block">Business Name *</label>
                 <Input value={form.company_name || ""} onChange={e => set("company_name", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
               </div>
-              {[["first_name", "First Name"], ["last_name", "Last Name"], ["email", "Email"], ["phone", "Phone"], ["mobile", "Mobile"], ["website", "Website"], ["vat_number", "VAT Number"], ["account_number", "Account Number"]].map(([k, l]) => (
+              {[["first_name", "First Name"], ["last_name", "Last Name"], ["email", "Email"], ["mobile", "Mobile"], ["home_phone", "Home No."], ["phone", "Business No."], ["website", "Website"], ["vat_number", "VAT Number"], ["account_number", "Account Number"]].map(([k, l]) => (
                 <div key={k}>
                   <label className="text-xs text-slate-400 mb-1 block">{l}</label>
                   <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
@@ -87,17 +89,10 @@ export default function ClientFormModal({ client, onClose, onSave }) {
                   {["Active", "Inactive", "Prospect", "On Hold"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
-              <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Address</label>
-                <Input value={form.address_line1 || ""} onChange={e => set("address_line1", e.target.value)} placeholder="Address line 1" className="bg-slate-800 border-slate-700 text-white text-sm mb-2" />
-                <Input value={form.address_line2 || ""} onChange={e => set("address_line2", e.target.value)} placeholder="Address line 2" className="bg-slate-800 border-slate-700 text-white text-sm" />
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Tax Rate %</label>
+                <Input type="number" value={form.tax_rate ?? ""} onChange={e => set("tax_rate", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
               </div>
-              {[["city", "City"], ["county", "County"], ["postcode", "Postcode"]].map(([k, l]) => (
-                <div key={k}>
-                  <label className="text-xs text-slate-400 mb-1 block">{l}</label>
-                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
-                </div>
-              ))}
               <div>
                 <label className="text-xs text-slate-400 mb-1 block">Payment Terms</label>
                 <select value={form.payment_terms || ""} onChange={e => set("payment_terms", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
@@ -105,9 +100,63 @@ export default function ClientFormModal({ client, onClose, onSave }) {
                 </select>
               </div>
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Notes</label>
-                <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={3} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
+                <label className="text-xs text-slate-400 mb-1 block">Address 1</label>
+                <Input value={form.address_line1 || ""} onChange={e => set("address_line1", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
               </div>
+              <div className="md:col-span-2">
+                <label className="text-xs text-slate-400 mb-1 block">Address 2</label>
+                <Input value={form.address_line2 || ""} onChange={e => set("address_line2", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+              </div>
+              {[["city", "Town"], ["county", "County"], ["postcode", "Postcode"], ["location", "Location"]].map(([k, l]) => (
+                <div key={k}>
+                  <label className="text-xs text-slate-400 mb-1 block">{l}</label>
+                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                </div>
+              ))}
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Archived</label>
+                <div className="flex items-center gap-2 mt-2">
+                  <input type="checkbox" checked={!!form.archived} onChange={e => set("archived", e.target.checked)} className="rounded" />
+                  <span className="text-xs text-slate-400">Mark as archived</span>
+                </div>
+              </div>
+              <div className="md:col-span-2">
+                <label className="text-xs text-slate-400 mb-1 block">Notes</label>
+                <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="text-xs text-slate-400 mb-1 block">Custom Notes</label>
+                <textarea value={form.custom_notes || ""} onChange={e => set("custom_notes", e.target.value)} rows={2} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
+              </div>
+            </div>
+          )}
+
+          {tab === "marketing" && (
+            <div className="p-4 space-y-4">
+              <p className="text-xs text-slate-400">Communication preferences and GDPR consent.</p>
+              <div className="grid grid-cols-1 gap-3">
+                {[["sms_opt_in", "SMS", "Client consents to receive SMS messages"], ["email_opt_in", "Email Marketing", "Client consents to receive marketing emails"], ["newsletter_opt_in", "Newsletter", "Client subscribed to newsletter"], ["gdpr_consent", "GDPR Consent", "Client has given GDPR consent"]].map(([k, l, desc]) => (
+                  <label key={k} className="flex items-center gap-3 p-3 bg-slate-800 border border-slate-700 rounded-lg cursor-pointer hover:bg-slate-700/50">
+                    <input type="checkbox" checked={!!form[k]} onChange={e => set(k, e.target.checked)} className="rounded w-4 h-4" />
+                    <div>
+                      <p className="text-sm text-white font-medium">{l}</p>
+                      <p className="text-xs text-slate-400">{desc}</p>
+                    </div>
+                  </label>
+                ))}
+              </div>
+              {client?.created_date && (
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div className="bg-slate-800 rounded-lg p-3">
+                    <p className="text-xs text-slate-400">Date Created</p>
+                    <p className="text-sm text-white">{new Date(client.created_date).toLocaleDateString("en-GB")}</p>
+                  </div>
+                  <div className="bg-slate-800 rounded-lg p-3">
+                    <p className="text-xs text-slate-400">Last Modified</p>
+                    <p className="text-sm text-white">{new Date(client.updated_date || client.created_date).toLocaleDateString("en-GB")}</p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

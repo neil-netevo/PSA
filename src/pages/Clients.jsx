@@ -47,17 +47,32 @@ export default function Clients() {
   const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
   const exportCSV = () => {
-    const headers = ["Company", "First Name", "Last Name", "Email", "Phone", "Type", "Status", "City"];
-    const rows = filtered.map(c => [c.company_name, c.first_name, c.last_name, c.email, c.phone, c.client_type, c.status, c.city].join(","));
-    const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
+    const headers = ["id", "Business Name", "First Name", "Last Name", "Email", "Mobile", "Home No.", "Business No.",
+      "Address 1", "Address 2", "Town", "County", "Postcode", "Location",
+      "Type", "Status", "Archived", "Tax Rate",
+      "SMS", "Email Marketing", "Newsletter", "GDPR",
+      "Notes", "Custom Notes", "Date Created", "Date Last Modified"];
+    const fields = ["id", "company_name", "first_name", "last_name", "email", "mobile", "home_phone", "phone",
+      "address_line1", "address_line2", "city", "county", "postcode", "location",
+      "client_type", "status", "archived", "tax_rate",
+      "sms_opt_in", "email_opt_in", "newsletter_opt_in", "gdpr_consent",
+      "notes", "custom_notes", "created_date", "updated_date"];
+    const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filtered.map(c => fields.map(f => escape(c[f])).join(","));
+    const blob = new Blob([headers.map(escape).join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "clients.csv"; a.click();
   };
 
   const CLIENT_FIELD_MAP = {
-    "Company Name": "company_name", "Contact Name": "contact_name",
-    "Email": "email", "Phone": "phone", "Type": "client_type",
-    "Status": "status", "City": "city", "Postcode": "postcode",
-    "Address": "address_line1", "Notes": "notes"
+    "Business Name": "company_name", "First Name": "first_name", "Last Name": "last_name",
+    "Email": "email", "Mobile": "mobile", "Home No.": "home_phone", "Business No.": "phone",
+    "Address 1": "address_line1", "Address 2": "address_line2",
+    "Town": "city", "County": "county", "Postcode": "postcode", "Location": "location",
+    "Type": "client_type", "Status": "status",
+    "Archived": "archived", "Tax Rate": "tax_rate",
+    "SMS": "sms_opt_in", "Email Marketing": "email_opt_in",
+    "Newsletter": "newsletter_opt_in", "GDPR": "gdpr_consent",
+    "Notes": "notes", "Custom Notes": "custom_notes"
   };
 
   const handleImport = async (rows) => {
@@ -137,7 +152,7 @@ export default function Clients() {
 
       {showImport && (
         <ImportCSVModal title="Clients" fieldMap={CLIENT_FIELD_MAP} requiredFields={["company_name"]}
-          sampleRow={{ company_name: "Acme Ltd", contact_name: "John Smith", email: "john@acme.com", phone: "01234567890", client_type: "Managed Services", status: "Active", city: "London" }}
+          sampleRow={{ company_name: "Acme Ltd", first_name: "John", last_name: "Smith", email: "john@acme.com", mobile: "07700900000", home_phone: "", phone: "01234567890", address_line1: "1 High Street", city: "London", county: "Greater London", postcode: "EC1A 1BB", location: "Head Office", client_type: "Managed Services", status: "Active", tax_rate: "20", gdpr_consent: "true" }}
           onImport={handleImport} onClose={() => setShowImport(false)} />
       )}
       {showModal && (

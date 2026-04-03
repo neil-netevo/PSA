@@ -4,7 +4,7 @@
   "properties": {
     "company_name": {
       "type": "string",
-      "title": "Company Name"
+      "title": "Business Name"
     },
     "first_name": {
       "type": "string",
@@ -20,7 +20,11 @@
     },
     "phone": {
       "type": "string",
-      "title": "Phone"
+      "title": "Business No."
+    },
+    "home_phone": {
+      "type": "string",
+      "title": "Home No."
     },
     "mobile": {
       "type": "string",
@@ -28,15 +32,15 @@
     },
     "address_line1": {
       "type": "string",
-      "title": "Address Line 1"
+      "title": "Address 1"
     },
     "address_line2": {
       "type": "string",
-      "title": "Address Line 2"
+      "title": "Address 2"
     },
     "city": {
       "type": "string",
-      "title": "City"
+      "title": "Town"
     },
     "county": {
       "type": "string",
@@ -50,6 +54,10 @@
       "type": "string",
       "title": "Country",
       "default": "UK"
+    },
+    "location": {
+      "type": "string",
+      "title": "Location"
     },
     "client_type": {
       "type": "string",
@@ -71,6 +79,31 @@
         "Prospect",
         "On Hold"
       ]
+    },
+    "archived": {
+      "type": "boolean",
+      "title": "Archived",
+      "default": false
+    },
+    "sms_opt_in": {
+      "type": "boolean",
+      "title": "SMS"
+    },
+    "email_opt_in": {
+      "type": "boolean",
+      "title": "Email Marketing"
+    },
+    "newsletter_opt_in": {
+      "type": "boolean",
+      "title": "Newsletter"
+    },
+    "gdpr_consent": {
+      "type": "boolean",
+      "title": "GDPR Consent"
+    },
+    "tax_rate": {
+      "type": "number",
+      "title": "Tax Rate %"
     },
     "sla_policy_id": {
       "type": "string",
@@ -114,6 +147,10 @@
     "notes": {
       "type": "string",
       "title": "Notes"
+    },
+    "custom_notes": {
+      "type": "string",
+      "title": "Custom Notes"
     },
     "caller_id": {
       "type": "string",
