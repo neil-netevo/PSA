@@ -1,193 +1,234 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, AlertTriangle, CheckCircle2, Wifi, WifiOff, Cpu, HardDrive, MemoryStick, Search, RefreshCw, Plus } from "lucide-react";
-import AddNodeModal from "@/components/rmm/AddNodeModal";
+import { Monitor, Shield, Server, RefreshCw, ExternalLink, Users, Bell, Settings, Zap, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Link } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
+import NetLockSyncPanel from "@/components/netlock/NetLockSyncPanel";
+import NetLockDeviceList from "@/components/netlock/NetLockDeviceList";
+import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
+import NetLockEvents from "@/components/netlock/NetLockEvents";
+
+const NETLOCK_URL = "https://agent.clickitservice.co.uk";
+const TABS = ["Devices", "Events", "Automations", "Sync"];
 
 export default function RMM() {
-  const [nodes, setNodes] = useState([]);
-  const [alerts, setAlerts] = useState([]);
+  const [tab, setTab] = useState("Devices");
+  const [devices, setDevices] = useState([]);
+  const [tenants, setTenants] = useState([]);
   const [clients, setClients] = useState([]);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [selected, setSelected] = useState(null);
-  const [tab, setTab] = useState("overview");
+  const [contracts, setContracts] = useState([]);
+  const [automations, setAutomations] = useState([]);
+  const [selectedDevice, setSelectedDevice] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [showAddNode, setShowAddNode] = useState(false);
+  const [userPermission, setUserPermission] = useState(null);
+  const [permLoading, setPermLoading] = useState(true);
 
-  const load = async () => {
-    setRefreshing(true);
-    const [n, a, c] = await Promise.all([
-      base44.entities.RMMNode.list("-updated_date"),
-      base44.entities.RMMAlert.list("-created_date", 50),
-      base44.entities.Client.list()
+  useEffect(() => {
+    checkPermissionsAndLoad();
+  }, []);
+
+  const checkPermissionsAndLoad = async () => {
+    const me = await base44.auth.me();
+    // Get UserPermission record for this user
+    const perms = await base44.entities.UserPermission.filter({ user_email: me.email });
+    const perm = perms[0] || null;
+    setUserPermission(perm);
+    setPermLoading(false);
+
+    // Determine if user can access RMM console
+    const role = perm?.role || me.role;
+    const canAccessRMM = ["Admin", "Technician", "Manager"].includes(role) ||
+      me.role === "admin" ||
+      (perm?.can_access_modules || []).includes("rmm");
+
+    if (canAccessRMM) {
+      // Auto-open the NetLock console
+      window.open(NETLOCK_URL, "_blank");
+    }
+
+    loadData();
+  };
+
+  const loadData = async () => {
+    setLoading(true);
+    const [devRes, clientsRes, contractsRes] = await Promise.all([
+      base44.functions.invoke("netlockMySQL", { action: "sync_all" }),
+      base44.entities.Client.list(),
+      base44.entities.Contract.list(),
     ]);
-    setNodes(n); setAlerts(a); setClients(c);
-    setLoading(false); setRefreshing(false);
-  };
-  useEffect(() => { load(); }, []);
-
-  const filtered = nodes
-    .filter(n => n.name?.toLowerCase().includes(search.toLowerCase()) || n.ip_address?.includes(search))
-    .filter(n => statusFilter === "All" || n.status === statusFilter);
-
-  const nodeAlerts = selected ? alerts.filter(a => a.node_id === selected.id) : [];
-
-  const statusIcon = (s) => s === "Online" ? <Wifi className="h-4 w-4 text-green-500" /> : s === "Warning" ? <AlertTriangle className="h-4 w-4 text-yellow-500" /> : s === "Critical" ? <AlertTriangle className="h-4 w-4 text-red-500" /> : <WifiOff className="h-4 w-4 text-muted-foreground" />;
-
-  const ackAlert = async (alertId) => {
-    await base44.entities.RMMAlert.update(alertId, { status: "Acknowledged" });
-    load();
+    setDevices(devRes.data?.devices || []);
+    setTenants(devRes.data?.tenants || []);
+    setClients(clientsRes || []);
+    setContracts(contractsRes || []);
+    setLoading(false);
   };
 
+  const loadAutomations = async () => {
+    const res = await base44.functions.invoke("netlockMySQL", { action: "get_automations" });
+    setAutomations(res.data?.automations || []);
+  };
 
+  useEffect(() => {
+    if (tab === "Automations") loadAutomations();
+  }, [tab]);
+
+  const onlineCount = devices.filter(d => d.online === 1).length;
+  const offlineCount = devices.length - onlineCount;
 
   return (
-    <div className="flex h-[calc(100vh-52px)] overflow-hidden">
-      {/* Node List */}
-      <div className="w-72 flex flex-col bg-card border-r border-border">
-        <div className="p-3 border-b border-border space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-foreground flex items-center gap-2"><Monitor className="h-4 w-4 text-blue-500" /> RMM Nodes</span>
-            <div className="flex gap-1">
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowAddNode(true)}><Plus className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={load}><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /></Button>
-            </div>
+    <div className="p-4 md:p-6 space-y-4 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
+            <Server className="h-5 w-5 text-blue-600" />
           </div>
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search nodes..." className="pl-7 text-xs h-8" />
-          </div>
-          <div className="flex gap-1 flex-wrap">
-            {["All", "Online", "Warning", "Critical", "Offline"].map(s => (
-              <button key={s} onClick={() => setStatusFilter(s)}
-                className={`px-2 py-0.5 rounded text-xs transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{s}</button>
-            ))}
+          <div>
+            <h1 className="text-xl font-bold text-foreground">RMM</h1>
+            <p className="text-xs text-muted-foreground">Remote Monitoring & Management</p>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto">
-          {loading ? <p className="text-muted-foreground text-sm text-center py-8">Loading...</p>
-            : filtered.length === 0 ? <p className="text-muted-foreground text-sm text-center py-8">No nodes found</p>
-              : filtered.map(n => (
-                <div key={n.id} onClick={() => setSelected(n)}
-                  className={`p-3 border-b border-border/50 cursor-pointer transition-colors hover:bg-muted ${selected?.id === n.id ? "bg-muted border-l-2 border-l-blue-500" : ""}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {statusIcon(n.status)}
-                      <span className="text-sm text-foreground truncate">{n.name}</span>
-                    </div>
-                    {(n.alerts_count || 0) > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-red-500/20 text-red-500 text-xs flex-shrink-0">{n.alerts_count}</span>
-                    )}
-                  </div>
-                  <div className="flex gap-3 mt-1 text-xs text-muted-foreground">
-                    <span>{n.os?.slice(0, 12)}</span>
-                    <span>{n.ip_address}</span>
-                  </div>
-                  {n.status === "Online" && (
-                    <div className="flex gap-2 mt-1.5">
-                      {[["CPU", n.cpu_usage], ["RAM", n.ram_usage], ["Disk", n.disk_usage]].map(([l, v]) => (
-                        <div key={l} className="flex-1">
-                          <div className="flex justify-between text-xs text-muted-foreground mb-0.5"><span>{l}</span><span>{v || 0}%</span></div>
-                          <div className="h-1 bg-muted rounded-full">
-                            <div className={`h-1 rounded-full ${(v || 0) > 90 ? "bg-red-500" : (v || 0) > 70 ? "bg-yellow-500" : "bg-green-500"}`} style={{ width: `${v || 0}%` }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button size="sm" variant="outline" className="gap-2" onClick={loadData} disabled={loading}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+          <Button size="sm" className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+            onClick={() => window.open(NETLOCK_URL, "_blank")}>
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open Console
+          </Button>
         </div>
       </div>
 
-      {/* Detail Panel */}
-      <div className="flex-1 overflow-hidden flex flex-col">
-        {!selected ? (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="text-center text-muted-foreground">
-              <Monitor className="h-16 w-16 mx-auto mb-3 opacity-30" />
-              <p className="text-lg">Select a node to view details</p>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="bg-card border-b border-border p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {statusIcon(selected.status)}
-                <div>
-                  <h2 className="text-lg font-semibold text-foreground">{selected.name}</h2>
-                  <p className="text-xs text-muted-foreground">{selected.ip_address} • {selected.os} • Last seen: {selected.last_seen ? new Date(selected.last_seen).toLocaleString("en-GB") : "Unknown"}</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Link to={`/assets?rmm=${selected.id}`}>
-                  <Button variant="outline" size="sm">View Asset</Button>
-                </Link>
-              </div>
-            </div>
+      {/* Permission status banner */}
+      {!permLoading && userPermission && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/50 border border-border rounded-lg px-3 py-2">
+          {["Admin", "Technician", "Manager"].includes(userPermission.role) || (userPermission.can_access_modules || []).includes("rmm")
+            ? <><ExternalLink className="h-3.5 w-3.5 text-green-500" /> Console auto-opened for <strong>{userPermission.role}</strong></>
+            : <><Lock className="h-3.5 w-3.5 text-amber-500" /> Read-only view — your role (<strong>{userPermission.role}</strong>) cannot open the RMM console</>
+          }
+        </div>
+      )}
 
-            <div className="border-b border-border px-4 flex gap-1 bg-card">
-              {["overview", "alerts"].map(t => (
-                <button key={t} onClick={() => setTab(t)}
-                  className={`px-4 py-2 text-sm capitalize transition-colors border-b-2 ${tab === t ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{t}</button>
-              ))}
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 bg-background">
-              {tab === "overview" && (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                  {[["CPU Usage", `${selected.cpu_usage || 0}%`, Cpu, selected.cpu_usage > 90 ? "red" : "green"],
-                    ["RAM Usage", `${selected.ram_usage || 0}%`, MemoryStick, selected.ram_usage > 90 ? "red" : "green"],
-                    ["Disk Usage", `${selected.disk_usage || 0}%`, HardDrive, selected.disk_usage > 90 ? "red" : "green"],
-                    ["Active Alerts", selected.alerts_count || 0, AlertTriangle, (selected.alerts_count || 0) > 0 ? "red" : "green"]
-                  ].map(([label, val, Icon, color]) => (
-                    <div key={label} className="bg-card border border-border rounded-xl p-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs text-muted-foreground">{label}</span>
-                        <Icon className={`h-4 w-4 text-${color}-500`} />
-                      </div>
-                      <p className={`text-2xl font-bold text-${color}-500`}>{val}</p>
-                    </div>
-                  ))}
-
-                </div>
-              )}
-
-              {tab === "alerts" && (
-                <div className="space-y-2">
-                  {nodeAlerts.length === 0 ? (
-                    <div className="flex flex-col items-center py-12 text-muted-foreground">
-                      <CheckCircle2 className="h-8 w-8 mb-2 text-green-500" />
-                      <p>No alerts for this node</p>
-                    </div>
-                  ) : nodeAlerts.map(a => (
-                    <div key={a.id} className={`flex items-center gap-4 p-3 rounded-xl bg-card border ${a.severity === "Critical" ? "border-red-500/50" : a.severity === "Warning" ? "border-yellow-500/50" : "border-border"}`}>
-                      <AlertTriangle className={`h-5 w-5 flex-shrink-0 ${a.severity === "Critical" ? "text-red-500" : "text-yellow-500"}`} />
-                      <div className="flex-1">
-                        <p className="text-sm font-medium text-foreground">{a.message}</p>
-                        <p className="text-xs text-muted-foreground">{a.alert_type} • {new Date(a.created_date).toLocaleString("en-GB")}</p>
-                      </div>
-                      <div className="flex gap-2">
-                        <span className={`px-2 py-0.5 rounded text-xs ${a.status === "Open" ? "bg-red-500/20 text-red-500" : "bg-muted text-muted-foreground"}`}>{a.status}</span>
-                        {a.status === "Open" && (
-                          <Button size="sm" variant="outline" className="text-xs h-7" onClick={() => ackAlert(a.id)}>Ack</Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-
-            </div>
-          </>
-        )}
+      {/* Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <StatCard label="Total Devices" value={devices.length} icon={<Monitor className="h-4 w-4 text-blue-500" />} />
+        <StatCard label="Online" value={onlineCount} icon={<div className="h-2 w-2 rounded-full bg-green-500" />} color="text-green-600" />
+        <StatCard label="Offline" value={offlineCount} icon={<div className="h-2 w-2 rounded-full bg-slate-300" />} color="text-muted-foreground" />
+        <StatCard label="Tenants" value={tenants.length} icon={<Users className="h-4 w-4 text-purple-500" />} />
       </div>
-      {showAddNode && <AddNodeModal clients={clients} onClose={() => setShowAddNode(false)} onSave={() => { load(); }} />}
+
+      {/* Tabs */}
+      <div className="flex gap-1 border-b border-border">
+        {TABS.map(t => (
+          <button key={t}
+            className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
+              tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+            onClick={() => setTab(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab Content */}
+      {tab === "Devices" && (
+        <NetLockDeviceList
+          devices={devices}
+          clients={clients}
+          contracts={contracts}
+          onSelectDevice={setSelectedDevice}
+        />
+      )}
+
+      {tab === "Events" && <NetLockEvents />}
+
+      {tab === "Automations" && (
+        <AutomationsTab automations={automations} onRefresh={loadAutomations} />
+      )}
+
+      {tab === "Sync" && (
+        <div className="space-y-4">
+          <NetLockSyncPanel onSynced={loadData} />
+          <div className="border border-border rounded-xl p-4 space-y-3">
+            <h3 className="font-semibold text-sm">NetLock Tenants</h3>
+            {tenants.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No tenants found.</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {tenants.map(t => {
+                  const matchedClient = clients.find(c => c.netlock_tenant_id === String(t.id));
+                  return (
+                    <div key={t.id} className="py-2 flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium">{t.company || t.name}</p>
+                        <p className="text-xs text-muted-foreground">{t.description || "—"}</p>
+                      </div>
+                      {matchedClient
+                        ? <Badge className="bg-green-100 text-green-700 border-green-200 text-xs">Linked</Badge>
+                        : <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">Not synced</Badge>}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Device Detail Modal */}
+      {selectedDevice && (
+        <NetLockDeviceDetail device={selectedDevice} onClose={() => setSelectedDevice(null)} />
+      )}
+    </div>
+  );
+}
+
+function StatCard({ label, value, icon, color = "text-foreground" }) {
+  return (
+    <div className="bg-card border border-border rounded-xl p-4 flex items-center gap-3">
+      <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center">{icon}</div>
+      <div>
+        <p className={`text-xl font-bold ${color}`}>{value}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+function AutomationsTab({ automations, onRefresh }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-between items-center">
+        <h3 className="text-sm font-semibold">NetLock Automations ({automations.length})</h3>
+        <Button size="sm" variant="outline" className="gap-2" onClick={onRefresh}>
+          <RefreshCw className="h-3 w-3" /> Refresh
+        </Button>
+      </div>
+      {automations.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <Zap className="h-10 w-10 mx-auto mb-3 opacity-30" />
+          <p className="text-sm">No automations found in NetLock.</p>
+          <p className="text-xs mt-1">Create automations in the NetLock console.</p>
+          <Button size="sm" className="mt-3 gap-2" variant="outline"
+            onClick={() => window.open("https://agent.clickitservice.co.uk", "_blank")}>
+            <ExternalLink className="h-3 w-3" /> Open NetLock Console
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {automations.map((a, i) => (
+            <div key={i} className="border border-border rounded-lg p-3 flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">{a.name_decoded || a.name || `Automation ${a.id}`}</p>
+                <p className="text-xs text-muted-foreground">{a.description || "—"}</p>
+              </div>
+              <Badge variant="outline" className="text-xs">{a.enabled ? "Enabled" : "Disabled"}</Badge>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

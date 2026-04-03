@@ -13,7 +13,7 @@ const navItems = [
   { path: "/clients", icon: Building2, label: "Clients" },
   { path: "/tickets", icon: Ticket, label: "Tickets" },
   { path: "/assets", icon: Monitor, label: "Assets" },
-  { path: "/netlock", icon: Server, label: "NetLock RMM" },
+  { path: "/rmm", icon: Server, label: "RMM" },
   { path: "/products", icon: Package, label: "Products" },
   { path: "/epos", icon: ShoppingCart, label: "EPOS" },
   { path: "/quotes", icon: ClipboardList, label: "Quotes" },
