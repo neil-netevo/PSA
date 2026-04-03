@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { X } from "lucide-react";
+import RMMDevicePicker from "@/components/assets/RMMDevicePicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function AssetFormModal({ asset, clients, products = [], onClose, onSave }) {
+  // Find the client's netlock_tenant_id for filtering RMM devices
+  const getClientNetlockId = (clientId) => clients.find(c => c.id === clientId)?.netlock_tenant_id || null;
   const [form, setForm] = useState(asset || {
     name: "", asset_type: "Desktop", status: "Active", client_id: "", contact_id: ""
   });
@@ -87,9 +90,14 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
               <Input type="date" value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
             </div>
           ))}
-          <div>
-            <label className="text-xs text-slate-400 mb-1 block">RMM Node ID</label>
-            <Input value={form.rmm_node_id || ""} onChange={e => set("rmm_node_id", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+          <div className="md:col-span-2">
+            <label className="text-xs text-slate-400 mb-1 block">RMM Device (NetLock)</label>
+            <RMMDevicePicker
+              value={form.rmm_node_id || ""}
+              onChange={v => set("rmm_node_id", v)}
+              asset={asset}
+              clientNetlockTenantId={getClientNetlockId(form.client_id)}
+            />
           </div>
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Location</label>

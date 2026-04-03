@@ -122,7 +122,16 @@ export default function Assets() {
               <tr key={a.id} onDoubleClick={() => { setEditAsset(a); setShowModal(true); }}
                 className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
                 <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.asset_tag}</td>
-                <td className="px-4 py-3 font-medium text-foreground">{a.name}</td>
+                <td className="px-4 py-3 font-medium text-foreground">
+                  <div className="flex items-center gap-2">
+                    {a.name}
+                    {a.rmm_node_id && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs bg-blue-500/10 text-blue-600 border border-blue-200 dark:border-blue-800">
+                        <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />RMM
+                      </span>
+                    )}
+                  </div>
+                </td>
                 <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{a.asset_type}</span></td>
                 <td className="px-4 py-3 text-muted-foreground">{getClientName(a.client_id)}</td>
                 <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.serial_number}</td>
