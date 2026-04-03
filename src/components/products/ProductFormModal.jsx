@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Upload, Plus } from "lucide-react";
+import { X, Upload, Plus, Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -18,6 +18,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [newSerial, setNewSerial] = useState("");
+  const [importUrl, setImportUrl] = useState("");
+  const [importLoading, setImportLoading] = useState(false);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -33,6 +35,28 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
     if (!newSerial.trim()) return;
     set("serial_numbers", [...(form.serial_numbers || []), newSerial.trim()]);
     setNewSerial("");
+  };
+
+  const importFromURL = async () => {
+    if (!importUrl.trim()) return;
+    setImportLoading(true);
+    try {
+      const res = await base44.functions.invoke('importProductFromURL', { url: importUrl });
+      if (res.data?.success && res.data?.data) {
+        const imported = res.data.data;
+        setForm(f => ({
+          ...f,
+          name: imported.name || f.name,
+          description: imported.description || f.description,
+          sell_price: imported.sell_price || f.sell_price,
+          pdf: imported.pdf || f.pdf,
+        }));
+        setImportUrl("");
+      }
+    } catch (err) {
+      console.error('Import failed:', err);
+    }
+    setImportLoading(false);
   };
 
   const save = async () => {
@@ -76,8 +100,35 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
         </div>
 
         <div className="p-4 space-y-5">
+          {/* URL Import */}
+          {!product && (
+            <div className="bg-muted/50 border border-border rounded-lg p-3 space-y-2">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Import from URL</label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Paste product URL to auto-fill data..."
+                  value={importUrl}
+                  onChange={e => setImportUrl(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && importFromURL()}
+                  className="text-sm"
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={importFromURL}
+                  disabled={importLoading || !importUrl.trim()}
+                  className="flex-shrink-0 gap-2"
+                >
+                  {importLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                  Import
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">Extracts title, description, and price to get you started.</p>
+            </div>
+          )}
+
           {/* Photo */}
-          <div className="flex items-center gap-4">
+           <div className="flex items-center gap-4">
             <div className="w-20 h-20 rounded-lg bg-muted border border-border flex items-center justify-center overflow-hidden flex-shrink-0">
               {form.photo_url ? <img src={form.photo_url} className="w-full h-full object-cover" alt="" /> : <Upload className="h-6 w-6 text-muted-foreground" />}
             </div>
