@@ -56,16 +56,7 @@ export default function RMMSettings() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Name</label>
-            <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Main RMM Server" />
-          </div>
-          <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Type</label>
-            <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}
-              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-              <option>NetLock</option>
-              <option>MeshCentral</option>
-              <option>Other</option>
-            </select>
+            <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. NetLock RMM" />
           </div>
           <div className="md:col-span-2">
             <label className="text-xs text-muted-foreground mb-1 block">Server URL</label>
