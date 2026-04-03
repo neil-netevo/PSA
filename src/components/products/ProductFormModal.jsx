@@ -41,7 +41,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
     if (!importUrl.trim()) return;
     setImportLoading(true);
     try {
-      const res = await base44.functions.invoke('importProductFromURL', { url: importUrl });
+      const res = await base44.functions.invoke('importProductFromURL', { url: importUrl.trim() });
       if (res.data?.success && res.data?.data) {
         const imported = res.data.data;
         setForm(f => ({
@@ -52,19 +52,13 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
           pdf: imported.pdf || f.pdf,
         }));
         setImportUrl("");
+      } else {
+        alert('Could not import from URL. Please check the link and try again.');
       }
     } catch (err) {
-      console.error('Import failed:', err);
+      alert('Import failed: ' + (err.response?.data?.error || err.message || 'Unknown error'));
     }
     setImportLoading(false);
-  };
-
-  const save = async () => {
-    setSaving(true);
-    if (product?.id) await base44.entities.Product.update(product.id, form);
-    else await base44.entities.Product.create(form);
-    setSaving(false);
-    onSave();
   };
 
   // Category hierarchy helpers
