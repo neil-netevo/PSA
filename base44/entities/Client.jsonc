@@ -129,6 +129,18 @@
         "type": "string"
       },
       "title": "Tags"
+    },
+    "netlock_tenant_id": {
+      "type": "string",
+      "title": "NetLock Tenant ID"
+    },
+    "netlock_tenant_guid": {
+      "type": "string",
+      "title": "NetLock Tenant GUID"
+    },
+    "netlock_location": {
+      "type": "string",
+      "title": "NetLock Location"
     }
   },
   "required": [

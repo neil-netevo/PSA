@@ -1,7 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { createConnection } from 'npm:mysql2@3.11.0/promise';
 
-// Strip protocol and trailing slashes/spaces from host if user entered a full URL
 const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
 
 const dbConfig = {
@@ -14,6 +13,10 @@ const dbConfig = {
   connectTimeout: 10000,
 };
 
+async function getConn() {
+  return await createConnection(dbConfig);
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me();
@@ -21,48 +24,141 @@ Deno.serve(async (req) => {
 
   let body = {};
   try { body = await req.json(); } catch(_) {}
-  const { action } = body;
-  
+  const { action, table } = body;
+
   let conn;
   try {
-    conn = await createConnection(dbConfig);
+    conn = await getConn();
   } catch(e) {
-    return Response.json({ error: "DB connection failed", detail: e.message, config: { host: dbConfig.host, port: dbConfig.port, database: dbConfig.database, user: dbConfig.user } });
+    return Response.json({ error: "DB connection failed", detail: e.message });
   }
 
   try {
     if (action === "test") {
-      const [rows] = await conn.execute("SELECT VERSION() as version");
+      const [rows] = await conn.query("SELECT VERSION() as version");
       return Response.json({ success: true, version: rows[0].version });
     }
 
     if (action === "list_tables") {
-      const [rows] = await conn.execute("SHOW TABLES");
+      const [rows] = await conn.query("SHOW TABLES");
       return Response.json({ tables: rows });
     }
 
-    if (action === "get_devices") {
-      // Try common NetLock table names
-      const [rows] = await conn.execute(`
-        SELECT * FROM devices LIMIT 100
-      `);
-      return Response.json({ devices: rows });
-    }
-
-    if (action === "get_alerts") {
-      const [rows] = await conn.execute(`
-        SELECT * FROM notifications ORDER BY id DESC LIMIT 100
-      `);
-      return Response.json({ alerts: rows });
-    }
-
     if (action === "describe_table") {
-      const { table } = await req.json().catch(() => ({}));
-      const [rows] = await conn.execute(`DESCRIBE \`${table}\``);
+      if (!table) return Response.json({ error: "table required" }, { status: 400 });
+      const safeName = table.replace(/[^a-zA-Z0-9_]/g, '');
+      const [rows] = await conn.query(`DESCRIBE \`${safeName}\``);
       return Response.json({ columns: rows });
     }
 
+    if (action === "query_table") {
+      if (!table) return Response.json({ error: "table required" }, { status: 400 });
+      const safeName = table.replace(/[^a-zA-Z0-9_]/g, '');
+      const [rows] = await conn.query(`SELECT * FROM \`${safeName}\` LIMIT 10`);
+      return Response.json({ rows });
+    }
+
+    // Get all tenants (= clients in NetLock)
+    if (action === "get_tenants") {
+      const [rows] = await conn.query(`SELECT * FROM tenants ORDER BY id`);
+      // tenant names are base64 encoded
+      const decoded = rows.map(r => ({
+        ...r,
+        name_decoded: r.name ? atob(r.name) : r.name
+      }));
+      return Response.json({ tenants: decoded });
+    }
+
+    // Get locations
+    if (action === "get_locations") {
+      const [rows] = await conn.query(`SELECT * FROM locations ORDER BY tenant_id, id`);
+      return Response.json({ locations: rows });
+    }
+
+    // Get devices with latest info JSON parsed
+    if (action === "get_devices") {
+      const [devices] = await conn.query(`SELECT * FROM devices ORDER BY tenant_name, device_name`);
+      const [infoRows] = await conn.query(`
+        SELECT dih.device_id, dih.date, dih.json
+        FROM device_information_history dih
+        INNER JOIN (
+          SELECT device_id, MAX(id) as max_id FROM device_information_history GROUP BY device_id
+        ) latest ON dih.device_id = latest.device_id AND dih.id = latest.max_id
+      `);
+      // Build a map of device_id -> parsed info
+      const infoMap = {};
+      for (const row of infoRows) {
+        try {
+          infoMap[row.device_id] = typeof row.json === 'string' ? JSON.parse(row.json) : row.json;
+        } catch(_) {
+          infoMap[row.device_id] = null;
+        }
+      }
+      const result = devices.map(d => ({
+        ...d,
+        info: infoMap[d.id] || null
+      }));
+      return Response.json({ devices: result });
+    }
+
+    // Get device detail
+    if (action === "get_device_detail") {
+      const { device_id } = body;
+      if (!device_id) return Response.json({ error: "device_id required" }, { status: 400 });
+      const [device] = await conn.query(`SELECT * FROM devices WHERE id = ${parseInt(device_id)}`);
+      const [info] = await conn.query(`SELECT * FROM device_information_history WHERE device_id = ${parseInt(device_id)} ORDER BY id DESC LIMIT 1`);
+      const [events] = await conn.query(`SELECT * FROM events WHERE device_id = ${parseInt(device_id)} ORDER BY id DESC LIMIT 50`);
+      let parsedInfo = null;
+      if (info[0]?.json) {
+        try { parsedInfo = JSON.parse(info[0].json); } catch(_) {}
+      }
+      return Response.json({ device: device[0], info: parsedInfo, events });
+    }
+
+    // Get events/alerts
+    if (action === "get_events") {
+      const [rows] = await conn.query(`SELECT * FROM events ORDER BY id DESC LIMIT 200`);
+      return Response.json({ events: rows });
+    }
+
+    // Get automations
+    if (action === "get_automations") {
+      const [rows] = await conn.query(`SELECT * FROM automations ORDER BY id DESC LIMIT 100`);
+      // decode name if base64
+      const decoded = rows.map(r => {
+        let name = r.name;
+        try { if (r.name) name = atob(r.name); } catch(_) {}
+        return { ...r, name_decoded: name };
+      });
+      return Response.json({ automations: decoded });
+    }
+
+    // Full sync data - tenants + locations + devices
+    if (action === "sync_all") {
+      const [tenants] = await conn.query(`SELECT * FROM tenants ORDER BY id`);
+      const [locations] = await conn.query(`SELECT * FROM locations ORDER BY id`);
+      const [devices] = await conn.query(`SELECT * FROM devices ORDER BY id`);
+      const [infoRows] = await conn.query(`
+        SELECT dih.device_id, dih.date, dih.json
+        FROM device_information_history dih
+        INNER JOIN (
+          SELECT device_id, MAX(id) as max_id FROM device_information_history GROUP BY device_id
+        ) latest ON dih.device_id = latest.device_id AND dih.id = latest.max_id
+      `);
+      const infoMap = {};
+      for (const row of infoRows) {
+        try { infoMap[row.device_id] = JSON.parse(row.json); } catch(_) {}
+      }
+
+      const decodedTenants = tenants.map(r => ({ ...r, name_decoded: r.name ? atob(r.name) : r.name }));
+      const devicesWithInfo = devices.map(d => ({ ...d, info: infoMap[d.id] || null }));
+
+      return Response.json({ tenants: decodedTenants, locations, devices: devicesWithInfo });
+    }
+
     return Response.json({ error: "Unknown action" }, { status: 400 });
+  } catch(e) {
+    return Response.json({ error: e.message });
   } finally {
     await conn.end();
   }
