@@ -59,9 +59,17 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
       alert('Import failed: ' + (err.response?.data?.error || err.message || 'Unknown error'));
     }
     setImportLoading(false);
-  };
+    };
 
-  // Category hierarchy helpers
+    const save = async () => {
+    setSaving(true);
+    if (product?.id) await base44.entities.Product.update(product.id, form);
+    else await base44.entities.Product.create(form);
+    setSaving(false);
+    onSave();
+    };
+
+    // Category hierarchy helpers
   const l1cats = categories.filter(c => !c.parent_id);
   const selL1direct = l1cats.find(c => c.id === form.category_id);
   const selAsL2 = !selL1direct && categories.find(c => c.id === form.category_id && c.parent_id && l1cats.some(l => l.id === c.parent_id));
