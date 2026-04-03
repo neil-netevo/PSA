@@ -10,7 +10,7 @@ const dbConfig = {
   database: (Deno.env.get("NETLOCK_MYSQL_DATABASE") || "").trim(),
   user: (Deno.env.get("NETLOCK_MYSQL_USER") || "").trim(),
   password: Deno.env.get("NETLOCK_MYSQL_PASSWORD"),
-  ssl: { rejectUnauthorized: false },
+  ssl: false,
   connectTimeout: 10000,
 };
 
