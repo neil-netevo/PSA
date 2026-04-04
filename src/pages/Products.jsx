@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw } from "lucide-react";
+import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProductFormModal from "@/components/products/ProductFormModal";
@@ -29,6 +30,7 @@ export default function Products() {
   const [editProduct, setEditProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState([]);
+  const [showTargetImport, setShowTargetImport] = useState(false);
   const fileRef = useRef();
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
@@ -157,6 +159,7 @@ export default function Products() {
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="h-6 w-6 text-blue-500" /> Products</h1>
         <div className="flex gap-2">
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={importCSV} />
+          <Button variant="outline" size="sm" onClick={() => setShowTargetImport(true)} className="gap-1"><RefreshCw className="h-4 w-4" /> Target FTP</Button>
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4 mr-1" /> Import CSV</Button>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditProduct(null); setShowModal(true); }}>
@@ -235,6 +238,9 @@ export default function Products() {
         </table>
       </div>
 
+      {showTargetImport && (
+        <TargetFTPImportModal onClose={() => setShowTargetImport(false)} onImported={() => { setShowTargetImport(false); load(); }} />
+      )}
       {showModal && (
         <ProductFormModal product={editProduct} categories={categories} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
       )}

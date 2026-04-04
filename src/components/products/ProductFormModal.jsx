@@ -10,7 +10,7 @@ const ta = "w-full rounded-md bg-background border border-input text-foreground 
 export default function ProductFormModal({ product, categories, onClose, onSave }) {
   const [form, setForm] = useState(product || {
     name: "", sku: "", barcode: "", product_id: "", description: "", long_description: "",
-    product_type: "Physical", condition: "New", cost_price: 0, sell_price: 0, discount_percent: 0,
+    product_type: "Physical", condition: "New", cost_price: 0, margin_percent: 0, sell_price: 0, discount_percent: 0,
     vat_rate: 20, taxable: true, maintain_stock: true, stock_quantity: 0, min_stock_level: 0,
     reorder_at: 0, desired_stock_level: 0, location: "", warranty: "", vendor: "", supplier: "",
     pdf: "", is_active: true, disabled: false, can_be_asset: false, can_be_rmm: false
@@ -210,6 +210,15 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Pricing</p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {field("Cost Price (£)", "cost_price", "number")}
+              <div key="margin_percent">
+                <label className="text-xs text-muted-foreground mb-1 block">Margin %</label>
+                <Input type="number" value={form.margin_percent ?? 0}
+                  onChange={e => {
+                    const m = parseFloat(e.target.value) || 0;
+                    set("margin_percent", m);
+                    if (form.cost_price > 0) set("sell_price", parseFloat((form.cost_price * (1 + m / 100)).toFixed(2)));
+                  }} className="text-sm" />
+              </div>
               {field("Sell Price (£)", "sell_price", "number")}
               {field("Discount %", "discount_percent", "number")}
               {field("VAT Rate %", "vat_rate", "number")}

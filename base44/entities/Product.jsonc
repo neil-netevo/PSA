@@ -1,0 +1,173 @@
+{
+  "name": "Product",
+  "type": "object",
+  "properties": {
+    "product_id": {
+      "type": "string",
+      "title": "Product ID"
+    },
+    "name": {
+      "type": "string",
+      "title": "Product Name"
+    },
+    "sku": {
+      "type": "string",
+      "title": "SKU"
+    },
+    "barcode": {
+      "type": "string",
+      "title": "Barcode"
+    },
+    "category_id": {
+      "type": "string",
+      "title": "Category"
+    },
+    "sub_category": {
+      "type": "string",
+      "title": "Sub-Category"
+    },
+    "sub_sub_category": {
+      "type": "string",
+      "title": "Sub-Sub-Category"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "long_description": {
+      "type": "string",
+      "title": "Long Description"
+    },
+    "product_type": {
+      "type": "string",
+      "title": "Type",
+      "enum": [
+        "Physical",
+        "Service",
+        "Software",
+        "Part",
+        "Consumable"
+      ]
+    },
+    "condition": {
+      "type": "string",
+      "title": "Condition",
+      "enum": [
+        "New",
+        "Refurbished",
+        "Used",
+        "For Parts"
+      ]
+    },
+    "cost_price": {
+      "type": "number",
+      "title": "Cost Price"
+    },
+    "margin_percent": {
+      "type": "number",
+      "title": "Margin %",
+      "default": 0
+    },
+    "sell_price": {
+      "type": "number",
+      "title": "Sell Price"
+    },
+    "discount_percent": {
+      "type": "number",
+      "title": "Discount %",
+      "default": 0
+    },
+    "vat_rate": {
+      "type": "number",
+      "title": "VAT Rate %",
+      "default": 20
+    },
+    "taxable": {
+      "type": "boolean",
+      "title": "Taxable",
+      "default": true
+    },
+    "maintain_stock": {
+      "type": "boolean",
+      "title": "Maintain Stock",
+      "default": true
+    },
+    "stock_quantity": {
+      "type": "number",
+      "title": "Stock Quantity",
+      "default": 0
+    },
+    "min_stock_level": {
+      "type": "number",
+      "title": "Min Stock Level"
+    },
+    "reorder_at": {
+      "type": "number",
+      "title": "Reorder At (Qty)"
+    },
+    "desired_stock_level": {
+      "type": "number",
+      "title": "Desired Stock Level"
+    },
+    "location": {
+      "type": "string",
+      "title": "Storage Location"
+    },
+    "warranty": {
+      "type": "string",
+      "title": "Warranty"
+    },
+    "vendor": {
+      "type": "string",
+      "title": "Vendor"
+    },
+    "supplier": {
+      "type": "string",
+      "title": "Supplier"
+    },
+    "pdf": {
+      "type": "string",
+      "title": "PDF / Datasheet URL"
+    },
+    "photo_url": {
+      "type": "string",
+      "title": "Photo URL"
+    },
+    "is_active": {
+      "type": "boolean",
+      "title": "Active",
+      "default": true
+    },
+    "disabled": {
+      "type": "boolean",
+      "title": "Disabled",
+      "default": false
+    },
+    "can_be_asset": {
+      "type": "boolean",
+      "title": "Can be Asset"
+    },
+    "can_be_rmm": {
+      "type": "boolean",
+      "title": "Can be RMM Device"
+    },
+    "serial_numbers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Serial Numbers"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    }
+  },
+  "required": [
+    "name",
+    "sell_price"
+  ]
+}
