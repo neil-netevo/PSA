@@ -23,6 +23,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
   const [importUrl, setImportUrl] = useState("");
   const [importLoading, setImportLoading] = useState(false);
   const [showTargetPicker, setShowTargetPicker] = useState(false);
+  const [generatingDesc, setGeneratingDesc] = useState(false);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -273,7 +274,27 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
                 </div>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Long Description</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs text-muted-foreground">Long Description</label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={generatingDesc || !form.name}
+                    onClick={async () => {
+                      setGeneratingDesc(true);
+                      const res = await base44.integrations.Core.InvokeLLM({
+                        prompt: `Generate a concise, professional product description suitable for a sales receipt (2-3 sentences max). Product name: "${form.name}". ${form.description ? 'Short description: ' + form.description.replace(/<[^>]+>/g, '') : ''} ${form.long_description ? 'Existing details: ' + form.long_description.replace(/<[^>]+>/g, '') : ''}. Return plain text only, no HTML.`,
+                      });
+                      set('long_description', res);
+                      setGeneratingDesc(false);
+                    }}
+                    className="gap-1 text-xs h-7 border-purple-300 text-purple-600 hover:bg-purple-50"
+                  >
+                    {generatingDesc ? <Loader2 className="h-3 w-3 animate-spin" /> : '✨'}
+                    {generatingDesc ? 'Generating...' : 'AI Generate'}
+                  </Button>
+                </div>
                 <div className="rounded-md border border-input bg-background text-sm">
                   <ReactQuill
                     theme="snow"
