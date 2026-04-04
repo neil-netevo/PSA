@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Upload, Plus, Download, Loader2 } from "lucide-react";
+import TargetProductPicker from "./TargetProductPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -20,6 +21,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
   const [newSerial, setNewSerial] = useState("");
   const [importUrl, setImportUrl] = useState("");
   const [importLoading, setImportLoading] = useState(false);
+  const [showTargetPicker, setShowTargetPicker] = useState(false);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -94,6 +96,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
   );
 
   return (
+    <>
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
       <div className="bg-card border border-border rounded-xl w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-xl">
         <div className="flex items-center justify-between p-4 border-b border-border">
@@ -102,6 +105,22 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
         </div>
 
         <div className="p-4 space-y-5">
+          {/* Target Catalog Picker */}
+          {!product && (
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowTargetPicker(true)}
+                className="gap-2 border-orange-300 text-orange-600 hover:bg-orange-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Import from Target Components
+              </Button>
+            </div>
+          )}
+
           {/* URL Import */}
           {!product && (
             <div className="bg-muted/50 border border-border rounded-lg p-3 space-y-2">
@@ -290,5 +309,14 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
         </div>
       </div>
     </div>
+
+    {showTargetPicker && (
+      <TargetProductPicker
+        margin={form.margin_percent || 0}
+        onClose={() => setShowTargetPicker(false)}
+        onSelect={data => { setForm(f => ({ ...f, ...data })); setShowTargetPicker(false); }}
+      />
+    )}
+  </>
   );
 }

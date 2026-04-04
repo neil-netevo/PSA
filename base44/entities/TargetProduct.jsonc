@@ -1,0 +1,62 @@
+{
+  "name": "TargetProduct",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Product Name"
+    },
+    "sku": {
+      "type": "string",
+      "title": "SKU / Product Code"
+    },
+    "barcode": {
+      "type": "string",
+      "title": "EAN / Barcode"
+    },
+    "manufacturer_code": {
+      "type": "string",
+      "title": "Manufacturer Code"
+    },
+    "vendor": {
+      "type": "string",
+      "title": "Brand"
+    },
+    "sub_category": {
+      "type": "string",
+      "title": "Category"
+    },
+    "cost_price": {
+      "type": "number",
+      "title": "Cost Price"
+    },
+    "sell_price": {
+      "type": "number",
+      "title": "Sell Price"
+    },
+    "stock_quantity": {
+      "type": "number",
+      "title": "Stock Level"
+    },
+    "vat_rate": {
+      "type": "number",
+      "title": "VAT Rate %"
+    },
+    "description": {
+      "type": "string",
+      "title": "Short Description"
+    },
+    "long_description": {
+      "type": "string",
+      "title": "Extended Description"
+    },
+    "photo_url": {
+      "type": "string",
+      "title": "Image URL"
+    }
+  },
+  "required": [
+    "name",
+    "sku"
+  ]
+}
