@@ -34,6 +34,10 @@
       "type": "string",
       "title": "Description"
     },
+    "short_description": {
+      "type": "string",
+      "title": "Short Description (Receipt)"
+    },
     "long_description": {
       "type": "string",
       "title": "Long Description"

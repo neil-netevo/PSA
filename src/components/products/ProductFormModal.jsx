@@ -275,7 +275,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs text-muted-foreground">Long Description</label>
+                  <label className="text-xs text-muted-foreground">Short Description (Receipt)</label>
                   <Button
                     type="button"
                     size="sm"
@@ -284,9 +284,9 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
                     onClick={async () => {
                       setGeneratingDesc(true);
                       const res = await base44.integrations.Core.InvokeLLM({
-                        prompt: `Generate a concise, professional product description suitable for a sales receipt (2-3 sentences max). Product name: "${form.name}". ${form.description ? 'Short description: ' + form.description.replace(/<[^>]+>/g, '') : ''} ${form.long_description ? 'Existing details: ' + form.long_description.replace(/<[^>]+>/g, '') : ''}. Return plain text only, no HTML.`,
+                        prompt: `Generate a concise, professional product description suitable for a sales receipt (2-3 sentences max). Product name: "${form.name}". ${form.description ? 'Short description: ' + form.description.replace(/<[^>]+>/g, '') : ''} ${form.long_description ? 'Full details: ' + form.long_description.replace(/<[^>]+>/g, '') : ''}. Return plain text only, no HTML.`,
                       });
-                      set('long_description', res);
+                      set('short_description', res);
                       setGeneratingDesc(false);
                     }}
                     className="gap-1 text-xs h-7 border-purple-300 text-purple-600 hover:bg-purple-50"
@@ -295,6 +295,16 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
                     {generatingDesc ? 'Generating...' : 'AI Generate'}
                   </Button>
                 </div>
+                <textarea
+                  value={form.short_description || ""}
+                  onChange={e => set("short_description", e.target.value)}
+                  rows={2}
+                  placeholder="Short description for receipts and invoices..."
+                  className={ta}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Long Description</label>
                 <div className="rounded-md border border-input bg-background text-sm">
                   <ReactQuill
                     theme="snow"
