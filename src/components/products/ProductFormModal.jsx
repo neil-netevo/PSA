@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
 import { X, Upload, Plus, Download, Loader2 } from "lucide-react";
 import TargetProductPicker from "./TargetProductPicker";
@@ -261,11 +262,27 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
             <div className="space-y-3">
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Description</label>
-                <textarea value={form.description || ""} onChange={e => set("description", e.target.value)} rows={2} className={ta} />
+                <div className="rounded-md border border-input bg-background text-sm">
+                  <ReactQuill
+                    theme="snow"
+                    value={form.description || ""}
+                    onChange={v => set("description", v)}
+                    modules={{ toolbar: [["bold","italic","underline"],[{list:"ordered"},{list:"bullet"}],[{indent:"-1"},{indent:"+1"}],["clean"]] }}
+                    style={{ minHeight: "80px" }}
+                  />
+                </div>
               </div>
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Long Description</label>
-                <textarea value={form.long_description || ""} onChange={e => set("long_description", e.target.value)} rows={4} className={ta} />
+                <div className="rounded-md border border-input bg-background text-sm">
+                  <ReactQuill
+                    theme="snow"
+                    value={form.long_description || ""}
+                    onChange={v => set("long_description", v)}
+                    modules={{ toolbar: [["bold","italic","underline"],[{list:"ordered"},{list:"bullet"}],[{indent:"-1"},{indent:"+1"}],["link"],["clean"]] }}
+                    style={{ minHeight: "150px" }}
+                  />
+                </div>
               </div>
             </div>
           </div>
