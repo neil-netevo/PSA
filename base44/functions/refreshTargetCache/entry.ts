@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Admin only' }, { status: 403 });
     }
 
-    const host = Deno.env.get('TARGET_FTP_HOST');
+    const host = (Deno.env.get('TARGET_FTP_HOST') || '').replace(/^ftp:\/\//, '').trim();
     const ftpUser = Deno.env.get('TARGET_FTP_USER');
     const ftpPass = Deno.env.get('TARGET_FTP_PASSWORD');
 
