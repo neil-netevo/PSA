@@ -41,10 +41,7 @@ export default function RMM() {
       me.role === "admin" ||
       (perm?.can_access_modules || []).includes("rmm");
 
-    if (canAccessRMM) {
-      // Auto-open the NetLock console
-      window.open(NETLOCK_URL, "_blank");
-    }
+
 
     loadData();
   };
@@ -102,14 +99,7 @@ export default function RMM() {
       </div>
 
       {/* Permission status banner */}
-      {!permLoading && userPermission && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/50 border border-border rounded-lg px-3 py-2">
-          {["Admin", "Technician", "Manager"].includes(userPermission.role) || (userPermission.can_access_modules || []).includes("rmm")
-            ? <><ExternalLink className="h-3.5 w-3.5 text-green-500" /> Console auto-opened for <strong>{userPermission.role}</strong></>
-            : <><Lock className="h-3.5 w-3.5 text-amber-500" /> Read-only view — your role (<strong>{userPermission.role}</strong>) cannot open the RMM console</>
-          }
-        </div>
-      )}
+
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
