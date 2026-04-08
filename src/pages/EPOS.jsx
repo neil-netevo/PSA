@@ -36,10 +36,10 @@ export default function EPOS() {
   const l1Categories = categories.filter(c => !c.parent_id);
   const l2Categories = categories.filter(c => c.parent_id === activeL1);
 
-  // Get all descendant IDs for a given L1 category
-  const getDescendantIds = (l1Id) => {
-    const children = categories.filter(c => c.parent_id === l1Id).map(c => c.id);
-    return [l1Id, ...children];
+  // Get all descendant IDs recursively
+  const getDescendantIds = (id) => {
+    const children = categories.filter(c => c.parent_id === id);
+    return [id, ...children.flatMap(c => getDescendantIds(c.id))];
   };
 
   const filteredProducts = products
@@ -49,8 +49,7 @@ export default function EPOS() {
     })
     .filter(p => {
       if (catFilter === "All") return true;
-      if (catFilter === activeL1) return getDescendantIds(activeL1).includes(p.category_id);
-      return p.category_id === catFilter;
+      return getDescendantIds(catFilter).includes(p.category_id);
     });
 
   const addToCart = (product, qty = 1) => {
