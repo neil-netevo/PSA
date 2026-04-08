@@ -12,6 +12,8 @@ export default function RMMSettings() {
   const [testing, setTesting] = useState({});
   const [results, setResults] = useState({});
   const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm] = useState({});
   const [syncInterval, setSyncInterval] = useState(30);
   const [lastSync, setLastSync] = useState(null);
   const [syncing, setSyncing] = useState(false);
@@ -43,6 +45,19 @@ export default function RMMSettings() {
   const remove = async (id) => {
     await base44.entities.AppSetting.delete(id);
     setServers(prev => prev.filter(s => s.id !== id));
+  };
+
+  const startEdit = (server) => {
+    setEditingId(server.id);
+    setEditForm({ name: server.name, url: server.url, username: server.username || "", password: "" });
+  };
+
+  const saveEdit = async (server) => {
+    const updated = { name: editForm.name, url: editForm.url, username: editForm.username, type: server.type };
+    if (editForm.password) updated.password = editForm.password;
+    await base44.entities.AppSetting.update(server.id, { value: JSON.stringify(updated) });
+    setServers(prev => prev.map(s => s.id === server.id ? { ...s, ...updated } : s));
+    setEditingId(null);
   };
 
   const saveSyncInterval = async (val) => {
@@ -149,36 +164,66 @@ export default function RMMSettings() {
             const result = results[server.id];
             const isTesting = testing[server.id];
             return (
-              <div key={server.id} className="bg-card border border-border rounded-xl p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                      <Server className="h-5 w-5 text-blue-500" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground">{server.name}</p>
-                      <p className="text-xs text-muted-foreground font-mono truncate">{server.url}</p>
-                    </div>
-                    <span className="flex-shrink-0 px-2 py-0.5 rounded bg-muted text-xs text-muted-foreground">{server.type}</span>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {result && (
-                      <div className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg ${result.reachable ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-500"}`}>
-                        {result.reachable
-                          ? <><CheckCircle className="h-3.5 w-3.5" /> Online ({result.latency_ms}ms)</>
-                          : <><XCircle className="h-3.5 w-3.5" /> Unreachable</>
-                        }
+              <div key={server.id} className="bg-card border border-border rounded-xl p-4 space-y-3">
+                {editingId === server.id ? (
+                  <div className="space-y-3">
+                    <p className="text-sm font-medium text-foreground">Edit Server</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1 block">Name</label>
+                        <Input value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
                       </div>
-                    )}
-                    <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => testConnectivity(server)} disabled={isTesting}>
-                      {isTesting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wifi className="h-3.5 w-3.5" />}
-                      {isTesting ? "Testing..." : "Test"}
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-red-500" onClick={() => remove(server.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                      <div className="md:col-span-2">
+                        <label className="text-xs text-muted-foreground mb-1 block">Server URL</label>
+                        <Input value={editForm.url} onChange={e => setEditForm(f => ({ ...f, url: e.target.value }))} />
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1 block">Username</label>
+                        <Input value={editForm.username} onChange={e => setEditForm(f => ({ ...f, username: e.target.value }))} placeholder="admin" />
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1 block">Password</label>
+                        <Input type="password" value={editForm.password} onChange={e => setEditForm(f => ({ ...f, password: e.target.value }))} placeholder="Leave blank to keep current" />
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => saveEdit(server)}>Save</Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                        <Server className="h-5 w-5 text-blue-500" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground">{server.name}</p>
+                        <p className="text-xs text-muted-foreground font-mono truncate">{server.url}</p>
+                        {server.username && <p className="text-xs text-muted-foreground">User: {server.username}</p>}
+                      </div>
+                      <span className="flex-shrink-0 px-2 py-0.5 rounded bg-muted text-xs text-muted-foreground">{server.type}</span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {result && (
+                        <div className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg ${result.reachable ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-500"}`}>
+                          {result.reachable
+                            ? <><CheckCircle className="h-3.5 w-3.5" /> Online ({result.latency_ms}ms)</>
+                            : <><XCircle className="h-3.5 w-3.5" /> Unreachable</>
+                          }
+                        </div>
+                      )}
+                      <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => testConnectivity(server)} disabled={isTesting}>
+                        {isTesting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wifi className="h-3.5 w-3.5" />}
+                        {isTesting ? "Testing..." : "Test"}
+                      </Button>
+                      <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => startEdit(server)}>Edit</Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-red-500" onClick={() => remove(server.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
