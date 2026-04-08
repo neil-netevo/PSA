@@ -9,6 +9,7 @@ export default function EPOS() {
   const [categories, setCategories] = useState([]);
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState("");
+  const [activeL1, setActiveL1] = useState(null);
   const [catFilter, setCatFilter] = useState("All");
   const [cart, setCart] = useState([]);
   const [client, setClient] = useState(null);
@@ -32,12 +33,25 @@ export default function EPOS() {
     ]).then(([p, c, cl]) => { setProducts(p); setCategories(c); setClients(cl); setLoading(false); });
   }, []);
 
+  const l1Categories = categories.filter(c => !c.parent_id);
+  const l2Categories = categories.filter(c => c.parent_id === activeL1);
+
+  // Get all descendant IDs for a given L1 category
+  const getDescendantIds = (l1Id) => {
+    const children = categories.filter(c => c.parent_id === l1Id).map(c => c.id);
+    return [l1Id, ...children];
+  };
+
   const filteredProducts = products
     .filter(p => {
       const q = search.toLowerCase();
       return p.name?.toLowerCase().includes(q) || p.barcode?.includes(q) || p.sku?.toLowerCase().includes(q);
     })
-    .filter(p => catFilter === "All" || p.category_id === catFilter);
+    .filter(p => {
+      if (catFilter === "All") return true;
+      if (catFilter === activeL1) return getDescendantIds(activeL1).includes(p.category_id);
+      return p.category_id === catFilter;
+    });
 
   const addToCart = (product, qty = 1) => {
     setCart(prev => {
@@ -124,18 +138,34 @@ export default function EPOS() {
               <Plus className="h-4 w-4 mr-1" /> Manual
             </Button>
           </div>
+          {/* L1 Categories */}
           <div className="flex gap-2 overflow-x-auto pb-1">
-            {[{ id: "All", name: "All" }, ...categories].map(cat => (
-              <button key={cat.id} onClick={() => setCatFilter(cat.id === "All" ? "All" : cat.id)}
-                className={`flex-shrink-0 px-5 py-3 rounded-xl text-sm font-semibold transition-all border-2 ${
-                  (cat.id === "All" && catFilter === "All") || catFilter === cat.id
-                    ? "bg-blue-600 border-blue-600 text-white shadow-md scale-105"
-                    : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
-                }`}>
-                {cat.name}
-              </button>
+            <button onClick={() => { setCatFilter("All"); setActiveL1(null); }}
+              className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
+                catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
+              }`}>All</button>
+            {l1Categories.map(cat => (
+              <button key={cat.id} onClick={() => { setActiveL1(cat.id); setCatFilter(cat.id); }}
+                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
+                  activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
+                }`}>{cat.name}</button>
             ))}
           </div>
+          {/* L2 Sub-categories */}
+          {activeL1 && l2Categories.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
+              <button onClick={() => setCatFilter(activeL1)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
+                  catFilter === activeL1 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"
+                }`}>All in category</button>
+              {l2Categories.map(cat => (
+                <button key={cat.id} onClick={() => setCatFilter(cat.id)}
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
+                    catFilter === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"
+                  }`}>{cat.name}</button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex-1 overflow-y-auto p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 content-start">
           {loading ? <div className="col-span-4 text-center text-muted-foreground py-12">Loading...</div>
