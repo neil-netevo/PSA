@@ -63,9 +63,7 @@ export default function UserAdmin() {
       setUsers(u);
       setPermissions(p);
     } catch (err) {
-      if (err?.response?.status === 401 || err?.response?.status === 403) {
-        setUnauthorized(true);
-      }
+      setUnauthorized(true);
     }
     setLoading(false);
   };

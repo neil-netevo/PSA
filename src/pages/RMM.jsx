@@ -28,21 +28,15 @@ export default function RMM() {
   }, []);
 
   const checkPermissionsAndLoad = async () => {
-    const me = await base44.auth.me();
-    // Get UserPermission record for this user
-    const perms = await base44.entities.UserPermission.filter({ user_email: me.email });
-    const perm = perms[0] || null;
-    setUserPermission(perm);
+    try {
+      const me = await base44.auth.me();
+      const perms = await base44.entities.UserPermission.filter({ user_email: me.email });
+      const perm = perms[0] || null;
+      setUserPermission(perm);
+    } catch (_) {
+      // not authenticated or no permissions record
+    }
     setPermLoading(false);
-
-    // Determine if user can access RMM console
-    const role = perm?.role || me.role;
-    const canAccessRMM = ["Admin", "Technician", "Manager"].includes(role) ||
-      me.role === "admin" ||
-      (perm?.can_access_modules || []).includes("rmm");
-
-
-
     loadData();
   };
 
