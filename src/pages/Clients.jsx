@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Phone, Building2, ChevronUp, ChevronDown, Download, Upload, Eye } from "lucide-react";
+import { Plus, Search, Phone, Building2, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive } from "lucide-react";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,7 @@ export default function Clients() {
   };
 
   const filtered = clients
+    .filter(c => !c.archived)
     .filter(c => {
       const q = search.toLowerCase();
       const contact = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase();
@@ -73,6 +74,12 @@ export default function Clients() {
     "SMS": "sms_opt_in", "Email Marketing": "email_opt_in",
     "Newsletter": "newsletter_opt_in", "GDPR": "gdpr_consent",
     "Notes": "notes", "Custom Notes": "custom_notes"
+  };
+
+  const handleArchive = async (client) => {
+    if (!confirm(`Archive "${client.company_name}"? They will be hidden from the list.`)) return;
+    await base44.entities.Client.update(client.id, { archived: true });
+    load();
   };
 
   const handleImport = async (rows) => {
@@ -142,6 +149,12 @@ export default function Clients() {
                     <Link to={`/clients/${c.id}`}>
                       <Button variant="ghost" size="icon" className="h-7 w-7"><Eye className="h-3.5 w-3.5" /></Button>
                     </Link>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditClient(c); setShowModal(true); }}>
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-orange-500" onClick={() => handleArchive(c)}>
+                      <Archive className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                 </td>
               </tr>
