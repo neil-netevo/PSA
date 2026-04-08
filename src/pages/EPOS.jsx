@@ -36,10 +36,25 @@ export default function EPOS() {
   const l1Categories = categories.filter(c => !c.parent_id);
   const l2Categories = categories.filter(c => c.parent_id === activeL1);
 
-  // Get all descendant IDs recursively
+  // Build a category ID map once for faster lookup
+  const categoryChildMap = {};
+  categories.forEach(c => {
+    if (c.parent_id) {
+      if (!categoryChildMap[c.parent_id]) categoryChildMap[c.parent_id] = [];
+      categoryChildMap[c.parent_id].push(c.id);
+    }
+  });
+
+  // Get all descendant IDs recursively using the map
   const getDescendantIds = (id) => {
-    const children = categories.filter(c => c.parent_id === id);
-    return [id, ...children.flatMap(c => getDescendantIds(c.id))];
+    const result = [id];
+    const queue = [id];
+    while (queue.length > 0) {
+      const current = queue.shift();
+      const children = categoryChildMap[current] || [];
+      children.forEach(childId => { result.push(childId); queue.push(childId); });
+    }
+    return result;
   };
 
   const filteredProducts = products
