@@ -1,13 +1,50 @@
-import { useState } from "react";
-import { Monitor, Wifi, WifiOff, Search, ExternalLink } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Monitor, Search, ExternalLink, Clock } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 const NETLOCK_URL = (import.meta.env.VITE_NETLOCK_URL || "https://agent.clickitservice.co.uk").replace(/\/$/, "");
 
-export default function NetLockDeviceList({ devices, clients, contracts, onSelectDevice }) {
+export default function NetLockDeviceList({ devices, clients, contracts, onSelectDevice, onPollDevice }) {
   const [search, setSearch] = useState("");
   const [filterTenant, setFilterTenant] = useState("all");
+  const [devicePolls, setDevicePolls] = useState({}); // { deviceId: intervalSeconds }
+  const timersRef = useRef({});
+
+  // Load saved poll intervals
+  useEffect(() => {
+    base44.entities.AppSetting.filter({ category: "rmm_device_poll" }).then(settings => {
+      const map = {};
+      settings.forEach(s => { map[s.key] = parseInt(s.value) || 0; });
+      setDevicePolls(map);
+    }).catch(() => {});
+  }, []);
+
+  // Set up/tear down individual device timers
+  useEffect(() => {
+    // Clear all timers first
+    Object.values(timersRef.current).forEach(clearInterval);
+    timersRef.current = {};
+    // Set new timers for each device with a non-zero interval
+    Object.entries(devicePolls).forEach(([deviceKey, seconds]) => {
+      if (seconds >= 30) {
+        timersRef.current[deviceKey] = setInterval(() => onPollDevice && onPollDevice(deviceKey), seconds * 1000);
+      }
+    });
+    return () => Object.values(timersRef.current).forEach(clearInterval);
+  }, [devicePolls]);
+
+  const savePollForDevice = async (deviceId, seconds) => {
+    const key = `device_poll_${deviceId}`;
+    const v = parseInt(seconds) || 0;
+    setDevicePolls(prev => ({ ...prev, [key]: v }));
+    try {
+      const existing = await base44.entities.AppSetting.filter({ key });
+      if (existing[0]) await base44.entities.AppSetting.update(existing[0].id, { value: String(v) });
+      else await base44.entities.AppSetting.create({ key, value: String(v), category: "rmm_device_poll" });
+    } catch (_) {}
+  };
 
   // Build client map from netlock_tenant_id
   const clientMap = {};
@@ -85,6 +122,22 @@ export default function NetLockDeviceList({ devices, clients, contracts, onSelec
                 <div className="text-xs text-muted-foreground text-right hidden sm:block">
                   {info.CpuUsage !== undefined && <div>CPU: {info.CpuUsage}%</div>}
                   {info.RamUsage !== undefined && <div>RAM: {info.RamUsage}%</div>}
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                  <Clock className="h-3 w-3 text-muted-foreground" />
+                  <select
+                    value={devicePolls[`device_poll_${device.id}`] || 0}
+                    onChange={e => savePollForDevice(device.id, e.target.value)}
+                    className="text-xs border border-input bg-background rounded px-1 py-0.5 text-muted-foreground"
+                    title="Auto-poll interval for this device"
+                  >
+                    <option value={0}>Off</option>
+                    <option value={30}>30s</option>
+                    <option value={60}>1m</option>
+                    <option value={120}>2m</option>
+                    <option value={300}>5m</option>
+                    <option value={600}>10m</option>
+                  </select>
                 </div>
                 <button className="text-muted-foreground hover:text-foreground flex-shrink-0"
                   onClick={e => { e.stopPropagation(); window.open(NETLOCK_URL, "_blank"); }}>

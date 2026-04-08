@@ -22,38 +22,10 @@ export default function RMM() {
   const [loading, setLoading] = useState(true);
   const [userPermission, setUserPermission] = useState(null);
   const [permLoading, setPermLoading] = useState(true);
-  const [pollInterval, setPollInterval] = useState(0); // 0 = disabled, seconds
-  const [savingInterval, setSavingInterval] = useState(false);
 
   useEffect(() => {
     checkPermissionsAndLoad();
-    loadPollInterval();
   }, []);
-
-  useEffect(() => {
-    if (!pollInterval || pollInterval < 30) return;
-    const timer = setInterval(() => loadData(), pollInterval * 1000);
-    return () => clearInterval(timer);
-  }, [pollInterval]);
-
-  const loadPollInterval = async () => {
-    try {
-      const settings = await base44.entities.AppSetting.filter({ key: "rmm_poll_interval" });
-      if (settings[0]) setPollInterval(parseInt(settings[0].value) || 0);
-    } catch (_) {}
-  };
-
-  const savePollInterval = async (val) => {
-    setSavingInterval(true);
-    const v = parseInt(val) || 0;
-    setPollInterval(v);
-    try {
-      const existing = await base44.entities.AppSetting.filter({ key: "rmm_poll_interval" });
-      if (existing[0]) await base44.entities.AppSetting.update(existing[0].id, { value: String(v) });
-      else await base44.entities.AppSetting.create({ key: "rmm_poll_interval", value: String(v), category: "rmm" });
-    } catch (_) {}
-    setSavingInterval(false);
-  };
 
   const checkPermissionsAndLoad = async () => {
     try {
@@ -108,22 +80,6 @@ export default function RMM() {
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <span className="hidden sm:inline">Auto-poll:</span>
-            <select
-              value={pollInterval}
-              onChange={e => savePollInterval(e.target.value)}
-              disabled={savingInterval}
-              className="rounded border border-border bg-background text-foreground text-xs px-2 py-1"
-            >
-              <option value={0}>Off</option>
-              <option value={30}>30s</option>
-              <option value={60}>1m</option>
-              <option value={120}>2m</option>
-              <option value={300}>5m</option>
-              <option value={600}>10m</option>
-            </select>
-          </div>
           <Button size="sm" variant="outline" className="gap-2" onClick={loadData} disabled={loading}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -167,6 +123,7 @@ export default function RMM() {
           clients={clients}
           contracts={contracts}
           onSelectDevice={setSelectedDevice}
+          onPollDevice={loadData}
         />
       )}
 
