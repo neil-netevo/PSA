@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, CheckCircle, XCircle, Loader2, Server, Wifi } from "lucide-react";
+import { Plus, Trash2, CheckCircle, XCircle, Loader2, Server, Wifi, Clock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -12,10 +12,19 @@ export default function RMMSettings() {
   const [testing, setTesting] = useState({});
   const [results, setResults] = useState({});
   const [loading, setLoading] = useState(true);
+  const [syncInterval, setSyncInterval] = useState(30);
+  const [lastSync, setLastSync] = useState(null);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
-    base44.entities.AppSetting.filter({ category: "rmm_server" }).then(s => {
+    Promise.all([
+      base44.entities.AppSetting.filter({ category: "rmm_server" }),
+      base44.entities.AppSetting.filter({ key: "rmm_sync_interval" }),
+      base44.entities.AppSetting.filter({ key: "rmm_last_sync" }),
+    ]).then(([s, interval, lastSyncSetting]) => {
       setServers(s.map(r => ({ ...r, ...(r.value ? JSON.parse(r.value) : {}) })));
+      if (interval[0]) setSyncInterval(parseInt(interval[0].value) || 30);
+      if (lastSyncSetting[0]) setLastSync(lastSyncSetting[0].value);
       setLoading(false);
     });
   }, []);
@@ -36,6 +45,27 @@ export default function RMMSettings() {
     setServers(prev => prev.filter(s => s.id !== id));
   };
 
+  const saveSyncInterval = async (val) => {
+    const v = parseInt(val);
+    setSyncInterval(v);
+    const existing = await base44.entities.AppSetting.filter({ key: "rmm_sync_interval" });
+    if (existing[0]) {
+      await base44.entities.AppSetting.update(existing[0].id, { value: String(v) });
+    } else {
+      await base44.entities.AppSetting.create({ key: "rmm_sync_interval", category: "rmm", value: String(v) });
+    }
+  };
+
+  const runManualSync = async () => {
+    setSyncing(true);
+    try {
+      const res = await base44.functions.invoke("netlockAutoSync", {});
+      const now = new Date().toISOString();
+      setLastSync(now);
+    } catch (_) {}
+    setSyncing(false);
+  };
+
   const testConnectivity = async (server) => {
     setTesting(t => ({ ...t, [server.id]: true }));
     setResults(r => ({ ...r, [server.id]: null }));
@@ -49,6 +79,44 @@ export default function RMMSettings() {
   return (
     <div className="space-y-6">
       <h2 className="text-lg font-semibold text-foreground">RMM Server Connections</h2>
+
+      {/* Auto-Sync Settings */}
+      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-2 mb-1">
+          <Clock className="h-4 w-4 text-blue-500" />
+          <p className="text-sm font-medium text-foreground">NetLock Auto-Sync</p>
+        </div>
+        <div className="flex items-center gap-4 flex-wrap">
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Sync Interval</label>
+            <select
+              value={syncInterval}
+              onChange={e => saveSyncInterval(e.target.value)}
+              className="border border-input bg-background text-sm rounded-md px-3 py-2"
+            >
+              <option value={0}>Disabled</option>
+              <option value={15}>Every 15 mins</option>
+              <option value={30}>Every 30 mins</option>
+              <option value={60}>Every hour</option>
+              <option value={120}>Every 2 hours</option>
+              <option value={360}>Every 6 hours</option>
+            </select>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground mb-1">Last Sync</p>
+            <p className="text-sm text-foreground">{lastSync ? new Date(lastSync).toLocaleString("en-GB") : "Never"}</p>
+          </div>
+          <div className="flex items-end">
+            <Button size="sm" variant="outline" className="gap-2" onClick={runManualSync} disabled={syncing}>
+              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+              {syncing ? "Syncing..." : "Sync Now"}
+            </Button>
+          </div>
+        </div>
+        {syncInterval > 0 && (
+          <p className="text-xs text-muted-foreground">Tenants and devices will sync automatically every {syncInterval} minutes.</p>
+        )}
+      </div>
 
       {/* Add Server Form */}
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
