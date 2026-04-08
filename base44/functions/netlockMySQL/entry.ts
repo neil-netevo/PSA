@@ -18,15 +18,15 @@ async function getConn() {
 }
 
 Deno.serve(async (req) => {
-  // Parse body first — auth reads from headers so body stays available
+  // Clone request so SDK can still read the body for auth token after we parse it
+  const reqClone = req.clone();
   let body = {};
   try { body = await req.json(); } catch(_) {}
   const { action, table } = body;
 
-  // Authenticate using a clone so the body is preserved
   let user;
   try {
-    const base44 = createClientFromRequest(req);
+    const base44 = createClientFromRequest(reqClone);
     user = await base44.auth.me();
   } catch(e) {
     return Response.json({ error: "Auth failed", detail: e.message }, { status: 401 });
