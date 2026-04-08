@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Printer, Save } from "lucide-react";
+import { Printer, Save, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -20,14 +20,22 @@ const ORIENTATIONS = ["Portrait", "Landscape"];
 
 export default function PrintSettings() {
   const [settings, setSettings] = useState({});
+  const [printers, setPrinters] = useState([]);
+  const [newPrinter, setNewPrinter] = useState("");
+  const [printersSettingId, setPrintersSettingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     base44.entities.AppSetting.filter({ category: "print_defaults" }).then(rows => {
+      const printerRow = rows.find(r => r.key === "__printer_list");
+      if (printerRow) {
+        setPrintersSettingId(printerRow.id);
+        try { setPrinters(JSON.parse(printerRow.value) || []); } catch (_) {}
+      }
       const map = {};
-      rows.forEach(r => {
+      rows.filter(r => r.key !== "__printer_list").forEach(r => {
         try { map[r.key] = JSON.parse(r.value); } catch (_) { map[r.key] = {}; }
       });
       setSettings(map);
@@ -39,8 +47,26 @@ export default function PrintSettings() {
     setSettings(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [field]: value } }));
   };
 
+  const addPrinter = () => {
+    const name = newPrinter.trim();
+    if (!name || printers.includes(name)) return;
+    setPrinters(prev => [...prev, name]);
+    setNewPrinter("");
+  };
+
+  const removePrinter = (name) => {
+    setPrinters(prev => prev.filter(p => p !== name));
+  };
+
   const save = async () => {
     setSaving(true);
+    const printerVal = JSON.stringify(printers);
+    if (printersSettingId) {
+      await base44.entities.AppSetting.update(printersSettingId, { value: printerVal });
+    } else {
+      const r = await base44.entities.AppSetting.create({ key: "__printer_list", category: "print_defaults", value: printerVal });
+      setPrintersSettingId(r.id);
+    }
     for (const job of PRINT_JOBS) {
       const val = JSON.stringify(settings[job.key] || {});
       const existing = await base44.entities.AppSetting.filter({ key: job.key, category: "print_defaults" });
@@ -70,6 +96,43 @@ export default function PrintSettings() {
         </Button>
       </div>
 
+      {/* Printer List Manager */}
+      <div className="bg-card border border-border rounded-xl p-5">
+        <div className="flex items-center gap-2 mb-3">
+          <Printer className="h-4 w-4 text-blue-500" />
+          <h3 className="text-sm font-semibold text-foreground">Available Printers</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-3">Add your local and network printer names here — they'll appear as options below.</p>
+        <div className="flex gap-2 mb-3">
+          <input
+            value={newPrinter}
+            onChange={e => setNewPrinter(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && addPrinter()}
+            placeholder="e.g. HP LaserJet 401dn"
+            className="flex-1 rounded-md border border-input bg-background text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+          <Button variant="outline" size="sm" onClick={addPrinter} className="gap-1">
+            <Plus className="h-4 w-4" /> Add
+          </Button>
+        </div>
+        {printers.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {printers.map(p => (
+              <div key={p} className="flex items-center gap-1.5 bg-muted rounded-lg px-3 py-1.5 text-sm">
+                <Printer className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>{p}</span>
+                <button onClick={() => removePrinter(p)} className="text-muted-foreground hover:text-red-500 ml-1">
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground italic">No printers added yet.</p>
+        )}
+      </div>
+
+      {/* Per-document settings */}
       <div className="space-y-3">
         {PRINT_JOBS.map(job => {
           const cfg = settings[job.key] || {};
@@ -86,13 +149,15 @@ export default function PrintSettings() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pl-11">
                 <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Printer Name</label>
-                  <Input
+                  <label className="text-xs text-muted-foreground mb-1 block">Printer</label>
+                  <select
                     value={cfg.printer_name || ""}
                     onChange={e => update(job.key, "printer_name", e.target.value)}
-                    placeholder="e.g. HP LaserJet 401"
-                    className="text-sm"
-                  />
+                    className="w-full rounded-md border border-input bg-background text-sm px-3 py-2"
+                  >
+                    <option value="">— Use system default —</option>
+                    {printers.map(p => <option key={p} value={p}>{p}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className="text-xs text-muted-foreground mb-1 block">Paper Size</label>
