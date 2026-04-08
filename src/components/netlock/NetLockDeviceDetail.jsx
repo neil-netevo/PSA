@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Monitor, X, Cpu, HardDrive, Network, Clock, ExternalLink, AlertTriangle, RefreshCw, Terminal, Shield, Activity, Info } from "lucide-react";
+import DevicePerformanceView from "./DevicePerformanceView";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -179,34 +180,7 @@ export default function NetLockDeviceDetail({ device, onClose }) {
 
           {/* ── MONITORING ── */}
           {tab === "Monitoring" && (
-            tabLoading ? <LoadingSpinner /> : (
-              <div className="p-4 space-y-4">
-                {!monitoring || Object.keys(monitoring).length === 0 ? (
-                  <EmptyState icon={<Activity className="h-10 w-10 opacity-30" />} message="No monitoring data available from NetLock." />
-                ) : (
-                  <div className="space-y-3">
-                    {monitoring.cpu !== undefined && (
-                      <MetricBar label="CPU Usage" value={monitoring.cpu} unit="%" threshold={80} />
-                    )}
-                    {monitoring.ram !== undefined && (
-                      <MetricBar label="RAM Usage" value={monitoring.ram} unit="%" threshold={85} />
-                    )}
-                    {monitoring.disks && monitoring.disks.map((d, i) => (
-                      <MetricBar key={i} label={`Disk ${d.name || d.drive || i}`} value={d.used_percent || d.UsedPercent || 0} unit="%" threshold={90} />
-                    ))}
-                    {Object.entries(monitoring).filter(([k]) => !["cpu","ram","disks"].includes(k)).map(([k, v]) => (
-                      <div key={k} className="border border-border rounded-lg p-3 flex justify-between text-sm">
-                        <span className="text-muted-foreground capitalize">{k.replace(/_/g, " ")}</span>
-                        <span className="font-medium">{typeof v === "object" ? JSON.stringify(v) : String(v)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <Button variant="outline" size="sm" className="gap-2" onClick={loadMonitoring}>
-                  <RefreshCw className="h-3 w-3" /> Refresh
-                </Button>
-              </div>
-            )
+            <DevicePerformanceView device={device} />
           )}
 
           {/* ── SCRIPTS ── */}

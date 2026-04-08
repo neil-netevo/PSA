@@ -1,0 +1,66 @@
+{
+  "name": "DeviceMetricHistory",
+  "type": "object",
+  "properties": {
+    "device_id": {
+      "type": "string",
+      "title": "Device ID"
+    },
+    "device_name": {
+      "type": "string",
+      "title": "Device Name"
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recorded At"
+    },
+    "cpu_percent": {
+      "type": "number",
+      "title": "CPU %"
+    },
+    "ram_percent": {
+      "type": "number",
+      "title": "RAM %"
+    },
+    "cpu_temp": {
+      "type": "number",
+      "title": "CPU Temp (\u00b0C)"
+    },
+    "gpu_temp": {
+      "type": "number",
+      "title": "GPU Temp (\u00b0C)"
+    },
+    "gpu_percent": {
+      "type": "number",
+      "title": "GPU %"
+    },
+    "disk_usages": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Disk Usages"
+    },
+    "network_in_kbps": {
+      "type": "number",
+      "title": "Network In (Kbps)"
+    },
+    "network_out_kbps": {
+      "type": "number",
+      "title": "Network Out (Kbps)"
+    },
+    "uptime_hours": {
+      "type": "number",
+      "title": "Uptime (hours)"
+    },
+    "raw_data": {
+      "type": "object",
+      "title": "Raw Monitoring Data"
+    }
+  },
+  "required": [
+    "device_id",
+    "recorded_at"
+  ]
+}
