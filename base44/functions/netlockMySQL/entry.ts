@@ -18,10 +18,16 @@ async function getConn() {
 }
 
 Deno.serve(async (req) => {
-  const base44 = createClientFromRequest(req);
-  const user = await base44.auth.me();
+  let user;
+  try {
+    const base44tmp = createClientFromRequest(req);
+    user = await base44tmp.auth.me();
+  } catch(e) {
+    return Response.json({ error: "Auth failed", detail: e.message }, { status: 401 });
+  }
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
+  const base44 = createClientFromRequest(req);
   let body = {};
   try { body = await req.json(); } catch(_) {}
   const { action, table } = body;
@@ -30,7 +36,7 @@ Deno.serve(async (req) => {
   try {
     conn = await getConn();
   } catch(e) {
-    return Response.json({ error: "DB connection failed", detail: e.message });
+    return Response.json({ error: "DB connection failed", detail: e.message }, { status: 500 });
   }
 
   try {
