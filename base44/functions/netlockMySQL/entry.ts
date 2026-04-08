@@ -18,19 +18,20 @@ async function getConn() {
 }
 
 Deno.serve(async (req) => {
+  // Parse body first — auth reads from headers so body stays available
+  let body = {};
+  try { body = await req.json(); } catch(_) {}
+  const { action, table } = body;
+
+  // Authenticate using a clone so the body is preserved
   let user;
   try {
-    const base44tmp = createClientFromRequest(req);
-    user = await base44tmp.auth.me();
+    const base44 = createClientFromRequest(req);
+    user = await base44.auth.me();
   } catch(e) {
     return Response.json({ error: "Auth failed", detail: e.message }, { status: 401 });
   }
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-
-  const base44 = createClientFromRequest(req);
-  let body = {};
-  try { body = await req.json(); } catch(_) {}
-  const { action, table } = body;
 
   let conn;
   try {
