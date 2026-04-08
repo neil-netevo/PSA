@@ -42,15 +42,17 @@ export default function RMM() {
 
   const loadData = async () => {
     setLoading(true);
-    const [devRes, clientsRes, contractsRes] = await Promise.all([
-      base44.functions.invoke("netlockMySQL", { action: "sync_all" }),
-      base44.entities.Client.list(),
-      base44.entities.Contract.list(),
-    ]);
-    setDevices(devRes.data?.devices || []);
-    setTenants(devRes.data?.tenants || []);
-    setClients(clientsRes || []);
-    setContracts(contractsRes || []);
+    try {
+      const [devRes, clientsRes, contractsRes] = await Promise.all([
+        base44.functions.invoke("netlockMySQL", { action: "sync_all" }),
+        base44.entities.Client.list(),
+        base44.entities.Contract.list(),
+      ]);
+      setDevices(devRes.data?.devices || []);
+      setTenants(devRes.data?.tenants || []);
+      setClients(clientsRes || []);
+      setContracts(contractsRes || []);
+    } catch (_) {}
     setLoading(false);
   };
 

@@ -7,12 +7,16 @@ export default function NetLockSyncPanel({ onSynced }) {
   const [syncing, setSyncing] = useState(null);
   const [results, setResults] = useState({});
 
-  const runSync = async (action, label) => {
+  const runSync = async (action) => {
     setSyncing(action);
-    const res = await base44.functions.invoke("netlockSync", { action });
-    setResults(prev => ({ ...prev, [action]: res.data }));
+    try {
+      const res = await base44.functions.invoke("netlockSync", { action });
+      setResults(prev => ({ ...prev, [action]: res.data }));
+      if (onSynced) onSynced();
+    } catch (e) {
+      setResults(prev => ({ ...prev, [action]: { error: e.message || "Sync failed" } }));
+    }
     setSyncing(null);
-    if (onSynced) onSynced();
   };
 
   const SyncResult = ({ action }) => {
