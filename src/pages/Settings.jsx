@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
 import RMMSettings from "@/components/settings/RMMSettings";
 import CategoryManager from "@/components/settings/CategoryManager";
+import PrintSettings from "@/components/settings/PrintSettings";
+import SecuritySettings from "@/components/settings/SecuritySettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -85,6 +87,8 @@ export default function Settings() {
     { key: "sla", label: "SLA Policies", icon: Clock },
     { key: "categories", label: "Categories", icon: Tag },
     { key: "permissions", label: "Permissions", icon: Shield },
+    { key: "security", label: "Security", icon: Lock },
+    { key: "printing", label: "Printing", icon: Printer },
     { key: "holidays", label: "Holidays", icon: Calendar },
     { key: "rmm_servers", label: "RMM Servers", icon: Server },
   ];
@@ -237,6 +241,14 @@ export default function Settings() {
 
         {tab === "rmm_servers" && (
           <RMMSettings />
+        )}
+
+        {tab === "security" && (
+          <SecuritySettings />
+        )}
+
+        {tab === "printing" && (
+          <PrintSettings />
         )}
 
         {tab === "holidays" && (
