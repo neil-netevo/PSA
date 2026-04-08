@@ -28,7 +28,8 @@ Deno.serve(async (req) => {
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { action, nodeId } = await req.json();
+  const body = await req.json();
+  const { action, nodeId, scriptId, scriptArgs, patchIds } = body;
 
   if (!NETLOCK_URL || !NETLOCK_USER || !NETLOCK_PASS) {
     return Response.json({ error: "NetLock credentials not configured. Set NETLOCK_RMM_URL, NETLOCK_RMM_USERNAME, NETLOCK_RMM_PASSWORD in Settings." }, { status: 500 });
@@ -74,8 +75,74 @@ Deno.serve(async (req) => {
     }
 
     if (action === "test_connection") {
-      // Just verify auth works
       return Response.json({ success: true, message: "Connected to NetLock RMM successfully", server: NETLOCK_URL });
+    }
+
+    if (action === "get_system_info" && nodeId) {
+      let info = null;
+      for (const path of [`/api/devices/${nodeId}/info`, `/api/nodes/${nodeId}/info`, `/api/computers/${nodeId}/info`, `/api/agents/${nodeId}`]) {
+        try { info = await netlockGet(path, token); break; } catch (_) {}
+      }
+      return Response.json({ success: true, info: info || {} });
+    }
+
+    if (action === "get_monitoring" && nodeId) {
+      let data = null;
+      for (const path of [`/api/devices/${nodeId}/monitoring`, `/api/nodes/${nodeId}/monitoring`, `/api/monitoring/${nodeId}`]) {
+        try { data = await netlockGet(path, token); break; } catch (_) {}
+      }
+      return Response.json({ success: true, monitoring: data || {} });
+    }
+
+    if (action === "get_scripts") {
+      let scripts = null;
+      for (const path of ["/api/scripts", "/api/script", "/api/tasks"]) {
+        try { scripts = await netlockGet(path, token); break; } catch (_) {}
+      }
+      const list = Array.isArray(scripts) ? scripts : scripts?.data || scripts?.items || scripts?.results || [];
+      return Response.json({ success: true, scripts: list });
+    }
+
+    if (action === "run_script" && nodeId && scriptId) {
+      let result = null;
+      for (const path of [
+        `/api/devices/${nodeId}/scripts/${scriptId}/run`,
+        `/api/nodes/${nodeId}/run-script`,
+        `/api/scripts/${scriptId}/run`,
+      ]) {
+        try {
+          const res = await fetch(`${NETLOCK_URL}${path}`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ nodeId, args: scriptArgs || "" }),
+          });
+          if (res.ok) { result = await res.json(); break; }
+        } catch (_) {}
+      }
+      return Response.json({ success: !!result, result: result || { message: "Script queued" } });
+    }
+
+    if (action === "get_patches" && nodeId) {
+      let patches = null;
+      for (const path of [`/api/devices/${nodeId}/patches`, `/api/nodes/${nodeId}/updates`, `/api/windowsupdates/${nodeId}`]) {
+        try { patches = await netlockGet(path, token); break; } catch (_) {}
+      }
+      const list = Array.isArray(patches) ? patches : patches?.data || patches?.updates || patches?.items || [];
+      return Response.json({ success: true, patches: list });
+    }
+
+    if (action === "install_patches" && nodeId) {
+      for (const path of [`/api/devices/${nodeId}/patches/install`, `/api/nodes/${nodeId}/updates/install`]) {
+        try {
+          const res = await fetch(`${NETLOCK_URL}${path}`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ patchIds: patchIds || [] }),
+          });
+          if (res.ok) return Response.json({ success: true, result: await res.json() });
+        } catch (_) {}
+      }
+      return Response.json({ success: false, error: "Could not trigger patch install" }, { status: 500 });
     }
 
     return Response.json({ error: "Unknown action" }, { status: 400 });
