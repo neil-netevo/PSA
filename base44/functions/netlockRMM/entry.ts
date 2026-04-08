@@ -5,14 +5,29 @@ const NETLOCK_USER = Deno.env.get("NETLOCK_RMM_USERNAME");
 const NETLOCK_PASS = Deno.env.get("NETLOCK_RMM_PASSWORD");
 
 async function getAuthToken() {
-  const res = await fetch(`${NETLOCK_URL}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: NETLOCK_USER, password: NETLOCK_PASS }),
-  });
-  if (!res.ok) throw new Error(`Auth failed: ${res.status} ${await res.text()}`);
-  const data = await res.json();
-  return data.token || data.access_token || data.accessToken;
+  // Try multiple common auth endpoints
+  const endpoints = [
+    { path: "/api/auth/login", body: { username: NETLOCK_USER, password: NETLOCK_PASS } },
+    { path: "/api/login", body: { username: NETLOCK_USER, password: NETLOCK_PASS } },
+    { path: "/api/v1/auth/login", body: { username: NETLOCK_USER, password: NETLOCK_PASS } },
+    { path: "/auth/login", body: { username: NETLOCK_USER, password: NETLOCK_PASS } },
+    { path: "/api/token", body: { username: NETLOCK_USER, password: NETLOCK_PASS } },
+  ];
+  for (const ep of endpoints) {
+    try {
+      const res = await fetch(`${NETLOCK_URL}${ep.path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(ep.body),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const token = data.token || data.access_token || data.accessToken || data.jwt;
+        if (token) return token;
+      }
+    } catch (_) {}
+  }
+  throw new Error(`Could not authenticate with NetLock RMM at ${NETLOCK_URL}. Check credentials and URL.`);
 }
 
 async function netlockGet(path, token) {

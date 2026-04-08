@@ -40,30 +40,38 @@ export default function NetLockDeviceDetail({ device, onClose }) {
 
   const loadMonitoring = async () => {
     setTabLoading(true);
-    const res = await base44.functions.invoke("netlockRMM", { action: "get_monitoring", nodeId: device.id });
-    setMonitoring(res.data?.monitoring || {});
+    try {
+      const res = await base44.functions.invoke("netlockRMM", { action: "get_monitoring", nodeId: device.id });
+      setMonitoring(res.data?.monitoring || {});
+    } catch (_) { setMonitoring({}); }
     setTabLoading(false);
   };
 
   const loadScripts = async () => {
     setTabLoading(true);
-    const res = await base44.functions.invoke("netlockRMM", { action: "get_scripts" });
-    setScripts(res.data?.scripts || []);
+    try {
+      const res = await base44.functions.invoke("netlockRMM", { action: "get_scripts" });
+      setScripts(res.data?.scripts || []);
+    } catch (_) { setScripts([]); }
     setTabLoading(false);
   };
 
   const loadPatches = async () => {
     setTabLoading(true);
-    const res = await base44.functions.invoke("netlockRMM", { action: "get_patches", nodeId: device.id });
-    setPatches(res.data?.patches || []);
+    try {
+      const res = await base44.functions.invoke("netlockRMM", { action: "get_patches", nodeId: device.id });
+      setPatches(res.data?.patches || []);
+    } catch (_) { setPatches([]); }
     setTabLoading(false);
   };
 
   const runScript = async (scriptId) => {
     setRunningScript(scriptId);
     setScriptResult(null);
-    const res = await base44.functions.invoke("netlockRMM", { action: "run_script", nodeId: device.id, scriptId });
-    setScriptResult(res.data?.result || { message: "Script queued" });
+    try {
+      const res = await base44.functions.invoke("netlockRMM", { action: "run_script", nodeId: device.id, scriptId });
+      setScriptResult(res.data?.result || { message: "Script queued" });
+    } catch (e) { setScriptResult({ error: e.message || "Script failed" }); }
     setRunningScript(null);
   };
 
