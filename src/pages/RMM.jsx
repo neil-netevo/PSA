@@ -8,9 +8,10 @@ import NetLockDeviceList from "@/components/netlock/NetLockDeviceList";
 import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
 import NetLockEvents from "@/components/netlock/NetLockEvents";
 import NetLockManagement from "@/components/netlock/NetLockManagement";
+import RMMOnboarding from "@/components/netlock/RMMOnboarding";
 
 const NETLOCK_URL = "https://agent.clickitservice.co.uk";
-const TABS = ["Devices", "Events", "Automations", "Sync", "Console", "Manage"];
+const TABS = ["Devices", "Events", "Automations", "Sync", "Console", "Manage", "Onboard"];
 
 export default function RMM() {
   const [tab, setTab] = useState("Devices");
@@ -178,6 +179,10 @@ export default function RMM() {
           devices={devices}
           onRefresh={loadData}
         />
+      )}
+
+      {tab === "Onboard" && (
+        <RMMOnboarding clients={clients} />
       )}
 
       {/* Device Detail Modal */}

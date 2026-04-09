@@ -163,6 +163,15 @@ Deno.serve(async (req) => {
       return Response.json({ tenants: decodedTenants, locations, devices: devicesWithInfo });
     }
 
+    // Get deployment config (RMM URL + tenant/location info for agent installer)
+    if (action === "get_deploy_info") {
+      const rmmUrl = (Deno.env.get("NETLOCK_RMM_URL") || "").trim().replace(/\/$/, "");
+      const [tenants] = await conn.query(`SELECT * FROM tenants ORDER BY id`);
+      const [locations] = await conn.query(`SELECT * FROM locations ORDER BY tenant_id, id`);
+      const decodedTenants = tenants.map(r => ({ ...r, name_decoded: r.name ? atob(r.name) : r.name }));
+      return Response.json({ rmmUrl, tenants: decodedTenants, locations });
+    }
+
     // Create tenant
     if (action === "create_tenant") {
       const { name, description } = body;
