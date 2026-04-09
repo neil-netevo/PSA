@@ -9,7 +9,7 @@ import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
 import NetLockEvents from "@/components/netlock/NetLockEvents";
 
 const NETLOCK_URL = "https://agent.clickitservice.co.uk";
-const TABS = ["Devices", "Events", "Automations", "Sync"];
+const TABS = ["Devices", "Events", "Automations", "Sync", "Console"];
 
 export default function RMM() {
   const [tab, setTab] = useState("Devices");
@@ -161,6 +161,18 @@ export default function RMM() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {tab === "Console" && (
+        <div className="rounded-xl overflow-hidden border border-border" style={{ height: "calc(100vh - 280px)", minHeight: 500 }}>
+          <iframe
+            src={NETLOCK_URL}
+            className="w-full h-full"
+            title="NetLock RMM Console"
+            allow="fullscreen"
+            style={{ border: "none" }}
+          />
         </div>
       )}
 
