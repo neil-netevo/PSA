@@ -89,11 +89,19 @@ export default function Clients() {
 
   const exportCSV = () => {
     const headers = ["id", "Client Name", "First Name", "Last Name", "Email", "Mobile", "Home No.", "Business No.",
-      "Address 1", "Address 2", "Town", "County", "Postcode", "Location", "Type", "Status"];
+      "Address 1", "Address 2", "Town", "County", "Postcode", "Country", "Location",
+      "Type", "Status", "Website", "VAT Number", "Company Number", "Account Number",
+      "Credit Limit", "Payment Terms", "Tax Rate", "Notes", "Custom Notes",
+      "Caller ID", "Walk-in", "SMS Opt-in", "Email Opt-in", "Newsletter", "GDPR Consent",
+      "NetLock Tenant ID", "NetLock Location", "Parent Client ID", "Tags"];
     const fields = ["id", "company_name", "first_name", "last_name", "email", "mobile", "home_phone", "phone",
-      "address_line1", "address_line2", "city", "county", "postcode", "location", "client_type", "status"];
+      "address_line1", "address_line2", "city", "county", "postcode", "country", "location",
+      "client_type", "status", "website", "vat_number", "company_number", "account_number",
+      "credit_limit", "payment_terms", "tax_rate", "notes", "custom_notes",
+      "caller_id", "is_walk_in", "sms_opt_in", "email_opt_in", "newsletter_opt_in", "gdpr_consent",
+      "netlock_tenant_id", "netlock_location", "parent_client_id", "tags"];
     const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const rows = filtered.map(c => fields.map(f => escape(c[f])).join(","));
+    const rows = filtered.map(c => fields.map(f => escape(Array.isArray(c[f]) ? c[f].join("|") : c[f])).join(","));
     const blob = new Blob([headers.map(escape).join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "clients.csv"; a.click();
   };
@@ -102,9 +110,13 @@ export default function Clients() {
     "Client Name": "company_name", "First Name": "first_name", "Last Name": "last_name",
     "Email": "email", "Mobile": "mobile", "Home No.": "home_phone", "Business No.": "phone",
     "Address 1": "address_line1", "Address 2": "address_line2",
-    "Town": "city", "County": "county", "Postcode": "postcode", "Location": "location",
+    "Town": "city", "County": "county", "Postcode": "postcode", "Country": "country", "Location": "location",
     "Type": "client_type", "Status": "status",
-    "Notes": "notes", "Custom Notes": "custom_notes"
+    "Website": "website", "VAT Number": "vat_number", "Company Number": "company_number",
+    "Account Number": "account_number", "Credit Limit": "credit_limit", "Payment Terms": "payment_terms",
+    "Tax Rate": "tax_rate", "Notes": "notes", "Custom Notes": "custom_notes",
+    "Caller ID": "caller_id", "NetLock Tenant ID": "netlock_tenant_id", "NetLock Location": "netlock_location",
+    "Parent Client ID": "parent_client_id", "Tags": "tags"
   };
 
   return (

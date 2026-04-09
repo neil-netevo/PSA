@@ -57,9 +57,13 @@ export default function Assets() {
 
   const ASSET_FIELD_MAP = {
     "Asset Tag": "asset_tag", "Name": "name", "Type": "asset_type",
-    "Serial Number": "serial_number", "Manufacturer": "manufacturer",
-    "Model": "model", "Status": "status", "IP Address": "ip_address",
-    "Location": "location", "Warranty Expiry": "warranty_expiry", "Notes": "notes"
+    "Serial Number": "serial_number", "Barcode": "barcode",
+    "Manufacturer": "manufacturer", "Model": "model",
+    "Status": "status", "IP Address": "ip_address", "MAC Address": "mac_address",
+    "OS": "os", "OS Version": "os_version",
+    "Location": "location", "Purchase Date": "purchase_date",
+    "Warranty Expiry": "warranty_expiry", "Notes": "notes",
+    "RMM Node ID": "rmm_node_id", "Tags": "tags"
   };
 
   const load = () => {
@@ -128,9 +132,14 @@ export default function Assets() {
   }
 
   const exportCSV = () => {
-    const headers = ["asset_tag", "name", "asset_type", "serial_number", "manufacturer", "model", "status", "ip_address"];
-    const rows = filtered.map(a => headers.map(h => a[h] ?? "").join(","));
-    const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
+    const headers = ["asset_tag", "name", "asset_type", "serial_number", "barcode",
+      "manufacturer", "model", "status", "ip_address", "mac_address",
+      "os", "os_version", "location", "purchase_date", "warranty_expiry",
+      "is_monitored", "managed_security", "managed_backup", "auto_patching", "managed_scripts", "managed_policies",
+      "rmm_node_id", "notes", "tags"];
+    const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filtered.map(a => headers.map(h => escape(Array.isArray(a[h]) ? a[h].join("|") : a[h])).join(","));
+    const blob = new Blob([headers.map(escape).join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "assets.csv"; link.click();
   };
 
