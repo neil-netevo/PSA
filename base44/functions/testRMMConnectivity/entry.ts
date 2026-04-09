@@ -4,8 +4,13 @@ Deno.serve(async (req) => {
   const reqClone = req.clone();
   const { url } = await req.json();
 
-  const base44 = createClientFromRequest(reqClone);
-  const user = await base44.auth.me();
+  let user;
+  try {
+    const base44 = createClientFromRequest(reqClone);
+    user = await base44.auth.me();
+  } catch(e) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!url) return Response.json({ error: "URL required" }, { status: 400 });
 
