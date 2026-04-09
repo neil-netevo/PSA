@@ -99,6 +99,36 @@
       "type": "string",
       "title": "RMM Node ID"
     },
+    "is_monitored": {
+      "type": "boolean",
+      "title": "Monitored",
+      "default": false
+    },
+    "managed_security": {
+      "type": "boolean",
+      "title": "Managed Security",
+      "default": false
+    },
+    "managed_backup": {
+      "type": "boolean",
+      "title": "Managed Backup",
+      "default": false
+    },
+    "auto_patching": {
+      "type": "boolean",
+      "title": "Auto Patching",
+      "default": false
+    },
+    "managed_scripts": {
+      "type": "boolean",
+      "title": "Managed Scripts",
+      "default": false
+    },
+    "managed_policies": {
+      "type": "boolean",
+      "title": "Managed Policies",
+      "default": false
+    },
     "custom_data": {
       "type": "object",
       "title": "Custom Data"

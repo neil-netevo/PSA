@@ -18,6 +18,7 @@ import RecurringSchedules from "@/pages/RecurringSchedules";
 import Reports from "@/pages/Reports";
 import Security from "@/pages/Security";
 import Settings from "@/pages/Settings";
+import ClientDetail from "@/pages/ClientDetail";
 
 const queryClient = new QueryClient();
 
@@ -46,7 +47,7 @@ function AuthenticatedApp() {
       <Route element={<AppLayout />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/clients" element={<Clients />} />
-        <Route path="/clients/:id" element={<Clients />} />
+        <Route path="/clients/:id" element={<ClientDetail />} />
         <Route path="/tickets" element={<Tickets />} />
         <Route path="/tickets/:id" element={<Tickets />} />
         <Route path="/assets" element={<Assets />} />

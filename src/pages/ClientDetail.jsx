@@ -1,0 +1,418 @@
+import { useState, useEffect } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import {
+  ArrowLeft, Edit, Archive, RefreshCw, AlertTriangle, Building2,
+  User, MapPin, Link2, Monitor, FileText, ReceiptText, ClipboardList,
+  Shield, RotateCcw, CheckCircle, XCircle
+} from "lucide-react";
+import ClientFormModal from "@/components/clients/ClientFormModal";
+
+const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
+
+function InfoRow({ label, value }) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="text-xs text-muted-foreground w-32 flex-shrink-0 pt-0.5">{label}</span>
+      <span className="text-sm text-foreground">{value}</span>
+    </div>
+  );
+}
+
+export default function ClientDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [client, setClient] = useState(null);
+  const [allClients, setAllClients] = useState([]);
+  const [tickets, setTickets] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [quotes, setQuotes] = useState([]);
+  const [contracts, setContracts] = useState([]);
+  const [assets, setAssets] = useState([]);
+  const [rmmNodes, setRmmNodes] = useState([]);
+  const [tab, setTab] = useState("overview");
+  const [loading, setLoading] = useState(true);
+  const [showEdit, setShowEdit] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState("");
+
+  const load = async () => {
+    setLoading(true);
+    const [allC, t, inv, q, con, a, nodes] = await Promise.all([
+      base44.entities.Client.list(),
+      base44.entities.Ticket.filter({ client_id: id }),
+      base44.entities.Invoice.filter({ client_id: id }),
+      base44.entities.Quote.filter({ client_id: id }),
+      base44.entities.Contract.filter({ client_id: id }),
+      base44.entities.Asset.filter({ client_id: id }),
+      base44.entities.RMMNode.list(),
+    ]);
+    setAllClients(allC);
+    setClient(allC.find(c => c.id === id) || null);
+    setTickets(t);
+    setInvoices(inv);
+    setQuotes(q);
+    setContracts(con);
+    setAssets(a);
+    setRmmNodes(nodes);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, [id]);
+
+  const handleArchive = async () => {
+    if (!confirm(`Archive "${client.company_name}"?`)) return;
+    await base44.entities.Client.update(id, { archived: true });
+    navigate("/clients");
+  };
+
+  const handleUnarchive = async () => {
+    await base44.entities.Client.update(id, { archived: false });
+    load();
+  };
+
+  const syncToNetLock = async () => {
+    setSyncing(true);
+    setSyncMsg("");
+    const name = client.company_name;
+    if (client.netlock_tenant_id) {
+      const res = await base44.functions.invoke("netlockMySQL", {
+        action: "update_tenant",
+        tenant_id: client.netlock_tenant_id,
+        name,
+        description: client.notes || ""
+      });
+      setSyncMsg(res.data?.success ? "Updated in NetLock ✓" : (res.data?.error || "Failed"));
+    } else {
+      const res = await base44.functions.invoke("netlockMySQL", {
+        action: "create_tenant",
+        name,
+        description: client.notes || ""
+      });
+      if (res.data?.id) {
+        await base44.entities.Client.update(id, { netlock_tenant_id: String(res.data.id) });
+        setSyncMsg("Created in NetLock ✓");
+        load();
+      } else {
+        setSyncMsg(res.data?.error || "Failed to create in NetLock");
+      }
+    }
+    setSyncing(false);
+  };
+
+  if (loading) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+
+  if (!client) return (
+    <div className="p-6 text-center text-muted-foreground">
+      Client not found. <Link to="/clients" className="text-blue-500 hover:underline">Back to clients</Link>
+    </div>
+  );
+
+  const openCriticalTickets = tickets.filter(t => !["Closed", "Resolved", "Completed"].includes(t.status) && ["Critical", "High"].includes(t.priority));
+  const overdueInvoices = invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled" && i.due_date && new Date(i.due_date) < new Date()));
+  const hasProblems = openCriticalTickets.length > 0 || overdueInvoices.length > 0;
+
+  const parentClient = allClients.find(c => c.id === client.parent_client_id);
+  const childClients = allClients.filter(c => c.parent_client_id === id && !c.archived);
+
+  const getRmmNode = (assetId) => {
+    const asset = assets.find(a => a.id === assetId);
+    return asset?.rmm_node_id ? rmmNodes.find(n => n.node_id === asset.rmm_node_id) : null;
+  };
+
+  const TABS = [
+    { key: "overview", label: "Overview", icon: Building2 },
+    { key: "tickets", label: `Tickets (${tickets.length})`, icon: ClipboardList },
+    { key: "invoices", label: `Invoices (${invoices.length})`, icon: ReceiptText },
+    { key: "quotes", label: `Quotes (${quotes.length})`, icon: FileText },
+    { key: "contracts", label: `Contracts (${contracts.length})`, icon: Shield },
+    { key: "assets", label: `Assets (${assets.length})`, icon: Monitor },
+  ];
+
+  return (
+    <div className="p-6 space-y-4 max-w-6xl mx-auto">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/clients")}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-2xl font-bold text-foreground truncate">{client.company_name}</h1>
+              <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[client.status] || "slate"}-500/20 text-${statusColors[client.status] || "slate"}-600`}>{client.status}</span>
+              <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{client.client_type}</span>
+              {client.archived && <span className="px-2 py-0.5 rounded bg-orange-500/20 text-orange-600 text-xs">Archived</span>}
+              {client.netlock_tenant_id && <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-600 text-xs">NetLock #{client.netlock_tenant_id}</span>}
+            </div>
+            {parentClient && (
+              <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
+                <Link2 className="h-3 w-3" />
+                <span>Part of:</span>
+                <Link to={`/clients/${parentClient.id}`} className="text-blue-500 hover:underline ml-1">{parentClient.company_name}</Link>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="flex gap-2 flex-wrap items-center">
+          {syncMsg && (
+            <span className={`text-xs px-2 py-1 rounded border ${syncMsg.includes("✓") ? "text-green-600 bg-green-50 border-green-200" : "text-red-600 bg-red-50 border-red-200"}`}>
+              {syncMsg}
+            </span>
+          )}
+          <Button variant="outline" size="sm" className="gap-1" onClick={syncToNetLock} disabled={syncing}>
+            <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+            {client.netlock_tenant_id ? "Sync to NetLock" : "Add to NetLock"}
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1" onClick={() => setShowEdit(true)}>
+            <Edit className="h-3.5 w-3.5" /> Edit
+          </Button>
+          {client.archived ? (
+            <Button variant="outline" size="sm" className="gap-1" onClick={handleUnarchive}>
+              <RotateCcw className="h-3.5 w-3.5" /> Unarchive
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" className="gap-1 text-orange-600 border-orange-200 hover:bg-orange-50" onClick={handleArchive}>
+              <Archive className="h-3.5 w-3.5" /> Archive
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Problem banner */}
+      {hasProblems && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+          <div className="text-sm text-red-700 space-y-0.5">
+            {openCriticalTickets.length > 0 && <p>{openCriticalTickets.length} open High/Critical priority {openCriticalTickets.length === 1 ? "ticket" : "tickets"}</p>}
+            {overdueInvoices.length > 0 && <p>{overdueInvoices.length} overdue {overdueInvoices.length === 1 ? "invoice" : "invoices"}</p>}
+          </div>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex gap-0 border-b border-border overflow-x-auto">
+        {TABS.map(t => (
+          <button key={t.key} onClick={() => setTab(t.key)}
+            className={`px-4 py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === t.key ? "border-blue-500 text-blue-600 font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Overview */}
+      {tab === "overview" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+            <h3 className="font-semibold text-sm flex items-center gap-2"><User className="h-4 w-4 text-blue-500" /> Contact</h3>
+            {(client.first_name || client.last_name) && <InfoRow label="Name" value={`${client.first_name || ""} ${client.last_name || ""}`.trim()} />}
+            {client.email && <InfoRow label="Email" value={<a href={`mailto:${client.email}`} className="text-blue-500 hover:underline">{client.email}</a>} />}
+            {client.phone && <InfoRow label="Phone" value={client.phone} />}
+            {client.mobile && <InfoRow label="Mobile" value={client.mobile} />}
+            {client.website && <InfoRow label="Website" value={<a href={client.website} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">{client.website}</a>} />}
+          </div>
+          <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+            <h3 className="font-semibold text-sm flex items-center gap-2"><MapPin className="h-4 w-4 text-blue-500" /> Address</h3>
+            {[client.address_line1, client.address_line2, client.city, client.county, client.postcode].filter(Boolean).map((v, i) => (
+              <p key={i} className="text-sm text-muted-foreground">{v}</p>
+            ))}
+            {client.location && <InfoRow label="Location" value={client.location} />}
+          </div>
+          <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+            <h3 className="font-semibold text-sm flex items-center gap-2"><Building2 className="h-4 w-4 text-blue-500" /> Financial</h3>
+            {client.vat_number && <InfoRow label="VAT No." value={client.vat_number} />}
+            {client.account_number && <InfoRow label="Account No." value={client.account_number} />}
+            {client.payment_terms && <InfoRow label="Payment Terms" value={client.payment_terms} />}
+            {client.tax_rate != null && <InfoRow label="Tax Rate" value={`${client.tax_rate}%`} />}
+          </div>
+          {(childClients.length > 0 || parentClient) && (
+            <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+              <h3 className="font-semibold text-sm flex items-center gap-2"><Link2 className="h-4 w-4 text-blue-500" /> Related Clients</h3>
+              {parentClient && (
+                <div>
+                  <p className="text-xs text-muted-foreground mb-1">Parent Organisation</p>
+                  <Link to={`/clients/${parentClient.id}`} className="text-sm text-blue-500 hover:underline">{parentClient.company_name}</Link>
+                </div>
+              )}
+              {childClients.length > 0 && (
+                <div>
+                  <p className="text-xs text-muted-foreground mb-1">Subsidiaries / Family Members ({childClients.length})</p>
+                  <div className="space-y-1">
+                    {childClients.map(ch => (
+                      <Link key={ch.id} to={`/clients/${ch.id}`} className="block text-sm text-blue-500 hover:underline">{ch.company_name}</Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {(client.notes || client.custom_notes) && (
+            <div className="bg-card border border-border rounded-xl p-4 md:col-span-2 space-y-2">
+              <h3 className="font-semibold text-sm">Notes</h3>
+              {client.notes && <p className="text-sm text-muted-foreground whitespace-pre-wrap">{client.notes}</p>}
+              {client.custom_notes && <p className="text-sm text-muted-foreground whitespace-pre-wrap border-t border-border pt-2">{client.custom_notes}</p>}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tickets */}
+      {tab === "tickets" && (
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-muted/50">
+              {["Ticket #", "Title", "Type", "Status", "Priority", "Due"].map(h => (
+                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {tickets.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : tickets.map(t => (
+                <tr key={t.id} className="border-b border-border hover:bg-muted/50">
+                  <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
+                  <td className="px-4 py-2.5 font-medium">{t.title}</td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.ticket_type}</td>
+                  <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{t.status}</span></td>
+                  <td className="px-4 py-2.5">
+                    <span className={`px-2 py-0.5 rounded text-xs ${t.priority === "Critical" ? "bg-red-500/20 text-red-600" : t.priority === "High" ? "bg-orange-500/20 text-orange-600" : "bg-muted text-muted-foreground"}`}>{t.priority}</span>
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Invoices */}
+      {tab === "invoices" && (
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-muted/50">
+              {["Invoice #", "Date", "Due Date", "Status", "Total", "Paid"].map(h => (
+                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {invoices.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No invoices</td></tr> : invoices.map(inv => (
+                <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 ${inv.status === "Overdue" ? "bg-red-50/50" : ""}`}>
+                  <td className="px-4 py-2.5 font-mono text-xs">{inv.invoice_number}</td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date}</td>
+                  <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded text-xs ${inv.status === "Overdue" ? "bg-red-500/20 text-red-600" : inv.status === "Paid" ? "bg-green-500/20 text-green-600" : "bg-muted text-muted-foreground"}`}>{inv.status}</span></td>
+                  <td className="px-4 py-2.5 font-medium">£{(inv.total || 0).toFixed(2)}</td>
+                  <td className="px-4 py-2.5 text-muted-foreground">£{(inv.amount_paid || 0).toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Quotes */}
+      {tab === "quotes" && (
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-muted/50">
+              {["Quote #", "Title", "Date", "Status", "Total"].map(h => (
+                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {quotes.length === 0 ? <tr><td colSpan={5} className="text-center py-10 text-muted-foreground">No quotes</td></tr> : quotes.map(q => (
+                <tr key={q.id} className="border-b border-border hover:bg-muted/50">
+                  <td className="px-4 py-2.5 font-mono text-xs">{q.quote_number}</td>
+                  <td className="px-4 py-2.5 font-medium">{q.title}</td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{q.quote_date}</td>
+                  <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{q.status}</span></td>
+                  <td className="px-4 py-2.5 font-medium">£{(q.total || 0).toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Contracts */}
+      {tab === "contracts" && (
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-muted/50">
+              {["Contract #", "Title", "Status", "Start", "End", "Value"].map(h => (
+                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {contracts.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No contracts</td></tr> : contracts.map(c => (
+                <tr key={c.id} className="border-b border-border hover:bg-muted/50">
+                  <td className="px-4 py-2.5 font-mono text-xs">{c.contract_number}</td>
+                  <td className="px-4 py-2.5 font-medium">{c.title}</td>
+                  <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded text-xs ${c.status === "Active" ? "bg-green-500/20 text-green-600" : "bg-muted text-muted-foreground"}`}>{c.status}</span></td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{c.start_date}</td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{c.end_date}</td>
+                  <td className="px-4 py-2.5 font-medium">{c.value ? `£${c.value.toFixed(2)}` : "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Assets */}
+      {tab === "assets" && (
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-muted/50">
+              {["Name", "Type", "Status", "RMM", "Services", "Serial"].map(h => (
+                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {assets.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No assets</td></tr> : assets.map(a => {
+                const node = a.rmm_node_id ? rmmNodes.find(n => n.node_id === a.rmm_node_id) : null;
+                const rmmStatus = node ? node.status : null;
+                return (
+                  <tr key={a.id} className="border-b border-border hover:bg-muted/50">
+                    <td className="px-4 py-2.5 font-medium">{a.name}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{a.asset_type}</td>
+                    <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{a.status}</span></td>
+                    <td className="px-4 py-2.5">
+                      {a.rmm_node_id ? (
+                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border ${rmmStatus === "Online" ? "bg-green-500/10 text-green-600 border-green-200" : rmmStatus === "Offline" ? "bg-red-500/10 text-red-500 border-red-200" : "bg-blue-500/10 text-blue-600 border-blue-200"}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${rmmStatus === "Online" ? "bg-green-500" : rmmStatus === "Offline" ? "bg-red-500" : "bg-blue-500"}`} />
+                          {rmmStatus || "RMM"}
+                        </span>
+                      ) : "-"}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex gap-1">
+                        {a.is_monitored && <span title="Monitored" className="h-5 w-5 rounded bg-blue-500/10 text-blue-600 flex items-center justify-center text-xs">M</span>}
+                        {a.managed_security && <span title="Managed Security" className="h-5 w-5 rounded bg-red-500/10 text-red-600 flex items-center justify-center text-xs">S</span>}
+                        {a.managed_backup && <span title="Managed Backup" className="h-5 w-5 rounded bg-green-500/10 text-green-600 flex items-center justify-center text-xs">B</span>}
+                        {a.auto_patching && <span title="Auto Patching" className="h-5 w-5 rounded bg-orange-500/10 text-orange-600 flex items-center justify-center text-xs">P</span>}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{a.serial_number || "-"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {showEdit && (
+        <ClientFormModal
+          client={client}
+          allClients={allClients.filter(c => c.id !== id)}
+          onClose={() => setShowEdit(false)}
+          onSave={() => { setShowEdit(false); load(); }}
+        />
+      )}
+    </div>
+  );
+}

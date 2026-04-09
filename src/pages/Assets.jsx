@@ -1,23 +1,59 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload } from "lucide-react";
+import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Shield, Database, RefreshCw } from "lucide-react";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import AssetFormModal from "@/components/assets/AssetFormModal";
+import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
+
+const statusColors = { Active: "green", Inactive: "slate", "In Repair": "yellow", Retired: "slate", "Lost/Stolen": "red" };
+
+function ServiceDot({ enabled, label, color }) {
+  return (
+    <span title={label} className={`inline-flex items-center justify-center h-5 w-5 rounded text-xs font-bold ${enabled ? `bg-${color}-500/15 text-${color}-600` : "bg-muted text-muted-foreground/30"}`}>
+      {label[0]}
+    </span>
+  );
+}
+
+function RmmStatusBadge({ node, onDoubleClick }) {
+  if (!node) return <span className="text-xs text-muted-foreground">—</span>;
+  const isOnline = node.status === "Online";
+  const isWarning = node.status === "Warning" || node.status === "Critical";
+  const hasAlert = node.alerts_count > 0;
+  return (
+    <span
+      onDoubleClick={onDoubleClick}
+      title={`${node.name} — ${node.status}${hasAlert ? ` — ${node.alerts_count} alert(s)` : ""}\nDouble-click to open`}
+      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border cursor-pointer select-none
+        ${isOnline && !hasAlert ? "bg-green-500/10 text-green-600 border-green-200" :
+          isOnline && hasAlert ? "bg-orange-500/10 text-orange-600 border-orange-200" :
+          isWarning ? "bg-orange-500/10 text-orange-600 border-orange-200" :
+          "bg-red-500/10 text-red-500 border-red-200"}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${isOnline && !hasAlert ? "bg-green-500" : isWarning || (isOnline && hasAlert) ? "bg-orange-500" : "bg-red-500"}`} />
+      {node.status}
+      {hasAlert ? ` ⚠${node.alerts_count}` : ""}
+    </span>
+  );
+}
 
 export default function Assets() {
   const [assets, setAssets] = useState([]);
   const [clients, setClients] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [rmmNodes, setRmmNodes] = useState([]);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [groupBy, setGroupBy] = useState("None");
   const [sortField, setSortField] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
   const [showModal, setShowModal] = useState(false);
   const [editAsset, setEditAsset] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
+  const [openRmmDevice, setOpenRmmDevice] = useState(null);
 
   const ASSET_FIELD_MAP = {
     "Asset Tag": "asset_tag", "Name": "name", "Type": "asset_type",
@@ -26,46 +62,70 @@ export default function Assets() {
     "Location": "location", "Warranty Expiry": "warranty_expiry", "Notes": "notes"
   };
 
-  const handleImport = async (rows) => {
-    await base44.entities.Asset.bulkCreate(rows.map(r => ({ ...r, status: r.status || "Active", asset_type: r.asset_type || "Other" })));
-    load();
-  };
-
-  const [products, setProducts] = useState([]);
-
   const load = () => {
     Promise.all([
       base44.entities.Asset.list(),
       base44.entities.Client.list(),
-      base44.entities.Product.list()
-    ]).then(([a, c, p]) => { setAssets(a); setClients(c); setProducts(p); setLoading(false); });
+      base44.entities.Product.list(),
+      base44.entities.RMMNode.list(),
+    ]).then(([a, c, p, r]) => {
+      setAssets(a);
+      setClients(c);
+      setProducts(p);
+      setRmmNodes(r);
+      setLoading(false);
+    });
   };
   useEffect(load, []);
 
-  const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
+  const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
+  const getRmmNode = (nodeId) => rmmNodes.find(n => n.node_id === nodeId);
 
   const handleSort = (f) => {
     if (sortField === f) setSortDir(d => d === "asc" ? "desc" : "asc");
     else { setSortField(f); setSortDir("asc"); }
   };
 
-  const filtered = assets
-    .filter(a => {
-      const q = search.toLowerCase();
-      return a.name?.toLowerCase().includes(q) || a.serial_number?.toLowerCase().includes(q) || a.asset_tag?.toLowerCase().includes(q);
-    })
-    .filter(a => typeFilter === "All" || a.asset_type === typeFilter)
-    .filter(a => statusFilter === "All" || a.status === statusFilter)
-    .sort((a, b) => {
-      const av = a[sortField] || ""; const bv = b[sortField] || "";
-      return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    });
-
   const SortIcon = ({ field }) => sortField === field
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
-  const statusColors = { Active: "green", Inactive: "slate", "In Repair": "yellow", Retired: "slate", "Lost/Stolen": "red" };
+  const filtered = assets
+    .filter(a => {
+      const q = search.toLowerCase();
+      return a.name?.toLowerCase().includes(q) || a.serial_number?.toLowerCase().includes(q) || a.asset_tag?.toLowerCase().includes(q) || getClientName(a.client_id).toLowerCase().includes(q);
+    })
+    .filter(a => typeFilter === "All" || a.asset_type === typeFilter)
+    .filter(a => statusFilter === "All" || a.status === statusFilter)
+    .sort((a, b) => {
+      let av = a[sortField] || ""; let bv = b[sortField] || "";
+      if (sortField === "client_id") { av = getClientName(a.client_id); bv = getClientName(b.client_id); }
+      return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+    });
+
+  // Grouping
+  const grouped = {};
+  if (groupBy === "None") {
+    grouped["All"] = filtered;
+  } else if (groupBy === "Client") {
+    filtered.forEach(a => {
+      const key = getClientName(a.client_id);
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(a);
+    });
+  } else if (groupBy === "Type") {
+    filtered.forEach(a => {
+      const key = a.asset_type || "Unknown";
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(a);
+    });
+  } else if (groupBy === "Location") {
+    filtered.forEach(a => {
+      const key = a.location || "No Location";
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(a);
+    });
+  }
 
   const exportCSV = () => {
     const headers = ["asset_tag", "name", "asset_type", "serial_number", "manufacturer", "model", "status", "ip_address"];
@@ -74,10 +134,62 @@ export default function Assets() {
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "assets.csv"; link.click();
   };
 
+  const handleImport = async (rows) => {
+    await base44.entities.Asset.bulkCreate(rows.map(r => ({ ...r, status: r.status || "Active", asset_type: r.asset_type || "Other" })));
+    load();
+  };
+
+  const AssetRow = ({ a }) => {
+    const node = a.rmm_node_id ? getRmmNode(a.rmm_node_id) : null;
+    const hasRmmIssue = node && (node.alerts_count > 0 || node.status === "Critical" || node.status === "Warning");
+    return (
+      <tr key={a.id}
+        onDoubleClick={() => { setEditAsset(a); setShowModal(true); }}
+        className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${hasRmmIssue ? "bg-orange-50/30 dark:bg-orange-950/10" : ""}`}>
+        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.asset_tag}</td>
+        <td className="px-4 py-3 font-medium text-foreground">{a.name}</td>
+        <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{a.asset_type}</span></td>
+        <td className="px-4 py-3 text-muted-foreground text-xs">{groupBy !== "Client" ? getClientName(a.client_id) : null}</td>
+        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.ip_address || "—"}</td>
+        <td className="px-4 py-3">
+          <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[a.status] || "slate"}-500/20 text-${statusColors[a.status] || "slate"}-600`}>{a.status}</span>
+        </td>
+        <td className="px-4 py-3">
+          <RmmStatusBadge
+            node={node}
+            onDoubleClick={(e) => { e.stopPropagation(); if (node) setOpenRmmDevice(node); }}
+          />
+        </td>
+        <td className="px-4 py-3">
+          <div className="flex gap-0.5">
+            <ServiceDot enabled={a.is_monitored} label="Monitored" color="blue" />
+            <ServiceDot enabled={a.managed_security} label="Security" color="red" />
+            <ServiceDot enabled={a.managed_backup} label="Backup" color="green" />
+            <ServiceDot enabled={a.auto_patching} label="Patching" color="orange" />
+            <ServiceDot enabled={a.managed_scripts} label="Scripts" color="purple" />
+          </div>
+        </td>
+        <td className="px-4 py-3 text-xs text-muted-foreground">
+          {a.warranty_expiry ? (
+            <span className={new Date(a.warranty_expiry) < new Date() ? "text-red-500" : ""}>
+              {new Date(a.warranty_expiry).toLocaleDateString("en-GB")}
+            </span>
+          ) : "—"}
+        </td>
+        <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+          <Button variant="ghost" size="sm" onClick={() => { setEditAsset(a); setShowModal(true); }} className="text-xs h-7">Edit</Button>
+        </td>
+      </tr>
+    );
+  };
+
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Monitor className="h-6 w-6 text-blue-500" /> Assets</h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <Monitor className="h-6 w-6 text-blue-500" /> Assets
+          <span className="ml-1 text-sm font-normal text-muted-foreground">({filtered.length})</span>
+        </h1>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
@@ -87,10 +199,21 @@ export default function Assets() {
         </div>
       </div>
 
+      {/* Legend */}
+      <div className="flex items-center gap-3 text-xs text-muted-foreground bg-muted/30 rounded-lg px-3 py-2">
+        <span className="font-medium">Services:</span>
+        <span className="text-blue-600">M = Monitored</span>
+        <span className="text-red-600">S = Security</span>
+        <span className="text-green-600">B = Backup</span>
+        <span className="text-orange-600">P = Patching</span>
+        <span className="text-purple-600">S = Scripts</span>
+        <span className="ml-2 text-muted-foreground">• Double-click RMM badge to open device • Double-click row to edit</span>
+      </div>
+
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, serial, tag..." className="pl-9" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, serial, tag, client..." className="pl-9" />
         </div>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           <option value="All">All Types</option>
@@ -99,15 +222,19 @@ export default function Assets() {
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           {["All", "Active", "Inactive", "In Repair", "Retired", "Lost/Stolen"].map(s => <option key={s}>{s}</option>)}
         </select>
+        <select value={groupBy} onChange={e => setGroupBy(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+          {["None", "Client", "Type", "Location"].map(g => <option key={g}>Group by: {g}</option>)}
+        </select>
       </div>
 
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              {[["asset_tag", "Tag"], ["name", "Name"], ["asset_type", "Type"], ["client_id", "Client"], ["serial_number", "Serial"], ["ip_address", "IP"], ["status", "Status"], ["warranty_expiry", "Warranty"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
-                  <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
+              {[["asset_tag", "Tag"], ["name", "Name"], ["asset_type", "Type"], ["client_id", "Client"], ["ip_address", "IP"], ["status", "Status"], ["rmm_node_id", "RMM"], [null, "Services"], ["warranty_expiry", "Warranty"]].map(([f, l]) => (
+                <th key={l} className={`px-4 py-3 text-left text-xs font-medium text-muted-foreground ${f ? "cursor-pointer hover:text-foreground" : ""}`}
+                  onClick={() => f && handleSort(f)}>
+                  <span className="flex items-center gap-1">{l} {f && <SortIcon field={f} />}</span>
                 </th>
               ))}
               <th className="px-4 py-3" />
@@ -115,41 +242,20 @@ export default function Assets() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={10} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No assets found</td></tr>
-            ) : filtered.map(a => (
-              <tr key={a.id} onDoubleClick={() => { setEditAsset(a); setShowModal(true); }}
-                className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
-                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.asset_tag}</td>
-                <td className="px-4 py-3 font-medium text-foreground">
-                  <div className="flex items-center gap-2">
-                    {a.name}
-                    {a.rmm_node_id && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs bg-blue-500/10 text-blue-600 border border-blue-200 dark:border-blue-800">
-                        <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />RMM
-                      </span>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{a.asset_type}</span></td>
-                <td className="px-4 py-3 text-muted-foreground">{getClientName(a.client_id)}</td>
-                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.serial_number}</td>
-                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.ip_address}</td>
-                <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[a.status] || "slate"}-500/20 text-${statusColors[a.status] || "slate"}-600`}>{a.status}</span>
-                </td>
-                <td className="px-4 py-3 text-xs text-muted-foreground">
-                  {a.warranty_expiry ? (
-                    <span className={new Date(a.warranty_expiry) < new Date() ? "text-red-500" : "text-muted-foreground"}>
-                      {new Date(a.warranty_expiry).toLocaleDateString("en-GB")}
-                    </span>
-                  ) : "-"}
-                </td>
-                <td className="px-4 py-3">
-                  <Button variant="ghost" size="sm" onClick={() => { setEditAsset(a); setShowModal(true); }} className="text-xs h-7">Edit</Button>
-                </td>
-              </tr>
+              <tr><td colSpan={10} className="text-center py-12 text-muted-foreground">No assets found</td></tr>
+            ) : Object.entries(grouped).map(([group, items]) => (
+              <>
+                {groupBy !== "None" && (
+                  <tr key={`g-${group}`} className="bg-muted/50">
+                    <td colSpan={10} className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                      {group} ({items.length})
+                    </td>
+                  </tr>
+                )}
+                {items.map(a => <AssetRow key={a.id} a={a} />)}
+              </>
             ))}
           </tbody>
         </table>
@@ -161,6 +267,7 @@ export default function Assets() {
           onImport={handleImport} onClose={() => setShowImport(false)} />
       )}
       {showModal && <AssetFormModal asset={editAsset} clients={clients} products={products} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      {openRmmDevice && <NetLockDeviceDetail device={openRmmDevice} onClose={() => setOpenRmmDevice(null)} />}
     </div>
   );
 }

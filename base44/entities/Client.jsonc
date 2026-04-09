@@ -4,7 +4,7 @@
   "properties": {
     "company_name": {
       "type": "string",
-      "title": "Business Name"
+      "title": "Client Name"
     },
     "first_name": {
       "type": "string",
@@ -84,6 +84,10 @@
       "type": "boolean",
       "title": "Archived",
       "default": false
+    },
+    "parent_client_id": {
+      "type": "string",
+      "title": "Parent Client (for families/subsidiaries)"
     },
     "sms_opt_in": {
       "type": "boolean",

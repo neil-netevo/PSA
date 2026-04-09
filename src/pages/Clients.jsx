@@ -1,14 +1,19 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Phone, Building2, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive } from "lucide-react";
+import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2 } from "lucide-react";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Link } from "react-router-dom";
 import ClientFormModal from "@/components/clients/ClientFormModal";
 
+const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
+
 export default function Clients() {
+  const navigate = useNavigate();
   const [clients, setClients] = useState([]);
+  const [tickets, setTickets] = useState([]);
+  const [invoices, setInvoices] = useState([]);
   const [search, setSearch] = useState("");
   const [sortField, setSortField] = useState("company_name");
   const [sortDir, setSortDir] = useState("asc");
@@ -17,19 +22,40 @@ export default function Clients() {
   const [filterType, setFilterType] = useState("All");
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
   const load = () => {
-    base44.entities.Client.list().then(data => { setClients(data); setLoading(false); });
+    Promise.all([
+      base44.entities.Client.list(),
+      base44.entities.Ticket.list(),
+      base44.entities.Invoice.list(),
+    ]).then(([c, t, inv]) => {
+      setClients(c);
+      setTickets(t);
+      setInvoices(inv);
+      setLoading(false);
+    });
   };
   useEffect(load, []);
+
+  // Build problem map per client
+  const problemMap = {};
+  tickets.filter(t => !["Closed", "Resolved", "Completed"].includes(t.status) && ["Critical", "High"].includes(t.priority))
+    .forEach(t => { if (t.client_id) problemMap[t.client_id] = true; });
+  invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled" && i.due_date && new Date(i.due_date) < new Date()))
+    .forEach(i => { if (i.client_id) problemMap[i.client_id] = true; });
 
   const handleSort = (field) => {
     if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
     else { setSortField(field); setSortDir("asc"); }
   };
 
+  const SortIcon = ({ field }) => sortField === field
+    ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
+    : <ChevronUp className="h-3 w-3 opacity-20" />;
+
   const filtered = clients
-    .filter(c => !c.archived)
+    .filter(c => showArchived ? c.archived : !c.archived)
     .filter(c => {
       const q = search.toLowerCase();
       const contact = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase();
@@ -38,47 +64,21 @@ export default function Clients() {
     .filter(c => filterType === "All" || c.client_type === filterType)
     .sort((a, b) => {
       const av = a[sortField] || ""; const bv = b[sortField] || "";
-      return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
+      return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     });
 
-  const SortIcon = ({ field }) => sortField === field
-    ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
-    : <ChevronUp className="h-3 w-3 opacity-20" />;
+  const getParentName = (parentId) => clients.find(c => c.id === parentId)?.company_name;
 
-  const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
-
-  const exportCSV = () => {
-    const headers = ["id", "Business Name", "First Name", "Last Name", "Email", "Mobile", "Home No.", "Business No.",
-      "Address 1", "Address 2", "Town", "County", "Postcode", "Location",
-      "Type", "Status", "Archived", "Tax Rate",
-      "SMS", "Email Marketing", "Newsletter", "GDPR",
-      "Notes", "Custom Notes", "Date Created", "Date Last Modified"];
-    const fields = ["id", "company_name", "first_name", "last_name", "email", "mobile", "home_phone", "phone",
-      "address_line1", "address_line2", "city", "county", "postcode", "location",
-      "client_type", "status", "archived", "tax_rate",
-      "sms_opt_in", "email_opt_in", "newsletter_opt_in", "gdpr_consent",
-      "notes", "custom_notes", "created_date", "updated_date"];
-    const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const rows = filtered.map(c => fields.map(f => escape(c[f])).join(","));
-    const blob = new Blob([headers.map(escape).join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "clients.csv"; a.click();
-  };
-
-  const CLIENT_FIELD_MAP = {
-    "Business Name": "company_name", "First Name": "first_name", "Last Name": "last_name",
-    "Email": "email", "Mobile": "mobile", "Home No.": "home_phone", "Business No.": "phone",
-    "Address 1": "address_line1", "Address 2": "address_line2",
-    "Town": "city", "County": "county", "Postcode": "postcode", "Location": "location",
-    "Type": "client_type", "Status": "status",
-    "Archived": "archived", "Tax Rate": "tax_rate",
-    "SMS": "sms_opt_in", "Email Marketing": "email_opt_in",
-    "Newsletter": "newsletter_opt_in", "GDPR": "gdpr_consent",
-    "Notes": "notes", "Custom Notes": "custom_notes"
-  };
-
-  const handleArchive = async (client) => {
-    if (!confirm(`Archive "${client.company_name}"? They will be hidden from the list.`)) return;
+  const handleArchive = async (client, e) => {
+    e.stopPropagation();
+    if (!confirm(`Archive "${client.company_name}"?`)) return;
     await base44.entities.Client.update(client.id, { archived: true });
+    load();
+  };
+
+  const handleUnarchive = async (client, e) => {
+    e.stopPropagation();
+    await base44.entities.Client.update(client.id, { archived: false });
     load();
   };
 
@@ -87,10 +87,33 @@ export default function Clients() {
     load();
   };
 
+  const exportCSV = () => {
+    const headers = ["id", "Client Name", "First Name", "Last Name", "Email", "Mobile", "Home No.", "Business No.",
+      "Address 1", "Address 2", "Town", "County", "Postcode", "Location", "Type", "Status"];
+    const fields = ["id", "company_name", "first_name", "last_name", "email", "mobile", "home_phone", "phone",
+      "address_line1", "address_line2", "city", "county", "postcode", "location", "client_type", "status"];
+    const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filtered.map(c => fields.map(f => escape(c[f])).join(","));
+    const blob = new Blob([headers.map(escape).join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "clients.csv"; a.click();
+  };
+
+  const CLIENT_FIELD_MAP = {
+    "Client Name": "company_name", "First Name": "first_name", "Last Name": "last_name",
+    "Email": "email", "Mobile": "mobile", "Home No.": "home_phone", "Business No.": "phone",
+    "Address 1": "address_line1", "Address 2": "address_line2",
+    "Town": "city", "County": "county", "Postcode": "postcode", "Location": "location",
+    "Type": "client_type", "Status": "status",
+    "Notes": "notes", "Custom Notes": "custom_notes"
+  };
+
   return (
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Building2 className="h-6 w-6 text-blue-500" /> Clients</h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <span className="h-6 w-6 text-blue-500">👥</span> Clients
+          <span className="ml-2 text-sm font-normal text-muted-foreground">({filtered.length})</span>
+        </h1>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
@@ -100,22 +123,27 @@ export default function Clients() {
         </div>
       </div>
 
-      <div className="flex gap-3 flex-wrap">
+      <div className="flex gap-3 flex-wrap items-center">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search clients..." className="pl-9" />
         </div>
         {["All", "Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"].map(t => (
           <button key={t} onClick={() => setFilterType(t)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterType === t ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{t}</button>
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterType === t ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{t}</button>
         ))}
+        <button onClick={() => setShowArchived(v => !v)}
+          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${showArchived ? "bg-orange-500 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
+          {showArchived ? "Archived" : "Active"}
+        </button>
       </div>
 
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              {[["company_name", "Company"], ["first_name", "Contact"], ["email", "Email"], ["phone", "Phone"], ["client_type", "Type"], ["status", "Status"], ["city", "City"]].map(([f, l]) => (
+              <th className="px-4 py-3 w-2" />
+              {[["company_name", "Client Name"], ["first_name", "Contact"], ["email", "Email"], ["phone", "Phone"], ["client_type", "Type"], ["status", "Status"], ["city", "City"]].map(([f, l]) => (
                 <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground"
                   onClick={() => handleSort(f)}>
                   <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
@@ -126,50 +154,77 @@ export default function Clients() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No clients found</td></tr>
-            ) : filtered.map(c => (
-              <tr key={c.id} className="border-b border-border hover:bg-muted/50 transition-colors">
-                <td className="px-4 py-3 font-medium text-foreground">{c.company_name}</td>
-                <td className="px-4 py-3 text-foreground">{[c.first_name, c.last_name].filter(Boolean).join(" ") || "-"}</td>
-                <td className="px-4 py-3 text-muted-foreground">
-                  {c.email && <a href={`mailto:${c.email}`} className="hover:text-blue-500">{c.email}</a>}
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">
-                  {c.phone && <a href={`tel:${c.phone}`} className="hover:text-green-500 flex items-center gap-1"><Phone className="h-3 w-3" />{c.phone}</a>}
-                </td>
-                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>
-                <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">{c.city}</td>
-                <td className="px-4 py-3">
-                  <div className="flex gap-1">
-                    <Link to={`/clients/${c.id}`}>
-                      <Button variant="ghost" size="icon" className="h-7 w-7"><Eye className="h-3.5 w-3.5" /></Button>
-                    </Link>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditClient(c); setShowModal(true); }}>
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-orange-500" onClick={() => handleArchive(c)}>
-                      <Archive className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No clients found</td></tr>
+            ) : filtered.map(c => {
+              const hasProblem = problemMap[c.id];
+              const parentName = c.parent_client_id ? getParentName(c.parent_client_id) : null;
+              return (
+                <tr key={c.id}
+                  onDoubleClick={() => navigate(`/clients/${c.id}`)}
+                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${hasProblem ? "border-l-2 border-l-red-500 bg-red-50/30 dark:bg-red-950/10" : ""}`}>
+                  <td className="px-2 py-3">
+                    {hasProblem && <AlertTriangle className="h-3.5 w-3.5 text-red-500" title="Has problems" />}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-medium text-foreground">{c.company_name}</div>
+                    {parentName && (
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                        <Link2 className="h-2.5 w-2.5" />{parentName}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-foreground">{[c.first_name, c.last_name].filter(Boolean).join(" ") || "-"}</td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {c.email && <a href={`mailto:${c.email}`} onClick={e => e.stopPropagation()} className="hover:text-blue-500">{c.email}</a>}
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {c.phone && <a href={`tel:${c.phone}`} onClick={e => e.stopPropagation()} className="hover:text-green-500">{c.phone}</a>}
+                  </td>
+                  <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>
+                  <td className="px-4 py-3">
+                    <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{c.city}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Open" onClick={() => navigate(`/clients/${c.id}`)}>
+                        <Eye className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Edit" onClick={() => { setEditClient(c); setShowModal(true); }}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      {showArchived ? (
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-green-500" onClick={(e) => handleUnarchive(c, e)}>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </Button>
+                      ) : (
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-orange-500" onClick={(e) => handleArchive(c, e)}>
+                          <Archive className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
       {showImport && (
         <ImportCSVModal title="Clients" fieldMap={CLIENT_FIELD_MAP} requiredFields={["company_name"]}
-          sampleRow={{ company_name: "Acme Ltd", first_name: "John", last_name: "Smith", email: "john@acme.com", mobile: "07700900000", home_phone: "", phone: "01234567890", address_line1: "1 High Street", city: "London", county: "Greater London", postcode: "EC1A 1BB", location: "Head Office", client_type: "Managed Services", status: "Active", tax_rate: "20", gdpr_consent: "true" }}
+          sampleRow={{ company_name: "Acme Ltd", first_name: "John", last_name: "Smith", email: "john@acme.com", mobile: "07700900000", phone: "01234567890", address_line1: "1 High Street", city: "London", postcode: "EC1A 1BB", client_type: "Managed Services", status: "Active" }}
           onImport={handleImport} onClose={() => setShowImport(false)} />
       )}
       {showModal && (
-        <ClientFormModal client={editClient} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
+        <ClientFormModal
+          client={editClient}
+          allClients={clients.filter(c => c.id !== editClient?.id)}
+          onClose={() => setShowModal(false)}
+          onSave={() => { setShowModal(false); load(); }}
+        />
       )}
     </div>
   );
