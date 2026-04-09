@@ -17,6 +17,29 @@ async function getConn() {
   return await createConnection(dbConfig);
 }
 
+// Safely decode a tenant name: if base64 decode yields printable ASCII use it,
+// otherwise fall back to the raw value.
+function decodeTenantName(raw) {
+  if (!raw) return raw;
+  try {
+    const decoded = atob(raw);
+    // Check if decoded result is mostly printable ASCII
+    const printable = decoded.replace(/[\x20-\x7E]/g, "");
+    if (printable.length === 0 && decoded.trim().length > 0) return decoded.trim();
+  } catch (_) {}
+  // Fall back to raw value
+  return raw;
+}
+
+function formatTenant(r) {
+  const nameDec = decodeTenantName(r.name);
+  // Prefer description if it's a more meaningful/longer name
+  const display = (r.description && r.description.trim().length > 0 && r.description.trim().length >= nameDec.length)
+    ? r.description.trim()
+    : nameDec;
+  return { ...r, name_decoded: display };
+}
+
 Deno.serve(async (req) => {
   // Clone request so SDK can still read the body for auth token after we parse it
   const reqClone = req.clone();
@@ -69,10 +92,7 @@ Deno.serve(async (req) => {
     if (action === "get_tenants") {
       const [rows] = await conn.query(`SELECT * FROM tenants ORDER BY id`);
       // tenant names are base64 encoded
-      const decoded = rows.map(r => ({
-        ...r,
-        name_decoded: r.name ? atob(r.name) : r.name
-      }));
+      const decoded = rows.map(formatTenant);
       return Response.json({ tenants: decoded });
     }
 
@@ -157,7 +177,7 @@ Deno.serve(async (req) => {
         try { infoMap[row.device_id] = JSON.parse(row.json); } catch(_) {}
       }
 
-      const decodedTenants = tenants.map(r => ({ ...r, name_decoded: r.name ? atob(r.name) : r.name }));
+      const decodedTenants = tenants.map(formatTenant);
       const devicesWithInfo = devices.map(d => ({ ...d, info: infoMap[d.id] || null }));
 
       return Response.json({ tenants: decodedTenants, locations, devices: devicesWithInfo });
@@ -168,7 +188,7 @@ Deno.serve(async (req) => {
       const rmmUrl = (Deno.env.get("NETLOCK_RMM_URL") || "").trim().replace(/\/$/, "");
       const [tenants] = await conn.query(`SELECT * FROM tenants ORDER BY id`);
       const [locations] = await conn.query(`SELECT * FROM locations ORDER BY tenant_id, id`);
-      const decodedTenants = tenants.map(r => ({ ...r, name_decoded: r.name ? atob(r.name) : r.name }));
+      const decodedTenants = tenants.map(formatTenant);
       return Response.json({ rmmUrl, tenants: decodedTenants, locations });
     }
 
@@ -176,7 +196,8 @@ Deno.serve(async (req) => {
     if (action === "create_tenant") {
       const { name, description } = body;
       if (!name) return Response.json({ error: "name required" }, { status: 400 });
-      const encodedName = btoa(name);
+      // Store plain text (no base64 encoding for new tenants)
+      const encodedName = name;
       const [result] = await conn.query(
         `INSERT INTO tenants (name, description) VALUES (?, ?)`,
         [encodedName, description || '']
@@ -188,7 +209,11 @@ Deno.serve(async (req) => {
     if (action === "update_tenant") {
       const { tenant_id, name, description } = body;
       if (!tenant_id) return Response.json({ error: "tenant_id required" }, { status: 400 });
-      const encodedName = btoa(name);
+      // Preserve existing DB encoding style: if current name is base64, re-encode; otherwise store plain
+      let encodedName = name;
+      try { const t = atob(name); void t; } catch(_) { encodedName = name; }
+      // Always store plain text going forward
+      encodedName = name;
       await conn.query(
         `UPDATE tenants SET name = ?, description = ? WHERE id = ?`,
         [encodedName, description || '', parseInt(tenant_id)]
