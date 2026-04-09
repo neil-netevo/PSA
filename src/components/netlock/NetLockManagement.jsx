@@ -1,0 +1,241 @@
+import { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, MapPin, Users, AlertTriangle, Check, X } from "lucide-react";
+
+export default function NetLockManagement({ tenants, locations, devices, onRefresh }) {
+  const [expandedTenant, setExpandedTenant] = useState(null);
+  const [addingTenant, setAddingTenant] = useState(false);
+  const [addingLocation, setAddingLocation] = useState(null); // tenant_id
+  const [editingTenant, setEditingTenant] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const deviceCountForTenant = (tenantId) =>
+    devices.filter(d => d.tenant_id === tenantId).length;
+
+  const deviceCountForLocation = (locationId) =>
+    devices.filter(d => d.location_id === locationId).length;
+
+  const locationCountForTenant = (tenantId) =>
+    locations.filter(l => l.tenant_id === tenantId).length;
+
+  const handleDeleteTenant = async (tenant) => {
+    if (!confirm(`Delete tenant "${tenant.name_decoded}"? This cannot be undone.`)) return;
+    setError("");
+    setLoading(true);
+    const res = await base44.functions.invoke("netlockMySQL", { action: "delete_tenant", tenant_id: tenant.id });
+    setLoading(false);
+    if (res.data?.error) { setError(res.data.error); return; }
+    onRefresh();
+  };
+
+  const handleDeleteLocation = async (location) => {
+    if (!confirm(`Delete location "${location.name}"?`)) return;
+    setError("");
+    setLoading(true);
+    const res = await base44.functions.invoke("netlockMySQL", { action: "delete_location", location_id: location.id });
+    setLoading(false);
+    if (res.data?.error) { setError(res.data.error); return; }
+    onRefresh();
+  };
+
+  return (
+    <div className="space-y-4">
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-start gap-2 text-sm text-red-700">
+          <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+          {error}
+          <button onClick={() => setError("")} className="ml-auto"><X className="h-4 w-4" /></button>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold text-sm">Tenants & Locations ({tenants.length} tenants)</h3>
+        <Button size="sm" className="gap-2" onClick={() => setAddingTenant(true)} disabled={addingTenant}>
+          <Plus className="h-3.5 w-3.5" /> Add Tenant
+        </Button>
+      </div>
+
+      {/* Add Tenant Form */}
+      {addingTenant && (
+        <AddTenantForm
+          onSave={async (data) => {
+            setLoading(true);
+            const res = await base44.functions.invoke("netlockMySQL", { action: "create_tenant", ...data });
+            setLoading(false);
+            if (res.data?.error) { setError(res.data.error); return; }
+            setAddingTenant(false);
+            onRefresh();
+          }}
+          onCancel={() => setAddingTenant(false)}
+          loading={loading}
+        />
+      )}
+
+      {/* Tenant List */}
+      <div className="space-y-2">
+        {tenants.map(tenant => {
+          const tenantLocations = locations.filter(l => l.tenant_id === tenant.id);
+          const isExpanded = expandedTenant === tenant.id;
+          const devCount = deviceCountForTenant(tenant.id);
+          const locCount = locationCountForTenant(tenant.id);
+
+          return (
+            <div key={tenant.id} className="border border-border rounded-xl overflow-hidden">
+              {/* Tenant Row */}
+              <div className="flex items-center gap-2 p-3 bg-card">
+                <button
+                  onClick={() => setExpandedTenant(isExpanded ? null : tenant.id)}
+                  className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                >
+                  {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
+                  <Users className="h-4 w-4 text-blue-500 flex-shrink-0" />
+                  <span className="font-medium text-sm truncate">{tenant.name_decoded || tenant.name}</span>
+                  {tenant.description && <span className="text-xs text-muted-foreground truncate hidden sm:block">— {tenant.description}</span>}
+                </button>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <Badge variant="outline" className="text-xs">{locCount} loc</Badge>
+                  <Badge variant="outline" className={`text-xs ${devCount > 0 ? "text-green-600 border-green-300" : ""}`}>{devCount} dev</Badge>
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0"
+                    onClick={() => setEditingTenant(tenant)}>
+                    <Edit2 className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                    onClick={() => handleDeleteTenant(tenant)} disabled={loading}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Locations */}
+              {isExpanded && (
+                <div className="border-t border-border bg-muted/30 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Locations</span>
+                    <Button size="sm" variant="outline" className="h-7 gap-1 text-xs"
+                      onClick={() => setAddingLocation(tenant.id)}>
+                      <Plus className="h-3 w-3" /> Add Location
+                    </Button>
+                  </div>
+
+                  {addingLocation === tenant.id && (
+                    <AddLocationForm
+                      tenantId={tenant.id}
+                      onSave={async (data) => {
+                        setLoading(true);
+                        const res = await base44.functions.invoke("netlockMySQL", { action: "create_location", ...data });
+                        setLoading(false);
+                        if (res.data?.error) { setError(res.data.error); return; }
+                        setAddingLocation(null);
+                        onRefresh();
+                      }}
+                      onCancel={() => setAddingLocation(null)}
+                      loading={loading}
+                    />
+                  )}
+
+                  {tenantLocations.length === 0 && addingLocation !== tenant.id && (
+                    <p className="text-xs text-muted-foreground py-2">No locations. Add one above.</p>
+                  )}
+
+                  {tenantLocations.map(loc => {
+                    const locDevCount = deviceCountForLocation(loc.id);
+                    return (
+                      <div key={loc.id} className="flex items-center gap-2 bg-card rounded-lg px-3 py-2">
+                        <MapPin className="h-3.5 w-3.5 text-purple-500 flex-shrink-0" />
+                        <span className="text-sm flex-1 truncate">{loc.name}</span>
+                        {loc.description && <span className="text-xs text-muted-foreground truncate hidden sm:block">{loc.description}</span>}
+                        <Badge variant="outline" className={`text-xs flex-shrink-0 ${locDevCount > 0 ? "text-green-600 border-green-300" : ""}`}>
+                          {locDevCount} dev
+                        </Badge>
+                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive hover:text-destructive flex-shrink-0"
+                          onClick={() => handleDeleteLocation(loc)} disabled={loading}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {tenants.length === 0 && (
+          <div className="text-center py-10 text-muted-foreground text-sm">
+            No tenants found. Add one to get started.
+          </div>
+        )}
+      </div>
+
+      {/* Edit Tenant Modal */}
+      {editingTenant && (
+        <EditTenantModal
+          tenant={editingTenant}
+          onSave={async (data) => {
+            setLoading(true);
+            const res = await base44.functions.invoke("netlockMySQL", { action: "update_tenant", tenant_id: editingTenant.id, ...data });
+            setLoading(false);
+            if (res.data?.error) { setError(res.data.error); return; }
+            setEditingTenant(null);
+            onRefresh();
+          }}
+          onClose={() => setEditingTenant(null)}
+          loading={loading}
+        />
+      )}
+    </div>
+  );
+}
+
+function AddTenantForm({ onSave, onCancel, loading }) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  return (
+    <div className="border border-primary/40 rounded-xl p-4 bg-primary/5 space-y-3">
+      <p className="text-sm font-medium">New Tenant</p>
+      <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Tenant name *" value={name} onChange={e => setName(e.target.value)} />
+      <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Description (optional)" value={description} onChange={e => setDescription(e.target.value)} />
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => onSave({ name, description })} disabled={!name || loading} className="gap-1"><Check className="h-3.5 w-3.5" /> Save</Button>
+        <Button size="sm" variant="outline" onClick={onCancel}><X className="h-3.5 w-3.5" /></Button>
+      </div>
+    </div>
+  );
+}
+
+function AddLocationForm({ tenantId, onSave, onCancel, loading }) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  return (
+    <div className="border border-purple-200 rounded-lg p-3 bg-purple-50 dark:bg-purple-900/10 space-y-2">
+      <input className="w-full border border-border rounded-lg px-3 py-1.5 text-sm bg-background" placeholder="Location name *" value={name} onChange={e => setName(e.target.value)} />
+      <input className="w-full border border-border rounded-lg px-3 py-1.5 text-sm bg-background" placeholder="Description (optional)" value={description} onChange={e => setDescription(e.target.value)} />
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => onSave({ tenant_id: tenantId, name, description })} disabled={!name || loading} className="gap-1 h-7 text-xs"><Check className="h-3 w-3" /> Save</Button>
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCancel}><X className="h-3 w-3" /></Button>
+      </div>
+    </div>
+  );
+}
+
+function EditTenantModal({ tenant, onSave, onClose, loading }) {
+  const [name, setName] = useState(tenant.name_decoded || "");
+  const [description, setDescription] = useState(tenant.description || "");
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+      <div className="bg-card rounded-xl border border-border p-6 w-full max-w-md space-y-4">
+        <h3 className="font-semibold">Edit Tenant</h3>
+        <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Tenant name *" value={name} onChange={e => setName(e.target.value)} />
+        <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Description" value={description} onChange={e => setDescription(e.target.value)} />
+        <div className="flex gap-2 justify-end">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => onSave({ name, description })} disabled={!name || loading}>Save</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

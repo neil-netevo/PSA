@@ -7,13 +7,15 @@ import NetLockSyncPanel from "@/components/netlock/NetLockSyncPanel";
 import NetLockDeviceList from "@/components/netlock/NetLockDeviceList";
 import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
 import NetLockEvents from "@/components/netlock/NetLockEvents";
+import NetLockManagement from "@/components/netlock/NetLockManagement";
 
 const NETLOCK_URL = "https://agent.clickitservice.co.uk";
-const TABS = ["Devices", "Events", "Automations", "Sync", "Console"];
+const TABS = ["Devices", "Events", "Automations", "Sync", "Console", "Manage"];
 
 export default function RMM() {
   const [tab, setTab] = useState("Devices");
   const [devices, setDevices] = useState([]);
+  const [locations, setLocations] = useState([]);
   const [tenants, setTenants] = useState([]);
   const [clients, setClients] = useState([]);
   const [contracts, setContracts] = useState([]);
@@ -50,6 +52,7 @@ export default function RMM() {
       ]);
       setDevices(devRes.data?.devices || []);
       setTenants(devRes.data?.tenants || []);
+      setLocations(devRes.data?.locations || []);
       setClients(clientsRes || []);
       setContracts(contractsRes || []);
     } catch (_) {}
@@ -166,6 +169,15 @@ export default function RMM() {
 
       {tab === "Console" && (
         <ConsoleTab devices={devices} netlockUrl={NETLOCK_URL} />
+      )}
+
+      {tab === "Manage" && (
+        <NetLockManagement
+          tenants={tenants}
+          locations={locations}
+          devices={devices}
+          onRefresh={loadData}
+        />
       )}
 
       {/* Device Detail Modal */}

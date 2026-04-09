@@ -163,6 +163,69 @@ Deno.serve(async (req) => {
       return Response.json({ tenants: decodedTenants, locations, devices: devicesWithInfo });
     }
 
+    // Create tenant
+    if (action === "create_tenant") {
+      const { name, description } = body;
+      if (!name) return Response.json({ error: "name required" }, { status: 400 });
+      const encodedName = btoa(name);
+      const [result] = await conn.query(
+        `INSERT INTO tenants (name, description) VALUES (?, ?)`,
+        [encodedName, description || '']
+      );
+      return Response.json({ success: true, id: result.insertId });
+    }
+
+    // Update tenant
+    if (action === "update_tenant") {
+      const { tenant_id, name, description } = body;
+      if (!tenant_id) return Response.json({ error: "tenant_id required" }, { status: 400 });
+      const encodedName = btoa(name);
+      await conn.query(
+        `UPDATE tenants SET name = ?, description = ? WHERE id = ?`,
+        [encodedName, description || '', parseInt(tenant_id)]
+      );
+      return Response.json({ success: true });
+    }
+
+    // Delete tenant (integrity check: no devices)
+    if (action === "delete_tenant") {
+      const { tenant_id } = body;
+      if (!tenant_id) return Response.json({ error: "tenant_id required" }, { status: 400 });
+      const [devices] = await conn.query(`SELECT COUNT(*) as cnt FROM devices WHERE tenant_id = ?`, [parseInt(tenant_id)]);
+      if (devices[0].cnt > 0) {
+        return Response.json({ error: `Cannot delete: ${devices[0].cnt} device(s) exist in this tenant` }, { status: 409 });
+      }
+      const [locs] = await conn.query(`SELECT COUNT(*) as cnt FROM locations WHERE tenant_id = ?`, [parseInt(tenant_id)]);
+      if (locs[0].cnt > 0) {
+        return Response.json({ error: `Cannot delete: ${locs[0].cnt} location(s) exist in this tenant. Remove them first.` }, { status: 409 });
+      }
+      await conn.query(`DELETE FROM tenants WHERE id = ?`, [parseInt(tenant_id)]);
+      return Response.json({ success: true });
+    }
+
+    // Create location
+    if (action === "create_location") {
+      const { tenant_id, name, description } = body;
+      if (!tenant_id || !name) return Response.json({ error: "tenant_id and name required" }, { status: 400 });
+      const [result] = await conn.query(
+        `INSERT INTO locations (tenant_id, name, description) VALUES (?, ?, ?)`,
+        [parseInt(tenant_id), name, description || '']
+      );
+      return Response.json({ success: true, id: result.insertId });
+    }
+
+    // Delete location (integrity check: no devices)
+    if (action === "delete_location") {
+      const { location_id } = body;
+      if (!location_id) return Response.json({ error: "location_id required" }, { status: 400 });
+      const [devices] = await conn.query(`SELECT COUNT(*) as cnt FROM devices WHERE location_id = ?`, [parseInt(location_id)]);
+      if (devices[0].cnt > 0) {
+        return Response.json({ error: `Cannot delete: ${devices[0].cnt} device(s) exist in this location` }, { status: 409 });
+      }
+      await conn.query(`DELETE FROM locations WHERE id = ?`, [parseInt(location_id)]);
+      return Response.json({ success: true });
+    }
+
     return Response.json({ error: "Unknown action" }, { status: 400 });
   } catch(e) {
     return Response.json({ error: e.message });
