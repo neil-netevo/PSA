@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
+import WorkflowManager from "@/components/settings/WorkflowManager";
 import RMMSettings from "@/components/settings/RMMSettings";
 import CategoryManager from "@/components/settings/CategoryManager";
 import PrintSettings from "@/components/settings/PrintSettings";
@@ -83,6 +84,7 @@ export default function Settings() {
 
   const tabs = [
     { key: "statuses", label: "Statuses", icon: Tag },
+    { key: "workflows", label: "Workflows", icon: Tag },
     { key: "working_hours", label: "Working Hours", icon: Clock },
     { key: "sla", label: "SLA Policies", icon: Clock },
     { key: "categories", label: "Categories", icon: Tag },
@@ -229,6 +231,10 @@ export default function Settings() {
               </div>
             ))}
           </div>
+        )}
+
+        {tab === "workflows" && (
+          <WorkflowManager />
         )}
 
         {tab === "categories" && (

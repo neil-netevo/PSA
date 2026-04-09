@@ -1,0 +1,27 @@
+{
+  "name": "TicketNote",
+  "type": "object",
+  "properties": {
+    "ticket_id": {
+      "type": "string",
+      "title": "Ticket"
+    },
+    "content": {
+      "type": "string",
+      "title": "Note Content"
+    },
+    "is_public": {
+      "type": "boolean",
+      "title": "Public Note",
+      "default": false
+    },
+    "author_name": {
+      "type": "string",
+      "title": "Author"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "content"
+  ]
+}
