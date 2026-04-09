@@ -1,4 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import { Toaster } from "@/components/ui/toaster";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AppLayout from "@/components/layout/AppLayout";
@@ -19,32 +21,59 @@ import Settings from "@/pages/Settings";
 
 const queryClient = new QueryClient();
 
+function AuthenticatedApp() {
+  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+
+  if (isLoadingPublicSettings || isLoadingAuth) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  if (authError) {
+    if (authError.type === 'user_not_registered') {
+      return <UserNotRegisteredError />;
+    } else if (authError.type === 'auth_required') {
+      navigateToLogin();
+      return null;
+    }
+  }
+
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/clients" element={<Clients />} />
+        <Route path="/clients/:id" element={<Clients />} />
+        <Route path="/tickets" element={<Tickets />} />
+        <Route path="/tickets/:id" element={<Tickets />} />
+        <Route path="/assets" element={<Assets />} />
+        <Route path="/rmm" element={<RMM />} />
+        <Route path="/products" element={<Products />} />
+        <Route path="/epos" element={<EPOS />} />
+        <Route path="/quotes" element={<Quotes />} />
+        <Route path="/invoices" element={<Invoices />} />
+        <Route path="/contracts" element={<Contracts />} />
+        <Route path="/recurring" element={<RecurringSchedules />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/security" element={<Security />} />
+        <Route path="/settings" element={<Settings />} />
+      </Route>
+    </Routes>
+  );
+}
+
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <Router>
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/clients" element={<Clients />} />
-            <Route path="/clients/:id" element={<Clients />} />
-            <Route path="/tickets" element={<Tickets />} />
-            <Route path="/tickets/:id" element={<Tickets />} />
-            <Route path="/assets" element={<Assets />} />
-            <Route path="/rmm" element={<RMM />} />
-            <Route path="/products" element={<Products />} />
-            <Route path="/epos" element={<EPOS />} />
-            <Route path="/quotes" element={<Quotes />} />
-            <Route path="/invoices" element={<Invoices />} />
-            <Route path="/contracts" element={<Contracts />} />
-            <Route path="/recurring" element={<RecurringSchedules />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/security" element={<Security />} />
-            <Route path="/settings" element={<Settings />} />
-          </Route>
-        </Routes>
+    <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <Router>
+          <AuthenticatedApp />
+        </Router>
         <Toaster />
-      </Router>
-    </QueryClientProvider>
+      </QueryClientProvider>
+    </AuthProvider>
   );
 }
