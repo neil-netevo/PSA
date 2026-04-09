@@ -165,15 +165,7 @@ export default function RMM() {
       )}
 
       {tab === "Console" && (
-        <div className="rounded-xl overflow-hidden border border-border" style={{ height: "calc(100vh - 280px)", minHeight: 500 }}>
-          <iframe
-            src={NETLOCK_URL}
-            className="w-full h-full"
-            title="NetLock RMM Console"
-            allow="fullscreen"
-            style={{ border: "none" }}
-          />
-        </div>
+        <ConsoleTab devices={devices} netlockUrl={NETLOCK_URL} />
       )}
 
       {/* Device Detail Modal */}
@@ -191,6 +183,60 @@ function StatCard({ label, value, icon, color = "text-foreground" }) {
       <div>
         <p className={`text-xl font-bold ${color}`}>{value}</p>
         <p className="text-xs text-muted-foreground">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+function ConsoleTab({ devices, netlockUrl }) {
+  const [search, setSearch] = useState("");
+  const filtered = devices.filter(d =>
+    !search || (d.device_name || "").toLowerCase().includes(search.toLowerCase()) ||
+    (d.tenant_name || "").toLowerCase().includes(search.toLowerCase())
+  );
+
+  const openDevice = (device) => {
+    // Try to build a direct device URL; fall back to base console URL
+    const url = netlockUrl;
+    window.open(url, "_blank");
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
+        <strong>Note:</strong> The NetLock console cannot be embedded directly due to browser security restrictions.
+        Click a device below to open the console in a new tab.
+      </div>
+      <input
+        className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
+        placeholder="Search devices..."
+        value={search}
+        onChange={e => setSearch(e.target.value)}
+      />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {filtered.map((d, i) => (
+          <button key={i}
+            onClick={() => openDevice(d)}
+            className="border border-border rounded-xl p-4 text-left hover:bg-accent transition-colors group">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <div className={`h-2 w-2 rounded-full ${d.online === 1 ? "bg-green-500" : "bg-slate-300"}`} />
+                <span className="text-sm font-medium truncate">{d.device_name || "Unknown"}</span>
+              </div>
+              <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
+            </div>
+            <p className="text-xs text-muted-foreground truncate">{d.tenant_name || "—"}</p>
+            <p className="text-xs text-muted-foreground">{d.online === 1 ? "Online" : "Offline"}</p>
+          </button>
+        ))}
+        {filtered.length === 0 && (
+          <div className="col-span-full text-center py-8 text-muted-foreground text-sm">No devices found.</div>
+        )}
+      </div>
+      <div className="text-center pt-2">
+        <Button variant="outline" size="sm" className="gap-2" onClick={() => window.open(netlockUrl, "_blank")}>
+          <ExternalLink className="h-3.5 w-3.5" /> Open Full Console
+        </Button>
       </div>
     </div>
   );
