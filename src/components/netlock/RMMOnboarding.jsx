@@ -9,12 +9,16 @@ import {
 
 const STEPS = ["Client", "Location", "Platform", "Deploy"];
 
-// Strip non-printable / non-ASCII garbage from base64-decoded tenant names
 function sanitizeName(raw) {
   if (!raw) return "";
-  // Remove anything outside printable ASCII range, then trim
   return raw.replace(/[^\x20-\x7E]/g, "").trim();
 }
+
+const USB_OS_OPTIONS = [
+  { id: "windows", label: "Windows", icon: "🪟", agentFile: "rmmagent.exe" },
+  { id: "linux",   label: "Linux",   icon: "🐧", agentFile: "rmmagent.sh"  },
+  { id: "macos",   label: "macOS",   icon: "🍎", agentFile: "rmmagent.pkg" },
+];
 
 export default function RMMOnboarding({ clients }) {
   const [step, setStep] = useState(0);
@@ -23,10 +27,10 @@ export default function RMMOnboarding({ clients }) {
   const [rmmUrl, setRmmUrl] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Selections
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [selectedPlatform, setSelectedPlatform] = useState(null);
+  const [usbTargetOS, setUsbTargetOS] = useState(null);
   const [clientEmail, setClientEmail] = useState("");
   const [clientName, setClientName] = useState("");
   const [sent, setSent] = useState(false);
@@ -34,9 +38,7 @@ export default function RMMOnboarding({ clients }) {
   const [copied, setCopied] = useState(false);
   const [tenantSearch, setTenantSearch] = useState("");
 
-  useEffect(() => {
-    loadDeployInfo();
-  }, []);
+  useEffect(() => { loadDeployInfo(); }, []);
 
   const loadDeployInfo = async () => {
     setLoading(true);
@@ -51,14 +53,9 @@ export default function RMMOnboarding({ clients }) {
     .map(t => ({ ...t, display_name: sanitizeName(t.name_decoded || t.name) }))
     .filter(t => !tenantSearch || t.display_name.toLowerCase().includes(tenantSearch.toLowerCase()));
 
-  const tenantLocations = selectedTenant
-    ? locations.filter(l => l.tenant_id === selectedTenant.id)
-    : [];
+  const tenantLocations = selectedTenant ? locations.filter(l => l.tenant_id === selectedTenant.id) : [];
 
-  // Match base44 client to auto-fill email
-  const matchedClient = selectedTenant
-    ? clients.find(c => c.netlock_tenant_id === String(selectedTenant.id))
-    : null;
+  const matchedClient = selectedTenant ? clients.find(c => c.netlock_tenant_id === String(selectedTenant.id)) : null;
 
   useEffect(() => {
     if (matchedClient) {
@@ -70,92 +67,172 @@ export default function RMMOnboarding({ clients }) {
   const getTenantDisplayName = () => selectedTenant ? sanitizeName(selectedTenant.name_decoded || selectedTenant.name) : "";
 
   const getUsbPrepScript = () => {
-    if (!selectedTenant || !selectedLocation) return "";
+    if (!selectedTenant || !selectedLocation || !usbTargetOS) return "";
+    const osOpt = USB_OS_OPTIONS.find(o => o.id === usbTargetOS);
     const tenantId = selectedTenant.id;
     const locationId = selectedLocation.id;
     const baseUrl = rmmUrl.replace(/\/$/, "");
-    return `@echo off
+
+    if (usbTargetOS === "windows") {
+      return `@echo off
 REM NetLock USB Drive Prep Script - Run on YOUR machine as Administrator
-REM This script copies the agent + creates install.bat on the USB drive
+REM Target OS : Windows
+REM Client    : ${getTenantDisplayName()}
+REM Location  : ${selectedLocation.name}
 
 echo.
-echo  Preparing USB Drive for NetLock RMM Deployment
+echo  Preparing USB Drive for NetLock RMM Deployment (Windows)
 echo  Client   : ${getTenantDisplayName()}
 echo  Location : ${selectedLocation.name}
 echo.
 
-REM --- Find USB drive (looks for removable drives) ---
+REM --- Find USB drive ---
 set USBDRIVE=
 for %%d in (D E F G H I J K L M N) do (
-  if exist %%d:\ (
+  if exist %%d:\\ (
     for /f "tokens=2 delims==" %%t in ('wmic logicaldisk where "DeviceID='%%d:'" get DriveType /value') do (
       if "%%t"=="2" set USBDRIVE=%%d:
     )
   )
 )
-
 if "%USBDRIVE%"=="" (
   set /p USBDRIVE=Could not auto-detect USB. Enter drive letter (e.g. E:): 
 )
-
 echo Using USB drive: %USBDRIVE%
 
-REM --- Copy agent installer from local store ---
-set SRCDIR=C:\clickIT\rmm
-if not exist "%SRCDIR%" (
-  echo ERROR: Source folder %SRCDIR% not found!
-  pause & exit /b 1
-)
+REM --- Copy agent ---
+set SRCDIR=C:\\clickIT\\rmm
+if not exist "%SRCDIR%" ( echo ERROR: %SRCDIR% not found! & pause & exit /b 1 )
+copy /Y "%SRCDIR%\\rmmagent.exe" "%USBDRIVE%\\rmmagent.exe"
+if errorlevel 1 ( echo ERROR: Failed to copy rmmagent.exe & pause & exit /b 1 )
 
-echo Copying RMM agent installer to USB...
-copy /Y "%SRCDIR%\rmmagent.exe" "%USBDRIVE%\rmmagent.exe"
-if errorlevel 1 (
-  echo ERROR: Failed to copy agent. Check %SRCDIR%\rmmagent.exe exists.
-  pause & exit /b 1
-)
-
-REM --- Write install.bat to USB ---
-echo Writing install.bat to USB...
+REM --- Write install.bat ---
 (
 echo @echo off
-echo REM NetLock RMM Agent - Auto-Installer
-echo REM Client   : ${getTenantDisplayName()}
-echo REM Location : ${selectedLocation.name}
-echo.
 echo set SERVER=${baseUrl}
 echo set TENANT_ID=${tenantId}
 echo set LOCATION_ID=${locationId}
-echo.
-echo echo Installing NetLock RMM Agent...
-echo echo Client   : ${getTenantDisplayName()}
-echo echo Location : ${selectedLocation.name}
-echo.
-echo REM Try online download first, fall back to USB local copy
+echo echo Installing NetLock RMM Agent ^(Windows^)...
 echo powershell -Command "Test-Connection 8.8.8.8 -Count 1 -Quiet" ^>nul 2^>^&1
 echo if errorlevel 1 goto OFFLINE
 echo :ONLINE
-echo echo Downloading latest agent from server...
-echo powershell -Command "Invoke-WebRequest -Uri '%SERVER%/api/agent/download?platform=windows^&tenant=%TENANT_ID%^&location=%LOCATION_ID%' -OutFile '%TEMP%\rmmagent.exe'"
-echo "%TEMP%\rmmagent.exe" /silent /tenant:%TENANT_ID% /location:%LOCATION_ID% /server:%SERVER%
+echo powershell -Command "Invoke-WebRequest -Uri '%SERVER%/api/agent/download?platform=windows^&tenant=%TENANT_ID%^&location=%LOCATION_ID%' -OutFile '%TEMP%\\rmmagent.exe'"
+echo "%TEMP%\\rmmagent.exe" /silent /tenant:%%TENANT_ID%% /location:%%LOCATION_ID%% /server:%%SERVER%%
 echo goto DONE
 echo :OFFLINE
-echo echo No internet - using local USB copy...
-echo "%~dp0rmmagent.exe" /silent /tenant:%TENANT_ID% /location:%LOCATION_ID% /server:%SERVER%
+echo "%~dp0rmmagent.exe" /silent /tenant:%%TENANT_ID%% /location:%%LOCATION_ID%% /server:%%SERVER%%
 echo :DONE
-echo echo.
-echo echo Installation complete! Device will appear in RMM console shortly.
+echo echo Done! Device will appear in RMM console shortly.
 echo pause
-) > "%USBDRIVE%\install.bat"
+) > "%USBDRIVE%\\install.bat"
 
 echo.
-echo  USB drive is ready!
-echo  Files on USB:
-echo    rmmagent.exe  - Agent installer
-echo    install.bat   - Auto-installer script
-echo.
-echo  Hand the USB to the client and ask them to right-click install.bat and Run as Administrator.
+echo  USB ready! Files: rmmagent.exe + install.bat
+echo  Client right-clicks install.bat and runs as Administrator.
 echo.
 pause`;
+    }
+
+    if (usbTargetOS === "linux") {
+      return `@echo off
+REM NetLock USB Drive Prep Script - Run on YOUR machine as Administrator
+REM Target OS : Linux
+REM Client    : ${getTenantDisplayName()}
+REM Location  : ${selectedLocation.name}
+
+echo.
+echo  Preparing USB Drive for NetLock RMM Deployment (Linux)
+echo.
+
+set USBDRIVE=
+for %%d in (D E F G H I J K L M N) do (
+  if exist %%d:\\ (
+    for /f "tokens=2 delims==" %%t in ('wmic logicaldisk where "DeviceID='%%d:'" get DriveType /value') do (
+      if "%%t"=="2" set USBDRIVE=%%d:
+    )
+  )
+)
+if "%USBDRIVE%"=="" ( set /p USBDRIVE=Enter USB drive letter (e.g. E:):  )
+echo Using USB drive: %USBDRIVE%
+
+set SRCDIR=C:\\clickIT\\rmm
+copy /Y "%SRCDIR%\\rmmagent.sh" "%USBDRIVE%\\rmmagent.sh"
+if errorlevel 1 ( echo ERROR: Failed to copy rmmagent.sh & pause & exit /b 1 )
+
+REM Write Linux install script to USB
+(
+echo #!/bin/bash
+echo # NetLock RMM Agent - Linux Installer
+echo # Client: ${getTenantDisplayName()} ^| Location: ${selectedLocation.name}
+echo SERVER="${baseUrl}"
+echo TENANT_ID="${tenantId}"
+echo LOCATION_ID="${locationId}"
+echo if ping -c 1 8.8.8.8 ^&^>/dev/null; then
+echo   curl -fsSL "$SERVER/api/agent/download?platform=linux&tenant=$TENANT_ID&location=$LOCATION_ID" -o /tmp/rmmagent.sh
+echo   sudo bash /tmp/rmmagent.sh --tenant $TENANT_ID --location $LOCATION_ID --server $SERVER
+echo else
+echo   sudo bash "$(dirname "$0")/rmmagent.sh" --tenant $TENANT_ID --location $LOCATION_ID --server $SERVER
+echo fi
+echo echo "Done! Device will appear in RMM console shortly."
+) > "%USBDRIVE%\\install.sh"
+
+echo.
+echo  USB ready! Files: rmmagent.sh + install.sh
+echo  On the Linux machine run: sudo bash /media/usb/install.sh
+echo.
+pause`;
+    }
+
+    if (usbTargetOS === "macos") {
+      return `@echo off
+REM NetLock USB Drive Prep Script - Run on YOUR machine as Administrator
+REM Target OS : macOS
+REM Client    : ${getTenantDisplayName()}
+REM Location  : ${selectedLocation.name}
+
+echo.
+echo  Preparing USB Drive for NetLock RMM Deployment (macOS)
+echo.
+
+set USBDRIVE=
+for %%d in (D E F G H I J K L M N) do (
+  if exist %%d:\\ (
+    for /f "tokens=2 delims==" %%t in ('wmic logicaldisk where "DeviceID='%%d:'" get DriveType /value') do (
+      if "%%t"=="2" set USBDRIVE=%%d:
+    )
+  )
+)
+if "%USBDRIVE%"=="" ( set /p USBDRIVE=Enter USB drive letter (e.g. E:):  )
+echo Using USB drive: %USBDRIVE%
+
+set SRCDIR=C:\\clickIT\\rmm
+copy /Y "%SRCDIR%\\rmmagent.pkg" "%USBDRIVE%\\rmmagent.pkg"
+if errorlevel 1 ( echo ERROR: Failed to copy rmmagent.pkg & pause & exit /b 1 )
+
+(
+echo #!/bin/bash
+echo # NetLock RMM Agent - macOS Installer
+echo # Client: ${getTenantDisplayName()} ^| Location: ${selectedLocation.name}
+echo SERVER="${baseUrl}"
+echo TENANT_ID="${tenantId}"
+echo LOCATION_ID="${locationId}"
+echo if ping -c 1 8.8.8.8 ^&^>/dev/null; then
+echo   curl -fsSL "$SERVER/api/agent/download?platform=macos&tenant=$TENANT_ID&location=$LOCATION_ID" -o /tmp/rmmagent.pkg
+echo   sudo installer -pkg /tmp/rmmagent.pkg -target /
+echo else
+echo   sudo installer -pkg "$(dirname "$0")/rmmagent.pkg" -target /
+echo fi
+echo echo "Done! Device will appear in RMM console shortly."
+) > "%USBDRIVE%\\install.sh"
+
+echo.
+echo  USB ready! Files: rmmagent.pkg + install.sh
+echo  On the Mac run: sudo bash /Volumes/USB/install.sh
+echo.
+pause`;
+    }
+
+    return "";
   };
 
   const getInstallScript = () => {
@@ -201,8 +278,7 @@ AGENT_URL="${baseUrl}/api/agent/download?platform=macos&tenant=${tenantId}&locat
 echo "Downloading NetLock RMM Agent..."
 curl -fsSL "$AGENT_URL" -o /tmp/netlockagent.pkg
 echo "Installing (you may be prompted for your password)..."
-sudo installer -pkg /tmp/netlockagent.pkg -target / \
-  -applyChoiceChangesXML /dev/stdin <<< "<choices><choice id='tenant' value='${tenantId}'/><choice id='location' value='${locationId}'/></choices>"
+sudo installer -pkg /tmp/netlockagent.pkg -target /
 echo "Installation complete."`;
     }
 
@@ -256,7 +332,7 @@ Kind regards`;
     setSending(true);
     await base44.integrations.Core.SendEmail({
       to: clientEmail,
-      subject: `RMM Agent Installation Instructions - ${selectedTenant?.name_decoded}`,
+      subject: `RMM Agent Installation Instructions - ${getTenantDisplayName()}`,
       body: getEmailBody(),
     });
     setSending(false);
@@ -268,6 +344,7 @@ Kind regards`;
     setSelectedTenant(null);
     setSelectedLocation(null);
     setSelectedPlatform(null);
+    setUsbTargetOS(null);
     setClientEmail("");
     setClientName("");
     setSent(false);
@@ -276,9 +353,9 @@ Kind regards`;
 
   const PLATFORMS = [
     { id: "windows", label: "Windows", icon: "🪟", desc: "PowerShell script (Admin)" },
-    { id: "linux", label: "Linux", icon: "🐧", desc: "Bash shell script" },
-    { id: "macos", label: "macOS", icon: "🍎", desc: "Terminal script" },
-    { id: "usb", label: "USB Drive", icon: "💾", desc: "Portable installer package" },
+    { id: "linux",   label: "Linux",   icon: "🐧", desc: "Bash shell script" },
+    { id: "macos",   label: "macOS",   icon: "🍎", desc: "Terminal script" },
+    { id: "usb",     label: "USB Drive", icon: "💾", desc: "Portable installer package" },
   ];
 
   if (loading) return (
@@ -286,6 +363,8 @@ Kind regards`;
       <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
     </div>
   );
+
+  const showScript = selectedPlatform !== "usb" || usbTargetOS;
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -318,22 +397,22 @@ Kind regards`;
           />
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {filteredTenants.map(t => {
-            const linked = clients.find(c => c.netlock_tenant_id === String(t.id));
-            return (
-              <button key={t.id}
-                onClick={() => { setSelectedTenant(t); setStep(1); }}
-                className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors text-left hover:border-primary hover:bg-primary/5
-                  ${selectedTenant?.id === t.id ? "border-primary bg-primary/5" : "border-border"}`}>
-                <div>
-                  <p className="text-sm font-medium">{t.display_name}</p>
-                  {linked && <p className="text-xs text-muted-foreground">{linked.company_name}</p>}
-                </div>
-                <div className="flex items-center gap-2">
-                  {linked && <Badge className="bg-green-100 text-green-700 text-xs border-green-200">Linked</Badge>}
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                </div>
-              </button>
-            );
+              const linked = clients.find(c => c.netlock_tenant_id === String(t.id));
+              return (
+                <button key={t.id}
+                  onClick={() => { setSelectedTenant(t); setStep(1); }}
+                  className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors text-left hover:border-primary hover:bg-primary/5
+                    ${selectedTenant?.id === t.id ? "border-primary bg-primary/5" : "border-border"}`}>
+                  <div>
+                    <p className="text-sm font-medium">{t.display_name}</p>
+                    {linked && <p className="text-xs text-muted-foreground">{linked.company_name}</p>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {linked && <Badge className="bg-green-100 text-green-700 text-xs border-green-200">Linked</Badge>}
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                </button>
+              );
             })}
             {filteredTenants.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No tenants found.</p>}
           </div>
@@ -342,7 +421,7 @@ Kind regards`;
 
       {/* Step 1 - Select Location */}
       {step === 1 && (
-        <StepCard title={`Location for: ${selectedTenant?.name_decoded}`} icon={<MapPin className="h-5 w-5 text-purple-500" />}>
+        <StepCard title={`Location for: ${getTenantDisplayName()}`} icon={<MapPin className="h-5 w-5 text-purple-500" />}>
           {tenantLocations.length === 0
             ? <p className="text-sm text-muted-foreground py-4 text-center">No locations set up for this tenant. Add one in the Manage tab first.</p>
             : (
@@ -367,10 +446,10 @@ Kind regards`;
       {/* Step 2 - Select Platform */}
       {step === 2 && (
         <StepCard title="Target Platform" icon={<Monitor className="h-5 w-5 text-green-500" />}>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {PLATFORMS.map(p => (
               <button key={p.id}
-                onClick={() => { setSelectedPlatform(p.id); setStep(3); }}
+                onClick={() => { setSelectedPlatform(p.id); setUsbTargetOS(null); setStep(3); }}
                 className="flex flex-col items-center gap-2 p-4 rounded-xl border border-border hover:border-primary hover:bg-primary/5 transition-colors">
                 <span className="text-3xl">{p.icon}</span>
                 <span className="text-sm font-medium">{p.label}</span>
@@ -391,60 +470,87 @@ Kind regards`;
             <Badge variant="outline" className="gap-1"><MapPin className="h-3 w-3" />{selectedLocation?.name}</Badge>
             <Badge variant="outline" className="gap-1"><Monitor className="h-3 w-3" />
               {PLATFORMS.find(p => p.id === selectedPlatform)?.label}
+              {selectedPlatform === "usb" && usbTargetOS && ` → ${USB_OS_OPTIONS.find(o => o.id === usbTargetOS)?.label}`}
             </Badge>
           </div>
 
+          {/* USB OS Picker */}
+          {selectedPlatform === "usb" && (
+            <div className="mb-4 border border-border rounded-xl p-4 bg-muted/30">
+              <p className="text-sm font-medium mb-3 flex items-center gap-2">
+                <Usb className="h-4 w-4" /> Select the target device OS for the USB installer:
+              </p>
+              <div className="grid grid-cols-3 gap-3">
+                {USB_OS_OPTIONS.map(o => (
+                  <button key={o.id}
+                    onClick={() => setUsbTargetOS(o.id)}
+                    className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-colors
+                      ${usbTargetOS === o.id
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border hover:border-primary hover:bg-primary/5"}`}>
+                    <span className="text-2xl">{o.icon}</span>
+                    <span className="text-sm font-medium">{o.label}</span>
+                    <span className="text-xs text-muted-foreground">{o.agentFile}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Script */}
-          <div className="relative">
-            <pre className="bg-slate-900 text-green-400 rounded-xl p-4 text-xs overflow-x-auto whitespace-pre-wrap font-mono max-h-64">
-              {getInstallScript()}
-            </pre>
-            <button
-              onClick={handleCopy}
-              className="absolute top-2 right-2 bg-slate-700 hover:bg-slate-600 text-white rounded-md px-2 py-1 text-xs flex items-center gap-1 transition-colors">
-              {copied ? <><Check className="h-3 w-3" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
-            </button>
-          </div>
+          {showScript && (
+            <div className="relative">
+              <pre className="bg-slate-900 text-green-400 rounded-xl p-4 text-xs overflow-x-auto whitespace-pre-wrap font-mono max-h-72">
+                {getInstallScript()}
+              </pre>
+              <button
+                onClick={handleCopy}
+                className="absolute top-2 right-2 bg-slate-700 hover:bg-slate-600 text-white rounded-md px-2 py-1 text-xs flex items-center gap-1 transition-colors">
+                {copied ? <><Check className="h-3 w-3" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
+              </button>
+            </div>
+          )}
 
           {/* USB Instructions */}
-          {selectedPlatform === "usb" && (
+          {selectedPlatform === "usb" && usbTargetOS && (
             <div className="mt-4 border border-blue-200 bg-blue-50 rounded-xl p-4 space-y-2">
-              <p className="text-sm font-semibold text-blue-800 flex items-center gap-2"><Usb className="h-4 w-4" /> How to use this script</p>
+              <p className="text-sm font-semibold text-blue-800 flex items-center gap-2"><Usb className="h-4 w-4" /> How to use this prep script</p>
               <ol className="text-sm text-blue-700 space-y-1 list-decimal list-inside">
                 <li>Copy the script above and save it as <code className="bg-blue-100 px-1 rounded font-mono text-xs">prep_usb.bat</code> on <strong>your own machine</strong>.</li>
                 <li>Plug in the USB drive.</li>
-                <li>Right-click <code className="bg-blue-100 px-1 rounded font-mono text-xs">prep_usb.bat</code> and <strong>Run as Administrator</strong>.</li>
-                <li>The script copies <code className="bg-blue-100 px-1 rounded font-mono text-xs">rmmagent.exe</code> from <code className="bg-blue-100 px-1 rounded font-mono text-xs">C:\clickIT\rmm</code> and writes <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> to the USB root.</li>
-                <li>Hand the USB to the client — they right-click <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> → <strong>Run as Administrator</strong>.</li>
+                <li>Right-click <code className="bg-blue-100 px-1 rounded font-mono text-xs">prep_usb.bat</code> → <strong>Run as Administrator</strong>.</li>
+                <li>The script copies <code className="bg-blue-100 px-1 rounded font-mono text-xs">{USB_OS_OPTIONS.find(o => o.id === usbTargetOS)?.agentFile}</code> from <code className="bg-blue-100 px-1 rounded font-mono text-xs">C:\clickIT\rmm</code> and writes the installer script to the USB.</li>
+                <li>Hand the USB to the client and ask them to run the installer{usbTargetOS === "windows" ? " as Administrator" : " in Terminal"}.</li>
               </ol>
-              <p className="text-xs text-blue-600 mt-1">The generated <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> supports both online (downloads latest) and offline (uses USB copy) modes automatically.</p>
             </div>
           )}
 
           {/* Email section */}
-          {!sent ? (
-            <div className="mt-4 border border-border rounded-xl p-4 space-y-3">
-              <p className="text-sm font-medium flex items-center gap-2"><Mail className="h-4 w-4" /> Send Instructions by Email</p>
-              <div className="grid grid-cols-2 gap-2">
-                <input className="border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Contact name" value={clientName} onChange={e => setClientName(e.target.value)} />
-                <input className="border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Email address *" type="email" value={clientEmail} onChange={e => setClientEmail(e.target.value)} />
+          {showScript && selectedPlatform !== "usb" && (
+            !sent ? (
+              <div className="mt-4 border border-border rounded-xl p-4 space-y-3">
+                <p className="text-sm font-medium flex items-center gap-2"><Mail className="h-4 w-4" /> Send Instructions by Email</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <input className="border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Contact name" value={clientName} onChange={e => setClientName(e.target.value)} />
+                  <input className="border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Email address *" type="email" value={clientEmail} onChange={e => setClientEmail(e.target.value)} />
+                </div>
+                <Button onClick={handleSendEmail} disabled={!clientEmail || sending} className="gap-2 w-full">
+                  {sending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {sending ? "Sending..." : "Send Installation Instructions"}
+                </Button>
               </div>
-              <Button onClick={handleSendEmail} disabled={!clientEmail || sending} className="gap-2 w-full">
-                {sending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {sending ? "Sending..." : "Send Installation Instructions"}
-              </Button>
-            </div>
-          ) : (
-            <div className="mt-4 bg-green-50 border border-green-200 rounded-xl p-4 flex items-center gap-3">
-              <Check className="h-5 w-5 text-green-600 flex-shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-green-700">Instructions sent!</p>
-                <p className="text-xs text-green-600">Email sent to {clientEmail}</p>
+            ) : (
+              <div className="mt-4 bg-green-50 border border-green-200 rounded-xl p-4 flex items-center gap-3">
+                <Check className="h-5 w-5 text-green-600 flex-shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-green-700">Instructions sent!</p>
+                  <p className="text-xs text-green-600">Email sent to {clientEmail}</p>
+                </div>
               </div>
-            </div>
+            )
           )}
 
-          <div className="flex gap-2 mt-3">
+          <div className="flex gap-2 mt-4">
             <Button variant="outline" size="sm" onClick={() => setStep(2)}>← Back</Button>
             <Button variant="outline" size="sm" onClick={reset} className="ml-auto">Start New Onboarding</Button>
           </div>
