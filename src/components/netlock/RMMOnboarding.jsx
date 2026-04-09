@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Download, Mail, Copy, Check, ChevronRight, Monitor,
-  User, MapPin, Terminal, Package, Send, RefreshCw
+  User, MapPin, Terminal, Package, Send, RefreshCw, Usb
 } from "lucide-react";
 
 const STEPS = ["Client", "Location", "Platform", "Deploy"];
@@ -107,6 +107,52 @@ sudo installer -pkg /tmp/netlockagent.pkg -target / \
   -applyChoiceChangesXML /dev/stdin <<< "<choices><choice id='tenant' value='${tenantId}'/><choice id='location' value='${locationId}'/></choices>"
 echo "Installation complete."`;
     }
+
+    if (selectedPlatform === "usb") {
+      return `@echo off
+REM NetLock RMM Agent - USB Auto-Installer
+REM Client: ${selectedTenant.name_decoded} | Location: ${selectedLocation.name}
+REM ================================================
+REM Copy this file to the ROOT of your USB drive.
+REM On Windows: right-click and "Run as Administrator"
+REM ================================================
+
+echo.
+echo  NetLock RMM Agent Installer
+echo  Client   : ${selectedTenant.name_decoded}
+echo  Location : ${selectedLocation.name}
+echo.
+
+set SERVER=${baseUrl}
+set TENANT_ID=${tenantId}
+set LOCATION_ID=${locationId}
+set TMPFILE=%TEMP%\netlockagent.exe
+
+echo Checking internet connectivity...
+powershell -Command "Test-Connection 8.8.8.8 -Count 1 -Quiet" >nul 2>&1
+if errorlevel 1 (
+  echo [OFFLINE] Attempting local install from USB...
+  set LOCALFILE=%~dp0netlockagent.exe
+  if exist "%LOCALFILE%" (
+    echo Found local agent on USB. Installing...
+    "%LOCALFILE%" /silent /tenant:%TENANT_ID% /location:%LOCATION_ID% /server:%SERVER%
+  ) else (
+    echo ERROR: No local agent found on USB and no internet connection.
+    pause
+    exit /b 1
+  )
+) else (
+  echo [ONLINE] Downloading latest agent...
+  powershell -Command "Invoke-WebRequest -Uri '%SERVER%/api/agent/download?platform=windows&tenant=%TENANT_ID%&location=%LOCATION_ID%' -OutFile '%TMPFILE%'"
+  echo Installing...
+  "%TMPFILE%" /silent /tenant:%TENANT_ID% /location:%LOCATION_ID% /server:%SERVER%
+)
+
+echo.
+echo Installation complete! The device will appear in the RMM console shortly.
+pause`;
+    }
+
     return "";
   };
 
@@ -175,6 +221,7 @@ Kind regards`;
     { id: "windows", label: "Windows", icon: "🪟", desc: "PowerShell script (Admin)" },
     { id: "linux", label: "Linux", icon: "🐧", desc: "Bash shell script" },
     { id: "macos", label: "macOS", icon: "🍎", desc: "Terminal script" },
+    { id: "usb", label: "USB Drive", icon: "💾", desc: "Portable installer package" },
   ];
 
   if (loading) return (
@@ -301,6 +348,21 @@ Kind regards`;
               {copied ? <><Check className="h-3 w-3" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
             </button>
           </div>
+
+          {/* USB Instructions */}
+          {selectedPlatform === "usb" && (
+            <div className="mt-4 border border-blue-200 bg-blue-50 rounded-xl p-4 space-y-2">
+              <p className="text-sm font-semibold text-blue-800 flex items-center gap-2"><Usb className="h-4 w-4" /> USB Drive Setup Instructions</p>
+              <ol className="text-sm text-blue-700 space-y-1 list-decimal list-inside">
+                <li>Copy the script above and save it as <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> on the root of the USB drive.</li>
+                <li><strong>Optional:</strong> Also download the NetLock agent installer and save it as <code className="bg-blue-100 px-1 rounded font-mono text-xs">netlockagent.exe</code> on the USB — this enables offline installation without internet.</li>
+                <li>Plug the USB into the target device.</li>
+                <li>Right-click <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> and select <strong>Run as Administrator</strong>.</li>
+                <li>The script will auto-detect online/offline and install the agent with the correct client and location settings.</li>
+              </ol>
+              <p className="text-xs text-blue-600 mt-1">The USB installer supports both online (auto-downloads latest agent) and offline (uses local copy) modes.</p>
+            </div>
+          )}
 
           {/* Email section */}
           {!sent ? (
