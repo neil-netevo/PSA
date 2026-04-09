@@ -15,9 +15,26 @@ function sanitizeName(raw) {
 }
 
 const USB_OS_OPTIONS = [
-  { id: "windows", label: "Windows", icon: "🪟", agentFile: "rmmagent.exe" },
-  { id: "linux",   label: "Linux",   icon: "🐧", agentFile: "rmmagent.sh"  },
-  { id: "macos",   label: "macOS",   icon: "🍎", agentFile: "rmmagent.pkg" },
+  { id: "windows", label: "Windows", icon: "🪟", agentFile: "rmmagent.exe",
+    architectures: [
+      { id: "x64",  label: "x64 (64-bit)",  folder: "windows x64"  },
+      { id: "x86",  label: "x86 (32-bit)",  folder: "windows x86"  },
+      { id: "arm64",label: "ARM64",         folder: "windows arm64" },
+    ]
+  },
+  { id: "linux", label: "Linux", icon: "🐧", agentFile: "rmmagent.sh",
+    architectures: [
+      { id: "x64",  label: "x64 (64-bit)",  folder: "linux x64"  },
+      { id: "x86",  label: "x86 (32-bit)",  folder: "linux x86"  },
+      { id: "arm64",label: "ARM64",         folder: "linux arm64" },
+    ]
+  },
+  { id: "macos", label: "macOS", icon: "🍎", agentFile: "rmmagent.pkg",
+    architectures: [
+      { id: "x64",  label: "Intel (x64)",  folder: "macos x64"  },
+      { id: "arm64",label: "Apple Silicon", folder: "macos arm64" },
+    ]
+  },
 ];
 
 export default function RMMOnboarding({ clients }) {
@@ -31,6 +48,7 @@ export default function RMMOnboarding({ clients }) {
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [selectedPlatform, setSelectedPlatform] = useState(null);
   const [usbTargetOS, setUsbTargetOS] = useState(null);
+  const [usbArch, setUsbArch] = useState(null);
   const [clientEmail, setClientEmail] = useState("");
   const [clientName, setClientName] = useState("");
   const [sent, setSent] = useState(false);
@@ -67,8 +85,10 @@ export default function RMMOnboarding({ clients }) {
   const getTenantDisplayName = () => selectedTenant ? sanitizeName(selectedTenant.name_decoded || selectedTenant.name) : "";
 
   const getUsbPrepScript = () => {
-    if (!selectedTenant || !selectedLocation || !usbTargetOS) return "";
+    if (!selectedTenant || !selectedLocation || !usbTargetOS || !usbArch) return "";
     const osOpt = USB_OS_OPTIONS.find(o => o.id === usbTargetOS);
+    const archOpt = osOpt.architectures.find(a => a.id === usbArch);
+    const srcFolder = `C:\\clickIT\\rmm\\${archOpt.folder}`;
     const tenantId = selectedTenant.id;
     const locationId = selectedLocation.id;
     const baseUrl = rmmUrl.replace(/\/$/, "");
@@ -76,12 +96,14 @@ export default function RMMOnboarding({ clients }) {
     if (usbTargetOS === "windows") {
       return `@echo off
 REM NetLock USB Drive Prep Script - Run on YOUR machine as Administrator
-REM Target OS : Windows
+REM Target OS   : Windows (${archOpt.label})
+REM Source Folder: ${srcFolder}
 REM Client    : ${getTenantDisplayName()}
 REM Location  : ${selectedLocation.name}
 
 echo.
-echo  Preparing USB Drive for NetLock RMM Deployment (Windows)
+echo  Preparing USB Drive for NetLock RMM Deployment
+echo  OS       : Windows (${archOpt.label})
 echo  Client   : ${getTenantDisplayName()}
 echo  Location : ${selectedLocation.name}
 echo.
@@ -100,8 +122,8 @@ if "%USBDRIVE%"=="" (
 )
 echo Using USB drive: %USBDRIVE%
 
-REM --- Copy agent ---
-set SRCDIR=C:\\clickIT\\rmm
+REM --- Copy agent from architecture-specific folder ---
+set SRCDIR=${srcFolder}
 if not exist "%SRCDIR%" ( echo ERROR: %SRCDIR% not found! & pause & exit /b 1 )
 copy /Y "%SRCDIR%\\rmmagent.exe" "%USBDRIVE%\\rmmagent.exe"
 if errorlevel 1 ( echo ERROR: Failed to copy rmmagent.exe & pause & exit /b 1 )
@@ -136,12 +158,16 @@ pause`;
     if (usbTargetOS === "linux") {
       return `@echo off
 REM NetLock USB Drive Prep Script - Run on YOUR machine as Administrator
-REM Target OS : Linux
+REM Target OS    : Linux (${archOpt.label})
+REM Source Folder: ${srcFolder}
 REM Client    : ${getTenantDisplayName()}
 REM Location  : ${selectedLocation.name}
 
 echo.
-echo  Preparing USB Drive for NetLock RMM Deployment (Linux)
+echo  Preparing USB Drive for NetLock RMM Deployment
+echo  OS       : Linux (${archOpt.label})
+echo  Client   : ${getTenantDisplayName()}
+echo  Location : ${selectedLocation.name}
 echo.
 
 set USBDRIVE=
@@ -155,7 +181,7 @@ for %%d in (D E F G H I J K L M N) do (
 if "%USBDRIVE%"=="" ( set /p USBDRIVE=Enter USB drive letter (e.g. E:):  )
 echo Using USB drive: %USBDRIVE%
 
-set SRCDIR=C:\\clickIT\\rmm
+set SRCDIR=${srcFolder}
 copy /Y "%SRCDIR%\\rmmagent.sh" "%USBDRIVE%\\rmmagent.sh"
 if errorlevel 1 ( echo ERROR: Failed to copy rmmagent.sh & pause & exit /b 1 )
 
@@ -186,12 +212,16 @@ pause`;
     if (usbTargetOS === "macos") {
       return `@echo off
 REM NetLock USB Drive Prep Script - Run on YOUR machine as Administrator
-REM Target OS : macOS
+REM Target OS    : macOS (${archOpt.label})
+REM Source Folder: ${srcFolder}
 REM Client    : ${getTenantDisplayName()}
 REM Location  : ${selectedLocation.name}
 
 echo.
-echo  Preparing USB Drive for NetLock RMM Deployment (macOS)
+echo  Preparing USB Drive for NetLock RMM Deployment
+echo  OS       : macOS (${archOpt.label})
+echo  Client   : ${getTenantDisplayName()}
+echo  Location : ${selectedLocation.name}
 echo.
 
 set USBDRIVE=
@@ -205,7 +235,7 @@ for %%d in (D E F G H I J K L M N) do (
 if "%USBDRIVE%"=="" ( set /p USBDRIVE=Enter USB drive letter (e.g. E:):  )
 echo Using USB drive: %USBDRIVE%
 
-set SRCDIR=C:\\clickIT\\rmm
+set SRCDIR=${srcFolder}
 copy /Y "%SRCDIR%\\rmmagent.pkg" "%USBDRIVE%\\rmmagent.pkg"
 if errorlevel 1 ( echo ERROR: Failed to copy rmmagent.pkg & pause & exit /b 1 )
 
@@ -237,6 +267,7 @@ pause`;
 
   const getInstallScript = () => {
     if (!rmmUrl || !selectedTenant || !selectedLocation || !selectedPlatform) return "";
+    if (selectedPlatform === "usb" && (!usbTargetOS || !usbArch)) return "";
     const baseUrl = rmmUrl.replace(/\/$/, "");
     const tenantId = selectedTenant.id;
     const locationId = selectedLocation.id;
@@ -345,6 +376,7 @@ Kind regards`;
     setSelectedLocation(null);
     setSelectedPlatform(null);
     setUsbTargetOS(null);
+    setUsbArch(null);
     setClientEmail("");
     setClientName("");
     setSent(false);
@@ -364,7 +396,7 @@ Kind regards`;
     </div>
   );
 
-  const showScript = selectedPlatform !== "usb" || usbTargetOS;
+  const showScript = selectedPlatform !== "usb" || (usbTargetOS && usbArch);
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -471,29 +503,51 @@ Kind regards`;
             <Badge variant="outline" className="gap-1"><Monitor className="h-3 w-3" />
               {PLATFORMS.find(p => p.id === selectedPlatform)?.label}
               {selectedPlatform === "usb" && usbTargetOS && ` → ${USB_OS_OPTIONS.find(o => o.id === usbTargetOS)?.label}`}
+              {selectedPlatform === "usb" && usbArch && ` (${USB_OS_OPTIONS.find(o => o.id === usbTargetOS)?.architectures.find(a => a.id === usbArch)?.label})`}
             </Badge>
           </div>
 
-          {/* USB OS Picker */}
+          {/* USB OS + Arch Picker */}
           {selectedPlatform === "usb" && (
-            <div className="mb-4 border border-border rounded-xl p-4 bg-muted/30">
-              <p className="text-sm font-medium mb-3 flex items-center gap-2">
-                <Usb className="h-4 w-4" /> Select the target device OS for the USB installer:
-              </p>
-              <div className="grid grid-cols-3 gap-3">
-                {USB_OS_OPTIONS.map(o => (
-                  <button key={o.id}
-                    onClick={() => setUsbTargetOS(o.id)}
-                    className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-colors
-                      ${usbTargetOS === o.id
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border hover:border-primary hover:bg-primary/5"}`}>
-                    <span className="text-2xl">{o.icon}</span>
-                    <span className="text-sm font-medium">{o.label}</span>
-                    <span className="text-xs text-muted-foreground">{o.agentFile}</span>
-                  </button>
-                ))}
+            <div className="mb-4 border border-border rounded-xl p-4 bg-muted/30 space-y-4">
+              <div>
+                <p className="text-sm font-medium mb-3 flex items-center gap-2">
+                  <Usb className="h-4 w-4" /> 1. Select target OS:
+                </p>
+                <div className="grid grid-cols-3 gap-3">
+                  {USB_OS_OPTIONS.map(o => (
+                    <button key={o.id}
+                      onClick={() => { setUsbTargetOS(o.id); setUsbArch(null); }}
+                      className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-colors
+                        ${usbTargetOS === o.id
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border hover:border-primary hover:bg-primary/5"}`}>
+                      <span className="text-2xl">{o.icon}</span>
+                      <span className="text-sm font-medium">{o.label}</span>
+                      <span className="text-xs text-muted-foreground">{o.agentFile}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
+
+              {usbTargetOS && (
+                <div>
+                  <p className="text-sm font-medium mb-3">2. Select architecture:</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {USB_OS_OPTIONS.find(o => o.id === usbTargetOS)?.architectures.map(a => (
+                      <button key={a.id}
+                        onClick={() => setUsbArch(a.id)}
+                        className={`flex flex-col items-start gap-0.5 px-3 py-2.5 rounded-lg border-2 text-left transition-colors
+                          ${usbArch === a.id
+                            ? "border-primary bg-primary/10"
+                            : "border-border hover:border-primary hover:bg-primary/5"}`}>
+                        <span className="text-sm font-medium">{a.label}</span>
+                        <span className="text-xs text-muted-foreground font-mono">{a.folder}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
