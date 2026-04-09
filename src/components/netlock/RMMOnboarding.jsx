@@ -9,6 +9,13 @@ import {
 
 const STEPS = ["Client", "Location", "Platform", "Deploy"];
 
+// Strip non-printable / non-ASCII garbage from base64-decoded tenant names
+function sanitizeName(raw) {
+  if (!raw) return "";
+  // Remove anything outside printable ASCII range, then trim
+  return raw.replace(/[^\x20-\x7E]/g, "").trim();
+}
+
 export default function RMMOnboarding({ clients }) {
   const [step, setStep] = useState(0);
   const [tenants, setTenants] = useState([]);
@@ -40,9 +47,9 @@ export default function RMMOnboarding({ clients }) {
     setLoading(false);
   };
 
-  const filteredTenants = tenants.filter(t =>
-    !tenantSearch || (t.name_decoded || "").toLowerCase().includes(tenantSearch.toLowerCase())
-  );
+  const filteredTenants = tenants
+    .map(t => ({ ...t, display_name: sanitizeName(t.name_decoded || t.name) }))
+    .filter(t => !tenantSearch || t.display_name.toLowerCase().includes(tenantSearch.toLowerCase()));
 
   const tenantLocations = selectedTenant
     ? locations.filter(l => l.tenant_id === selectedTenant.id)
@@ -60,6 +67,97 @@ export default function RMMOnboarding({ clients }) {
     }
   }, [matchedClient]);
 
+  const getTenantDisplayName = () => selectedTenant ? sanitizeName(selectedTenant.name_decoded || selectedTenant.name) : "";
+
+  const getUsbPrepScript = () => {
+    if (!selectedTenant || !selectedLocation) return "";
+    const tenantId = selectedTenant.id;
+    const locationId = selectedLocation.id;
+    const baseUrl = rmmUrl.replace(/\/$/, "");
+    return `@echo off
+REM NetLock USB Drive Prep Script - Run on YOUR machine as Administrator
+REM This script copies the agent + creates install.bat on the USB drive
+
+echo.
+echo  Preparing USB Drive for NetLock RMM Deployment
+echo  Client   : ${getTenantDisplayName()}
+echo  Location : ${selectedLocation.name}
+echo.
+
+REM --- Find USB drive (looks for removable drives) ---
+set USBDRIVE=
+for %%d in (D E F G H I J K L M N) do (
+  if exist %%d:\ (
+    for /f "tokens=2 delims==" %%t in ('wmic logicaldisk where "DeviceID='%%d:'" get DriveType /value') do (
+      if "%%t"=="2" set USBDRIVE=%%d:
+    )
+  )
+)
+
+if "%USBDRIVE%"=="" (
+  set /p USBDRIVE=Could not auto-detect USB. Enter drive letter (e.g. E:): 
+)
+
+echo Using USB drive: %USBDRIVE%
+
+REM --- Copy agent installer from local store ---
+set SRCDIR=C:\clickIT\rmm
+if not exist "%SRCDIR%" (
+  echo ERROR: Source folder %SRCDIR% not found!
+  pause & exit /b 1
+)
+
+echo Copying RMM agent installer to USB...
+copy /Y "%SRCDIR%\rmmagent.exe" "%USBDRIVE%\rmmagent.exe"
+if errorlevel 1 (
+  echo ERROR: Failed to copy agent. Check %SRCDIR%\rmmagent.exe exists.
+  pause & exit /b 1
+)
+
+REM --- Write install.bat to USB ---
+echo Writing install.bat to USB...
+(
+echo @echo off
+echo REM NetLock RMM Agent - Auto-Installer
+echo REM Client   : ${getTenantDisplayName()}
+echo REM Location : ${selectedLocation.name}
+echo.
+echo set SERVER=${baseUrl}
+echo set TENANT_ID=${tenantId}
+echo set LOCATION_ID=${locationId}
+echo.
+echo echo Installing NetLock RMM Agent...
+echo echo Client   : ${getTenantDisplayName()}
+echo echo Location : ${selectedLocation.name}
+echo.
+echo REM Try online download first, fall back to USB local copy
+echo powershell -Command "Test-Connection 8.8.8.8 -Count 1 -Quiet" ^>nul 2^>^&1
+echo if errorlevel 1 goto OFFLINE
+echo :ONLINE
+echo echo Downloading latest agent from server...
+echo powershell -Command "Invoke-WebRequest -Uri '%SERVER%/api/agent/download?platform=windows^&tenant=%TENANT_ID%^&location=%LOCATION_ID%' -OutFile '%TEMP%\rmmagent.exe'"
+echo "%TEMP%\rmmagent.exe" /silent /tenant:%TENANT_ID% /location:%LOCATION_ID% /server:%SERVER%
+echo goto DONE
+echo :OFFLINE
+echo echo No internet - using local USB copy...
+echo "%~dp0rmmagent.exe" /silent /tenant:%TENANT_ID% /location:%LOCATION_ID% /server:%SERVER%
+echo :DONE
+echo echo.
+echo echo Installation complete! Device will appear in RMM console shortly.
+echo pause
+) > "%USBDRIVE%\install.bat"
+
+echo.
+echo  USB drive is ready!
+echo  Files on USB:
+echo    rmmagent.exe  - Agent installer
+echo    install.bat   - Auto-installer script
+echo.
+echo  Hand the USB to the client and ask them to right-click install.bat and Run as Administrator.
+echo.
+pause`;
+  };
+
   const getInstallScript = () => {
     if (!rmmUrl || !selectedTenant || !selectedLocation || !selectedPlatform) return "";
     const baseUrl = rmmUrl.replace(/\/$/, "");
@@ -68,7 +166,7 @@ export default function RMMOnboarding({ clients }) {
 
     if (selectedPlatform === "windows") {
       return `# NetLock RMM Agent - Windows Installer
-# Client: ${selectedTenant.name_decoded} | Location: ${selectedLocation.name}
+# Client: ${getTenantDisplayName()} | Location: ${selectedLocation.name}
 
 $AgentUrl = "${baseUrl}/api/agent/download?platform=windows&tenant=${tenantId}&location=${locationId}"
 $OutPath = "$env:TEMP\\netlockagent.exe"
@@ -83,7 +181,7 @@ Write-Host "Installation complete. The device will appear in the RMM console sho
     if (selectedPlatform === "linux") {
       return `#!/bin/bash
 # NetLock RMM Agent - Linux Installer
-# Client: ${selectedTenant.name_decoded} | Location: ${selectedLocation.name}
+# Client: ${getTenantDisplayName()} | Location: ${selectedLocation.name}
 
 AGENT_URL="${baseUrl}/api/agent/download?platform=linux&tenant=${tenantId}&location=${locationId}"
 echo "Downloading NetLock RMM Agent..."
@@ -97,7 +195,7 @@ echo "Installation complete."`;
     if (selectedPlatform === "macos") {
       return `#!/bin/bash
 # NetLock RMM Agent - macOS Installer
-# Client: ${selectedTenant.name_decoded} | Location: ${selectedLocation.name}
+# Client: ${getTenantDisplayName()} | Location: ${selectedLocation.name}
 
 AGENT_URL="${baseUrl}/api/agent/download?platform=macos&tenant=${tenantId}&location=${locationId}"
 echo "Downloading NetLock RMM Agent..."
@@ -109,48 +207,7 @@ echo "Installation complete."`;
     }
 
     if (selectedPlatform === "usb") {
-      return `@echo off
-REM NetLock RMM Agent - USB Auto-Installer
-REM Client: ${selectedTenant.name_decoded} | Location: ${selectedLocation.name}
-REM ================================================
-REM Copy this file to the ROOT of your USB drive.
-REM On Windows: right-click and "Run as Administrator"
-REM ================================================
-
-echo.
-echo  NetLock RMM Agent Installer
-echo  Client   : ${selectedTenant.name_decoded}
-echo  Location : ${selectedLocation.name}
-echo.
-
-set SERVER=${baseUrl}
-set TENANT_ID=${tenantId}
-set LOCATION_ID=${locationId}
-set TMPFILE=%TEMP%\netlockagent.exe
-
-echo Checking internet connectivity...
-powershell -Command "Test-Connection 8.8.8.8 -Count 1 -Quiet" >nul 2>&1
-if errorlevel 1 (
-  echo [OFFLINE] Attempting local install from USB...
-  set LOCALFILE=%~dp0netlockagent.exe
-  if exist "%LOCALFILE%" (
-    echo Found local agent on USB. Installing...
-    "%LOCALFILE%" /silent /tenant:%TENANT_ID% /location:%LOCATION_ID% /server:%SERVER%
-  ) else (
-    echo ERROR: No local agent found on USB and no internet connection.
-    pause
-    exit /b 1
-  )
-) else (
-  echo [ONLINE] Downloading latest agent...
-  powershell -Command "Invoke-WebRequest -Uri '%SERVER%/api/agent/download?platform=windows&tenant=%TENANT_ID%&location=%LOCATION_ID%' -OutFile '%TMPFILE%'"
-  echo Installing...
-  "%TMPFILE%" /silent /tenant:%TENANT_ID% /location:%LOCATION_ID% /server:%SERVER%
-)
-
-echo.
-echo Installation complete! The device will appear in the RMM console shortly.
-pause`;
+      return getUsbPrepScript();
     }
 
     return "";
@@ -163,7 +220,7 @@ pause`;
 
 We're setting up remote monitoring and management for your devices. Please follow the steps below to install the RMM agent.
 
-CLIENT: ${selectedTenant?.name_decoded}
+CLIENT: ${getTenantDisplayName()}
 LOCATION: ${selectedLocation?.name}
 PLATFORM: ${platformLabel}
 
@@ -261,22 +318,22 @@ Kind regards`;
           />
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {filteredTenants.map(t => {
-              const linked = clients.find(c => c.netlock_tenant_id === String(t.id));
-              return (
-                <button key={t.id}
-                  onClick={() => { setSelectedTenant(t); setStep(1); }}
-                  className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors text-left hover:border-primary hover:bg-primary/5
-                    ${selectedTenant?.id === t.id ? "border-primary bg-primary/5" : "border-border"}`}>
-                  <div>
-                    <p className="text-sm font-medium">{t.name_decoded || t.name}</p>
-                    {linked && <p className="text-xs text-muted-foreground">{linked.company_name}</p>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {linked && <Badge className="bg-green-100 text-green-700 text-xs border-green-200">Linked</Badge>}
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                  </div>
-                </button>
-              );
+            const linked = clients.find(c => c.netlock_tenant_id === String(t.id));
+            return (
+              <button key={t.id}
+                onClick={() => { setSelectedTenant(t); setStep(1); }}
+                className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors text-left hover:border-primary hover:bg-primary/5
+                  ${selectedTenant?.id === t.id ? "border-primary bg-primary/5" : "border-border"}`}>
+                <div>
+                  <p className="text-sm font-medium">{t.display_name}</p>
+                  {linked && <p className="text-xs text-muted-foreground">{linked.company_name}</p>}
+                </div>
+                <div className="flex items-center gap-2">
+                  {linked && <Badge className="bg-green-100 text-green-700 text-xs border-green-200">Linked</Badge>}
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                </div>
+              </button>
+            );
             })}
             {filteredTenants.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No tenants found.</p>}
           </div>
@@ -330,7 +387,7 @@ Kind regards`;
         <StepCard title="Deployment Package" icon={<Package className="h-5 w-5 text-orange-500" />}>
           {/* Summary */}
           <div className="flex flex-wrap gap-2 mb-4">
-            <Badge variant="outline" className="gap-1"><User className="h-3 w-3" />{selectedTenant?.name_decoded}</Badge>
+            <Badge variant="outline" className="gap-1"><User className="h-3 w-3" />{getTenantDisplayName()}</Badge>
             <Badge variant="outline" className="gap-1"><MapPin className="h-3 w-3" />{selectedLocation?.name}</Badge>
             <Badge variant="outline" className="gap-1"><Monitor className="h-3 w-3" />
               {PLATFORMS.find(p => p.id === selectedPlatform)?.label}
@@ -352,15 +409,15 @@ Kind regards`;
           {/* USB Instructions */}
           {selectedPlatform === "usb" && (
             <div className="mt-4 border border-blue-200 bg-blue-50 rounded-xl p-4 space-y-2">
-              <p className="text-sm font-semibold text-blue-800 flex items-center gap-2"><Usb className="h-4 w-4" /> USB Drive Setup Instructions</p>
+              <p className="text-sm font-semibold text-blue-800 flex items-center gap-2"><Usb className="h-4 w-4" /> How to use this script</p>
               <ol className="text-sm text-blue-700 space-y-1 list-decimal list-inside">
-                <li>Copy the script above and save it as <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> on the root of the USB drive.</li>
-                <li><strong>Optional:</strong> Also download the NetLock agent installer and save it as <code className="bg-blue-100 px-1 rounded font-mono text-xs">netlockagent.exe</code> on the USB — this enables offline installation without internet.</li>
-                <li>Plug the USB into the target device.</li>
-                <li>Right-click <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> and select <strong>Run as Administrator</strong>.</li>
-                <li>The script will auto-detect online/offline and install the agent with the correct client and location settings.</li>
+                <li>Copy the script above and save it as <code className="bg-blue-100 px-1 rounded font-mono text-xs">prep_usb.bat</code> on <strong>your own machine</strong>.</li>
+                <li>Plug in the USB drive.</li>
+                <li>Right-click <code className="bg-blue-100 px-1 rounded font-mono text-xs">prep_usb.bat</code> and <strong>Run as Administrator</strong>.</li>
+                <li>The script copies <code className="bg-blue-100 px-1 rounded font-mono text-xs">rmmagent.exe</code> from <code className="bg-blue-100 px-1 rounded font-mono text-xs">C:\clickIT\rmm</code> and writes <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> to the USB root.</li>
+                <li>Hand the USB to the client — they right-click <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> → <strong>Run as Administrator</strong>.</li>
               </ol>
-              <p className="text-xs text-blue-600 mt-1">The USB installer supports both online (auto-downloads latest agent) and offline (uses local copy) modes.</p>
+              <p className="text-xs text-blue-600 mt-1">The generated <code className="bg-blue-100 px-1 rounded font-mono text-xs">install.bat</code> supports both online (downloads latest) and offline (uses USB copy) modes automatically.</p>
             </div>
           )}
 
