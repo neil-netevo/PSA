@@ -48,7 +48,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Ticket Type</label>
             <select value={form.ticket_type} onChange={e => set("ticket_type", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
-              {["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"].map(v => <option key={v}>{v}</option>)}
+              {["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects", "Onboarding"].map(v => <option key={v}>{v}</option>)}
             </select>
           </div>
           <div>
