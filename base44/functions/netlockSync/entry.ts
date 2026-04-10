@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
       const results = { created: [], updated: [], skipped: [] };
 
       for (const tenant of tenants) {
-        const name = cleanName(tenant.company || (tenant.name ? atob(tenant.name) : "") || `Tenant ${tenant.id}`);
+        const name = decodeB64Name(tenant) || `Tenant ${tenant.id}`;
         const contactPeople = [
           tenant.contact_person_one, tenant.contact_person_two,
           tenant.contact_person_three, tenant.contact_person_four, tenant.contact_person_five
@@ -184,6 +184,10 @@ Deno.serve(async (req) => {
 
 function cleanName(str) {
   return (str || "").replace(/^[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+/, "").replace(/[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+$/, "").trim();
+}
+
+function decodeB64Name(r) {
+  return ((r.company && r.company.trim()) || (r.name && r.name.trim()) || "").trim();
 }
 
 function guessAssetType(info, platform) {

@@ -13,6 +13,21 @@ const dbConfig = {
   connectTimeout: 10000,
 };
 
+// Use company name when available, fall back to the name identifier as-is
+function decodeB64Name(r) {
+  if (typeof r === "string") return (r || "").trim();
+  return ((r && (r.company || r.name)) || "").trim();
+}
+
+function tenantDisplayName(r) {
+  return ((r.company && r.company.trim()) || (r.name && r.name.trim()) || `Tenant ${r.id}`).trim();
+}
+
+// Keep encodeB64Name for write-back compatibility
+function encodeB64Name(str) {
+  return (str || "").trim();
+}
+
 async function getConn() {
   return await createConnection(dbConfig);
 }
@@ -68,10 +83,9 @@ Deno.serve(async (req) => {
     // Get all tenants (= clients in NetLock)
     if (action === "get_tenants") {
       const [rows] = await conn.query(`SELECT * FROM tenants ORDER BY id`);
-      // tenant names are base64 encoded
       const decoded = rows.map(r => ({
         ...r,
-        name_decoded: r.name ? atob(r.name) : r.name
+        name_decoded: tenantDisplayName(r)
       }));
       return Response.json({ tenants: decoded });
     }
@@ -133,8 +147,7 @@ Deno.serve(async (req) => {
       const [rows] = await conn.query(`SELECT * FROM automations ORDER BY id DESC LIMIT 100`);
       // decode name if base64
       const decoded = rows.map(r => {
-        let name = r.name;
-        try { if (r.name) name = atob(r.name); } catch(_) {}
+        const name = tenantDisplayName(r);
         return { ...r, name_decoded: name };
       });
       return Response.json({ automations: decoded });
@@ -157,7 +170,7 @@ Deno.serve(async (req) => {
         try { infoMap[row.device_id] = JSON.parse(row.json); } catch(_) {}
       }
 
-      const decodedTenants = tenants.map(r => ({ ...r, name_decoded: r.name ? atob(r.name) : r.name }));
+      const decodedTenants = tenants.map(r => ({ ...r, name_decoded: tenantDisplayName(r) }));
       const devicesWithInfo = devices.map(d => ({ ...d, info: infoMap[d.id] || null }));
 
       return Response.json({ tenants: decodedTenants, locations, devices: devicesWithInfo });
@@ -167,7 +180,7 @@ Deno.serve(async (req) => {
     if (action === "create_tenant") {
       const { name, description } = body;
       if (!name) return Response.json({ error: "name required" }, { status: 400 });
-      const encodedName = btoa(name);
+      const encodedName = encodeB64Name(name);
       const [result] = await conn.query(
         `INSERT INTO tenants (name, description) VALUES (?, ?)`,
         [encodedName, description || '']
@@ -179,7 +192,7 @@ Deno.serve(async (req) => {
     if (action === "update_tenant") {
       const { tenant_id, name, description } = body;
       if (!tenant_id) return Response.json({ error: "tenant_id required" }, { status: 400 });
-      const encodedName = btoa(name);
+      const encodedName = encodeB64Name(name);
       await conn.query(
         `UPDATE tenants SET name = ?, description = ? WHERE id = ?`,
         [encodedName, description || '', parseInt(tenant_id)]

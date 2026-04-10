@@ -17,6 +17,10 @@ function cleanName(str) {
   return (str || "").replace(/^[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+/, "").replace(/[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+$/, "").trim();
 }
 
+function decodeB64Name(r) {
+  return ((r.company && r.company.trim()) || (r.name && r.name.trim()) || "").trim();
+}
+
 function guessAssetType(info, platform) {
   const os = (info.OperatingSystem || info.os || platform || "").toLowerCase();
   if (os.includes("server")) return "Server";
@@ -61,7 +65,7 @@ Deno.serve(async (req) => {
     }
     const tenantResults = { created: [], updated: [] };
     for (const tenant of tenants) {
-      const name = cleanName(tenant.company || (tenant.name ? atob(tenant.name) : "") || `Tenant ${tenant.id}`);
+      const name = decodeB64Name(tenant) || `Tenant ${tenant.id}`;
       const tenantLocations = locations.filter(l => l.tenant_id === tenant.id);
       const clientData = {
         company_name: name,
