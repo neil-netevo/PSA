@@ -13,6 +13,10 @@ const dbConfig = {
   connectTimeout: 15000,
 };
 
+function cleanName(str) {
+  return (str || "").replace(/^[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+/, "").replace(/[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+$/, "").trim();
+}
+
 function guessAssetType(info, platform) {
   const os = (info.OperatingSystem || info.os || platform || "").toLowerCase();
   if (os.includes("server")) return "Server";
@@ -57,7 +61,7 @@ Deno.serve(async (req) => {
     }
     const tenantResults = { created: [], updated: [] };
     for (const tenant of tenants) {
-      const name = tenant.company || tenant.name || `Tenant ${tenant.id}`;
+      const name = cleanName(tenant.company || (tenant.name ? atob(tenant.name) : "") || `Tenant ${tenant.id}`);
       const tenantLocations = locations.filter(l => l.tenant_id === tenant.id);
       const clientData = {
         company_name: name,
@@ -74,8 +78,8 @@ Deno.serve(async (req) => {
       ].filter(Boolean);
       if (contactPeople.length > 0) {
         const parts = contactPeople[0].split(" ");
-        clientData.first_name = parts[0] || "";
-        clientData.last_name = parts.slice(1).join(" ") || "";
+        clientData.first_name = cleanName(parts[0] || "");
+        clientData.last_name = cleanName(parts.slice(1).join(" ") || "");
       }
       if (clientByNetlockId[String(tenant.id)]) {
         await base44.asServiceRole.entities.Client.update(clientByNetlockId[String(tenant.id)].id, clientData);

@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
       const results = { created: [], updated: [], skipped: [] };
 
       for (const tenant of tenants) {
-        const name = tenant.company || tenant.name || `Tenant ${tenant.id}`;
+        const name = cleanName(tenant.company || (tenant.name ? atob(tenant.name) : "") || `Tenant ${tenant.id}`);
         const contactPeople = [
           tenant.contact_person_one, tenant.contact_person_two,
           tenant.contact_person_three, tenant.contact_person_four, tenant.contact_person_five
@@ -74,8 +74,8 @@ Deno.serve(async (req) => {
 
         if (contactPeople.length > 0) {
           const parts = contactPeople[0].split(" ");
-          clientData.first_name = parts[0] || "";
-          clientData.last_name = parts.slice(1).join(" ") || "";
+          clientData.first_name = cleanName(parts[0] || "");
+          clientData.last_name = cleanName(parts.slice(1).join(" ") || "");
         }
 
         if (clientByNetlockId[String(tenant.id)]) {
@@ -181,6 +181,10 @@ Deno.serve(async (req) => {
     await conn.end();
   }
 });
+
+function cleanName(str) {
+  return (str || "").replace(/^[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+/, "").replace(/[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+$/, "").trim();
+}
 
 function guessAssetType(info, platform) {
   const os = (info.OperatingSystem || info.os || platform || "").toLowerCase();
