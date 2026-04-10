@@ -1,46 +1,31 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, Shield, Server, RefreshCw, ExternalLink, Users, Bell, Settings, Zap, Lock } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import RMMSidebar from "@/components/rmm/RMMSidebar";
+import RMMDashboard from "@/components/rmm/RMMDashboard";
+import RMMDevicesView from "@/components/rmm/RMMDevicesView";
+import RMMAlerts from "@/components/rmm/RMMAlerts";
+import RMMPatching from "@/components/rmm/RMMPatching";
+import RMMScripts from "@/components/rmm/RMMScripts";
+import RMMReports from "@/components/rmm/RMMReports";
+import RMMAIAssistant from "@/components/rmm/RMMAIAssistant";
 import NetLockSyncPanel from "@/components/netlock/NetLockSyncPanel";
-import NetLockDeviceList from "@/components/netlock/NetLockDeviceList";
-import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
-import NetLockEvents from "@/components/netlock/NetLockEvents";
 import NetLockManagement from "@/components/netlock/NetLockManagement";
+import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
+import { RefreshCw, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const NETLOCK_URL = "https://agent.clickitservice.co.uk";
-const TABS = ["Devices", "Events", "Automations", "Sync", "Console", "Manage"];
 
 export default function RMM() {
-  const [tab, setTab] = useState("Devices");
+  const [view, setView] = useState("dashboard");
   const [devices, setDevices] = useState([]);
-  const [locations, setLocations] = useState([]);
   const [tenants, setTenants] = useState([]);
+  const [locations, setLocations] = useState([]);
   const [clients, setClients] = useState([]);
   const [contracts, setContracts] = useState([]);
-  const [automations, setAutomations] = useState([]);
-  const [selectedDevice, setSelectedDevice] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [userPermission, setUserPermission] = useState(null);
-  const [permLoading, setPermLoading] = useState(true);
-
-  useEffect(() => {
-    checkPermissionsAndLoad();
-  }, []);
-
-  const checkPermissionsAndLoad = async () => {
-    try {
-      const me = await base44.auth.me();
-      const perms = await base44.entities.UserPermission.filter({ user_email: me.email });
-      const perm = perms[0] || null;
-      setUserPermission(perm);
-    } catch (_) {
-      // not authenticated or no permissions record
-    }
-    setPermLoading(false);
-    loadData();
-  };
+  const [selectedDevice, setSelectedDevice] = useState(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -59,232 +44,84 @@ export default function RMM() {
     setLoading(false);
   };
 
-  const loadAutomations = async () => {
-    const res = await base44.functions.invoke("netlockMySQL", { action: "get_automations" });
-    setAutomations(res.data?.automations || []);
-  };
-
-  useEffect(() => {
-    if (tab === "Automations") loadAutomations();
-  }, [tab]);
+  useEffect(() => { loadData(); }, []);
 
   const onlineCount = devices.filter(d => d.online === 1).length;
   const offlineCount = devices.length - onlineCount;
 
+  const sharedProps = { devices, tenants, locations, clients, contracts, loading, onRefresh: loadData, onSelectDevice: setSelectedDevice };
+
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
-            <Server className="h-5 w-5 text-blue-600" />
+    <div className="flex h-screen overflow-hidden bg-background">
+      <RMMSidebar
+        activeView={view}
+        onNavigate={setView}
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed(p => !p)}
+        onlineCount={onlineCount}
+        offlineCount={offlineCount}
+        deviceCount={devices.length}
+      />
+
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top bar */}
+        <div className="h-12 border-b border-border bg-card flex items-center justify-between px-4 flex-shrink-0">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">NetLock RMM</span>
+            <span>/</span>
+            <span className="capitalize">{view.replace(/-/g, " ")}</span>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-foreground">RMM</h1>
-            <p className="text-xs text-muted-foreground">Remote Monitoring & Management</p>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={loadData} disabled={loading}>
+              <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+              {loading ? "Loading..." : "Refresh"}
+            </Button>
+            <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={() => window.open(NETLOCK_URL, "_blank")}>
+              <ExternalLink className="h-3 w-3" /> Console
+            </Button>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button size="sm" variant="outline" className="gap-2" onClick={loadData} disabled={loading}>
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-          <Button size="sm" className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
-            onClick={() => window.open(NETLOCK_URL, "_blank")}>
-            <ExternalLink className="h-3.5 w-3.5" />
-            Open Console
-          </Button>
-        </div>
-      </div>
 
-      {/* Permission status banner */}
-
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatCard label="Total Devices" value={devices.length} icon={<Monitor className="h-4 w-4 text-blue-500" />} />
-        <StatCard label="Online" value={onlineCount} icon={<div className="h-2 w-2 rounded-full bg-green-500" />} color="text-green-600" />
-        <StatCard label="Offline" value={offlineCount} icon={<div className="h-2 w-2 rounded-full bg-slate-300" />} color="text-muted-foreground" />
-        <StatCard label="Tenants" value={tenants.length} icon={<Users className="h-4 w-4 text-purple-500" />} />
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-1 border-b border-border">
-        {TABS.map(t => (
-          <button key={t}
-            className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
-              tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-            onClick={() => setTab(t)}>
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab Content */}
-      {tab === "Devices" && (
-        <NetLockDeviceList
-          devices={devices}
-          clients={clients}
-          contracts={contracts}
-          onSelectDevice={setSelectedDevice}
-          onPollDevice={loadData}
-        />
-      )}
-
-      {tab === "Events" && <NetLockEvents />}
-
-      {tab === "Automations" && (
-        <AutomationsTab automations={automations} onRefresh={loadAutomations} />
-      )}
-
-      {tab === "Sync" && (
-        <div className="space-y-4">
-          <NetLockSyncPanel onSynced={loadData} />
-          <div className="border border-border rounded-xl p-4 space-y-3">
-            <h3 className="font-semibold text-sm">NetLock Tenants</h3>
-            {tenants.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No tenants found.</p>
-            ) : (
-              <div className="divide-y divide-border">
-                {tenants.map(t => {
-                  const matchedClient = clients.find(c => c.netlock_tenant_id === String(t.id));
-                  return (
-                    <div key={t.id} className="py-2 flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-medium">{t.company || t.name}</p>
-                        <p className="text-xs text-muted-foreground">{t.description || "—"}</p>
+        {/* Main content */}
+        <div className="flex-1 overflow-y-auto">
+          {view === "dashboard" && <RMMDashboard {...sharedProps} onNavigate={setView} />}
+          {view === "devices" && <RMMDevicesView {...sharedProps} />}
+          {view === "alerts" && <RMMAlerts />}
+          {view === "patching" && <RMMPatching devices={devices} loading={loading} />}
+          {view === "scripts" && <RMMScripts devices={devices} />}
+          {view === "reports" && <RMMReports devices={devices} tenants={tenants} clients={clients} />}
+          {view === "ai" && <RMMAIAssistant devices={devices} tenants={tenants} />}
+          {view === "sync" && (
+            <div className="p-6 space-y-6 max-w-3xl">
+              <NetLockSyncPanel onSynced={loadData} />
+              <div className="border border-border rounded-xl p-4">
+                <h3 className="font-semibold text-sm mb-3">NetLock Tenants ({tenants.length})</h3>
+                <div className="divide-y divide-border">
+                  {tenants.map(t => {
+                    const linked = clients.find(c => c.netlock_tenant_id === String(t.id));
+                    return (
+                      <div key={t.id} className="py-2 flex items-center justify-between">
+                        <p className="text-sm">{t.name_decoded || t.name}</p>
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${linked ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
+                          {linked ? "Linked" : "Not synced"}
+                        </span>
                       </div>
-                      {matchedClient
-                        ? <Badge className="bg-green-100 text-green-700 border-green-200 text-xs">Linked</Badge>
-                        : <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">Not synced</Badge>}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
+          {view === "manage" && (
+            <div className="p-6">
+              <NetLockManagement tenants={tenants} locations={locations} devices={devices} onRefresh={loadData} />
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
-      {tab === "Console" && (
-        <ConsoleTab devices={devices} netlockUrl={NETLOCK_URL} />
-      )}
-
-      {tab === "Manage" && (
-        <NetLockManagement
-          tenants={tenants}
-          locations={locations}
-          devices={devices}
-          onRefresh={loadData}
-        />
-      )}
-
-      {/* Device Detail Modal */}
       {selectedDevice && (
         <NetLockDeviceDetail device={selectedDevice} onClose={() => setSelectedDevice(null)} />
-      )}
-    </div>
-  );
-}
-
-function StatCard({ label, value, icon, color = "text-foreground" }) {
-  return (
-    <div className="bg-card border border-border rounded-xl p-4 flex items-center gap-3">
-      <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center">{icon}</div>
-      <div>
-        <p className={`text-xl font-bold ${color}`}>{value}</p>
-        <p className="text-xs text-muted-foreground">{label}</p>
-      </div>
-    </div>
-  );
-}
-
-function ConsoleTab({ devices, netlockUrl }) {
-  const [search, setSearch] = useState("");
-  const filtered = devices.filter(d =>
-    !search || (d.device_name || "").toLowerCase().includes(search.toLowerCase()) ||
-    (d.tenant_name || "").toLowerCase().includes(search.toLowerCase())
-  );
-
-  const openDevice = (device) => {
-    // Try to build a direct device URL; fall back to base console URL
-    const url = netlockUrl;
-    window.open(url, "_blank");
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
-        <strong>Note:</strong> The NetLock console cannot be embedded directly due to browser security restrictions.
-        Click a device below to open the console in a new tab.
-      </div>
-      <input
-        className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
-        placeholder="Search devices..."
-        value={search}
-        onChange={e => setSearch(e.target.value)}
-      />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {filtered.map((d, i) => (
-          <button key={i}
-            onClick={() => openDevice(d)}
-            className="border border-border rounded-xl p-4 text-left hover:bg-accent transition-colors group">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${d.online === 1 ? "bg-green-500" : "bg-slate-300"}`} />
-                <span className="text-sm font-medium truncate">{d.device_name || "Unknown"}</span>
-              </div>
-              <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
-            </div>
-            <p className="text-xs text-muted-foreground truncate">{d.tenant_name || "—"}</p>
-            <p className="text-xs text-muted-foreground">{d.online === 1 ? "Online" : "Offline"}</p>
-          </button>
-        ))}
-        {filtered.length === 0 && (
-          <div className="col-span-full text-center py-8 text-muted-foreground text-sm">No devices found.</div>
-        )}
-      </div>
-      <div className="text-center pt-2">
-        <Button variant="outline" size="sm" className="gap-2" onClick={() => window.open(netlockUrl, "_blank")}>
-          <ExternalLink className="h-3.5 w-3.5" /> Open Full Console
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function AutomationsTab({ automations, onRefresh }) {
-  return (
-    <div className="space-y-3">
-      <div className="flex justify-between items-center">
-        <h3 className="text-sm font-semibold">NetLock Automations ({automations.length})</h3>
-        <Button size="sm" variant="outline" className="gap-2" onClick={onRefresh}>
-          <RefreshCw className="h-3 w-3" /> Refresh
-        </Button>
-      </div>
-      {automations.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <Zap className="h-10 w-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">No automations found in NetLock.</p>
-          <p className="text-xs mt-1">Create automations in the NetLock console.</p>
-          <Button size="sm" className="mt-3 gap-2" variant="outline"
-            onClick={() => window.open("https://agent.clickitservice.co.uk", "_blank")}>
-            <ExternalLink className="h-3 w-3" /> Open NetLock Console
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {automations.map((a, i) => (
-            <div key={i} className="border border-border rounded-lg p-3 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">{a.name_decoded || a.name || `Automation ${a.id}`}</p>
-                <p className="text-xs text-muted-foreground">{a.description || "—"}</p>
-              </div>
-              <Badge variant="outline" className="text-xs">{a.enabled ? "Enabled" : "Disabled"}</Badge>
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );
