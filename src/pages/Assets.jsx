@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Shield, Database, RefreshCw } from "lucide-react";
+import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Lock, Vault, Bandage, Scroll } from "lucide-react";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,10 +9,13 @@ import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
 
 const statusColors = { Active: "green", Inactive: "slate", "In Repair": "yellow", Retired: "slate", "Lost/Stolen": "red" };
 
+const SERVICE_ICONS = { Monitored: Monitor, Security: Lock, Backup: Vault, Patching: Bandage, Scripts: Scroll };
+
 function ServiceDot({ enabled, label, color }) {
+  const Icon = SERVICE_ICONS[label] || Monitor;
   return (
-    <span title={label} className={`inline-flex items-center justify-center h-5 w-5 rounded text-xs font-bold ${enabled ? `bg-${color}-500/15 text-${color}-600` : "bg-muted text-muted-foreground/30"}`}>
-      {label[0]}
+    <span title={label} className={`inline-flex items-center justify-center h-5 w-5 rounded ${enabled ? `bg-${color}-500/15 text-${color}-600` : "bg-muted text-muted-foreground/30"}`}>
+      <Icon className="h-3 w-3" />
     </span>
   );
 }
@@ -215,11 +218,11 @@ export default function Assets() {
       {/* Legend */}
       <div className="flex items-center gap-3 text-xs text-muted-foreground bg-muted/30 rounded-lg px-3 py-2">
         <span className="font-medium">Services:</span>
-        <span className="text-blue-600">M = Monitored</span>
-        <span className="text-red-600">S = Security</span>
-        <span className="text-green-600">B = Backup</span>
-        <span className="text-orange-600">P = Patching</span>
-        <span className="text-purple-600">S = Scripts</span>
+        <span className="text-blue-600 flex items-center gap-1"><Monitor className="h-3 w-3" /> Monitored</span>
+        <span className="text-red-600 flex items-center gap-1"><Lock className="h-3 w-3" /> Security</span>
+        <span className="text-green-600 flex items-center gap-1"><Vault className="h-3 w-3" /> Backup</span>
+        <span className="text-orange-600 flex items-center gap-1"><Bandage className="h-3 w-3" /> Patching</span>
+        <span className="text-purple-600 flex items-center gap-1"><Scroll className="h-3 w-3" /> Scripts</span>
         <span className="ml-2 text-muted-foreground">• Double-click RMM badge to open device • Double-click row to edit</span>
       </div>
 
