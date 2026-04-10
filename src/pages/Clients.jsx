@@ -22,6 +22,7 @@ export default function Clients() {
   const [filterType, setFilterType] = useState("All");
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
+  const [importKey, setImportKey] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
 
   const load = () => {
@@ -167,7 +168,7 @@ export default function Clients() {
         </h1>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
-          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
+          <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditClient(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Client
           </Button>
@@ -265,17 +266,9 @@ export default function Clients() {
       </div>
 
       {showImport && (
-        <ImportCSVModal title="Clients" fieldMap={CLIENT_FIELD_MAP} requiredFields={["company_name"]}
+        <ImportCSVModal key={importKey} title="Clients" fieldMap={CLIENT_FIELD_MAP} requiredFields={["company_name"]}
           sampleRow={{ company_name: "Acme Ltd", first_name: "John", last_name: "Smith", email: "john@acme.com", mobile: "07700900000", phone: "01234567890", address_line1: "1 High Street", city: "London", postcode: "EC1A 1BB", client_type: "Managed Services", status: "Active" }}
           onImport={handleImport} onClose={() => setShowImport(false)} />
-      )}
-      {showModal && (
-        <ClientFormModal
-          client={editClient}
-          allClients={clients.filter(c => c.id !== editClient?.id)}
-          onClose={() => setShowModal(false)}
-          onSave={() => { setShowModal(false); load(); }}
-        />
       )}
     </div>
   );

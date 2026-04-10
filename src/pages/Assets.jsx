@@ -53,6 +53,7 @@ export default function Assets() {
   const [editAsset, setEditAsset] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
+  const [importKey, setImportKey] = useState(0);
   const [openRmmDevice, setOpenRmmDevice] = useState(null);
 
   const ASSET_FIELD_MAP = {
@@ -201,7 +202,7 @@ export default function Assets() {
         </h1>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
-          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
+          <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditAsset(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Asset
           </Button>
@@ -271,7 +272,7 @@ export default function Assets() {
       </div>
 
       {showImport && (
-        <ImportCSVModal title="Assets" fieldMap={ASSET_FIELD_MAP} requiredFields={["name"]}
+        <ImportCSVModal key={importKey} title="Assets" fieldMap={ASSET_FIELD_MAP} requiredFields={["name"]}
           sampleRow={{ asset_tag: "AST-001", name: "Dell Laptop", asset_type: "Laptop", serial_number: "SN123456", manufacturer: "Dell", model: "Latitude 5520", status: "Active", ip_address: "192.168.1.10" }}
           onImport={handleImport} onClose={() => setShowImport(false)} />
       )}
