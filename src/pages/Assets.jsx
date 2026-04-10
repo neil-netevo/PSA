@@ -20,18 +20,21 @@ function ServiceDot({ enabled, label, color }) {
 function RmmStatusBadge({ node, onDoubleClick }) {
   if (!node) return <span className="text-xs text-muted-foreground">—</span>;
   const isOnline = node.status === "Online";
-  const isWarning = node.status === "Warning" || node.status === "Critical";
+  const isWarning = node.status === "Warning";
+  const isCritical = node.status === "Critical";
   const hasAlert = node.alerts_count > 0;
+  const dotColor = isOnline && !hasAlert ? "bg-green-500" : (isOnline && hasAlert) || isWarning ? "bg-orange-500" : "bg-red-500";
+  const badgeClass = isOnline && !hasAlert
+    ? "bg-green-500/10 text-green-600 border-green-200"
+    : (isOnline && hasAlert) || isWarning
+    ? "bg-orange-500/10 text-orange-600 border-orange-200"
+    : "bg-red-500/10 text-red-500 border-red-200";
   return (
     <span
       onDoubleClick={onDoubleClick}
       title={`${node.name} — ${node.status}${hasAlert ? ` — ${node.alerts_count} alert(s)` : ""}\nDouble-click to open`}
-      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border cursor-pointer select-none
-        ${isOnline && !hasAlert ? "bg-green-500/10 text-green-600 border-green-200" :
-          isOnline && hasAlert ? "bg-orange-500/10 text-orange-600 border-orange-200" :
-          isWarning ? "bg-orange-500/10 text-orange-600 border-orange-200" :
-          "bg-red-500/10 text-red-500 border-red-200"}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${isOnline && !hasAlert ? "bg-green-500" : isWarning || (isOnline && hasAlert) ? "bg-orange-500" : "bg-red-500"}`} />
+      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border cursor-pointer select-none ${badgeClass}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
       {node.status}
       {hasAlert ? ` ⚠${node.alerts_count}` : ""}
     </span>
