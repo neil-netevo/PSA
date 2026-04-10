@@ -21,23 +21,38 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "sample_import.csv"; a.click();
   };
 
-  const parseCSVLine = (line) => {
-    const result = [];
+  const parseCSV = (text) => {
+    const rows = [];
     let current = "";
     let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
+    let fields = [];
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const next = text[i + 1];
+
       if (ch === '"') {
-        if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+        if (inQuotes && next === '"') { current += '"'; i++; }
         else inQuotes = !inQuotes;
-      } else if (ch === "," && !inQuotes) {
-        result.push(current.trim()); current = "";
+      } else if (ch === ',' && !inQuotes) {
+        fields.push(current.trim()); current = "";
+      } else if ((ch === '\n' || (ch === '\r' && next === '\n')) && !inQuotes) {
+        if (ch === '\r') i++;
+        fields.push(current.trim());
+        rows.push(fields);
+        fields = []; current = "";
+      } else if (ch === '\r' && !inQuotes) {
+        // skip bare \r
       } else {
         current += ch;
       }
     }
-    result.push(current.trim());
-    return result;
+    // push last field/row
+    if (current || fields.length) {
+      fields.push(current.trim());
+      if (fields.some(f => f)) rows.push(fields);
+    }
+    return rows;
   };
 
   const handleFile = (e) => {
@@ -50,14 +65,14 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
     const reader = new FileReader();
     reader.onload = (ev) => {
       const text = ev.target.result;
-      const lines = text.trim().split("\n");
-      const headers = parseCSVLine(lines[0]);
+      const allRows = parseCSV(text);
+      if (!allRows.length) { setErrors(["Empty file"]); return; }
+      const headers = allRows[0];
       const errs = [];
-      const parsed = lines.slice(1).filter(l => l.trim()).map((line, idx) => {
-        const values = parseCSVLine(line);
+      const parsed = allRows.slice(1).filter(values => values.some(v => v)).map((values, idx) => {
         const obj = {};
         headers.forEach((h, i) => {
-          const entityField = fieldMap[h];
+          const entityField = fieldMap[h.trim()];
           if (entityField) obj[entityField] = values[i] || "";
         });
         requiredFields.forEach(f => {
