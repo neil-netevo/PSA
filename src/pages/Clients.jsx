@@ -83,7 +83,46 @@ export default function Clients() {
   };
 
   const handleImport = async (rows) => {
-    await base44.entities.Client.bulkCreate(rows.map(r => ({ ...r, status: r.status || "Active", client_type: r.client_type || "Break/Fix" })));
+    for (const r of rows) {
+      const record = {
+        company_name: r.company_name || "",
+        first_name: r.first_name || "",
+        last_name: r.last_name || "",
+        email: r.email || "",
+        mobile: r.mobile || "",
+        home_phone: r.home_phone || "",
+        phone: r.phone || "",
+        address_line1: r.address_line1 || "",
+        address_line2: r.address_line2 || "",
+        city: r.city || "",
+        county: r.county || "",
+        postcode: r.postcode || "",
+        country: r.country || "UK",
+        location: r.location || "",
+        client_type: r.client_type || "Break/Fix",
+        status: r.status || "Active",
+        website: r.website || "",
+        vat_number: r.vat_number || "",
+        company_number: r.company_number || "",
+        account_number: r.account_number || "",
+        credit_limit: r.credit_limit ? parseFloat(r.credit_limit) : undefined,
+        payment_terms: r.payment_terms || "",
+        tax_rate: r.tax_rate ? parseFloat(r.tax_rate) : undefined,
+        notes: r.notes || "",
+        custom_notes: r.custom_notes || "",
+        caller_id: r.caller_id || "",
+        netlock_tenant_id: r.netlock_tenant_id || "",
+        netlock_location: r.netlock_location || "",
+        parent_client_id: r.parent_client_id || "",
+        tags: r.tags ? r.tags.split("|").map(t => t.trim()).filter(Boolean) : [],
+        sms_opt_in: r.sms_opt_in === "true" || r.sms_opt_in === "1",
+        email_opt_in: r.email_opt_in === "true" || r.email_opt_in === "1",
+        newsletter_opt_in: r.newsletter_opt_in === "true" || r.newsletter_opt_in === "1",
+        gdpr_consent: r.gdpr_consent === "true" || r.gdpr_consent === "1",
+        is_walk_in: r.is_walk_in === "true" || r.is_walk_in === "1",
+      };
+      await base44.entities.Client.create(record);
+    }
     load();
   };
 
