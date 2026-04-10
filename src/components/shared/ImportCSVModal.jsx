@@ -11,6 +11,7 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
   const [importing, setImporting] = useState(false);
   const [done, setDone] = useState(false);
   const [importCount, setImportCount] = useState(0);
+  const [fileKey, setFileKey] = useState(0);
   const fileRef = useRef();
 
   const downloadSample = () => {
@@ -41,6 +42,11 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
 
   const handleFile = (e) => {
     const file = e.target.files[0]; if (!file) return;
+    // Reset all previous state before parsing new file
+    setRows(null);
+    setErrors([]);
+    setDone(false);
+    setImportCount(0);
     const reader = new FileReader();
     reader.onload = (ev) => {
       const text = ev.target.result;
@@ -61,8 +67,8 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
       });
       setErrors(errs);
       setRows(parsed);
-      // Clear input so same file can be re-selected
-      if (fileRef.current) fileRef.current.value = "";
+      // Force input to remount so same file can be re-selected next time
+      setFileKey(k => k + 1);
     };
     reader.readAsText(file);
   };
@@ -110,7 +116,7 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
                 className="border-2 border-dashed border-slate-700 rounded-xl p-6 text-center cursor-pointer hover:border-blue-500 transition-colors"
                 onClick={() => fileRef.current?.click()}
               >
-                <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleFile} />
+                <input key={fileKey} ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleFile} />
                 <Upload className="h-8 w-8 text-slate-500 mx-auto mb-2" />
                 <p className="text-sm text-slate-400">Click to select CSV file</p>
               </div>
