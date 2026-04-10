@@ -112,7 +112,8 @@ Deno.serve(async (req) => {
       }));
 
       // Determine device status
-      const isOnline = device.online === 1;
+      // In NetLock DB: online=0 means the device IS online (active), online=1 means offline
+      const isOnline = device.online === 0;
       let status = isOnline ? "Online" : "Offline";
       const cpuUsage = info.CpuUsage !== undefined ? info.CpuUsage : null;
       const ramUsage = info.RamUsage !== undefined ? info.RamUsage : null;
