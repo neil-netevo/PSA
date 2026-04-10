@@ -26,7 +26,7 @@ export default function RMMAlerts() {
       (ev.message || "").toLowerCase().includes(q) ||
       (ev.device_name || "").toLowerCase().includes(q) ||
       (ev.tenant_name || "").toLowerCase().includes(q);
-    const severity = (ev.severity || ev.type || "info").toLowerCase();
+    const severity = String(ev.severity || ev.type || "info").toLowerCase();
     const isWarn = /warn|alert|critical|error/.test(severity);
     const matchSev = severityFilter === "all" ||
       (severityFilter === "warning" && isWarn) ||
@@ -34,7 +34,7 @@ export default function RMMAlerts() {
     return matchSearch && matchSev;
   });
 
-  const warnCount = events.filter(ev => /warn|alert|critical|error/i.test(ev.severity || ev.type || "")).length;
+  const warnCount = events.filter(ev => /warn|alert|critical|error/i.test(String(ev.severity || ev.type || ""))).length;
   const infoCount = events.length - warnCount;
 
   return (
@@ -82,7 +82,7 @@ export default function RMMAlerts() {
       ) : (
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           {filtered.map((ev, i) => {
-            const severity = (ev.severity || ev.type || "info").toLowerCase();
+            const severity = String(ev.severity || ev.type || "info").toLowerCase();
             const isWarn = /warn|alert|critical|error/.test(severity);
             const isCrit = /critical|error/.test(severity);
             return (
