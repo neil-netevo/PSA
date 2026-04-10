@@ -20,19 +20,39 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "sample_import.csv"; a.click();
   };
 
+  const parseCSVLine = (line) => {
+    const result = [];
+    let current = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+        else inQuotes = !inQuotes;
+      } else if (ch === "," && !inQuotes) {
+        result.push(current.trim()); current = "";
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  };
+
   const handleFile = (e) => {
     const file = e.target.files[0]; if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
       const text = ev.target.result;
-      const lines = text.trim().split("\n").map(l => l.split(",").map(v => v.trim().replace(/^"|"$/g, "")));
-      const headers = lines[0];
+      const lines = text.trim().split("\n");
+      const headers = parseCSVLine(lines[0]);
       const errs = [];
-      const parsed = lines.slice(1).filter(l => l.some(v => v)).map((line, idx) => {
+      const parsed = lines.slice(1).filter(l => l.trim()).map((line, idx) => {
+        const values = parseCSVLine(line);
         const obj = {};
         headers.forEach((h, i) => {
           const entityField = fieldMap[h];
-          if (entityField) obj[entityField] = line[i] || "";
+          if (entityField) obj[entityField] = values[i] || "";
         });
         requiredFields.forEach(f => {
           if (!obj[f]) errs.push(`Row ${idx + 2}: missing required field "${f}"`);
