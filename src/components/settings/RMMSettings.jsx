@@ -15,18 +15,25 @@ export default function RMMSettings() {
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [syncInterval, setSyncInterval] = useState(30);
+  const [pollInterval, setPollInterval] = useState(5);
   const [lastSync, setLastSync] = useState(null);
+  const [lastPoll, setLastPoll] = useState(null);
   const [syncing, setSyncing] = useState(false);
+  const [polling, setPolling] = useState(false);
 
   useEffect(() => {
     Promise.all([
       base44.entities.AppSetting.filter({ category: "rmm_server" }),
       base44.entities.AppSetting.filter({ key: "rmm_sync_interval" }),
       base44.entities.AppSetting.filter({ key: "rmm_last_sync" }),
-    ]).then(([s, interval, lastSyncSetting]) => {
+      base44.entities.AppSetting.filter({ key: "rmm_poll_interval" }),
+      base44.entities.AppSetting.filter({ key: "rmm_last_poll" }),
+    ]).then(([s, interval, lastSyncSetting, pollIntervalSetting, lastPollSetting]) => {
       setServers(s.map(r => ({ ...r, ...(r.value ? JSON.parse(r.value) : {}) })));
       if (interval[0]) setSyncInterval(parseInt(interval[0].value) || 30);
       if (lastSyncSetting[0]) setLastSync(lastSyncSetting[0].value);
+      if (pollIntervalSetting[0]) setPollInterval(parseInt(pollIntervalSetting[0].value) || 5);
+      if (lastPollSetting[0]) setLastPoll(lastPollSetting[0].value);
       setLoading(false);
     });
   }, []);
@@ -71,14 +78,33 @@ export default function RMMSettings() {
     }
   };
 
+  const savePollInterval = async (val) => {
+    const v = parseInt(val);
+    setPollInterval(v);
+    const existing = await base44.entities.AppSetting.filter({ key: "rmm_poll_interval" });
+    if (existing[0]) {
+      await base44.entities.AppSetting.update(existing[0].id, { value: String(v) });
+    } else {
+      await base44.entities.AppSetting.create({ key: "rmm_poll_interval", category: "rmm", value: String(v) });
+    }
+  };
+
   const runManualSync = async () => {
     setSyncing(true);
     try {
-      const res = await base44.functions.invoke("netlockAutoSync", {});
-      const now = new Date().toISOString();
-      setLastSync(now);
+      await base44.functions.invoke("netlockAutoSync", {});
+      setLastSync(new Date().toISOString());
     } catch (_) {}
     setSyncing(false);
+  };
+
+  const runManualPoll = async () => {
+    setPolling(true);
+    try {
+      await base44.functions.invoke("netlockPoll", {});
+      setLastPoll(new Date().toISOString());
+    } catch (_) {}
+    setPolling(false);
   };
 
   const testConnectivity = async (server) => {
@@ -130,6 +156,45 @@ export default function RMMSettings() {
         </div>
         {syncInterval > 0 && (
           <p className="text-xs text-muted-foreground">Tenants and devices will sync automatically every {syncInterval} minutes.</p>
+        )}
+      </div>
+
+      {/* Live Device Polling */}
+      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-2 mb-1">
+          <Wifi className="h-4 w-4 text-green-500" />
+          <p className="text-sm font-medium text-foreground">Live Device Polling</p>
+        </div>
+        <p className="text-xs text-muted-foreground">Collects live device status, CPU, RAM, disk usage and health metrics from NetLock. Stored in RMM Nodes and metric history for trending.</p>
+        <div className="flex items-center gap-4 flex-wrap">
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Poll Interval</label>
+            <select
+              value={pollInterval}
+              onChange={e => savePollInterval(e.target.value)}
+              className="border border-input bg-background text-sm rounded-md px-3 py-2"
+            >
+              <option value={0}>Disabled</option>
+              <option value={5}>Every 5 mins</option>
+              <option value={10}>Every 10 mins</option>
+              <option value={15}>Every 15 mins</option>
+              <option value={30}>Every 30 mins</option>
+              <option value={60}>Every hour</option>
+            </select>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground mb-1">Last Poll</p>
+            <p className="text-sm text-foreground">{lastPoll ? new Date(lastPoll).toLocaleString("en-GB") : "Never"}</p>
+          </div>
+          <div className="flex items-end">
+            <Button size="sm" variant="outline" className="gap-2" onClick={runManualPoll} disabled={polling}>
+              <RefreshCw className={`h-3.5 w-3.5 ${polling ? "animate-spin" : ""}`} />
+              {polling ? "Polling..." : "Poll Now"}
+            </Button>
+          </div>
+        </div>
+        {pollInterval > 0 && (
+          <p className="text-xs text-muted-foreground">Live device metrics collected every {pollInterval} minutes. Automation runs every 5 mins and skips if interval not reached.</p>
         )}
       </div>
 
