@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import AITicketAssistant from "@/components/tickets/AITicketAssistant";
 import TicketNotes from "@/components/tickets/TicketNotes";
 import TicketWorkflow from "@/components/tickets/TicketWorkflow";
+import ClientContractPanel from "@/components/tickets/ClientContractPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -92,6 +93,16 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
                   {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
                 </select>
               </div>
+              <ClientContractPanel
+                clientId={form.client_id}
+                ticketPriority={form.priority}
+                timeSpentMinutes={form.time_spent_minutes || 0}
+                onSLALoaded={(policy, contract) => {
+                  if (policy && contract && !ticket?.sla_policy_id) {
+                    set("sla_policy_id", contract.sla_policy_id);
+                  }
+                }}
+              />
               <div>
                 <label className="text-xs text-slate-400 mb-1 block">Assigned To</label>
                 <Input value={form.assigned_to || ""} onChange={e => set("assigned_to", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
