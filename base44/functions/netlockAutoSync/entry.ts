@@ -126,7 +126,8 @@ Deno.serve(async (req) => {
       const assetData = {
         name: device.device_name || `Device ${device.id}`,
         asset_type: guessAssetType(info, device.platform),
-        status: device.online === 1 ? "Active" : "Inactive",
+        // NetLock DB: online=0 means device IS online, online=1 means offline
+        status: device.online === 0 ? "Active" : "Inactive",
         client_id: matchedClient?.id || "",
         rmm_node_id: netlockId,
         os: info.OperatingSystem || device.platform || "",
