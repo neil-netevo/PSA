@@ -61,6 +61,8 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
       });
       setErrors(errs);
       setRows(parsed);
+      // Clear input so same file can be re-selected
+      if (fileRef.current) fileRef.current.value = "";
     };
     reader.readAsText(file);
   };
@@ -72,6 +74,8 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
     setImportCount(rows.length);
     setImporting(false);
     setDone(true);
+    // Reset file input so the same file can be re-selected
+    if (fileRef.current) fileRef.current.value = "";
   };
 
   return (
