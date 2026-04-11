@@ -84,10 +84,26 @@ export default function Clients() {
   };
 
   const handleImport = async (rows) => {
+    // Fetch all existing clients to check for duplicates and find max ref
+    const existing = await base44.entities.Client.list();
+    const existingRefs = new Set(existing.map(c => String(c.client_ref)).filter(Boolean));
+    const maxRef = existing.reduce((max, c) => {
+      const n = parseInt(c.client_ref);
+      return isNaN(n) ? max : Math.max(max, n);
+    }, 0);
+    let nextRef = maxRef + 1;
+
     for (const r of rows) {
       const parseBool = v => v === "true" || v === "1" || v === "yes" || v === "TRUE" || v === "Yes";
+
+      // Skip if client_ref already exists
+      if (r.client_ref && existingRefs.has(String(r.client_ref))) continue;
+
+      const ref = r.client_ref ? String(r.client_ref) : String(nextRef++);
+      existingRefs.add(ref);
+
       const record = {
-        client_ref: r.client_ref || ("CLT-" + Date.now().toString().slice(-6)),
+        client_ref: ref,
         company_name: r.company_name || "",
         first_name: r.first_name || "",
         last_name: r.last_name || "",

@@ -30,11 +30,17 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
     setSaving(true);
     if (client?.id) await base44.entities.Client.update(client.id, form);
     else {
-      // Auto-generate a client ref if not provided
-      if (!form.client_ref) {
-        form.client_ref = "CLT-" + Date.now().toString().slice(-6);
+      // Auto-generate a unique numeric client_ref
+      let ref = form.client_ref;
+      if (!ref) {
+        const existing = await base44.entities.Client.list();
+        const maxRef = existing.reduce((max, c) => {
+          const n = parseInt(c.client_ref);
+          return isNaN(n) ? max : Math.max(max, n);
+        }, 0);
+        ref = String(maxRef + 1);
       }
-      await base44.entities.Client.create(form);
+      await base44.entities.Client.create({ ...form, client_ref: ref });
     }
     setSaving(false);
     onSave();
