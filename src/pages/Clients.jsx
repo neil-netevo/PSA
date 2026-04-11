@@ -85,6 +85,7 @@ export default function Clients() {
 
   const handleImport = async (rows) => {
     for (const r of rows) {
+      const parseBool = v => v === "true" || v === "1" || v === "yes" || v === "TRUE" || v === "Yes";
       const record = {
         company_name: r.company_name || "",
         first_name: r.first_name || "",
@@ -116,13 +117,25 @@ export default function Clients() {
         netlock_location: r.netlock_location || "",
         parent_client_id: r.parent_client_id || "",
         tags: r.tags ? r.tags.split("|").map(t => t.trim()).filter(Boolean) : [],
-        sms_opt_in: r.sms_opt_in === "true" || r.sms_opt_in === "1",
-        email_opt_in: r.email_opt_in === "true" || r.email_opt_in === "1",
-        newsletter_opt_in: r.newsletter_opt_in === "true" || r.newsletter_opt_in === "1",
-        gdpr_consent: r.gdpr_consent === "true" || r.gdpr_consent === "1",
-        is_walk_in: r.is_walk_in === "true" || r.is_walk_in === "1",
+        sms_opt_in: parseBool(r.sms_opt_in),
+        email_opt_in: parseBool(r.email_opt_in),
+        newsletter_opt_in: parseBool(r.newsletter_opt_in),
+        gdpr_consent: parseBool(r.gdpr_consent),
+        is_walk_in: parseBool(r.is_walk_in),
       };
-      await base44.entities.Client.create(record);
+      const created = await base44.entities.Client.create(record);
+      // Create primary contact if contact columns are present
+      if (r.contact_first_name || r.contact_email || r.contact_phone) {
+        await base44.entities.ClientContact.create({
+          client_id: created.id,
+          first_name: r.contact_first_name || "",
+          last_name: r.contact_last_name || "",
+          job_title: r.contact_job_title || "",
+          email: r.contact_email || "",
+          phone: r.contact_phone || "",
+          mobile: r.contact_mobile || "",
+        });
+      }
     }
     load();
   };
@@ -156,7 +169,14 @@ export default function Clients() {
     "Account Number": "account_number", "Credit Limit": "credit_limit", "Payment Terms": "payment_terms",
     "Tax Rate": "tax_rate", "Notes": "notes", "Custom Notes": "custom_notes",
     "Caller ID": "caller_id", "NetLock Tenant ID": "netlock_tenant_id", "NetLock Location": "netlock_location",
-    "Parent Client ID": "parent_client_id", "Tags": "tags"
+    "Parent Client ID": "parent_client_id", "Tags": "tags",
+    // Marketing / GDPR
+    "SMS Opt-in": "sms_opt_in", "Email Opt-in": "email_opt_in",
+    "Newsletter": "newsletter_opt_in", "GDPR Consent": "gdpr_consent", "Walk-in": "is_walk_in",
+    // Contact (primary contact attached to client)
+    "Contact First Name": "contact_first_name", "Contact Last Name": "contact_last_name",
+    "Contact Job Title": "contact_job_title", "Contact Email": "contact_email",
+    "Contact Phone": "contact_phone", "Contact Mobile": "contact_mobile",
   };
 
   return (
@@ -267,7 +287,7 @@ export default function Clients() {
 
       {showImport && (
         <ImportCSVModal key={importKey} title="Clients" fieldMap={CLIENT_FIELD_MAP} requiredFields={["company_name"]}
-          sampleRow={{ company_name: "Acme Ltd", first_name: "John", last_name: "Smith", email: "john@acme.com", mobile: "07700900000", phone: "01234567890", address_line1: "1 High Street", city: "London", postcode: "EC1A 1BB", client_type: "Managed Services", status: "Active" }}
+          sampleRow={{ company_name: "Acme Ltd", first_name: "John", last_name: "Smith", email: "john@acme.com", mobile: "07700900000", phone: "01234567890", address_line1: "1 High Street", city: "London", postcode: "EC1A 1BB", client_type: "Managed Services", status: "Active", sms_opt_in: "true", email_opt_in: "true", newsletter_opt_in: "false", gdpr_consent: "true", is_walk_in: "false", contact_first_name: "Jane", contact_last_name: "Smith", contact_job_title: "IT Manager", contact_email: "jane@acme.com", contact_phone: "01234567891", contact_mobile: "07700900001" }}
           onImport={handleImport} onClose={() => setShowImport(false)} />
       )}
     </div>
