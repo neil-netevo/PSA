@@ -43,7 +43,7 @@ export default function RMMSettings() {
     const record = await base44.entities.AppSetting.create({
       key: `rmm_server_${Date.now()}`,
       category: "rmm_server",
-      value: JSON.stringify({ name: form.name, url: form.url, username: form.username, type: form.type })
+      value: JSON.stringify({ name: form.name, url: form.url, username: form.username, password: form.password, type: form.type })
     });
     setServers(prev => [...prev, { ...record, ...form }]);
     setForm(DEFAULT_SERVER);
@@ -213,6 +213,10 @@ export default function RMMSettings() {
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Username (optional)</label>
             <Input value={form.username} onChange={e => setForm(f => ({ ...f, username: e.target.value }))} placeholder="admin" />
+          </div>
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Password (optional)</label>
+            <Input type="password" value={form.password || ""} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} placeholder="••••••••" />
           </div>
         </div>
         <Button onClick={save} className="bg-blue-600 hover:bg-blue-700 text-white" size="sm">

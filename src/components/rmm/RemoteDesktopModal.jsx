@@ -3,6 +3,23 @@ import { base44 } from "@/api/base44Client";
 import { X, Monitor, ExternalLink, AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+function openWithAutoLogin(url, username, password) {
+  const cleanUrl = url.replace(/\/$/, "");
+  // Try to detect login endpoint — MeshCentral/NetLock use root POST
+  const win = window.open("", "_blank");
+  if (!win) return;
+  win.document.write(`
+    <html><body>
+      <form id="f" method="POST" action="${cleanUrl}/">
+        <input name="username" value="${username}" />
+        <input name="password" value="${password}" />
+      </form>
+      <script>document.getElementById('f').submit();<\/script>
+    </body></html>
+  `);
+  win.document.close();
+}
+
 export default function RemoteDesktopModal({ node, onClose }) {
   const [server, setServer] = useState(null);
   const [iframeError, setIframeError] = useState(false);
@@ -31,9 +48,19 @@ export default function RemoteDesktopModal({ node, onClose }) {
         </div>
         <div className="flex items-center gap-2">
           {remoteUrl && (
-            <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => window.open(remoteUrl, "_blank")}>
-              <ExternalLink className="h-3.5 w-3.5" /> Open in new tab
-            </Button>
+            <>
+              {server?.username && server?.password ? (
+                <Button variant="outline" size="sm" className="h-8 text-xs gap-1"
+                  onClick={() => openWithAutoLogin(remoteUrl, server.username, server.password)}>
+                  <ExternalLink className="h-3.5 w-3.5" /> Open (Auto-Login)
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" className="h-8 text-xs gap-1"
+                  onClick={() => window.open(remoteUrl, "_blank")}>
+                  <ExternalLink className="h-3.5 w-3.5" /> Open in new tab
+                </Button>
+              )}
+            </>
           )}
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
@@ -59,7 +86,11 @@ export default function RemoteDesktopModal({ node, onClose }) {
               The NetLock server's security policy (X-Frame-Options / CSP) is blocking iframe embedding.
               Use the button below to open the console in a new tab.
             </p>
-            <Button className="bg-blue-600 hover:bg-blue-700 gap-2 mt-2" onClick={() => window.open(remoteUrl, "_blank")}>
+            <Button className="bg-blue-600 hover:bg-blue-700 gap-2 mt-2"
+              onClick={() => server?.username && server?.password
+                ? openWithAutoLogin(remoteUrl, server.username, server.password)
+                : window.open(remoteUrl, "_blank")
+              }>
               <ExternalLink className="h-4 w-4" /> Open NetLock Console
             </Button>
           </div>
