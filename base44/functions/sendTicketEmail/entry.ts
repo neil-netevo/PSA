@@ -7,21 +7,21 @@ Deno.serve(async (req) => {
 
   const { to, subject, body, ticket_id } = await req.json();
 
-  const apiKey = Deno.env.get("SENDGRID_API_KEY");
-  const fromEmail = Deno.env.get("SENDGRID_FROM_EMAIL");
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
 
   if (!apiKey || !fromEmail) {
-    return Response.json({ success: false, error: "SendGrid credentials not configured. Add SENDGRID_API_KEY and SENDGRID_FROM_EMAIL in Settings → Secrets." });
+    return Response.json({ success: false, error: "Resend credentials not configured. Add RESEND_API_KEY and RESEND_FROM_EMAIL in Settings → Secrets." });
   }
 
-  const res = await fetch("https://api.sendgrid.com/v3/mail/send", {
+  const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      personalizations: [{ to: [{ email: to }] }],
-      from: { email: fromEmail },
-      subject: subject || `Ticket Update`,
-      content: [{ type: "text/plain", value: body }]
+      from: fromEmail,
+      to: [to],
+      subject: subject || "Ticket Update",
+      text: body
     })
   });
 
@@ -30,5 +30,6 @@ Deno.serve(async (req) => {
     return Response.json({ success: false, error: err });
   }
 
-  return Response.json({ success: true });
+  const data = await res.json();
+  return Response.json({ success: true, id: data.id });
 });
