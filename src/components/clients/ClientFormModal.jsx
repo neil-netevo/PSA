@@ -29,7 +29,13 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
   const save = async () => {
     setSaving(true);
     if (client?.id) await base44.entities.Client.update(client.id, form);
-    else await base44.entities.Client.create(form);
+    else {
+      // Auto-generate a client ref if not provided
+      if (!form.client_ref) {
+        form.client_ref = "CLT-" + Date.now().toString().slice(-6);
+      }
+      await base44.entities.Client.create(form);
+    }
     setSaving(false);
     onSave();
   };
@@ -69,6 +75,14 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
         <div className="flex-1 overflow-y-auto">
           {tab === "details" && (
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(client?.id || form.client_ref) && (
+                <div>
+                  <label className="text-xs text-slate-400 mb-1 block">Client ID</label>
+                  <div className="flex items-center h-9 px-3 rounded-md bg-slate-700/50 border border-slate-700 text-slate-300 text-sm font-mono select-all">
+                    {form.client_ref || <span className="text-slate-500 italic">Auto-generated on save</span>}
+                  </div>
+                </div>
+              )}
               <div className="md:col-span-2">
                 <label className="text-xs text-slate-400 mb-1 block">Client Name * (business, person or couple)</label>
                 <Input value={form.company_name || ""} onChange={e => set("company_name", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" placeholder="e.g. Acme Ltd / John Smith / John & Jane Smith" />

@@ -87,6 +87,7 @@ export default function Clients() {
     for (const r of rows) {
       const parseBool = v => v === "true" || v === "1" || v === "yes" || v === "TRUE" || v === "Yes";
       const record = {
+        client_ref: r.client_ref || ("CLT-" + Date.now().toString().slice(-6)),
         company_name: r.company_name || "",
         first_name: r.first_name || "",
         last_name: r.last_name || "",
@@ -160,6 +161,7 @@ export default function Clients() {
   };
 
   const CLIENT_FIELD_MAP = {
+    "Client ID": "client_ref",
     "Client Name": "company_name", "First Name": "first_name", "Last Name": "last_name",
     "Email": "email", "Mobile": "mobile", "Home No.": "home_phone", "Business No.": "phone",
     "Address 1": "address_line1", "Address 2": "address_line2",

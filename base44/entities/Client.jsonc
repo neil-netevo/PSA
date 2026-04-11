@@ -2,6 +2,10 @@
   "name": "Client",
   "type": "object",
   "properties": {
+    "client_ref": {
+      "type": "string",
+      "title": "Client ID"
+    },
     "company_name": {
       "type": "string",
       "title": "Client Name"
