@@ -10,6 +10,8 @@ import RMMReports from "@/components/rmm/RMMReports";
 import RMMAIAssistant from "@/components/rmm/RMMAIAssistant";
 import RMMPolicies from "@/components/rmm/RMMPolicies";
 import RMMAutomations from "@/components/rmm/RMMAutomations";
+import RMMJobs from "@/components/rmm/RMMJobs";
+import RMMSensors from "@/components/rmm/RMMSensors";
 import NetLockSyncPanel from "@/components/netlock/NetLockSyncPanel";
 import NetLockManagement from "@/components/netlock/NetLockManagement";
 import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
@@ -95,6 +97,8 @@ export default function RMM() {
           {view === "ai" && <RMMAIAssistant devices={devices} tenants={tenants} />}
           {view === "policies" && <RMMPolicies devices={devices} />}
           {view === "automations" && <RMMAutomations devices={devices} />}
+          {view === "jobs" && <RMMJobs devices={devices} />}
+          {view === "sensors" && <RMMSensors devices={devices} />}
           {view === "sync" && (
             <div className="p-6 space-y-6 max-w-3xl">
               <NetLockSyncPanel onSynced={loadData} />
