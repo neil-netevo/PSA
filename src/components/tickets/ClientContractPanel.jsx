@@ -1,6 +1,16 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { FileText, Shield, HardDrive, Clock, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { FileText, Shield, HardDrive, Clock, AlertTriangle, CheckCircle2, Wifi, ShieldCheck, Database, Wrench, Settings, Globe } from "lucide-react";
+import { Link } from "react-router-dom";
+
+const SERVICE_ICONS = [
+  { key: "is_monitored",     label: "RMM Monitored",   icon: Wifi,        color: "text-blue-400",   link: "/rmm" },
+  { key: "managed_security", label: "Managed Security",icon: ShieldCheck,  color: "text-red-400",    link: "/security" },
+  { key: "managed_backup",   label: "Managed Backup",  icon: Database,     color: "text-green-400",  link: "/rmm" },
+  { key: "auto_patching",    label: "Auto Patching",   icon: Wrench,       color: "text-orange-400", link: "/rmm" },
+  { key: "managed_scripts",  label: "Managed Scripts", icon: Settings,     color: "text-purple-400", link: "/rmm" },
+  { key: "managed_policies", label: "Managed Policies",icon: Globe,        color: "text-cyan-400",   link: "/rmm" },
+];
 
 function SLABar({ label, limitHours, spentMinutes, color }) {
   if (!limitHours) return null;
@@ -139,23 +149,31 @@ export default function ClientContractPanel({ clientId, ticketPriority, timeSpen
         </div>
       )}
 
-      {/* Assets covered */}
+      {/* Assets with managed service icons */}
       {assets.length > 0 && (
         <div>
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-2">
             <HardDrive className="h-3.5 w-3.5 text-cyan-400" /> Devices ({assets.length})
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="space-y-1.5">
             {assets.map(a => (
-              <span key={a.id} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border ${
-                a.is_monitored
-                  ? "bg-blue-500/15 border-blue-500/30 text-blue-300"
-                  : "bg-slate-700/50 border-slate-600 text-slate-400"
+              <div key={a.id} className={`flex items-center justify-between rounded px-2.5 py-1.5 border ${
+                a.is_monitored ? "bg-blue-500/10 border-blue-500/20" : "bg-slate-700/40 border-slate-600"
               }`}>
-                {a.is_monitored && <CheckCircle2 className="h-2.5 w-2.5" />}
-                {a.name}
-                <span className="text-slate-500">· {a.asset_type}</span>
-              </span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {a.is_monitored && <CheckCircle2 className="h-3 w-3 text-green-400 flex-shrink-0" />}
+                  <span className="text-xs text-white font-medium truncate">{a.name}</span>
+                  <span className="text-xs text-slate-500">{a.asset_type}</span>
+                </div>
+                <div className="flex items-center gap-1 ml-2 flex-shrink-0">
+                  {SERVICE_ICONS.filter(s => a[s.key]).map(s => (
+                    <Link key={s.key} to={s.link} title={s.label}
+                      className={`hover:scale-110 transition-transform ${s.color}`}>
+                      <s.icon className="h-3.5 w-3.5" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>

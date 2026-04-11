@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { X } from "lucide-react";
 import AITicketAssistant from "@/components/tickets/AITicketAssistant";
-import TicketNotes from "@/components/tickets/TicketNotes";
+import TicketComms from "@/components/tickets/TicketComms";
 import TicketWorkflow from "@/components/tickets/TicketWorkflow";
 import ClientContractPanel from "@/components/tickets/ClientContractPanel";
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,27 @@ const TICKET_TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair",
 
 export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
   const [tab, setTab] = useState("details");
+  const [selectedClient, setSelectedClient] = useState(null);
   const [form, setForm] = useState(ticket || {
     title: "", description: "", ticket_type: "Break/Fix Onsite", status: "New",
     priority: "Medium", client_id: "", assigned_to: "", workflow_step: ""
   });
   const [saving, setSaving] = useState(false);
 
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k, v) => {
+    setForm(f => ({ ...f, [k]: v }));
+    if (k === "client_id") {
+      const c = clients.find(cl => cl.id === v);
+      setSelectedClient(c || null);
+    }
+  };
+
+  useEffect(() => {
+    if (ticket?.client_id) {
+      const c = clients.find(cl => cl.id === ticket.client_id);
+      setSelectedClient(c || null);
+    }
+  }, []);
 
   const statuses = form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES;
 
@@ -39,11 +53,11 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     onSave();
   };
 
-  const MODAL_TABS = [["details", "Details"], ["workflow", "Workflow"], ["notes", "Notes"]];
+  const MODAL_TABS = [["details", "Details"], ["workflow", "Workflow"], ["comms", "Communications"]];
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-5xl max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-slate-800 flex-shrink-0">
           <h2 className="text-lg font-semibold text-white">{ticket ? "Edit Ticket" : "New Ticket"}</h2>
@@ -132,9 +146,9 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             </div>
           )}
 
-          {tab === "notes" && (
+          {tab === "comms" && (
             <div className="p-4">
-              <TicketNotes ticketId={ticket?.id} />
+              <TicketComms ticketId={ticket?.id} ticket={form} client={selectedClient} />
             </div>
           )}
         </div>

@@ -10,6 +10,17 @@
       "type": "string",
       "title": "Note Content"
     },
+    "note_type": {
+      "type": "string",
+      "title": "Note Type",
+      "enum": [
+        "private",
+        "public",
+        "sms",
+        "email"
+      ],
+      "default": "private"
+    },
     "is_public": {
       "type": "boolean",
       "title": "Public Note",
@@ -18,6 +29,22 @@
     "author_name": {
       "type": "string",
       "title": "Author"
+    },
+    "recipient_name": {
+      "type": "string",
+      "title": "Recipient Name"
+    },
+    "recipient_address": {
+      "type": "string",
+      "title": "Recipient Phone/Email"
+    },
+    "send_status": {
+      "type": "string",
+      "title": "Send Status"
+    },
+    "send_error": {
+      "type": "string",
+      "title": "Send Error"
     }
   },
   "required": [
