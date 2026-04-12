@@ -13,6 +13,7 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
   const [importCount, setImportCount] = useState(0);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [fileKey, setFileKey] = useState(0);
+  const [resumeFrom, setResumeFrom] = useState(1);
   const fileRef = useRef();
 
   const downloadSample = () => {
@@ -91,9 +92,11 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
 
   const handleImport = async () => {
     if (!rows || errors.length > 0) return;
+    const startIdx = Math.max(0, (resumeFrom || 1) - 1);
+    const rowsToImport = rows.slice(startIdx);
     setImporting(true);
-    setProgress({ current: 0, total: rows.length });
-    await onImport(rows, (current, total) => setProgress({ current, total }));
+    setProgress({ current: 0, total: rowsToImport.length });
+    await onImport(rowsToImport, (current, total) => setProgress({ current, total }));
     setImportCount(rows.length);
     setImporting(false);
     setDone(true);
@@ -145,7 +148,14 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
 
               {rows && (
                 <div>
-                  <p className="text-sm text-slate-300 mb-2 font-medium">{rows.length} rows parsed</p>
+                  <div className="flex items-center gap-3 mb-2">
+                    <p className="text-sm text-slate-300 font-medium">{rows.length} rows parsed</p>
+                    <div className="flex items-center gap-2 ml-auto">
+                      <label className="text-xs text-slate-400">Start from row:</label>
+                      <input type="number" min={1} max={rows.length} value={resumeFrom} onChange={e => setResumeFrom(parseInt(e.target.value) || 1)}
+                        className="w-20 px-2 py-1 text-xs bg-slate-700 border border-slate-600 rounded text-white" />
+                    </div>
+                  </div>
                   {errors.length > 0 && (
                     <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 mb-3 max-h-32 overflow-y-auto">
                       {errors.map((e, i) => (
@@ -179,7 +189,7 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
                 <Button onClick={handleImport} disabled={!rows || errors.length > 0 || importing} className="bg-blue-600 hover:bg-blue-700">
-                  {importing ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Importing {progress.current}/{progress.total}...</> : `Import ${rows ? rows.length : ""} Records`}
+                  {importing ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Importing {progress.current}/{progress.total}...</> : `Import ${rows ? rows.slice(Math.max(0,(resumeFrom||1)-1)).length : ""} Records${resumeFrom > 1 ? ` (from row ${resumeFrom})` : ""}`}
               </Button>
               </div>
             </>

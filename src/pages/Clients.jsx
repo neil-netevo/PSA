@@ -104,7 +104,7 @@ export default function Clients() {
   };
 
   const handleImport = async (rows, onProgress) => {
-    const existing = await base44.entities.Client.list();
+    const existing = await base44.entities.Client.list('-updated_date', 50000);
     // Build lookup map by client_ref
     const refToClient = {};
     existing.forEach(c => { if (c.client_ref) refToClient[String(c.client_ref)] = c; });
