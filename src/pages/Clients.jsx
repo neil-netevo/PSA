@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2, Trash2 } from "lucide-react";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
+import MergeClientsModal from "@/components/clients/MergeClientsModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientFormModal from "@/components/clients/ClientFormModal";
@@ -24,6 +25,7 @@ export default function Clients() {
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
+  const [showMerge, setShowMerge] = useState(false);
 
   const load = () => {
     Promise.all([
@@ -265,6 +267,7 @@ export default function Clients() {
           <span className="ml-2 text-sm font-normal text-muted-foreground">({filtered.length})</span>
         </h1>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowMerge(true)} className="text-purple-600 border-purple-300 hover:bg-purple-50"><span className="mr-1">⇄</span> Merge</Button>
           <Button variant="outline" size="sm" onClick={handleRemoveDuplicates} className="text-orange-500 border-orange-300 hover:bg-orange-50"><Trash2 className="h-4 w-4 mr-1" /> Deduplicate</Button>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
@@ -364,13 +367,11 @@ export default function Clients() {
         </table>
       </div>
 
-      {showImport && (
-        <ImportCSVModal key={importKey} title="Clients" fieldMap={CLIENT_FIELD_MAP} requiredFields={["company_name"]}
-          sampleRow={{ company_name: "Acme Ltd", first_name: "John", last_name: "Smith", email: "john@acme.com", mobile: "07700900000", phone: "01234567890", address_line1: "1 High Street", city: "London", postcode: "EC1A 1BB", client_type: "Managed Services", status: "Active" }}
-          onImport={handleImport} onClose={() => setShowImport(false)} />
+      {showMerge && (
+        <MergeClientsModal clients={clients} onClose={() => setShowMerge(false)} onSave={() => { setShowMerge(false); load(); }} />
       )}
 
-      {showModal && (
+      {showImport && (
         <ClientFormModal client={editClient} allClients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
       )}
     </div>
