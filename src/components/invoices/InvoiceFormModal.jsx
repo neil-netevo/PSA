@@ -1,19 +1,22 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Plus, Trash2, Package } from "lucide-react";
+import { X, Plus, Trash2, Package, CreditCard } from "lucide-react";
+import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) {
   const today = new Date().toISOString().split("T")[0];
-  const [form, setForm] = useState(invoice || {
+  const normaliseItems = (items) => (items || []).map(it => ({ ...it, price: parseFloat(it.price ?? it.unit_price ?? 0) }));
+  const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
     invoice_number: `INV${Date.now().toString().slice(-6)}`,
     client_id: "", invoice_date: today, due_date: "", status: "Draft",
-    items: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: ""
+    items: [], payments: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: ""
   });
   const [saving, setSaving] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
 
   const addProductAsItem = (p) => {
     const items = [...(form.items || []), { description: p.name, qty: 1, price: p.sell_price || 0, vat_rate: p.vat_rate || 20, product_id: p.id }];
@@ -24,8 +27,8 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const calcTotals = (items) => {
-    const subtotal = items.reduce((s, i) => s + (parseFloat(i.price || 0) * (parseInt(i.qty || 1))), 0);
-    const vat_amount = items.reduce((s, i) => s + (parseFloat(i.price || 0) * (parseInt(i.qty || 1)) * ((parseFloat(i.vat_rate || 20)) / 100)), 0);
+    const subtotal = items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1))), 0);
+    const vat_amount = items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1)) * ((parseFloat(i.vat_rate || 20)) / 100)), 0);
     return { subtotal, vat_amount, total: subtotal + vat_amount };
   };
 
@@ -58,6 +61,10 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       {showPicker && <ProductPickerModal onSelect={addProductAsItem} onClose={() => setShowPicker(false)} />}
+      {showPayment && invoice?.id && (
+        <RecordPaymentModal invoice={form} clients={clients} onClose={() => setShowPayment(false)}
+          onSave={() => { setShowPayment(false); onSave(); }} />
+      )}
       <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-4 border-b border-slate-800">
           <h2 className="text-lg font-semibold text-white">{invoice ? "Edit Invoice" : "New Invoice"}</h2>
@@ -109,9 +116,9 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
                 <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                   <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Description" className="col-span-5 bg-slate-800 border-slate-700 text-white text-sm h-8" />
                   <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} className="col-span-1 bg-slate-800 border-slate-700 text-white text-sm h-8" />
-                  <Input type="number" value={item.price || 0} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" />
+                  <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0)} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" />
                   <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" />
-                  <span className="col-span-1 text-green-400 text-xs text-right">£{((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
+                  <span className="col-span-1 text-green-400 text-xs text-right">£{((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1)).toFixed(2)}</span>
                   <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-500 hover:text-red-400 flex justify-center"><Trash2 className="h-4 w-4" /></button>
                 </div>
               ))}
@@ -131,11 +138,20 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
             <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
           </div>
         </div>
-        <div className="flex justify-end gap-2 p-4 border-t border-slate-800">
-          <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
-          <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-            {saving ? "Saving..." : "Save Invoice"}
-          </Button>
+        <div className="flex justify-between gap-2 p-4 border-t border-slate-800">
+        <div>
+          {invoice?.id && (
+            <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-400 hover:bg-green-900/20">
+              <CreditCard className="h-4 w-4 mr-1" /> Record Payment
+            </Button>
+          )}
+        </div>
+        <div className="flex gap-2">
+        <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+        <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+          {saving ? "Saving..." : "Save Invoice"}
+        </Button>
+        </div>
         </div>
       </div>
     </div>

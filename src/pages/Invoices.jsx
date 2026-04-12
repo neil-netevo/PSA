@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Trash2 } from "lucide-react";
+import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Trash2, CreditCard } from "lucide-react";
+import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ExportModal from "@/components/shared/ExportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ export default function Invoices() {
   const [loading, setLoading] = useState(true);
   const [showExport, setShowExport] = useState(false);
   const [selected, setSelected] = useState([]);
+  const [paymentInvoice, setPaymentInvoice] = useState(null);
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(i => i.id));
@@ -176,6 +178,7 @@ export default function Invoices() {
                       <div className="flex gap-1">
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="sm" className="text-xs h-7 text-green-600" onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} title="Record Payment"><CreditCard className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => { setEditInvoice(inv); setShowModal(true); }}>Edit</Button>
                       </div>
                     </td>
@@ -189,6 +192,7 @@ export default function Invoices() {
         <ExportModal title="Invoices" columns={EXPORT_COLUMNS} rows={invoices} clients={clients} onClose={() => setShowExport(false)} />
       )}
       {showModal && <InvoiceFormModal invoice={editInvoice} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      {paymentInvoice && <RecordPaymentModal invoice={paymentInvoice} clients={clients} onClose={() => setPaymentInvoice(null)} onSave={() => { setPaymentInvoice(null); load(); }} />}
     </div>
   );
 }

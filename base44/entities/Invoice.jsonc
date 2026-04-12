@@ -39,6 +39,13 @@
       },
       "title": "Line Items"
     },
+    "payments": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Payments"
+    },
     "subtotal": {
       "type": "number",
       "title": "Subtotal"

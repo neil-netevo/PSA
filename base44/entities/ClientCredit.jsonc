@@ -1,0 +1,50 @@
+{
+  "name": "ClientCredit",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "amount": {
+      "type": "number",
+      "title": "Credit Amount"
+    },
+    "amount_used": {
+      "type": "number",
+      "title": "Amount Used",
+      "default": 0
+    },
+    "payment_type": {
+      "type": "string",
+      "title": "Payment Type"
+    },
+    "payment_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Payment Date"
+    },
+    "reference": {
+      "type": "string",
+      "title": "Reference"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Available",
+        "Partially Used",
+        "Fully Used"
+      ],
+      "default": "Available"
+    }
+  },
+  "required": [
+    "client_id",
+    "amount"
+  ]
+}

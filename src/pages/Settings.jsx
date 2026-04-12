@@ -8,6 +8,7 @@ import RMMSettings from "@/components/settings/RMMSettings";
 import CategoryManager from "@/components/settings/CategoryManager";
 import PrintSettings from "@/components/settings/PrintSettings";
 import SecuritySettings from "@/components/settings/SecuritySettings";
+import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -85,6 +86,7 @@ export default function Settings() {
   const tabs = [
     { key: "statuses", label: "Statuses", icon: Tag },
     { key: "workflows", label: "Workflows", icon: Tag },
+    { key: "payment_methods", label: "Payment Methods", icon: Tag },
     { key: "working_hours", label: "Working Hours", icon: Clock },
     { key: "sla", label: "SLA Policies", icon: Clock },
     { key: "categories", label: "Categories", icon: Tag },
@@ -251,6 +253,10 @@ export default function Settings() {
 
         {tab === "security" && (
           <SecuritySettings />
+        )}
+
+        {tab === "payment_methods" && (
+          <PaymentMethodsSettings />
         )}
 
         {tab === "printing" && (
