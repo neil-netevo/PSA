@@ -13,7 +13,7 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
   const [importCount, setImportCount] = useState(0);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [fileKey, setFileKey] = useState(0);
-  const [resumeFrom, setResumeFrom] = useState(1);
+  const [resumeFrom, setResumeFrom] = useState(2400);
   const fileRef = useRef();
 
   const downloadSample = () => {
