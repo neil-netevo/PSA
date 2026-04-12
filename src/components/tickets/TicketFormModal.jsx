@@ -6,8 +6,9 @@ import {
   Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
   ClipboardList, Zap, MessageSquare, CheckCircle, ChevronRight, Circle,
   Info, AlertCircle, Clock, Send, Trash2, Lock, Mail as MailIcon,
-  CheckCircle2, AlertTriangle, Plus, Package, FileText
+  CheckCircle2, AlertTriangle, Package, FileText
 } from "lucide-react";
+import PartsSection from "@/components/tickets/PartsSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -279,83 +280,6 @@ Description: ${ticket.description || "No description provided"}`,
   );
 }
 
-function PartsSection({ parts, onChange }) {
-  const addRow = () => onChange([...parts, { name: "", qty: 1, unit_price: 0, vat_rate: 20 }]);
-  const update = (i, field, value) => {
-    const updated = parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r);
-    onChange(updated);
-  };
-  const remove = (i) => onChange(parts.filter((_, idx) => idx !== i));
-
-  const subtotal = parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0), 0);
-  const vatTotal = parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0) * ((parseFloat(r.vat_rate) || 0) / 100), 0);
-
-  return (
-    <div className="space-y-3">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border">
-              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2">Description</th>
-              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-16">Qty</th>
-              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-24">Unit Price</th>
-              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-20">VAT %</th>
-              <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-20">Total</th>
-              <th className="w-8" />
-            </tr>
-          </thead>
-          <tbody className="space-y-1">
-            {parts.map((row, i) => {
-              const lineTotal = (parseFloat(row.qty) || 0) * (parseFloat(row.unit_price) || 0);
-              return (
-                <tr key={i} className="border-b border-border/50">
-                  <td className="pr-2 py-1.5">
-                    <input value={row.name} onChange={e => update(i, "name", e.target.value)} placeholder="Part or service name"
-                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
-                  </td>
-                  <td className="pr-2 py-1.5">
-                    <input type="number" min="0" value={row.qty} onChange={e => update(i, "qty", e.target.value)}
-                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
-                  </td>
-                  <td className="pr-2 py-1.5">
-                    <input type="number" min="0" step="0.01" value={row.unit_price} onChange={e => update(i, "unit_price", e.target.value)}
-                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
-                  </td>
-                  <td className="pr-2 py-1.5">
-                    <select value={row.vat_rate} onChange={e => update(i, "vat_rate", parseFloat(e.target.value))}
-                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                      <option value={0}>0%</option>
-                      <option value={5}>5%</option>
-                      <option value={20}>20%</option>
-                    </select>
-                  </td>
-                  <td className="py-1.5 text-sm text-foreground font-medium">£{lineTotal.toFixed(2)}</td>
-                  <td className="py-1.5 pl-1">
-                    <button onClick={() => remove(i)} className="text-muted-foreground hover:text-red-500 transition-colors">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <Button size="sm" variant="outline" onClick={addRow} className="gap-1 text-xs h-7">
-        <Plus className="h-3.5 w-3.5" /> Add Line
-      </Button>
-
-      {parts.length > 0 && (
-        <div className="flex justify-end gap-6 text-sm border-t border-border pt-3">
-          <span className="text-muted-foreground">Subtotal: <span className="font-medium text-foreground">£{subtotal.toFixed(2)}</span></span>
-          <span className="text-muted-foreground">VAT: <span className="font-medium text-foreground">£{vatTotal.toFixed(2)}</span></span>
-          <span className="text-muted-foreground">Total: <span className="font-bold text-foreground">£{(subtotal + vatTotal).toFixed(2)}</span></span>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function CommsSection({ ticketId, ticket, client }) {
   const [notes, setNotes] = useState([]);
