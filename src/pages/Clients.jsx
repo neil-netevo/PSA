@@ -94,23 +94,20 @@ export default function Clients() {
     let nextRef = maxRef + 1;
 
     const sleep = ms => new Promise(res => setTimeout(res, ms));
-    const CHUNK = 10; // records per batch
-    const DELAY = 500; // ms between batches
+    const CHUNK = 50;
+    const DELAY = 1000;
 
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
+    const records = [];
+    for (const r of rows) {
       const parseBool = v => v === "true" || v === "1" || v === "yes" || v === "TRUE" || v === "Yes";
-      // Handle inverted fields: no_email=TRUE means NOT opted in; opt_out=TRUE means no GDPR consent
       const email_opt_in = r.no_email_raw !== undefined ? !parseBool(r.no_email_raw) : parseBool(r.email_opt_in);
       const gdpr_consent = r.opt_out_raw !== undefined ? !parseBool(r.opt_out_raw) : parseBool(r.gdpr_consent);
 
-      // Skip if client_ref already exists
       if (r.client_ref && existingRefs.has(String(r.client_ref))) continue;
-
       const ref = r.client_ref ? String(r.client_ref) : String(nextRef++);
       existingRefs.add(ref);
 
-      const record = {
+      records.push({
         client_ref: ref,
         company_name: r.company_name || "",
         first_name: r.first_name || "",
@@ -147,23 +144,13 @@ export default function Clients() {
         newsletter_opt_in: parseBool(r.newsletter_opt_in),
         gdpr_consent,
         is_walk_in: parseBool(r.is_walk_in),
-      };
-      const created = await base44.entities.Client.create(record);
-      // Create primary contact if contact columns are present
-      if (r.contact_first_name || r.contact_email || r.contact_phone) {
-        await base44.entities.ClientContact.create({
-          client_id: created.id,
-          first_name: r.contact_first_name || "",
-          last_name: r.contact_last_name || "",
-          job_title: r.contact_job_title || "",
-          email: r.contact_email || "",
-          phone: r.contact_phone || "",
-          mobile: r.contact_mobile || "",
-        });
-      }
+      });
+    }
 
-      // Throttle: pause after every CHUNK records
-      if ((i + 1) % CHUNK === 0) await sleep(DELAY);
+    // Bulk create in chunks
+    for (let i = 0; i < records.length; i += CHUNK) {
+      await base44.entities.Client.bulkCreate(records.slice(i, i + CHUNK));
+      if (i + CHUNK < records.length) await sleep(DELAY);
     }
     load();
   };
