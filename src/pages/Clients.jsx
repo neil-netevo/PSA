@@ -84,7 +84,6 @@ export default function Clients() {
   };
 
   const handleImport = async (rows) => {
-    // Fetch all existing clients to check for duplicates and find max ref
     const existing = await base44.entities.Client.list();
     const existingRefs = new Set(existing.map(c => String(c.client_ref)).filter(Boolean));
     const maxRef = existing.reduce((max, c) => {
@@ -93,13 +92,11 @@ export default function Clients() {
     }, 0);
     let nextRef = maxRef + 1;
 
+    const parseBool = v => v === "true" || v === "1" || v === "yes" || v === "TRUE" || v === "Yes";
     const sleep = ms => new Promise(res => setTimeout(res, ms));
-    const CHUNK = 50;
-    const DELAY = 1000;
 
     const records = [];
     for (const r of rows) {
-      const parseBool = v => v === "true" || v === "1" || v === "yes" || v === "TRUE" || v === "Yes";
       const email_opt_in = r.no_email_raw !== undefined ? !parseBool(r.no_email_raw) : parseBool(r.email_opt_in);
       const gdpr_consent = r.opt_out_raw !== undefined ? !parseBool(r.opt_out_raw) : parseBool(r.gdpr_consent);
 
@@ -147,10 +144,12 @@ export default function Clients() {
       });
     }
 
-    // Bulk create in chunks
-    for (let i = 0; i < records.length; i += CHUNK) {
-      await base44.entities.Client.bulkCreate(records.slice(i, i + CHUNK));
-      if (i + CHUNK < records.length) await sleep(DELAY);
+    // Send to backend function in chunks to avoid payload size limits
+    const chunkSize = 200;
+    const delay = 500;
+    for (let i = 0; i < records.length; i += chunkSize) {
+      await base44.functions.invoke('importClients', { records: records.slice(i, i + chunkSize) });
+      if (i + chunkSize < records.length) await sleep(delay);
     }
     load();
   };
@@ -175,12 +174,11 @@ export default function Clients() {
   };
 
   const CLIENT_FIELD_MAP = {
-    // Standard headers
     "Client ID": "client_ref", "id": "client_ref",
     "Client Name": "company_name", "business_name": "company_name",
     "First Name": "first_name", "firstname": "first_name",
     "Last Name": "last_name", "lastname": "last_name",
-    "Email": "email", "email": "email",
+    "Email": "email",
     "Mobile": "mobile", "mobile_phone": "mobile",
     "Home No.": "home_phone", "home_phone": "home_phone",
     "Business No.": "phone", "office_phone": "phone",
@@ -200,20 +198,18 @@ export default function Clients() {
     "Credit Limit": "credit_limit",
     "Payment Terms": "payment_terms",
     "Tax Rate": "tax_rate",
-    "Notes": "notes", "notes": "notes",
+    "Notes": "notes",
     "Custom Notes": "custom_notes",
     "Caller ID": "caller_id",
     "NetLock Tenant ID": "netlock_tenant_id",
     "NetLock Location": "netlock_location",
     "Parent Client ID": "parent_client_id",
     "Tags": "tags",
-    // Marketing / GDPR
     "SMS Opt-in": "sms_opt_in", "get_sms": "sms_opt_in",
     "Email Opt-in": "email_opt_in", "no_email": "no_email_raw",
     "Newsletter": "newsletter_opt_in",
     "GDPR Consent": "gdpr_consent", "opt_out": "opt_out_raw",
-    "Walk-in": "is_walk_in", "Walk-in": "is_walk_in",
-    // Contact columns
+    "Walk-in": "is_walk_in",
     "Contact First Name": "contact_first_name", "Contact Last Name": "contact_last_name",
     "Contact Job Title": "contact_job_title", "Contact Email": "contact_email",
     "Contact Phone": "contact_phone", "Contact Mobile": "contact_mobile",
@@ -327,8 +323,12 @@ export default function Clients() {
 
       {showImport && (
         <ImportCSVModal key={importKey} title="Clients" fieldMap={CLIENT_FIELD_MAP} requiredFields={["company_name"]}
-          sampleRow={{ company_name: "Acme Ltd", first_name: "John", last_name: "Smith", email: "john@acme.com", mobile: "07700900000", phone: "01234567890", address_line1: "1 High Street", city: "London", postcode: "EC1A 1BB", client_type: "Managed Services", status: "Active", sms_opt_in: "true", email_opt_in: "true", newsletter_opt_in: "false", gdpr_consent: "true", is_walk_in: "false", contact_first_name: "Jane", contact_last_name: "Smith", contact_job_title: "IT Manager", contact_email: "jane@acme.com", contact_phone: "01234567891", contact_mobile: "07700900001" }}
+          sampleRow={{ company_name: "Acme Ltd", first_name: "John", last_name: "Smith", email: "john@acme.com", mobile: "07700900000", phone: "01234567890", address_line1: "1 High Street", city: "London", postcode: "EC1A 1BB", client_type: "Managed Services", status: "Active" }}
           onImport={handleImport} onClose={() => setShowImport(false)} />
+      )}
+
+      {showModal && (
+        <ClientFormModal client={editClient} allClients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
       )}
     </div>
   );
