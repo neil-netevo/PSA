@@ -93,7 +93,12 @@ export default function Clients() {
     }, 0);
     let nextRef = maxRef + 1;
 
-    for (const r of rows) {
+    const sleep = ms => new Promise(res => setTimeout(res, ms));
+    const CHUNK = 10; // records per batch
+    const DELAY = 500; // ms between batches
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
       const parseBool = v => v === "true" || v === "1" || v === "yes" || v === "TRUE" || v === "Yes";
       // Handle inverted fields: no_email=TRUE means NOT opted in; opt_out=TRUE means no GDPR consent
       const email_opt_in = r.no_email_raw !== undefined ? !parseBool(r.no_email_raw) : parseBool(r.email_opt_in);
@@ -156,6 +161,9 @@ export default function Clients() {
           mobile: r.contact_mobile || "",
         });
       }
+
+      // Throttle: pause after every CHUNK records
+      if ((i + 1) % CHUNK === 0) await sleep(DELAY);
     }
     load();
   };
