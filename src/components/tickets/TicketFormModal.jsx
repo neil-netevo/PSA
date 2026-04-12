@@ -6,7 +6,7 @@ import {
   Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
   ClipboardList, Zap, MessageSquare, CheckCircle, ChevronRight, Circle,
   Info, AlertCircle, Clock, Send, Trash2, Lock, Mail as MailIcon,
-  CheckCircle2, AlertTriangle
+  CheckCircle2, AlertTriangle, Plus, Package, FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -279,6 +279,84 @@ Description: ${ticket.description || "No description provided"}`,
   );
 }
 
+function PartsSection({ parts, onChange }) {
+  const addRow = () => onChange([...parts, { name: "", qty: 1, unit_price: 0, vat_rate: 20 }]);
+  const update = (i, field, value) => {
+    const updated = parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r);
+    onChange(updated);
+  };
+  const remove = (i) => onChange(parts.filter((_, idx) => idx !== i));
+
+  const subtotal = parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0), 0);
+  const vatTotal = parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0) * ((parseFloat(r.vat_rate) || 0) / 100), 0);
+
+  return (
+    <div className="space-y-3">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border">
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2">Description</th>
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-16">Qty</th>
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-24">Unit Price</th>
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-20">VAT %</th>
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-20">Total</th>
+              <th className="w-8" />
+            </tr>
+          </thead>
+          <tbody className="space-y-1">
+            {parts.map((row, i) => {
+              const lineTotal = (parseFloat(row.qty) || 0) * (parseFloat(row.unit_price) || 0);
+              return (
+                <tr key={i} className="border-b border-border/50">
+                  <td className="pr-2 py-1.5">
+                    <input value={row.name} onChange={e => update(i, "name", e.target.value)} placeholder="Part or service name"
+                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </td>
+                  <td className="pr-2 py-1.5">
+                    <input type="number" min="0" value={row.qty} onChange={e => update(i, "qty", e.target.value)}
+                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </td>
+                  <td className="pr-2 py-1.5">
+                    <input type="number" min="0" step="0.01" value={row.unit_price} onChange={e => update(i, "unit_price", e.target.value)}
+                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </td>
+                  <td className="pr-2 py-1.5">
+                    <select value={row.vat_rate} onChange={e => update(i, "vat_rate", parseFloat(e.target.value))}
+                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                      <option value={0}>0%</option>
+                      <option value={5}>5%</option>
+                      <option value={20}>20%</option>
+                    </select>
+                  </td>
+                  <td className="py-1.5 text-sm text-foreground font-medium">£{lineTotal.toFixed(2)}</td>
+                  <td className="py-1.5 pl-1">
+                    <button onClick={() => remove(i)} className="text-muted-foreground hover:text-red-500 transition-colors">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Button size="sm" variant="outline" onClick={addRow} className="gap-1 text-xs h-7">
+        <Plus className="h-3.5 w-3.5" /> Add Line
+      </Button>
+
+      {parts.length > 0 && (
+        <div className="flex justify-end gap-6 text-sm border-t border-border pt-3">
+          <span className="text-muted-foreground">Subtotal: <span className="font-medium text-foreground">£{subtotal.toFixed(2)}</span></span>
+          <span className="text-muted-foreground">VAT: <span className="font-medium text-foreground">£{vatTotal.toFixed(2)}</span></span>
+          <span className="text-muted-foreground">Total: <span className="font-bold text-foreground">£{(subtotal + vatTotal).toFixed(2)}</span></span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CommsSection({ ticketId, ticket, client }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
@@ -442,6 +520,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     priority: "Medium", client_id: "", assigned_to: "", workflow_step: ""
   });
   const [saving, setSaving] = useState(false);
+  const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [client, setClient] = useState(null);
   const [contracts, setContracts] = useState([]);
   const [assets, setAssets] = useState([]);
@@ -488,6 +567,48 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     onSave();
   };
 
+  const createInvoice = async () => {
+    if (!form.client_id) { alert("Please select a client first."); return; }
+    const parts = form.parts || [];
+    if (parts.length === 0) { alert("Add at least one part or service before creating an invoice."); return; }
+    setCreatingInvoice(true);
+    // Save ticket first to get an id
+    let ticketId = ticket?.id;
+    if (!ticketId) {
+      const data = { ...form };
+      if (!data.ticket_number) data.ticket_number = `TK${Date.now().toString().slice(-6)}`;
+      const created = await base44.entities.Ticket.create(data);
+      ticketId = created.id;
+    } else {
+      await base44.entities.Ticket.update(ticketId, { ...form });
+    }
+    const subtotal = parts.reduce((s, r) => s + (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0), 0);
+    const vatAmount = parts.reduce((s, r) => s + (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0) * ((parseFloat(r.vat_rate)||0)/100), 0);
+    const items = parts.map(r => ({
+      description: r.name,
+      quantity: parseFloat(r.qty) || 1,
+      unit_price: parseFloat(r.unit_price) || 0,
+      vat_rate: parseFloat(r.vat_rate) || 0,
+      total: (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0),
+    }));
+    await base44.entities.Invoice.create({
+      invoice_number: `INV${Date.now().toString().slice(-6)}`,
+      client_id: form.client_id,
+      status: "Draft",
+      invoice_date: new Date().toISOString().split("T")[0],
+      items,
+      subtotal,
+      vat_amount: vatAmount,
+      total: subtotal + vatAmount,
+      source_type: "Ticket",
+      source_id: ticketId,
+      ticket_id: ticketId,
+    });
+    setCreatingInvoice(false);
+    alert("Invoice created as Draft — view it in the Invoices section.");
+    onSave();
+  };
+
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       <div className="bg-background border border-border rounded-xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden">
@@ -496,6 +617,10 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
         <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0">
           <h2 className="text-base font-semibold text-foreground">{ticket ? "Edit Ticket" : "New Ticket"}</h2>
           <div className="flex items-center gap-2">
+            <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50">
+              {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+              {creatingInvoice ? "Creating..." : "Create Invoice"}
+            </Button>
             <Button onClick={save} disabled={saving || !form.title} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save Ticket"}
@@ -579,6 +704,12 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             <div className="border-b border-border px-5 py-5 bg-background">
               <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500" />
               <AISection ticket={form} />
+            </div>
+
+            {/* Parts & Services */}
+            <div className="border-b border-border px-5 py-5 bg-background">
+              <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500" />
+              <PartsSection parts={form.parts || []} onChange={parts => set("parts", parts)} />
             </div>
 
             {/* Comms */}
