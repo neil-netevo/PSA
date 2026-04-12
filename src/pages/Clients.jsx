@@ -177,13 +177,13 @@ export default function Clients() {
   };
 
   const exportCSV = () => {
-    const headers = ["id", "Client Name", "First Name", "Last Name", "Email", "Mobile", "Home No.", "Business No.",
+    const headers = ["Client ID", "Client Name", "First Name", "Last Name", "Email", "Mobile", "Home No.", "Business No.",
       "Address 1", "Address 2", "Town", "County", "Postcode", "Country", "Location",
       "Type", "Status", "Website", "VAT Number", "Company Number", "Account Number",
       "Credit Limit", "Payment Terms", "Tax Rate", "Notes", "Custom Notes",
       "Caller ID", "Walk-in", "SMS Opt-in", "Email Opt-in", "Newsletter", "GDPR Consent",
       "NetLock Tenant ID", "NetLock Location", "Parent Client ID", "Tags"];
-    const fields = ["id", "company_name", "first_name", "last_name", "email", "mobile", "home_phone", "phone",
+    const fields = ["client_ref", "company_name", "first_name", "last_name", "email", "mobile", "home_phone", "phone",
       "address_line1", "address_line2", "city", "county", "postcode", "country", "location",
       "client_type", "status", "website", "vat_number", "company_number", "account_number",
       "credit_limit", "payment_terms", "tax_rate", "notes", "custom_notes",
