@@ -120,9 +120,14 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
               <div>
                 <p className="text-sm text-slate-400 mb-3">Upload a CSV file with the following columns:</p>
                 <div className="bg-slate-800 rounded-lg p-3 flex flex-wrap gap-2 mb-3">
-                  {Object.keys(fieldMap).map(h => (
-                    <span key={h} className={`px-2 py-0.5 rounded text-xs font-mono ${requiredFields.includes(fieldMap[h]) ? "bg-blue-600/30 text-blue-300 border border-blue-600/50" : "bg-slate-700 text-slate-300"}`}>{h}</span>
-                  ))}
+                  {(() => {
+                    const seen = new Set();
+                    return Object.entries(fieldMap)
+                      .filter(([, v]) => { if (seen.has(v)) return false; seen.add(v); return true; })
+                      .map(([h, v]) => (
+                        <span key={h} className={`px-2 py-0.5 rounded text-xs font-mono ${requiredFields.includes(v) ? "bg-blue-600/30 text-blue-300 border border-blue-600/50" : "bg-slate-700 text-slate-300"}`}>{h}</span>
+                      ));
+                  })()}
                 </div>
                 <button onClick={downloadSample} className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
                   <Download className="h-3 w-3" /> Download sample CSV
