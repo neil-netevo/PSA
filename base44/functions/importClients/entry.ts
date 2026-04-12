@@ -5,9 +5,19 @@ Deno.serve(async (req) => {
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { records } = await req.json();
-  if (!records || !records.length) return Response.json({ created: 0 });
+  const { records = [], updates = [] } = await req.json();
 
-  const created = await base44.asServiceRole.entities.Client.bulkCreate(records);
-  return Response.json({ created: created.length });
+  let created = 0, updated = 0;
+
+  if (records.length > 0) {
+    const result = await base44.asServiceRole.entities.Client.bulkCreate(records);
+    created = result.length;
+  }
+
+  for (const { id, data } of updates) {
+    await base44.asServiceRole.entities.Client.update(id, data);
+    updated++;
+  }
+
+  return Response.json({ created, updated });
 });

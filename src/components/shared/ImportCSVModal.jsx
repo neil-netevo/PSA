@@ -163,7 +163,7 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
               {importing && progress.total > 0 && (
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs text-slate-400">
-                    <span>Importing records...</span>
+                    <span>Creating &amp; updating records (no duplicates)...</span>
                     <span>{progress.current} / {progress.total} ({Math.round(progress.current / progress.total * 100)}%)</span>
                   </div>
                   <div className="w-full bg-slate-700 rounded-full h-2">

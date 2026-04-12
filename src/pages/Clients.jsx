@@ -85,7 +85,9 @@ export default function Clients() {
 
   const handleImport = async (rows, onProgress) => {
     const existing = await base44.entities.Client.list();
-    const existingRefs = new Set(existing.map(c => String(c.client_ref)).filter(Boolean));
+    // Build lookup map by client_ref
+    const refToClient = {};
+    existing.forEach(c => { if (c.client_ref) refToClient[String(c.client_ref)] = c; });
     const maxRef = existing.reduce((max, c) => {
       const n = parseInt(c.client_ref);
       return isNaN(n) ? max : Math.max(max, n);
@@ -95,17 +97,14 @@ export default function Clients() {
     const parseBool = v => v === "true" || v === "1" || v === "yes" || v === "TRUE" || v === "Yes";
     const sleep = ms => new Promise(res => setTimeout(res, ms));
 
-    const records = [];
+    const toCreate = [];
+    const toUpdate = []; // { id, data }
+
     for (const r of rows) {
       const email_opt_in = r.no_email_raw !== undefined ? !parseBool(r.no_email_raw) : parseBool(r.email_opt_in);
       const gdpr_consent = r.opt_out_raw !== undefined ? !parseBool(r.opt_out_raw) : parseBool(r.gdpr_consent);
 
-      if (r.client_ref && existingRefs.has(String(r.client_ref))) continue;
-      const ref = r.client_ref ? String(r.client_ref) : String(nextRef++);
-      existingRefs.add(ref);
-
-      records.push({
-        client_ref: ref,
+      const data = {
         company_name: r.company_name || "",
         first_name: r.first_name || "",
         last_name: r.last_name || "",
@@ -141,19 +140,39 @@ export default function Clients() {
         newsletter_opt_in: parseBool(r.newsletter_opt_in),
         gdpr_consent,
         is_walk_in: parseBool(r.is_walk_in),
-      });
+      };
+
+      const existingClient = r.client_ref ? refToClient[String(r.client_ref)] : null;
+      if (existingClient) {
+        toUpdate.push({ id: existingClient.id, data });
+      } else {
+        const ref = r.client_ref ? String(r.client_ref) : String(nextRef++);
+        refToClient[ref] = true; // prevent double-create if same ref appears twice in CSV
+        toCreate.push({ ...data, client_ref: ref });
+      }
     }
 
-    // Send to backend function in chunks to avoid payload size limits
+    const total = toCreate.length + toUpdate.length;
+    let done = 0;
     const chunkSize = 200;
     const delay = 300;
-    let imported = 0;
-    for (let i = 0; i < records.length; i += chunkSize) {
-      await base44.functions.invoke('importClients', { records: records.slice(i, i + chunkSize) });
-      imported += Math.min(chunkSize, records.length - i);
-      if (onProgress) onProgress(imported, records.length);
-      if (i + chunkSize < records.length) await sleep(delay);
+
+    // Create new records in bulk chunks
+    for (let i = 0; i < toCreate.length; i += chunkSize) {
+      await base44.functions.invoke('importClients', { records: toCreate.slice(i, i + chunkSize), updates: [] });
+      done += Math.min(chunkSize, toCreate.length - i);
+      if (onProgress) onProgress(done, total);
+      if (i + chunkSize < toCreate.length) await sleep(delay);
     }
+
+    // Update existing records in bulk chunks
+    for (let i = 0; i < toUpdate.length; i += chunkSize) {
+      await base44.functions.invoke('importClients', { records: [], updates: toUpdate.slice(i, i + chunkSize) });
+      done += Math.min(chunkSize, toUpdate.length - i);
+      if (onProgress) onProgress(done, total);
+      if (i + chunkSize < toUpdate.length) await sleep(delay);
+    }
+
     load();
   };
 
