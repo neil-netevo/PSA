@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2 } from "lucide-react";
+import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2, Trash2 } from "lucide-react";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,6 +81,26 @@ export default function Clients() {
     e.stopPropagation();
     await base44.entities.Client.update(client.id, { archived: false });
     load();
+  };
+
+  const handleRemoveDuplicates = async () => {
+    const groups = {};
+    clients.forEach(c => {
+      const key = c.client_ref ? `ref:${c.client_ref}` : `name:${(c.company_name || "").toLowerCase().trim()}`;
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(c);
+    });
+    const toDelete = [];
+    Object.values(groups).forEach(group => {
+      if (group.length < 2) return;
+      group.sort((a, b) => new Date(b.updated_date) - new Date(a.updated_date));
+      toDelete.push(...group.slice(1));
+    });
+    if (toDelete.length === 0) { alert("No duplicates found!"); return; }
+    if (!confirm(`Found ${toDelete.length} duplicate record(s). Delete them and keep the most recently updated copy of each?`)) return;
+    for (const c of toDelete) await base44.entities.Client.delete(c.id);
+    load();
+    alert(`Removed ${toDelete.length} duplicate(s).`);
   };
 
   const handleImport = async (rows, onProgress) => {
@@ -245,6 +265,7 @@ export default function Clients() {
           <span className="ml-2 text-sm font-normal text-muted-foreground">({filtered.length})</span>
         </h1>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={handleRemoveDuplicates} className="text-orange-500 border-orange-300 hover:bg-orange-50"><Trash2 className="h-4 w-4 mr-1" /> Deduplicate</Button>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditClient(null); setShowModal(true); }}>
