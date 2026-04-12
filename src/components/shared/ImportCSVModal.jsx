@@ -11,6 +11,7 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
   const [importing, setImporting] = useState(false);
   const [done, setDone] = useState(false);
   const [importCount, setImportCount] = useState(0);
+  const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [fileKey, setFileKey] = useState(0);
   const fileRef = useRef();
 
@@ -91,7 +92,8 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
   const handleImport = async () => {
     if (!rows || errors.length > 0) return;
     setImporting(true);
-    await onImport(rows);
+    setProgress({ current: 0, total: rows.length });
+    await onImport(rows, (current, total) => setProgress({ current, total }));
     setImportCount(rows.length);
     setImporting(false);
     setDone(true);
@@ -158,11 +160,22 @@ export default function ImportCSVModal({ title, fieldMap, requiredFields = [], s
                 </div>
               )}
 
+              {importing && progress.total > 0 && (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs text-slate-400">
+                    <span>Importing records...</span>
+                    <span>{progress.current} / {progress.total} ({Math.round(progress.current / progress.total * 100)}%)</span>
+                  </div>
+                  <div className="w-full bg-slate-700 rounded-full h-2">
+                    <div className="bg-blue-500 h-2 rounded-full transition-all duration-300" style={{ width: `${Math.round(progress.current / progress.total * 100)}%` }} />
+                  </div>
+                </div>
+              )}
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
                 <Button onClick={handleImport} disabled={!rows || errors.length > 0 || importing} className="bg-blue-600 hover:bg-blue-700">
-                  {importing ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Importing...</> : `Import ${rows ? rows.length : ""} Records`}
-                </Button>
+                  {importing ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Importing {progress.current}/{progress.total}...</> : `Import ${rows ? rows.length : ""} Records`}
+              </Button>
               </div>
             </>
           )}

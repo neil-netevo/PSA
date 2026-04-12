@@ -83,7 +83,7 @@ export default function Clients() {
     load();
   };
 
-  const handleImport = async (rows) => {
+  const handleImport = async (rows, onProgress) => {
     const existing = await base44.entities.Client.list();
     const existingRefs = new Set(existing.map(c => String(c.client_ref)).filter(Boolean));
     const maxRef = existing.reduce((max, c) => {
@@ -146,9 +146,12 @@ export default function Clients() {
 
     // Send to backend function in chunks to avoid payload size limits
     const chunkSize = 200;
-    const delay = 500;
+    const delay = 300;
+    let imported = 0;
     for (let i = 0; i < records.length; i += chunkSize) {
       await base44.functions.invoke('importClients', { records: records.slice(i, i + chunkSize) });
+      imported += Math.min(chunkSize, records.length - i);
+      if (onProgress) onProgress(imported, records.length);
       if (i + chunkSize < records.length) await sleep(delay);
     }
     load();
