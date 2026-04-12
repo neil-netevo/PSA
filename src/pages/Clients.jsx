@@ -95,6 +95,9 @@ export default function Clients() {
 
     for (const r of rows) {
       const parseBool = v => v === "true" || v === "1" || v === "yes" || v === "TRUE" || v === "Yes";
+      // Handle inverted fields: no_email=TRUE means NOT opted in; opt_out=TRUE means no GDPR consent
+      const email_opt_in = r.no_email_raw !== undefined ? !parseBool(r.no_email_raw) : parseBool(r.email_opt_in);
+      const gdpr_consent = r.opt_out_raw !== undefined ? !parseBool(r.opt_out_raw) : parseBool(r.gdpr_consent);
 
       // Skip if client_ref already exists
       if (r.client_ref && existingRefs.has(String(r.client_ref))) continue;
@@ -135,9 +138,9 @@ export default function Clients() {
         parent_client_id: r.parent_client_id || "",
         tags: r.tags ? r.tags.split("|").map(t => t.trim()).filter(Boolean) : [],
         sms_opt_in: parseBool(r.sms_opt_in),
-        email_opt_in: parseBool(r.email_opt_in),
+        email_opt_in,
         newsletter_opt_in: parseBool(r.newsletter_opt_in),
-        gdpr_consent: parseBool(r.gdpr_consent),
+        gdpr_consent,
         is_walk_in: parseBool(r.is_walk_in),
       };
       const created = await base44.entities.Client.create(record);
@@ -177,21 +180,45 @@ export default function Clients() {
   };
 
   const CLIENT_FIELD_MAP = {
-    "Client ID": "client_ref",
-    "Client Name": "company_name", "First Name": "first_name", "Last Name": "last_name",
-    "Email": "email", "Mobile": "mobile", "Home No.": "home_phone", "Business No.": "phone",
-    "Address 1": "address_line1", "Address 2": "address_line2",
-    "Town": "city", "County": "county", "Postcode": "postcode", "Country": "country", "Location": "location",
-    "Type": "client_type", "Status": "status",
-    "Website": "website", "VAT Number": "vat_number", "Company Number": "company_number",
-    "Account Number": "account_number", "Credit Limit": "credit_limit", "Payment Terms": "payment_terms",
-    "Tax Rate": "tax_rate", "Notes": "notes", "Custom Notes": "custom_notes",
-    "Caller ID": "caller_id", "NetLock Tenant ID": "netlock_tenant_id", "NetLock Location": "netlock_location",
-    "Parent Client ID": "parent_client_id", "Tags": "tags",
+    // Standard headers
+    "Client ID": "client_ref", "id": "client_ref",
+    "Client Name": "company_name", "business_name": "company_name",
+    "First Name": "first_name", "firstname": "first_name",
+    "Last Name": "last_name", "lastname": "last_name",
+    "Email": "email", "email": "email",
+    "Mobile": "mobile", "mobile_phone": "mobile",
+    "Home No.": "home_phone", "home_phone": "home_phone",
+    "Business No.": "phone", "office_phone": "phone",
+    "Address 1": "address_line1", "address": "address_line1",
+    "Address 2": "address_line2", "address_2": "address_line2",
+    "Town": "city", "city": "city",
+    "County": "county", "state": "county",
+    "Postcode": "postcode", "zip": "postcode",
+    "Country": "country",
+    "Location": "location", "location_id": "location",
+    "Type": "client_type",
+    "Status": "status",
+    "Website": "website",
+    "VAT Number": "vat_number",
+    "Company Number": "company_number", "Company No.": "company_number",
+    "Account Number": "account_number", "Account No.": "account_number",
+    "Credit Limit": "credit_limit",
+    "Payment Terms": "payment_terms",
+    "Tax Rate": "tax_rate",
+    "Notes": "notes", "notes": "notes",
+    "Custom Notes": "custom_notes",
+    "Caller ID": "caller_id",
+    "NetLock Tenant ID": "netlock_tenant_id",
+    "NetLock Location": "netlock_location",
+    "Parent Client ID": "parent_client_id",
+    "Tags": "tags",
     // Marketing / GDPR
-    "SMS Opt-in": "sms_opt_in", "Email Opt-in": "email_opt_in",
-    "Newsletter": "newsletter_opt_in", "GDPR Consent": "gdpr_consent", "Walk-in": "is_walk_in",
-    // Contact (primary contact attached to client)
+    "SMS Opt-in": "sms_opt_in", "get_sms": "sms_opt_in",
+    "Email Opt-in": "email_opt_in", "no_email": "no_email_raw",
+    "Newsletter": "newsletter_opt_in",
+    "GDPR Consent": "gdpr_consent", "opt_out": "opt_out_raw",
+    "Walk-in": "is_walk_in", "Walk-in": "is_walk_in",
+    // Contact columns
     "Contact First Name": "contact_first_name", "Contact Last Name": "contact_last_name",
     "Contact Job Title": "contact_job_title", "Contact Email": "contact_email",
     "Contact Phone": "contact_phone", "Contact Mobile": "contact_mobile",
