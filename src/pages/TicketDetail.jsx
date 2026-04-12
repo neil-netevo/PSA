@@ -9,7 +9,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Tag,
-  Hash, Calendar, UserCheck, Timer
+  Hash, Calendar, UserCheck, Timer, Plus, Package
 } from "lucide-react";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
@@ -315,6 +315,80 @@ Current Status: ${ticket.status}`,
   );
 }
 
+/* ── Parts & Services section ── */
+function PartsSection({ parts, onChange }) {
+  const addRow = () => onChange([...parts, { name: "", qty: 1, unit_price: 0, vat_rate: 20 }]);
+  const update = (i, field, value) => onChange(parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
+  const remove = (i) => onChange(parts.filter((_, idx) => idx !== i));
+
+  const subtotal = parts.reduce((s, r) => s + (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0), 0);
+  const vatTotal = parts.reduce((s, r) => s + (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0) * ((parseFloat(r.vat_rate)||0)/100), 0);
+
+  return (
+    <div className="space-y-3">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border">
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2">Description</th>
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-16">Qty</th>
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-24">Unit Price</th>
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-20">VAT %</th>
+              <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-20">Total</th>
+              <th className="w-8" />
+            </tr>
+          </thead>
+          <tbody>
+            {parts.map((row, i) => {
+              const lineTotal = (parseFloat(row.qty)||0) * (parseFloat(row.unit_price)||0);
+              return (
+                <tr key={i} className="border-b border-border/50">
+                  <td className="pr-2 py-1.5">
+                    <input value={row.name} onChange={e => update(i, "name", e.target.value)} placeholder="Part or service name"
+                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </td>
+                  <td className="pr-2 py-1.5">
+                    <input type="number" min="0" value={row.qty} onChange={e => update(i, "qty", e.target.value)}
+                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </td>
+                  <td className="pr-2 py-1.5">
+                    <input type="number" min="0" step="0.01" value={row.unit_price} onChange={e => update(i, "unit_price", e.target.value)}
+                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </td>
+                  <td className="pr-2 py-1.5">
+                    <select value={row.vat_rate} onChange={e => update(i, "vat_rate", parseFloat(e.target.value))}
+                      className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                      <option value={0}>0%</option>
+                      <option value={5}>5%</option>
+                      <option value={20}>20%</option>
+                    </select>
+                  </td>
+                  <td className="py-1.5 text-sm text-foreground font-medium">£{lineTotal.toFixed(2)}</td>
+                  <td className="py-1.5 pl-1">
+                    <button onClick={() => remove(i)} className="text-muted-foreground hover:text-red-500 transition-colors">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <Button size="sm" variant="outline" onClick={addRow} className="gap-1 text-xs h-7">
+        <Plus className="h-3.5 w-3.5" /> Add Line
+      </Button>
+      {parts.length > 0 && (
+        <div className="flex justify-end gap-6 text-sm border-t border-border pt-3">
+          <span className="text-muted-foreground">Subtotal: <span className="font-medium text-foreground">£{subtotal.toFixed(2)}</span></span>
+          <span className="text-muted-foreground">VAT: <span className="font-medium text-foreground">£{vatTotal.toFixed(2)}</span></span>
+          <span className="text-muted-foreground">Total: <span className="font-bold text-foreground">£{(subtotal + vatTotal).toFixed(2)}</span></span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── Comms & Logs section ── */
 function CommsSection({ ticketId, ticket, client }) {
   const [notes, setNotes] = useState([]);
@@ -479,6 +553,7 @@ export default function TicketDetail() {
   const [slaPolicy, setSlaPolicy] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [creatingInvoice, setCreatingInvoice] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -514,6 +589,38 @@ export default function TicketDetail() {
     setSaving(true);
     await base44.entities.Ticket.update(ticket.id, ticket);
     setSaving(false);
+  };
+
+  const createInvoice = async () => {
+    if (!ticket?.client_id) { alert("No client linked to this ticket."); return; }
+    const parts = ticket.parts || [];
+    if (parts.length === 0) { alert("Add at least one part or service before creating an invoice."); return; }
+    setCreatingInvoice(true);
+    await base44.entities.Ticket.update(ticket.id, ticket);
+    const subtotal = parts.reduce((s, r) => s + (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0), 0);
+    const vatAmount = parts.reduce((s, r) => s + (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0) * ((parseFloat(r.vat_rate)||0)/100), 0);
+    const items = parts.map(r => ({
+      description: r.name,
+      quantity: parseFloat(r.qty) || 1,
+      unit_price: parseFloat(r.unit_price) || 0,
+      vat_rate: parseFloat(r.vat_rate) || 0,
+      total: (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0),
+    }));
+    await base44.entities.Invoice.create({
+      invoice_number: `INV${Date.now().toString().slice(-6)}`,
+      client_id: ticket.client_id,
+      status: "Draft",
+      invoice_date: new Date().toISOString().split("T")[0],
+      items,
+      subtotal,
+      vat_amount: vatAmount,
+      total: subtotal + vatAmount,
+      source_type: "Ticket",
+      source_id: ticket.id,
+      ticket_id: ticket.id,
+    });
+    setCreatingInvoice(false);
+    alert("Invoice created as Draft — view it in the Invoices section.");
   };
 
   const set = (k, v) => setTicket(t => ({ ...t, [k]: v }));
@@ -558,6 +665,10 @@ export default function TicketDetail() {
               <h1 className="text-base font-semibold text-foreground leading-tight truncate">{ticket.title}</h1>
             </div>
           </div>
+          <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 flex-shrink-0 border-green-500 text-green-600 hover:bg-green-50">
+            {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+            {creatingInvoice ? "Creating..." : "Create Invoice"}
+          </Button>
           <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             {saving ? "Saving..." : "Save Changes"}
@@ -628,6 +739,12 @@ export default function TicketDetail() {
                 rows={4} placeholder="Describe the issue..."
                 className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
             </div>
+          </div>
+
+          {/* ── Parts & Services ── */}
+          <div className="border-b border-border px-5 py-5 bg-background">
+            <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500" />
+            <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
           </div>
 
           {/* ── Workflow ── */}
