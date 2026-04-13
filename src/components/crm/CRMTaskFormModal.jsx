@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { X } from "lucide-react";
+import QuickAddClient from "@/components/shared/QuickAddClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function CRMTaskFormModal({ task, clients, onClose, onSave }) {
+export default function CRMTaskFormModal({ task, clients: initialClients, onClose, onSave }) {
+  const [clients, setClients] = useState(initialClients || []);
   const [form, setForm] = useState(task || {
     client_id: "", title: "", task_type: "Follow-up", contact_method: "Phone Call",
     status: "Pending", priority: "Medium", due_date: "", notes: "", outcome: "",
     assigned_to: "", related_entity_type: "None", completed_date: ""
   });
+  const TASK_TYPES = ["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Custom"];
+  const [customType, setCustomType] = useState(!TASK_TYPES.includes(task?.task_type) && task?.task_type ? task.task_type : "");
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -40,13 +44,24 @@ export default function CRMTaskFormModal({ task, clients, onClose, onSave }) {
               <option value="">-- Select --</option>
               {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
             </select>
+            <QuickAddClient onAdded={c => { setClients(prev => [...prev, c]); set("client_id", c.id); }} />
           </div>
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Task Type</label>
-            <select value={form.task_type} onChange={e => set("task_type", e.target.value)}
+            <select value={TASK_TYPES.includes(form.task_type) ? form.task_type : "__custom__"}
+              onChange={e => {
+                if (e.target.value === "__custom__") { set("task_type", customType || ""); }
+                else { set("task_type", e.target.value); setCustomType(""); }
+              }}
               className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
-              {["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Custom"].map(t => <option key={t}>{t}</option>)}
+              {TASK_TYPES.map(t => <option key={t}>{t}</option>)}
+              <option value="__custom__">Custom Type...</option>
             </select>
+            {(!TASK_TYPES.includes(form.task_type) || form.task_type === "") && (
+              <input value={customType} onChange={e => { setCustomType(e.target.value); set("task_type", e.target.value); }}
+                placeholder="Enter custom type..."
+                className="mt-1 w-full rounded-md bg-slate-800 border border-slate-700 text-white text-xs px-3 py-1.5" />
+            )}
           </div>
           <div className="md:col-span-2">
             <label className="text-xs text-slate-400 mb-1 block">Title</label>

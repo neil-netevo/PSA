@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { X } from "lucide-react";
+import QuickAddClient from "@/components/shared/QuickAddClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function ContractFormModal({ contract, clients, templates, onClose, onSave }) {
+export default function ContractFormModal({ contract, clients: initialClients, templates, onClose, onSave }) {
+  const [clients, setClients] = useState(initialClients || []);
   const [form, setForm] = useState(contract || {
     contract_number: `CON${Date.now().toString().slice(-6)}`,
     client_id: "", title: "", status: "Draft", billing_cycle: "Monthly",
@@ -121,6 +123,7 @@ export default function ContractFormModal({ contract, clients, templates, onClos
               <option value="">-- Select --</option>
               {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
             </select>
+            <QuickAddClient onAdded={c => { setClients(prev => [...prev, c]); set("client_id", c.id); }} />
           </div>
           <div className="md:col-span-2">
             <label className="text-xs text-slate-400 mb-1 block">Title</label>

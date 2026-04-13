@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, Package, CreditCard } from "lucide-react";
+import QuickAddClient from "@/components/shared/QuickAddClient";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) {
+export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave }) {
+  const [clients, setClients] = useState(initialClients || []);
   const today = new Date().toISOString().split("T")[0];
   const normaliseItems = (items) => (items || []).map(it => ({ ...it, price: parseFloat(it.price ?? it.unit_price ?? 0) }));
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
@@ -90,6 +92,7 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
                 <option value="">-- Select --</option>
                 {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
               </select>
+              <QuickAddClient onAdded={c => { setClients(prev => [...prev, c]); set("client_id", c.id); }} />
             </div>
             <div>
               <label className="text-xs text-slate-400 mb-1 block">Status</label>
