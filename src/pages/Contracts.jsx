@@ -99,8 +99,8 @@ export default function Contracts() {
 
           <div className="bg-card border border-border rounded-xl">
             <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10">
-                <tr className="border-b border-border bg-muted/50">
+              <thead className="sticky top-0 z-10 bg-card">
+                <tr className="border-b border-border bg-muted">
                   {[["contract_number", "#"], ["title", "Title"], ["client_id", "Client"], ["billing_cycle", "Billing"], ["value", "Value"], ["start_date", "Start"], ["end_date", "End"], ["status", "Status"]].map(([f, l]) => (
                     <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
                       <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>

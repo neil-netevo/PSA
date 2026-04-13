@@ -196,8 +196,8 @@ export default function Products() {
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl">
         <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10">
-            <tr className="border-b border-border bg-muted/50">
+          <thead className="sticky top-0 z-10 bg-card">
+            <tr className="border-b border-border bg-muted">
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground w-12"></th>
               {[["name", "Product"], ["sku", "SKU"], ["barcode", "Barcode"], ["category_id", "Category"], ["product_type", "Type"], ["sell_price", "Price"], ["stock_quantity", "Stock"]].map(([f, l]) => (
