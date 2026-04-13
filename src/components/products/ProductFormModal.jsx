@@ -100,8 +100,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
   return (
     <>
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-card border border-border rounded-xl w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-xl">
-        <div className="flex items-center justify-between p-4 border-b border-border">
+      <div className="bg-card border border-border rounded-xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-xl">
+        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
           <h2 className="text-lg font-semibold text-foreground">{product ? "Edit Product" : "Add Product"}</h2>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -112,7 +112,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
           </div>
         </div>
 
-        <div className="p-4 space-y-5">
+        <div className="flex-1 overflow-y-auto p-4 space-y-5">
           {/* Target Catalog Picker */}
           {!product && (
             <div className="flex gap-2">
