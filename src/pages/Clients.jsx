@@ -29,26 +29,6 @@ export default function Clients() {
   const [showMerge, setShowMerge] = useState(false);
   const [selected, setSelected] = useState([]);
 
-  const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
-  const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(c => c.id));
-
-  const bulkArchive = async () => {
-    if (!confirm(`Archive ${selected.length} clients?`)) return;
-    await Promise.all(selected.map(id => base44.entities.Client.update(id, { archived: true })));
-    setSelected([]); load();
-  };
-
-  const bulkDelete = async () => {
-    if (!confirm(`Permanently delete ${selected.length} clients? This cannot be undone.`)) return;
-    await Promise.all(selected.map(id => base44.entities.Client.delete(id)));
-    setSelected([]); load();
-  };
-
-  const bulkSetStatus = async (status) => {
-    await Promise.all(selected.map(id => base44.entities.Client.update(id, { status })));
-    setSelected([]); load();
-  };
-
   const load = () => {
     Promise.all([
       base44.entities.Client.list(),
@@ -92,6 +72,26 @@ export default function Clients() {
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     });
 
+  const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+  const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(c => c.id));
+
+  const bulkArchive = async () => {
+    if (!confirm(`Archive ${selected.length} clients?`)) return;
+    await Promise.all(selected.map(id => base44.entities.Client.update(id, { archived: true })));
+    setSelected([]); load();
+  };
+
+  const bulkDelete = async () => {
+    if (!confirm(`Permanently delete ${selected.length} clients? This cannot be undone.`)) return;
+    await Promise.all(selected.map(id => base44.entities.Client.delete(id)));
+    setSelected([]); load();
+  };
+
+  const bulkSetStatus = async (status) => {
+    await Promise.all(selected.map(id => base44.entities.Client.update(id, { status })));
+    setSelected([]); load();
+  };
+
   const getParentName = (parentId) => clients.find(c => c.id === parentId)?.company_name;
 
   const handleArchive = async (client, e) => {
@@ -129,7 +129,6 @@ export default function Clients() {
 
   const handleImport = async (rows, onProgress) => {
     const existing = await base44.entities.Client.list('-updated_date', 50000);
-    // Build lookup map by client_ref
     const refToClient = {};
     existing.forEach(c => { if (c.client_ref) refToClient[String(c.client_ref)] = c; });
     const maxRef = existing.reduce((max, c) => {
@@ -142,7 +141,7 @@ export default function Clients() {
     const sleep = ms => new Promise(res => setTimeout(res, ms));
 
     const toCreate = [];
-    const toUpdate = []; // { id, data }
+    const toUpdate = [];
 
     for (const r of rows) {
       const email_opt_in = r.no_email_raw !== undefined ? !parseBool(r.no_email_raw) : parseBool(r.email_opt_in);
@@ -191,7 +190,7 @@ export default function Clients() {
         toUpdate.push({ id: existingClient.id, data });
       } else {
         const ref = r.client_ref ? String(r.client_ref) : String(nextRef++);
-        refToClient[ref] = true; // prevent double-create if same ref appears twice in CSV
+        refToClient[ref] = true;
         toCreate.push({ ...data, client_ref: ref });
       }
     }
@@ -201,7 +200,6 @@ export default function Clients() {
     const chunkSize = 200;
     const delay = 300;
 
-    // Create new records in bulk chunks
     for (let i = 0; i < toCreate.length; i += chunkSize) {
       await base44.functions.invoke('importClients', { records: toCreate.slice(i, i + chunkSize), updates: [] });
       done += Math.min(chunkSize, toCreate.length - i);
@@ -209,7 +207,6 @@ export default function Clients() {
       if (i + chunkSize < toCreate.length) await sleep(delay);
     }
 
-    // Update existing records in bulk chunks
     for (let i = 0; i < toUpdate.length; i += chunkSize) {
       await base44.functions.invoke('importClients', { records: [], updates: toUpdate.slice(i, i + chunkSize) });
       done += Math.min(chunkSize, toUpdate.length - i);
@@ -401,6 +398,12 @@ export default function Clients() {
       )}
 
       {showImport && (
+        <ImportCSVModal key={importKey} title="Clients" fieldMap={CLIENT_FIELD_MAP} requiredFields={["company_name"]}
+          sampleRow={{ client_ref: "1001", company_name: "Acme Ltd", email: "info@acme.com", phone: "01234567890", client_type: "Break/Fix", status: "Active" }}
+          onImport={handleImport} onClose={() => setShowImport(false)} />
+      )}
+
+      {showModal && (
         <ClientFormModal client={editClient} allClients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
       )}
     </div>
