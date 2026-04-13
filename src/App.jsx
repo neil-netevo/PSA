@@ -20,6 +20,7 @@ import Security from "@/pages/Security";
 import Settings from "@/pages/Settings";
 import ClientDetail from "@/pages/ClientDetail";
 import TicketDetail from "@/pages/TicketDetail";
+import ClientPortal from "@/pages/ClientPortal";
 
 const queryClient = new QueryClient();
 
@@ -63,6 +64,7 @@ function AuthenticatedApp() {
         <Route path="/security" element={<Security />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
+      <Route path="/portal" element={<ClientPortal />} />
     </Routes>
   );
 }
