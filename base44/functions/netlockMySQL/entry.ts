@@ -161,27 +161,16 @@ Deno.serve(async (req) => {
       return Response.json({ automations: decoded });
     }
 
-    // Full sync data - tenants + locations + devices
+    // Full sync data - tenants + locations + devices (no heavy info blobs)
     if (action === "sync_all") {
       const [tenants] = await conn.query(`SELECT * FROM tenants ORDER BY id`);
       const [locations] = await conn.query(`SELECT * FROM locations ORDER BY id`);
-      const [devices] = await conn.query(`SELECT * FROM devices ORDER BY id`);
-      const [infoRows] = await conn.query(`
-        SELECT dih.device_id, dih.date, dih.json
-        FROM device_information_history dih
-        INNER JOIN (
-          SELECT device_id, MAX(id) as max_id FROM device_information_history GROUP BY device_id
-        ) latest ON dih.device_id = latest.device_id AND dih.id = latest.max_id
-      `);
-      const infoMap = {};
-      for (const row of infoRows) {
-        try { infoMap[row.device_id] = JSON.parse(row.json); } catch(_) {}
-      }
+      // Fetch device summary only — exclude heavy info JSON to keep response small
+      const [devices] = await conn.query(`SELECT id, tenant_id, location_id, device_name, tenant_name, location_name, platform, agent_version FROM devices ORDER BY id`);
 
       const decodedTenants = tenants.map(r => ({ ...r, name_decoded: tenantDisplayName(r) }));
-      const devicesWithInfo = devices.map(d => ({ ...d, info: infoMap[d.id] || null }));
 
-      return Response.json({ tenants: decodedTenants, locations, devices: devicesWithInfo });
+      return Response.json({ tenants: decodedTenants, locations, devices });
     }
 
     // Create tenant
