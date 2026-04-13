@@ -23,9 +23,9 @@ function tenantDisplayName(r) {
   return ((r.company && r.company.trim()) || (r.name && r.name.trim()) || `Tenant ${r.id}`).trim();
 }
 
-// NetLock stores tenant names as Base64
+// NetLock uses plain text for name field
 function encodeB64Name(str) {
-  return btoa(unescape(encodeURIComponent((str || "").trim())));
+  return (str || "").trim();
 }
 
 function generateGUID() {
@@ -188,32 +188,33 @@ Deno.serve(async (req) => {
     if (action === "create_tenant") {
       const { name, description } = body;
       if (!name) return Response.json({ error: "name required" }, { status: 400 });
-      const encodedName = encodeB64Name(name);
+      const plainName = name.trim();
       const guid = generateGUID();
       const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
       const [result] = await conn.query(
-        `INSERT INTO tenants (guid, name, company, description, date) VALUES (?, ?, ?, ?, ?)`,
-        [guid, encodedName, name.trim(), description || '', now]
+        `INSERT INTO tenants (guid, name, company, description, author, date) VALUES (?, ?, ?, ?, ?, ?)`,
+        [guid, plainName, plainName, description || '', 'admin', now]
       );
       return Response.json({ success: true, id: result.insertId, guid });
     }
 
-    // Fix existing tenants missing guid/company (repair broken records)
+    // Fix existing tenants missing guid/company/author (repair broken records)
     if (action === "fix_tenants") {
       const [rows] = await conn.query(`SELECT * FROM tenants`);
       let fixed = 0;
       for (const r of rows) {
         const needsGuid = !r.guid;
         const needsCompany = !r.company;
-        const needsEncodedName = r.name && !r.name.match(/^[A-Za-z0-9+/]+=*$/);
-        if (needsGuid || needsCompany || needsEncodedName) {
-          const displayName = tenantDisplayName(r);
+        const needsAuthor = !r.author;
+        // Detect accidentally Base64-encoded names
+        const isBase64Name = r.name && /^[A-Za-z0-9+/]{4,}={0,2}$/.test(r.name) && r.company && r.name !== r.company;
+        if (needsGuid || needsCompany || needsAuthor || isBase64Name) {
+          const displayName = r.company || tenantDisplayName(r);
           const guid = needsGuid ? generateGUID() : r.guid;
-          const company = needsCompany ? displayName : r.company;
-          const encodedName = encodeB64Name(displayName);
+          const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
           await conn.query(
-            `UPDATE tenants SET guid = ?, company = ?, name = ? WHERE id = ?`,
-            [guid, company, encodedName, r.id]
+            `UPDATE tenants SET guid = ?, company = ?, name = ?, author = ?, date = COALESCE(date, ?) WHERE id = ?`,
+            [guid, displayName, displayName, r.author || 'admin', now, r.id]
           );
           fixed++;
         }
@@ -225,10 +226,10 @@ Deno.serve(async (req) => {
     if (action === "update_tenant") {
       const { tenant_id, name, description } = body;
       if (!tenant_id) return Response.json({ error: "tenant_id required" }, { status: 400 });
-      const encodedName = encodeB64Name(name);
+      const plainName = name.trim();
       await conn.query(
         `UPDATE tenants SET name = ?, company = ?, description = ? WHERE id = ?`,
-        [encodedName, name.trim(), description || '', parseInt(tenant_id)]
+        [plainName, plainName, description || '', parseInt(tenant_id)]
       );
       return Response.json({ success: true });
     }
@@ -253,11 +254,13 @@ Deno.serve(async (req) => {
     if (action === "create_location") {
       const { tenant_id, name, description } = body;
       if (!tenant_id || !name) return Response.json({ error: "tenant_id and name required" }, { status: 400 });
+      const guid = generateGUID();
+      const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
       const [result] = await conn.query(
-        `INSERT INTO locations (tenant_id, name, description) VALUES (?, ?, ?)`,
-        [parseInt(tenant_id), name, description || '']
+        `INSERT INTO locations (tenant_id, guid, name, description, author, date) VALUES (?, ?, ?, ?, ?, ?)`,
+        [parseInt(tenant_id), guid, name, description || '', 'admin', now]
       );
-      return Response.json({ success: true, id: result.insertId });
+      return Response.json({ success: true, id: result.insertId, guid });
     }
 
     // Delete location (integrity check: no devices)
