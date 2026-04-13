@@ -26,7 +26,7 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
   };
 
   const addProductAsItem = (p) => {
-    const items = [...(form.items || []), { description: p.name, qty: 1, price: p.sell_price || 0, vat_rate: p.vat_rate || 20, product_id: p.id }];
+    const items = [...(form.items || []), { description: p.name, short_description: p.short_description || "", qty: 1, price: p.sell_price || 0, vat_rate: p.vat_rate || 20, product_id: p.id }];
     setForm(f => ({ ...f, items, ...calcTotals(items) }));
   };
 
@@ -121,8 +121,11 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
             </div>
             <div className="space-y-2">
               {(form.items || []).map((item, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                  <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Description" className="col-span-5 bg-slate-800 border-slate-700 text-white text-sm h-8" />
+                <div key={idx} className="grid grid-cols-12 gap-2 items-start">
+                  <div className="col-span-5 space-y-1">
+                    <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" className="bg-slate-800 border-slate-700 text-white text-sm h-8" />
+                    <Input value={item.short_description || ""} onChange={e => updateItem(idx, "short_description", e.target.value)} placeholder="Short description (optional)" className="bg-slate-800 border-slate-700 text-slate-400 text-xs h-7" />
+                  </div>
                   <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} className="col-span-1 bg-slate-800 border-slate-700 text-white text-sm h-8" />
                   <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0)} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" />
                   <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" />
