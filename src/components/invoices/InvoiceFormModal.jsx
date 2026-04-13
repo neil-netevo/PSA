@@ -50,10 +50,22 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
     setForm(f => ({ ...f, items, ...totals }));
   };
 
+  const computeStatus = (f) => {
+    // Don't auto-change Draft or Cancelled
+    if (f.status === "Draft" || f.status === "Cancelled") return f.status;
+    const total = parseFloat(f.total) || 0;
+    const paid = parseFloat(f.amount_paid) || 0;
+    if (total > 0 && paid >= total) return "Paid";
+    if (paid > 0 && paid < total) return "Partial";
+    if (f.due_date && new Date(f.due_date) < new Date() && paid < total) return "Overdue";
+    return f.status || "Sent";
+  };
+
   const save = async () => {
     setSaving(true);
-    if (invoice?.id) await base44.entities.Invoice.update(invoice.id, form);
-    else await base44.entities.Invoice.create(form);
+    const dataToSave = { ...form, status: computeStatus(form) };
+    if (invoice?.id) await base44.entities.Invoice.update(invoice.id, dataToSave);
+    else await base44.entities.Invoice.create(dataToSave);
     setSaving(false);
     onSave();
   };

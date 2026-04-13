@@ -29,6 +29,14 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
+  const computeStatus = (total, paid, dueDate, currentStatus) => {
+    if (currentStatus === "Draft" || currentStatus === "Cancelled") return currentStatus;
+    if (total > 0 && paid >= total) return "Paid";
+    if (paid > 0 && paid < total) return "Partial";
+    if (dueDate && new Date(dueDate) < new Date() && paid < total) return "Overdue";
+    return currentStatus || "Sent";
+  };
+
   const save = async () => {
     if (!form.amount || form.amount <= 0) { alert("Enter a valid amount."); return; }
     setSaving(true);
@@ -42,8 +50,11 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
       notes: form.notes,
     };
 
+    const payments = [...(invoice.payments || []), payment];
+    const newAmountPaid = (invoice.amount_paid || 0) + parseFloat(form.amount);
+    const newStatus = computeStatus(invoice.total || 0, newAmountPaid, invoice.due_date, invoice.status);
+
     if (form.payment_type === "On Account") {
-      // Store as a client credit
       await base44.entities.ClientCredit.create({
         client_id: invoice.client_id,
         amount: parseFloat(form.amount),
@@ -54,25 +65,9 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
         notes: form.notes,
         status: "Available",
       });
-      // Mark payment on invoice too
-      const payments = [...(invoice.payments || []), payment];
-      const newAmountPaid = (invoice.amount_paid || 0) + parseFloat(form.amount);
-      const newStatus = newAmountPaid >= (invoice.total || 0) ? "Paid" : newAmountPaid > 0 ? "Partial" : invoice.status;
-      await base44.entities.Invoice.update(invoice.id, {
-        payments,
-        amount_paid: newAmountPaid,
-        status: newStatus,
-      });
-    } else {
-      const payments = [...(invoice.payments || []), payment];
-      const newAmountPaid = (invoice.amount_paid || 0) + parseFloat(form.amount);
-      const newStatus = newAmountPaid >= (invoice.total || 0) ? "Paid" : newAmountPaid > 0 ? "Partial" : invoice.status;
-      await base44.entities.Invoice.update(invoice.id, {
-        payments,
-        amount_paid: newAmountPaid,
-        status: newStatus,
-      });
     }
+
+    await base44.entities.Invoice.update(invoice.id, { payments, amount_paid: newAmountPaid, status: newStatus });
 
     setSaving(false);
     onSave();
