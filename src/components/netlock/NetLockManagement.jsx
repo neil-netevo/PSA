@@ -4,13 +4,43 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, MapPin, Users, AlertTriangle, Check, X } from "lucide-react";
 
-export default function NetLockManagement({ tenants, locations, devices, onRefresh }) {
+export default function NetLockManagement({ tenants, locations, devices, clients = [], onRefresh }) {
   const [expandedTenant, setExpandedTenant] = useState(null);
   const [addingTenant, setAddingTenant] = useState(false);
   const [addingLocation, setAddingLocation] = useState(null); // tenant_id
   const [editingTenant, setEditingTenant] = useState(null);
+  const [linkingTenant, setLinkingTenant] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const getLinkedClient = (tenantId) => clients.find(c => c.netlock_tenant_id === String(tenantId));
+
+  const handleLinkClient = async (tenant, clientId) => {
+    setLoading(true);
+    // Unlink any previous client linked to this tenant
+    const prev = clients.find(c => c.netlock_tenant_id === String(tenant.id));
+    if (prev) await base44.entities.Client.update(prev.id, { netlock_tenant_id: "", netlock_tenant_guid: "", netlock_location: "" });
+    if (clientId) {
+      await base44.entities.Client.update(clientId, { netlock_tenant_id: String(tenant.id), netlock_tenant_guid: tenant.guid || "" });
+    }
+    setLinkingTenant(null);
+    setLoading(false);
+    onRefresh();
+  };
+
+  const handleCreateAndLink = async (tenant) => {
+    setLoading(true);
+    const newClient = await base44.entities.Client.create({
+      company_name: tenant.name_decoded || tenant.name,
+      status: "Active",
+      client_type: "Managed Services",
+      netlock_tenant_id: String(tenant.id),
+      netlock_tenant_guid: tenant.guid || "",
+    });
+    setLinkingTenant(null);
+    setLoading(false);
+    onRefresh();
+  };
 
   const deviceCountForTenant = (tenantId) =>
     devices.filter(d => d.tenant_id === tenantId).length;
@@ -108,6 +138,14 @@ export default function NetLockManagement({ tenants, locations, devices, onRefre
                   {tenant.description && <span className="text-xs text-muted-foreground truncate hidden sm:block">— {tenant.description}</span>}
                 </button>
                 <div className="flex items-center gap-2 flex-shrink-0">
+                  {(() => {
+                    const linked = getLinkedClient(tenant.id);
+                    return linked ? (
+                      <Badge className="text-xs bg-green-100 text-green-700 border-green-300 cursor-pointer hover:bg-green-200" onClick={() => setLinkingTenant(tenant.id)}>{linked.company_name}</Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-xs text-amber-600 border-amber-300 cursor-pointer hover:bg-amber-50" onClick={() => setLinkingTenant(tenant.id)}>Not linked</Badge>
+                    );
+                  })()}
                   <Badge variant="outline" className="text-xs">{locCount} loc</Badge>
                   <Badge variant="outline" className={`text-xs ${devCount > 0 ? "text-green-600 border-green-300" : ""}`}>{devCount} dev</Badge>
                   <Button size="sm" variant="ghost" className="h-7 w-7 p-0"
@@ -181,6 +219,42 @@ export default function NetLockManagement({ tenants, locations, devices, onRefre
           </div>
         )}
       </div>
+
+      {/* Link Client Modal */}
+      {linkingTenant && (() => {
+        const tenant = tenants.find(t => t.id === linkingTenant);
+        const linked = getLinkedClient(linkingTenant);
+        const unlinkedClients = clients.filter(c => !c.netlock_tenant_id || c.netlock_tenant_id === String(linkingTenant));
+        return (
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+            <div className="bg-card rounded-xl border border-border p-6 w-full max-w-md space-y-4">
+              <h3 className="font-semibold">Link Tenant to Client</h3>
+              <p className="text-sm text-muted-foreground">Tenant: <strong>{tenant?.name_decoded || tenant?.name}</strong></p>
+              {linked && (
+                <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg p-3">
+                  <span className="text-sm text-green-700">Currently linked to: <strong>{linked.company_name}</strong></span>
+                  <Button size="sm" variant="outline" className="text-red-600 border-red-300 h-7 text-xs" onClick={() => handleLinkClient(tenant, null)} disabled={loading}>Unlink</Button>
+                </div>
+              )}
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-muted-foreground">Link to existing client</label>
+                <select className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" onChange={e => e.target.value && handleLinkClient(tenant, e.target.value)} defaultValue="" disabled={loading}>
+                  <option value="">-- Select a client --</option>
+                  {clients.filter(c => !c.netlock_tenant_id || c.id === linked?.id).map(c => (
+                    <option key={c.id} value={c.id}>{c.company_name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="border-t border-border pt-3 flex items-center justify-between">
+                <Button size="sm" variant="outline" className="gap-1 text-blue-600 border-blue-300 hover:bg-blue-50" onClick={() => handleCreateAndLink(tenant)} disabled={loading}>
+                  <Plus className="h-3.5 w-3.5" /> Create New Client & Link
+                </Button>
+                <Button variant="outline" onClick={() => setLinkingTenant(null)}>Close</Button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Edit Tenant Modal */}
       {editingTenant && (

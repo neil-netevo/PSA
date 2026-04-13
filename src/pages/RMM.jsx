@@ -122,7 +122,7 @@ export default function RMM() {
           )}
           {view === "manage" && (
             <div className="p-6">
-              <NetLockManagement tenants={tenants} locations={locations} devices={devices} onRefresh={loadData} />
+              <NetLockManagement tenants={tenants} locations={locations} devices={devices} clients={clients} onRefresh={loadData} />
             </div>
           )}
         </div>
