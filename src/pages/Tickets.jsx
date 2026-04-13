@@ -145,7 +145,7 @@ export default function Tickets() {
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
-          <thead>
+          <thead className="sticky top-0 z-10">
             <tr className="border-b border-border bg-muted/50">
               {[["ticket_number", "#"], ["title", "Title"], ["ticket_type", "Type"], ["client_id", "Client"], ["status", "Status"], ["priority", "Priority"], ["sla_due_date", "SLA Due"]].map(([f, l]) => (
                 <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>

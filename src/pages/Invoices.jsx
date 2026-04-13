@@ -146,7 +146,7 @@ export default function Invoices() {
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
-          <thead>
+          <thead className="sticky top-0 z-10">
             <tr className="border-b border-border bg-muted/50">
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
               {[["invoice_number", "Invoice #"],
