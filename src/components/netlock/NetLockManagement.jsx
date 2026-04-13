@@ -54,9 +54,20 @@ export default function NetLockManagement({ tenants, locations, devices, onRefre
       {/* Header */}
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-sm">Tenants & Locations ({tenants.length} tenants)</h3>
-        <Button size="sm" className="gap-2" onClick={() => setAddingTenant(true)} disabled={addingTenant}>
-          <Plus className="h-3.5 w-3.5" /> Add Tenant
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" className="gap-2 text-orange-600 border-orange-300 hover:bg-orange-50" onClick={async () => {
+            setLoading(true);
+            const res = await base44.functions.invoke("netlockMySQL", { action: "fix_tenants" });
+            setLoading(false);
+            if (res.data?.success) { alert(`Fixed ${res.data.fixed} tenant record(s).`); onRefresh(); }
+            else setError(res.data?.error || "Fix failed");
+          }} disabled={loading}>
+            <AlertTriangle className="h-3.5 w-3.5" /> Fix Existing
+          </Button>
+          <Button size="sm" className="gap-2" onClick={() => setAddingTenant(true)} disabled={addingTenant}>
+            <Plus className="h-3.5 w-3.5" /> Add Tenant
+          </Button>
+        </div>
       </div>
 
       {/* Add Tenant Form */}

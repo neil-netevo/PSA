@@ -23,9 +23,17 @@ function tenantDisplayName(r) {
   return ((r.company && r.company.trim()) || (r.name && r.name.trim()) || `Tenant ${r.id}`).trim();
 }
 
-// Keep encodeB64Name for write-back compatibility
+// NetLock stores tenant names as Base64
 function encodeB64Name(str) {
-  return (str || "").trim();
+  return btoa(unescape(encodeURIComponent((str || "").trim())));
+}
+
+function generateGUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
 }
 
 async function getConn() {
@@ -181,11 +189,36 @@ Deno.serve(async (req) => {
       const { name, description } = body;
       if (!name) return Response.json({ error: "name required" }, { status: 400 });
       const encodedName = encodeB64Name(name);
+      const guid = generateGUID();
+      const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
       const [result] = await conn.query(
-        `INSERT INTO tenants (name, description) VALUES (?, ?)`,
-        [encodedName, description || '']
+        `INSERT INTO tenants (guid, name, company, description, date) VALUES (?, ?, ?, ?, ?)`,
+        [guid, encodedName, name.trim(), description || '', now]
       );
-      return Response.json({ success: true, id: result.insertId });
+      return Response.json({ success: true, id: result.insertId, guid });
+    }
+
+    // Fix existing tenants missing guid/company (repair broken records)
+    if (action === "fix_tenants") {
+      const [rows] = await conn.query(`SELECT * FROM tenants`);
+      let fixed = 0;
+      for (const r of rows) {
+        const needsGuid = !r.guid;
+        const needsCompany = !r.company;
+        const needsEncodedName = r.name && !r.name.match(/^[A-Za-z0-9+/]+=*$/);
+        if (needsGuid || needsCompany || needsEncodedName) {
+          const displayName = tenantDisplayName(r);
+          const guid = needsGuid ? generateGUID() : r.guid;
+          const company = needsCompany ? displayName : r.company;
+          const encodedName = encodeB64Name(displayName);
+          await conn.query(
+            `UPDATE tenants SET guid = ?, company = ?, name = ? WHERE id = ?`,
+            [guid, company, encodedName, r.id]
+          );
+          fixed++;
+        }
+      }
+      return Response.json({ success: true, fixed });
     }
 
     // Update tenant
@@ -194,8 +227,8 @@ Deno.serve(async (req) => {
       if (!tenant_id) return Response.json({ error: "tenant_id required" }, { status: 400 });
       const encodedName = encodeB64Name(name);
       await conn.query(
-        `UPDATE tenants SET name = ?, description = ? WHERE id = ?`,
-        [encodedName, description || '', parseInt(tenant_id)]
+        `UPDATE tenants SET name = ?, company = ?, description = ? WHERE id = ?`,
+        [encodedName, name.trim(), description || '', parseInt(tenant_id)]
       );
       return Response.json({ success: true });
     }
