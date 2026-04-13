@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Lock, Vault, Bandage, Scroll } from "lucide-react";
+import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Lock, Vault, Bandage, Scroll, Trash2 } from "lucide-react";
+import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +62,21 @@ export default function Assets() {
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [openRmmDevice, setOpenRmmDevice] = useState(null);
+  const [selected, setSelected] = useState([]);
+
+  const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+  const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(a => a.id));
+
+  const bulkDelete = async () => {
+    if (!confirm(`Delete ${selected.length} assets?`)) return;
+    await Promise.all(selected.map(id => base44.entities.Asset.delete(id)));
+    setSelected([]); load();
+  };
+
+  const bulkSetStatus = async (status) => {
+    await Promise.all(selected.map(id => base44.entities.Asset.update(id, { status })));
+    setSelected([]); load();
+  };
 
   const ASSET_FIELD_MAP = {
     "Asset Tag": "asset_tag", "Name": "name", "Type": "asset_type",
@@ -161,7 +177,10 @@ export default function Assets() {
     return (
       <tr key={a.id}
         onDoubleClick={() => { setEditAsset(a); setShowModal(true); }}
-        className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${hasRmmIssue ? "bg-orange-50/30 dark:bg-orange-950/10" : ""}`}>
+        className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(a.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""} ${hasRmmIssue ? "bg-orange-50/30 dark:bg-orange-950/10" : ""}`}>
+        <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+          <input type="checkbox" checked={selected.includes(a.id)} onChange={() => toggleSelect(a.id)} className="rounded" />
+        </td>
         <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.asset_tag}</td>
         <td className="px-4 py-3 font-medium text-foreground">{a.name}</td>
         <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{a.asset_type}</span></td>
@@ -215,6 +234,13 @@ export default function Assets() {
         </div>
       </div>
 
+      <BulkActionBar count={selected.length} onClear={() => setSelected([])} actions={[
+        { label: "Set Active", onClick: () => bulkSetStatus("Active") },
+        { label: "Set Retired", onClick: () => bulkSetStatus("Retired") },
+        { label: "Set In Repair", onClick: () => bulkSetStatus("In Repair") },
+        { label: "Delete", icon: Trash2, onClick: bulkDelete, className: "text-red-500 border-red-300 hover:bg-red-50" },
+      ]} />
+
       {/* Legend */}
       <div className="flex items-center gap-3 text-xs text-muted-foreground bg-muted/30 rounded-lg px-3 py-2">
         <span className="font-medium">Services:</span>
@@ -247,6 +273,7 @@ export default function Assets() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
+              <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
               {[["asset_tag", "Tag"], ["name", "Name"], ["asset_type", "Type"], ["client_id", "Client"], ["ip_address", "IP"], ["status", "Status"], ["rmm_node_id", "RMM"], [null, "Services"], ["warranty_expiry", "Warranty"]].map(([f, l]) => (
                 <th key={l} className={`px-4 py-3 text-left text-xs font-medium text-muted-foreground ${f ? "cursor-pointer hover:text-foreground" : ""}`}
                   onClick={() => f && handleSort(f)}>

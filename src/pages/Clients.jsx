@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2, Trash2 } from "lucide-react";
+import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import MergeClientsModal from "@/components/clients/MergeClientsModal";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,27 @@ export default function Clients() {
   const [importKey, setImportKey] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
+  const [selected, setSelected] = useState([]);
+
+  const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+  const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(c => c.id));
+
+  const bulkArchive = async () => {
+    if (!confirm(`Archive ${selected.length} clients?`)) return;
+    await Promise.all(selected.map(id => base44.entities.Client.update(id, { archived: true })));
+    setSelected([]); load();
+  };
+
+  const bulkDelete = async () => {
+    if (!confirm(`Permanently delete ${selected.length} clients? This cannot be undone.`)) return;
+    await Promise.all(selected.map(id => base44.entities.Client.delete(id)));
+    setSelected([]); load();
+  };
+
+  const bulkSetStatus = async (status) => {
+    await Promise.all(selected.map(id => base44.entities.Client.update(id, { status })));
+    setSelected([]); load();
+  };
 
   const load = () => {
     Promise.all([
@@ -277,6 +299,13 @@ export default function Clients() {
         </div>
       </div>
 
+      <BulkActionBar count={selected.length} onClear={() => setSelected([])} actions={[
+        { label: "Set Active", onClick: () => bulkSetStatus("Active") },
+        { label: "Set Inactive", onClick: () => bulkSetStatus("Inactive") },
+        { label: "Archive", icon: Archive, onClick: bulkArchive },
+        { label: "Delete", icon: Trash2, onClick: bulkDelete, className: "text-red-500 border-red-300 hover:bg-red-50" },
+      ]} />
+
       <div className="flex gap-3 flex-wrap items-center">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -296,7 +325,7 @@ export default function Clients() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="px-4 py-3 w-2" />
+              <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
               {[["company_name", "Client Name"], ["first_name", "Contact"], ["email", "Email"], ["phone", "Phone"], ["client_type", "Type"], ["status", "Status"], ["city", "City"]].map(([f, l]) => (
                 <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground"
                   onClick={() => handleSort(f)}>
@@ -317,9 +346,9 @@ export default function Clients() {
               return (
                 <tr key={c.id}
                   onDoubleClick={() => navigate(`/clients/${c.id}`)}
-                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${hasProblem ? "border-l-2 border-l-red-500 bg-red-50/30 dark:bg-red-950/10" : ""}`}>
-                  <td className="px-2 py-3">
-                    {hasProblem && <AlertTriangle className="h-3.5 w-3.5 text-red-500" title="Has problems" />}
+                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(c.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""} ${hasProblem ? "border-l-2 border-l-red-500 bg-red-50/30 dark:bg-red-950/10" : ""}`}>
+                  <td className="px-4 py-3" onClick={e => { e.stopPropagation(); toggleSelect(c.id); }}>
+                    <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggleSelect(c.id)} className="rounded" />
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-medium text-foreground">{c.company_name}</div>
