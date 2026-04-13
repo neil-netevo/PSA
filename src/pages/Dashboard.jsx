@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const [tickets, setTickets] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [nodes, setNodes] = useState([]);
@@ -33,6 +34,7 @@ export default function Dashboard() {
 
   const ticketsByType = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"].map(type => ({
     name: type.split(" ")[0],
+    fullName: type,
     count: tickets.filter(t => t.ticket_type === type).length
   }));
 
@@ -96,10 +98,11 @@ export default function Dashboard() {
         <div className="bg-card border border-border rounded-xl p-4 lg:col-span-2">
           <h2 className="text-sm font-semibold text-foreground mb-4">Tickets by Type</h2>
           <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={ticketsByType}>
+            <BarChart data={ticketsByType} style={{ cursor: "pointer" }}
+              onClick={e => { if (e?.activePayload?.[0]) { const type = ticketsByType[e.activeTooltipIndex]?.fullName; if (type) navigate(`/tickets?type=${encodeURIComponent(type)}`); } }}>
               <XAxis dataKey="name" tick={{ fill: "hsl(215 16% 47%)", fontSize: 11 }} />
               <YAxis tick={{ fill: "hsl(215 16% 47%)", fontSize: 11 }} />
-              <Tooltip contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" }} />
+              <Tooltip contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" }} formatter={(v, n, p) => [v, ticketsByType[p.index]?.fullName || n]} />
               <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>

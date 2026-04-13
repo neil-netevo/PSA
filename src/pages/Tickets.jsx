@@ -15,7 +15,8 @@ export default function Tickets() {
   const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("All");
+  const urlParams = new URLSearchParams(window.location.search);
+  const [typeFilter, setTypeFilter] = useState(urlParams.get("type") || "All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [view, setView] = useState("list");
