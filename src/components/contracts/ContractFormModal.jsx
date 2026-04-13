@@ -13,6 +13,25 @@ export default function ContractFormModal({ contract, clients, templates, onClos
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
+  const calcEndDate = (startDate, period) => {
+    if (!startDate || !period) return "";
+    const d = new Date(startDate);
+    const n = parseInt(period);
+    if (isNaN(n)) return "";
+    d.setMonth(d.getMonth() + n);
+    d.setDate(d.getDate() - 1);
+    return d.toISOString().split("T")[0];
+  };
+
+  const handlePeriodOrStart = (field, val) => {
+    const updated = { ...form, [field]: val };
+    const end = calcEndDate(
+      field === "start_date" ? val : updated.start_date,
+      field === "contract_period" ? val : updated.contract_period
+    );
+    setForm(f => ({ ...f, [field]: val, ...(end ? { end_date: end } : {}) }));
+  };
+
   const applyTemplate = (templateId) => {
     const t = templates.find(t => t.id === templateId);
     if (!t) return;
@@ -82,7 +101,22 @@ export default function ContractFormModal({ contract, clients, templates, onClos
             <label className="text-xs text-slate-400 mb-1 block">Out of Hours Contact</label>
             <Input value={form.out_of_hours_contact || ""} onChange={e => set("out_of_hours_contact", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
           </div>
-          {[["start_date", "Start Date"], ["end_date", "End Date"], ["signed_date", "Signed Date"], ["next_invoice_date", "Next Invoice Date"]].map(([k, l]) => (
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Contract Period (months)</label>
+            <select value={form.contract_period || ""} onChange={e => handlePeriodOrStart("contract_period", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+              <option value="">-- Select --</option>
+              {[1, 3, 6, 12, 24, 36, 48, 60].map(m => <option key={m} value={m}>{m} month{m > 1 ? "s" : ""}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Start Date</label>
+            <Input type="date" value={form.start_date || ""} onChange={e => handlePeriodOrStart("start_date", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">End Date <span className="text-slate-500">(auto-calculated)</span></label>
+            <Input type="date" value={form.end_date || ""} onChange={e => set("end_date", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+          </div>
+          {[["signed_date", "Signed Date"], ["next_invoice_date", "Next Invoice Date"]].map(([k, l]) => (
             <div key={k}>
               <label className="text-xs text-slate-400 mb-1 block">{l}</label>
               <Input type="date" value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />

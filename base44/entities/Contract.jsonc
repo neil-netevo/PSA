@@ -29,6 +29,10 @@
         "Pending Renewal"
       ]
     },
+    "contract_period": {
+      "type": "number",
+      "title": "Contract Period (months)"
+    },
     "start_date": {
       "type": "string",
       "format": "date",
