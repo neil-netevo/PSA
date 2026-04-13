@@ -51,7 +51,7 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
     };
 
     const payments = [...(invoice.payments || []), payment];
-    const newAmountPaid = (invoice.amount_paid || 0) + parseFloat(form.amount);
+    const newAmountPaid = Math.round(((invoice.amount_paid || 0) + parseFloat(form.amount)) * 100) / 100;
     const newStatus = computeStatus(invoice.total || 0, newAmountPaid, invoice.due_date, invoice.status);
 
     if (form.payment_type === "On Account") {
