@@ -18,40 +18,36 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
   const [showPicker, setShowPicker] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
 
+  const calcTotals = (items) => {
+    const subtotal = Math.round(items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1))), 0) * 100) / 100;
+    const vat_amount = Math.round(items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1)) * ((parseFloat(i.vat_rate || 20)) / 100)), 0) * 100) / 100;
+    const total = Math.round((subtotal + vat_amount) * 100) / 100;
+    return { subtotal, vat_amount, total };
+  };
+
   const addProductAsItem = (p) => {
     const items = [...(form.items || []), { description: p.name, qty: 1, price: p.sell_price || 0, vat_rate: p.vat_rate || 20, product_id: p.id }];
-    const totals = calcTotals(items);
-    setForm(f => ({ ...f, items, ...totals }));
+    setForm(f => ({ ...f, items, ...calcTotals(items) }));
   };
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const calcTotals = (items) => {
-    const subtotal = items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1))), 0);
-    const vat_amount = items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1)) * ((parseFloat(i.vat_rate || 20)) / 100)), 0);
-    return { subtotal, vat_amount, total: subtotal + vat_amount };
-  };
-
   const addItem = () => {
     const items = [...(form.items || []), { description: "", qty: 1, price: 0, vat_rate: 20 }];
-    const totals = calcTotals(items);
-    setForm(f => ({ ...f, items, ...totals }));
+    setForm(f => ({ ...f, items, ...calcTotals(items) }));
   };
 
   const updateItem = (idx, field, val) => {
     const items = form.items.map((item, i) => i === idx ? { ...item, [field]: val } : item);
-    const totals = calcTotals(items);
-    setForm(f => ({ ...f, items, ...totals }));
+    setForm(f => ({ ...f, items, ...calcTotals(items) }));
   };
 
   const removeItem = (idx) => {
     const items = form.items.filter((_, i) => i !== idx);
-    const totals = calcTotals(items);
-    setForm(f => ({ ...f, items, ...totals }));
+    setForm(f => ({ ...f, items, ...calcTotals(items) }));
   };
 
   const computeStatus = (f) => {
-    // Don't auto-change Draft or Cancelled
     if (f.status === "Draft" || f.status === "Cancelled") return f.status;
     const total = parseFloat(f.total) || 0;
     const paid = parseFloat(f.amount_paid) || 0;
@@ -130,7 +126,7 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
                   <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} className="col-span-1 bg-slate-800 border-slate-700 text-white text-sm h-8" />
                   <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0)} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" />
                   <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" />
-                  <span className="col-span-1 text-green-400 text-xs text-right">£{((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1)).toFixed(2)}</span>
+                  <span className="col-span-1 text-green-400 text-xs text-right">£{(Math.round((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1) * 100) / 100).toFixed(2)}</span>
                   <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-500 hover:text-red-400 flex justify-center"><Trash2 className="h-4 w-4" /></button>
                 </div>
               ))}
@@ -151,19 +147,19 @@ export default function InvoiceFormModal({ invoice, clients, onClose, onSave }) 
           </div>
         </div>
         <div className="flex justify-between gap-2 p-4 border-t border-slate-800">
-        <div>
-          {invoice?.id && (
-            <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-400 hover:bg-green-900/20">
-              <CreditCard className="h-4 w-4 mr-1" /> Record Payment
+          <div>
+            {invoice?.id && (
+              <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-400 hover:bg-green-900/20">
+                <CreditCard className="h-4 w-4 mr-1" /> Record Payment
+              </Button>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+            <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+              {saving ? "Saving..." : "Save Invoice"}
             </Button>
-          )}
-        </div>
-        <div className="flex gap-2">
-        <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
-        <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-          {saving ? "Saving..." : "Save Invoice"}
-        </Button>
-        </div>
+          </div>
         </div>
       </div>
     </div>

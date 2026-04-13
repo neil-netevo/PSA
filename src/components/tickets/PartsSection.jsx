@@ -37,8 +37,8 @@ export default function PartsSection({ parts, onChange }) {
   const update = (i, field, value) => onChange(parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
   const remove = (i) => onChange(parts.filter((_, idx) => idx !== i));
 
-  const subtotal = parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0), 0);
-  const vatTotal = parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0) * ((parseFloat(r.vat_rate) || 0) / 100), 0);
+  const subtotal = Math.round(parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0), 0) * 100) / 100;
+  const vatTotal = Math.round(parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0) * ((parseFloat(r.vat_rate) || 0) / 100), 0) * 100) / 100;
 
   return (
     <div className="space-y-3">
@@ -98,7 +98,7 @@ export default function PartsSection({ parts, onChange }) {
             </thead>
             <tbody>
               {parts.map((row, i) => {
-                const lineTotal = (parseFloat(row.qty) || 0) * (parseFloat(row.unit_price) || 0);
+                const lineTotal = Math.round((parseFloat(row.qty) || 0) * (parseFloat(row.unit_price) || 0) * 100) / 100;
                 return (
                   <tr key={i} className="border-b border-border/50">
                     <td className="pr-2 py-1.5">
