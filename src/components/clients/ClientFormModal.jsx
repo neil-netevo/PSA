@@ -66,7 +66,13 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
       <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-slate-800 flex-shrink-0">
           <h2 className="text-lg font-semibold text-white">{client ? "Edit Client" : "Add Client"}</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+            <Button onClick={save} disabled={saving || !form.company_name} className="bg-blue-600 hover:bg-blue-700">
+              {saving ? "Saving..." : "Save Client"}
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          </div>
         </div>
 
         <div className="flex gap-0 px-2 border-b border-slate-800 flex-shrink-0 overflow-x-auto">
@@ -247,12 +253,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
           )}
         </div>
 
-        <div className="flex justify-end gap-2 p-4 border-t border-slate-800 flex-shrink-0">
-          <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
-          <Button onClick={save} disabled={saving || !form.company_name} className="bg-blue-600 hover:bg-blue-700">
-            {saving ? "Saving..." : "Save Client"}
-          </Button>
-        </div>
+
       </div>
     </div>
   );

@@ -34,7 +34,13 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
       <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-4 border-b border-slate-800">
           <h2 className="text-lg font-semibold text-white">{task ? "Edit CRM Task" : "New CRM Task"}</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+            <Button onClick={save} disabled={saving || !form.title || !form.client_id || !form.due_date} className="bg-blue-600 hover:bg-blue-700">
+              {saving ? "Saving..." : "Save Task"}
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          </div>
         </div>
         <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -123,12 +129,7 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-2 p-4 border-t border-slate-800">
-          <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
-          <Button onClick={save} disabled={saving || !form.title || !form.client_id || !form.due_date} className="bg-blue-600 hover:bg-blue-700">
-            {saving ? "Saving..." : "Save Task"}
-          </Button>
-        </div>
+
       </div>
     </div>
   );

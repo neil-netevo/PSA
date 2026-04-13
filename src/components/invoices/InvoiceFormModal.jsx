@@ -78,7 +78,18 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-4 border-b border-slate-800">
           <h2 className="text-lg font-semibold text-white">{invoice ? "Edit Invoice" : "New Invoice"}</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          <div className="flex items-center gap-2">
+            {invoice?.id && (
+              <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-400 hover:bg-green-900/20">
+                <CreditCard className="h-4 w-4 mr-1" /> Record Payment
+              </Button>
+            )}
+            <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+            <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+              {saving ? "Saving..." : "Save Invoice"}
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          </div>
         </div>
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -152,21 +163,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
           </div>
         </div>
-        <div className="flex justify-between gap-2 p-4 border-t border-slate-800">
-          <div>
-            {invoice?.id && (
-              <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-400 hover:bg-green-900/20">
-                <CreditCard className="h-4 w-4 mr-1" /> Record Payment
-              </Button>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
-            <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-              {saving ? "Saving..." : "Save Invoice"}
-            </Button>
-          </div>
-        </div>
+
       </div>
     </div>
   );
