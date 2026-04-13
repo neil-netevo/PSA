@@ -1,0 +1,53 @@
+{
+  "name": "NetLockAlertFired",
+  "type": "object",
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "title": "Rule"
+    },
+    "rule_name": {
+      "type": "string",
+      "title": "Rule Name"
+    },
+    "device_id": {
+      "type": "string",
+      "title": "Device ID"
+    },
+    "device_name": {
+      "type": "string",
+      "title": "Device Name"
+    },
+    "tenant_name": {
+      "type": "string",
+      "title": "Tenant"
+    },
+    "metric": {
+      "type": "string",
+      "title": "Metric"
+    },
+    "value": {
+      "type": "string",
+      "title": "Value"
+    },
+    "message": {
+      "type": "string",
+      "title": "Message"
+    },
+    "email_sent": {
+      "type": "boolean",
+      "title": "Email Sent"
+    },
+    "acknowledged": {
+      "type": "boolean",
+      "title": "Acknowledged",
+      "default": false
+    }
+  },
+  "required": [
+    "rule_id",
+    "rule_name",
+    "device_name",
+    "message"
+  ]
+}

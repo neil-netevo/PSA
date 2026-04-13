@@ -1,0 +1,59 @@
+{
+  "name": "NetLockAlertRule",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Rule Name"
+    },
+    "metric": {
+      "type": "string",
+      "title": "Metric / Trigger",
+      "enum": [
+        "cpu_usage",
+        "ram_usage",
+        "disk_usage",
+        "device_offline",
+        "event_keyword"
+      ]
+    },
+    "condition": {
+      "type": "string",
+      "title": "Condition",
+      "enum": [
+        "gt",
+        "lt",
+        "eq",
+        "contains"
+      ]
+    },
+    "threshold": {
+      "type": "string",
+      "title": "Threshold (number or keyword)"
+    },
+    "tenant_id": {
+      "type": "string",
+      "title": "Tenant (leave blank for all)"
+    },
+    "notify_email": {
+      "type": "string",
+      "title": "Notify Email"
+    },
+    "enabled": {
+      "type": "boolean",
+      "title": "Enabled",
+      "default": true
+    },
+    "last_checked": {
+      "type": "string",
+      "title": "Last Checked"
+    }
+  },
+  "required": [
+    "name",
+    "metric",
+    "condition",
+    "threshold",
+    "notify_email"
+  ]
+}
