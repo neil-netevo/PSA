@@ -143,7 +143,7 @@ export default function Tickets() {
       </div>
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10">
             <tr className="border-b border-border bg-muted/50">
