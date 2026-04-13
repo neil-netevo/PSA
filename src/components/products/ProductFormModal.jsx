@@ -103,7 +103,13 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
       <div className="bg-card border border-border rounded-xl w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-xl">
         <div className="flex items-center justify-between p-4 border-b border-border">
           <h2 className="text-lg font-semibold text-foreground">{product ? "Edit Product" : "Add Product"}</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={onClose}>Cancel</Button>
+            <Button onClick={save} disabled={saving || !form.name} className="bg-blue-600 hover:bg-blue-700 text-white">
+              {saving ? "Saving..." : "Save Product"}
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+          </div>
         </div>
 
         <div className="p-4 space-y-5">
@@ -349,12 +355,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 p-4 border-t border-border">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={save} disabled={saving || !form.name} className="bg-blue-600 hover:bg-blue-700 text-white">
-            {saving ? "Saving..." : "Save Product"}
-          </Button>
-        </div>
+
       </div>
     </div>
 
