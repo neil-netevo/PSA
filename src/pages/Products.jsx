@@ -140,7 +140,19 @@ export default function Products() {
         BOOL_FIELDS.forEach(f => { if (obj[f] !== undefined) obj[f] = obj[f] === "true" || obj[f] === "1"; });
         return obj;
       });
-      await base44.entities.Product.bulkCreate(rows);
+      // Upsert: update existing by SKU/barcode/name, create new ones
+      for (const row of rows) {
+        const match = products.find(p =>
+          (row.sku && p.sku && row.sku === p.sku) ||
+          (row.barcode && p.barcode && row.barcode === p.barcode) ||
+          (row.name && p.name && row.name.toLowerCase() === p.name.toLowerCase())
+        );
+        if (match) {
+          await base44.entities.Product.update(match.id, row);
+        } else {
+          await base44.entities.Product.create(row);
+        }
+      }
       load();
     };
     reader.readAsText(file);
