@@ -485,8 +485,37 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     setSaving(true);
     const data = { ...form };
     if (!data.ticket_number) data.ticket_number = `TK${Date.now().toString().slice(-6)}`;
+
+    // Calculate stock adjustments
+    const oldParts = ticket?.parts || [];
+    const newParts = form.parts || [];
+
+    // Build qty maps by product_id
+    const oldQtyMap = {};
+    oldParts.forEach(p => { if (p.product_id) oldQtyMap[p.product_id] = (oldQtyMap[p.product_id] || 0) + (parseFloat(p.qty) || 0); });
+    const newQtyMap = {};
+    newParts.forEach(p => { if (p.product_id) newQtyMap[p.product_id] = (newQtyMap[p.product_id] || 0) + (parseFloat(p.qty) || 0); });
+
+    // Collect all affected product IDs
+    const allProductIds = new Set([...Object.keys(oldQtyMap), ...Object.keys(newQtyMap)]);
+
     if (ticket?.id) await base44.entities.Ticket.update(ticket.id, data);
     else await base44.entities.Ticket.create(data);
+
+    // Adjust stock for each affected product
+    for (const productId of allProductIds) {
+      const oldQty = oldQtyMap[productId] || 0;
+      const newQty = newQtyMap[productId] || 0;
+      const diff = newQty - oldQty; // positive = more used, negative = returned
+      if (diff !== 0) {
+        const products = await base44.entities.Product.filter({ id: productId });
+        if (products[0] && products[0].maintain_stock !== false) {
+          const currentStock = parseFloat(products[0].stock_quantity) || 0;
+          await base44.entities.Product.update(productId, { stock_quantity: Math.max(0, currentStock - diff) });
+        }
+      }
+    }
+
     setSaving(false);
     onSave();
   };
