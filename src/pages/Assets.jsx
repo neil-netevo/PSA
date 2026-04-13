@@ -219,7 +219,8 @@ export default function Assets() {
   };
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <Monitor className="h-6 w-6 text-blue-500" /> Assets
@@ -268,7 +269,8 @@ export default function Assets() {
           {["None", "Client", "Type", "Location"].map(g => <option key={g}>Group by: {g}</option>)}
         </select>
       </div>
-
+      </div>
+      <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -303,7 +305,7 @@ export default function Assets() {
           </tbody>
         </table>
       </div>
-
+      </div>
       {showImport && (
         <ImportCSVModal key={importKey} title="Assets" fieldMap={ASSET_FIELD_MAP} requiredFields={["name"]}
           sampleRow={{ asset_tag: "AST-001", name: "Dell Laptop", asset_type: "Laptop", serial_number: "SN123456", manufacturer: "Dell", model: "Latitude 5520", status: "Active", ip_address: "192.168.1.10" }}

@@ -61,7 +61,8 @@ export default function Contracts() {
   };
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><FileText className="h-6 w-6 text-blue-500" /> Contracts</h1>
         {tab === "contracts" && (
@@ -79,7 +80,8 @@ export default function Contracts() {
           </button>
         ))}
       </div>
-
+      </div>
+      <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       {tab === "templates" && <ContractTemplateManager templates={templates} setTemplates={setTemplates} />}
 
       {tab === "contracts" && (
@@ -139,6 +141,7 @@ export default function Contracts() {
         </>
       )}
 
+      </div>
       {showModal && <ContractFormModal contract={editContract} clients={clients} templates={templates} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
     </div>
   );

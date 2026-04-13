@@ -128,7 +128,8 @@ export default function CRM() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Users className="h-6 w-6 text-blue-500" /> CRM</h1>
@@ -170,7 +171,8 @@ export default function CRM() {
           {["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Custom"].map(t => <option key={t}>{t}</option>)}
         </select>
       </div>
-
+      </div>
+      <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       {/* Task List */}
       {loading ? (
         <div className="text-center py-12 text-muted-foreground">Loading...</div>
@@ -225,6 +227,7 @@ export default function CRM() {
         </div>
       )}
 
+      </div>
       {showModal && (
         <CRMTaskFormModal
           task={editTask}

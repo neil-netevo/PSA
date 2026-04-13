@@ -109,7 +109,8 @@ export default function Invoices() {
   };
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Receipt className="h-6 w-6 text-blue-500" /> Invoices</h1>
         <div className="flex gap-2">
@@ -141,7 +142,8 @@ export default function Invoices() {
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
         ))}
       </div>
-
+      </div>
+      <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -187,7 +189,7 @@ export default function Invoices() {
           </tbody>
         </table>
       </div>
-
+      </div>
       {showExport && (
         <ExportModal title="Invoices" columns={EXPORT_COLUMNS} rows={invoices} clients={clients} onClose={() => setShowExport(false)} />
       )}

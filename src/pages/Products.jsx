@@ -154,7 +154,8 @@ export default function Products() {
   };
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="h-6 w-6 text-blue-500" /> Products</h1>
         <div className="flex gap-2">
@@ -191,7 +192,8 @@ export default function Products() {
           {["All", "Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
         </select>
       </div>
-
+      </div>
+      <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -237,7 +239,7 @@ export default function Products() {
           </tbody>
         </table>
       </div>
-
+      </div>
       {showTargetImport && (
         <TargetFTPImportModal onClose={() => setShowTargetImport(false)} onImported={() => { setShowTargetImport(false); load(); }} />
       )}

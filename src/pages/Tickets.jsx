@@ -111,7 +111,8 @@ export default function Tickets() {
   }
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
         <div className="flex gap-2">
@@ -140,7 +141,8 @@ export default function Tickets() {
           {["All", "Critical", "High", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>
       </div>
-
+      </div>
+      <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -190,6 +192,7 @@ export default function Tickets() {
             ))}
           </tbody>
         </table>
+      </div>
       </div>
       {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
     </div>

@@ -279,7 +279,8 @@ export default function Clients() {
   };
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <span className="h-6 w-6 text-blue-500">👥</span> Clients
@@ -317,7 +318,8 @@ export default function Clients() {
           {showArchived ? "Archived" : "Active"}
         </button>
       </div>
-
+      </div>
+      <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -392,7 +394,7 @@ export default function Clients() {
           </tbody>
         </table>
       </div>
-
+      </div>
       {showMerge && (
         <MergeClientsModal clients={clients} onClose={() => setShowMerge(false)} onSave={() => { setShowMerge(false); load(); }} />
       )}
