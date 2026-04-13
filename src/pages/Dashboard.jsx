@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 
 export default function Dashboard() {
@@ -9,16 +9,20 @@ export default function Dashboard() {
   const [alerts, setAlerts] = useState([]);
   const [nodes, setNodes] = useState([]);
   const [clients, setClients] = useState([]);
+  const [crmTasks, setCrmTasks] = useState([]);
+  const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       base44.entities.Ticket.list("-created_date", 50),
       base44.entities.RMMAlert.filter({ status: "Open" }, "-created_date", 20),
-      base44.entities.RMMNode.list("-updated_date", 50),
-      base44.entities.Client.list("-created_date", 50),
-    ]).then(([t, a, n, c]) => {
-      setTickets(t); setAlerts(a); setNodes(n); setClients(c); setLoading(false);
+      base44.entities.RMMNode.list("-updated_date", 100),
+      base44.entities.Client.list("-created_date", 200),
+      base44.entities.CRMTask.filter({ status: "Pending" }, "-due_date", 50),
+      base44.entities.Invoice.filter({ status: "Overdue" }, "-due_date", 20),
+    ]).then(([t, a, n, c, crm, inv]) => {
+      setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(crm); setInvoices(inv); setLoading(false);
     });
   }, []);
 
@@ -34,6 +38,22 @@ export default function Dashboard() {
 
   const recentAlerts = alerts.slice(0, 5);
   const urgentTickets = tickets.filter(t => t.priority === "Critical" && !["Resolved", "Closed"].includes(t.status)).slice(0, 5);
+
+  // RMM stats
+  const offlineNodes = nodes.filter(n => n.status === "Offline").length;
+  const warningNodes = nodes.filter(n => n.status === "Warning" || n.status === "Critical").length;
+  const rmmNodesByStatus = [
+    { label: "Online", count: onlineNodes, color: "green" },
+    { label: "Warning", count: warningNodes, color: "yellow" },
+    { label: "Offline", count: offlineNodes, color: "red" },
+  ];
+
+  // CRM stats
+  const today = new Date().toISOString().split("T")[0];
+  const overdueTasks = crmTasks.filter(t => t.due_date && t.due_date < today);
+  const dueTodayTasks = crmTasks.filter(t => t.due_date === today);
+  const highPriTasks = crmTasks.filter(t => t.priority === "High");
+  const recentCrmTasks = crmTasks.slice(0, 5);
 
   if (loading) return (
     <div className="flex items-center justify-center h-full">
@@ -110,6 +130,95 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* RMM Dashboard Mini */}
+      <div className="bg-card border border-border rounded-xl p-4">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <Server className="h-4 w-4 text-blue-500" /> RMM Overview
+          </h2>
+          <Link to="/rmm" className="text-xs text-blue-500 hover:underline">Open RMM →</Link>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+          {rmmNodesByStatus.map(({ label, count, color }) => (
+            <Link key={label} to="/rmm"
+              className={`rounded-lg p-3 bg-${color}-500/10 border border-${color}-500/20 hover:border-${color}-500 transition-colors text-center`}>
+              <p className={`text-2xl font-bold text-${color}-500`}>{count}</p>
+              <p className="text-xs text-muted-foreground mt-1">{label} Nodes</p>
+            </Link>
+          ))}
+          <Link to="/rmm"
+            className="rounded-lg p-3 bg-red-500/10 border border-red-500/20 hover:border-red-500 transition-colors text-center">
+            <p className="text-2xl font-bold text-red-500">{criticalAlerts}</p>
+            <p className="text-xs text-muted-foreground mt-1">Open Alerts</p>
+          </Link>
+        </div>
+        {recentAlerts.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Recent Alerts</p>
+            {recentAlerts.map(a => (
+              <Link key={a.id} to="/rmm"
+                className="flex items-center gap-3 p-2 rounded-lg bg-muted hover:bg-accent transition-colors">
+                <div className={`w-2 h-2 rounded-full flex-shrink-0 ${a.severity === "Critical" ? "bg-red-500" : a.severity === "Warning" ? "bg-yellow-500" : "bg-blue-500"}`} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-foreground truncate">{a.message}</p>
+                  <p className="text-xs text-muted-foreground">{a.alert_type}</p>
+                </div>
+                <span className={`px-2 py-0.5 rounded text-xs ${a.severity === "Critical" ? "bg-red-500/20 text-red-500" : "bg-yellow-500/20 text-yellow-600"}`}>{a.severity}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* CRM Dashboard Mini */}
+      <div className="bg-card border border-border rounded-xl p-4">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <PhoneCall className="h-4 w-4 text-purple-500" /> CRM Overview
+          </h2>
+          <Link to="/crm" className="text-xs text-blue-500 hover:underline">Open CRM →</Link>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
+          <Link to="/crm" className="rounded-lg p-3 bg-red-500/10 border border-red-500/20 hover:border-red-500 transition-colors text-center">
+            <p className="text-2xl font-bold text-red-500">{overdueTasks.length}</p>
+            <p className="text-xs text-muted-foreground mt-1">Overdue Tasks</p>
+          </Link>
+          <Link to="/crm" className="rounded-lg p-3 bg-orange-500/10 border border-orange-500/20 hover:border-orange-500 transition-colors text-center">
+            <p className="text-2xl font-bold text-orange-500">{dueTodayTasks.length}</p>
+            <p className="text-xs text-muted-foreground mt-1">Due Today</p>
+          </Link>
+          <Link to="/crm" className="rounded-lg p-3 bg-purple-500/10 border border-purple-500/20 hover:border-purple-500 transition-colors text-center">
+            <p className="text-2xl font-bold text-purple-500">{highPriTasks.length}</p>
+            <p className="text-xs text-muted-foreground mt-1">High Priority</p>
+          </Link>
+        </div>
+        {recentCrmTasks.length > 0 ? (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Pending Tasks</p>
+            {recentCrmTasks.map(t => {
+              const client = clients.find(c => c.id === t.client_id);
+              const isOverdue = t.due_date && t.due_date < today;
+              return (
+                <Link key={t.id} to="/crm"
+                  className="flex items-center gap-3 p-2 rounded-lg bg-muted hover:bg-accent transition-colors">
+                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${isOverdue ? "bg-red-500" : t.priority === "High" ? "bg-orange-500" : "bg-blue-500"}`} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-foreground truncate">{t.title}</p>
+                    <p className="text-xs text-muted-foreground">{client?.company_name || ""} • {t.task_type}</p>
+                  </div>
+                  <span className="text-xs text-muted-foreground">{t.due_date}</span>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center py-4 text-muted-foreground">
+            <CheckCircle2 className="h-7 w-7 mb-1 text-green-500" />
+            <p className="text-sm">No pending CRM tasks</p>
+          </div>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Critical Tickets */}
         <div className="bg-card border border-border rounded-xl p-4">
@@ -138,29 +247,32 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Recent Alerts */}
+        {/* Overdue Invoices */}
         <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-foreground">Recent RMM Alerts</h2>
-            <Link to="/rmm" className="text-xs text-blue-500 hover:underline">View all</Link>
+            <h2 className="text-sm font-semibold text-foreground">Overdue Invoices</h2>
+            <Link to="/invoices" className="text-xs text-blue-500 hover:underline">View all</Link>
           </div>
-          {recentAlerts.length === 0 ? (
+          {invoices.length === 0 ? (
             <div className="flex flex-col items-center py-6 text-muted-foreground">
               <CheckCircle2 className="h-8 w-8 mb-2 text-green-500" />
-              <p className="text-sm">No open alerts</p>
+              <p className="text-sm">No overdue invoices</p>
             </div>
           ) : (
             <div className="space-y-2">
-              {recentAlerts.map(a => (
-                <div key={a.id} className="flex items-center gap-3 p-2 rounded-lg bg-muted">
-                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${a.severity === "Critical" ? "bg-red-500" : a.severity === "Warning" ? "bg-yellow-500" : "bg-blue-500"}`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-foreground truncate">{a.message}</p>
-                    <p className="text-xs text-muted-foreground">{a.alert_type}</p>
-                  </div>
-                  <span className={`px-2 py-0.5 rounded text-xs ${a.severity === "Critical" ? "bg-red-500/20 text-red-500" : "bg-yellow-500/20 text-yellow-600"}`}>{a.severity}</span>
-                </div>
-              ))}
+              {invoices.slice(0, 5).map(inv => {
+                const client = clients.find(c => c.id === inv.client_id);
+                return (
+                  <Link key={inv.id} to="/invoices"
+                    className="flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-accent transition-colors">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">{client?.company_name || "Unknown"}</p>
+                      <p className="text-xs text-muted-foreground">#{inv.invoice_number} • Due {inv.due_date}</p>
+                    </div>
+                    <span className="text-sm font-semibold text-red-500">£{(inv.total || 0).toFixed(2)}</span>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </div>
