@@ -8,6 +8,8 @@ import {
   Shield, RotateCcw, CheckCircle, XCircle
 } from "lucide-react";
 import ClientFormModal from "@/components/clients/ClientFormModal";
+import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
+import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -34,6 +36,8 @@ export default function ClientDetail() {
   const [tab, setTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [showEdit, setShowEdit] = useState(false);
+  const [editInvoice, setEditInvoice] = useState(null);
+  const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState("");
 
@@ -290,26 +294,69 @@ export default function ClientDetail() {
 
       {/* Invoices */}
       {tab === "invoices" && (
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead><tr className="border-b border-border bg-muted/50">
-              {["Invoice #", "Date", "Due Date", "Status", "Total", "Paid"].map(h => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>
-              {invoices.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No invoices</td></tr> : invoices.map(inv => (
-                <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 ${inv.status === "Overdue" ? "bg-red-50/50" : ""}`}>
-                  <td className="px-4 py-2.5 font-mono text-xs">{inv.invoice_number}</td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date}</td>
-                  <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded text-xs ${inv.status === "Overdue" ? "bg-red-500/20 text-red-600" : inv.status === "Paid" ? "bg-green-500/20 text-green-600" : "bg-muted text-muted-foreground"}`}>{inv.status}</span></td>
-                  <td className="px-4 py-2.5 font-medium">£{(inv.total || 0).toFixed(2)}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">£{(inv.amount_paid || 0).toFixed(2)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setEditInvoice({ client_id: id })}>+ New Invoice</Button>
+          </div>
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <table className="w-full text-sm">
+              <thead><tr className="border-b border-border bg-muted/50">
+                {["Invoice #", "Date", "Due Date", "Status", "Total", "Paid", "Balance", ""].map(h => (
+                  <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+                ))}
+              </tr></thead>
+              <tbody>
+                {invoices.length === 0
+                  ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
+                  : invoices.map(inv => (
+                  <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`}>
+                    <td className="px-4 py-2.5 font-mono text-xs font-medium">{inv.invoice_number}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date || "-"}</td>
+                    <td className="px-4 py-2.5">
+                      <span className={`px-2 py-0.5 rounded text-xs ${
+                        inv.status === "Overdue" ? "bg-red-500/20 text-red-600" :
+                        inv.status === "Paid" ? "bg-green-500/20 text-green-600" :
+                        inv.status === "Partial" ? "bg-yellow-500/20 text-yellow-600" :
+                        "bg-muted text-muted-foreground"}`}>{inv.status}</span>
+                    </td>
+                    <td className="px-4 py-2.5 font-medium">£{(inv.total || 0).toFixed(2)}</td>
+                    <td className="px-4 py-2.5 text-green-600">£{(inv.amount_paid || 0).toFixed(2)}</td>
+                    <td className="px-4 py-2.5 font-medium text-orange-600">£{Math.max(0, (inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditInvoice(inv)}>Edit</Button>
+                        {inv.status !== "Paid" && inv.status !== "Cancelled" && (
+                          <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700" onClick={() => setPaymentInvoice(inv)}>+ Pay</Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {invoices.some(inv => (inv.payments || []).length > 0) && (
+            <div className="bg-card border border-border rounded-xl p-4">
+              <h3 className="text-sm font-semibold text-foreground mb-3">Payment History</h3>
+              <div className="space-y-2">
+                {invoices
+                  .flatMap(inv => (inv.payments || []).map((p, i) => ({ ...p, invoice_number: inv.invoice_number, _key: `${inv.id}_${i}` })))
+                  .sort((a, b) => (b.payment_date || "").localeCompare(a.payment_date || ""))
+                  .map(p => (
+                  <div key={p._key} className="flex items-center justify-between text-sm border-b border-border/50 pb-2 last:border-0 last:pb-0">
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-muted-foreground w-24">{p.payment_date}</span>
+                      <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">{p.payment_type}</span>
+                      <span className="text-xs text-muted-foreground">INV {p.invoice_number}</span>
+                      {p.reference && <span className="text-xs text-muted-foreground italic">{p.reference}</span>}
+                    </div>
+                    <span className="font-semibold text-green-600">£{(p.amount || 0).toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -411,6 +458,22 @@ export default function ClientDetail() {
           allClients={allClients.filter(c => c.id !== id)}
           onClose={() => setShowEdit(false)}
           onSave={() => { setShowEdit(false); load(); }}
+        />
+      )}
+      {editInvoice && (
+        <InvoiceFormModal
+          invoice={editInvoice?.id ? editInvoice : null}
+          clients={allClients}
+          onClose={() => setEditInvoice(null)}
+          onSave={() => { setEditInvoice(null); load(); }}
+        />
+      )}
+      {paymentInvoice && (
+        <RecordPaymentModal
+          invoice={paymentInvoice}
+          clients={allClients}
+          onClose={() => setPaymentInvoice(null)}
+          onSave={() => { setPaymentInvoice(null); load(); }}
         />
       )}
     </div>
