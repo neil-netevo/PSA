@@ -1,0 +1,114 @@
+{
+  "name": "CRMTask",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "title": {
+      "type": "string",
+      "title": "Task Title"
+    },
+    "task_type": {
+      "type": "string",
+      "title": "Task Type",
+      "enum": [
+        "Contract Renewal",
+        "Trial End",
+        "Onboarding",
+        "Review",
+        "Follow-up",
+        "Milestone",
+        "Custom"
+      ]
+    },
+    "contact_method": {
+      "type": "string",
+      "title": "Contact Method",
+      "enum": [
+        "Email",
+        "Phone Call",
+        "SMS",
+        "Meeting",
+        "Video Call"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Pending",
+        "In Progress",
+        "Completed",
+        "Snoozed",
+        "Cancelled"
+      ],
+      "default": "Pending"
+    },
+    "priority": {
+      "type": "string",
+      "title": "Priority",
+      "enum": [
+        "High",
+        "Medium",
+        "Low"
+      ],
+      "default": "Medium"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Due Date"
+    },
+    "completed_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Completed Date"
+    },
+    "assigned_to": {
+      "type": "string",
+      "title": "Assigned To"
+    },
+    "related_entity_type": {
+      "type": "string",
+      "title": "Related To",
+      "enum": [
+        "Contract",
+        "Ticket",
+        "Invoice",
+        "Quote",
+        "None"
+      ]
+    },
+    "related_entity_id": {
+      "type": "string",
+      "title": "Related Record ID"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes / Agenda"
+    },
+    "outcome": {
+      "type": "string",
+      "title": "Outcome / Call Notes"
+    },
+    "auto_triggered": {
+      "type": "boolean",
+      "title": "Auto-triggered",
+      "default": false
+    },
+    "snooze_until": {
+      "type": "string",
+      "format": "date",
+      "title": "Snoozed Until"
+    }
+  },
+  "required": [
+    "client_id",
+    "title",
+    "task_type",
+    "due_date",
+    "status"
+  ]
+}

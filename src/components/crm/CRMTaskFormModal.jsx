@@ -1,0 +1,120 @@
+import { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+export default function CRMTaskFormModal({ task, clients, onClose, onSave }) {
+  const [form, setForm] = useState(task || {
+    client_id: "", title: "", task_type: "Follow-up", contact_method: "Phone Call",
+    status: "Pending", priority: "Medium", due_date: "", notes: "", outcome: "",
+    assigned_to: "", related_entity_type: "None", completed_date: ""
+  });
+  const [saving, setSaving] = useState(false);
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const save = async () => {
+    setSaving(true);
+    const data = { ...form };
+    if (data.status === "Completed" && !data.completed_date) {
+      data.completed_date = new Date().toISOString().split("T")[0];
+    }
+    if (task?.id) await base44.entities.CRMTask.update(task.id, data);
+    else await base44.entities.CRMTask.create(data);
+    setSaving(false);
+    onSave();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-4 border-b border-slate-800">
+          <h2 className="text-lg font-semibold text-white">{task ? "Edit CRM Task" : "New CRM Task"}</h2>
+          <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+        </div>
+        <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Client</label>
+            <select value={form.client_id} onChange={e => set("client_id", e.target.value)}
+              className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+              <option value="">-- Select --</option>
+              {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Task Type</label>
+            <select value={form.task_type} onChange={e => set("task_type", e.target.value)}
+              className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+              {["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Custom"].map(t => <option key={t}>{t}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-2">
+            <label className="text-xs text-slate-400 mb-1 block">Title</label>
+            <Input value={form.title} onChange={e => set("title", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Contact Method</label>
+            <select value={form.contact_method} onChange={e => set("contact_method", e.target.value)}
+              className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+              {["Email", "Phone Call", "SMS", "Meeting", "Video Call"].map(m => <option key={m}>{m}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Priority</label>
+            <select value={form.priority} onChange={e => set("priority", e.target.value)}
+              className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+              {["High", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Due Date</label>
+            <Input type="date" value={form.due_date} onChange={e => set("due_date", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Status</label>
+            <select value={form.status} onChange={e => set("status", e.target.value)}
+              className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+              {["Pending", "In Progress", "Completed", "Snoozed", "Cancelled"].map(s => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Assigned To</label>
+            <Input value={form.assigned_to || ""} onChange={e => set("assigned_to", e.target.value)} placeholder="Team member..." className="bg-slate-800 border-slate-700 text-white text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-slate-400 mb-1 block">Related To</label>
+            <select value={form.related_entity_type || "None"} onChange={e => set("related_entity_type", e.target.value)}
+              className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+              {["Contract", "Ticket", "Invoice", "Quote", "None"].map(r => <option key={r}>{r}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-2">
+            <label className="text-xs text-slate-400 mb-1 block">Notes / Agenda</label>
+            <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={3}
+              className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
+          </div>
+          {form.status === "Completed" && (
+            <div className="md:col-span-2">
+              <label className="text-xs text-slate-400 mb-1 block">Outcome / Call Notes</label>
+              <textarea value={form.outcome || ""} onChange={e => set("outcome", e.target.value)} rows={3}
+                placeholder="What was discussed, agreed, or actioned..."
+                className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
+            </div>
+          )}
+          {form.status === "Snoozed" && (
+            <div>
+              <label className="text-xs text-slate-400 mb-1 block">Snooze Until</label>
+              <Input type="date" value={form.snooze_until || ""} onChange={e => set("snooze_until", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+            </div>
+          )}
+        </div>
+        <div className="flex justify-end gap-2 p-4 border-t border-slate-800">
+          <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+          <Button onClick={save} disabled={saving || !form.title || !form.client_id || !form.due_date} className="bg-blue-600 hover:bg-blue-700">
+            {saving ? "Saving..." : "Save Task"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

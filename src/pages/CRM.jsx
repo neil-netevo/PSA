@@ -1,0 +1,238 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { Link } from "react-router-dom";
+import {
+  Phone, Mail, MessageSquare, Video, Users, Plus, CheckCircle2,
+  Clock, AlertTriangle, Calendar, RefreshCw, Filter, Building2,
+  ChevronRight, Bell, Repeat
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import CRMTaskFormModal from "@/components/crm/CRMTaskFormModal";
+
+const WORKING_DAYS_AHEAD = 5;
+
+function addWorkingDays(date, days) {
+  const d = new Date(date);
+  let added = 0;
+  while (added < days) {
+    d.setDate(d.getDate() + 1);
+    const dow = d.getDay();
+    if (dow !== 0 && dow !== 6) added++;
+  }
+  return d;
+}
+
+function isWithinWorkingDays(dateStr, days) {
+  if (!dateStr) return false;
+  const target = new Date(dateStr);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const limit = addWorkingDays(today, days);
+  return target >= today && target <= limit;
+}
+
+function isOverdue(dateStr) {
+  if (!dateStr) return false;
+  return new Date(dateStr) < new Date(new Date().setHours(0, 0, 0, 0));
+}
+
+const methodIcon = (m) => {
+  if (m === "Email") return <Mail className="h-3.5 w-3.5" />;
+  if (m === "SMS") return <MessageSquare className="h-3.5 w-3.5" />;
+  if (m === "Video Call") return <Video className="h-3.5 w-3.5" />;
+  return <Phone className="h-3.5 w-3.5" />;
+};
+
+const priorityColor = { High: "text-red-400 bg-red-500/10 border-red-500/30", Medium: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30", Low: "text-green-400 bg-green-500/10 border-green-500/30" };
+const typeColor = {
+  "Contract Renewal": "bg-purple-500/20 text-purple-300",
+  "Trial End": "bg-orange-500/20 text-orange-300",
+  "Onboarding": "bg-blue-500/20 text-blue-300",
+  "Review": "bg-cyan-500/20 text-cyan-300",
+  "Follow-up": "bg-slate-500/20 text-slate-300",
+  "Milestone": "bg-green-500/20 text-green-300",
+  "Custom": "bg-gray-500/20 text-gray-300",
+};
+
+export default function CRM() {
+  const [tasks, setTasks] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [contracts, setContracts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editTask, setEditTask] = useState(null);
+  const [activeTab, setActiveTab] = useState("upcoming");
+  const [filterType, setFilterType] = useState("");
+  const [autoTriggered, setAutoTriggered] = useState([]);
+
+  useEffect(() => { loadData(); }, []);
+
+  const loadData = async () => {
+    setLoading(true);
+    const [t, c, co] = await Promise.all([
+      base44.entities.CRMTask.list("-due_date"),
+      base44.entities.Client.filter({ archived: false }),
+      base44.entities.Contract.list("-end_date")
+    ]);
+    setTasks(t);
+    setClients(c);
+    setContracts(co);
+    // Generate auto-alerts from contracts ending within 5 working days
+    const today = new Date(); today.setHours(0,0,0,0);
+    const triggered = co.filter(con => {
+      if (!con.end_date || con.status === "Cancelled" || con.status === "Expired") return false;
+      return isWithinWorkingDays(con.end_date, WORKING_DAYS_AHEAD) || isOverdue(con.end_date);
+    }).map(con => ({
+      _auto: true,
+      id: `auto_${con.id}`,
+      contract_id: con.id,
+      client_id: con.client_id,
+      title: `Contract Ending: ${con.title}`,
+      task_type: "Contract Renewal",
+      due_date: con.end_date,
+      status: "Pending",
+      priority: isOverdue(con.end_date) ? "High" : "Medium",
+      contact_method: "Phone Call",
+      notes: `Contract #${con.contract_number} ends on ${con.end_date}. Value: £${(con.value || 0).toFixed(2)}`
+    }));
+    setAutoTriggered(triggered);
+    setLoading(false);
+  };
+
+  const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
+
+  const allTasks = [...autoTriggered.filter(a => !tasks.some(t => t.related_entity_id === a.contract_id && t.task_type === "Contract Renewal")), ...tasks];
+
+  const upcoming = allTasks.filter(t => t.status !== "Completed" && t.status !== "Cancelled" && (isWithinWorkingDays(t.due_date, WORKING_DAYS_AHEAD) || isOverdue(t.due_date)));
+  const active = allTasks.filter(t => t.status === "Pending" || t.status === "In Progress");
+  const completed = tasks.filter(t => t.status === "Completed");
+
+  const filtered = (list) => filterType ? list.filter(t => t.task_type === filterType) : list;
+
+  const tabList = [
+    { key: "upcoming", label: "Action Required", count: upcoming.length, color: "text-red-400" },
+    { key: "active", label: "All Active", count: active.length, color: "text-blue-400" },
+    { key: "completed", label: "Completed", count: completed.length, color: "text-green-400" },
+  ];
+
+  const currentList = filtered(activeTab === "upcoming" ? upcoming : activeTab === "active" ? active : completed);
+
+  const handleComplete = async (task) => {
+    if (task._auto) {
+      // Create real task as completed
+      await base44.entities.CRMTask.create({ ...task, _auto: undefined, id: undefined, status: "Completed", completed_date: new Date().toISOString().split("T")[0], related_entity_type: "Contract", related_entity_id: task.contract_id });
+    } else {
+      await base44.entities.CRMTask.update(task.id, { status: "Completed", completed_date: new Date().toISOString().split("T")[0] });
+    }
+    loadData();
+  };
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Users className="h-6 w-6 text-blue-500" /> CRM</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Client communication pipeline & contact schedule</p>
+        </div>
+        <Button onClick={() => { setEditTask(null); setShowModal(true); }} className="bg-blue-600 hover:bg-blue-700">
+          <Plus className="h-4 w-4 mr-1" /> New Task
+        </Button>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: "Action Required", value: upcoming.length, icon: AlertTriangle, color: "text-red-400", bg: "bg-red-500/10" },
+          { label: "Active Tasks", value: active.length, icon: Clock, color: "text-blue-400", bg: "bg-blue-500/10" },
+          { label: "Due This Week", value: allTasks.filter(t => isWithinWorkingDays(t.due_date, 5) && t.status !== "Completed").length, icon: Calendar, color: "text-yellow-400", bg: "bg-yellow-500/10" },
+          { label: "Completed", value: completed.length, icon: CheckCircle2, color: "text-green-400", bg: "bg-green-500/10" },
+        ].map(({ label, value, icon: Icon, color, bg }) => (
+          <div key={label} className={`rounded-xl border border-border p-4 ${bg} flex items-center gap-3`}>
+            <Icon className={`h-6 w-6 ${color}`} />
+            <div><div className={`text-2xl font-bold ${color}`}>{value}</div><div className="text-xs text-muted-foreground">{label}</div></div>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs + Filter */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="flex gap-1 bg-muted rounded-lg p-1">
+          {tabList.map(({ key, label, count, color }) => (
+            <button key={key} onClick={() => setActiveTab(key)}
+              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${activeTab === key ? "bg-card shadow text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              {label} {count > 0 && <span className={`ml-1 text-xs font-bold ${color}`}>{count}</span>}
+            </button>
+          ))}
+        </div>
+        <select value={filterType} onChange={e => setFilterType(e.target.value)}
+          className="rounded-md bg-card border border-border text-foreground text-sm px-3 py-1.5">
+          <option value="">All Types</option>
+          {["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Custom"].map(t => <option key={t}>{t}</option>)}
+        </select>
+      </div>
+
+      {/* Task List */}
+      {loading ? (
+        <div className="text-center py-12 text-muted-foreground">Loading...</div>
+      ) : currentList.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <CheckCircle2 className="h-12 w-12 mx-auto mb-3 opacity-30" />
+          <p>No tasks here.</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {currentList.map(task => {
+            const client = clientMap[task.client_id];
+            const overdue = isOverdue(task.due_date);
+            return (
+              <div key={task.id} className={`bg-card border rounded-xl p-4 flex items-start gap-4 hover:border-primary/50 transition-colors ${overdue && task.status !== "Completed" ? "border-red-500/40" : "border-border"}`}>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    {task._auto && <span className="text-xs bg-orange-500/20 text-orange-300 border border-orange-500/30 rounded px-1.5 py-0.5 flex items-center gap-1"><Bell className="h-3 w-3" /> Auto</span>}
+                    <span className={`text-xs rounded px-2 py-0.5 ${typeColor[task.task_type] || typeColor["Custom"]}`}>{task.task_type}</span>
+                    <span className={`text-xs border rounded px-2 py-0.5 ${priorityColor[task.priority] || priorityColor["Medium"]}`}>{task.priority}</span>
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">{methodIcon(task.contact_method)} {task.contact_method}</span>
+                  </div>
+                  <p className="text-sm font-medium text-foreground">{task.title}</p>
+                  {client && (
+                    <Link to={`/clients/${client.id}`} className="text-xs text-blue-400 hover:underline flex items-center gap-1 mt-0.5">
+                      <Building2 className="h-3 w-3" /> {client.company_name}
+                    </Link>
+                  )}
+                  {task.notes && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{task.notes}</p>}
+                  {task.outcome && <p className="text-xs text-green-400 mt-1 italic">✓ {task.outcome}</p>}
+                </div>
+                <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                  <span className={`text-xs font-medium ${overdue && task.status !== "Completed" ? "text-red-400" : "text-muted-foreground"}`}>
+                    {overdue && task.status !== "Completed" ? "⚠ " : ""}{task.due_date}
+                  </span>
+                  {task.assigned_to && <span className="text-xs text-muted-foreground">{task.assigned_to}</span>}
+                  {task.status !== "Completed" && task.status !== "Cancelled" && (
+                    <div className="flex gap-1.5">
+                      <Button size="sm" variant="outline" className="h-7 text-xs border-slate-600"
+                        onClick={() => { setEditTask(task._auto ? { ...task, _auto: undefined, id: undefined, related_entity_type: "Contract", related_entity_id: task.contract_id } : task); setShowModal(true); }}>
+                        Edit
+                      </Button>
+                      <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700" onClick={() => handleComplete(task)}>
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showModal && (
+        <CRMTaskFormModal
+          task={editTask}
+          clients={clients}
+          onClose={() => { setShowModal(false); setEditTask(null); }}
+          onSave={() => { setShowModal(false); setEditTask(null); loadData(); }}
+        />
+      )}
+    </div>
+  );
+}

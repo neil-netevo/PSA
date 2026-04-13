@@ -21,6 +21,7 @@ import Settings from "@/pages/Settings";
 import ClientDetail from "@/pages/ClientDetail";
 import TicketDetail from "@/pages/TicketDetail";
 import ClientPortal from "@/pages/ClientPortal";
+import CRM from "@/pages/CRM";
 
 const queryClient = new QueryClient();
 
@@ -59,6 +60,7 @@ function AuthenticatedApp() {
         <Route path="/quotes" element={<Quotes />} />
         <Route path="/invoices" element={<Invoices />} />
         <Route path="/contracts" element={<Contracts />} />
+        <Route path="/crm" element={<CRM />} />
         <Route path="/recurring" element={<RecurringSchedules />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/security" element={<Security />} />
