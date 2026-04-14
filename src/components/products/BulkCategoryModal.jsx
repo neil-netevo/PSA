@@ -9,9 +9,9 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
   const [subSubCategory, setSubSubCategory] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const [applyCategory, setApplyCategory] = useState(true);
-  const [applySubCat, setApplySubCat] = useState(true);
-  const [applySubSubCat, setApplySubSubCat] = useState(true);
+  const [applyCategory, setApplyCategory] = useState(false);
+  const [applySubCat, setApplySubCat] = useState(false);
+  const [applySubSubCat, setApplySubSubCat] = useState(false);
 
   const topLevel = useMemo(() => categories.filter(c => !c.parent_id), [categories]);
 
@@ -59,7 +59,7 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
         </div>
 
         <p className="text-sm text-muted-foreground">
-          Updating <strong>{selectedIds.length}</strong> product{selectedIds.length !== 1 ? "s" : ""}. Untick any field to skip it.
+          Updating <strong>{selectedIds.length}</strong> product{selectedIds.length !== 1 ? "s" : ""}. Tick the fields you want to update.
         </p>
 
         {/* Category */}
@@ -71,7 +71,7 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
           <select
             disabled={!applyCategory}
             value={categoryId}
-            onChange={e => { setCategoryId(e.target.value); setSubCategory(""); setSubSubCategory(""); }}
+            onChange={e => { setCategoryId(e.target.value); setSubCategory(""); setSubSubCategory(""); if (e.target.value) setApplyCategory(true); }}
             className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
           >
             <option value="">— None / Clear —</option>
@@ -89,7 +89,7 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
             <select
               disabled={!applySubCat}
               value={subCategory}
-              onChange={e => { setSubCategory(e.target.value); setSubSubCategory(""); }}
+              onChange={e => { setSubCategory(e.target.value); setSubSubCategory(""); if (e.target.value) setApplySubCat(true); }}
               className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
             >
               <option value="">— None / Clear —</option>
@@ -99,7 +99,7 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
             <input
               disabled={!applySubCat}
               value={subCategory}
-              onChange={e => { setSubCategory(e.target.value); setSubSubCategory(""); }}
+              onChange={e => { setSubCategory(e.target.value); setSubSubCategory(""); if (e.target.value) setApplySubCat(true); }}
               placeholder="Sub-category name..."
               className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
             />
@@ -117,7 +117,7 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
             <select
               disabled={!applySubSubCat}
               value={subSubCategory}
-              onChange={e => setSubSubCategory(e.target.value)}
+              onChange={e => { setSubSubCategory(e.target.value); if (e.target.value) setApplySubSubCat(true); }}
               className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
             >
               <option value="">— None / Clear —</option>
@@ -127,7 +127,7 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
             <input
               disabled={!applySubSubCat}
               value={subSubCategory}
-              onChange={e => setSubSubCategory(e.target.value)}
+              onChange={e => { setSubSubCategory(e.target.value); if (e.target.value) setApplySubSubCat(true); }}
               placeholder={subCategory ? "Sub-sub-category name..." : "Select a sub-category first"}
               className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
             />
