@@ -5,6 +5,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
+import { useColumnConfig } from "@/hooks/useColumnConfig";
+import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
+import ResizableTh from "@/components/shared/ResizableTh";
+
+const DEFAULT_TICKET_COLUMNS = [
+  { key: "ticket_number", label: "#", width: 80 },
+  { key: "title", label: "Title", width: 260 },
+  { key: "ticket_type", label: "Type", width: 140 },
+  { key: "client_id", label: "Client", width: 160 },
+  { key: "assigned_to", label: "Assigned To", width: 130, visible: false },
+  { key: "status", label: "Status", width: 140 },
+  { key: "priority", label: "Priority", width: 100 },
+  { key: "sla_due_date", label: "SLA Due", width: 100 },
+  { key: "due_date", label: "Due Date", width: 100, visible: false },
+  { key: "created_date", label: "Created", width: 100, visible: false },
+];
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -29,6 +45,7 @@ export default function Tickets() {
   const [bulkStatus, setBulkStatus] = useState("");
   const [bulkPriority, setBulkPriority] = useState("");
   const [bulkAssignee, setBulkAssignee] = useState("");
+  const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS);
 
   const load = () => {
     Promise.all([
@@ -136,6 +153,7 @@ export default function Tickets() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-accent">List</Button>
           <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
+          <ColumnCustomizer columns={ticketCols} onToggle={toggleColumn} onReset={resetColumns} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Ticket
           </Button>
@@ -192,48 +210,59 @@ export default function Tickets() {
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
-              {[["ticket_number", "#"], ["title", "Title"], ["ticket_type", "Type"], ["client_id", "Client"], ["status", "Status"], ["priority", "Priority"], ["sla_due_date", "SLA Due"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
-                  <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
-                </th>
+              {visibleColumns.map(col => (
+                <ResizableTh key={col.key} width={col.width} onWidthChange={w => setWidth(col.key, w)} onClick={() => handleSort(col.key)} className="cursor-pointer hover:text-foreground">
+                  <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span>
+                </ResizableTh>
               ))}
-              <th className="px-4 py-3" />
+              <th className="px-4 py-3 w-16" />
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
+              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
             ) : filtered.map(t => (
               <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
                 className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
                 <td className="px-4 py-2.5" onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
                   <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
                 </td>
-                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{t.ticket_number || t.id?.slice(0, 6)}</td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <Link to={`/tickets/${t.id}`} className="font-medium text-foreground hover:text-blue-500">{t.title}</Link>
-                    {isSLABreached(t) && <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />}
-                  </div>
-                </td>
-                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{t.ticket_type}</span></td>
-                <td className="px-4 py-3 text-muted-foreground">{getClientName(t.client_id)}</td>
-                <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[t.status] || "slate"}-500/20 text-${statusColors[t.status] || "slate"}-600`}>{t.status}</span>
-                </td>
-                <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
-                </td>
-                <td className="px-4 py-3 text-xs text-muted-foreground">
-                  {t.sla_due_date ? (
-                    <span className={isSLABreached(t) ? "text-red-500" : "text-muted-foreground"}>
-                      {new Date(t.sla_due_date).toLocaleDateString("en-GB")}
-                    </span>
-                  ) : "-"}
-                </td>
-                <td className="px-4 py-3">
+                {visibleColumns.map(col => {
+                  const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
+                  if (col.key === "ticket_number") return <td key={col.key} style={style} className="px-4 py-3 font-mono text-xs text-muted-foreground truncate">#{t.ticket_number || t.id?.slice(0, 6)}</td>;
+                  if (col.key === "title") return (
+                    <td key={col.key} style={style} className="px-4 py-3 truncate">
+                      <div className="flex items-center gap-2">
+                        <Link to={`/tickets/${t.id}`} className="font-medium text-foreground hover:text-blue-500 truncate">{t.title}</Link>
+                        {isSLABreached(t) && <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />}
+                      </div>
+                    </td>
+                  );
+                  if (col.key === "ticket_type") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{t.ticket_type}</span></td>;
+                  if (col.key === "client_id") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{getClientName(t.client_id)}</td>;
+                  if (col.key === "assigned_to") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{t.assigned_to || "-"}</td>;
+                  if (col.key === "status") return (
+                    <td key={col.key} style={style} className="px-4 py-3 truncate">
+                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[t.status] || "slate"}-500/20 text-${statusColors[t.status] || "slate"}-600`}>{t.status}</span>
+                    </td>
+                  );
+                  if (col.key === "priority") return (
+                    <td key={col.key} style={style} className="px-4 py-3 truncate">
+                      <span className={`px-2 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
+                    </td>
+                  );
+                  if (col.key === "sla_due_date") return (
+                    <td key={col.key} style={style} className="px-4 py-3 text-xs truncate">
+                      {t.sla_due_date ? <span className={isSLABreached(t) ? "text-red-500" : "text-muted-foreground"}>{new Date(t.sla_due_date).toLocaleDateString("en-GB")}</span> : "-"}
+                    </td>
+                  );
+                  if (col.key === "due_date") return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>;
+                  if (col.key === "created_date") return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{t.created_date ? new Date(t.created_date).toLocaleDateString("en-GB") : "-"}</td>;
+                  return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{String(t[col.key] ?? "-")}</td>;
+                })}
+                <td className="px-4 py-3 w-16">
                   <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7">View</Button></Link>
                 </td>
               </tr>

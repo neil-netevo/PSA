@@ -8,6 +8,23 @@ import MergeClientsModal from "@/components/clients/MergeClientsModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientFormModal from "@/components/clients/ClientFormModal";
+import { useColumnConfig } from "@/hooks/useColumnConfig";
+import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
+import ResizableTh from "@/components/shared/ResizableTh";
+
+const DEFAULT_CLIENT_COLUMNS = [
+  { key: "company_name", label: "Client Name", width: 200 },
+  { key: "contact", label: "Contact", width: 140 },
+  { key: "email", label: "Email", width: 180 },
+  { key: "phone", label: "Phone", width: 130 },
+  { key: "client_type", label: "Type", width: 120 },
+  { key: "status", label: "Status", width: 100 },
+  { key: "city", label: "City", width: 120 },
+  { key: "postcode", label: "Postcode", width: 100, visible: false },
+  { key: "client_ref", label: "Client ID", width: 90, visible: false },
+  { key: "payment_terms", label: "Payment Terms", width: 130, visible: false },
+  { key: "account_number", label: "Account #", width: 100, visible: false },
+];
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -28,6 +45,7 @@ export default function Clients() {
   const [showArchived, setShowArchived] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
   const [selected, setSelected] = useState([]);
+  const { columns: clientCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("clients_columns", DEFAULT_CLIENT_COLUMNS);
 
   const load = () => {
     Promise.all([
@@ -291,6 +309,7 @@ export default function Clients() {
           <Button variant="outline" size="sm" onClick={handleRemoveDuplicates} className="text-orange-500 border-orange-300 hover:bg-orange-50"><Trash2 className="h-4 w-4 mr-1" /> Deduplicate</Button>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
+          <ColumnCustomizer columns={clientCols} onToggle={toggleColumn} onReset={resetColumns} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditClient(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Client
           </Button>
@@ -325,20 +344,19 @@ export default function Clients() {
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
-              {[["company_name", "Client Name"], ["first_name", "Contact"], ["email", "Email"], ["phone", "Phone"], ["client_type", "Type"], ["status", "Status"], ["city", "City"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground"
-                  onClick={() => handleSort(f)}>
-                  <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
-                </th>
+              {visibleColumns.map(col => (
+                <ResizableTh key={col.key} width={col.width} onWidthChange={w => setWidth(col.key, w)} onClick={() => handleSort(col.key)} className="cursor-pointer hover:text-foreground">
+                  <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span>
+                </ResizableTh>
               ))}
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
+              <th className="px-4 py-3 w-24 text-left text-xs font-medium text-muted-foreground">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No clients found</td></tr>
+              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No clients found</td></tr>
             ) : filtered.map(c => {
               const hasProblem = problemMap[c.id];
               const parentName = c.parent_client_id ? getParentName(c.parent_client_id) : null;
@@ -349,27 +367,39 @@ export default function Clients() {
                   <td className="px-4 py-3" onClick={e => { e.stopPropagation(); toggleSelect(c.id); }}>
                     <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggleSelect(c.id)} className="rounded" />
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-foreground">{c.company_name}</div>
-                    {parentName && (
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                        <Link2 className="h-2.5 w-2.5" />{parentName}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-foreground">{[c.first_name, c.last_name].filter(Boolean).join(" ") || "-"}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {c.email && <a href={`mailto:${c.email}`} onClick={e => e.stopPropagation()} className="hover:text-blue-500">{c.email}</a>}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {c.phone && <a href={`tel:${c.phone}`} onClick={e => e.stopPropagation()} className="hover:text-green-500">{c.phone}</a>}
-                  </td>
-                  <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{c.city}</td>
-                  <td className="px-4 py-3">
+                  {visibleColumns.map(col => {
+                    const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
+                    if (col.key === "company_name") return (
+                      <td key={col.key} style={style} className="px-4 py-3 truncate">
+                        <div className="font-medium text-foreground truncate">{c.company_name}</div>
+                        {parentName && <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5 truncate"><Link2 className="h-2.5 w-2.5 flex-shrink-0" />{parentName}</div>}
+                      </td>
+                    );
+                    if (col.key === "contact") return <td key={col.key} style={style} className="px-4 py-3 text-foreground truncate">{[c.first_name, c.last_name].filter(Boolean).join(" ") || "-"}</td>;
+                    if (col.key === "email") return (
+                      <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">
+                        {c.email && <a href={`mailto:${c.email}`} onClick={e => e.stopPropagation()} className="hover:text-blue-500 truncate">{c.email}</a>}
+                      </td>
+                    );
+                    if (col.key === "phone") return (
+                      <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">
+                        {c.phone && <a href={`tel:${c.phone}`} onClick={e => e.stopPropagation()} className="hover:text-green-500">{c.phone}</a>}
+                      </td>
+                    );
+                    if (col.key === "client_type") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>;
+                    if (col.key === "status") return (
+                      <td key={col.key} style={style} className="px-4 py-3 truncate">
+                        <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>
+                      </td>
+                    );
+                    if (col.key === "city") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{c.city || "-"}</td>;
+                    if (col.key === "postcode") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{c.postcode || "-"}</td>;
+                    if (col.key === "client_ref") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground font-mono text-xs truncate">{c.client_ref || "-"}</td>;
+                    if (col.key === "payment_terms") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{c.payment_terms || "-"}</td>;
+                    if (col.key === "account_number") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground font-mono text-xs truncate">{c.account_number || "-"}</td>;
+                    return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{String(c[col.key] ?? "-")}</td>;
+                  })}
+                  <td className="px-4 py-3 w-24">
                     <div className="flex gap-1" onClick={e => e.stopPropagation()}>
                       <Button variant="ghost" size="icon" className="h-7 w-7" title="Open" onClick={() => navigate(`/clients/${c.id}`)}>
                         <Eye className="h-3.5 w-3.5" />

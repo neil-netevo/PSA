@@ -6,6 +6,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProductFormModal from "@/components/products/ProductFormModal";
 import BulkCategoryModal from "@/components/products/BulkCategoryModal";
+import { useColumnConfig } from "@/hooks/useColumnConfig";
+import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
+import ResizableTh from "@/components/shared/ResizableTh";
+
+const DEFAULT_PRODUCT_COLUMNS = [
+  { key: "photo", label: "Photo", width: 56 },
+  { key: "name", label: "Product", width: 220 },
+  { key: "sku", label: "SKU", width: 120 },
+  { key: "barcode", label: "Barcode", width: 120, visible: false },
+  { key: "category_id", label: "Category", width: 130 },
+  { key: "product_type", label: "Type", width: 110 },
+  { key: "sell_price", label: "Price", width: 90 },
+  { key: "cost_price", label: "Cost", width: 90, visible: false },
+  { key: "stock_quantity", label: "Stock", width: 80 },
+  { key: "vendor", label: "Vendor", width: 120, visible: false },
+  { key: "location", label: "Location", width: 120, visible: false },
+  { key: "is_active", label: "Active", width: 70, visible: false },
+];
 
 const ALL_FIELDS = [
   "product_id", "name", "sku", "barcode", "description", "long_description",
@@ -34,6 +52,7 @@ export default function Products() {
   const [showTargetImport, setShowTargetImport] = useState(false);
   const [showBulkCategory, setShowBulkCategory] = useState(false);
   const fileRef = useRef();
+  const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS);
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(p => p.id));
@@ -177,6 +196,7 @@ export default function Products() {
           <Button variant="outline" size="sm" onClick={() => setShowTargetImport(true)} className="gap-1"><RefreshCw className="h-4 w-4" /> Target FTP</Button>
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4 mr-1" /> Import CSV</Button>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
+          <ColumnCustomizer columns={productCols} onToggle={toggleColumn} onReset={resetColumns} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditProduct(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Product
           </Button>
@@ -214,39 +234,48 @@ export default function Products() {
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground w-12"></th>
-              {[["name", "Product"], ["sku", "SKU"], ["barcode", "Barcode"], ["category_id", "Category"], ["product_type", "Type"], ["sell_price", "Price"], ["stock_quantity", "Stock"]].map(([f, l]) => (
-                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
-                  <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
-                </th>
+              {visibleColumns.map(col => (
+                <ResizableTh key={col.key} width={col.width} onWidthChange={w => setWidth(col.key, w)}
+                  onClick={col.key !== "photo" ? () => handleSort(col.key) : undefined}
+                  className={col.key !== "photo" ? "cursor-pointer hover:text-foreground" : ""}>
+                  {col.key !== "photo" ? <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span> : ""}
+                </ResizableTh>
               ))}
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
+              <th className="px-4 py-3 w-16 text-left text-xs font-medium text-muted-foreground">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={10} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={10} className="text-center py-12 text-muted-foreground">No products found</td></tr>
+              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No products found</td></tr>
             ) : filtered.map(p => (
               <tr key={p.id} onDoubleClick={() => { setEditProduct(p); setShowModal(true); }}
                 className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(p.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
-                <td className="px-4 py-2.5 pl-4" onClick={e => { e.stopPropagation(); toggleSelect(p.id); }}>
+                <td className="px-4 py-2.5" onClick={e => { e.stopPropagation(); toggleSelect(p.id); }}>
                   <input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggleSelect(p.id)} className="rounded" />
                 </td>
-                <td className="px-4 py-3">
-                  {p.photo_url ? <img src={p.photo_url} className="w-8 h-8 rounded object-cover" alt="" /> : <div className="w-8 h-8 rounded bg-muted flex items-center justify-center"><Package className="h-4 w-4 text-muted-foreground" /></div>}
-                </td>
-                <td className="px-4 py-3 font-medium text-foreground">{p.name}</td>
-                <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{p.sku}</td>
-                <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{p.barcode}</td>
-                <td className="px-4 py-3 text-muted-foreground">{getCatName(p.category_id)}</td>
-                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{p.product_type}</span></td>
-                <td className="px-4 py-3 text-green-600 font-medium">£{(p.sell_price || 0).toFixed(2)}</td>
-                <td className="px-4 py-3">
-                  <span className={`font-medium ${p.stock_quantity <= (p.min_stock_level || 0) ? "text-red-500" : "text-foreground"}`}>{p.stock_quantity || 0}</span>
-                </td>
-                <td className="px-4 py-3">
+                {visibleColumns.map(col => {
+                  const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
+                  if (col.key === "photo") return (
+                    <td key={col.key} style={style} className="px-2 py-2">
+                      {p.photo_url ? <img src={p.photo_url} className="w-8 h-8 rounded object-cover" alt="" /> : <div className="w-8 h-8 rounded bg-muted flex items-center justify-center"><Package className="h-4 w-4 text-muted-foreground" /></div>}
+                    </td>
+                  );
+                  if (col.key === "name") return <td key={col.key} style={style} className="px-4 py-3 font-medium text-foreground truncate">{p.name}</td>;
+                  if (col.key === "sku") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground font-mono text-xs truncate">{p.sku}</td>;
+                  if (col.key === "barcode") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground font-mono text-xs truncate">{p.barcode}</td>;
+                  if (col.key === "category_id") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{getCatName(p.category_id)}</td>;
+                  if (col.key === "product_type") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{p.product_type}</span></td>;
+                  if (col.key === "sell_price") return <td key={col.key} style={style} className="px-4 py-3 text-green-600 font-medium truncate">£{(p.sell_price || 0).toFixed(2)}</td>;
+                  if (col.key === "cost_price") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">£{(p.cost_price || 0).toFixed(2)}</td>;
+                  if (col.key === "stock_quantity") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className={`font-medium ${p.stock_quantity <= (p.min_stock_level || 0) ? "text-red-500" : "text-foreground"}`}>{p.stock_quantity || 0}</span></td>;
+                  if (col.key === "vendor") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{p.vendor || "-"}</td>;
+                  if (col.key === "location") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{p.location || "-"}</td>;
+                  if (col.key === "is_active") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className={`text-xs font-medium ${p.is_active ? "text-green-600" : "text-red-500"}`}>{p.is_active ? "Yes" : "No"}</span></td>;
+                  return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{String(p[col.key] ?? "-")}</td>;
+                })}
+                <td className="px-4 py-3 w-16">
                   <Button variant="ghost" size="sm" onClick={() => { setEditProduct(p); setShowModal(true); }} className="text-xs h-7">Edit</Button>
                 </td>
               </tr>
