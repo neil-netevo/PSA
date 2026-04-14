@@ -148,8 +148,8 @@ export default function Tickets() {
   }
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
-      <div className="flex-shrink-0 px-4 pt-4 space-y-3">
+    <div className="flex flex-col h-full w-full overflow-hidden">
+      <div className="flex-shrink-0 px-3 pt-3 space-y-2">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
         <div className="flex gap-2">
@@ -206,9 +206,9 @@ export default function Tickets() {
         </select>
       </div>
       </div>
-      <div className="flex-1 overflow-auto px-4 pb-4 pt-3">
-      <div className="bg-card border border-border rounded-xl">
-        <table className="w-full text-sm">
+      <div className="flex-1 overflow-auto px-3 pb-3 pt-2 w-full">
+      <div className="bg-card border border-border rounded-lg h-full">
+        <table className="w-full text-sm h-full">
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
