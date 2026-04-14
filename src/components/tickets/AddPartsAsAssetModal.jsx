@@ -47,13 +47,12 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
     setSaving(true);
 
     const created = await Promise.all(toCreate.map(async ({ part, cfg }) => {
-      const newPart = { ...part, asset_id: cfg.linkedAssetId || null };
       if (cfg.mode === "link" && cfg.linkedAssetId) {
         // Just return the linked asset (no creation needed)
         return { name: part.name, asset_id: cfg.linkedAssetId };
       } else {
         // Create new asset
-        const asset = await base44.entities.Asset.create({
+        return base44.entities.Asset.create({
           name: part.name,
           asset_type: cfg.assetType,
           asset_tag: cfg.assetTag || undefined,
@@ -62,8 +61,6 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
           status: "Active",
           product_id: part.product_id || undefined,
         });
-        newPart.asset_id = asset.id;
-        return asset;
       }
     }));
 
@@ -179,13 +176,11 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
                                 className="w-full rounded-md bg-background border border-input text-foreground text-xs px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
                               >
                                 <option value="">-- Choose an asset --</option>
-                                {existingAssets
-                                  .filter(asset => asset.name !== p.name)
-                                  .map(asset => (
-                                    <option key={asset.id} value={asset.id}>
-                                      {asset.name} {asset.asset_tag ? `(${asset.asset_tag})` : ""}
-                                    </option>
-                                  ))}
+                                {existingAssets.map(asset => (
+                                  <option key={asset.id} value={asset.id}>
+                                    {asset.name} {asset.asset_tag ? `(${asset.asset_tag})` : ""}
+                                  </option>
+                                ))}
                               </select>
                             )}
                           </div>

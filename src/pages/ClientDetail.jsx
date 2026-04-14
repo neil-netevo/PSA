@@ -13,7 +13,6 @@ import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import QuoteFormModal from "@/components/quotes/QuoteFormModal";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
 import AssetFormModal from "@/components/assets/AssetFormModal";
-import ClientAssetsList from "@/components/clients/ClientAssetsList";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -418,8 +417,44 @@ export default function ClientDetail() {
 
       {/* Assets */}
       {tab === "assets" && (
-        <div className="max-w-2xl">
-          <ClientAssetsList clientId={id} onEditAsset={setEditAsset} />
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-muted/50">
+              {["Name", "Type", "Status", "RMM", "Services", "Serial"].map(h => (
+                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {assets.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No assets</td></tr> : assets.map(a => {
+                const node = a.rmm_node_id ? rmmNodes.find(n => n.node_id === a.rmm_node_id) : null;
+                const rmmStatus = node ? node.status : null;
+                return (
+                  <tr key={a.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditAsset(a)}>
+                    <td className="px-4 py-2.5 font-medium">{a.name}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{a.asset_type}</td>
+                    <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{a.status}</span></td>
+                    <td className="px-4 py-2.5">
+                      {a.rmm_node_id ? (
+                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border ${rmmStatus === "Online" ? "bg-green-500/10 text-green-600 border-green-200" : rmmStatus === "Offline" ? "bg-red-500/10 text-red-500 border-red-200" : "bg-blue-500/10 text-blue-600 border-blue-200"}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${rmmStatus === "Online" ? "bg-green-500" : rmmStatus === "Offline" ? "bg-red-500" : "bg-blue-500"}`} />
+                          {rmmStatus || "RMM"}
+                        </span>
+                      ) : "-"}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex gap-1">
+                        {a.is_monitored && <span title="Monitored" className="h-5 w-5 rounded bg-blue-500/10 text-blue-600 flex items-center justify-center text-xs">M</span>}
+                        {a.managed_security && <span title="Managed Security" className="h-5 w-5 rounded bg-red-500/10 text-red-600 flex items-center justify-center text-xs">S</span>}
+                        {a.managed_backup && <span title="Managed Backup" className="h-5 w-5 rounded bg-green-500/10 text-green-600 flex items-center justify-center text-xs">B</span>}
+                        {a.auto_patching && <span title="Auto Patching" className="h-5 w-5 rounded bg-orange-500/10 text-orange-600 flex items-center justify-center text-xs">P</span>}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{a.serial_number || "-"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
