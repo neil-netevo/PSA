@@ -417,7 +417,11 @@ export default function ClientDetail() {
 
       {/* Assets */}
       {tab === "assets" && (
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setEditAsset({ client_id: id })}>+ New Asset</Button>
+          </div>
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-border bg-muted/50">
               {["Name", "Type", "Status", "RMM", "Services", "Serial"].map(h => (
@@ -455,10 +459,11 @@ export default function ClientDetail() {
               })}
             </tbody>
           </table>
-        </div>
-      )}
+          </div>
+          </div>
+          )}
 
-      {showEdit && (
+          {showEdit && (
         <ClientFormModal
           client={client}
           allClients={allClients.filter(c => c.id !== id)}
