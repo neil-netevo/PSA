@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2 } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
@@ -38,6 +38,8 @@ export default function Tickets() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [view, setView] = useState("list");
+  const [groupBy, setGroupBy] = useState("status");
+  const [expandedGroups, setExpandedGroups] = useState({});
   const [sortField, setSortField] = useState("created_date");
   const [sortDir, setSortDir] = useState("desc");
   const [showModal, setShowModal] = useState(false);
@@ -100,6 +102,87 @@ export default function Tickets() {
 
   const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
 
+  const getGroupedData = () => {
+    const grouped = {};
+    filtered.forEach(t => {
+      const key = String(t[groupBy] || "Unassigned");
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(t);
+    });
+    return grouped;
+  };
+
+  const toggleGroup = (key) => setExpandedGroups(g => ({ ...g, [key]: !g[key] }));
+
+  if (view === "group") {
+    const grouped = getGroupedData();
+    const groups = Object.entries(grouped).sort((a, b) => a[0].localeCompare(b[0]));
+    return (
+      <div className="p-6 space-y-4 h-full flex flex-col">
+        <div className="flex items-center justify-between flex-shrink-0">
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setView("list")}>List</Button>
+            <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
+            <Button size="sm" className="bg-blue-600 text-white">Group</Button>
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
+              <Plus className="h-4 w-4 mr-1" /> New Ticket
+            </Button>
+          </div>
+        </div>
+        <div className="flex gap-3 items-center flex-shrink-0">
+          <span className="text-sm font-medium text-muted-foreground">Group By:</span>
+          <select value={groupBy} onChange={e => setGroupBy(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+            <option value="status">Status</option>
+            <option value="priority">Priority</option>
+            <option value="ticket_type">Type</option>
+            <option value="assigned_to">Assigned To</option>
+            <option value="client_id">Client</option>
+          </select>
+        </div>
+        <div className="flex-1 overflow-y-auto space-y-3">
+          {groups.map(([groupKey, items]) => (
+            <div key={groupKey} className="bg-card border border-border rounded-lg overflow-hidden">
+              <button
+                onClick={() => toggleGroup(groupKey)}
+                className="w-full px-4 py-3 flex items-center justify-between bg-muted hover:bg-muted/80 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <ChevronRight className={`h-4 w-4 transition-transform ${expandedGroups[groupKey] ? "rotate-90" : ""}`} />
+                  <span className="font-semibold text-foreground">{groupKey}</span>
+                  <span className="text-xs bg-background text-muted-foreground px-2 py-0.5 rounded">{items.length}</span>
+                </div>
+              </button>
+              {expandedGroups[groupKey] && (
+                <div className="divide-y divide-border">
+                  {items.map(t => (
+                    <div key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
+                      className="px-4 py-3 hover:bg-muted/50 transition-colors cursor-pointer">
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[t.status] || "slate"}-500/20 text-${statusColors[t.status] || "slate"}-600`}>{t.status}</span>
+                          <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
+                        </div>
+                      </div>
+                      <p className="text-sm font-medium text-foreground">{t.title}</p>
+                      <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
+                        <span>{getClientName(t.client_id)}</span>
+                        {t.assigned_to && <span>{t.assigned_to}</span>}
+                        {isSLABreached(t) && <AlertTriangle className="h-3 w-3 text-red-500" />}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      </div>
+    );
+  }
+
   if (view === "board") {
     const statuses = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? WORKSHOP_STATUSES : ALL_STATUSES;
     return (
@@ -153,9 +236,10 @@ export default function Tickets() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-accent">List</Button>
-          <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
-          <ColumnCustomizer columns={ticketCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
+            <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-accent">List</Button>
+            <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
+            <Button variant="outline" size="sm" onClick={() => setView("group")}>Group</Button>
+            <ColumnCustomizer columns={ticketCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Ticket
           </Button>
