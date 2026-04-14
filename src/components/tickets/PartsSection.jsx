@@ -1,12 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Search, X } from "lucide-react";
+import { Plus, Trash2, Search, X, Monitor } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AddPartsAsAssetModal from "@/components/tickets/AddPartsAsAssetModal";
 
-export default function PartsSection({ parts, onChange }) {
+export default function PartsSection({ parts, onChange, clientId }) {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
+  const [showAssetModal, setShowAssetModal] = useState(false);
   const searchRef = useRef(null);
 
   useEffect(() => {
@@ -135,9 +137,25 @@ export default function PartsSection({ parts, onChange }) {
         </div>
       )}
 
-      <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7">
-        <Plus className="h-3.5 w-3.5" /> Add Line Manually
-      </Button>
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7">
+          <Plus className="h-3.5 w-3.5" /> Add Line Manually
+        </Button>
+        {parts.length > 0 && (
+          <Button size="sm" variant="outline" onClick={() => setShowAssetModal(true)} className="gap-1 text-xs h-7 text-blue-600 border-blue-300 hover:bg-blue-50">
+            <Monitor className="h-3.5 w-3.5" /> Add as Assets
+          </Button>
+        )}
+      </div>
+
+      {showAssetModal && (
+        <AddPartsAsAssetModal
+          parts={parts}
+          clientId={clientId}
+          onClose={() => setShowAssetModal(false)}
+          onSaved={() => setShowAssetModal(false)}
+        />
+      )}
 
       {parts.length > 0 && (
         <div className="flex justify-end gap-6 text-sm border-t border-border pt-3">

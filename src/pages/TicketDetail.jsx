@@ -719,7 +719,7 @@ export default function TicketDetail() {
             defaultOpen={true}
             badge={(ticket.parts?.length || 0) > 0 ? `${ticket.parts.length} item${ticket.parts.length !== 1 ? "s" : ""}` : "No items"}
           >
-            <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
+            <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} clientId={ticket.client_id} />
           </CollapsibleSection>
 
           {/* ── Workflow ── */}

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Plus, Trash2, Package, CreditCard } from "lucide-react";
+import { X, Plus, Trash2, Package, CreditCard, Monitor } from "lucide-react";
 import QuickAddClient from "@/components/shared/QuickAddClient";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
+import AddPartsAsAssetModal from "@/components/tickets/AddPartsAsAssetModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -19,6 +20,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [saving, setSaving] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
+  const [showAssetModal, setShowAssetModal] = useState(false);
 
   const calcTotals = (items) => {
     const subtotal = Math.round(items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1))), 0) * 100) / 100;
@@ -71,6 +73,14 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       {showPicker && <ProductPickerModal onSelect={addProductAsItem} onClose={() => setShowPicker(false)} />}
+      {showAssetModal && (
+        <AddPartsAsAssetModal
+          parts={(form.items || []).map(i => ({ name: i.description, qty: i.qty, product_id: i.product_id }))}
+          clientId={form.client_id}
+          onClose={() => setShowAssetModal(false)}
+          onSaved={() => setShowAssetModal(false)}
+        />
+      )}
       {showPayment && invoice?.id && (
         <RecordPaymentModal invoice={form} clients={clients} onClose={() => setShowPayment(false)}
           onSave={() => { setShowPayment(false); onSave(); }} />
@@ -131,6 +141,9 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} className="border-slate-700 text-slate-300 h-7 text-xs"><Package className="h-3 w-3 mr-1" /> From Products</Button>
                 <Button variant="outline" size="sm" onClick={addItem} className="border-slate-700 text-slate-300 h-7 text-xs"><Plus className="h-3 w-3 mr-1" /> Manual</Button>
+                {(form.items || []).length > 0 && (
+                  <Button variant="outline" size="sm" onClick={() => setShowAssetModal(true)} className="border-blue-600 text-blue-400 hover:bg-blue-900/20 h-7 text-xs"><Monitor className="h-3 w-3 mr-1" /> Add as Assets</Button>
+                )}
               </div>
             </div>
             <div className="space-y-2">
