@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Shield, Database, RefreshCw, Eye, Cpu } from "lucide-react";
+import { X, Shield, Database, RefreshCw, Eye, Cpu, Package, Trash2 } from "lucide-react";
 import RMMDevicePicker from "@/components/assets/RMMDevicePicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
   const [tab, setTab] = useState("details");
   const [saving, setSaving] = useState(false);
   const [contacts, setContacts] = useState([]);
+  const [attachedProducts, setAttachedProducts] = useState([]);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   useEffect(() => {
@@ -34,6 +35,14 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
     }
   }, [form.client_id]);
 
+  useEffect(() => {
+    if (asset?.id) {
+      base44.entities.Product.filter({ asset_id: asset.id }).then(setAttachedProducts);
+    } else {
+      setAttachedProducts([]);
+    }
+  }, [asset?.id]);
+
   const save = async () => {
     setSaving(true);
     if (asset?.id) await base44.entities.Asset.update(asset.id, form);
@@ -42,7 +51,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
     onSave();
   };
 
-  const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["more", "More Info"]];
+  const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["products", "Products"], ["more", "More Info"]];
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -141,6 +150,44 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                   ))}
                 </div>
               </div>
+            </div>
+          )}
+
+          {tab === "products" && (
+            <div className="p-4 space-y-4">
+              {!asset?.id ? (
+                <p className="text-sm text-slate-400">Save the asset first to manage attached products.</p>
+              ) : (
+                <>
+                  <div>
+                    <p className="text-xs text-slate-400 mb-3 font-medium uppercase tracking-wide">Attached Products</p>
+                    {attachedProducts.length === 0 ? (
+                      <p className="text-sm text-slate-500">No products attached to this asset.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {attachedProducts.map(p => (
+                          <div key={p.id} className="flex items-center justify-between p-3 bg-slate-800 border border-slate-700 rounded-lg">
+                            <div className="min-w-0">
+                              <p className="text-sm text-white font-medium">{p.name}</p>
+                              {p.sku && <p className="text-xs text-slate-400">SKU: {p.sku}</p>}
+                            </div>
+                            <button
+                              onClick={async () => {
+                                await base44.entities.Product.update(p.id, { asset_id: null });
+                                setAttachedProducts(attachedProducts.filter(pr => pr.id !== p.id));
+                              }}
+                              className="text-slate-400 hover:text-red-400 transition-colors flex-shrink-0"
+                              title="Remove from asset"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
