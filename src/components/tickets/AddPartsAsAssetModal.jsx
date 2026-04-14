@@ -49,7 +49,7 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
     const created = await Promise.all(toCreate.map(async ({ part, cfg }) => {
       if (cfg.mode === "link" && cfg.linkedAssetId) {
         // Just return the linked asset (no creation needed)
-        return { name: part.name, asset_id: cfg.linkedAssetId };
+        return { name: part.name, id: cfg.linkedAssetId, asset_id: cfg.linkedAssetId };
       } else {
         // Create new asset
         return base44.entities.Asset.create({

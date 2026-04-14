@@ -159,12 +159,18 @@ export default function PartsSection({ parts, onChange, clientId }) {
       </div>
 
       {showAssetModal && (
-        <AddPartsAsAssetModal
-          parts={parts}
-          clientId={clientId}
-          onClose={() => setShowAssetModal(false)}
-          onSaved={() => setShowAssetModal(false)}
-        />
+       <AddPartsAsAssetModal
+         parts={parts}
+         clientId={clientId}
+         onClose={() => setShowAssetModal(false)}
+         onSaved={(created) => {
+           const updatedParts = parts.map((part, idx) => 
+             created[idx] ? { ...part, asset_id: created[idx].id } : part
+           );
+           onChange(updatedParts);
+           setShowAssetModal(false);
+         }}
+       />
       )}
 
       {parts.length > 0 && (
