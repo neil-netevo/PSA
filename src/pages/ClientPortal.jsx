@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { FileText, Ticket, Download, ChevronDown, ChevronUp, Clock, CheckCircle, AlertCircle, XCircle, Circle, RefreshCw } from "lucide-react";
+import { FileText, Ticket, Download, ChevronDown, ChevronUp, Clock, CheckCircle, AlertCircle, XCircle, Circle, RefreshCw, HardDrive } from "lucide-react";
 
 const STATUS_STYLES = {
   Paid: "bg-green-500/20 text-green-400 border-green-500/30",
@@ -96,10 +96,53 @@ function InvoiceCard({ invoice }) {
   );
 }
 
-function TicketCard({ ticket }) {
+function AssetCard({ asset, product }) {
   const [open, setOpen] = useState(false);
-  const Icon = TICKET_STATUS_ICON[ticket.status] || TICKET_STATUS_ICON.default;
-  const isResolved = ["Resolved", "Closed", "Cancelled"].includes(ticket.status);
+  const isWarrantyExpired = asset.warranty_expiry && new Date(asset.warranty_expiry) < new Date();
+
+  return (
+    <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-700/50 transition-colors">
+        <div className="flex items-center gap-4">
+          <HardDrive className="h-5 w-5 text-blue-400 flex-shrink-0" />
+          <div>
+            <p className="text-white font-medium">{asset.name}</p>
+            <p className="text-slate-400 text-xs mt-0.5">{asset.asset_tag || asset.serial_number || "No tag"} · {asset.asset_type}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${
+            asset.status === "Active" ? "bg-green-500/20 text-green-400 border-green-500/30" :
+            asset.status === "In Repair" ? "bg-orange-500/20 text-orange-400 border-orange-500/30" :
+            asset.status === "Retired" ? "bg-slate-500/20 text-slate-400 border-slate-500/30" :
+            "bg-yellow-500/20 text-yellow-400 border-yellow-500/30"
+          }`}>{asset.status}</span>
+          {open ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
+        </div>
+      </button>
+      {open && (
+        <div className="border-t border-slate-700 p-4 space-y-2">
+          {product && <p className="text-sm text-slate-300"><span className="text-slate-500">Product:</span> {product.name}</p>}
+          {asset.manufacturer && <p className="text-sm text-slate-300"><span className="text-slate-500">Manufacturer:</span> {asset.manufacturer}</p>}
+          {asset.model && <p className="text-sm text-slate-300"><span className="text-slate-500">Model:</span> {asset.model}</p>}
+          <div className="flex flex-wrap gap-4 text-xs text-slate-500 pt-1">
+            {asset.purchase_date && <span>Purchased: <span className="text-slate-300">{new Date(asset.purchase_date).toLocaleDateString("en-GB")}</span></span>}
+            {asset.warranty_expiry && (
+              <span className={isWarrantyExpired ? "text-red-400" : ""}>
+                Warranty: <span className={isWarrantyExpired ? "text-red-400" : "text-slate-300"}>{new Date(asset.warranty_expiry).toLocaleDateString("en-GB")}</span>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TicketCard({ ticket }) {
+   const [open, setOpen] = useState(false);
+   const Icon = TICKET_STATUS_ICON[ticket.status] || TICKET_STATUS_ICON.default;
+   const isResolved = ["Resolved", "Closed", "Cancelled"].includes(ticket.status);
 
   return (
     <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
@@ -140,6 +183,8 @@ export default function ClientPortal() {
   const [client, setClient] = useState(null);
   const [invoices, setInvoices] = useState([]);
   const [tickets, setTickets] = useState([]);
+  const [assets, setAssets] = useState([]);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("invoices");
   const [notFound, setNotFound] = useState(false);
@@ -152,12 +197,16 @@ export default function ClientPortal() {
     if (!clients[0]) { setNotFound(true); setLoading(false); return; }
     const c = clients[0];
     setClient(c);
-    const [invs, tix] = await Promise.all([
+    const [invs, tix, assets_, prods] = await Promise.all([
       base44.entities.Invoice.filter({ client_id: c.id }, "-invoice_date"),
       base44.entities.Ticket.filter({ client_id: c.id }, "-created_date"),
+      base44.entities.Asset.filter({ client_id: c.id }, "-updated_date"),
+      base44.entities.Product.list(),
     ]);
     setInvoices(invs.filter(i => i.status !== "Draft" && i.status !== "Cancelled"));
     setTickets(tix);
+    setAssets(assets_);
+    setProducts(prods);
     setLoading(false);
   };
 
@@ -206,13 +255,13 @@ export default function ClientPortal() {
 
       <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
         {/* Summary cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            { label: "Open Tickets", value: openTickets.length, color: "text-blue-400" },
-            { label: "Invoices Outstanding", value: unpaidInvoices.length, color: "text-yellow-400" },
-            { label: "Amount Due", value: `£${unpaidInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}`, color: "text-red-400" },
-            { label: "Invoices Paid", value: invoices.filter(i => i.status === "Paid").length, color: "text-green-400" },
-          ].map(({ label, value, color }) => (
+         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+           {[
+             { label: "Open Tickets", value: openTickets.length, color: "text-blue-400" },
+             { label: "Total Assets", value: assets.length, color: "text-cyan-400" },
+             { label: "Invoices Outstanding", value: unpaidInvoices.length, color: "text-yellow-400" },
+             { label: "Amount Due", value: `£${unpaidInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}`, color: "text-red-400" },
+           ].map(({ label, value, color }) => (
             <div key={label} className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center">
               <p className={`text-2xl font-bold ${color}`}>{value}</p>
               <p className="text-slate-400 text-xs mt-1">{label}</p>
@@ -221,11 +270,12 @@ export default function ClientPortal() {
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-slate-800 gap-1">
-          {[
-            { key: "invoices", label: `Invoices (${invoices.length})`, icon: FileText },
-            { key: "tickets", label: `Support Tickets (${tickets.length})`, icon: Ticket },
-          ].map(({ key, label, icon: Icon }) => (
+         <div className="flex border-b border-slate-800 gap-1">
+           {[
+             { key: "invoices", label: `Invoices (${invoices.length})`, icon: FileText },
+             { key: "tickets", label: `Support Tickets (${tickets.length})`, icon: Ticket },
+             { key: "assets", label: `Asset History (${assets.length})`, icon: HardDrive },
+           ].map(({ key, label, icon: Icon }) => (
             <button key={key} onClick={() => setTab(key)}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${tab === key ? "border-blue-500 text-white" : "border-transparent text-slate-400 hover:text-white"}`}>
               <Icon className="h-4 w-4" /> {label}
@@ -245,24 +295,38 @@ export default function ClientPortal() {
         )}
 
         {/* Tickets Tab */}
-        {tab === "tickets" && (
-          <div className="space-y-4">
-            {openTickets.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active ({openTickets.length})</h3>
-                {openTickets.map(t => <TicketCard key={t.id} ticket={t} />)}
-              </div>
-            )}
-            {closedTickets.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Resolved / Closed ({closedTickets.length})</h3>
-                {closedTickets.map(t => <TicketCard key={t.id} ticket={t} />)}
-              </div>
-            )}
-            {tickets.length === 0 && <div className="text-center py-12 text-slate-500">No support tickets found.</div>}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+         {tab === "tickets" && (
+           <div className="space-y-4">
+             {openTickets.length > 0 && (
+               <div className="space-y-2">
+                 <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active ({openTickets.length})</h3>
+                 {openTickets.map(t => <TicketCard key={t.id} ticket={t} />)}
+               </div>
+             )}
+             {closedTickets.length > 0 && (
+               <div className="space-y-2">
+                 <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Resolved / Closed ({closedTickets.length})</h3>
+                 {closedTickets.map(t => <TicketCard key={t.id} ticket={t} />)}
+               </div>
+             )}
+             {tickets.length === 0 && <div className="text-center py-12 text-slate-500">No support tickets found.</div>}
+           </div>
+         )}
+
+        {/* Asset History Tab */}
+         {tab === "assets" && (
+           <div className="space-y-3">
+             {assets.length === 0 ? (
+               <div className="text-center py-12 text-slate-500">No assets found.</div>
+             ) : (
+               assets.map(a => {
+                 const prod = products.find(p => p.id === a.product_id);
+                 return <AssetCard key={a.id} asset={a} product={prod} />;
+               })
+             )}
+           </div>
+         )}
+        </div>
+        </div>
+        );
+        }
