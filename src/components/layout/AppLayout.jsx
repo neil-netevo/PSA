@@ -95,7 +95,7 @@ export default function AppLayout() {
             <Bell className="h-4 w-4" />
           </Button>
         </header>
-        <main className="flex-1 overflow-auto bg-background">
+        <main className="flex-1 overflow-hidden bg-background">
           <Outlet />
         </main>
       </div>
