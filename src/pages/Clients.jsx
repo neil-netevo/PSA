@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2, Trash2 } from "lucide-react";
@@ -11,6 +11,7 @@ import ClientFormModal from "@/components/clients/ClientFormModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
 import ResizableTh from "@/components/shared/ResizableTh";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useAuth } from "@/lib/AuthContext";
 
 const DEFAULT_CLIENT_COLUMNS = [
@@ -61,7 +62,16 @@ export default function Clients() {
       setLoading(false);
     });
   };
-  useEffect(load, []);
+  
+  useEffect(() => {
+    load();
+    const unsubscribe = base44.entities.Client.subscribe((event) => {
+      if (event.type === 'create') setClients(prev => [event.data, ...prev]);
+      else if (event.type === 'update') setClients(prev => prev.map(c => c.id === event.id ? event.data : c));
+      else if (event.type === 'delete') setClients(prev => prev.filter(c => c.id !== event.id));
+    });
+    return () => unsubscribe();
+  }, []);
 
   // Build problem map per client
   const problemMap = {};
@@ -390,10 +400,10 @@ export default function Clients() {
                     );
                     if (col.key === "client_type") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>;
                     if (col.key === "status") return (
-                      <td key={col.key} style={style} className="px-4 py-3 truncate">
-                        <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>
-                      </td>
-                    );
+                       <td key={col.key} style={style} className="px-4 py-3 truncate">
+                         <StatusBadge status={c.status} />
+                       </td>
+                     );
                     if (col.key === "city") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{c.city || "-"}</td>;
                     if (col.key === "postcode") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{c.postcode || "-"}</td>;
                     if (col.key === "client_ref") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground font-mono text-xs truncate">{c.client_ref || "-"}</td>;

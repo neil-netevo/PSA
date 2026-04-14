@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 
 /**
  * Manages column visibility and widths for a list view, persisted per user.
@@ -8,6 +8,7 @@ import { useState, useCallback } from "react";
  */
 export function useColumnConfig(storageKey, defaultColumns, userId) {
   const key = userId ? `${userId}:${storageKey}` : storageKey;
+  const saveTimeoutRef = useRef(null);
 
   const load = () => {
     try {
@@ -26,26 +27,35 @@ export function useColumnConfig(storageKey, defaultColumns, userId) {
 
   const [columns, setColumns] = useState(load);
 
-  const save = useCallback((cols) => {
-    setColumns(cols);
-    localStorage.setItem(key, JSON.stringify(cols));
+  // Debounced storage write to batch multiple changes
+  const debouncedSave = useCallback((cols) => {
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    saveTimeoutRef.current = setTimeout(() => {
+      localStorage.setItem(key, JSON.stringify(cols));
+    }, 300);
   }, [key]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    };
+  }, []);
 
   const toggleColumn = useCallback((colKey) => {
     setColumns(prev => {
       const next = prev.map(c => c.key === colKey ? { ...c, visible: !c.visible } : c);
-      localStorage.setItem(key, JSON.stringify(next));
+      debouncedSave(next);
       return next;
     });
-  }, [key]);
+  }, [debouncedSave]);
 
   const setWidth = useCallback((colKey, width) => {
     setColumns(prev => {
       const next = prev.map(c => c.key === colKey ? { ...c, width } : c);
-      localStorage.setItem(key, JSON.stringify(next));
+      debouncedSave(next);
       return next;
     });
-  }, [key]);
+  }, [debouncedSave]);
 
   const resetColumns = useCallback(() => {
     localStorage.removeItem(key);
@@ -57,12 +67,12 @@ export function useColumnConfig(storageKey, defaultColumns, userId) {
       const next = [...prev];
       const [moved] = next.splice(fromIndex, 1);
       next.splice(toIndex, 0, moved);
-      localStorage.setItem(key, JSON.stringify(next));
+      debouncedSave(next);
       return next;
     });
-  }, [key]);
+  }, [debouncedSave]);
 
   const visibleColumns = columns.filter(c => c.visible !== false);
 
-  return { columns, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns, save };
+  return { columns, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns };
 }

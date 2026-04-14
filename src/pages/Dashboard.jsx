@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2 } from "lucide-react";
@@ -25,37 +25,55 @@ export default function Dashboard() {
     ]).then(([t, a, n, c, crm, inv]) => {
       setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(crm); setInvoices(inv); setLoading(false);
     });
+
+    // Subscribe to real-time updates
+    const unsubTickets = base44.entities.Ticket.subscribe((event) => {
+      setTickets(prev => {
+        if (event.type === 'create') return [event.data, ...prev].slice(0, 50);
+        if (event.type === 'update') return prev.map(t => t.id === event.id ? event.data : t);
+        if (event.type === 'delete') return prev.filter(t => t.id !== event.id);
+        return prev;
+      });
+    });
+
+    return () => unsubTickets();
   }, []);
 
-  const openTickets = tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length;
-  const criticalAlerts = alerts.filter(a => a.severity === "Critical").length;
-  const onlineNodes = nodes.filter(n => n.status === "Online").length;
-  const slaBreached = tickets.filter(t => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed"].includes(t.status)).length;
+  const stats = useMemo(() => {
+    const openTickets = tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length;
+    const criticalAlerts = alerts.filter(a => a.severity === "Critical").length;
+    const onlineNodes = nodes.filter(n => n.status === "Online").length;
+    const offlineNodes = nodes.filter(n => n.status === "Offline").length;
+    const warningNodes = nodes.filter(n => n.status === "Warning" || n.status === "Critical").length;
+    const slaBreached = tickets.filter(t => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed"].includes(t.status)).length;
+    const urgentTickets = tickets.filter(t => t.priority === "Critical" && !["Resolved", "Closed"].includes(t.status)).slice(0, 5);
 
-  const ticketsByType = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"].map(type => ({
-    name: type.split(" ")[0],
-    fullName: type,
-    count: tickets.filter(t => t.ticket_type === type).length
-  }));
+    const today = new Date().toISOString().split("T")[0];
+    const overdueTasks = crmTasks.filter(t => t.due_date && t.due_date < today);
+    const dueTodayTasks = crmTasks.filter(t => t.due_date === today);
+    const highPriTasks = crmTasks.filter(t => t.priority === "High");
 
-  const recentAlerts = alerts.slice(0, 5);
-  const urgentTickets = tickets.filter(t => t.priority === "Critical" && !["Resolved", "Closed"].includes(t.status)).slice(0, 5);
+    const ticketsByType = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"].map(type => ({
+      name: type.split(" ")[0],
+      fullName: type,
+      count: tickets.filter(t => t.ticket_type === type).length
+    }));
 
-  // RMM stats
-  const offlineNodes = nodes.filter(n => n.status === "Offline").length;
-  const warningNodes = nodes.filter(n => n.status === "Warning" || n.status === "Critical").length;
-  const rmmNodesByStatus = [
+    return {
+      openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets,
+      overdueTasks, dueTodayTasks, highPriTasks, today, ticketsByType
+    };
+  }, [tickets, alerts, nodes, crmTasks]);
+
+  const { openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets, overdueTasks, dueTodayTasks, highPriTasks, today, ticketsByType } = stats;
+
+  const recentAlerts = useMemo(() => alerts.slice(0, 5), [alerts]);
+  const recentCrmTasks = useMemo(() => crmTasks.slice(0, 5), [crmTasks]);
+  const rmmNodesByStatus = useMemo(() => [
     { label: "Online", count: onlineNodes, color: "green" },
     { label: "Warning", count: warningNodes, color: "yellow" },
     { label: "Offline", count: offlineNodes, color: "red" },
-  ];
-
-  // CRM stats
-  const today = new Date().toISOString().split("T")[0];
-  const overdueTasks = crmTasks.filter(t => t.due_date && t.due_date < today);
-  const dueTodayTasks = crmTasks.filter(t => t.due_date === today);
-  const highPriTasks = crmTasks.filter(t => t.priority === "High");
-  const recentCrmTasks = crmTasks.slice(0, 5);
+  ], [onlineNodes, warningNodes, offlineNodes]);
 
   if (loading) return (
     <div className="flex items-center justify-center h-full">

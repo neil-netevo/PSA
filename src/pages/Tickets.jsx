@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import TicketFormModal from "@/components/tickets/TicketFormModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
 import ResizableTh from "@/components/shared/ResizableTh";
+import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import { useAuth } from "@/lib/AuthContext";
 
 const DEFAULT_TICKET_COLUMNS = [
@@ -55,7 +56,16 @@ export default function Tickets() {
       base44.entities.Client.list()
     ]).then(([t, c]) => { setTickets(t); setClients(c); setLoading(false); });
   };
-  useEffect(load, []);
+  
+  useEffect(() => {
+    load();
+    const unsubscribe = base44.entities.Ticket.subscribe((event) => {
+      if (event.type === 'create') setTickets(prev => [event.data, ...prev].slice(0, 100));
+      else if (event.type === 'update') setTickets(prev => prev.map(t => t.id === event.id ? event.data : t));
+      else if (event.type === 'delete') setTickets(prev => prev.filter(t => t.id !== event.id));
+    });
+    return () => unsubscribe();
+  }, []);
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(t => t.id));
@@ -78,7 +88,16 @@ export default function Tickets() {
     else { setSortField(field); setSortDir("asc"); }
   };
 
-  const filtered = tickets
+  const SortIcon = ({ field }) => sortField === field
+    ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
+    : <ChevronUp className="h-3 w-3 opacity-20" />;
+
+  const priorityColors = { Critical: "red", High: "orange", Medium: "yellow", Low: "blue" };
+  const statusColors = { New: "blue", Assigned: "purple", Resolved: "green", Escalated: "red", "Waiting on Client": "yellow", "In Diagnosis": "orange", "Repair in Progress": "purple", "QC Testing": "cyan", "Ready for Collection": "green", "Awaiting Parts": "yellow", "Awaiting Device": "slate" };
+
+  const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
+
+  const filtered = useMemo(() => tickets
     .filter(t => {
       const q = search.toLowerCase();
       return t.title?.toLowerCase().includes(q) || t.ticket_number?.includes(q);
@@ -89,16 +108,7 @@ export default function Tickets() {
     .sort((a, b) => {
       const av = a[sortField] || ""; const bv = b[sortField] || "";
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    });
-
-  const SortIcon = ({ field }) => sortField === field
-    ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
-    : <ChevronUp className="h-3 w-3 opacity-20" />;
-
-  const priorityColors = { Critical: "red", High: "orange", Medium: "yellow", Low: "blue" };
-  const statusColors = { New: "blue", Assigned: "purple", Resolved: "green", Escalated: "red", "Waiting on Client": "yellow", "In Diagnosis": "orange", "Repair in Progress": "purple", "QC Testing": "cyan", "Ready for Collection": "green", "Awaiting Parts": "yellow", "Awaiting Device": "slate" };
-
-  const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
+    }), [tickets, search, typeFilter, statusFilter, priorityFilter, sortField, sortDir]);
 
   if (view === "board") {
     const statuses = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? WORKSHOP_STATUSES : ALL_STATUSES;
@@ -259,12 +269,12 @@ export default function Tickets() {
                   if (col.key === "assigned_to") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{t.assigned_to || "-"}</td>;
                   if (col.key === "status") return (
                     <td key={col.key} style={style} className="px-4 py-3 truncate">
-                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[t.status] || "slate"}-500/20 text-${statusColors[t.status] || "slate"}-600`}>{t.status}</span>
+                      <StatusBadge status={t.status} />
                     </td>
                   );
                   if (col.key === "priority") return (
                     <td key={col.key} style={style} className="px-4 py-3 truncate">
-                      <span className={`px-2 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
+                      <PriorityBadge priority={t.priority} />
                     </td>
                   );
                   if (col.key === "sla_due_date") return (
