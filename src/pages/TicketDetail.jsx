@@ -9,9 +9,10 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Tag,
-  Hash, Calendar, UserCheck, Timer, Package
+  Hash, Calendar, UserCheck, Timer, Package, ExternalLink
 } from "lucide-react";
 import PartsSection from "@/components/tickets/PartsSection";
+import AssetFormModal from "@/components/assets/AssetFormModal";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -494,6 +495,7 @@ export default function TicketDetail() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
+  const [showAssetModal, setShowAssetModal] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -654,6 +656,34 @@ export default function TicketDetail() {
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Time Spent (mins)</label>
                 <Input type="number" value={ticket.time_spent_minutes || ""} onChange={e => set("time_spent_minutes", Number(e.target.value))} className="h-8 text-sm" placeholder="0" />
               </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Asset</label>
+                {assets.length > 0 ? (
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={ticket.asset_id || ""}
+                      onChange={e => set("asset_id", e.target.value || null)}
+                      className="flex-1 rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring h-8"
+                    >
+                      <option value="">— None —</option>
+                      {assets.map(a => (
+                        <option key={a.id} value={a.id}>{a.name}{a.asset_tag ? ` (${a.asset_tag})` : ""}</option>
+                      ))}
+                    </select>
+                    {ticket.asset_id && (
+                      <button
+                        onClick={() => setShowAssetModal(true)}
+                        className="flex-shrink-0 h-8 w-8 flex items-center justify-center rounded-md border border-input bg-background hover:bg-muted transition-colors"
+                        title="View asset"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="h-8 flex items-center text-xs text-muted-foreground">{ticket.client_id ? "No assets for this client" : "Link a client first"}</div>
+                )}
+              </div>
               {ticket.sla_due_date && (
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">SLA Due</label>
@@ -727,6 +757,19 @@ export default function TicketDetail() {
 
         </div>
       </div>
+
+      {showAssetModal && ticket.asset_id && (
+        <AssetFormModal
+          asset={assets.find(a => a.id === ticket.asset_id) || null}
+          clients={client ? [client] : []}
+          products={[]}
+          onClose={() => setShowAssetModal(false)}
+          onSave={() => {
+            base44.entities.Asset.filter({ client_id: client?.id }).then(setAssets);
+            setShowAssetModal(false);
+          }}
+        />
+      )}
     </div>
   );
 }
