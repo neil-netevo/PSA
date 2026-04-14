@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag } from "lucide-react";
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProductFormModal from "@/components/products/ProductFormModal";
+import BulkCategoryModal from "@/components/products/BulkCategoryModal";
 
 const ALL_FIELDS = [
   "product_id", "name", "sku", "barcode", "description", "long_description",
@@ -31,6 +32,7 @@ export default function Products() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState([]);
   const [showTargetImport, setShowTargetImport] = useState(false);
+  const [showBulkCategory, setShowBulkCategory] = useState(false);
   const fileRef = useRef();
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
@@ -186,6 +188,7 @@ export default function Products() {
           <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Activate</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Deactivate</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs text-purple-600 border-purple-300 hover:bg-purple-50" onClick={() => setShowBulkCategory(true)}><Tag className="h-3.5 w-3.5 mr-1" /> Set Category</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
           <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
         </div>
@@ -257,6 +260,14 @@ export default function Products() {
       )}
       {showModal && (
         <ProductFormModal product={editProduct} categories={categories} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
+      )}
+      {showBulkCategory && (
+        <BulkCategoryModal
+          selectedIds={selected}
+          categories={categories}
+          onClose={() => setShowBulkCategory(false)}
+          onSave={() => { setShowBulkCategory(false); setSelected([]); load(); }}
+        />
       )}
     </div>
   );
