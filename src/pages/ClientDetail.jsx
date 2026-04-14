@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   ArrowLeft, Edit, Archive, RefreshCw, AlertTriangle, Building2,
   User, MapPin, Link2, Monitor, FileText, ReceiptText, ClipboardList,
-  Shield, RotateCcw, CheckCircle, XCircle
+  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown
 } from "lucide-react";
 import ClientFormModal from "@/components/clients/ClientFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -13,6 +13,7 @@ import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import QuoteFormModal from "@/components/quotes/QuoteFormModal";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
 import AssetFormModal from "@/components/assets/AssetFormModal";
+import TicketFormModal from "@/components/tickets/TicketFormModal";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -46,6 +47,8 @@ export default function ClientDetail() {
   const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState("");
+  const [showAddDropdown, setShowAddDropdown] = useState(false);
+  const [editTicket, setEditTicket] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -169,12 +172,36 @@ export default function ClientDetail() {
             )}
           </div>
         </div>
-        <div className="flex gap-2 flex-wrap items-center">
+        <div className="flex gap-2 flex-wrap items-center relative">
           {syncMsg && (
             <span className={`text-xs px-2 py-1 rounded border ${syncMsg.includes("✓") ? "text-green-600 bg-green-50 border-green-200" : "text-red-600 bg-red-50 border-red-200"}`}>
               {syncMsg}
             </span>
           )}
+          <div className="relative">
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1" onClick={() => setShowAddDropdown(v => !v)}>
+              <Plus className="h-3.5 w-3.5" /> Add <ChevronDown className="h-3.5 w-3.5" />
+            </Button>
+            {showAddDropdown && (
+              <div className="absolute right-0 top-full mt-1 z-20 bg-card border border-border rounded-lg shadow-lg py-1 min-w-40">
+                <button onClick={() => { setEditTicket({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                  <ClipboardList className="h-3.5 w-3.5 text-blue-500" /> Ticket
+                </button>
+                <button onClick={() => { setEditAsset({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                  <Monitor className="h-3.5 w-3.5 text-blue-500" /> Asset
+                </button>
+                <button onClick={() => { setEditQuote({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                  <FileText className="h-3.5 w-3.5 text-blue-500" /> Quote
+                </button>
+                <button onClick={() => { setEditContract({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                  <Shield className="h-3.5 w-3.5 text-blue-500" /> Contract
+                </button>
+                <button onClick={() => { setEditInvoice({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                  <ReceiptText className="h-3.5 w-3.5 text-blue-500" /> Invoice
+                </button>
+              </div>
+            )}
+          </div>
           <Button variant="outline" size="sm" className="gap-1" onClick={syncToNetLock} disabled={syncing}>
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
             {client.netlock_tenant_id ? "Sync to NetLock" : "Add to NetLock"}
@@ -464,6 +491,14 @@ export default function ClientDetail() {
           allClients={allClients.filter(c => c.id !== id)}
           onClose={() => setShowEdit(false)}
           onSave={() => { setShowEdit(false); load(); }}
+        />
+      )}
+      {editTicket && (
+        <TicketFormModal
+          ticket={editTicket?.id ? editTicket : null}
+          clients={allClients}
+          onClose={() => setEditTicket(null)}
+          onSave={() => { setEditTicket(null); load(); }}
         />
       )}
       {editInvoice && (
