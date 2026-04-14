@@ -26,6 +26,8 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
   const [contacts, setContacts] = useState([]);
   const [associatedParts, setAssociatedParts] = useState([]);
   const [loadingParts, setLoadingParts] = useState(false);
+  const [associatedProducts, setAssociatedProducts] = useState([]);
+  const [loadingProducts, setLoadingProducts] = useState(false);
   const [editingPartIdx, setEditingPartIdx] = useState(null);
   const [editingPartData, setEditingPartData] = useState({});
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -41,10 +43,12 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
   useEffect(() => {
     if (asset?.id) {
       setLoadingParts(true);
+      setLoadingProducts(true);
       Promise.all([
         base44.entities.Ticket.filter({ client_id: asset.client_id }),
-        base44.entities.Invoice.filter({ client_id: asset.client_id })
-      ]).then(([tickets, invoices]) => {
+        base44.entities.Invoice.filter({ client_id: asset.client_id }),
+        base44.entities.Product.filter({ asset_id: asset.id })
+      ]).then(([tickets, invoices, products]) => {
         const parts = [];
         tickets.forEach(t => {
           if (t.parts && Array.isArray(t.parts)) {
@@ -65,7 +69,9 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
           }
         });
         setAssociatedParts(parts);
+        setAssociatedProducts(products);
         setLoadingParts(false);
+        setLoadingProducts(false);
       });
     }
   }, [asset?.id, asset?.name, asset?.client_id]);
@@ -78,7 +84,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
     onSave();
   };
 
-  const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["parts", "Associated Parts"], ["more", "More Info"]];
+  const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["parts", "Associated Parts"], ["products", "Linked Products"], ["more", "More Info"]];
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -242,6 +248,33 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                           </div>
                         </div>
                       )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "products" && (
+            <div className="p-4">
+              {loadingProducts ? (
+                <p className="text-xs text-slate-400">Loading linked products...</p>
+              ) : associatedProducts.length === 0 ? (
+                <p className="text-xs text-slate-400">No products linked to this asset.</p>
+              ) : (
+                <div className="space-y-2">
+                  {associatedProducts.map((prod) => (
+                    <div key={prod.id} className="p-3 bg-slate-800 border border-slate-700 rounded-lg">
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                          <p className="text-white font-medium">{prod.name}</p>
+                          <p className="text-xs text-slate-400 mt-1">{prod.sku && `SKU: ${prod.sku}`}</p>
+                          {prod.sell_price && <p className="text-xs text-slate-400">£{prod.sell_price}</p>}
+                        </div>
+                        <span className={`text-xs px-2 py-1 rounded ${prod.is_active ? "bg-green-900/30 text-green-400" : "bg-red-900/30 text-red-400"}`}>
+                          {prod.is_active ? "Active" : "Inactive"}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
