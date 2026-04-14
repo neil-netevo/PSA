@@ -29,6 +29,7 @@ export default function PartsSection({ parts, onChange, clientId }) {
       unit_price: p.sell_price || 0,
       vat_rate: p.vat_rate ?? 20,
       product_id: p.id,
+      asset_id: p.asset_id || undefined,
     }]);
     setSearch("");
     setShowDropdown(false);
@@ -95,6 +96,7 @@ export default function PartsSection({ parts, onChange, clientId }) {
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-24">Unit Price</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-20">VAT %</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-20">Total</th>
+                <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-32">Parent Asset</th>
                 <th className="w-8" />
               </tr>
             </thead>
@@ -124,6 +126,9 @@ export default function PartsSection({ parts, onChange, clientId }) {
                       </select>
                     </td>
                     <td className="py-1.5 text-sm text-foreground font-medium">£{lineTotal.toFixed(2)}</td>
+                    <td className="pr-2 py-1.5">
+                      <input type="text" value={row.asset_id || ""} onChange={e => update(i, "asset_id", e.target.value || undefined)} placeholder="Asset ID" className="w-full bg-background border border-input rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                    </td>
                     <td className="py-1.5 pl-1">
                       <button onClick={() => remove(i)} className="text-muted-foreground hover:text-red-500 transition-colors">
                         <Trash2 className="h-3.5 w-3.5" />
@@ -142,9 +147,14 @@ export default function PartsSection({ parts, onChange, clientId }) {
           <Plus className="h-3.5 w-3.5" /> Add Line Manually
         </Button>
         {parts.length > 0 && (
-          <Button size="sm" variant="outline" onClick={() => setShowAssetModal(true)} className="gap-1 text-xs h-7 text-blue-600 border-blue-300 hover:bg-blue-50">
-            <Monitor className="h-3.5 w-3.5" /> Add as Assets
-          </Button>
+          <>
+            <Button size="sm" variant="outline" onClick={() => setShowAssetModal(true)} className="gap-1 text-xs h-7 text-blue-600 border-blue-300 hover:bg-blue-50">
+              <Monitor className="h-3.5 w-3.5" /> Create Assets
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => onChange(parts.map(p => ({ ...p, asset_id: undefined })))} className="gap-1 text-xs h-7 text-red-600 border-red-300 hover:bg-red-50">
+              Clear Parent Assets
+            </Button>
+          </>
         )}
       </div>
 
