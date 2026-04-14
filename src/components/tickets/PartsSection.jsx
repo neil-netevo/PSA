@@ -151,9 +151,14 @@ export default function PartsSection({ parts, onChange, clientId }) {
           <Plus className="h-3.5 w-3.5" /> Add Line Manually
         </Button>
         {parts.length > 0 && (
-          <Button size="sm" variant="outline" onClick={() => setShowAssetModal(true)} className="gap-1 text-xs h-7 text-blue-600 border-blue-300 hover:bg-blue-50">
-            <Monitor className="h-3.5 w-3.5" /> Add as Assets
-          </Button>
+          <>
+            <Button size="sm" variant="outline" onClick={() => setShowAssetModal(true)} className="gap-1 text-xs h-7 text-blue-600 border-blue-300 hover:bg-blue-50">
+              <Monitor className="h-3.5 w-3.5" /> Add as Assets
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => onChange(parts.map(p => ({ ...p, asset_id: null })))} className="gap-1 text-xs h-7 text-red-600 border-red-300 hover:bg-red-50">
+              Reset Asset IDs
+            </Button>
+          </>
         )}
       </div>
 
