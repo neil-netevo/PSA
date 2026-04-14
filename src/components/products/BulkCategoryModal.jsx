@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { X, Tag, ChevronRight } from "lucide-react";
@@ -9,18 +9,29 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
   const [subSubCategory, setSubSubCategory] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Which fields to apply — user can opt-in to each
-  const [applyCategory, setApplyCategory] = useState(false);
-  const [applySubCat, setApplySubCat] = useState(false);
-  const [applySubSubCat, setApplySubSubCat] = useState(false);
+  const [applyCategory, setApplyCategory] = useState(true);
+  const [applySubCat, setApplySubCat] = useState(true);
+  const [applySubSubCat, setApplySubSubCat] = useState(true);
 
-  const topLevel = categories.filter(c => !c.parent_id);
-  const selectedCat = categories.find(c => c.id === categoryId);
-  // L2 children of selected top-level category
-  const l2 = categoryId ? categories.filter(c => c.parent_id === categoryId) : [];
-  // L3 children based on matching sub_category name → find the L2 node
-  const selectedL2 = l2.find(c => c.name === subCategory);
-  const l3 = selectedL2 ? categories.filter(c => c.parent_id === selectedL2.id) : [];
+  const topLevel = useMemo(() => categories.filter(c => !c.parent_id), [categories]);
+
+  // All L2 nodes across ALL top-level categories
+  const allL2 = useMemo(() => categories.filter(c => c.parent_id && topLevel.some(t => t.id === c.parent_id)), [categories, topLevel]);
+
+  // Filter L2 by selected category (if one is chosen), otherwise show all L2
+  const l2Options = useMemo(() =>
+    categoryId ? categories.filter(c => c.parent_id === categoryId) : allL2,
+    [categoryId, categories, allL2]
+  );
+
+  // Find the selected L2 node by name within the relevant L2 options
+  const selectedL2Node = useMemo(() => l2Options.find(c => c.name === subCategory), [l2Options, subCategory]);
+
+  // L3 options: children of the selected L2 node
+  const l3Options = useMemo(() =>
+    selectedL2Node ? categories.filter(c => c.parent_id === selectedL2Node.id) : [],
+    [selectedL2Node, categories]
+  );
 
   const handleApply = async () => {
     if (!applyCategory && !applySubCat && !applySubSubCat) return;
@@ -48,12 +59,12 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
         </div>
 
         <p className="text-sm text-muted-foreground">
-          Updating <strong>{selectedIds.length}</strong> product{selectedIds.length !== 1 ? "s" : ""}. Tick a field to apply it.
+          Updating <strong>{selectedIds.length}</strong> product{selectedIds.length !== 1 ? "s" : ""}. Untick any field to skip it.
         </p>
 
         {/* Category */}
         <div className="space-y-1.5">
-          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer select-none">
             <input type="checkbox" checked={applyCategory} onChange={e => setApplyCategory(e.target.checked)} className="rounded" />
             Category
           </label>
@@ -61,28 +72,28 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
             disabled={!applyCategory}
             value={categoryId}
             onChange={e => { setCategoryId(e.target.value); setSubCategory(""); setSubSubCategory(""); }}
-            className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-50"
+            className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
           >
-            <option value="">— Clear / None —</option>
+            <option value="">— None / Clear —</option>
             {topLevel.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
 
         {/* Sub-category */}
         <div className="space-y-1.5">
-          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer select-none">
             <input type="checkbox" checked={applySubCat} onChange={e => setApplySubCat(e.target.checked)} className="rounded" />
             <ChevronRight className="h-3 w-3 text-muted-foreground" /> Sub-category
           </label>
-          {l2.length > 0 ? (
+          {l2Options.length > 0 ? (
             <select
               disabled={!applySubCat}
               value={subCategory}
               onChange={e => { setSubCategory(e.target.value); setSubSubCategory(""); }}
-              className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-50"
+              className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
             >
-              <option value="">— Clear / None —</option>
-              {l2.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+              <option value="">— None / Clear —</option>
+              {l2Options.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
             </select>
           ) : (
             <input
@@ -90,34 +101,35 @@ export default function BulkCategoryModal({ selectedIds, categories, onClose, on
               value={subCategory}
               onChange={e => { setSubCategory(e.target.value); setSubSubCategory(""); }}
               placeholder="Sub-category name..."
-              className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-50"
+              className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
             />
           )}
         </div>
 
         {/* Sub-sub-category */}
         <div className="space-y-1.5">
-          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer select-none">
             <input type="checkbox" checked={applySubSubCat} onChange={e => setApplySubSubCat(e.target.checked)} className="rounded" />
-            <ChevronRight className="h-3 w-3 text-muted-foreground" /><ChevronRight className="h-3 w-3 text-muted-foreground -ml-2" /> Sub-sub-category
+            <ChevronRight className="h-3 w-3 text-muted-foreground" />
+            <ChevronRight className="h-3 w-3 text-muted-foreground -ml-2" /> Sub-sub-category
           </label>
-          {l3.length > 0 ? (
+          {l3Options.length > 0 ? (
             <select
               disabled={!applySubSubCat}
               value={subSubCategory}
               onChange={e => setSubSubCategory(e.target.value)}
-              className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-50"
+              className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
             >
-              <option value="">— Clear / None —</option>
-              {l3.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+              <option value="">— None / Clear —</option>
+              {l3Options.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
             </select>
           ) : (
             <input
               disabled={!applySubSubCat}
               value={subSubCategory}
               onChange={e => setSubSubCategory(e.target.value)}
-              placeholder="Sub-sub-category name..."
-              className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-50"
+              placeholder={subCategory ? "Sub-sub-category name..." : "Select a sub-category first"}
+              className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-40"
             />
           )}
         </div>
