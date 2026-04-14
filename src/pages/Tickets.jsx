@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
@@ -25,6 +25,10 @@ export default function Tickets() {
   const [showModal, setShowModal] = useState(false);
   const [editTicket, setEditTicket] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState([]);
+  const [bulkStatus, setBulkStatus] = useState("");
+  const [bulkPriority, setBulkPriority] = useState("");
+  const [bulkAssignee, setBulkAssignee] = useState("");
 
   const load = () => {
     Promise.all([
@@ -33,6 +37,20 @@ export default function Tickets() {
     ]).then(([t, c]) => { setTickets(t); setClients(c); setLoading(false); });
   };
   useEffect(load, []);
+
+  const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+  const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(t => t.id));
+
+  const bulkUpdate = async (patch) => {
+    await Promise.all(selected.map(id => base44.entities.Ticket.update(id, patch)));
+    setSelected([]); load();
+  };
+
+  const bulkDelete = async () => {
+    if (!confirm(`Delete ${selected.length} ticket(s)? This cannot be undone.`)) return;
+    await Promise.all(selected.map(id => base44.entities.Ticket.delete(id)));
+    setSelected([]); load();
+  };
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
 
@@ -124,6 +142,32 @@ export default function Tickets() {
         </div>
       </div>
 
+      {selected.length > 0 && (
+        <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg flex-wrap">
+          <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
+          <select value={bulkStatus} onChange={e => { if (e.target.value) { bulkUpdate({ status: e.target.value }); setBulkStatus(""); } }}
+            className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
+            <option value="">Set Status...</option>
+            {ALL_STATUSES.map(s => <option key={s}>{s}</option>)}
+          </select>
+          <select value={bulkPriority} onChange={e => { if (e.target.value) { bulkUpdate({ priority: e.target.value }); setBulkPriority(""); } }}
+            className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
+            <option value="">Set Priority...</option>
+            {["Critical", "High", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
+          </select>
+          <select value={bulkAssignee} onChange={e => { if (e.target.value !== "_") { bulkUpdate({ assigned_to: e.target.value === "" ? "" : e.target.value }); setBulkAssignee(""); } }}
+            className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
+            <option value="">Assign To...</option>
+            {[...new Set(tickets.filter(t => t.assigned_to).map(t => t.assigned_to))].map(a => <option key={a} value={a}>{a}</option>)}
+            <option value="_">— Unassign —</option>
+          </select>
+          <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}>
+            <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
+          </Button>
+          <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
+        </div>
+      )}
+
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -147,6 +191,7 @@ export default function Tickets() {
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
+              <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
               {[["ticket_number", "#"], ["title", "Title"], ["ticket_type", "Type"], ["client_id", "Client"], ["status", "Status"], ["priority", "Priority"], ["sla_due_date", "SLA Due"]].map(([f, l]) => (
                 <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
                   <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
@@ -157,12 +202,15 @@ export default function Tickets() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
+              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
             ) : filtered.map(t => (
               <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
-                className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
+                className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
+                <td className="px-4 py-2.5" onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
+                  <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
+                </td>
                 <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{t.ticket_number || t.id?.slice(0, 6)}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
