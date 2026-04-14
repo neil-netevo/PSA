@@ -3,7 +3,7 @@ import { Link, useLocation, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   Receipt, ClipboardList, Settings, ShieldCheck, BarChart2,
-  ChevronLeft, ChevronRight, Bell, Search, LogOut, Zap, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, Maximize2, Minimize2
+  ChevronLeft, ChevronRight, Bell, Search, LogOut, Zap, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,6 @@ const navItems = [
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
-  const [fullscreen, setFullscreen] = useState(() => localStorage.getItem("fullscreen") === "true");
   const location = useLocation();
 
   useEffect(() => {
@@ -44,14 +43,10 @@ export default function AppLayout() {
     localStorage.setItem("theme", theme);
   }, [theme]);
 
-  useEffect(() => {
-    localStorage.setItem("fullscreen", fullscreen);
-  }, [fullscreen]);
-
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden">
       {/* Sidebar */}
-      {!fullscreen && <aside className={`flex flex-col bg-card border-r border-border transition-all duration-300 ${collapsed ? "w-16" : "w-56"}`}>
+      <aside className={`flex flex-col bg-card border-r border-border transition-all duration-300 ${collapsed ? "w-16" : "w-56"}`}>
         <div className="flex items-center justify-between px-3 py-4 border-b border-border">
           {!collapsed && (
             <div className="flex items-center gap-2">
@@ -84,9 +79,9 @@ export default function AppLayout() {
             {!collapsed && "Logout"}
           </Button>
         </div>
-        </aside>}
+      </aside>
 
-        {/* Main Content */}
+      {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="bg-card border-b border-border px-4 py-2 flex items-center gap-3">
           <div className="flex-1 flex items-center gap-2 bg-muted rounded-md px-3 py-1.5 max-w-md">
@@ -95,9 +90,6 @@ export default function AppLayout() {
           </div>
           <Button variant="ghost" size="icon" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setFullscreen(!fullscreen)} title={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}>
-            {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </Button>
           <Button variant="ghost" size="icon" className="relative">
             <Bell className="h-4 w-4" />
