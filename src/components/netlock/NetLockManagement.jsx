@@ -286,7 +286,11 @@ function AddLocationForm({ tenantId, onSave, onCancel, loading }) {
 
 function LinkClientModal({ tenant, linked, clients, loading, onLink, onCreate, onClose }) {
   const [search, setSearch] = useState("");
-  const availableClients = clients.filter(c => !c.netlock_tenant_id || c.id === linked?.id);
+  // Only Managed Services clients that are either unlinked OR already linked to this tenant
+  const availableClients = clients.filter(c =>
+    c.client_type === "Managed Services" &&
+    (!c.netlock_tenant_id || c.id === linked?.id)
+  );
   const filtered = availableClients.filter(c =>
     c.company_name?.toLowerCase().includes(search.toLowerCase())
   );
