@@ -500,6 +500,7 @@ export default function TicketDetail() {
   const [saving, setSaving] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [showAssetModal, setShowAssetModal] = useState(false);
+  const [editAsset, setEditAsset] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -762,15 +763,15 @@ export default function TicketDetail() {
         </div>
       </div>
 
-      {showAssetModal && ticket.asset_id && (
+      {editAsset && (
         <AssetFormModal
-          asset={assets.find(a => a.id === ticket.asset_id) || null}
+          asset={editAsset}
           clients={client ? [client] : []}
           products={[]}
-          onClose={() => setShowAssetModal(false)}
+          onClose={() => setEditAsset(null)}
           onSave={() => {
             base44.entities.Asset.filter({ client_id: client?.id }).then(setAssets);
-            setShowAssetModal(false);
+            setEditAsset(null);
           }}
         />
       )}
