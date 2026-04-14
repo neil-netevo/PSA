@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import {
   ArrowLeft, User, Phone, Mail, MapPin, FileText, Shield, Monitor,
   CheckCircle2, Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
-  AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight,
+  AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Tag,
   Hash, Calendar, UserCheck, Timer, Package
@@ -50,12 +50,25 @@ const TYPE_CONFIG = {
   email:   { label: "Email",        icon: MailIcon,      color: "text-purple-500",bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
 };
 
-/* ── Section heading ── */
-function SectionHeading({ icon: Icon, title, color = "text-foreground" }) {
+/* ── Collapsible Section ── */
+function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, children }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className={`flex items-center gap-2 mb-3 pb-2 border-b border-border`}>
-      <Icon className={`h-4 w-4 ${color}`} />
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+    <div className="border-b border-border bg-background">
+      <button
+        onClick={() => setOpen(v => !v)}
+        className="w-full flex items-center gap-2 px-5 py-3.5 hover:bg-muted/40 transition-colors text-left"
+      >
+        <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
+        <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
+        {!open && badge && (
+          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full mr-1">{badge}</span>
+        )}
+        {open
+          ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+          : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
+      </button>
+      {open && <div className="px-5 pb-5 pt-1">{children}</div>}
     </div>
   );
 }
@@ -669,29 +682,48 @@ export default function TicketDetail() {
           </div>
 
           {/* ── Parts & Services ── */}
-          <div className="border-b border-border px-5 py-5 bg-background">
-            <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500" />
+          <CollapsibleSection
+            icon={Package}
+            title="Parts & Services"
+            color="text-orange-500"
+            defaultOpen={true}
+            badge={(ticket.parts?.length || 0) > 0 ? `${ticket.parts.length} item${ticket.parts.length !== 1 ? "s" : ""}` : "No items"}
+          >
             <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
-          </div>
+          </CollapsibleSection>
 
           {/* ── Workflow ── */}
-          <div className="border-b border-border px-5 py-5 bg-background">
-            <SectionHeading icon={ClipboardList} title="Workflow" color="text-blue-500" />
+          <CollapsibleSection
+            icon={ClipboardList}
+            title="Workflow"
+            color="text-blue-500"
+            defaultOpen={true}
+            badge={ticket.workflow_step || "Not started"}
+          >
             <WorkflowSection ticketType={ticket.ticket_type} currentStep={ticket.workflow_step}
               onStepChange={step => set("workflow_step", step)} />
-          </div>
+          </CollapsibleSection>
 
           {/* ── AI Recommendations ── */}
-          <div className="border-b border-border px-5 py-5 bg-background">
-            <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500" />
+          <CollapsibleSection
+            icon={Zap}
+            title="AI Recommendations"
+            color="text-purple-500"
+            defaultOpen={true}
+            badge="Click to expand"
+          >
             <AISection ticket={ticket} />
-          </div>
+          </CollapsibleSection>
 
           {/* ── Comms & Logs ── */}
-          <div className="px-5 py-5 bg-background">
-            <SectionHeading icon={MessageSquare} title="Communications & Notes" color="text-green-500" />
+          <CollapsibleSection
+            icon={MessageSquare}
+            title="Communications & Notes"
+            color="text-green-500"
+            defaultOpen={true}
+          >
             <CommsSection ticketId={ticket.id} ticket={ticket} client={client} />
-          </div>
+          </CollapsibleSection>
 
         </div>
       </div>
