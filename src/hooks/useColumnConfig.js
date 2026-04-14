@@ -52,7 +52,17 @@ export function useColumnConfig(storageKey, defaultColumns, userId) {
     setColumns(defaultColumns);
   }, [key, defaultColumns]);
 
+  const reorderColumns = useCallback((fromIndex, toIndex) => {
+    setColumns(prev => {
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      localStorage.setItem(key, JSON.stringify(next));
+      return next;
+    });
+  }, [key]);
+
   const visibleColumns = columns.filter(c => c.visible !== false);
 
-  return { columns, visibleColumns, toggleColumn, setWidth, resetColumns, save };
+  return { columns, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns, save };
 }

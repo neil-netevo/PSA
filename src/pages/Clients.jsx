@@ -47,7 +47,7 @@ export default function Clients() {
   const [showArchived, setShowArchived] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
   const [selected, setSelected] = useState([]);
-  const { columns: clientCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("clients_columns", DEFAULT_CLIENT_COLUMNS, user?.id);
+  const { columns: clientCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("clients_columns", DEFAULT_CLIENT_COLUMNS, user?.id);
 
   const load = () => {
     Promise.all([
@@ -311,7 +311,7 @@ export default function Clients() {
           <Button variant="outline" size="sm" onClick={handleRemoveDuplicates} className="text-orange-500 border-orange-300 hover:bg-orange-50"><Trash2 className="h-4 w-4 mr-1" /> Deduplicate</Button>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
-          <ColumnCustomizer columns={clientCols} onToggle={toggleColumn} onReset={resetColumns} />
+          <ColumnCustomizer columns={clientCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditClient(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Client
           </Button>

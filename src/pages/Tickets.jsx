@@ -47,7 +47,7 @@ export default function Tickets() {
   const [bulkStatus, setBulkStatus] = useState("");
   const [bulkPriority, setBulkPriority] = useState("");
   const [bulkAssignee, setBulkAssignee] = useState("");
-  const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
+  const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
 
   const load = () => {
     Promise.all([
@@ -155,7 +155,7 @@ export default function Tickets() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-accent">List</Button>
           <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
-          <ColumnCustomizer columns={ticketCols} onToggle={toggleColumn} onReset={resetColumns} />
+          <ColumnCustomizer columns={ticketCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Ticket
           </Button>
