@@ -14,9 +14,7 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
     eligibleParts.map(p => ({ selected: true, mode: "create", assetType: "Other", assetTag: "", location: "", linkedAssetId: "" }))
   );
 
-  // Determine parent: first selected item
-  const selectedIndices = items.map((it, idx) => it.selected ? idx : -1).filter(idx => idx >= 0);
-  const parentIdx = selectedIndices[0];
+  const [parentIdx, setParentIdx] = useState(0);
 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState([]);
@@ -101,18 +99,31 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
                 const isParent = i === parentIdx && cfg.selected;
                 return (
                   <div key={i} className={`rounded-lg border transition-colors ${cfg.selected ? "border-blue-400 dark:border-blue-500/50 bg-blue-50/50 dark:bg-blue-500/5" : "border-border bg-background"}`}>
-                    {/* Row header: checkbox + name */}
-                    <button
-                      onClick={() => toggleItem(i)}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 text-left"
-                    >
-                      {cfg.selected
-                        ? <CheckSquare className="h-4 w-4 text-blue-500 flex-shrink-0" />
-                        : <Square className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
-                      <span className="flex-1 text-sm font-medium text-foreground">{p.name}</span>
-                      {p.qty > 1 && <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">x{p.qty}</span>}
-                      {isParent && <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-600/30 dark:text-green-300 flex-shrink-0 font-medium">Parent</span>}
-                    </button>
+                    {/* Row header: checkbox + name + parent radio */}
+                    <div className="flex items-center gap-3 px-3 py-2.5">
+                      <button
+                        onClick={() => toggleItem(i)}
+                        className="flex items-center gap-3 flex-1 text-left"
+                      >
+                        {cfg.selected
+                          ? <CheckSquare className="h-4 w-4 text-blue-500 flex-shrink-0" />
+                          : <Square className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
+                        <span className="flex-1 text-sm font-medium text-foreground">{p.name}</span>
+                        {p.qty > 1 && <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">x{p.qty}</span>}
+                      </button>
+                      {cfg.selected && (
+                        <label className="flex items-center gap-2 flex-shrink-0 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="parent"
+                            checked={isParent}
+                            onChange={() => setParentIdx(i)}
+                            className="w-4 h-4"
+                          />
+                          <span className="text-xs font-medium text-green-600 dark:text-green-400">Parent</span>
+                        </label>
+                      )}
+                    </div>
 
                     {/* Expanded config when selected */}
                     {cfg.selected && (
