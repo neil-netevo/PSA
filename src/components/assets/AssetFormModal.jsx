@@ -54,7 +54,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
           if (t.parts && Array.isArray(t.parts)) {
             t.parts.forEach(p => {
               if (p.asset_id === asset.id || p.name === asset.name) {
-                parts.push({ type: "Ticket", id: t.id, number: t.ticket_number, name: p.name, qty: p.qty });
+                parts.push({ type: "Ticket", id: t.id, number: t.ticket_number, name: p.name, qty: p.qty, product_id: p.product_id });
               }
             });
           }
@@ -63,13 +63,15 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
           if (inv.items && Array.isArray(inv.items)) {
             inv.items.forEach(item => {
               if (item.asset_id === asset.id || item.description === asset.name) {
-                parts.push({ type: "Invoice", id: inv.id, number: inv.invoice_number, name: item.description, qty: item.quantity });
+                parts.push({ type: "Invoice", id: inv.id, number: inv.invoice_number, name: item.description, qty: item.quantity, product_id: item.product_id });
               }
             });
           }
         });
         setAssociatedParts(parts);
-        setAssociatedProducts(products);
+        // Filter products to only those with asset_id matching current asset, or referenced in parts
+        const linkedProducts = products.filter(p => p.asset_id === asset.id);
+        setAssociatedProducts(linkedProducts);
         setLoadingParts(false);
         setLoadingProducts(false);
       });
