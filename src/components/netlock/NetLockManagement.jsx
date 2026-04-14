@@ -2,7 +2,7 @@ import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, MapPin, Users, AlertTriangle, Check, X } from "lucide-react";
+import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, MapPin, Users, AlertTriangle, Check, X, Search } from "lucide-react";
 
 export default function NetLockManagement({ tenants, locations, devices, clients = [], onRefresh }) {
   const [expandedTenant, setExpandedTenant] = useState(null);
@@ -221,40 +221,17 @@ export default function NetLockManagement({ tenants, locations, devices, clients
       </div>
 
       {/* Link Client Modal */}
-      {linkingTenant && (() => {
-        const tenant = tenants.find(t => t.id === linkingTenant);
-        const linked = getLinkedClient(linkingTenant);
-        const unlinkedClients = clients.filter(c => !c.netlock_tenant_id || c.netlock_tenant_id === String(linkingTenant));
-        return (
-          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-            <div className="bg-card rounded-xl border border-border p-6 w-full max-w-md space-y-4">
-              <h3 className="font-semibold">Link Tenant to Client</h3>
-              <p className="text-sm text-muted-foreground">Tenant: <strong>{tenant?.name_decoded || tenant?.name}</strong></p>
-              {linked && (
-                <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg p-3">
-                  <span className="text-sm text-green-700">Currently linked to: <strong>{linked.company_name}</strong></span>
-                  <Button size="sm" variant="outline" className="text-red-600 border-red-300 h-7 text-xs" onClick={() => handleLinkClient(tenant, null)} disabled={loading}>Unlink</Button>
-                </div>
-              )}
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-muted-foreground">Link to existing client</label>
-                <select className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" onChange={e => e.target.value && handleLinkClient(tenant, e.target.value)} defaultValue="" disabled={loading}>
-                  <option value="">-- Select a client --</option>
-                  {clients.filter(c => !c.netlock_tenant_id || c.id === linked?.id).map(c => (
-                    <option key={c.id} value={c.id}>{c.company_name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="border-t border-border pt-3 flex items-center justify-between">
-                <Button size="sm" variant="outline" className="gap-1 text-blue-600 border-blue-300 hover:bg-blue-50" onClick={() => handleCreateAndLink(tenant)} disabled={loading}>
-                  <Plus className="h-3.5 w-3.5" /> Create New Client & Link
-                </Button>
-                <Button variant="outline" onClick={() => setLinkingTenant(null)}>Close</Button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {linkingTenant && (
+        <LinkClientModal
+          tenant={tenants.find(t => t.id === linkingTenant)}
+          linked={getLinkedClient(linkingTenant)}
+          clients={clients}
+          loading={loading}
+          onLink={(tenant, clientId) => handleLinkClient(tenant, clientId)}
+          onCreate={handleCreateAndLink}
+          onClose={() => setLinkingTenant(null)}
+        />
+      )}
 
       {/* Edit Tenant Modal */}
       {editingTenant && (
@@ -302,6 +279,64 @@ function AddLocationForm({ tenantId, onSave, onCancel, loading }) {
       <div className="flex gap-2">
         <Button size="sm" onClick={() => onSave({ tenant_id: tenantId, name, description })} disabled={!name || loading} className="gap-1 h-7 text-xs"><Check className="h-3 w-3" /> Save</Button>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCancel}><X className="h-3 w-3" /></Button>
+      </div>
+    </div>
+  );
+}
+
+function LinkClientModal({ tenant, linked, clients, loading, onLink, onCreate, onClose }) {
+  const [search, setSearch] = useState("");
+  const availableClients = clients.filter(c => !c.netlock_tenant_id || c.id === linked?.id);
+  const filtered = availableClients.filter(c =>
+    c.company_name?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+      <div className="bg-card rounded-xl border border-border p-6 w-full max-w-md space-y-4">
+        <h3 className="font-semibold">Link Tenant to Client</h3>
+        <p className="text-sm text-muted-foreground">Tenant: <strong>{tenant?.name_decoded || tenant?.name}</strong></p>
+        {linked && (
+          <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg p-3">
+            <span className="text-sm text-green-700">Currently linked to: <strong>{linked.company_name}</strong></span>
+            <Button size="sm" variant="outline" className="text-red-600 border-red-300 h-7 text-xs" onClick={() => onLink(tenant, null)} disabled={loading}>Unlink</Button>
+          </div>
+        )}
+        <div className="space-y-2">
+          <label className="text-xs font-medium text-muted-foreground">Link to existing client</label>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <input
+              className="w-full border border-border rounded-lg pl-8 pr-3 py-2 text-sm bg-background"
+              placeholder="Search clients..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <div className="max-h-48 overflow-y-auto border border-border rounded-lg divide-y divide-border">
+            {filtered.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-4">No clients found</p>
+            )}
+            {filtered.map(c => (
+              <button
+                key={c.id}
+                className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors flex items-center justify-between gap-2"
+                onClick={() => onLink(tenant, c.id)}
+                disabled={loading}
+              >
+                <span className="truncate">{c.company_name}</span>
+                {linked?.id === c.id && <Badge className="text-xs bg-green-100 text-green-700 border-green-300 flex-shrink-0">Linked</Badge>}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="border-t border-border pt-3 flex items-center justify-between">
+          <Button size="sm" variant="outline" className="gap-1 text-blue-600 border-blue-300 hover:bg-blue-50" onClick={() => onCreate(tenant)} disabled={loading}>
+            <Plus className="h-3.5 w-3.5" /> Create New Client & Link
+          </Button>
+          <Button variant="outline" onClick={onClose}>Close</Button>
+        </div>
       </div>
     </div>
   );
