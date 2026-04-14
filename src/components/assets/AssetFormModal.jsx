@@ -24,6 +24,8 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
   const [tab, setTab] = useState("details");
   const [saving, setSaving] = useState(false);
   const [contacts, setContacts] = useState([]);
+  const [associatedParts, setAssociatedParts] = useState([]);
+  const [loadingParts, setLoadingParts] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   useEffect(() => {
@@ -34,6 +36,38 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
     }
   }, [form.client_id]);
 
+  useEffect(() => {
+    if (asset?.id) {
+      setLoadingParts(true);
+      Promise.all([
+        base44.entities.Ticket.filter({ client_id: asset.client_id }),
+        base44.entities.Invoice.filter({ client_id: asset.client_id })
+      ]).then(([tickets, invoices]) => {
+        const parts = [];
+        tickets.forEach(t => {
+          if (t.parts && Array.isArray(t.parts)) {
+            t.parts.forEach(p => {
+              if (p.name === asset.name) {
+                parts.push({ type: "Ticket", id: t.id, number: t.ticket_number, name: p.name, qty: p.qty });
+              }
+            });
+          }
+        });
+        invoices.forEach(inv => {
+          if (inv.items && Array.isArray(inv.items)) {
+            inv.items.forEach(item => {
+              if (item.description === asset.name) {
+                parts.push({ type: "Invoice", id: inv.id, number: inv.invoice_number, name: item.description, qty: item.quantity });
+              }
+            });
+          }
+        });
+        setAssociatedParts(parts);
+        setLoadingParts(false);
+      });
+    }
+  }, [asset?.id, asset?.name, asset?.client_id]);
+
   const save = async () => {
     setSaving(true);
     if (asset?.id) await base44.entities.Asset.update(asset.id, form);
@@ -42,7 +76,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
     onSave();
   };
 
-  const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["more", "More Info"]];
+  const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["parts", "Associated Parts"], ["more", "More Info"]];
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -141,6 +175,32 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                   ))}
                 </div>
               </div>
+            </div>
+          )}
+
+          {tab === "parts" && (
+            <div className="p-4">
+              {loadingParts ? (
+                <p className="text-xs text-slate-400">Loading associated parts...</p>
+              ) : associatedParts.length === 0 ? (
+                <p className="text-xs text-slate-400">No associated parts found in tickets or invoices.</p>
+              ) : (
+                <div className="space-y-2">
+                  {associatedParts.map((part, idx) => (
+                    <div key={idx} className="p-3 bg-slate-800 border border-slate-700 rounded-lg text-sm">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="text-white font-medium">{part.name}</p>
+                          <p className="text-xs text-slate-400 mt-1">
+                            {part.type === "Ticket" ? "Ticket" : "Invoice"} #{part.number}
+                          </p>
+                        </div>
+                        <span className="text-xs bg-slate-700 text-slate-200 px-2 py-1 rounded">x{part.qty || 1}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
