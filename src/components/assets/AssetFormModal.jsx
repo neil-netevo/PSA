@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Shield, Database, RefreshCw, Eye, Cpu } from "lucide-react";
+import { X, Shield, Database, RefreshCw, Eye, Cpu, Edit2, Save, Plus, Trash2 } from "lucide-react";
 import RMMDevicePicker from "@/components/assets/RMMDevicePicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +26,8 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
   const [contacts, setContacts] = useState([]);
   const [associatedParts, setAssociatedParts] = useState([]);
   const [loadingParts, setLoadingParts] = useState(false);
+  const [editingPartIdx, setEditingPartIdx] = useState(null);
+  const [editingPartData, setEditingPartData] = useState({});
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   useEffect(() => {
@@ -188,15 +190,58 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                 <div className="space-y-2">
                   {associatedParts.map((part, idx) => (
                     <div key={idx} className="p-3 bg-slate-800 border border-slate-700 rounded-lg text-sm">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <p className="text-white font-medium">{part.name}</p>
-                          <p className="text-xs text-slate-400 mt-1">
-                            {part.type === "Ticket" ? "Ticket" : "Invoice"} #{part.number}
-                          </p>
+                      {editingPartIdx === idx ? (
+                        <div className="space-y-2">
+                          <div>
+                            <label className="text-xs text-slate-400 mb-1 block">Name</label>
+                            <Input value={editingPartData.name} onChange={e => setEditingPartData({...editingPartData, name: e.target.value})} className="bg-slate-700 border-slate-600 text-white text-xs" />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="text-xs text-slate-400 mb-1 block">Qty</label>
+                              <Input type="number" min="1" value={editingPartData.qty} onChange={e => setEditingPartData({...editingPartData, qty: parseFloat(e.target.value) || 1})} className="bg-slate-700 border-slate-600 text-white text-xs" />
+                            </div>
+                            <div>
+                              <label className="text-xs text-slate-400 mb-1 block">Unit Price</label>
+                              <Input type="number" min="0" step="0.01" value={editingPartData.unit_price} onChange={e => setEditingPartData({...editingPartData, unit_price: parseFloat(e.target.value) || 0})} className="bg-slate-700 border-slate-600 text-white text-xs" />
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button size="sm" className="h-7 text-xs bg-blue-600 hover:bg-blue-700 flex-1" onClick={() => {
+                              const updated = associatedParts.map((p, i) => i === idx ? editingPartData : p);
+                              setAssociatedParts(updated);
+                              setEditingPartIdx(null);
+                              setEditingPartData({});
+                            }}>Save</Button>
+                            <Button size="sm" variant="outline" className="h-7 text-xs flex-1" onClick={() => {
+                              setEditingPartIdx(null);
+                              setEditingPartData({});
+                            }}>Cancel</Button>
+                          </div>
                         </div>
-                        <span className="text-xs bg-slate-700 text-slate-200 px-2 py-1 rounded">x{part.qty || 1}</span>
-                      </div>
+                      ) : (
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <p className="text-white font-medium">{part.name}</p>
+                            <p className="text-xs text-slate-400 mt-1">
+                              {part.type === "Ticket" ? "Ticket" : "Invoice"} #{part.number}
+                            </p>
+                            {part.unit_price && <p className="text-xs text-slate-400 mt-1">£{part.unit_price}</p>}
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <span className="text-xs bg-slate-700 text-slate-200 px-2 py-1 rounded">x{part.qty || 1}</span>
+                            <button onClick={() => {
+                              setEditingPartIdx(idx);
+                              setEditingPartData({...part});
+                            }} className="text-slate-400 hover:text-white transition-colors">
+                              <Edit2 className="h-3 w-3" />
+                            </button>
+                            <button onClick={() => setAssociatedParts(associatedParts.filter((_, i) => i !== idx))} className="text-slate-400 hover:text-red-400 transition-colors">
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
