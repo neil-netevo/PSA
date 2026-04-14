@@ -155,10 +155,6 @@
       "type": "boolean",
       "title": "Can be RMM Device"
     },
-    "asset_id": {
-      "type": "string",
-      "title": "Parent Asset"
-    },
     "serial_numbers": {
       "type": "array",
       "items": {

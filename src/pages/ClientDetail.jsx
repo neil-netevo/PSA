@@ -417,14 +417,10 @@ export default function ClientDetail() {
 
       {/* Assets */}
       {tab === "assets" && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setEditAsset({ client_id: id })}>+ New Asset</Button>
-          </div>
-          <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-border bg-muted/50">
-              {["Name", "Type", "Status", "RMM", "Services", "Serial", ""].map(h => (
+              {["Name", "Type", "Status", "RMM", "Services", "Serial"].map(h => (
                 <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
               ))}
             </tr></thead>
@@ -454,19 +450,15 @@ export default function ClientDetail() {
                       </div>
                     </td>
                     <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{a.serial_number || "-"}</td>
-                    <td className="px-4 py-2.5">
-                      <button onClick={() => { if (confirm(`Remove "${a.name}" from this client?`)) { base44.entities.Asset.update(a.id, { client_id: null }); load(); } }} className="text-red-600 hover:text-red-700 text-xs font-medium">Remove</button>
-                    </td>
-                    </tr>
+                  </tr>
                 );
               })}
             </tbody>
           </table>
-          </div>
-          </div>
-          )}
+        </div>
+      )}
 
-          {showEdit && (
+      {showEdit && (
         <ClientFormModal
           client={client}
           allClients={allClients.filter(c => c.id !== id)}

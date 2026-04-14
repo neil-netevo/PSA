@@ -75,7 +75,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
 }
 
 /* ── Left sidebar ── */
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssetClick }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority }) {
   const priorityKey = { Critical: "resolution_time_critical", High: "resolution_time_high", Medium: "resolution_time_medium", Low: "resolution_time_low" };
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority] || "resolution_time_medium"];
@@ -171,7 +171,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
           <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Devices ({assets.length})</p>
           <div className="space-y-1.5">
             {assets.map(a => (
-              <button key={a.id} onClick={() => onAssetClick(a)} className={`w-full text-left rounded-lg border px-2.5 py-2 transition-colors hover:opacity-80 ${a.is_monitored ? "bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/20 hover:bg-blue-100 dark:hover:bg-blue-500/20" : "bg-muted border-border hover:bg-muted/80"}`}>
+              <div key={a.id} className={`rounded-lg border px-2.5 py-2 ${a.is_monitored ? "bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/20" : "bg-muted border-border"}`}>
                 <div className="flex items-center justify-between gap-1">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-foreground truncate">{a.name}</p>
@@ -185,7 +185,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
                     ))}
                   </div>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         </div>
@@ -496,7 +496,6 @@ export default function TicketDetail() {
   const [saving, setSaving] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [showAssetModal, setShowAssetModal] = useState(false);
-  const [selectedAsset, setSelectedAsset] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -581,7 +580,7 @@ export default function TicketDetail() {
 
       {/* ── Left Sidebar ── */}
       <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
-        <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority} onAssetClick={(a) => { setSelectedAsset(a); setShowAssetModal(true); }} />
+        <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority} />
       </div>
 
       {/* ── Main content ── */}
@@ -720,7 +719,7 @@ export default function TicketDetail() {
             defaultOpen={true}
             badge={(ticket.parts?.length || 0) > 0 ? `${ticket.parts.length} item${ticket.parts.length !== 1 ? "s" : ""}` : "No items"}
           >
-            <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} clientId={ticket.client_id} />
+            <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
           </CollapsibleSection>
 
           {/* ── Workflow ── */}
@@ -759,16 +758,15 @@ export default function TicketDetail() {
         </div>
       </div>
 
-      {showAssetModal && (selectedAsset || ticket.asset_id) && (
+      {showAssetModal && ticket.asset_id && (
         <AssetFormModal
-          asset={selectedAsset || assets.find(a => a.id === ticket.asset_id) || null}
+          asset={assets.find(a => a.id === ticket.asset_id) || null}
           clients={client ? [client] : []}
           products={[]}
-          onClose={() => { setShowAssetModal(false); setSelectedAsset(null); }}
+          onClose={() => setShowAssetModal(false)}
           onSave={() => {
             base44.entities.Asset.filter({ client_id: client?.id }).then(setAssets);
             setShowAssetModal(false);
-            setSelectedAsset(null);
           }}
         />
       )}
