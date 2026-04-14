@@ -11,6 +11,7 @@ import ClientFormModal from "@/components/clients/ClientFormModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
 import ResizableTh from "@/components/shared/ResizableTh";
+import { useAuth } from "@/lib/AuthContext";
 
 const DEFAULT_CLIENT_COLUMNS = [
   { key: "company_name", label: "Client Name", width: 200 },
@@ -30,6 +31,7 @@ const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On
 
 export default function Clients() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [clients, setClients] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [invoices, setInvoices] = useState([]);
@@ -45,7 +47,7 @@ export default function Clients() {
   const [showArchived, setShowArchived] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
   const [selected, setSelected] = useState([]);
-  const { columns: clientCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("clients_columns", DEFAULT_CLIENT_COLUMNS);
+  const { columns: clientCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("clients_columns", DEFAULT_CLIENT_COLUMNS, user?.id);
 
   const load = () => {
     Promise.all([

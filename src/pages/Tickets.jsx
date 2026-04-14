@@ -8,6 +8,7 @@ import TicketFormModal from "@/components/tickets/TicketFormModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
 import ResizableTh from "@/components/shared/ResizableTh";
+import { useAuth } from "@/lib/AuthContext";
 
 const DEFAULT_TICKET_COLUMNS = [
   { key: "ticket_number", label: "#", width: 80 },
@@ -28,6 +29,7 @@ const ALL_STATUSES = [...new Set([...WORKSHOP_STATUSES, ...RMM_STATUSES])];
 const TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"];
 
 export default function Tickets() {
+  const { user } = useAuth();
   const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState("");
@@ -45,7 +47,7 @@ export default function Tickets() {
   const [bulkStatus, setBulkStatus] = useState("");
   const [bulkPriority, setBulkPriority] = useState("");
   const [bulkAssignee, setBulkAssignee] = useState("");
-  const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS);
+  const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
 
   const load = () => {
     Promise.all([

@@ -1,14 +1,17 @@
 import { useState, useCallback } from "react";
 
 /**
- * Manages column visibility and widths for a list view.
- * @param {string} storageKey - unique localStorage key
+ * Manages column visibility and widths for a list view, persisted per user.
+ * @param {string} storageKey - unique key for this view
  * @param {Array} defaultColumns - array of { key, label, width?, visible? }
+ * @param {string} userId - user id to scope settings per user
  */
-export function useColumnConfig(storageKey, defaultColumns) {
+export function useColumnConfig(storageKey, defaultColumns, userId) {
+  const key = userId ? `${userId}:${storageKey}` : storageKey;
+
   const load = () => {
     try {
-      const saved = localStorage.getItem(storageKey);
+      const saved = localStorage.getItem(key);
       if (saved) {
         const parsed = JSON.parse(saved);
         // Merge saved config with defaults (in case new columns were added)
@@ -25,29 +28,29 @@ export function useColumnConfig(storageKey, defaultColumns) {
 
   const save = useCallback((cols) => {
     setColumns(cols);
-    localStorage.setItem(storageKey, JSON.stringify(cols));
-  }, [storageKey]);
+    localStorage.setItem(key, JSON.stringify(cols));
+  }, [key]);
 
-  const toggleColumn = useCallback((key) => {
+  const toggleColumn = useCallback((colKey) => {
     setColumns(prev => {
-      const next = prev.map(c => c.key === key ? { ...c, visible: !c.visible } : c);
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      const next = prev.map(c => c.key === colKey ? { ...c, visible: !c.visible } : c);
+      localStorage.setItem(key, JSON.stringify(next));
       return next;
     });
-  }, [storageKey]);
+  }, [key]);
 
-  const setWidth = useCallback((key, width) => {
+  const setWidth = useCallback((colKey, width) => {
     setColumns(prev => {
-      const next = prev.map(c => c.key === key ? { ...c, width } : c);
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      const next = prev.map(c => c.key === colKey ? { ...c, width } : c);
+      localStorage.setItem(key, JSON.stringify(next));
       return next;
     });
-  }, [storageKey]);
+  }, [key]);
 
   const resetColumns = useCallback(() => {
-    localStorage.removeItem(storageKey);
+    localStorage.removeItem(key);
     setColumns(defaultColumns);
-  }, [storageKey, defaultColumns]);
+  }, [key, defaultColumns]);
 
   const visibleColumns = columns.filter(c => c.visible !== false);
 

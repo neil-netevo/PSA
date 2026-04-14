@@ -9,6 +9,7 @@ import BulkCategoryModal from "@/components/products/BulkCategoryModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
 import ResizableTh from "@/components/shared/ResizableTh";
+import { useAuth } from "@/lib/AuthContext";
 
 const DEFAULT_PRODUCT_COLUMNS = [
   { key: "photo", label: "Photo", width: 56 },
@@ -38,6 +39,7 @@ const NUM_FIELDS = ["cost_price", "sell_price", "discount_percent", "vat_rate", 
 const BOOL_FIELDS = ["taxable", "maintain_stock", "is_active", "disabled", "can_be_asset", "can_be_rmm"];
 
 export default function Products() {
+  const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
@@ -52,7 +54,7 @@ export default function Products() {
   const [showTargetImport, setShowTargetImport] = useState(false);
   const [showBulkCategory, setShowBulkCategory] = useState(false);
   const fileRef = useRef();
-  const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS);
+  const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS, user?.id);
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(p => p.id));
