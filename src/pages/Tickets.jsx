@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2 } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
@@ -107,8 +107,8 @@ export default function Tickets() {
         <div className="flex items-center justify-between flex-shrink-0">
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setView("list")}>List</Button>
-            <Button size="sm" className="bg-blue-600 text-white">Board</Button>
+            <Button variant="outline" size="sm" onClick={() => setView("list")}>List View</Button>
+            <Button size="sm" className="bg-blue-600 text-white">Kanban</Button>
             <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
               <Plus className="h-4 w-4 mr-1" /> New Ticket
             </Button>
@@ -150,8 +150,20 @@ export default function Tickets() {
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
       <div className="flex-shrink-0 px-3 pt-3 space-y-2">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
+          <div className="flex gap-2 ml-2">
+            <div className="inline-flex items-center gap-1 px-2 py-1 bg-red-500/10 rounded-full border border-red-500/20 text-xs">
+              <AlertTriangle className="h-3 w-3 text-red-500" />
+              <span className="font-semibold text-red-500">{filtered.filter(t => t.priority === "Critical").length}</span>
+            </div>
+            <div className="inline-flex items-center gap-1 px-2 py-1 bg-orange-500/10 rounded-full border border-orange-500/20 text-xs">
+              <Clock className="h-3 w-3 text-orange-500" />
+              <span className="font-semibold text-orange-500">{filtered.filter(t => isSLABreached(t)).length}</span>
+            </div>
+          </div>
+        </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-accent">List</Button>
           <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
@@ -265,7 +277,10 @@ export default function Tickets() {
                   return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{String(t[col.key] ?? "-")}</td>;
                 })}
                 <td className="px-4 py-3 w-16">
-                  <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7">View</Button></Link>
+                  <div className="flex gap-1">
+                    <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7">View</Button></Link>
+                    <button onClick={() => { setEditTicket(t); setShowModal(true); }} className="text-xs px-2 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors h-7"><Ticket className="h-3 w-3" /></button>
+                  </div>
                 </td>
               </tr>
             ))}

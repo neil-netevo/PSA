@@ -70,27 +70,45 @@ export default function Dashboard() {
         <span className="text-muted-foreground text-sm">{new Date().toLocaleDateString("en-GB", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Open Tickets", value: openTickets, icon: Ticket, color: "blue", link: "/tickets" },
-          { label: "Critical Alerts", value: criticalAlerts, icon: AlertTriangle, color: "red", link: "/rmm" },
-          { label: "SLA Breached", value: slaBreached, icon: Clock, color: "orange", link: "/tickets" },
-          { label: "Nodes Online", value: `${onlineNodes}/${nodes.length}`, icon: Monitor, color: "green", link: "/rmm" },
-        ].map(({ label, value, icon: Icon, color, link }) => (
-          <Link key={label} to={link}
-            className={`bg-card border border-border rounded-xl p-4 hover:border-${color}-500 transition-colors`}>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-muted-foreground text-xs">{label}</p>
-                <p className={`text-3xl font-bold mt-1 text-${color === "orange" ? "orange" : color}-500`}>{value}</p>
+      {/* KPI Cards with Quick Stats */}
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { label: "Open Tickets", value: openTickets, icon: Ticket, color: "blue", link: "/tickets", gradient: "from-blue-500/10 to-blue-500/5" },
+            { label: "Critical Alerts", value: criticalAlerts, icon: AlertTriangle, color: "red", link: "/rmm", gradient: "from-red-500/10 to-red-500/5" },
+            { label: "SLA Breached", value: slaBreached, icon: Clock, color: "orange", link: "/tickets", gradient: "from-orange-500/10 to-orange-500/5" },
+            { label: "Nodes Online", value: `${onlineNodes}/${nodes.length}`, icon: Monitor, color: "green", link: "/rmm", gradient: "from-green-500/10 to-green-500/5" },
+          ].map(({ label, value, icon: Icon, color, link, gradient }) => (
+            <Link key={label} to={link}
+              className={`bg-gradient-to-br ${gradient} border border-border rounded-xl p-4 hover:border-${color}-500 transition-colors`}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-muted-foreground text-xs">{label}</p>
+                  <p className={`text-3xl font-bold mt-1 text-${color === "orange" ? "orange" : color}-500`}>{value}</p>
+                </div>
+                <div className={`w-10 h-10 rounded-lg bg-${color === "orange" ? "orange" : color}-500/20 flex items-center justify-center`}>
+                  <Icon className={`h-5 w-5 text-${color === "orange" ? "orange" : color}-500`} />
+                </div>
               </div>
-              <div className={`w-10 h-10 rounded-lg bg-${color === "orange" ? "orange" : color}-500/20 flex items-center justify-center`}>
-                <Icon className={`h-5 w-5 text-${color === "orange" ? "orange" : color}-500`} />
-              </div>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          ))}
+        </div>
+        
+        {/* Quick stats pills in header section */}
+        <div className="flex flex-wrap gap-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full border border-border text-xs">
+            <span className="text-muted-foreground">Critical:</span>
+            <span className="font-semibold text-red-500">{slaBreached}</span>
+          </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full border border-border text-xs">
+            <span className="text-muted-foreground">Offline:</span>
+            <span className="font-semibold text-red-500">{offlineNodes}</span>
+          </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full border border-border text-xs">
+            <span className="text-muted-foreground">Overdue Invoices:</span>
+            <span className="font-semibold text-orange-500">{invoices.length}</span>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -160,7 +178,7 @@ export default function Dashboard() {
             <p className="text-xs font-medium text-muted-foreground mb-2">Recent Alerts</p>
             {recentAlerts.map(a => (
               <Link key={a.id} to="/rmm"
-                className="flex items-center gap-3 p-2 rounded-lg bg-muted hover:bg-accent transition-colors">
+                className={`flex items-center gap-3 p-2 rounded-lg bg-muted hover:bg-accent transition-colors border-l-4 ${a.severity === "Critical" ? "border-red-500" : "border-yellow-500"}`}>
                 <div className={`w-2 h-2 rounded-full flex-shrink-0 ${a.severity === "Critical" ? "bg-red-500" : a.severity === "Warning" ? "bg-yellow-500" : "bg-blue-500"}`} />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs text-foreground truncate">{a.message}</p>
@@ -238,12 +256,12 @@ export default function Dashboard() {
             <div className="space-y-2">
               {urgentTickets.map(t => (
                 <Link key={t.id} to={`/tickets/${t.id}`}
-                  className="flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-accent transition-colors">
-                  <div>
+                  className="flex items-start justify-between p-2 rounded-lg bg-muted hover:bg-accent transition-colors border-l-4 border-red-500">
+                  <div className="flex-1">
                     <p className="text-sm font-medium text-foreground">{t.title}</p>
                     <p className="text-xs text-muted-foreground">{t.ticket_type} • #{t.ticket_number}</p>
                   </div>
-                  <span className="px-2 py-0.5 rounded text-xs bg-red-500/20 text-red-500">{t.status}</span>
+                  <span className="px-2 py-0.5 rounded text-xs bg-red-500/20 text-red-500 ml-2 flex-shrink-0">{t.status}</span>
                 </Link>
               ))}
             </div>
