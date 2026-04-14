@@ -10,6 +10,7 @@ import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 export default function Invoices() {
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
+  const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortField, setSortField] = useState("invoice_date");
@@ -46,12 +47,18 @@ export default function Invoices() {
   const load = () => {
     Promise.all([
       base44.entities.Invoice.list("-invoice_date"),
-      base44.entities.Client.list()
-    ]).then(([inv, cl]) => { setInvoices(inv); setClients(cl); setLoading(false); });
+      base44.entities.Client.list(),
+      base44.entities.Product.list()
+    ]).then(([inv, cl, prod]) => { setInvoices(inv); setClients(cl); setProducts(prod); setLoading(false); });
   };
   useEffect(load, []);
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
+  
+  const getProductShortDesc = (productId) => {
+    if (!productId) return null;
+    return products.find(p => p.id === productId)?.short_description;
+  };
 
   const handleSort = (f) => {
     if (sortField === f) setSortDir(d => d === "asc" ? "desc" : "asc");
@@ -76,7 +83,7 @@ export default function Invoices() {
     const client = clients.find(c => c.id === inv.client_id);
     const w = window.open("", "_blank");
     w.document.write(`<html><head><title>Invoice ${inv.invoice_number}</title>
-      <style>body{font-family:Arial,sans-serif;padding:40px;color:#333}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}</style>
+      <style>body{font-family:Arial,sans-serif;padding:40px;color:#333}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}.desc-note{font-size:12px;color:#666;margin-top:4px}</style>
     </head><body>
       <div style="display:flex;justify-content:space-between;margin-bottom:30px">
         <div><h1>INVOICE</h1><h2 style="color:#2563eb">#${inv.invoice_number}</h2></div>
@@ -84,7 +91,11 @@ export default function Invoices() {
       </div>
       <div style="margin-bottom:20px"><strong>Bill To:</strong><br>${client?.company_name || ""}<br>${client?.address_line1 || ""}<br>${client?.city || ""} ${client?.postcode || ""}</div>
       <table><tr><th>Description</th><th>Qty</th><th>Price</th><th>VAT%</th><th>Total</th></tr>
-        ${(inv.items || []).map(item => `<tr><td>${item.name || item.description || ""}</td><td>${item.qty || 1}</td><td>£${(item.price || 0).toFixed(2)}</td><td>${item.vat_rate || 20}%</td><td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td></tr>`).join("")}
+        ${(inv.items || []).map(item => {
+          const shortDesc = item.product_id ? getProductShortDesc(item.product_id) : null;
+          const fullDesc = item.name || item.description || "";
+          return `<tr><td>${fullDesc}${shortDesc ? `<div class="desc-note">${shortDesc}</div>` : ""}</td><td>${item.qty || 1}</td><td>£${(item.price || 0).toFixed(2)}</td><td>${item.vat_rate || 20}%</td><td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td></tr>`;
+        }).join("")}
       </table>
       <div style="text-align:right;margin-top:20px">
         <p>Subtotal: £${(inv.subtotal || 0).toFixed(2)}</p>
