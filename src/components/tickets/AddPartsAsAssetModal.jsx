@@ -176,11 +176,13 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
                                 className="w-full rounded-md bg-background border border-input text-foreground text-xs px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
                               >
                                 <option value="">-- Choose an asset --</option>
-                                {existingAssets.map(asset => (
-                                  <option key={asset.id} value={asset.id}>
-                                    {asset.name} {asset.asset_tag ? `(${asset.asset_tag})` : ""}
-                                  </option>
-                                ))}
+                                {existingAssets
+                                  .filter(asset => asset.name !== p.name)
+                                  .map(asset => (
+                                    <option key={asset.id} value={asset.id}>
+                                      {asset.name} {asset.asset_tag ? `(${asset.asset_tag})` : ""}
+                                    </option>
+                                  ))}
                               </select>
                             )}
                           </div>
