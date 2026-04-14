@@ -29,6 +29,7 @@ export default function PartsSection({ parts, onChange, clientId }) {
       unit_price: p.sell_price || 0,
       vat_rate: p.vat_rate ?? 20,
       product_id: p.id,
+      asset_id: p.asset_id || undefined,
     }]);
     setSearch("");
     setShowDropdown(false);
