@@ -47,6 +47,9 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
     setSaving(true);
     if (asset?.id) await base44.entities.Asset.update(asset.id, form);
     else await base44.entities.Asset.create(form);
+    if (asset?.id) {
+      base44.entities.Product.filter({ asset_id: asset.id }).then(setAttachedProducts);
+    }
     setSaving(false);
     onSave();
   };
