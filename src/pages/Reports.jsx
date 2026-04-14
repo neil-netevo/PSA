@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { BarChart2, TrendingUp, ShoppingCart, Ticket } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { BarChart2, TrendingUp, ShoppingCart, Ticket, DollarSign, LineChart, AlertCircle } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart as LineChartRecharts, Line } from "recharts";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -10,6 +10,9 @@ export default function Reports() {
   const [sales, setSales] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [tickets, setTickets] = useState([]);
+  const [contracts, setContracts] = useState([]);
+  const [expenses, setExpenses] = useState([]);
+  const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,8 +20,13 @@ export default function Reports() {
       base44.entities.Sale.list("-created_date", 100),
       base44.entities.Invoice.list("-invoice_date", 100),
       base44.entities.Ticket.list("-created_date", 100),
+      base44.entities.Contract.list(),
+      base44.entities.Expense.list(),
+      base44.entities.Client.list(),
       base44.entities.Product.list()
-    ]).then(([s, inv, t]) => { setSales(s); setInvoices(inv); setTickets(t); setLoading(false); });
+    ]).then(([s, inv, t, c, exp, cl]) => { 
+      setSales(s); setInvoices(inv); setTickets(t); setContracts(c); setExpenses(exp); setClients(cl); setLoading(false); 
+    });
   }, []);
 
   const last7 = Array.from({ length: 7 }, (_, i) => {
@@ -45,6 +53,41 @@ export default function Reports() {
   const openInvoices = invoices.filter(i => ["Sent", "Overdue", "Partial"].includes(i.status)).reduce((s, i) => s + ((i.total || 0) - (i.amount_paid || 0)), 0);
   const resolvedTickets = tickets.filter(t => t.resolved_date).length;
 
+  // Financial & Reporting Metrics
+  const totalExpenses = expenses.reduce((s, e) => s + (e.amount || 0), 0);
+  const netProfit = totalRevenue - totalExpenses;
+  const profitMargin = totalRevenue ? ((netProfit / totalRevenue) * 100).toFixed(1) : 0;
+  
+  // Recurring Revenue (MRR from active contracts)
+  const activeContracts = contracts.filter(c => c.status === "Active");
+  const mrrContracts = activeContracts.filter(c => c.billing_cycle === "Monthly").reduce((s, c) => s + (c.value || 0), 0);
+  const annualContracts = activeContracts.filter(c => c.billing_cycle === "Annually").reduce((s, c) => s + ((c.value || 0) / 12), 0);
+  const mrr = mrrContracts + annualContracts;
+  const arr = mrr * 12;
+  
+  // Profitability by Client
+  const profitByClient = clients.map(c => {
+    const clientInvoices = invoices.filter(i => i.client_id === c.id && i.status === "Paid");
+    const clientRevenue = clientInvoices.reduce((s, i) => s + (i.total || 0), 0);
+    const clientExpenses = expenses.filter(e => {
+      const invoiceWithExpense = invoices.find(inv => inv.id === e.invoice_id);
+      return invoiceWithExpense && invoiceWithExpense.client_id === c.id;
+    }).reduce((s, e) => s + (e.amount || 0), 0);
+    return {
+      name: c.company_name,
+      revenue: clientRevenue,
+      expenses: clientExpenses,
+      profit: clientRevenue - clientExpenses
+    };
+  }).filter(d => d.revenue > 0).sort((a, b) => b.profit - a.profit).slice(0, 5);
+
+  // Financial Forecast (30, 60, 90 days)
+  const forecastRevenue = (days) => {
+    const avgDailyRevenue = totalRevenue / 7; // Based on last 7 days in sales
+    const projectedMonthly = (mrr || totalSales / 12);
+    return projectedMonthly * (days / 30);
+  };
+
   const tooltipStyle = { background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" };
   const tickStyle = { fill: "hsl(215 16% 47%)", fontSize: 11 };
 
@@ -54,33 +97,30 @@ export default function Reports() {
     <div className="p-6 space-y-6">
       <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-blue-500" /> Reports</h1>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Total Revenue (Paid)", value: `£${totalRevenue.toFixed(0)}`, icon: TrendingUp, color: "green" },
-          { label: "EPOS Sales", value: `£${totalSales.toFixed(0)}`, icon: ShoppingCart, color: "blue" },
-          { label: "Outstanding", value: `£${openInvoices.toFixed(0)}`, icon: BarChart2, color: "yellow" },
-          { label: "Tickets Resolved", value: resolvedTickets, icon: Ticket, color: "purple" },
-        ].map(({ label, value, icon: Icon, color }) => (
-          <div key={label} className="bg-card border border-border rounded-xl p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-muted-foreground text-xs">{label}</p>
-                <p className={`text-2xl font-bold mt-1 text-${color}-500`}>{value}</p>
-              </div>
-              <div className={`w-10 h-10 rounded-lg bg-${color}-500/20 flex items-center justify-center`}>
-                <Icon className={`h-5 w-5 text-${color}-500`} />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+         {[
+           { label: "Total Revenue", value: `£${totalRevenue.toFixed(0)}`, icon: TrendingUp, color: "green" },
+           { label: "Total Expenses", value: `£${totalExpenses.toFixed(0)}`, icon: DollarSign, color: "red" },
+           { label: "Net Profit", value: `£${netProfit.toFixed(0)}`, icon: LineChart, color: netProfit >= 0 ? "green" : "red" },
+           { label: "Profit Margin", value: `${profitMargin}%`, icon: BarChart2, color: profitMargin >= 20 ? "green" : "yellow" },
+           { label: "MRR", value: `£${mrr.toFixed(0)}`, icon: ShoppingCart, color: "blue" },
+           { label: "ARR", value: `£${arr.toFixed(0)}`, icon: Ticket, color: "purple" },
+         ].map(({ label, value, icon: Icon, color }) => (
+           <div key={label} className="bg-card border border-border rounded-xl p-3">
+             <div className="flex flex-col">
+               <p className="text-muted-foreground text-xs">{label}</p>
+               <p className={`text-lg font-bold mt-1 text-${color}-500`}>{value}</p>
+             </div>
+           </div>
+         ))}
+       </div>
 
-      <div className="flex gap-1 border-b border-border">
-        {[["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"]].map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)}
-            className={`px-4 py-2 text-sm transition-colors border-b-2 ${tab === k ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
-        ))}
-      </div>
+      <div className="flex gap-1 border-b border-border overflow-x-auto">
+         {[["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"]].map(([k, l]) => (
+           <button key={k} onClick={() => setTab(k)}
+             className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
+         ))}
+       </div>
 
       {tab === "sales" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -140,37 +180,158 @@ export default function Reports() {
       )}
 
       {tab === "tickets" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-card border border-border rounded-xl p-4">
-            <h3 className="text-sm font-semibold text-foreground mb-4">Tickets by Type</h3>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={tickByType}>
-                <XAxis dataKey="name" tick={tickStyle} />
-                <YAxis tick={tickStyle} />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Bar dataKey="count" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="bg-card border border-border rounded-xl p-4">
-            <h3 className="text-sm font-semibold text-foreground mb-3">Priority Breakdown</h3>
-            <div className="space-y-3">
-              {["Critical", "High", "Medium", "Low"].map(p => {
-                const count = tickets.filter(t => t.priority === p).length;
-                const colors = { Critical: "red", High: "orange", Medium: "yellow", Low: "blue" };
-                return (
-                  <div key={p}>
-                    <div className="flex justify-between text-xs text-muted-foreground mb-1"><span>{p}</span><span>{count}</span></div>
-                    <div className="h-1.5 bg-muted rounded-full">
-                      <div className={`h-1.5 bg-${colors[p]}-500 rounded-full`} style={{ width: `${tickets.length ? (count / tickets.length) * 100 : 0}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-4">Tickets by Type</h3>
+             <ResponsiveContainer width="100%" height={200}>
+               <BarChart data={tickByType}>
+                 <XAxis dataKey="name" tick={tickStyle} />
+                 <YAxis tick={tickStyle} />
+                 <Tooltip contentStyle={tooltipStyle} />
+                 <Bar dataKey="count" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+               </BarChart>
+             </ResponsiveContainer>
+           </div>
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-3">Priority Breakdown</h3>
+             <div className="space-y-3">
+               {["Critical", "High", "Medium", "Low"].map(p => {
+                 const count = tickets.filter(t => t.priority === p).length;
+                 const colors = { Critical: "red", High: "orange", Medium: "yellow", Low: "blue" };
+                 return (
+                   <div key={p}>
+                     <div className="flex justify-between text-xs text-muted-foreground mb-1"><span>{p}</span><span>{count}</span></div>
+                     <div className="h-1.5 bg-muted rounded-full">
+                       <div className={`h-1.5 bg-${colors[p]}-500 rounded-full`} style={{ width: `${tickets.length ? (count / tickets.length) * 100 : 0}%` }} />
+                     </div>
+                   </div>
+                 );
+               })}
+             </div>
+           </div>
+         </div>
+       )}
+
+      {tab === "profitability" && (
+         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-4">Profit by Client (Top 5)</h3>
+             <ResponsiveContainer width="100%" height={250}>
+               <BarChart data={profitByClient} layout="vertical">
+                 <XAxis type="number" tick={tickStyle} />
+                 <YAxis dataKey="name" type="category" tick={tickStyle} width={100} />
+                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(0)}`, ""]} />
+                 <Bar dataKey="profit" fill="#10b981" radius={[0, 4, 4, 0]} />
+               </BarChart>
+             </ResponsiveContainer>
+           </div>
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-4">Revenue vs Expenses</h3>
+             <ResponsiveContainer width="100%" height={250}>
+               <BarChart data={[{ name: "Total", revenue: totalRevenue, expenses: totalExpenses }]}>
+                 <XAxis dataKey="name" tick={tickStyle} />
+                 <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
+                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(0)}`, ""]} />
+                 <Bar dataKey="revenue" fill="#10b981" radius={[4, 4, 0, 0]} />
+                 <Bar dataKey="expenses" fill="#ef4444" radius={[4, 4, 0, 0]} />
+               </BarChart>
+             </ResponsiveContainer>
+           </div>
+         </div>
+       )}
+
+      {tab === "recurring" && (
+         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-4">Active Contracts by Billing Cycle</h3>
+             <ResponsiveContainer width="100%" height={200}>
+               <PieChart>
+                 <Pie data={[
+                   { name: "Monthly", value: activeContracts.filter(c => c.billing_cycle === "Monthly").length },
+                   { name: "Quarterly", value: activeContracts.filter(c => c.billing_cycle === "Quarterly").length },
+                   { name: "Annually", value: activeContracts.filter(c => c.billing_cycle === "Annually").length }
+                 ]} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80}>
+                   {COLORS.map((color, i) => <Cell key={i} fill={color} />)}
+                 </Pie>
+                 <Tooltip />
+               </PieChart>
+             </ResponsiveContainer>
+           </div>
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-4">Upcoming Renewals</h3>
+             <div className="space-y-2 overflow-y-auto max-h-48">
+               {contracts.filter(c => c.status === "Active" || c.status === "Pending Renewal").map(c => {
+                 const endDate = new Date(c.end_date);
+                 const today = new Date();
+                 const daysUntil = Math.floor((endDate - today) / (1000 * 60 * 60 * 24));
+                 return (
+                   <div key={c.id} className="flex justify-between items-center p-2 bg-muted rounded-lg">
+                     <div>
+                       <p className="text-sm font-medium text-foreground">{c.title}</p>
+                       <p className="text-xs text-muted-foreground">{daysUntil > 0 ? `${daysUntil} days left` : "Expired"}</p>
+                     </div>
+                     <span className={`text-sm font-bold ${daysUntil < 30 ? "text-red-500" : "text-green-500"}`}>£${(c.value || 0).toFixed(0)}</span>
+                   </div>
+                 );
+               })}
+             </div>
+           </div>
+         </div>
+       )}
+
+      {tab === "forecast" && (
+         <div className="bg-card border border-border rounded-xl p-4">
+           <h3 className="text-sm font-semibold text-foreground mb-4">Revenue Forecast (Next 90 Days)</h3>
+           <div className="grid grid-cols-3 gap-4 mb-6">
+             {[
+               { label: "30-Day Forecast", days: 30 },
+               { label: "60-Day Forecast", days: 60 },
+               { label: "90-Day Forecast", days: 90 }
+             ].map(f => (
+               <div key={f.days} className="bg-muted p-3 rounded-lg">
+                 <p className="text-xs text-muted-foreground">{f.label}</p>
+                 <p className="text-lg font-bold text-blue-500 mt-1">£{forecastRevenue(f.days).toFixed(0)}</p>
+               </div>
+             ))}
+           </div>
+           <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-900/50 rounded-lg p-3 flex gap-2">
+             <AlertCircle className="h-4 w-4 text-yellow-600 flex-shrink-0 mt-0.5" />
+             <p className="text-xs text-yellow-700 dark:text-yellow-600">Forecast based on current MRR (£{mrr.toFixed(0)}) and average monthly sales</p>
+           </div>
+         </div>
+       )}
+
+      {tab === "expenses" && (
+         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-4">Expenses by Category</h3>
+             <ResponsiveContainer width="100%" height={200}>
+               <PieChart>
+                 <Pie data={["Materials", "Labor", "Subcontractor", "Travel", "Equipment", "Software", "Other"].map(cat => ({
+                   name: cat, value: expenses.filter(e => e.category === cat).reduce((s, e) => s + (e.amount || 0), 0)
+                 })).filter(d => d.value > 0)} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                   {COLORS.map((color, i) => <Cell key={i} fill={color} />)}
+                 </Pie>
+                 <Tooltip formatter={v => [`£${v.toFixed(2)}`, ""]} />
+               </PieChart>
+             </ResponsiveContainer>
+           </div>
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-3">Recent Expenses</h3>
+             <div className="space-y-2 overflow-y-auto max-h-48">
+               {expenses.sort((a, b) => new Date(b.expense_date) - new Date(a.expense_date)).slice(0, 10).map(e => (
+                 <div key={e.id} className="flex justify-between items-center p-2 bg-muted rounded-lg">
+                   <div>
+                     <p className="text-sm font-medium text-foreground">{e.description || e.category}</p>
+                     <p className="text-xs text-muted-foreground">{new Date(e.expense_date).toLocaleDateString("en-GB")}</p>
+                   </div>
+                   <span className="text-sm font-bold text-red-500">-£{(e.amount || 0).toFixed(2)}</span>
+                 </div>
+               ))}
+             </div>
+           </div>
+         </div>
+       )}
+      </div>
+      );
+      }

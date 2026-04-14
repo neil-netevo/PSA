@@ -1,0 +1,49 @@
+{
+  "name": "Expense",
+  "type": "object",
+  "properties": {
+    "invoice_id": {
+      "type": "string",
+      "title": "Invoice"
+    },
+    "ticket_id": {
+      "type": "string",
+      "title": "Ticket"
+    },
+    "category": {
+      "type": "string",
+      "title": "Category",
+      "enum": [
+        "Materials",
+        "Labor",
+        "Subcontractor",
+        "Travel",
+        "Equipment",
+        "Software",
+        "Other"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "amount": {
+      "type": "number",
+      "title": "Amount"
+    },
+    "expense_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Expense Date"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "category",
+    "amount",
+    "expense_date"
+  ]
+}
