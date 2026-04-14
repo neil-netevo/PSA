@@ -96,6 +96,7 @@ export default function PartsSection({ parts, onChange, clientId }) {
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-24">Unit Price</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-20">VAT %</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-20">Total</th>
+                <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-32">Asset ID</th>
                 <th className="w-8" />
               </tr>
             </thead>
@@ -125,6 +126,13 @@ export default function PartsSection({ parts, onChange, clientId }) {
                       </select>
                     </td>
                     <td className="py-1.5 text-sm text-foreground font-medium">£{lineTotal.toFixed(2)}</td>
+                    <td className="pr-2 py-1.5">
+                      {row.asset_id ? (
+                        <span className="text-xs font-mono bg-muted px-2 py-1 rounded text-foreground">{row.asset_id.slice(0, 8)}</span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </td>
                     <td className="py-1.5 pl-1">
                       <button onClick={() => remove(i)} className="text-muted-foreground hover:text-red-500 transition-colors">
                         <Trash2 className="h-3.5 w-3.5" />
