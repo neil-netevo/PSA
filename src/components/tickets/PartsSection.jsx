@@ -160,6 +160,8 @@ export default function PartsSection({ parts, onChange, clientId }) {
             });
             onChange(updated);
             setShowAssetModal(false);
+            // Trigger parent save to persist asset_id on parts
+            window.dispatchEvent(new Event('ticketPartsSaved'));
           }}
         />
       )}

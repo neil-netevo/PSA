@@ -503,6 +503,19 @@ export default function TicketDetail() {
   const [editAsset, setEditAsset] = useState(null);
 
   useEffect(() => {
+    const handlePartsSaved = async () => {
+      if (ticket) {
+        setSaving(true);
+        await base44.entities.Ticket.update(ticket.id, { ...ticket, parts: ticket.parts });
+        setSaving(false);
+      }
+    };
+
+    window.addEventListener('ticketPartsSaved', handlePartsSaved);
+    return () => window.removeEventListener('ticketPartsSaved', handlePartsSaved);
+  }, [ticket]);
+
+  useEffect(() => {
     Promise.all([
       base44.entities.Ticket.filter({ id }),
       base44.entities.Client.list()
