@@ -10,6 +10,9 @@ import {
 import ClientFormModal from "@/components/clients/ClientFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
+import QuoteFormModal from "@/components/quotes/QuoteFormModal";
+import ContractFormModal from "@/components/contracts/ContractFormModal";
+import AssetFormModal from "@/components/assets/AssetFormModal";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -37,6 +40,9 @@ export default function ClientDetail() {
   const [loading, setLoading] = useState(true);
   const [showEdit, setShowEdit] = useState(false);
   const [editInvoice, setEditInvoice] = useState(null);
+  const [editQuote, setEditQuote] = useState(null);
+  const [editContract, setEditContract] = useState(null);
+  const [editAsset, setEditAsset] = useState(null);
   const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState("");
@@ -276,7 +282,7 @@ export default function ClientDetail() {
             </tr></thead>
             <tbody>
               {tickets.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : tickets.map(t => (
-                <tr key={t.id} className="border-b border-border hover:bg-muted/50">
+               <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => navigate(`/tickets/${t.id}`)}>
                   <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
                   <td className="px-4 py-2.5 font-medium">{t.title}</td>
                   <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.ticket_type}</td>
@@ -309,7 +315,7 @@ export default function ClientDetail() {
                 {invoices.length === 0
                   ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
                   : invoices.map(inv => (
-                  <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`}>
+                  <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onDoubleClick={() => setEditInvoice(inv)}>
                     <td className="px-4 py-2.5 font-mono text-xs font-medium">{inv.invoice_number}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date || "-"}</td>
@@ -371,7 +377,7 @@ export default function ClientDetail() {
             </tr></thead>
             <tbody>
               {quotes.length === 0 ? <tr><td colSpan={5} className="text-center py-10 text-muted-foreground">No quotes</td></tr> : quotes.map(q => (
-                <tr key={q.id} className="border-b border-border hover:bg-muted/50">
+                 <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditQuote(q)}>
                   <td className="px-4 py-2.5 font-mono text-xs">{q.quote_number}</td>
                   <td className="px-4 py-2.5 font-medium">{q.title}</td>
                   <td className="px-4 py-2.5 text-xs text-muted-foreground">{q.quote_date}</td>
@@ -395,7 +401,7 @@ export default function ClientDetail() {
             </tr></thead>
             <tbody>
               {contracts.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No contracts</td></tr> : contracts.map(c => (
-                <tr key={c.id} className="border-b border-border hover:bg-muted/50">
+                 <tr key={c.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditContract(c)}>
                   <td className="px-4 py-2.5 font-mono text-xs">{c.contract_number}</td>
                   <td className="px-4 py-2.5 font-medium">{c.title}</td>
                   <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded text-xs ${c.status === "Active" ? "bg-green-500/20 text-green-600" : "bg-muted text-muted-foreground"}`}>{c.status}</span></td>
@@ -423,7 +429,7 @@ export default function ClientDetail() {
                 const node = a.rmm_node_id ? rmmNodes.find(n => n.node_id === a.rmm_node_id) : null;
                 const rmmStatus = node ? node.status : null;
                 return (
-                  <tr key={a.id} className="border-b border-border hover:bg-muted/50">
+                  <tr key={a.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditAsset(a)}>
                     <td className="px-4 py-2.5 font-medium">{a.name}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{a.asset_type}</td>
                     <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{a.status}</span></td>
@@ -474,6 +480,31 @@ export default function ClientDetail() {
           clients={allClients}
           onClose={() => setPaymentInvoice(null)}
           onSave={() => { setPaymentInvoice(null); load(); }}
+        />
+      )}
+      {editQuote && (
+        <QuoteFormModal
+          quote={editQuote}
+          clients={allClients}
+          onClose={() => setEditQuote(null)}
+          onSave={() => { setEditQuote(null); load(); }}
+        />
+      )}
+      {editContract && (
+        <ContractFormModal
+          contract={editContract}
+          clients={allClients}
+          templates={[]}
+          onClose={() => setEditContract(null)}
+          onSave={() => { setEditContract(null); load(); }}
+        />
+      )}
+      {editAsset && (
+        <AssetFormModal
+          asset={editAsset}
+          clients={allClients}
+          onClose={() => setEditAsset(null)}
+          onSave={() => { setEditAsset(null); load(); }}
         />
       )}
     </div>
