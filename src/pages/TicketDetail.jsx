@@ -75,7 +75,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
 }
 
 /* ── Left sidebar ── */
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onViewAsset }) {
   const priorityKey = { Critical: "resolution_time_critical", High: "resolution_time_high", Medium: "resolution_time_medium", Low: "resolution_time_low" };
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority] || "resolution_time_medium"];
@@ -171,7 +171,11 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
           <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Devices ({assets.length})</p>
           <div className="space-y-1.5">
             {assets.map(a => (
-              <div key={a.id} className={`rounded-lg border px-2.5 py-2 ${a.is_monitored ? "bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/20" : "bg-muted border-border"}`}>
+              <button
+                key={a.id}
+                onClick={() => onViewAsset?.(a)}
+                className={`w-full rounded-lg border px-2.5 py-2 text-left hover:opacity-80 transition-opacity ${a.is_monitored ? "bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/20" : "bg-muted border-border hover:bg-muted/70"}`}
+              >
                 <div className="flex items-center justify-between gap-1">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-foreground truncate">{a.name}</p>
@@ -185,7 +189,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
                     ))}
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -580,7 +584,7 @@ export default function TicketDetail() {
 
       {/* ── Left Sidebar ── */}
       <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
-        <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority} />
+        <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority} onViewAsset={a => setEditAsset(a)} />
       </div>
 
       {/* ── Main content ── */}
