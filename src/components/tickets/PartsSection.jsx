@@ -163,10 +163,12 @@ export default function PartsSection({ parts, onChange, clientId }) {
          parts={parts}
          clientId={clientId}
          onClose={() => setShowAssetModal(false)}
-         onSaved={(created) => {
-           const updatedParts = parts.map((part, idx) => 
-             created[idx] ? { ...part, asset_id: created[idx].id } : part
-           );
+         onSaved={(created, parentAsset) => {
+           const updatedParts = parts.map((part, idx) => {
+             if (!created[idx]) return part;
+             // Only child products get the parent asset_id
+             return created[idx].isParent ? part : { ...part, asset_id: parentAsset?.id };
+           });
            onChange(updatedParts);
            setShowAssetModal(false);
          }}

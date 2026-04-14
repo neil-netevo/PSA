@@ -9,9 +9,9 @@ const ASSET_TYPES = ["Desktop", "Laptop", "Server", "Network Device", "Printer",
 export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved }) {
   const eligibleParts = parts.filter(p => p.name?.trim());
 
-  // Per-item config: { selected, mode: "create"|"link", assetType, assetTag, location, linkedAssetId }
+  // Per-item config: { selected, mode: "create"|"link", assetType, assetTag, location, linkedAssetId, isParent }
   const [items, setItems] = useState(
-    eligibleParts.map(p => ({ selected: true, mode: "create", assetType: "Other", assetTag: "", location: "", linkedAssetId: "" }))
+    eligibleParts.map((p, idx) => ({ selected: true, mode: "create", assetType: "Other", assetTag: "", location: "", linkedAssetId: "", isParent: idx === 0 }))
   );
 
   const [saving, setSaving] = useState(false);
@@ -48,10 +48,8 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
 
     const created = await Promise.all(toCreate.map(async ({ part, cfg }) => {
       if (cfg.mode === "link" && cfg.linkedAssetId) {
-        // Just return the linked asset (no creation needed)
-        return { name: part.name, id: cfg.linkedAssetId, asset_id: cfg.linkedAssetId };
+        return { name: part.name, id: cfg.linkedAssetId, asset_id: cfg.linkedAssetId, isParent: cfg.isParent };
       } else {
-        // Create new asset
         return base44.entities.Asset.create({
           name: part.name,
           asset_type: cfg.assetType,
@@ -60,13 +58,16 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
           client_id: clientId || undefined,
           status: "Active",
           product_id: part.product_id || undefined,
-        });
+        }).then(a => ({ ...a, isParent: cfg.isParent }));
       }
     }));
 
+    // Find the parent asset
+    const parentAsset = created.find(a => a.isParent);
+    
     setSaved(created.map(a => a.name));
     setSaving(false);
-    onSaved && onSaved(created);
+    onSaved && onSaved(created, parentAsset);
   };
 
   return (
@@ -106,11 +107,29 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
                         : <Square className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
                       <span className="flex-1 text-sm font-medium text-foreground">{p.name}</span>
                       {p.qty > 1 && <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">x{p.qty}</span>}
+                      {cfg.selected && cfg.isParent && <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-600/30 dark:text-green-300 flex-shrink-0 font-medium">Parent</span>}
                     </button>
 
                     {/* Expanded config when selected */}
                     {cfg.selected && (
                       <div className="px-3 pb-3 space-y-2">
+                        {/* Parent checkbox */}
+                        {eligibleParts.filter((_, idx) => items[idx].selected).length > 1 && (
+                          <label className="flex items-center gap-2 p-2 rounded-md bg-muted/50">
+                            <input
+                              type="checkbox"
+                              checked={cfg.isParent}
+                              onChange={e => {
+                                if (e.target.checked) {
+                                  setItems(prev => prev.map((it, idx) => ({ ...it, isParent: idx === i })));
+                                }
+                              }}
+                              className="rounded w-4 h-4"
+                            />
+                            <span className="text-xs font-medium text-foreground">This is the parent asset (others will link to it)</span>
+                          </label>
+                        )}
+                        
                         {/* Mode toggle */}
                         <div className="flex gap-2">
                           <button
