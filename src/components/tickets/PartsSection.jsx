@@ -153,7 +153,14 @@ export default function PartsSection({ parts, onChange, clientId }) {
           parts={parts}
           clientId={clientId}
           onClose={() => setShowAssetModal(false)}
-          onSaved={() => setShowAssetModal(false)}
+          onSaved={(created) => {
+            const updated = parts.map(p => {
+              const matched = created.find(c => c.name === p.name);
+              return matched ? { ...p, asset_id: matched.id } : p;
+            });
+            onChange(updated);
+            setShowAssetModal(false);
+          }}
         />
       )}
 

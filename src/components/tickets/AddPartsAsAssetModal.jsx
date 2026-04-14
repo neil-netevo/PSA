@@ -47,12 +47,13 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
     setSaving(true);
 
     const created = await Promise.all(toCreate.map(async ({ part, cfg }) => {
+      const newPart = { ...part, asset_id: cfg.linkedAssetId || null };
       if (cfg.mode === "link" && cfg.linkedAssetId) {
         // Just return the linked asset (no creation needed)
         return { name: part.name, asset_id: cfg.linkedAssetId };
       } else {
         // Create new asset
-        return base44.entities.Asset.create({
+        const asset = await base44.entities.Asset.create({
           name: part.name,
           asset_type: cfg.assetType,
           asset_tag: cfg.assetTag || undefined,
@@ -61,6 +62,8 @@ export default function AddPartsAsAssetModal({ parts, clientId, onClose, onSaved
           status: "Active",
           product_id: part.product_id || undefined,
         });
+        newPart.asset_id = asset.id;
+        return asset;
       }
     }));
 

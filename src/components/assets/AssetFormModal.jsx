@@ -47,7 +47,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
         tickets.forEach(t => {
           if (t.parts && Array.isArray(t.parts)) {
             t.parts.forEach(p => {
-              if (p.name === asset.name) {
+              if (p.asset_id === asset.id || p.name === asset.name) {
                 parts.push({ type: "Ticket", id: t.id, number: t.ticket_number, name: p.name, qty: p.qty });
               }
             });
@@ -56,7 +56,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
         invoices.forEach(inv => {
           if (inv.items && Array.isArray(inv.items)) {
             inv.items.forEach(item => {
-              if (item.description === asset.name) {
+              if (item.asset_id === asset.id || item.description === asset.name) {
                 parts.push({ type: "Invoice", id: inv.id, number: inv.invoice_number, name: item.description, qty: item.quantity });
               }
             });
