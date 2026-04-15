@@ -1,12 +1,13 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, X, Cpu, HardDrive, Network, Clock, ExternalLink, AlertTriangle, RefreshCw, Terminal, Shield, Activity, Info } from "lucide-react";
+import { Monitor, X, Cpu, HardDrive, Network, Clock, ExternalLink, AlertTriangle, RefreshCw, Terminal, Shield, Activity, Info, Package } from "lucide-react";
 import DevicePerformanceView from "./DevicePerformanceView";
+import NetLockDeviceData from "@/components/assets/NetLockDeviceData";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 const NETLOCK_URL = "https://agent.clickitservice.co.uk";
-const TABS = ["System Info", "Monitoring", "Scripts", "Patches"];
+const TABS = ["System Info", "Hardware", "Storage", "Security", "Software", "Status", "Monitoring", "Scripts", "Patches"];
 
 export default function NetLockDeviceDetail({ device, onClose }) {
   const [tab, setTab] = useState("System Info");
@@ -119,6 +120,11 @@ export default function NetLockDeviceDetail({ device, onClose }) {
                 tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
               }`}>
               {t === "System Info" && <Info className="h-3.5 w-3.5" />}
+              {t === "Hardware" && <Cpu className="h-3.5 w-3.5" />}
+              {t === "Storage" && <HardDrive className="h-3.5 w-3.5" />}
+              {t === "Security" && <Shield className="h-3.5 w-3.5" />}
+              {t === "Software" && <Package className="h-3.5 w-3.5" />}
+              {t === "Status" && <Activity className="h-3.5 w-3.5" />}
               {t === "Monitoring" && <Activity className="h-3.5 w-3.5" />}
               {t === "Scripts" && <Terminal className="h-3.5 w-3.5" />}
               {t === "Patches" && <Shield className="h-3.5 w-3.5" />}
@@ -176,6 +182,11 @@ export default function NetLockDeviceDetail({ device, onClose }) {
                 )}
               </div>
             )
+          )}
+
+          {/* ── NETLOCK DEVICE DATA TABS ── */}
+          {["Hardware", "Storage", "Security", "Software", "Status"].includes(tab) && (
+            <NetLockDeviceData nodeId={device.id} initialTab={tab.toLowerCase()} />
           )}
 
           {/* ── MONITORING ── */}

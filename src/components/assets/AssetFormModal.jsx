@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Shield, Database, RefreshCw, Eye, Cpu } from "lucide-react";
 import RMMDevicePicker from "@/components/assets/RMMDevicePicker";
-import NetLockDeviceData from "@/components/assets/NetLockDeviceData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -43,19 +42,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
     onSave();
   };
 
-  const hasRMM = !!(asset?.rmm_node_id || form.rmm_node_id);
-  const TABS = [
-    ["details", "Details"],
-    ["rmm", "RMM & Services"],
-    ["more", "More Info"],
-    ...(hasRMM ? [
-      ["hw", "Hardware"],
-      ["storage", "Storage"],
-      ["security", "Security"],
-      ["software", "Software"],
-      ["status", "Status"],
-    ] : []),
-  ];
+  const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["more", "More Info"]];
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -155,13 +142,6 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                 </div>
               </div>
             </div>
-          )}
-
-          {["hw", "storage", "security", "software", "status"].includes(tab) && (
-            <NetLockDeviceData
-              nodeId={asset?.rmm_node_id || form.rmm_node_id}
-              initialTab={tab === "hw" ? "hardware" : tab}
-            />
           )}
 
           {tab === "more" && (
