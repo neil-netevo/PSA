@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, User, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,16 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
     archived: false, tax_rate: "", notes: "", custom_notes: ""
   });
   const [saving, setSaving] = useState(false);
+  const [parentSearch, setParentSearch] = useState(() => allClients.find(c => c.id === client?.parent_client_id)?.company_name || "");
+  const [parentOpen, setParentOpen] = useState(false);
+  const parentRef = useRef(null);
   const [contacts, setContacts] = useState([]);
+
+  useEffect(() => {
+    const handler = (e) => { if (parentRef.current && !parentRef.current.contains(e.target)) setParentOpen(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
   const [newContact, setNewContact] = useState({ first_name: "", last_name: "", job_title: "", email: "", phone: "", mobile: "" });
   const [addingContact, setAddingContact] = useState(false);
 
@@ -117,14 +126,41 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                   {["Active", "Inactive", "Prospect", "On Hold"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
-              <div className="md:col-span-2">
+              <div className="md:col-span-2" ref={parentRef}>
                 <label className="text-xs text-slate-400 mb-1 block flex items-center gap-1"><Link2 className="h-3 w-3" /> Parent Client (for families / subsidiaries)</label>
-                <select value={form.parent_client_id || ""} onChange={e => set("parent_client_id", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
-                  <option value="">— None (standalone client) —</option>
-                  {allClients.filter(c => !c.archived).map(c => (
-                    <option key={c.id} value={c.id}>{c.company_name}</option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <Input
+                    value={parentSearch}
+                    onChange={e => { setParentSearch(e.target.value); setParentOpen(true); }}
+                    onFocus={() => setParentOpen(true)}
+                    placeholder="Search clients..."
+                    className="bg-slate-800 border-slate-700 text-white text-sm"
+                  />
+                  {parentOpen && (
+                    <div className="absolute z-50 mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg shadow-xl max-h-52 overflow-y-auto">
+                      <button
+                        type="button"
+                        className="w-full text-left px-3 py-2 text-sm text-slate-400 hover:bg-slate-700 italic"
+                        onMouseDown={() => { set("parent_client_id", ""); setParentSearch(""); setParentOpen(false); }}
+                      >
+                        — None (standalone client) —
+                      </button>
+                      {allClients
+                        .filter(c => !c.archived && c.id !== client?.id && c.company_name.toLowerCase().includes(parentSearch.toLowerCase()))
+                        .map(c => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            className="w-full text-left px-3 py-2 text-sm text-white hover:bg-slate-700"
+                            onMouseDown={() => { set("parent_client_id", c.id); setParentSearch(c.company_name); setParentOpen(false); }}
+                          >
+                            {c.company_name}
+                          </button>
+                        ))
+                      }
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="md:col-span-2">
                 <label className="text-xs text-slate-400 mb-1 block">Notes</label>
