@@ -157,6 +157,16 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, groups: rows });
     }
 
+    // ── RAW DEVICE INSPECT ───────────────────────────────────────────────
+    if (action === "inspect_devices") {
+      const [cols] = await conn.query(`SHOW COLUMNS FROM devices`);
+      const [tables] = await conn.query(`SHOW TABLES`);
+      // Return minimal data only
+      const fields = cols.map(c => `${c.Field}|${c.Type}`);
+      const tableList = tables.map(t => Object.values(t)[0]);
+      return Response.json({ success: true, fields, tables: tableList });
+    }
+
     return Response.json({ error: "Unknown action" }, { status: 400 });
 
   } catch(e) {
