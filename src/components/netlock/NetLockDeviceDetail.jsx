@@ -186,7 +186,7 @@ export default function NetLockDeviceDetail({ device, onClose }) {
 
           {/* ── NETLOCK DEVICE DATA TABS ── */}
           {["Hardware", "Storage", "Security", "Software", "Status"].includes(tab) && (
-            <NetLockDeviceData nodeId={device.id} initialTab={tab.toLowerCase()} />
+            <NetLockDeviceData nodeId={device.id} initialTab={tab.toLowerCase()} hideSubTabs={true} />
           )}
 
           {/* ── MONITORING ── */}

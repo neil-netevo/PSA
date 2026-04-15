@@ -65,11 +65,13 @@ function CollapsibleList({ title, items, renderItem, emptyText }) {
   );
 }
 
-export default function NetLockDeviceData({ nodeId, initialTab = "hardware" }) {
+export default function NetLockDeviceData({ nodeId, initialTab = "hardware", hideSubTabs = false }) {
   const [device, setDevice] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState(initialTab);
+
+  useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
 
   const load = async () => {
     setLoading(true);
@@ -139,8 +141,8 @@ export default function NetLockDeviceData({ nodeId, initialTab = "hardware" }) {
         </Button>
       </div>
 
-      {/* Sub tabs */}
-      <div className="flex gap-0 px-2 border-b border-slate-800 mt-2 flex-shrink-0 overflow-x-auto">
+      {/* Sub tabs — hidden when parent controls tab selection */}
+      <div className={`flex gap-0 px-2 border-b border-slate-800 mt-2 flex-shrink-0 overflow-x-auto ${hideSubTabs ? "hidden" : ""}`}>
         {TABS.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setActiveTab(key)}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs whitespace-nowrap border-b-2 transition-colors ${activeTab === key ? "border-blue-500 text-blue-400" : "border-transparent text-slate-400 hover:text-white"}`}>
