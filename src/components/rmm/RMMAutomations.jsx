@@ -450,8 +450,14 @@ export default function RMMAutomations({ devices = [] }) {
     (a.name || "").toLowerCase().includes(search.toLowerCase())
   );
 
-  const getTriggerLabel = (a) => TRIGGER_TYPES.find(t => t.value === a.trigger_type)?.label || a.trigger_type || "Schedule";
-  const getActionLabel = (a) => ACTION_TYPES.find(x => x.value === a.action_type)?.label || a.action_type || "Action";
+  const getTriggerLabel = (a) => {
+    if (a.trigger) return a.trigger;
+    return TRIGGER_TYPES.find(t => t.value === a.trigger_type)?.label || a.trigger_type || "Default";
+  };
+  const getActionLabel = (a) => {
+    if (a.expected_result) return a.expected_result;
+    return ACTION_TYPES.find(x => x.value === a.action_type)?.label || a.action_type || "—";
+  };
 
   const getScheduleText = (a) => {
     if (a.trigger_type !== "schedule") return null;

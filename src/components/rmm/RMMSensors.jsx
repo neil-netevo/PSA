@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import {
   Activity, Plus, Pencil, Trash2, RefreshCw, Search, X, Save, Loader2,
   AlertTriangle, CheckCircle2, XCircle, Cpu, HardDrive, Thermometer,
-  Wifi, Battery, ToggleRight, ToggleLeft, Bell, Eye
+  Wifi, Battery, ToggleRight, ToggleLeft, Bell, Eye, Monitor
 } from "lucide-react";
 
 const SENSOR_TYPES = [
@@ -416,70 +416,53 @@ export default function RMMSensors({ devices = [] }) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map(s => {
-            const typeInfo = SENSOR_TYPES.find(t => t.value === s.sensor_type) || SENSOR_TYPES[0];
-            const Icon = typeInfo.icon;
-            const isAlerting = s.status === "alerting" || s.status === "critical";
-            const isWarning = s.status === "warning";
+            const platformIcon = s.platform === "Linux" ? Activity : s.platform === "MacOS" ? Cpu : Monitor;
+            const Icon = platformIcon;
             return (
-              <div key={s.id || s._id} className={`bg-card border rounded-xl p-4 space-y-3 transition-colors ${isAlerting ? "border-red-500/40" : isWarning ? "border-yellow-500/40" : "border-border hover:border-green-500/30"}`}>
+              <div key={s.id} className="bg-card border border-border rounded-xl p-4 space-y-3 hover:border-green-500/30 transition-colors">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className={`h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 ${isAlerting ? "bg-red-500/10" : "bg-green-500/10"}`}>
-                      <Icon className={`h-4 w-4 ${isAlerting ? "text-red-500" : "text-green-500"}`} />
+                    <div className="h-8 w-8 rounded-lg bg-green-500/10 flex items-center justify-center flex-shrink-0">
+                      <Icon className="h-4 w-4 text-green-500" />
                     </div>
                     <div>
                       <p className="font-medium text-sm text-foreground">{s.name}</p>
-                      <p className="text-xs text-muted-foreground">{typeInfo.label}</p>
+                      <p className="text-xs text-muted-foreground">{s.tenant}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    {isAlerting && (
-                      <span className="flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full bg-red-500/10 text-red-500">
-                        <Bell className="h-3 w-3" /> Alerting
-                      </span>
-                    )}
-                    {!isAlerting && s.enabled !== false && (
-                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-green-500/10 text-green-500">Active</span>
-                    )}
-                    {s.enabled === false && (
-                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">Disabled</span>
-                    )}
-                  </div>
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-green-500/10 text-green-500">Active</span>
                 </div>
 
-                {s.description && <p className="text-xs text-muted-foreground">{s.description}</p>}
-
-                {/* Current value if available */}
-                {s.current_value !== undefined && (
-                  <div className="bg-muted rounded-lg px-3 py-2 flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Current</span>
-                    <span className={`text-sm font-mono font-bold ${isAlerting ? "text-red-500" : isWarning ? "text-yellow-500" : "text-foreground"}`}>
-                      {s.current_value}{typeInfo.unit}
-                    </span>
-                  </div>
-                )}
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  {s.os && (
+                    <div className="bg-muted rounded px-2 py-1.5">
+                      <p className="text-muted-foreground">OS</p>
+                      <p className="font-medium truncate">{s.os}</p>
+                    </div>
+                  )}
+                  {s.ip && (
+                    <div className="bg-muted rounded px-2 py-1.5">
+                      <p className="text-muted-foreground">IP</p>
+                      <p className="font-mono font-medium">{s.ip}</p>
+                    </div>
+                  )}
+                  {s.cpu !== null && (
+                    <div className="bg-muted rounded px-2 py-1.5">
+                      <p className="text-muted-foreground">CPU</p>
+                      <p className="font-medium">{s.cpu}%</p>
+                    </div>
+                  )}
+                  {s.ram !== null && (
+                    <div className="bg-muted rounded px-2 py-1.5">
+                      <p className="text-muted-foreground">RAM</p>
+                      <p className="font-medium">{s.ram}%</p>
+                    </div>
+                  )}
+                </div>
 
                 <div className="flex flex-wrap gap-1.5 text-xs">
-                  {s.warning_threshold && <span className="px-1.5 py-0.5 rounded bg-yellow-500/10 text-yellow-600">Warn: {s.warning_threshold}{typeInfo.unit}</span>}
-                  {s.critical_threshold && <span className="px-1.5 py-0.5 rounded bg-red-500/10 text-red-600">Crit: {s.critical_threshold}{typeInfo.unit}</span>}
-                  {s.poll_interval && <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground">Every {s.poll_interval}s</span>}
-                </div>
-
-                <div className="flex gap-2 pt-1 border-t border-border">
-                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 flex-shrink-0" title={s.enabled !== false ? "Disable" : "Enable"}
-                    onClick={() => toggleSensor(s)}>
-                    {s.enabled !== false
-                      ? <ToggleRight className="h-4 w-4 text-green-500" />
-                      : <ToggleLeft className="h-4 w-4 text-muted-foreground" />}
-                  </Button>
-                  <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 flex-1"
-                    onClick={() => { setEditSensor(s); setShowModal(true); }}>
-                    <Pencil className="h-3.5 w-3.5" /> Edit
-                  </Button>
-                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-                    onClick={() => deleteSensor(s.id || s._id)}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  {s.platform && <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{s.platform}</span>}
+                  {s.agent_version && <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground">v{s.agent_version}</span>}
                 </div>
               </div>
             );

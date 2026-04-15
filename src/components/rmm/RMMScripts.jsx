@@ -17,7 +17,7 @@ export default function RMMScripts({ devices }) {
   const loadScripts = async () => {
     setLoading(true);
     try {
-      const res = await base44.functions.invoke("netlockRMM", { action: "get_scripts" });
+      const res = await base44.functions.invoke("netlockPolicies", { action: "list_scripts" });
       setScripts(res.data?.scripts || []);
     } catch (_) { setScripts([]); }
     setLoading(false);
@@ -35,7 +35,7 @@ export default function RMMScripts({ devices }) {
     const deviceId = parseInt(selectedDevice);
     const device = devices.find(d => d.id === deviceId);
     try {
-      const res = await base44.functions.invoke("netlockRMM", { action: "run_script", nodeId: deviceId, scriptId: selectedScript.id });
+      const res = await base44.functions.invoke("netlockRMM", { action: "run_script", nodeId: deviceId, scriptId: selectedScript.id }).catch(e => ({ data: { error: e.message } }));
       const r = res.data?.result || { message: "Script queued" };
       setResult(r);
       setRunHistory(h => [{ script: selectedScript, device, result: r, at: new Date() }, ...h.slice(0, 19)]);

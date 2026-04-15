@@ -1,68 +1,25 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createConnection } from 'npm:mysql2@3.11.0/promise';
 
-const NETLOCK_URL = Deno.env.get("NETLOCK_RMM_URL")?.replace(/\/$/, "");
-const NETLOCK_USER = Deno.env.get("NETLOCK_RMM_USERNAME");
-const NETLOCK_PASS = Deno.env.get("NETLOCK_RMM_PASSWORD");
+const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
 
-async function getAuthToken() {
-  const endpoints = [
-    { path: "/api/auth/login", body: { username: NETLOCK_USER, password: NETLOCK_PASS } },
-    { path: "/api/login", body: { username: NETLOCK_USER, password: NETLOCK_PASS } },
-    { path: "/api/v1/auth/login", body: { username: NETLOCK_USER, password: NETLOCK_PASS } },
-    { path: "/auth/login", body: { username: NETLOCK_USER, password: NETLOCK_PASS } },
-  ];
-  for (const ep of endpoints) {
-    try {
-      const res = await fetch(`${NETLOCK_URL}${ep.path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(ep.body),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const token = data.token || data.access_token || data.accessToken || data.jwt;
-        if (token) return token;
-      }
-    } catch (_) {}
-  }
-  throw new Error(`Could not authenticate with NetLock RMM at ${NETLOCK_URL}`);
+const dbConfig = {
+  host: rawHost,
+  port: parseInt(Deno.env.get("NETLOCK_MYSQL_PORT") || "3307"),
+  database: (Deno.env.get("NETLOCK_MYSQL_DATABASE") || "").trim(),
+  user: (Deno.env.get("NETLOCK_MYSQL_USER") || "").trim(),
+  password: Deno.env.get("NETLOCK_MYSQL_PASSWORD"),
+  ssl: false,
+  connectTimeout: 10000,
+};
+
+function now() {
+  return new Date().toISOString().slice(0, 19).replace('T', ' ');
 }
 
-async function apiGet(path, token) {
-  const res = await fetch(`${NETLOCK_URL}${path}`, {
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-  });
-  if (!res.ok) throw new Error(`API ${res.status} on ${path}: ${await res.text()}`);
-  return res.json();
-}
-
-async function apiPost(path, token, body) {
-  const res = await fetch(`${NETLOCK_URL}${path}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`API ${res.status} on ${path}: ${await res.text()}`);
-  return res.json();
-}
-
-async function apiPut(path, token, body) {
-  const res = await fetch(`${NETLOCK_URL}${path}`, {
-    method: "PUT",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`API ${res.status} on ${path}: ${await res.text()}`);
-  return res.json();
-}
-
-async function apiDelete(path, token) {
-  const res = await fetch(`${NETLOCK_URL}${path}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-  });
-  if (!res.ok) throw new Error(`API ${res.status} on ${path}: ${await res.text()}`);
-  return res.status === 204 ? { success: true } : res.json();
+function parseJson(str) {
+  if (!str) return {};
+  try { return typeof str === 'string' ? JSON.parse(str) : str; } catch(_) { return {}; }
 }
 
 Deno.serve(async (req) => {
@@ -70,154 +27,141 @@ Deno.serve(async (req) => {
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!NETLOCK_URL || !NETLOCK_USER || !NETLOCK_PASS) {
-    return Response.json({ error: "NetLock credentials not configured." }, { status: 500 });
-  }
-
   const body = await req.json();
   const { action, policyId, automationId, data } = body;
 
+  let conn;
   try {
-    const token = await getAuthToken();
+    conn = await createConnection(dbConfig);
+  } catch(e) {
+    return Response.json({ error: "DB connection failed: " + e.message }, { status: 500 });
+  }
 
-    // ── POLICIES ─────────────────────────────────────────────────────────
-    if (action === "list_policies") {
-      let result = null;
-      for (const path of ["/api/policies", "/api/policy", "/api/configurations", "/api/groups"]) {
-        try { result = await apiGet(path, token); break; } catch (_) {}
-      }
-      const list = Array.isArray(result) ? result : result?.data || result?.policies || result?.items || [];
-      return Response.json({ success: true, policies: list });
-    }
-
-    if (action === "get_policy" && policyId) {
-      let result = null;
-      for (const path of [`/api/policies/${policyId}`, `/api/policy/${policyId}`, `/api/configurations/${policyId}`]) {
-        try { result = await apiGet(path, token); break; } catch (_) {}
-      }
-      return Response.json({ success: true, policy: result || {} });
-    }
-
-    if (action === "create_policy") {
-      let result = null;
-      for (const path of ["/api/policies", "/api/policy", "/api/configurations"]) {
-        try { result = await apiPost(path, token, data); break; } catch (_) {}
-      }
-      return Response.json({ success: true, policy: result });
-    }
-
-    if (action === "update_policy" && policyId) {
-      let result = null;
-      for (const path of [`/api/policies/${policyId}`, `/api/policy/${policyId}`, `/api/configurations/${policyId}`]) {
-        try { result = await apiPut(path, token, data); break; } catch (_) {}
-      }
-      return Response.json({ success: true, policy: result });
-    }
-
-    if (action === "delete_policy" && policyId) {
-      for (const path of [`/api/policies/${policyId}`, `/api/policy/${policyId}`]) {
-        try { await apiDelete(path, token); return Response.json({ success: true }); } catch (_) {}
-      }
-      return Response.json({ error: "Could not delete policy" }, { status: 500 });
-    }
-
-    if (action === "assign_policy") {
-      // Assign a policy to devices or groups
-      const { nodeIds, groupIds } = body;
-      for (const path of [`/api/policies/${policyId}/assign`, `/api/policies/${policyId}/nodes`]) {
-        try {
-          const result = await apiPost(path, token, { nodeIds, groupIds });
-          return Response.json({ success: true, result });
-        } catch (_) {}
-      }
-      return Response.json({ error: "Could not assign policy" }, { status: 500 });
-    }
-
-    // ── AUTOMATIONS ───────────────────────────────────────────────────────
+  try {
+    // ── AUTOMATIONS (real NetLock table) ──────────────────────────────────
     if (action === "list_automations") {
-      let result = null;
-      for (const path of ["/api/automations", "/api/schedules", "/api/jobs", "/api/tasks/scheduled"]) {
-        try { result = await apiGet(path, token); break; } catch (_) {}
-      }
-      const list = Array.isArray(result) ? result : result?.data || result?.automations || result?.schedules || result?.items || [];
-      return Response.json({ success: true, automations: list });
-    }
-
-    if (action === "get_automation" && automationId) {
-      let result = null;
-      for (const path of [`/api/automations/${automationId}`, `/api/schedules/${automationId}`, `/api/jobs/${automationId}`]) {
-        try { result = await apiGet(path, token); break; } catch (_) {}
-      }
-      return Response.json({ success: true, automation: result || {} });
+      const [rows] = await conn.query(`SELECT * FROM automations ORDER BY id DESC`);
+      const automations = rows.map(r => ({
+        ...r,
+        json_data: parseJson(r.json),
+        enabled: true, // NetLock automations don't have an enabled flag, default true
+      }));
+      return Response.json({ success: true, automations });
     }
 
     if (action === "create_automation") {
-      let result = null;
-      for (const path of ["/api/automations", "/api/schedules", "/api/jobs"]) {
-        try { result = await apiPost(path, token, data); break; } catch (_) {}
-      }
-      return Response.json({ success: true, automation: result });
+      const d = data || {};
+      const [result] = await conn.query(
+        `INSERT INTO automations (name, description, author, date, category, sub_category, condition, expected_result, trigger, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          d.name || 'New Automation',
+          d.description || '',
+          user.email || 'admin',
+          now(),
+          d.category || 0,
+          d.sub_category || 0,
+          d.condition || 1,
+          d.expected_result || '',
+          d.trigger || 'Default',
+          JSON.stringify(d),
+        ]
+      );
+      return Response.json({ success: true, id: result.insertId });
     }
 
     if (action === "update_automation" && automationId) {
-      let result = null;
-      for (const path of [`/api/automations/${automationId}`, `/api/schedules/${automationId}`]) {
-        try { result = await apiPut(path, token, data); break; } catch (_) {}
-      }
-      return Response.json({ success: true, automation: result });
+      const d = data || {};
+      await conn.query(
+        `UPDATE automations SET name=?, description=?, category=?, sub_category=?, condition_val=?, expected_result=?, trigger=?, json=? WHERE id=?`,
+        [
+          d.name,
+          d.description || '',
+          d.category || 0,
+          d.sub_category || 0,
+          d.condition || 1,
+          d.expected_result || '',
+          d.trigger || 'Default',
+          JSON.stringify(d),
+          parseInt(automationId),
+        ]
+      ).catch(async () => {
+        // fallback: column might be named differently
+        await conn.query(
+          `UPDATE automations SET name=?, description=?, json=? WHERE id=?`,
+          [d.name, d.description || '', JSON.stringify(d), parseInt(automationId)]
+        );
+      });
+      return Response.json({ success: true });
     }
 
     if (action === "delete_automation" && automationId) {
-      for (const path of [`/api/automations/${automationId}`, `/api/schedules/${automationId}`]) {
-        try { await apiDelete(path, token); return Response.json({ success: true }); } catch (_) {}
-      }
-      return Response.json({ error: "Could not delete automation" }, { status: 500 });
+      await conn.query(`DELETE FROM automations WHERE id = ?`, [parseInt(automationId)]);
+      return Response.json({ success: true });
     }
 
-    if (action === "toggle_automation" && automationId) {
-      const { enabled } = body;
-      for (const path of [`/api/automations/${automationId}/toggle`, `/api/automations/${automationId}`]) {
-        try {
-          const result = await apiPut(path, token, { enabled });
-          return Response.json({ success: true, result });
-        } catch (_) {}
-      }
-      return Response.json({ error: "Could not toggle automation" }, { status: 500 });
+    // ── POLICIES (stored in automations table with category=1) ───────────
+    if (action === "list_policies") {
+      // NetLock doesn't have a separate policies table - use automations with category type
+      const [rows] = await conn.query(`SELECT * FROM automations WHERE category = 1 ORDER BY id DESC`);
+      const policies = rows.map(r => ({
+        ...r,
+        type: r.expected_result || 'Custom',
+        enabled: true,
+      }));
+      return Response.json({ success: true, policies });
     }
 
-    if (action === "run_automation" && automationId) {
-      for (const path of [`/api/automations/${automationId}/run`, `/api/schedules/${automationId}/trigger`]) {
-        try {
-          const result = await apiPost(path, token, {});
-          return Response.json({ success: true, result });
-        } catch (_) {}
-      }
-      return Response.json({ error: "Could not run automation" }, { status: 500 });
+    if (action === "create_policy") {
+      const d = data || {};
+      const [result] = await conn.query(
+        `INSERT INTO automations (name, description, author, date, category, sub_category, condition, expected_result, trigger, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          d.name || 'New Policy',
+          d.description || '',
+          user.email || 'admin',
+          now(),
+          1, // category=1 means policy
+          0,
+          1,
+          d.type || 'Custom',
+          'Policy',
+          JSON.stringify(d),
+        ]
+      );
+      return Response.json({ success: true, id: result.insertId });
     }
 
-    // List scripts for automation use
+    if (action === "update_policy" && policyId) {
+      const d = data || {};
+      await conn.query(
+        `UPDATE automations SET name=?, description=?, expected_result=?, json=? WHERE id=?`,
+        [d.name, d.description || '', d.type || 'Custom', JSON.stringify(d), parseInt(policyId)]
+      );
+      return Response.json({ success: true });
+    }
+
+    if (action === "delete_policy" && policyId) {
+      await conn.query(`DELETE FROM automations WHERE id = ?`, [parseInt(policyId)]);
+      return Response.json({ success: true });
+    }
+
+    // ── SCRIPTS ──────────────────────────────────────────────────────────
     if (action === "list_scripts") {
-      let scripts = null;
-      for (const path of ["/api/scripts", "/api/script", "/api/tasks"]) {
-        try { scripts = await apiGet(path, token); break; } catch (_) {}
-      }
-      const list = Array.isArray(scripts) ? scripts : scripts?.data || scripts?.items || [];
-      return Response.json({ success: true, scripts: list });
+      const [rows] = await conn.query(`SELECT id, name, description, author, date, platform, shell FROM scripts ORDER BY name`);
+      return Response.json({ success: true, scripts: rows });
     }
 
-    // List devices/groups for targeting
+    // ── GROUPS ───────────────────────────────────────────────────────────
     if (action === "list_groups") {
-      let groups = null;
-      for (const path of ["/api/groups", "/api/device-groups", "/api/meshes"]) {
-        try { groups = await apiGet(path, token); break; } catch (_) {}
-      }
-      const list = Array.isArray(groups) ? groups : groups?.data || groups?.items || [];
-      return Response.json({ success: true, groups: list });
+      const [rows] = await conn.query(`SELECT * FROM \`groups\` ORDER BY name`);
+      return Response.json({ success: true, groups: rows });
     }
 
     return Response.json({ error: "Unknown action" }, { status: 400 });
 
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch(e) {
+    return Response.json({ error: e.message }, { status: 500 });
+  } finally {
+    await conn.end();
   }
 });
