@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   ArrowLeft, Edit, Archive, RefreshCw, AlertTriangle, Building2,
   User, MapPin, Link2, Monitor, FileText, ReceiptText, ClipboardList,
-  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown
+  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2
 } from "lucide-react";
 import ClientFormModal from "@/components/clients/ClientFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -14,6 +14,7 @@ import QuoteFormModal from "@/components/quotes/QuoteFormModal";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
+import ClientCredentials from "@/components/clients/ClientCredentials";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -37,6 +38,7 @@ export default function ClientDetail() {
   const [contracts, setContracts] = useState([]);
   const [assets, setAssets] = useState([]);
   const [rmmNodes, setRmmNodes] = useState([]);
+  const [credentials, setCredentials] = useState([]);
   const [tab, setTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [showEdit, setShowEdit] = useState(false);
@@ -52,7 +54,7 @@ export default function ClientDetail() {
 
   const load = async () => {
     setLoading(true);
-    const [allC, t, inv, q, con, a, nodes] = await Promise.all([
+    const [allC, t, inv, q, con, a, nodes, creds] = await Promise.all([
       base44.entities.Client.list(),
       base44.entities.Ticket.filter({ client_id: id }),
       base44.entities.Invoice.filter({ client_id: id }),
@@ -60,6 +62,7 @@ export default function ClientDetail() {
       base44.entities.Contract.filter({ client_id: id }),
       base44.entities.Asset.filter({ client_id: id }),
       base44.entities.RMMNode.list(),
+      base44.entities.SecureCredential.filter({ client_id: id }),
     ]);
     setAllClients(allC);
     setClient(allC.find(c => c.id === id) || null);
@@ -69,6 +72,7 @@ export default function ClientDetail() {
     setContracts(con);
     setAssets(a);
     setRmmNodes(nodes);
+    setCredentials(creds);
     setLoading(false);
   };
 
@@ -145,6 +149,7 @@ export default function ClientDetail() {
     { key: "quotes", label: `Quotes (${quotes.length})`, icon: FileText },
     { key: "contracts", label: `Contracts (${contracts.length})`, icon: Shield },
     { key: "assets", label: `Assets (${assets.length})`, icon: Monitor },
+    { key: "credentials", label: `Credentials (${credentials.length})`, icon: Lock },
   ];
 
   return (
@@ -483,6 +488,11 @@ export default function ClientDetail() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* Credentials */}
+      {tab === "credentials" && (
+        <ClientCredentials clientId={id} credentials={credentials} onRefresh={load} />
       )}
 
       {showEdit && (
