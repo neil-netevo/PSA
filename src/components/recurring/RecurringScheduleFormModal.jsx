@@ -30,8 +30,10 @@ function calcNextRunDate(startDate, frequency, interval, dayOfMonth) {
 export default function RecurringScheduleFormModal({ schedule, onClose, onSave }) {
   const [invoices, setInvoices] = useState([]);
   const [tickets, setTickets] = useState([]);
+  const [clients, setClients] = useState([]);
   const [form, setForm] = useState({
     name: schedule?.name || "",
+    client_id: schedule?.client_id || "",
     reference_entity_type: schedule?.reference_entity_type || "Invoice",
     reference_entity_id: schedule?.reference_entity_id || "",
     frequency: schedule?.frequency || "Monthly",
@@ -48,7 +50,8 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     Promise.all([
       base44.entities.Invoice.list("-invoice_date", 200),
       base44.entities.Ticket.list("-created_date", 200),
-    ]).then(([inv, tix]) => { setInvoices(inv); setTickets(tix); });
+      base44.entities.Client.list(),
+    ]).then(([inv, tix, cl]) => { setInvoices(inv); setTickets(tix); setClients(cl); });
   }, []);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -76,7 +79,11 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     onSave();
   };
 
-  const entityOptions = form.reference_entity_type === 'Invoice' ? invoices : tickets;
+  // Filter templates by selected client
+  const allEntities = form.reference_entity_type === 'Invoice' ? invoices : tickets;
+  const entityOptions = form.client_id
+    ? allEntities.filter(e => e.client_id === form.client_id)
+    : allEntities;
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -93,6 +100,15 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Schedule Name</label>
             <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Monthly Hosting Invoice" />
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
+            <select value={form.client_id} onChange={e => { set('client_id', e.target.value); set('reference_entity_id', ''); }}
+              className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+              <option value="">— Any Client —</option>
+              {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+            </select>
           </div>
 
           <div className="grid grid-cols-2 gap-3">

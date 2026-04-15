@@ -6,6 +6,10 @@
       "type": "string",
       "title": "Schedule Name"
     },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
     "reference_entity_type": {
       "type": "string",
       "title": "Reference Entity Type",

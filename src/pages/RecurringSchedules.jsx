@@ -13,16 +13,23 @@ const FREQ_COLORS = {
 
 export default function RecurringSchedules() {
   const [schedules, setSchedules] = useState([]);
+  const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editSchedule, setEditSchedule] = useState(null);
 
   const load = async () => {
     setLoading(true);
-    const data = await base44.entities.RecurringSchedule.list("-created_date");
+    const [data, cl] = await Promise.all([
+      base44.entities.RecurringSchedule.list("-created_date"),
+      base44.entities.Client.list(),
+    ]);
     setSchedules(data);
+    setClients(cl);
     setLoading(false);
   };
+
+  const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
 
   useEffect(() => { load(); }, []);
 
@@ -54,6 +61,7 @@ export default function RecurringSchedules() {
           <thead>
             <tr className="border-b border-border bg-muted/50">
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Name</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Client</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Frequency</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Start Date</th>
@@ -65,10 +73,10 @@ export default function RecurringSchedules() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : schedules.length === 0 ? (
               <tr>
-                <td colSpan={8} className="text-center py-16">
+                <td colSpan={9} className="text-center py-16">
                   <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
                   <p className="text-muted-foreground">No recurring schedules yet</p>
                   <Button size="sm" className="mt-3 bg-blue-600 hover:bg-blue-700 text-white"
@@ -81,6 +89,7 @@ export default function RecurringSchedules() {
               <tr key={s.id} className="border-b border-border hover:bg-muted/50 cursor-pointer"
                 onDoubleClick={() => { setEditSchedule(s); setShowModal(true); }}>
                 <td className="px-4 py-3 font-medium text-foreground">{s.name}</td>
+                <td className="px-4 py-3 text-muted-foreground text-sm">{getClientName(s.client_id)}</td>
                 <td className="px-4 py-3">
                   <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.reference_entity_type === 'Invoice' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
                     {s.reference_entity_type}
