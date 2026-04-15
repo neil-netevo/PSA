@@ -27,7 +27,7 @@ export default function EPOS() {
 
   useEffect(() => {
     Promise.all([
-      base44.entities.Product.filter({ is_active: true }),
+      base44.entities.Product.list(),
       base44.entities.ProductCategory.list(),
       base44.entities.Client.filter({ status: "Active" })
     ]).then(([p, c, cl]) => { setProducts(p); setCategories(c); setClients(cl); setLoading(false); });
