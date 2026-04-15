@@ -5,8 +5,44 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pi
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
+const PERIODS = [
+  { label: "1 Day", value: "1d" },
+  { label: "1 Week", value: "1w" },
+  { label: "1 Month", value: "1m" },
+  { label: "This Quarter", value: "quarter" },
+  { label: "6 Months", value: "6m" },
+  { label: "1 Year", value: "1y" },
+  { label: "Last Year", value: "lastyear" },
+];
+
+function getPeriodRange(period) {
+  const now = new Date();
+  const start = new Date();
+  switch (period) {
+    case "1d": start.setDate(now.getDate() - 1); break;
+    case "1w": start.setDate(now.getDate() - 7); break;
+    case "1m": start.setMonth(now.getMonth() - 1); break;
+    case "quarter": start.setMonth(Math.floor(now.getMonth() / 3) * 3); start.setDate(1); start.setHours(0,0,0,0); break;
+    case "6m": start.setMonth(now.getMonth() - 6); break;
+    case "1y": start.setFullYear(now.getFullYear() - 1); break;
+    case "lastyear":
+      start.setFullYear(now.getFullYear() - 1, 0, 1); start.setHours(0,0,0,0);
+      const end = new Date(now.getFullYear() - 1, 11, 31, 23, 59, 59);
+      return { start, end };
+    default: start.setDate(now.getDate() - 7);
+  }
+  return { start, end: now };
+}
+
+function inPeriod(dateStr, range) {
+  if (!dateStr) return false;
+  const d = new Date(dateStr);
+  return d >= range.start && d <= range.end;
+}
+
 export default function Reports() {
   const [tab, setTab] = useState("sales");
+  const [period, setPeriod] = useState("1m");
   const [sales, setSales] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [tickets, setTickets] = useState([]);
@@ -29,32 +65,67 @@ export default function Reports() {
     });
   }, []);
 
-  const last7 = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(); d.setDate(d.getDate() - (6 - i));
-    const key = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
-    const daySales = sales.filter(s => new Date(s.created_date).toDateString() === d.toDateString());
-    return { date: key, total: daySales.reduce((sum, s) => sum + (s.total || 0), 0), count: daySales.length };
-  });
+  const range = getPeriodRange(period);
+
+  // Apply period filter
+  const filteredSales = sales.filter(s => inPeriod(s.created_date, range));
+  const filteredInvoices = invoices.filter(i => inPeriod(i.invoice_date, range));
+  const filteredTickets = tickets.filter(t => inPeriod(t.created_date, range));
+  const filteredExpenses = expenses.filter(e => inPeriod(e.expense_date, range));
+
+  // Build chart buckets based on period
+  const buildTimeSeries = (items, dateField, valueField) => {
+    const days = Math.round((range.end - range.start) / (1000 * 60 * 60 * 24));
+    if (days <= 7) {
+      return Array.from({ length: days + 1 }, (_, i) => {
+        const d = new Date(range.start); d.setDate(d.getDate() + i);
+        const key = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+        const dayItems = items.filter(s => new Date(s[dateField]).toDateString() === d.toDateString());
+        return { date: key, total: dayItems.reduce((sum, s) => sum + (s[valueField] || 0), 0) };
+      });
+    } else if (days <= 62) {
+      return Array.from({ length: Math.ceil(days / 7) }, (_, i) => {
+        const wStart = new Date(range.start); wStart.setDate(wStart.getDate() + i * 7);
+        const wEnd = new Date(wStart); wEnd.setDate(wEnd.getDate() + 6);
+        const key = wStart.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+        const wItems = items.filter(s => { const d = new Date(s[dateField]); return d >= wStart && d <= wEnd; });
+        return { date: key, total: wItems.reduce((sum, s) => sum + (s[valueField] || 0), 0) };
+      });
+    } else {
+      const months = [];
+      const cur = new Date(range.start.getFullYear(), range.start.getMonth(), 1);
+      while (cur <= range.end) {
+        const mEnd = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
+        const key = cur.toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
+        const mItems = items.filter(s => { const d = new Date(s[dateField]); return d >= cur && d <= mEnd; });
+        months.push({ date: key, total: mItems.reduce((sum, s) => sum + (s[valueField] || 0), 0) });
+        cur.setMonth(cur.getMonth() + 1);
+      }
+      return months;
+    }
+  };
+
+  const last7 = buildTimeSeries(filteredSales, "created_date", "total");
 
   const invByStatus = ["Draft", "Sent", "Paid", "Overdue", "Partial"].map(s => ({
-    name: s, value: invoices.filter(i => i.status === s).length
+    name: s, value: filteredInvoices.filter(i => i.status === s).length
   })).filter(d => d.value > 0);
 
   const tickByType = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"].map(t => ({
-    name: t.split(" ")[0], count: tickets.filter(tk => tk.ticket_type === t).length
+    name: t.split(" ")[0], count: filteredTickets.filter(tk => tk.ticket_type === t).length
   }));
 
   const payByType = ["Cash", "Card", "Bank Transfer", "Account", "Part Payment"].map(t => ({
-    name: t, value: sales.filter(s => s.payment_type === t).reduce((sum, s) => sum + (s.total || 0), 0)
+    name: t, value: filteredSales.filter(s => s.payment_type === t).reduce((sum, s) => sum + (s.total || 0), 0)
   })).filter(d => d.value > 0);
 
-  const totalRevenue = invoices.filter(i => i.status === "Paid").reduce((s, i) => s + (i.total || 0), 0);
-  const totalSales = sales.reduce((s, sale) => s + (sale.total || 0), 0);
+  const totalRevenue = filteredInvoices.filter(i => i.status === "Paid").reduce((s, i) => s + (i.total || 0), 0);
+  const totalSales = filteredSales.reduce((s, sale) => s + (sale.total || 0), 0);
   const openInvoices = invoices.filter(i => ["Sent", "Overdue", "Partial"].includes(i.status)).reduce((s, i) => s + ((i.total || 0) - (i.amount_paid || 0)), 0);
-  const resolvedTickets = tickets.filter(t => t.resolved_date).length;
+  const resolvedTickets = filteredTickets.filter(t => t.resolved_date).length;
 
   // Financial & Reporting Metrics
-  const totalExpenses = expenses.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalExpenses = filteredExpenses.reduce((s, e) => s + (e.amount || 0), 0);
   const netProfit = totalRevenue - totalExpenses;
   const profitMargin = totalRevenue ? ((netProfit / totalRevenue) * 100).toFixed(1) : 0;
   
@@ -67,10 +138,10 @@ export default function Reports() {
   
   // Profitability by Client
   const profitByClient = clients.map(c => {
-    const clientInvoices = invoices.filter(i => i.client_id === c.id && i.status === "Paid");
+    const clientInvoices = filteredInvoices.filter(i => i.client_id === c.id && i.status === "Paid");
     const clientRevenue = clientInvoices.reduce((s, i) => s + (i.total || 0), 0);
-    const clientExpenses = expenses.filter(e => {
-      const invoiceWithExpense = invoices.find(inv => inv.id === e.invoice_id);
+    const clientExpenses = filteredExpenses.filter(e => {
+      const invoiceWithExpense = filteredInvoices.find(inv => inv.id === e.invoice_id);
       return invoiceWithExpense && invoiceWithExpense.client_id === c.id;
     }).reduce((s, e) => s + (e.amount || 0), 0);
     return {
@@ -95,7 +166,17 @@ export default function Reports() {
 
   return (
     <div className="p-6 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-blue-500" /> Reports</h1>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-blue-500" /> Reports</h1>
+        <div className="flex gap-1 flex-wrap">
+          {PERIODS.map(p => (
+            <button key={p.value} onClick={() => setPeriod(p.value)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${period === p.value ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
          {[
@@ -308,7 +389,7 @@ export default function Reports() {
              <ResponsiveContainer width="100%" height={200}>
                <PieChart>
                  <Pie data={["Materials", "Labor", "Subcontractor", "Travel", "Equipment", "Software", "Other"].map(cat => ({
-                   name: cat, value: expenses.filter(e => e.category === cat).reduce((s, e) => s + (e.amount || 0), 0)
+                   name: cat, value: filteredExpenses.filter(e => e.category === cat).reduce((s, e) => s + (e.amount || 0), 0)
                  })).filter(d => d.value > 0)} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
                    {COLORS.map((color, i) => <Cell key={i} fill={color} />)}
                  </Pie>
@@ -319,7 +400,7 @@ export default function Reports() {
            <div className="bg-card border border-border rounded-xl p-4">
              <h3 className="text-sm font-semibold text-foreground mb-3">Recent Expenses</h3>
              <div className="space-y-2 overflow-y-auto max-h-48">
-               {expenses.sort((a, b) => new Date(b.expense_date) - new Date(a.expense_date)).slice(0, 10).map(e => (
+               {filteredExpenses.sort((a, b) => new Date(b.expense_date) - new Date(a.expense_date)).slice(0, 10).map(e => (
                  <div key={e.id} className="flex justify-between items-center p-2 bg-muted rounded-lg">
                    <div>
                      <p className="text-sm font-medium text-foreground">{e.description || e.category}</p>
