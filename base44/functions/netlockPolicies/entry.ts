@@ -157,6 +157,35 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, groups: rows });
     }
 
+    // ── DEVICE DETAIL (rich data for asset modal tabs) ───────────────────
+    if (action === "get_device_detail") {
+      const { nodeId } = body;
+      if (!nodeId) return Response.json({ error: "nodeId required" }, { status: 400 });
+      const [rows] = await conn.query(
+        `SELECT id, device_name, platform, operating_system, architecture, domain, timezone,
+                ip_address_internal, ip_address_external, last_access, last_boot, last_active_user,
+                cpu, cpu_usage, mainboard, gpu, ram, ram_usage,
+                tpm, antivirus_solution, firewall_status, antivirus_products, antivirus_information,
+                disks, network_adapters,
+                applications_installed, applications_services, applications_logon,
+                applications_scheduled_tasks, applications_drivers, processes,
+                update_pending, update_started, agent_version, authorized, blacklisted, synced,
+                uptime_monitoring_enabled, tenant_name, location_name, group_name
+         FROM devices WHERE id = ? LIMIT 1`,
+        [parseInt(nodeId)]
+      );
+      if (!rows.length) return Response.json({ error: "Device not found" }, { status: 404 });
+      const d = rows[0];
+      // Parse all JSON fields
+      const jsonFields = ['antivirus_products','antivirus_information','disks','network_adapters',
+        'applications_installed','applications_services','applications_logon',
+        'applications_scheduled_tasks','applications_drivers','processes'];
+      for (const f of jsonFields) {
+        d[f] = parseJson(d[f]);
+      }
+      return Response.json({ success: true, device: d });
+    }
+
     // ── RAW DEVICE INSPECT ───────────────────────────────────────────────
     if (action === "inspect_devices") {
       const [cols] = await conn.query(`SHOW COLUMNS FROM devices`);
