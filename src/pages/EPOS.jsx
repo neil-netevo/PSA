@@ -64,7 +64,9 @@ export default function EPOS() {
     })
     .filter(p => {
       if (catFilter === "All") return true;
-      return getDescendantIds(catFilter).includes(p.category_id);
+      if (!p.category_id) return false;
+      const descendantIds = getDescendantIds(catFilter).map(String);
+      return descendantIds.includes(String(p.category_id));
     });
 
   const addToCart = (product, qty = 1) => {
