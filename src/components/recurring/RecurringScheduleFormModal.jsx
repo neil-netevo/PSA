@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, RefreshCw } from "lucide-react";
+import { X, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -45,6 +45,15 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     is_active: schedule?.is_active !== false,
   });
   const [saving, setSaving] = useState(false);
+  const [clientSearch, setClientSearch] = useState("");
+  const [showClientDropdown, setShowClientDropdown] = useState(false);
+  const clientRef = useRef(null);
+
+  useEffect(() => {
+    const handler = (e) => { if (clientRef.current && !clientRef.current.contains(e.target)) setShowClientDropdown(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -85,6 +94,11 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     ? allEntities.filter(e => e.client_id === form.client_id)
     : allEntities;
 
+  const filteredClients = clients.filter(c =>
+    c.company_name?.toLowerCase().includes(clientSearch.toLowerCase())
+  );
+  const selectedClientName = clients.find(c => c.id === form.client_id)?.company_name || "";
+
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-xl flex flex-col max-h-[90vh]">
@@ -102,13 +116,42 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
             <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Monthly Hosting Invoice" />
           </div>
 
-          <div>
+          <div ref={clientRef} className="relative">
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
-            <select value={form.client_id} onChange={e => { set('client_id', e.target.value); set('reference_entity_id', ''); }}
-              className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-              <option value="">— Any Client —</option>
-              {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
-            </select>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+              <input
+                className="w-full bg-background border border-input text-foreground text-sm rounded-lg pl-8 pr-8 py-2 focus:outline-none focus:ring-1 focus:ring-ring"
+                placeholder="Search client..."
+                value={showClientDropdown ? clientSearch : selectedClientName}
+                onChange={e => { setClientSearch(e.target.value); setShowClientDropdown(true); }}
+                onFocus={() => { setClientSearch(""); setShowClientDropdown(true); }}
+              />
+              {form.client_id && (
+                <button className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  onClick={() => { set('client_id', ''); set('reference_entity_id', ''); setClientSearch(""); }}>
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            {showClientDropdown && (
+              <div className="absolute z-50 mt-1 w-full bg-card border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                <div className="px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted cursor-pointer"
+                  onMouseDown={() => { set('client_id', ''); set('reference_entity_id', ''); setShowClientDropdown(false); setClientSearch(""); }}>
+                  — Any Client —
+                </div>
+                {filteredClients.map(c => (
+                  <div key={c.id}
+                    className={`px-3 py-2 text-sm cursor-pointer hover:bg-muted ${form.client_id === c.id ? 'bg-blue-50 text-blue-700 font-medium' : 'text-foreground'}`}
+                    onMouseDown={() => { set('client_id', c.id); set('reference_entity_id', ''); setShowClientDropdown(false); setClientSearch(""); }}>
+                    {c.company_name}
+                  </div>
+                ))}
+                {filteredClients.length === 0 && (
+                  <div className="px-3 py-2 text-sm text-muted-foreground">No clients found</div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
