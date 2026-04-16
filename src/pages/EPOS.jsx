@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package } from "lucide-react";
+import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -24,6 +24,7 @@ export default function EPOS() {
   const [showManual, setShowManual] = useState(false);
   const [lastSale, setLastSale] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState("tiles");
   const barcodeRef = useRef();
 
   useEffect(() => {
@@ -151,6 +152,14 @@ export default function EPOS() {
               <Input ref={barcodeRef} value={search} onChange={e => setSearch(e.target.value)} onKeyDown={handleBarcodeScan}
                 placeholder="Search or scan barcode..." className="pl-9" />
             </div>
+            <div className="flex border border-border rounded-md overflow-hidden flex-shrink-0">
+              <button onClick={() => setViewMode("tiles")} className={`px-2 py-1.5 transition-colors ${viewMode === "tiles" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+                <LayoutGrid className="h-4 w-4" />
+              </button>
+              <button onClick={() => setViewMode("list")} className={`px-2 py-1.5 transition-colors ${viewMode === "list" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+                <List className="h-4 w-4" />
+              </button>
+            </div>
             <Button variant="outline" size="sm" onClick={() => setShowManual(true)} className="flex-shrink-0">
               <Plus className="h-4 w-4 mr-1" /> Manual
             </Button>
@@ -184,9 +193,9 @@ export default function EPOS() {
             </div>
           )}
         </div>
-        <div className="flex-1 overflow-y-auto p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 content-start">
+        <div className={`flex-1 overflow-y-auto p-4 content-start ${viewMode === "tiles" ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" : "flex flex-col gap-2"}`}>
           {loading ? <div className="col-span-4 text-center text-muted-foreground py-12">Loading...</div>
-            : filteredProducts.map(p => (
+            : filteredProducts.map(p => viewMode === "tiles" ? (
               <button key={p.id} onClick={() => addToCart(p)}
                 className="bg-card border border-border rounded-xl p-3 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95">
                 {p.photo_url && <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />}
@@ -198,6 +207,21 @@ export default function EPOS() {
                     Stock: {p.stock_quantity}
                   </p>
                 )}
+              </button>
+            ) : (
+              <button key={p.id} onClick={() => addToCart(p)}
+                className="bg-card border border-border rounded-lg px-4 py-2.5 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95 flex items-center gap-4">
+                {p.photo_url && <img src={p.photo_url} className="w-10 h-10 object-cover rounded-md flex-shrink-0" alt="" />}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
+                  {p.sku && <p className="text-xs text-muted-foreground">{p.sku}</p>}
+                </div>
+                {p.stock_quantity !== undefined && p.product_type !== "Service" && (
+                  <p className={`text-xs flex-shrink-0 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>
+                    Stock: {p.stock_quantity}
+                  </p>
+                )}
+                <p className="text-green-600 font-bold text-sm flex-shrink-0">£{(p.sell_price || 0).toFixed(2)}</p>
               </button>
             ))}
         </div>
