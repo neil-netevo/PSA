@@ -113,6 +113,33 @@ Return JSON:
         add_context_from_internet: true,
       });
 
+      // Sanitize sections to ensure items are valid objects
+      const sanitizedSections = (aiResult.sections || []).map(section => ({
+        id: section.id || `s${Math.random().toString(36).slice(2, 7)}`,
+        title: section.title || "",
+        description: section.description || "",
+        category: section.category || "services",
+        is_optional: !!section.is_optional,
+        section_total: 0,
+        section_total_inc_vat: 0,
+        items: (section.items || []).filter(i => i && typeof i === "object").map(item => ({
+          id: item.id || `i${Math.random().toString(36).slice(2, 7)}`,
+          name: item.name || "",
+          description: item.description || "",
+          tech_specs: item.tech_specs || "",
+          why_needed: item.why_needed || "",
+          image_url: item.image_url || "",
+          supplier_url: item.supplier_url || "",
+          cost_price_ex_vat: 0,
+          unit_price: 0,
+          unit_price_inc_vat: 0,
+          quantity: Number(item.quantity) || 1,
+          total_price: 0,
+          total_price_inc_vat: 0,
+          margin_percent: 0,
+        })),
+      }));
+
       await createMutation.mutateAsync({
         quote_number: generateQuoteNumber(),
         client_id: selectedClient.id,
@@ -121,7 +148,7 @@ Return JSON:
         pin: generatePin(),
         status: "draft",
         intro_text: aiResult.intro_text || "",
-        sections: aiResult.sections || [],
+        sections: sanitizedSections,
         notes: aiResult.notes || "",
         subtotal: 0, vat_rate: 20, vat_amount: 0, total: 0,
       });
