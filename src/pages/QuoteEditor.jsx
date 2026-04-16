@@ -1,0 +1,220 @@
+import { useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ArrowLeft, Send, Copy, Eye, RefreshCw, Sparkles, Loader2, CheckCircle2, Lock, Pencil, Save, AlertTriangle, Calendar } from "lucide-react";
+import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
+import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
+import ApprovalSummary from "@/components/quotes/ApprovalSummary";
+import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";
+import { toast } from "sonner";
+
+export default function QuoteEditor() {
+  const { id } = useParams();
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const [showClone, setShowClone] = useState(false);
+  const [editingValidUntil, setEditingValidUntil] = useState(false);
+  const [validUntilDraft, setValidUntilDraft] = useState("");
+
+  const { data: quote, isLoading } = useQuery({
+    queryKey: ["quote", id],
+    queryFn: async () => {
+      const results = await base44.entities.Quote.filter({ id });
+      return results[0];
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data) => {
+      const contentKeys = ["sections", "intro_text", "notes", "subtotal", "vat_amount", "total"];
+      const isContentChange = contentKeys.some(k => k in data);
+      if (quote && ["sent", "viewed"].includes(quote.status) && isContentChange) {
+        const snapshot = {
+          saved_at: new Date().toISOString(),
+          status_at_save: quote.status,
+          total: quote.total,
+          subtotal: quote.subtotal,
+          sections: (quote.sections || []).map(({ items, ...s }) => ({ ...s, items: (items || []).map(({ image_url, ...i }) => i) })),
+          intro_text: quote.intro_text,
+          notes: quote.notes,
+          valid_until: quote.valid_until,
+        };
+        data = { ...data, version_history: [...(quote.version_history || []), snapshot] };
+      }
+      return base44.entities.Quote.update(id, data);
+    },
+    onSuccess: () => { queryClient.refetchQueries({ queryKey: ["quote", id] }); toast.success("Saved"); },
+  });
+
+  const sendMutation = useMutation({
+    mutationFn: async () => {
+      if (!quote.contact_email) throw new Error("No customer email on this quote.");
+      return base44.functions.invoke("sendQuoteToCustomer", { quoteId: id });
+    },
+    onSuccess: () => { queryClient.invalidateQueries(["quote", id]); toast.success(`Sent to ${quote.contact_email}`); },
+    onError: (err) => toast.error(err.message || "Failed to send"),
+  });
+
+  const handleRegenerate = async () => {
+    if (!quote) return;
+    setRegenerating(true);
+    try {
+      const aiResult = await base44.integrations.Core.InvokeLLM({
+        prompt: `Regenerate a professional IT quotation for "${quote.company_name}" in British English. Staff brief: "${quote.staff_prompt}". Set ALL pricing to 0 — staff enters prices. Write detailed intro_text (4-5 paragraphs) and compelling why_needed for each item. Return same JSON structure.`,
+        response_json_schema: { type: "object", properties: { intro_text: { type: "string" }, sections: { type: "array" }, notes: { type: "string" } } },
+        model: "gemini_3_flash",
+        add_context_from_internet: false,
+      });
+      // Merge text content, preserve existing pricing
+      const newSections = (aiResult.sections || []).map((newSec, i) => {
+        const existingSec = (quote.sections || [])[i];
+        if (!existingSec) return newSec;
+        return { ...newSec, section_total: existingSec.section_total, section_total_inc_vat: existingSec.section_total_inc_vat,
+          items: (newSec.items || []).map((newItem, j) => {
+            const ex = (existingSec.items || [])[j];
+            if (!ex) return newItem;
+            return { ...newItem, cost_price_ex_vat: ex.cost_price_ex_vat, unit_price: ex.unit_price, unit_price_inc_vat: ex.unit_price_inc_vat,
+              total_price: ex.total_price, total_price_inc_vat: ex.total_price_inc_vat, margin_percent: ex.margin_percent, quantity: ex.quantity,
+              ...(ex.supplier_url ? { supplier_url: ex.supplier_url } : {}), ...(ex.image_url ? { image_url: ex.image_url } : {}),
+              ...(ex.tech_specs ? { tech_specs: ex.tech_specs } : {}), ...(ex.why_needed ? { why_needed: ex.why_needed } : {}),
+            };
+          }),
+        };
+      });
+      await updateMutation.mutateAsync({ intro_text: aiResult.intro_text, sections: newSections, notes: aiResult.notes });
+    } finally { setRegenerating(false); }
+  };
+
+  if (isLoading) return (
+    <div className="flex items-center justify-center min-h-screen"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+  );
+  if (!quote) return <div className="p-10 text-center">Quote not found</div>;
+
+  const viewUrl = `${window.location.origin}/view-quote/${id}`;
+  const unpricedItems = (quote.sections || []).flatMap(s => s.items || []).filter(i => !i.unit_price || Number(i.unit_price) === 0);
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <div className="bg-slate-800 px-6 py-6 md:px-10">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-4">
+              <Link to="/quotes">
+                <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white hover:bg-white/10 gap-2">
+                  <ArrowLeft className="w-4 h-4" /> Back
+                </Button>
+              </Link>
+              <div>
+                <div className="flex items-center gap-3">
+                  <h1 className="text-xl font-bold text-white">{quote.company_name}</h1>
+                  <QuoteStatusBadge status={quote.status} />
+                </div>
+                <p className="text-slate-400 text-sm mt-0.5">{quote.quote_number}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button variant="outline" size="sm" className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20" onClick={() => setShowClone(true)}>
+                <Copy className="w-3.5 h-3.5" /> Clone
+              </Button>
+              <Button variant="outline" size="sm" className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20"
+                onClick={() => { navigator.clipboard.writeText(viewUrl); toast.success("Link copied!"); }}>
+                <Copy className="w-3.5 h-3.5" /> Copy Link
+              </Button>
+              <a href={viewUrl} target="_blank" rel="noopener noreferrer">
+                <Button variant="outline" size="sm" className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20">
+                  <Eye className="w-3.5 h-3.5" /> Preview
+                </Button>
+              </a>
+              <Button size="sm" className="gap-2 bg-blue-600 hover:bg-blue-700" onClick={() => sendMutation.mutate()} disabled={sendMutation.isPending}>
+                {sendMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                Send Quotation
+              </Button>
+            </div>
+          </div>
+
+          {/* Link / PIN strip */}
+          <div className="mt-5 bg-white/5 border border-white/10 rounded-xl p-4 flex flex-col md:flex-row md:items-center gap-3">
+            <div className="flex-1">
+              <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Customer Link</p>
+              <div className="flex items-center gap-2">
+                <code className="text-sm text-white font-mono bg-black/20 px-3 py-1.5 rounded-lg flex-1 truncate">{viewUrl}</code>
+                <Button size="sm" variant="ghost" className="text-slate-400 hover:text-white hover:bg-white/10 shrink-0"
+                  onClick={() => { navigator.clipboard.writeText(viewUrl); toast.success("Copied!"); }}>
+                  <Copy className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="md:border-l md:border-white/20 md:pl-4">
+              <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Access PIN</p>
+              <div className="flex items-center gap-2">
+                <div className="bg-blue-600/20 border border-blue-500/40 rounded-lg px-4 py-1.5">
+                  <span className="text-xl font-mono font-bold text-white tracking-widest">{quote.pin}</span>
+                </div>
+                <Lock className="w-4 h-4 text-slate-400" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-6xl mx-auto px-6 md:px-10 py-8">
+        {/* Action bar */}
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-bold">Quote Preview</h2>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" className="gap-2" onClick={handleRegenerate} disabled={regenerating}>
+              {regenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              Regenerate Text
+            </Button>
+            <Button variant={editing ? "default" : "outline"} size="sm" className="gap-2"
+              onClick={() => { setEditing(!editing); if (editing) toast.success("Changes saved"); }}>
+              {editing ? <><Save className="w-3.5 h-3.5" /> Save & Close</> : <><Pencil className="w-3.5 h-3.5" /> Edit</>}
+            </Button>
+          </div>
+        </div>
+
+        {/* Unpriced warning */}
+        {unpricedItems.length > 0 && (
+          <div className="mb-6 bg-amber-50 border border-amber-300 rounded-2xl p-4 flex gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-amber-800">
+              <strong>{unpricedItems.length} item{unpricedItems.length > 1 ? "s" : ""} still need pricing:</strong>{" "}
+              {unpricedItems.map(i => i.name).join(", ")}. Click <strong>Edit</strong> then hover over each item to set prices.
+            </p>
+          </div>
+        )}
+
+        {/* Valid Until */}
+        <div className="mb-4 flex items-center gap-3">
+          <Calendar className="w-4 h-4 text-muted-foreground" />
+          <span className="text-sm text-muted-foreground font-medium">Valid Until:</span>
+          {editingValidUntil ? (
+            <div className="flex items-center gap-2">
+              <Input type="date" className="h-8 w-44" value={validUntilDraft} onChange={e => setValidUntilDraft(e.target.value)} />
+              <Button size="sm" onClick={() => { updateMutation.mutate({ valid_until: validUntilDraft }); setEditingValidUntil(false); }}>Save</Button>
+              <Button size="sm" variant="ghost" onClick={() => setEditingValidUntil(false)}>Cancel</Button>
+            </div>
+          ) : (
+            <button onClick={() => { setValidUntilDraft(quote.valid_until || ""); setEditingValidUntil(true); }}
+              className="text-sm font-semibold hover:text-primary underline underline-offset-2 decoration-dashed flex items-center gap-1.5">
+              {quote.valid_until ? new Date(quote.valid_until).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "Not set"}
+              <Pencil className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+
+        <ApprovalSummary quote={quote} />
+
+        <QuotePreviewSection quote={quote} editing={editing}
+          onUpdate={(data) => updateMutation.mutate(data)} isStaff={true} />
+      </div>
+
+      {showClone && <CloneQuoteDialog quote={quote} open={showClone} onClose={() => setShowClone(false)} />}
+    </div>
+  );
+}

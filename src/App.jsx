@@ -12,6 +12,9 @@ import RMM from "@/pages/RMM";
 import Products from "@/pages/Products";
 import EPOS from "@/pages/EPOS";
 import Quotes from "@/pages/Quotes";
+import NewQuote from "@/pages/NewQuote";
+import QuoteEditor from "@/pages/QuoteEditor";
+import CustomerView from "@/pages/CustomerView";
 import Invoices from "@/pages/Invoices";
 import Contracts from "@/pages/Contracts";
 import RecurringSchedules from "@/pages/RecurringSchedules";
@@ -58,6 +61,8 @@ function AuthenticatedApp() {
         <Route path="/products" element={<Products />} />
         <Route path="/epos" element={<EPOS />} />
         <Route path="/quotes" element={<Quotes />} />
+        <Route path="/new-quote" element={<NewQuote />} />
+        <Route path="/quote/:id" element={<QuoteEditor />} />
         <Route path="/invoices" element={<Invoices />} />
         <Route path="/contracts" element={<Contracts />} />
         <Route path="/crm" element={<CRM />} />
@@ -67,6 +72,7 @@ function AuthenticatedApp() {
         <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="/portal" element={<ClientPortal />} />
+      <Route path="/view-quote/:id" element={<CustomerView />} />
     </Routes>
   );
 }

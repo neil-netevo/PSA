@@ -1,0 +1,225 @@
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import ItemCard from "@/components/quotes/ItemCard";
+import ItemEditModal from "@/components/quotes/ItemEditModal";
+import SectionApprovalPanel from "@/components/quotes/SectionApprovalPanel";
+
+const categoryIcon = { hardware: "🖥️", software: "💿", networking: "🌐", services: "🔧", licensing: "📋" };
+
+function recalcTotals(sections, vatRate = 20) {
+  const updated = sections.map(s => {
+    const items = s.items || [];
+    const section_total = items.reduce((sum, i) => sum + (Number(i.total_price) || 0), 0);
+    const section_total_inc_vat = items.reduce((sum, i) => sum + (Number(i.total_price_inc_vat) || 0), 0);
+    return { ...s, section_total: parseFloat(section_total.toFixed(2)), section_total_inc_vat: parseFloat(section_total_inc_vat.toFixed(2)) };
+  });
+  const subtotal = updated.reduce((sum, s) => sum + (Number(s.section_total) || 0), 0);
+  const vat_amount = parseFloat((subtotal * (vatRate / 100)).toFixed(2));
+  const total = parseFloat((subtotal + vat_amount).toFixed(2));
+  return { sections: updated, subtotal: parseFloat(subtotal.toFixed(2)), vat_amount, total };
+}
+
+export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff = false, approvedSections = [], approvedItems = {}, sectionNotes = {}, onSectionApprovalChange }) {
+  const [expanded, setExpanded] = useState({});
+  const [editingItem, setEditingItem] = useState(null);
+  const [localQuote, setLocalQuote] = useState(null);
+
+  const q = localQuote || quote;
+  const sections = q.sections || [];
+
+  const toggle = (id) => setExpanded(p => ({ ...p, [id]: p[id] === false ? true : p[id] === undefined ? true : !p[id] }));
+
+  const updateLocal = (patch) => {
+    const updated = { ...(localQuote || quote), ...patch };
+    setLocalQuote(updated);
+    onUpdate && onUpdate(patch);
+  };
+
+  const updateSectionField = (sectionId, field, value) => {
+    const newSections = sections.map(s => s.id === sectionId ? { ...s, [field]: value } : s);
+    updateLocal({ sections: newSections });
+  };
+
+  const handleItemSave = (sectionId, updatedItem) => {
+    const newSections = sections.map(s =>
+      s.id !== sectionId ? s : { ...s, items: s.items.map(i => i.id === updatedItem.id ? updatedItem : i) }
+    );
+    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    setLocalQuote({ ...(localQuote || quote), ...recalc });
+    onUpdate && onUpdate(recalc);
+    setEditingItem(null);
+  };
+
+  const editingItemData = editingItem
+    ? sections.find(s => s.id === editingItem.sectionId)?.items?.find(i => i.id === editingItem.itemId)
+    : null;
+
+  let approvedIncVat = 0;
+  let totalItemCount = 0;
+  let approvedItemCount = 0;
+  sections.forEach(section => {
+    const ids = approvedItems[section.id] || [];
+    (section.items || []).forEach(item => {
+      totalItemCount++;
+      if (ids.includes(item.id)) { approvedItemCount++; approvedIncVat += Number(item.total_price_inc_vat || item.total_price || 0); }
+    });
+  });
+
+  return (
+    <div className="space-y-6">
+      {/* Intro */}
+      <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+        <div className="flex items-center gap-2 mb-3">
+          <div className="w-1 h-6 bg-primary rounded-full" />
+          <h3 className="font-bold text-base">Overview</h3>
+        </div>
+        {editing ? (
+          <Textarea value={q.intro_text || ""} onChange={e => updateLocal({ intro_text: e.target.value })} className="min-h-[100px] text-sm" />
+        ) : (
+          <p className="text-muted-foreground leading-relaxed text-sm whitespace-pre-line">{q.intro_text}</p>
+        )}
+      </div>
+
+      {/* Sections */}
+      {sections.map(section => {
+        const isOpen = expanded[section.id] !== false;
+        const sectionApprovedItems = approvedItems[section.id] || [];
+        const isApproved = approvedSections.includes(section.id);
+
+        return (
+          <div key={section.id} className={`bg-card border rounded-2xl overflow-hidden shadow-sm transition-all ${isApproved ? "border-green-400 ring-1 ring-green-400/30" : "border-border"}`}>
+            <div className="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => toggle(section.id)}>
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <span className="text-2xl">{categoryIcon[section.category] || "📦"}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {editing ? (
+                      <Input value={section.title || ""} onClick={e => e.stopPropagation()}
+                        onChange={e => updateSectionField(section.id, "title", e.target.value)} className="h-7 text-sm font-bold w-48" />
+                    ) : (
+                      <h3 className="font-bold text-base">{section.title}</h3>
+                    )}
+                    {section.is_optional && <span className="text-xs text-amber-600 border border-amber-300 bg-amber-50 rounded-full px-2 py-0.5">Optional</span>}
+                    {sectionApprovedItems.length > 0 && (
+                      <span className={`text-xs rounded-full px-2 py-0.5 flex items-center gap-1 ${sectionApprovedItems.length === (section.items || []).length ? "bg-green-500 text-white" : "bg-amber-400 text-white"}`}>
+                        <CheckCircle2 className="w-3 h-3" />
+                        {sectionApprovedItems.length === (section.items || []).length ? "Approved" : `${sectionApprovedItems.length}/${(section.items || []).length}`}
+                      </span>
+                    )}
+                  </div>
+                  {!editing && <p className="text-xs text-muted-foreground mt-0.5 truncate">{section.description}</p>}
+                </div>
+              </div>
+              <div className="flex items-center gap-3 ml-4 flex-shrink-0">
+                <div className="text-right hidden sm:block">
+                  <p className="text-xs text-muted-foreground">inc. VAT</p>
+                  <p className="font-bold text-primary">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
+                </div>
+                {isOpen ? <ChevronUp className="w-5 h-5 text-muted-foreground" /> : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
+              </div>
+            </div>
+
+            {isOpen && (
+              <div className="px-6 pb-6">
+                {editing ? (
+                  <Textarea value={section.description || ""} onClick={e => e.stopPropagation()}
+                    onChange={e => updateSectionField(section.id, "description", e.target.value)}
+                    className="mb-4 text-sm min-h-[60px]" placeholder="Section description..." />
+                ) : section.description ? (
+                  <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 mb-4 flex gap-2">
+                    <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-blue-700">{section.description}</p>
+                  </div>
+                ) : null}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {(section.items || []).map(item => (
+                    <div key={item.id} className="relative group">
+                      <ItemCard item={item} isStaff={isStaff} />
+                      {editing && (
+                        <button onClick={() => setEditingItem({ sectionId: section.id, itemId: item.id })}
+                          className="absolute top-2 right-2 bg-primary text-white rounded-lg px-2 py-1 text-xs flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-md">
+                          <Pencil className="w-3 h-3" /> Edit
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 pt-4 border-t border-border space-y-1">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Section Total (ex. VAT)</span>
+                    <span className="font-semibold">£{Number(section.section_total || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Section Total (inc. VAT)</span>
+                    <span className="font-bold text-lg text-primary">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+                  </div>
+                </div>
+
+                {!isStaff && onSectionApprovalChange && (
+                  <SectionApprovalPanel section={section} approvedItemIds={sectionApprovedItems}
+                    note={sectionNotes[section.id] || ""}
+                    onApprovalChange={(change) => onSectionApprovalChange(section.id, change)} />
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {/* Pricing Summary */}
+      <div className="bg-slate-800 rounded-2xl p-6 text-white shadow-lg">
+        <h3 className="font-bold text-base mb-4 text-slate-200">Pricing Summary</h3>
+        <div className="space-y-2.5">
+          <div className="flex justify-between text-sm">
+            <span className="text-slate-400">Subtotal (ex. VAT)</span>
+            <span className="font-medium">£{Number(q.subtotal || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-slate-400">VAT ({q.vat_rate || 20}%)</span>
+            <span className="font-medium">£{Number(q.vat_amount || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+          </div>
+          <div className="border-t border-white/20 pt-2.5 flex justify-between items-center">
+            <p className="font-bold text-lg">Total (inc. VAT)</p>
+            <span className="font-bold text-2xl text-blue-400">£{Number(q.total || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+          </div>
+          {!isStaff && approvedItemCount > 0 && (
+            <div className="border-t border-green-400/40 pt-2.5 flex justify-between items-center bg-green-500/10 -mx-2 px-2 py-2 rounded-xl mt-1">
+              <div>
+                <p className="font-bold text-base text-green-300">Your Approved Total (inc. VAT)</p>
+                <p className="text-xs text-green-400">{approvedItemCount} of {totalItemCount} items selected</p>
+              </div>
+              <span className="font-bold text-2xl text-green-300">£{approvedIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+            </div>
+          )}
+        </div>
+        {q.valid_until && (
+          <p className="text-xs text-slate-500 mt-4">
+            Valid until {new Date(q.valid_until).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+          </p>
+        )}
+        {(editing || q.notes) && (
+          <div className="mt-4 pt-4 border-t border-white/20">
+            <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1.5">Notes</p>
+            {editing ? (
+              <Textarea value={q.notes || ""} onChange={e => updateLocal({ notes: e.target.value })}
+                className="bg-white/10 border-white/20 text-white placeholder:text-white/40 text-sm min-h-[80px]"
+                placeholder="Add notes, warranty info, support terms..." />
+            ) : (
+              <p className="text-sm text-slate-300 leading-relaxed">{q.notes}</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {editingItem && editingItemData && (
+        <ItemEditModal item={editingItemData}
+          onSave={(updated) => handleItemSave(editingItem.sectionId, updated)}
+          onClose={() => setEditingItem(null)} />
+      )}
+    </div>
+  );
+}

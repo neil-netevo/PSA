@@ -1,0 +1,74 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const { quoteId, pin, approvedSections, approvedItems, sectionNotes, approvalName, signatureData } = await req.json();
+
+    if (!quoteId || !pin) return Response.json({ error: 'quoteId and pin required' }, { status: 400 });
+
+    const quotes = await base44.asServiceRole.entities.Quote.filter({ id: quoteId });
+    const quote = quotes[0];
+    if (!quote) return Response.json({ error: 'Quote not found' }, { status: 404 });
+    if (quote.pin !== pin) return Response.json({ error: 'Incorrect PIN' }, { status: 403 });
+
+    // Upload signature if it's base64
+    let signatureUrl = signatureData;
+    if (signatureData && signatureData.startsWith('data:')) {
+      const base64 = signatureData.replace(/^data:image\/\w+;base64,/, '');
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: 'image/png' });
+      const result = await base44.asServiceRole.integrations.Core.UploadFile({ file: blob });
+      signatureUrl = result.file_url;
+    }
+
+    await base44.asServiceRole.entities.Quote.update(quoteId, {
+      status: 'approved',
+      approved_sections: approvedSections,
+      approved_items: approvedItems,
+      section_approval_notes: sectionNotes,
+      approved_at: new Date().toISOString(),
+      approved_by_name: approvalName,
+      signature_data: signatureUrl,
+    });
+
+    // Send notification email
+    if (quote.notification_email) {
+      const approvedList = (quote.sections || []).filter(s => (approvedSections || []).includes(s.id));
+      const declinedList = (quote.sections || []).filter(s => !(approvedSections || []).includes(s.id));
+
+      const body = `Hello,
+
+A quotation has been approved.
+
+Quote: ${quote.quote_number}
+Customer: ${quote.company_name}
+Approved by: ${approvalName}
+Date: ${new Date().toLocaleDateString('en-GB')}
+
+APPROVED:
+${approvedList.map(s => `  ✅ ${s.title} — £${Number(s.section_total_inc_vat || (s.section_total || 0) * 1.2).toFixed(2)} inc. VAT`).join('\n')}
+${declinedList.length > 0 ? `\nNOT APPROVED:\n${declinedList.map(s => `  ❌ ${s.title}`).join('\n')}` : ''}
+
+Best regards,
+Click IT Group Quote System`.trim();
+
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL') || 'sales@email.clickitservice.co.uk'}>`,
+          to: [quote.notification_email],
+          subject: `✅ Quote Approved: ${quote.company_name} - ${quote.quote_number}`,
+          text: body,
+        }),
+      });
+    }
+
+    return Response.json({ success: true });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});
