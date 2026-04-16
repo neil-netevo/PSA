@@ -21,8 +21,9 @@ Deno.serve(async (req) => {
     const contactEmail = client.quote_contact_email || client.email;
     if (!contactEmail) return Response.json({ error: 'No customer email on the client record.' }, { status: 400 });
 
-    const contactName = client.quote_contact_name || [client.first_name, client.last_name].filter(Boolean).join(' ') || client.company_name;
-    const companyName = client.company_name;
+    const contactName = client.quote_contact_name || [client.first_name, client.last_name].filter(Boolean).join(' ') || client.company_name || 'Valued Customer';
+    const companyName = client.company_name || [client.first_name, client.last_name].filter(Boolean).join(' ') || 'N/A';
+    const clientRef = client.client_ref ? `Client Ref: ${client.client_ref}` : '';
 
     const origin = req.headers.get('origin') || 'https://app.clickitgroup.co.uk';
     const viewUrl = `${origin}/view-quote/${quoteId}`;
@@ -39,7 +40,7 @@ Deno.serve(async (req) => {
 We are pleased to share your quotation from Click IT Group.
 
 Quote Reference: ${quote.quote_number}
-Company: ${companyName}
+Client: ${companyName}${clientRef ? `\n${clientRef}` : ''}
 ${quote.valid_until ? `Valid Until: ${new Date(quote.valid_until).toLocaleDateString('en-GB')}` : ''}
 
 View and approve your quotation online:

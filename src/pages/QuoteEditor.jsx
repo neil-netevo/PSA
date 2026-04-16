@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, Send, Copy, Eye, RefreshCw, Sparkles, Loader2, CheckCircle2, Lock, Pencil, Save, AlertTriangle, Calendar } from "lucide-react";
+import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
 import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
 import ApprovalSummary from "@/components/quotes/ApprovalSummary";
@@ -76,7 +77,7 @@ export default function QuoteEditor() {
     setRegenerating(true);
     try {
       const aiResult = await base44.integrations.Core.InvokeLLM({
-        prompt: `Regenerate a professional IT quotation for "${client?.company_name || quote.quote_number}" in British English. Staff brief: "${quote.staff_prompt}". Set ALL pricing to 0 — staff enters prices. Write detailed intro_text (4-5 paragraphs) and compelling why_needed for each item. Return same JSON structure.`,
+        prompt: `Regenerate a professional IT quotation for "${client ? getClientDisplayName(client) : quote.quote_number}" in British English. Staff brief: "${quote.staff_prompt}". Set ALL pricing to 0 — staff enters prices. Write detailed intro_text (4-5 paragraphs) and compelling why_needed for each item. Return same JSON structure.`,
         response_json_schema: { type: "object", properties: { intro_text: { type: "string" }, sections: { type: "array" }, notes: { type: "string" } } },
         model: "gemini_3_flash",
         add_context_from_internet: false,
@@ -123,7 +124,7 @@ export default function QuoteEditor() {
               </Link>
               <div>
                 <div className="flex items-center gap-3">
-                  <h1 className="text-xl font-bold text-white">{client?.company_name || "..."}</h1>
+                  <h1 className="text-xl font-bold text-white">{client ? getClientDisplayName(client) : "..."}</h1>
                   <QuoteStatusBadge status={quote.status} />
                 </div>
                 <p className="text-slate-400 text-sm mt-0.5">{quote.quote_number}</p>

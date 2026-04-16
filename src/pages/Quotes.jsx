@@ -9,6 +9,7 @@ import { format } from "date-fns";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
 import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";
 import { toast } from "sonner";
+import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
 const ALL_STATUSES = ["draft", "sent", "viewed", "approved", "rejected", "expired", "fulfilled"];
 const STATUS_LABELS = { draft: "Draft", sent: "Sent", viewed: "Viewed", approved: "Approved", rejected: "Rejected", expired: "Expired", fulfilled: "Fulfilled" };
@@ -70,8 +71,9 @@ export default function QuotesDashboard() {
   const tabFiltered = quotes.filter(q => currentTab?.match?.includes(q.status));
   const filtered = tabFiltered.filter(q => {
     const c = clientMap[q.client_id];
-    const companyName = c?.company_name || "";
-    return companyName.toLowerCase().includes(search.toLowerCase()) ||
+    const clientName = getClientDisplayName(c);
+    return clientName.toLowerCase().includes(search.toLowerCase()) ||
+      (c?.email || "").toLowerCase().includes(search.toLowerCase()) ||
       (q.quote_number || "").toLowerCase().includes(search.toLowerCase());
   });
 
@@ -165,9 +167,9 @@ export default function QuotesDashboard() {
                           <Building2 className="w-4 h-4 text-primary" />
                         </div>
                         <div>
-                         <p className="font-semibold text-sm">{clientMap[quote.client_id]?.company_name || "—"}</p>
-                         {clientMap[quote.client_id]?.quote_contact_name && (
-                           <p className="text-xs text-muted-foreground">{clientMap[quote.client_id].quote_contact_name}</p>
+                         <p className="font-semibold text-sm">{getClientDisplayName(clientMap[quote.client_id]) || "—"}</p>
+                         {clientMap[quote.client_id]?.client_ref && (
+                           <p className="text-xs text-muted-foreground font-mono">#{clientMap[quote.client_id].client_ref}</p>
                          )}
                         </div>
                       </div>

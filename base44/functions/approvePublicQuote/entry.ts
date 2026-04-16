@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
       const clients = await base44.asServiceRole.entities.Client.filter({ id: quote.client_id });
       client = clients[0] || null;
     }
-    const companyName = client?.company_name || quote.quote_number;
+    const companyName = client?.company_name || [client?.first_name, client?.last_name].filter(Boolean).join(' ') || quote.quote_number;
     const notificationEmail = client?.quote_notification_email;
 
     // Upload signature if it's base64
