@@ -66,9 +66,13 @@ export default function NewQuote() {
     );
   }).slice(0, 10);
 
+  const getClientDisplayName = (client) => {
+    return client.company_name || [client.first_name, client.last_name].filter(Boolean).join(" ") || "Unnamed Client";
+  };
+
   const handleSelectClient = (client) => {
     setSelectedClient(client);
-    setClientSearch(client.company_name);
+    setClientSearch(getClientDisplayName(client));
     setShowDropdown(false);
   };
 
@@ -99,7 +103,7 @@ export default function NewQuote() {
     if (!staffPrompt.trim() || !selectedClient) return;
     setGenerating(true);
     try {
-      const companyName = selectedClient.company_name;
+      const companyName = getClientDisplayName(selectedClient);
       const aiResult = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a professional IT solutions consultant at Click IT Group LTD, UK. Generate a detailed professional quotation for "${companyName}".
 
@@ -203,7 +207,7 @@ Return JSON:
         <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
           <div className="bg-slate-800 px-8 py-6">
             <h1 className="text-xl font-bold text-white">
-              {step === 1 ? "New Quotation" : `Quotation for ${selectedClient?.company_name}`}
+              {step === 1 ? "New Quotation" : `Quotation for ${selectedClient ? getClientDisplayName(selectedClient) : ""}`}
             </h1>
             <p className="text-slate-400 text-sm mt-1">
               {step === 1 ? "Select a client to get started" : "Describe what you're quoting and AI will structure it professionally"}
@@ -223,7 +227,7 @@ Return JSON:
                       <div className="flex items-center gap-3 h-auto min-h-[44px] px-3 py-2 border border-green-400 bg-green-50 rounded-lg">
                         <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-sm text-green-900">{selectedClient.company_name}</p>
+                          <p className="font-semibold text-sm text-green-900">{getClientDisplayName(selectedClient)}</p>
                           {clientContactName && <p className="text-xs text-green-700">{clientContactName}</p>}
                           {clientEmail && <p className="text-xs text-green-600">{clientEmail}</p>}
                         </div>
@@ -256,8 +260,8 @@ Return JSON:
                                     <Building2 className="w-4 h-4 text-primary" />
                                   </div>
                                   <div className="min-w-0 flex-1">
-                                    <p className="font-semibold text-sm truncate">{client.company_name}</p>
-                                    {client.email && <p className="text-xs text-muted-foreground truncate">{client.email}</p>}
+                                   <p className="font-semibold text-sm truncate">{getClientDisplayName(client)}</p>
+                                   {client.email && <p className="text-xs text-muted-foreground truncate">{client.email}</p>}
                                   </div>
                                 </button>
                               ))
