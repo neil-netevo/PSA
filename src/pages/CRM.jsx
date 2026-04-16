@@ -43,15 +43,15 @@ const methodIcon = (m) => {
   return <Phone className="h-3.5 w-3.5" />;
 };
 
-const priorityColor = { High: "text-red-400 bg-red-500/10 border-red-500/30", Medium: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30", Low: "text-green-400 bg-green-500/10 border-green-500/30" };
+const priorityColor = { High: "text-red-600 bg-red-50 border-red-200", Medium: "text-yellow-700 bg-yellow-50 border-yellow-200", Low: "text-green-700 bg-green-50 border-green-200" };
 const typeColor = {
-  "Contract Renewal": "bg-purple-500/20 text-purple-300",
-  "Trial End": "bg-orange-500/20 text-orange-300",
-  "Onboarding": "bg-blue-500/20 text-blue-300",
-  "Review": "bg-cyan-500/20 text-cyan-300",
-  "Follow-up": "bg-slate-500/20 text-slate-300",
-  "Milestone": "bg-green-500/20 text-green-300",
-  "Custom": "bg-gray-500/20 text-gray-300",
+  "Contract Renewal": "bg-purple-100 text-purple-700",
+  "Trial End": "bg-orange-100 text-orange-700",
+  "Onboarding": "bg-blue-100 text-blue-700",
+  "Review": "bg-cyan-100 text-cyan-700",
+  "Follow-up": "bg-slate-100 text-slate-600",
+  "Milestone": "bg-green-100 text-green-700",
+  "Custom": "bg-gray-100 text-gray-600",
 };
 
 export default function CRM() {
@@ -110,9 +110,9 @@ export default function CRM() {
   const filtered = (list) => filterType ? list.filter(t => t.task_type === filterType) : list;
 
   const tabList = [
-    { key: "upcoming", label: "Action Required", count: upcoming.length, color: "text-red-400" },
-    { key: "active", label: "All Active", count: active.length, color: "text-blue-400" },
-    { key: "completed", label: "Completed", count: completed.length, color: "text-green-400" },
+    { key: "upcoming", label: "Action Required", count: upcoming.length, color: "text-red-600" },
+    { key: "active", label: "All Active", count: active.length, color: "text-blue-600" },
+    { key: "completed", label: "Completed", count: completed.length, color: "text-green-700" },
   ];
 
   const currentList = filtered(activeTab === "upcoming" ? upcoming : activeTab === "active" ? active : completed);
@@ -143,10 +143,10 @@ export default function CRM() {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Action Required", value: upcoming.length, icon: AlertTriangle, color: "text-red-400", bg: "bg-red-500/10" },
-          { label: "Active Tasks", value: active.length, icon: Clock, color: "text-blue-400", bg: "bg-blue-500/10" },
-          { label: "Due This Week", value: allTasks.filter(t => isWithinWorkingDays(t.due_date, 5) && t.status !== "Completed").length, icon: Calendar, color: "text-yellow-400", bg: "bg-yellow-500/10" },
-          { label: "Completed", value: completed.length, icon: CheckCircle2, color: "text-green-400", bg: "bg-green-500/10" },
+          { label: "Action Required", value: upcoming.length, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50" },
+          { label: "Active Tasks", value: active.length, icon: Clock, color: "text-blue-600", bg: "bg-blue-50" },
+          { label: "Due This Week", value: allTasks.filter(t => isWithinWorkingDays(t.due_date, 5) && t.status !== "Completed").length, icon: Calendar, color: "text-yellow-700", bg: "bg-yellow-50" },
+          { label: "Completed", value: completed.length, icon: CheckCircle2, color: "text-green-700", bg: "bg-green-50" },
         ].map(({ label, value, icon: Icon, color, bg }) => (
           <div key={label} className={`rounded-xl border border-border p-4 ${bg} flex items-center gap-3`}>
             <Icon className={`h-6 w-6 ${color}`} />
@@ -190,22 +190,22 @@ export default function CRM() {
               <div key={task.id} className={`bg-card border rounded-xl p-4 flex items-start gap-4 hover:border-primary/50 transition-colors ${overdue && task.status !== "Completed" ? "border-red-500/40" : "border-border"}`}>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
-                    {task._auto && <span className="text-xs bg-orange-500/20 text-orange-300 border border-orange-500/30 rounded px-1.5 py-0.5 flex items-center gap-1"><Bell className="h-3 w-3" /> Auto</span>}
+                    {task._auto && <span className="text-xs bg-orange-100 text-orange-700 border border-orange-200 rounded px-1.5 py-0.5 flex items-center gap-1"><Bell className="h-3 w-3" /> Auto</span>}
                     <span className={`text-xs rounded px-2 py-0.5 ${typeColor[task.task_type] || typeColor["Custom"]}`}>{task.task_type}</span>
                     <span className={`text-xs border rounded px-2 py-0.5 ${priorityColor[task.priority] || priorityColor["Medium"]}`}>{task.priority}</span>
                     <span className="text-xs text-muted-foreground flex items-center gap-1">{methodIcon(task.contact_method)} {task.contact_method}</span>
                   </div>
                   <p className="text-sm font-medium text-foreground">{task.title}</p>
                   {client && (
-                    <Link to={`/clients/${client.id}`} className="text-xs text-blue-400 hover:underline flex items-center gap-1 mt-0.5">
+                    <Link to={`/clients/${client.id}`} className="text-xs text-blue-600 hover:underline flex items-center gap-1 mt-0.5">
                       <Building2 className="h-3 w-3" /> {client.company_name}
                     </Link>
                   )}
                   {task.notes && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{task.notes}</p>}
-                  {task.outcome && <p className="text-xs text-green-400 mt-1 italic">✓ {task.outcome}</p>}
+                  {task.outcome && <p className="text-xs text-green-700 mt-1 italic">✓ {task.outcome}</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                  <span className={`text-xs font-medium ${overdue && task.status !== "Completed" ? "text-red-400" : "text-muted-foreground"}`}>
+                  <span className={`text-xs font-medium ${overdue && task.status !== "Completed" ? "text-red-600" : "text-muted-foreground"}`}>
                     {overdue && task.status !== "Completed" ? "⚠ " : ""}{task.due_date}
                   </span>
                   {task.assigned_to && <span className="text-xs text-muted-foreground">{task.assigned_to}</span>}
