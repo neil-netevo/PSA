@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, User, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
 export default function ClientFormModal({ client, allClients = [], onClose, onSave }) {
   const [tab, setTab] = useState("details");
@@ -14,7 +15,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
     archived: false, tax_rate: "", notes: "", custom_notes: ""
   });
   const [saving, setSaving] = useState(false);
-  const [parentSearch, setParentSearch] = useState(() => allClients.find(c => c.id === client?.parent_client_id)?.company_name || "");
+  const [parentSearch, setParentSearch] = useState(() => { const p = allClients.find(c => c.id === client?.parent_client_id); return p ? getClientDisplayName(p) : ""; });
   const [parentOpen, setParentOpen] = useState(false);
   const parentRef = useRef(null);
   const [contacts, setContacts] = useState([]);
@@ -169,15 +170,15 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                         — None (standalone client) —
                       </button>
                       {allClients
-                        .filter(c => !c.archived && c.id !== client?.id && c.company_name.toLowerCase().includes(parentSearch.toLowerCase()))
+                        .filter(c => !c.archived && c.id !== client?.id && getClientDisplayName(c).toLowerCase().includes(parentSearch.toLowerCase()))
                         .map(c => (
                           <button
                             key={c.id}
                             type="button"
                             className="w-full text-left px-3 py-2 text-sm text-white hover:bg-slate-700"
-                            onMouseDown={() => { set("parent_client_id", c.id); setParentSearch(c.company_name); setParentOpen(false); }}
+                            onMouseDown={() => { set("parent_client_id", c.id); setParentSearch(getClientDisplayName(c)); setParentOpen(false); }}
                           >
-                            {c.company_name}
+                            {getClientDisplayName(c)}
                           </button>
                         ))
                       }

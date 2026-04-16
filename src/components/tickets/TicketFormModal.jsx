@@ -11,6 +11,7 @@ import {
 import PartsSection from "@/components/tickets/PartsSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -445,18 +446,23 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
   });
   const [saving, setSaving] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
-  const [client, setClient] = useState(null);
+  const [client, setClient] = useState(() => clients?.find(c => c.id === ticket?.client_id) || null);
   const [contracts, setContracts] = useState([]);
   const [assets, setAssets] = useState([]);
   const [slaPolicy, setSlaPolicy] = useState(null);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
+  const handleSelectClient = (c) => {
+    setClient(c || null);
+    set("client_id", c?.id || "");
+  };
+
   // Load client data when client_id changes
   useEffect(() => {
     const clientId = form.client_id;
     if (!clientId) { setClient(null); setContracts([]); setAssets([]); setSlaPolicy(null); return; }
-    const c = clients.find(cl => cl.id === clientId);
+    const c = clients.find(cl => cl.id === clientId) || client;
     setClient(c || null);
     if (c) {
       Promise.all([
@@ -602,11 +608,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
-                  <select value={form.client_id} onChange={e => set("client_id", e.target.value)}
-                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                    <option value="">-- Select Client --</option>
-                    {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
-                  </select>
+                  <ClientSearchPicker selectedClient={client} onSelect={handleSelectClient} />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>
