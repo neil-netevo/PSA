@@ -206,18 +206,10 @@ export default function EPOS() {
       {/* Cart */}
       <div className="w-80 flex flex-col bg-card border-l border-border">
         <div className="p-3 border-b border-border">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-muted-foreground">Customer</span>
-            <label className="flex items-center gap-1 text-xs text-muted-foreground cursor-pointer">
-              <input type="checkbox" checked={walkIn} onChange={e => { setWalkIn(e.target.checked); setClient(null); }} className="rounded" />
-              Walk-in
-            </label>
+          <div className="mb-2">
+            <span className="text-xs text-muted-foreground">Customer <span className="italic">(leave blank for walk-in)</span></span>
           </div>
-          {walkIn ? (
-            <Input value={walkInName} onChange={e => setWalkInName(e.target.value)} placeholder="Customer name (optional)" className="text-sm h-8" />
-          ) : (
-            <ClientSearchPicker selectedClient={client} onSelect={setClient} placeholder="Search customer..." />
-          )}
+          <ClientSearchPicker selectedClient={client} onSelect={setClient} placeholder="Search customer..." />
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
