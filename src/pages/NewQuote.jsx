@@ -255,15 +255,15 @@ Return JSON:
                             ) : (
                               <div className="px-4 py-3">
                                 <p className="text-sm text-muted-foreground">No clients found for "{clientSearch}".</p>
+                                <button
+                                  type="button"
+                                  onMouseDown={() => { setShowDropdown(false); setShowAddClient(true); }}
+                                  className="mt-2 flex items-center gap-2 text-primary font-semibold text-sm hover:underline"
+                                >
+                                  <UserPlus className="w-4 h-4" /> Add new client
+                                </button>
                               </div>
                             )}
-                            <button
-                              type="button"
-                              onMouseDown={() => { setShowDropdown(false); setShowAddClient(true); }}
-                              className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-center gap-3 border-t border-border text-primary font-semibold text-sm"
-                            >
-                              <UserPlus className="w-4 h-4" /> Add new client
-                            </button>
                           </div>
                         )}
                       </>
