@@ -6,7 +6,9 @@ import ClientFormModal from "@/components/clients/ClientFormModal";
 
 export function getClientDisplayName(client) {
   if (!client) return "";
-  return client.company_name || [client.first_name, client.last_name].filter(Boolean).join(" ") || "Unnamed Client";
+  const company = (client.company_name || "").trim();
+  const fullName = [client.first_name, client.last_name].filter(Boolean).join(" ").trim();
+  return company || fullName || "Unnamed Client";
 }
 
 /**
