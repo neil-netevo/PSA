@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Sparkles, ArrowRight, Loader2, Building2, Mail, Calendar, Info, ArrowLeft, Search, CheckCircle2, X } from "lucide-react";
+import { Sparkles, ArrowRight, Loader2, Building2, Mail, Calendar, Info, ArrowLeft, Search, CheckCircle2, X, UserPlus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format, addDays } from "date-fns";
+import ClientFormModal from "@/components/clients/ClientFormModal";
 
 function generatePin() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 function generateQuoteNumber() {
@@ -29,6 +30,7 @@ export default function NewQuote() {
   const [clientSearch, setClientSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [loadingClients, setLoadingClients] = useState(false);
+  const [showAddClient, setShowAddClient] = useState(false);
   const searchRef = useRef(null);
   const dropdownRef = useRef(null);
 
@@ -64,6 +66,19 @@ export default function NewQuote() {
   const handleClearClient = () => {
     setSelectedClient(null);
     setClientSearch("");
+  };
+
+  const handleNewClientSaved = async () => {
+    // Reload clients list and auto-select the most recently created one
+    const updated = await base44.entities.Client.list("company_name", 500);
+    setClients(updated);
+    // Find the newest client (highest created_date)
+    const newest = [...updated].sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0];
+    if (newest) {
+      setSelectedClient(newest);
+      setClientSearch(newest.company_name);
+    }
+    setShowAddClient(false);
   };
 
   const createMutation = useMutation({
@@ -240,11 +255,15 @@ Return JSON:
                             ) : (
                               <div className="px-4 py-3">
                                 <p className="text-sm text-muted-foreground">No clients found for "{clientSearch}".</p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  <Link to="/clients" className="text-primary underline">Add a new client</Link> first.
-                                </p>
                               </div>
                             )}
+                            <button
+                              type="button"
+                              onMouseDown={() => { setShowDropdown(false); setShowAddClient(true); }}
+                              className="w-full text-left px-4 py-3 hover:bg-primary/10 transition-colors flex items-center gap-3 border-t border-border text-primary font-semibold text-sm"
+                            >
+                              <UserPlus className="w-4 h-4" /> Add new client
+                            </button>
                           </div>
                         )}
                       </>
@@ -300,6 +319,14 @@ Return JSON:
           </div>
         </div>
       </div>
+      {showAddClient && (
+        <ClientFormModal
+          client={null}
+          allClients={clients}
+          onClose={() => setShowAddClient(false)}
+          onSave={handleNewClientSaved}
+        />
+      )}
     </div>
   );
 }
