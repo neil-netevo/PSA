@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Sparkles, ArrowRight, Loader2, Building2, User, Mail, Calendar, Info, ArrowLeft } from "lucide-react";
+import { Sparkles, ArrowRight, Loader2, Building2, User, Mail, Calendar, Info, ArrowLeft, Search, CheckCircle2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format, addDays } from "date-fns";
 
@@ -24,6 +24,58 @@ export default function NewQuote() {
     company_name: "", contact_name: "", contact_email: "", notification_email: "",
     valid_until: format(addDays(new Date(), 30), "yyyy-MM-dd"), staff_prompt: "",
   });
+  const [selectedClient, setSelectedClient] = useState(null);
+
+  // Client search state
+  const [clients, setClients] = useState([]);
+  const [clientSearch, setClientSearch] = useState("");
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [loadingClients, setLoadingClients] = useState(false);
+  const searchRef = useRef(null);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    setLoadingClients(true);
+    base44.entities.Client.list("-company_name", 200)
+      .then(setClients)
+      .finally(() => setLoadingClients(false));
+  }, []);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target) &&
+          searchRef.current && !searchRef.current.contains(e.target)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const filteredClients = clients.filter(c =>
+    (c.company_name || "").toLowerCase().includes(clientSearch.toLowerCase()) ||
+    (c.email || "").toLowerCase().includes(clientSearch.toLowerCase())
+  ).slice(0, 8);
+
+  const handleSelectClient = (client) => {
+    setSelectedClient(client);
+    setClientSearch(client.company_name);
+    setShowDropdown(false);
+    setForm(p => ({
+      ...p,
+      company_name: client.company_name || "",
+      contact_name: [client.first_name, client.last_name].filter(Boolean).join(" ") || p.contact_name,
+      contact_email: client.email || p.contact_email,
+      client_id: client.id,
+    }));
+  };
+
+  const handleClearClient = () => {
+    setSelectedClient(null);
+    setClientSearch("");
+    setForm(p => ({ ...p, company_name: "", contact_name: "", contact_email: "", client_id: undefined }));
+  };
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Quote.create(data),
@@ -77,6 +129,7 @@ Return JSON:
         contact_name: form.contact_name,
         contact_email: form.contact_email,
         notification_email: form.notification_email,
+        ...(form.client_id ? { client_id: form.client_id } : {}),
         valid_until: form.valid_until,
         staff_prompt: form.staff_prompt,
         pin: generatePin(),
@@ -116,9 +169,80 @@ Return JSON:
           <div className="p-8 space-y-5">
             {step === 1 && (
               <>
+                {/* Client search / picker */}
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-2 text-sm font-semibold"><Building2 className="w-4 h-4 text-primary" /> Company Name *</Label>
-                  <Input value={form.company_name} onChange={e => upd("company_name", e.target.value)} placeholder="e.g. Acme Ltd" className="h-11" />
+                  <Label className="flex items-center gap-2 text-sm font-semibold">
+                    <Building2 className="w-4 h-4 text-primary" /> Company Name *
+                  </Label>
+                  <div className="relative">
+                    {selectedClient ? (
+                      <div className="flex items-center gap-3 h-11 px-3 border border-green-400 bg-green-50 rounded-lg">
+                        <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-sm text-green-900 truncate">{selectedClient.company_name}</p>
+                          {selectedClient.email && <p className="text-xs text-green-600 truncate">{selectedClient.email}</p>}
+                        </div>
+                        <button onClick={handleClearClient} className="text-green-600 hover:text-green-800 flex-shrink-0">
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                          ref={searchRef}
+                          value={clientSearch}
+                          onChange={e => {
+                            setClientSearch(e.target.value);
+                            upd("company_name", e.target.value);
+                            setShowDropdown(true);
+                          }}
+                          onFocus={() => setShowDropdown(true)}
+                          placeholder="Search existing clients or type a new company name..."
+                          className="h-11 pl-9"
+                        />
+                        {showDropdown && (clientSearch.length > 0) && (
+                          <div ref={dropdownRef} className="absolute z-50 top-full mt-1 left-0 right-0 bg-card border border-border rounded-xl shadow-xl overflow-hidden">
+                            {loadingClients ? (
+                              <div className="px-4 py-3 text-sm text-muted-foreground flex items-center gap-2">
+                                <Loader2 className="w-4 h-4 animate-spin" /> Loading clients...
+                              </div>
+                            ) : filteredClients.length > 0 ? (
+                              <>
+                                <div className="px-3 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted/50 border-b border-border">
+                                  Existing Clients
+                                </div>
+                                {filteredClients.map(client => (
+                                  <button key={client.id} onMouseDown={() => handleSelectClient(client)}
+                                    className="w-full text-left px-4 py-3 hover:bg-muted transition-colors flex items-center gap-3 border-b border-border/50 last:border-0">
+                                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                      <Building2 className="w-4 h-4 text-primary" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="font-semibold text-sm truncate">{client.company_name}</p>
+                                      {client.email && <p className="text-xs text-muted-foreground truncate">{client.email}</p>}
+                                    </div>
+                                  </button>
+                                ))}
+                                <div className="px-4 py-2.5 bg-muted/30 border-t border-border">
+                                  <p className="text-xs text-muted-foreground">
+                                    Or keep typing to use <strong>"{clientSearch}"</strong> as a new company name
+                                  </p>
+                                </div>
+                              </>
+                            ) : (
+                              <div className="px-4 py-3">
+                                <p className="text-sm text-muted-foreground">No existing clients found.</p>
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                  <strong>"{clientSearch}"</strong> will be used as a new company name.
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
