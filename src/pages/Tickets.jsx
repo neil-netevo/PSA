@@ -249,7 +249,7 @@ export default function Tickets() {
               <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
             ) : filtered.map(t => (
               <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
-                 style={{ height: "28px", maxHeight: "28px" }}
+                 style={{ height: "12px", maxHeight: "12px" }}
                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
                 <td className="px-4 py-1" onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
                   <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
