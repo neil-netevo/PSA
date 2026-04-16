@@ -37,10 +37,14 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
 
   const save = async () => {
     setSaving(true);
-    if (client?.id) await base44.entities.Client.update(client.id, form);
+    const sanitized = {
+      ...form,
+      tax_rate: form.tax_rate === "" || form.tax_rate === null || form.tax_rate === undefined ? null : Number(form.tax_rate),
+      credit_limit: form.credit_limit === "" || form.credit_limit === null || form.credit_limit === undefined ? null : Number(form.credit_limit),
+    };
+    if (client?.id) await base44.entities.Client.update(client.id, sanitized);
     else {
-      // Auto-generate a unique numeric client_ref
-      let ref = form.client_ref;
+      let ref = sanitized.client_ref;
       if (!ref) {
         const existing = await base44.entities.Client.list();
         const maxRef = existing.reduce((max, c) => {
@@ -49,7 +53,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
         }, 0);
         ref = String(maxRef + 1);
       }
-      await base44.entities.Client.create({ ...form, client_ref: ref });
+      await base44.entities.Client.create({ ...sanitized, client_ref: ref });
     }
     setSaving(false);
     onSave();
