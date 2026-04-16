@@ -249,7 +249,8 @@ export default function Tickets() {
               <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
             ) : filtered.map(t => (
               <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
-                className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
+                 style={{ height: "28px", maxHeight: "28px" }}
+                 className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
                 <td className="px-4 py-1" onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
                   <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
                 </td>
@@ -266,7 +267,7 @@ export default function Tickets() {
                   );
                   if (col.key === "ticket_type") return <td key={col.key} style={style} className="px-4 py-1 truncate"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{t.ticket_type}</span></td>;
                   if (col.key === "client_id") return <td key={col.key} style={style} className="px-4 py-1 text-muted-foreground truncate">{getClientName(t.client_id)}</td>;
-                  if (col.key === "assigned_to") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{t.assigned_to || "-"}</td>;
+                  if (col.key === "assigned_to") return <td key={col.key} style={style} className="px-4 py-1 text-muted-foreground text-xs truncate">{t.assigned_to || "-"}</td>;
                   if (col.key === "status") return (
                     <td key={col.key} style={style} className="px-4 py-1 truncate">
                       <StatusBadge status={t.status} />
@@ -288,8 +289,8 @@ export default function Tickets() {
                 })}
                 <td className="px-4 py-1 w-16">
                   <div className="flex gap-1">
-                    <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7">View</Button></Link>
-                    <button onClick={() => { setEditTicket(t); setShowModal(true); }} className="text-xs px-2 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors h-7"><Ticket className="h-3 w-3" /></button>
+                    <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-5 px-1.5">View</Button></Link>
+                    <button onClick={() => { setEditTicket(t); setShowModal(true); }} className="text-xs px-1.5 py-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"><Ticket className="h-3 w-3" /></button>
                   </div>
                 </td>
               </tr>
