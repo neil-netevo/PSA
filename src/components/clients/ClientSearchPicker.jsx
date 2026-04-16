@@ -29,7 +29,7 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
 
   useEffect(() => {
     setLoading(true);
-    base44.entities.Client.list("company_name", 1000)
+    base44.entities.Client.list("company_name", 5000)
       .then(setClients)
       .finally(() => setLoading(false));
   }, []);
