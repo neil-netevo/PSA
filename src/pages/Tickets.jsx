@@ -250,43 +250,43 @@ export default function Tickets() {
             ) : filtered.map(t => (
               <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
                 className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
-                <td className="px-4 py-2.5" onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
+                <td className="px-4 py-1" onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
                   <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
                 </td>
                 {visibleColumns.map(col => {
                   const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
-                  if (col.key === "ticket_number") return <td key={col.key} style={style} className="px-4 py-3 font-mono text-xs text-muted-foreground truncate">#{t.ticket_number || t.id?.slice(0, 6)}</td>;
+                  if (col.key === "ticket_number") return <td key={col.key} style={style} className="px-4 py-1 font-mono text-xs text-muted-foreground truncate">#{t.ticket_number || t.id?.slice(0, 6)}</td>;
                   if (col.key === "title") return (
-                    <td key={col.key} style={style} className="px-4 py-3 truncate">
+                    <td key={col.key} style={style} className="px-4 py-1 truncate">
                       <div className="flex items-center gap-2">
                         <Link to={`/tickets/${t.id}`} className="font-medium text-foreground hover:text-blue-500 truncate">{t.title}</Link>
                         {isSLABreached(t) && <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />}
                       </div>
                     </td>
                   );
-                  if (col.key === "ticket_type") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{t.ticket_type}</span></td>;
-                  if (col.key === "client_id") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{getClientName(t.client_id)}</td>;
+                  if (col.key === "ticket_type") return <td key={col.key} style={style} className="px-4 py-1 truncate"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{t.ticket_type}</span></td>;
+                  if (col.key === "client_id") return <td key={col.key} style={style} className="px-4 py-1 text-muted-foreground truncate">{getClientName(t.client_id)}</td>;
                   if (col.key === "assigned_to") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{t.assigned_to || "-"}</td>;
                   if (col.key === "status") return (
-                    <td key={col.key} style={style} className="px-4 py-3 truncate">
+                    <td key={col.key} style={style} className="px-4 py-1 truncate">
                       <StatusBadge status={t.status} />
                     </td>
                   );
                   if (col.key === "priority") return (
-                    <td key={col.key} style={style} className="px-4 py-3 truncate">
+                    <td key={col.key} style={style} className="px-4 py-1 truncate">
                       <PriorityBadge priority={t.priority} />
                     </td>
                   );
                   if (col.key === "sla_due_date") return (
-                    <td key={col.key} style={style} className="px-4 py-3 text-xs truncate">
+                    <td key={col.key} style={style} className="px-4 py-1 text-xs truncate">
                       {t.sla_due_date ? <span className={isSLABreached(t) ? "text-red-500" : "text-muted-foreground"}>{new Date(t.sla_due_date).toLocaleDateString("en-GB")}</span> : "-"}
                     </td>
                   );
-                  if (col.key === "due_date") return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>;
-                  if (col.key === "created_date") return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{t.created_date ? new Date(t.created_date).toLocaleDateString("en-GB") : "-"}</td>;
-                  return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{String(t[col.key] ?? "-")}</td>;
+                  if (col.key === "due_date") return <td key={col.key} style={style} className="px-4 py-1 text-xs text-muted-foreground truncate">{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>;
+                  if (col.key === "created_date") return <td key={col.key} style={style} className="px-4 py-1 text-xs text-muted-foreground truncate">{t.created_date ? new Date(t.created_date).toLocaleDateString("en-GB") : "-"}</td>;
+                  return <td key={col.key} style={style} className="px-4 py-1 text-xs text-muted-foreground truncate">{String(t[col.key] ?? "-")}</td>;
                 })}
-                <td className="px-4 py-3 w-16">
+                <td className="px-4 py-1 w-16">
                   <div className="flex gap-1">
                     <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7">View</Button></Link>
                     <button onClick={() => { setEditTicket(t); setShowModal(true); }} className="text-xs px-2 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors h-7"><Ticket className="h-3 w-3" /></button>
