@@ -9,7 +9,6 @@ import {
   CheckCircle2, AlertTriangle, Package, FileText
 } from "lucide-react";
 import PartsSection from "@/components/tickets/PartsSection";
-import ClientSearchPicker from "@/components/shared/ClientSearchPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -603,13 +602,11 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
-                  <ClientSearchPicker
-                    value={form.client_id}
-                    onChange={(id, client) => set("client_id", id)}
-                    clients={clients}
-                    placeholder="Search clients..."
-                    allowCreate={false}
-                  />
+                  <select value={form.client_id} onChange={e => set("client_id", e.target.value)}
+                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
+                    <option value="">-- Select Client --</option>
+                    {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>

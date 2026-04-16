@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -6,20 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Sparkles, ArrowRight, Loader2, Building2, Mail, Calendar, Info, ArrowLeft } from "lucide-react";
+import { Sparkles, ArrowRight, Loader2, Building2, Mail, Calendar, Info, ArrowLeft, Search, CheckCircle2, X, UserPlus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format, addDays } from "date-fns";
-import ClientSearchPicker from "@/components/shared/ClientSearchPicker";
+import ClientFormModal from "@/components/clients/ClientFormModal";
 
 function generatePin() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 function generateQuoteNumber() {
   const d = new Date();
   return `CIT-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${Math.floor(1000 + Math.random() * 9000)}`;
-}
-
-function getClientDisplayName(client) {
-  if (!client) return "";
-  return client.company_name || [client.first_name, client.last_name].filter(Boolean).join(" ") || "Unnamed Client";
 }
 
 export default function NewQuote() {
@@ -29,6 +24,75 @@ export default function NewQuote() {
   const [selectedClient, setSelectedClient] = useState(null);
   const [valid_until, setValidUntil] = useState(format(addDays(new Date(), 30), "yyyy-MM-dd"));
   const [staffPrompt, setStaffPrompt] = useState("");
+
+  // Client search state
+  const [clients, setClients] = useState([]);
+  const [clientSearch, setClientSearch] = useState("");
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [loadingClients, setLoadingClients] = useState(false);
+  const [showAddClient, setShowAddClient] = useState(false);
+  const searchRef = useRef(null);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    setLoadingClients(true);
+    base44.entities.Client.list("company_name", 1000)
+      .then(setClients)
+      .finally(() => setLoadingClients(false));
+  }, []);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target) &&
+          searchRef.current && !searchRef.current.contains(e.target)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const filteredClients = clients.filter(c => {
+    if (c.archived) return false;
+    const q = clientSearch.toLowerCase();
+    return (
+      (c.company_name || "").toLowerCase().includes(q) ||
+      (c.email || "").toLowerCase().includes(q) ||
+      (c.first_name || "").toLowerCase().includes(q) ||
+      (c.last_name || "").toLowerCase().includes(q) ||
+      (`${c.first_name || ""} ${c.last_name || ""}`).toLowerCase().includes(q) ||
+      (c.phone || "").toLowerCase().includes(q) ||
+      (c.mobile || "").toLowerCase().includes(q)
+    );
+  }).slice(0, 10);
+
+  const getClientDisplayName = (client) => {
+    return client.company_name || [client.first_name, client.last_name].filter(Boolean).join(" ") || "Unnamed Client";
+  };
+
+  const handleSelectClient = (client) => {
+    setSelectedClient(client);
+    setClientSearch(getClientDisplayName(client));
+    setShowDropdown(false);
+  };
+
+  const handleClearClient = () => {
+    setSelectedClient(null);
+    setClientSearch("");
+  };
+
+  const handleNewClientSaved = async () => {
+    // Reload clients list and auto-select the most recently created one
+    const updated = await base44.entities.Client.list("company_name", 500);
+    setClients(updated);
+    // Find the newest client (highest created_date)
+    const newest = [...updated].sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0];
+    if (newest) {
+      setSelectedClient(newest);
+      setClientSearch(newest.company_name);
+    }
+    setShowAddClient(false);
+  };
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Quote.create(data),
@@ -77,6 +141,7 @@ Return JSON:
         add_context_from_internet: true,
       });
 
+      // Sanitize sections to ensure items are valid objects
       const sanitizedSections = (aiResult.sections || []).map(section => ({
         id: section.id || `s${Math.random().toString(36).slice(2, 7)}`,
         title: section.title || "",
@@ -142,7 +207,7 @@ Return JSON:
         <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
           <div className="bg-slate-800 px-8 py-6">
             <h1 className="text-xl font-bold text-white">
-              {step === 1 ? "New Quotation" : `Quotation for ${getClientDisplayName(selectedClient)}`}
+              {step === 1 ? "New Quotation" : `Quotation for ${selectedClient ? getClientDisplayName(selectedClient) : ""}`}
             </h1>
             <p className="text-slate-400 text-sm mt-1">
               {step === 1 ? "Select a client to get started" : "Describe what you're quoting and AI will structure it professionally"}
@@ -152,17 +217,74 @@ Return JSON:
           <div className="p-8 space-y-5">
             {step === 1 && (
               <>
+                {/* Client search / picker */}
                 <div className="space-y-2">
                   <Label className="flex items-center gap-2 text-sm font-semibold">
                     <Building2 className="w-4 h-4 text-primary" /> Client *
                   </Label>
-                  <ClientSearchPicker
-                    value={selectedClient?.id || ""}
-                    onChange={(id, client) => setSelectedClient(client)}
-                    placeholder="Search clients by name, email or phone..."
-                  />
+                  <div className="relative">
+                    {selectedClient ? (
+                      <div className="flex items-center gap-3 h-auto min-h-[44px] px-3 py-2 border border-green-400 bg-green-50 rounded-lg">
+                        <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-sm text-green-900">{getClientDisplayName(selectedClient)}</p>
+                          {clientContactName && <p className="text-xs text-green-700">{clientContactName}</p>}
+                          {clientEmail && <p className="text-xs text-green-600">{clientEmail}</p>}
+                        </div>
+                        <button onClick={handleClearClient} className="text-green-600 hover:text-green-800 flex-shrink-0">
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                          ref={searchRef}
+                          value={clientSearch}
+                          onChange={e => { setClientSearch(e.target.value); setShowDropdown(true); }}
+                          onFocus={() => setShowDropdown(true)}
+                          placeholder="Search clients by name or email..."
+                          className="h-11 pl-9"
+                        />
+                        {showDropdown && clientSearch.length > 0 && (
+                          <div ref={dropdownRef} className="absolute z-50 top-full mt-1 left-0 right-0 bg-card border border-border rounded-xl shadow-xl overflow-hidden max-h-72 overflow-y-auto">
+                            {loadingClients ? (
+                              <div className="px-4 py-3 text-sm text-muted-foreground flex items-center gap-2">
+                                <Loader2 className="w-4 h-4 animate-spin" /> Loading clients...
+                              </div>
+                            ) : filteredClients.length > 0 ? (
+                              filteredClients.map(client => (
+                                <button key={client.id} onMouseDown={() => handleSelectClient(client)}
+                                  className="w-full text-left px-4 py-3 hover:bg-muted transition-colors flex items-center gap-3 border-b border-border/50 last:border-0">
+                                  <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                    <Building2 className="w-4 h-4 text-primary" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                   <p className="font-semibold text-sm truncate">{getClientDisplayName(client)}</p>
+                                   {client.email && <p className="text-xs text-muted-foreground truncate">{client.email}</p>}
+                                  </div>
+                                </button>
+                              ))
+                            ) : (
+                              <div className="px-4 py-3">
+                                <p className="text-sm text-muted-foreground">No clients found for "{clientSearch}".</p>
+                                <button
+                                  type="button"
+                                  onMouseDown={() => { setShowDropdown(false); setShowAddClient(true); }}
+                                  className="mt-2 flex items-center gap-2 text-primary font-semibold text-sm hover:underline"
+                                >
+                                  <UserPlus className="w-4 h-4" /> Add new client
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
 
+                {/* Valid Until */}
                 <div className="space-y-2">
                   <Label className="flex items-center gap-2 text-sm font-semibold"><Calendar className="w-4 h-4 text-primary" /> Valid Until</Label>
                   <Input type="date" value={valid_until} onChange={e => setValidUntil(e.target.value)} className="h-11" />
@@ -210,6 +332,14 @@ Return JSON:
           </div>
         </div>
       </div>
+      {showAddClient && (
+        <ClientFormModal
+          client={null}
+          allClients={clients}
+          onClose={() => setShowAddClient(false)}
+          onSave={handleNewClientSaved}
+        />
+      )}
     </div>
   );
 }

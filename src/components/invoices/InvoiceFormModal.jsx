@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, Package, CreditCard } from "lucide-react";
-import ClientSearchPicker from "@/components/shared/ClientSearchPicker";
+import QuickAddClient from "@/components/shared/QuickAddClient";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import { Button } from "@/components/ui/button";
@@ -99,12 +99,11 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             </div>
             <div>
               <label className="text-xs text-slate-400 mb-1 block">Client</label>
-              <ClientSearchPicker
-                value={form.client_id}
-                onChange={(id) => set("client_id", id)}
-                clients={clients}
-                placeholder="Search clients..."
-              />
+              <select value={form.client_id} onChange={e => set("client_id", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+                <option value="">-- Select --</option>
+                {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+              </select>
+              <QuickAddClient onAdded={c => { setClients(prev => [...prev, c]); set("client_id", c.id); }} />
             </div>
             <div>
               <label className="text-xs text-slate-400 mb-1 block">Status</label>
