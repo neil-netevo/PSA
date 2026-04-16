@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 export default function EPOS() {
   const [products, setProducts] = useState([]);
@@ -215,11 +216,7 @@ export default function EPOS() {
           {walkIn ? (
             <Input value={walkInName} onChange={e => setWalkInName(e.target.value)} placeholder="Customer name (optional)" className="text-sm h-8" />
           ) : (
-            <select value={client?.id || ""} onChange={e => setClient(clients.find(c => c.id === e.target.value) || null)}
-              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-1.5">
-              <option value="">Walk-in / No client</option>
-              {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
-            </select>
+            <ClientSearchPicker selectedClient={client} onSelect={setClient} placeholder="Search customer..." />
           )}
         </div>
 
