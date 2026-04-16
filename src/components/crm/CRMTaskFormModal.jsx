@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { X } from "lucide-react";
-import QuickAddClient from "@/components/shared/QuickAddClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 export default function CRMTaskFormModal({ task, clients: initialClients, onClose, onSave }) {
-  const [clients, setClients] = useState(initialClients || []);
+  const [clients] = useState(initialClients || []);
+  const [selectedClient, setSelectedClient] = useState(
+    task?.client_id ? (initialClients || []).find(c => c.id === task.client_id) || null : null
+  );
   const [form, setForm] = useState(task || {
     client_id: "", title: "", task_type: "Follow-up", contact_method: "Phone Call",
     status: "Pending", priority: "Medium", due_date: "", notes: "", outcome: "",
@@ -45,12 +48,10 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
         <div className="flex-1 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Client</label>
-            <select value={form.client_id} onChange={e => set("client_id", e.target.value)}
-              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-              <option value="">-- Select --</option>
-              {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
-            </select>
-            <QuickAddClient onAdded={c => { setClients(prev => [...prev, c]); set("client_id", c.id); }} />
+            <ClientSearchPicker
+              selectedClient={selectedClient}
+              onSelect={c => { setSelectedClient(c); set("client_id", c?.id || ""); }}
+            />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Task Type</label>
