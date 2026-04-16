@@ -15,6 +15,13 @@ Deno.serve(async (req) => {
     if (!quote) return Response.json({ error: 'Quote not found' }, { status: 404 });
     if (quote.pin !== pin) return Response.json({ error: 'Incorrect PIN' }, { status: 403 });
 
+    // Fetch client data
+    let client = null;
+    if (quote.client_id) {
+      const clients = await base44.asServiceRole.entities.Client.filter({ id: quote.client_id });
+      client = clients[0] || null;
+    }
+
     if (quote.status === 'sent') {
       await base44.asServiceRole.entities.Quote.update(quoteId, {
         status: 'viewed',
@@ -23,7 +30,7 @@ Deno.serve(async (req) => {
       quote.status = 'viewed';
     }
 
-    return Response.json({ quote });
+    return Response.json({ quote, client });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

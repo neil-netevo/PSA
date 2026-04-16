@@ -10,26 +10,6 @@
       "type": "string",
       "title": "Client"
     },
-    "company_name": {
-      "type": "string",
-      "title": "Company Name"
-    },
-    "contact_name": {
-      "type": "string",
-      "title": "Contact Name"
-    },
-    "contact_email": {
-      "type": "string",
-      "title": "Contact Email"
-    },
-    "notification_email": {
-      "type": "string",
-      "title": "Notification Email"
-    },
-    "staff_prompt": {
-      "type": "string",
-      "title": "Staff Prompt for AI"
-    },
     "pin": {
       "type": "string",
       "title": "Customer Access PIN"
@@ -37,6 +17,10 @@
     "title": {
       "type": "string",
       "title": "Title"
+    },
+    "staff_prompt": {
+      "type": "string",
+      "title": "Staff Prompt for AI"
     },
     "status": {
       "type": "string",
@@ -222,7 +206,7 @@
     }
   },
   "required": [
-    "company_name",
+    "client_id",
     "status"
   ]
 }

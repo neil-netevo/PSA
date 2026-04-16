@@ -48,15 +48,17 @@ export default function CustomerView() {
   const [signatureData, setSignatureData] = useState(null);
   const [submitted, setSubmitted] = useState(false);
 
-  const { data: quote, isLoading, isError } = useQuery({
+  const { data: quoteData, isLoading, isError } = useQuery({
     queryKey: ["quote-public", id, pin],
     queryFn: async () => {
       const res = await base44.functions.invoke("getPublicQuote", { quoteId: id, pin });
-      return res.data.quote;
+      return res.data;
     },
     enabled: unlocked,
     retry: false,
   });
+  const quote = quoteData?.quote;
+  const client = quoteData?.client;
 
   const approveMutation = useMutation({
     mutationFn: () => base44.functions.invoke("approvePublicQuote", {
@@ -115,7 +117,7 @@ export default function CustomerView() {
           <div className="bg-card border border-border rounded-2xl p-5 text-left space-y-2">
             <p className="text-xs text-muted-foreground uppercase tracking-wide">Quote Reference</p>
             <p className="font-bold">{quote?.quote_number}</p>
-            <p className="text-sm text-muted-foreground">{quote?.company_name}</p>
+            <p className="text-sm text-muted-foreground">{client?.company_name}</p>
             <div className="border-t border-border pt-3 mt-3 flex justify-between items-center">
               <p className="text-sm font-medium">Approved Total (inc. VAT)</p>
               <p className="text-xl font-bold text-green-600">£{approvedTotal.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
@@ -137,7 +139,7 @@ export default function CustomerView() {
     <div className="min-h-screen bg-background">
       <div className="bg-slate-800 px-4 py-8 md:px-10 text-center">
         <h1 className="text-2xl md:text-3xl font-bold text-white">Your IT Quotation</h1>
-        <p className="text-slate-400 mt-2">Prepared for <strong className="text-white">{quote?.company_name}</strong></p>
+        <p className="text-slate-400 mt-2">Prepared for <strong className="text-white">{client?.company_name}</strong></p>
         <div className="flex items-center justify-center gap-4 mt-3 text-sm text-slate-400">
           <span>{quote?.quote_number}</span>
           {quote?.valid_until && <><span>•</span><span>Valid until {new Date(quote.valid_until).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span></>}

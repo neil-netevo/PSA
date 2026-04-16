@@ -12,7 +12,17 @@ Deno.serve(async (req) => {
     const quotes = await base44.asServiceRole.entities.Quote.filter({ id: quoteId });
     const quote = quotes[0];
     if (!quote) return Response.json({ error: 'Quote not found' }, { status: 404 });
-    if (!quote.contact_email) return Response.json({ error: 'No customer email on this quote.' }, { status: 400 });
+    if (!quote.client_id) return Response.json({ error: 'No client linked to this quote.' }, { status: 400 });
+
+    const clients = await base44.asServiceRole.entities.Client.filter({ id: quote.client_id });
+    const client = clients[0];
+    if (!client) return Response.json({ error: 'Client not found.' }, { status: 404 });
+
+    const contactEmail = client.quote_contact_email || client.email;
+    if (!contactEmail) return Response.json({ error: 'No customer email on the client record.' }, { status: 400 });
+
+    const contactName = client.quote_contact_name || [client.first_name, client.last_name].filter(Boolean).join(' ') || client.company_name;
+    const companyName = client.company_name;
 
     const origin = req.headers.get('origin') || 'https://app.clickitgroup.co.uk';
     const viewUrl = `${origin}/view-quote/${quoteId}`;
@@ -22,14 +32,14 @@ Deno.serve(async (req) => {
       headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL') || 'sales@email.clickitservice.co.uk'}>`,
-        to: [quote.contact_email],
+        to: [contactEmail],
         subject: `Your Quotation is Ready – ${quote.quote_number}`,
-        text: `Dear ${quote.contact_name || 'Valued Customer'},
+        text: `Dear ${contactName},
 
 We are pleased to share your quotation from Click IT Group.
 
 Quote Reference: ${quote.quote_number}
-Company: ${quote.company_name}
+Company: ${companyName}
 ${quote.valid_until ? `Valid Until: ${new Date(quote.valid_until).toLocaleDateString('en-GB')}` : ''}
 
 View and approve your quotation online:
@@ -50,7 +60,7 @@ The Click IT Group Team`.trim(),
     }
 
     await base44.asServiceRole.entities.Quote.update(quoteId, { status: 'sent' });
-    return Response.json({ success: true });
+    return Response.json({ success: true, sentTo: contactEmail });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

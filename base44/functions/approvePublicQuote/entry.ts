@@ -12,6 +12,15 @@ Deno.serve(async (req) => {
     if (!quote) return Response.json({ error: 'Quote not found' }, { status: 404 });
     if (quote.pin !== pin) return Response.json({ error: 'Incorrect PIN' }, { status: 403 });
 
+    // Fetch client for notification email and company name
+    let client = null;
+    if (quote.client_id) {
+      const clients = await base44.asServiceRole.entities.Client.filter({ id: quote.client_id });
+      client = clients[0] || null;
+    }
+    const companyName = client?.company_name || quote.quote_number;
+    const notificationEmail = client?.quote_notification_email;
+
     // Upload signature if it's base64
     let signatureUrl = signatureData;
     if (signatureData && signatureData.startsWith('data:')) {
@@ -34,8 +43,8 @@ Deno.serve(async (req) => {
       signature_data: signatureUrl,
     });
 
-    // Send notification email
-    if (quote.notification_email) {
+    // Send notification email if configured on the client
+    if (notificationEmail) {
       const approvedList = (quote.sections || []).filter(s => (approvedSections || []).includes(s.id));
       const declinedList = (quote.sections || []).filter(s => !(approvedSections || []).includes(s.id));
 
@@ -44,7 +53,7 @@ Deno.serve(async (req) => {
 A quotation has been approved.
 
 Quote: ${quote.quote_number}
-Customer: ${quote.company_name}
+Customer: ${companyName}
 Approved by: ${approvalName}
 Date: ${new Date().toLocaleDateString('en-GB')}
 
@@ -60,8 +69,8 @@ Click IT Group Quote System`.trim();
         headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL') || 'sales@email.clickitservice.co.uk'}>`,
-          to: [quote.notification_email],
-          subject: `✅ Quote Approved: ${quote.company_name} - ${quote.quote_number}`,
+          to: [notificationEmail],
+          subject: `✅ Quote Approved: ${companyName} - ${quote.quote_number}`,
           text: body,
         }),
       });

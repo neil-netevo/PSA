@@ -49,6 +49,12 @@ export default function QuotesDashboard() {
     queryFn: () => base44.entities.Quote.list("-created_date", 200),
   });
 
+  const { data: clients = [] } = useQuery({
+    queryKey: ["clients-for-quotes"],
+    queryFn: () => base44.entities.Client.list("company_name", 500),
+  });
+  const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
+
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, status }) => base44.entities.Quote.update(id, { status }),
     onSuccess: () => queryClient.invalidateQueries(["quotes"]),
@@ -62,10 +68,12 @@ export default function QuotesDashboard() {
 
   const currentTab = TABS.find(t => t.key === activeTab);
   const tabFiltered = quotes.filter(q => currentTab?.match?.includes(q.status));
-  const filtered = tabFiltered.filter(q =>
-    (q.company_name || "").toLowerCase().includes(search.toLowerCase()) ||
-    (q.quote_number || "").toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = tabFiltered.filter(q => {
+    const c = clientMap[q.client_id];
+    const companyName = c?.company_name || "";
+    return companyName.toLowerCase().includes(search.toLowerCase()) ||
+      (q.quote_number || "").toLowerCase().includes(search.toLowerCase());
+  });
 
   const stats = {
     total: quotes.length,
@@ -157,8 +165,10 @@ export default function QuotesDashboard() {
                           <Building2 className="w-4 h-4 text-primary" />
                         </div>
                         <div>
-                          <p className="font-semibold text-sm">{quote.company_name}</p>
-                          {quote.contact_name && <p className="text-xs text-muted-foreground">{quote.contact_name}</p>}
+                         <p className="font-semibold text-sm">{clientMap[quote.client_id]?.company_name || "—"}</p>
+                         {clientMap[quote.client_id]?.quote_contact_name && (
+                           <p className="text-xs text-muted-foreground">{clientMap[quote.client_id].quote_contact_name}</p>
+                         )}
                         </div>
                       </div>
                     </td>

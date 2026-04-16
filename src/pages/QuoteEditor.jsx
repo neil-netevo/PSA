@@ -28,6 +28,16 @@ export default function QuoteEditor() {
     },
   });
 
+  const { data: client } = useQuery({
+    queryKey: ["client", quote?.client_id],
+    queryFn: async () => {
+      if (!quote?.client_id) return null;
+      const results = await base44.entities.Client.filter({ id: quote.client_id });
+      return results[0] || null;
+    },
+    enabled: !!quote?.client_id,
+  });
+
   const updateMutation = useMutation({
     mutationFn: async (data) => {
       const contentKeys = ["sections", "intro_text", "notes", "subtotal", "vat_amount", "total"];
@@ -52,10 +62,12 @@ export default function QuoteEditor() {
 
   const sendMutation = useMutation({
     mutationFn: async () => {
-      if (!quote.contact_email) throw new Error("No customer email on this quote.");
       return base44.functions.invoke("sendQuoteToCustomer", { quoteId: id });
     },
-    onSuccess: () => { queryClient.invalidateQueries(["quote", id]); toast.success(`Sent to ${quote.contact_email}`); },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries(["quote", id]);
+      toast.success(`Sent to ${res?.data?.sentTo || "customer"}`);
+    },
     onError: (err) => toast.error(err.message || "Failed to send"),
   });
 
@@ -64,7 +76,7 @@ export default function QuoteEditor() {
     setRegenerating(true);
     try {
       const aiResult = await base44.integrations.Core.InvokeLLM({
-        prompt: `Regenerate a professional IT quotation for "${quote.company_name}" in British English. Staff brief: "${quote.staff_prompt}". Set ALL pricing to 0 — staff enters prices. Write detailed intro_text (4-5 paragraphs) and compelling why_needed for each item. Return same JSON structure.`,
+        prompt: `Regenerate a professional IT quotation for "${client?.company_name || quote.quote_number}" in British English. Staff brief: "${quote.staff_prompt}". Set ALL pricing to 0 — staff enters prices. Write detailed intro_text (4-5 paragraphs) and compelling why_needed for each item. Return same JSON structure.`,
         response_json_schema: { type: "object", properties: { intro_text: { type: "string" }, sections: { type: "array" }, notes: { type: "string" } } },
         model: "gemini_3_flash",
         add_context_from_internet: false,
@@ -111,7 +123,7 @@ export default function QuoteEditor() {
               </Link>
               <div>
                 <div className="flex items-center gap-3">
-                  <h1 className="text-xl font-bold text-white">{quote.company_name}</h1>
+                  <h1 className="text-xl font-bold text-white">{client?.company_name || "..."}</h1>
                   <QuoteStatusBadge status={quote.status} />
                 </div>
                 <p className="text-slate-400 text-sm mt-0.5">{quote.quote_number}</p>

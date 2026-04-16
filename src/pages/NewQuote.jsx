@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Sparkles, ArrowRight, Loader2, Building2, User, Mail, Calendar, Info, ArrowLeft, Search, CheckCircle2, X } from "lucide-react";
+import { Sparkles, ArrowRight, Loader2, Building2, Mail, Calendar, Info, ArrowLeft, Search, CheckCircle2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format, addDays } from "date-fns";
 
@@ -20,11 +20,9 @@ export default function NewQuote() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [generating, setGenerating] = useState(false);
-  const [form, setForm] = useState({
-    company_name: "", contact_name: "", contact_email: "", notification_email: "",
-    valid_until: format(addDays(new Date(), 30), "yyyy-MM-dd"), staff_prompt: "",
-  });
   const [selectedClient, setSelectedClient] = useState(null);
+  const [valid_until, setValidUntil] = useState(format(addDays(new Date(), 30), "yyyy-MM-dd"));
+  const [staffPrompt, setStaffPrompt] = useState("");
 
   // Client search state
   const [clients, setClients] = useState([]);
@@ -36,12 +34,11 @@ export default function NewQuote() {
 
   useEffect(() => {
     setLoadingClients(true);
-    base44.entities.Client.list("-company_name", 200)
+    base44.entities.Client.list("company_name", 500)
       .then(setClients)
       .finally(() => setLoadingClients(false));
   }, []);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handler = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target) &&
@@ -62,19 +59,11 @@ export default function NewQuote() {
     setSelectedClient(client);
     setClientSearch(client.company_name);
     setShowDropdown(false);
-    setForm(p => ({
-      ...p,
-      company_name: client.company_name || "",
-      contact_name: [client.first_name, client.last_name].filter(Boolean).join(" ") || p.contact_name,
-      contact_email: client.email || p.contact_email,
-      client_id: client.id,
-    }));
   };
 
   const handleClearClient = () => {
     setSelectedClient(null);
     setClientSearch("");
-    setForm(p => ({ ...p, company_name: "", contact_name: "", contact_email: "", client_id: undefined }));
   };
 
   const createMutation = useMutation({
@@ -83,14 +72,15 @@ export default function NewQuote() {
   });
 
   const handleGenerate = async () => {
-    if (!form.staff_prompt.trim() || !form.company_name.trim()) return;
+    if (!staffPrompt.trim() || !selectedClient) return;
     setGenerating(true);
     try {
+      const companyName = selectedClient.company_name;
       const aiResult = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a professional IT solutions consultant at Click IT Group LTD, UK. Generate a detailed professional quotation for "${form.company_name}".
+        prompt: `You are a professional IT solutions consultant at Click IT Group LTD, UK. Generate a detailed professional quotation for "${companyName}".
 
 Write ALL content in British English.
-Staff brief: "${form.staff_prompt}"
+Staff brief: "${staffPrompt}"
 
 IMPORTANT: Set ALL pricing fields to 0. Staff will enter prices manually.
 
@@ -125,13 +115,9 @@ Return JSON:
 
       await createMutation.mutateAsync({
         quote_number: generateQuoteNumber(),
-        company_name: form.company_name,
-        contact_name: form.contact_name,
-        contact_email: form.contact_email,
-        notification_email: form.notification_email,
-        ...(form.client_id ? { client_id: form.client_id } : {}),
-        valid_until: form.valid_until,
-        staff_prompt: form.staff_prompt,
+        client_id: selectedClient.id,
+        valid_until,
+        staff_prompt: staffPrompt,
         pin: generatePin(),
         status: "draft",
         intro_text: aiResult.intro_text || "",
@@ -144,7 +130,10 @@ Return JSON:
     }
   };
 
-  const upd = (f, v) => setForm(p => ({ ...p, [f]: v }));
+  const clientContactName = selectedClient
+    ? [selectedClient.quote_contact_name || selectedClient.first_name, selectedClient.last_name].filter(Boolean).join(" ")
+    : "";
+  const clientEmail = selectedClient?.quote_contact_email || selectedClient?.email || "";
 
   return (
     <div className="min-h-screen bg-background py-10 px-4">
@@ -157,13 +146,17 @@ Return JSON:
               {s < 2 && <div className={`h-0.5 w-12 transition-all ${step > s ? "bg-primary" : "bg-border"}`} />}
             </div>
           ))}
-          <p className="ml-2 text-sm text-muted-foreground">{step === 1 ? "Customer Details" : "Quote Brief"}</p>
+          <p className="ml-2 text-sm text-muted-foreground">{step === 1 ? "Select Client" : "Quote Brief"}</p>
         </div>
 
         <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
           <div className="bg-slate-800 px-8 py-6">
-            <h1 className="text-xl font-bold text-white">{step === 1 ? "New Quotation" : `Quotation for ${form.company_name}`}</h1>
-            <p className="text-slate-400 text-sm mt-1">{step === 1 ? "Enter customer details to get started" : "Describe what you're quoting and AI will structure it professionally"}</p>
+            <h1 className="text-xl font-bold text-white">
+              {step === 1 ? "New Quotation" : `Quotation for ${selectedClient?.company_name}`}
+            </h1>
+            <p className="text-slate-400 text-sm mt-1">
+              {step === 1 ? "Select a client to get started" : "Describe what you're quoting and AI will structure it professionally"}
+            </p>
           </div>
 
           <div className="p-8 space-y-5">
@@ -172,15 +165,16 @@ Return JSON:
                 {/* Client search / picker */}
                 <div className="space-y-2">
                   <Label className="flex items-center gap-2 text-sm font-semibold">
-                    <Building2 className="w-4 h-4 text-primary" /> Company Name *
+                    <Building2 className="w-4 h-4 text-primary" /> Client *
                   </Label>
                   <div className="relative">
                     {selectedClient ? (
-                      <div className="flex items-center gap-3 h-11 px-3 border border-green-400 bg-green-50 rounded-lg">
+                      <div className="flex items-center gap-3 h-auto min-h-[44px] px-3 py-2 border border-green-400 bg-green-50 rounded-lg">
                         <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-sm text-green-900 truncate">{selectedClient.company_name}</p>
-                          {selectedClient.email && <p className="text-xs text-green-600 truncate">{selectedClient.email}</p>}
+                          <p className="font-semibold text-sm text-green-900">{selectedClient.company_name}</p>
+                          {clientContactName && <p className="text-xs text-green-700">{clientContactName}</p>}
+                          {clientEmail && <p className="text-xs text-green-600">{clientEmail}</p>}
                         </div>
                         <button onClick={handleClearClient} className="text-green-600 hover:text-green-800 flex-shrink-0">
                           <X className="w-4 h-4" />
@@ -192,49 +186,35 @@ Return JSON:
                         <Input
                           ref={searchRef}
                           value={clientSearch}
-                          onChange={e => {
-                            setClientSearch(e.target.value);
-                            upd("company_name", e.target.value);
-                            setShowDropdown(true);
-                          }}
+                          onChange={e => { setClientSearch(e.target.value); setShowDropdown(true); }}
                           onFocus={() => setShowDropdown(true)}
-                          placeholder="Search existing clients or type a new company name..."
+                          placeholder="Search clients by name or email..."
                           className="h-11 pl-9"
                         />
-                        {showDropdown && (clientSearch.length > 0) && (
-                          <div ref={dropdownRef} className="absolute z-50 top-full mt-1 left-0 right-0 bg-card border border-border rounded-xl shadow-xl overflow-hidden">
+                        {showDropdown && clientSearch.length > 0 && (
+                          <div ref={dropdownRef} className="absolute z-50 top-full mt-1 left-0 right-0 bg-card border border-border rounded-xl shadow-xl overflow-hidden max-h-72 overflow-y-auto">
                             {loadingClients ? (
                               <div className="px-4 py-3 text-sm text-muted-foreground flex items-center gap-2">
                                 <Loader2 className="w-4 h-4 animate-spin" /> Loading clients...
                               </div>
                             ) : filteredClients.length > 0 ? (
-                              <>
-                                <div className="px-3 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted/50 border-b border-border">
-                                  Existing Clients
-                                </div>
-                                {filteredClients.map(client => (
-                                  <button key={client.id} onMouseDown={() => handleSelectClient(client)}
-                                    className="w-full text-left px-4 py-3 hover:bg-muted transition-colors flex items-center gap-3 border-b border-border/50 last:border-0">
-                                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                                      <Building2 className="w-4 h-4 text-primary" />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                      <p className="font-semibold text-sm truncate">{client.company_name}</p>
-                                      {client.email && <p className="text-xs text-muted-foreground truncate">{client.email}</p>}
-                                    </div>
-                                  </button>
-                                ))}
-                                <div className="px-4 py-2.5 bg-muted/30 border-t border-border">
-                                  <p className="text-xs text-muted-foreground">
-                                    Or keep typing to use <strong>"{clientSearch}"</strong> as a new company name
-                                  </p>
-                                </div>
-                              </>
+                              filteredClients.map(client => (
+                                <button key={client.id} onMouseDown={() => handleSelectClient(client)}
+                                  className="w-full text-left px-4 py-3 hover:bg-muted transition-colors flex items-center gap-3 border-b border-border/50 last:border-0">
+                                  <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                    <Building2 className="w-4 h-4 text-primary" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="font-semibold text-sm truncate">{client.company_name}</p>
+                                    {client.email && <p className="text-xs text-muted-foreground truncate">{client.email}</p>}
+                                  </div>
+                                </button>
+                              ))
                             ) : (
                               <div className="px-4 py-3">
-                                <p className="text-sm text-muted-foreground">No existing clients found.</p>
-                                <p className="text-xs text-muted-foreground mt-0.5">
-                                  <strong>"{clientSearch}"</strong> will be used as a new company name.
+                                <p className="text-sm text-muted-foreground">No clients found for "{clientSearch}".</p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  <Link to="/clients" className="text-primary underline">Add a new client</Link> first.
                                 </p>
                               </div>
                             )}
@@ -244,25 +224,24 @@ Return JSON:
                     )}
                   </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="flex items-center gap-2 text-sm font-semibold"><User className="w-4 h-4 text-primary" /> Contact Name</Label>
-                    <Input value={form.contact_name} onChange={e => upd("contact_name", e.target.value)} placeholder="John Smith" className="h-11" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="flex items-center gap-2 text-sm font-semibold"><Mail className="w-4 h-4 text-primary" /> Customer Email</Label>
-                    <Input type="email" value={form.contact_email} onChange={e => upd("contact_email", e.target.value)} placeholder="john@acme.com" className="h-11" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="flex items-center gap-2 text-sm font-semibold"><Mail className="w-4 h-4 text-primary" /> Your Notification Email</Label>
-                    <Input type="email" value={form.notification_email} onChange={e => upd("notification_email", e.target.value)} placeholder="staff@clickitgroup.co.uk" className="h-11" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="flex items-center gap-2 text-sm font-semibold"><Calendar className="w-4 h-4 text-primary" /> Valid Until</Label>
-                    <Input type="date" value={form.valid_until} onChange={e => upd("valid_until", e.target.value)} className="h-11" />
-                  </div>
+
+                {/* Valid Until */}
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-sm font-semibold"><Calendar className="w-4 h-4 text-primary" /> Valid Until</Label>
+                  <Input type="date" value={valid_until} onChange={e => setValidUntil(e.target.value)} className="h-11" />
                 </div>
-                <Button className="w-full h-11 gap-2 font-semibold rounded-xl" disabled={!form.company_name.trim()} onClick={() => setStep(2)}>
+
+                {selectedClient && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800 space-y-1">
+                    <p className="font-semibold">Client details from record:</p>
+                    {clientContactName && <p>Contact: {clientContactName}</p>}
+                    {clientEmail && <p className="flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> {clientEmail}</p>}
+                    {selectedClient.quote_notification_email && <p className="flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> Notify: {selectedClient.quote_notification_email}</p>}
+                    <Link to={`/clients/${selectedClient.id}`} className="text-primary underline text-xs">Edit client details →</Link>
+                  </div>
+                )}
+
+                <Button className="w-full h-11 gap-2 font-semibold rounded-xl" disabled={!selectedClient} onClick={() => setStep(2)}>
                   Continue <ArrowRight className="w-4 h-4" />
                 </Button>
               </>
@@ -278,13 +257,13 @@ Return JSON:
                 </div>
                 <div className="space-y-2">
                   <Label className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="w-4 h-4 text-primary" /> Quote Brief</Label>
-                  <Textarea value={form.staff_prompt} onChange={e => upd("staff_prompt", e.target.value)}
+                  <Textarea value={staffPrompt} onChange={e => setStaffPrompt(e.target.value)}
                     placeholder="e.g. 5 Dell OptiPlex 7010 PCs at £799 each, 24-port managed switch £320, CAT6 cabling for 10 workstations £850, Microsoft 365 Business Standard x10 users..."
                     className="min-h-[200px] resize-none text-sm" />
                 </div>
                 <div className="flex gap-3">
                   <Button variant="outline" onClick={() => setStep(1)} className="flex-1 h-11 rounded-xl">Back</Button>
-                  <Button className="flex-grow h-11 gap-2 font-semibold rounded-xl" disabled={form.staff_prompt.trim().length < 20 || generating} onClick={handleGenerate}>
+                  <Button className="flex-grow h-11 gap-2 font-semibold rounded-xl" disabled={staffPrompt.trim().length < 20 || generating} onClick={handleGenerate}>
                     {generating ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating...</> : <><Sparkles className="w-4 h-4" /> Generate AI Quote</>}
                   </Button>
                 </div>

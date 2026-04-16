@@ -93,6 +93,18 @@
       "type": "string",
       "title": "Parent Client (for families/subsidiaries)"
     },
+    "quote_contact_name": {
+      "type": "string",
+      "title": "Quote Contact Name"
+    },
+    "quote_contact_email": {
+      "type": "string",
+      "title": "Quote Contact Email"
+    },
+    "quote_notification_email": {
+      "type": "string",
+      "title": "Quote Approval Notification Email (Staff)"
+    },
     "sms_opt_in": {
       "type": "boolean",
       "title": "SMS"
