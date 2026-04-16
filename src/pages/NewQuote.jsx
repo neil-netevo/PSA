@@ -36,7 +36,7 @@ export default function NewQuote() {
 
   useEffect(() => {
     setLoadingClients(true);
-    base44.entities.Client.list("company_name", 500)
+    base44.entities.Client.list("company_name", 1000)
       .then(setClients)
       .finally(() => setLoadingClients(false));
   }, []);
@@ -52,10 +52,19 @@ export default function NewQuote() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const filteredClients = clients.filter(c =>
-    (c.company_name || "").toLowerCase().includes(clientSearch.toLowerCase()) ||
-    (c.email || "").toLowerCase().includes(clientSearch.toLowerCase())
-  ).slice(0, 8);
+  const filteredClients = clients.filter(c => {
+    if (c.archived) return false;
+    const q = clientSearch.toLowerCase();
+    return (
+      (c.company_name || "").toLowerCase().includes(q) ||
+      (c.email || "").toLowerCase().includes(q) ||
+      (c.first_name || "").toLowerCase().includes(q) ||
+      (c.last_name || "").toLowerCase().includes(q) ||
+      (`${c.first_name || ""} ${c.last_name || ""}`).toLowerCase().includes(q) ||
+      (c.phone || "").toLowerCase().includes(q) ||
+      (c.mobile || "").toLowerCase().includes(q)
+    );
+  }).slice(0, 10);
 
   const handleSelectClient = (client) => {
     setSelectedClient(client);
