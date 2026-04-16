@@ -35,10 +35,24 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
+  const [saveError, setSaveError] = useState("");
+
   const save = async () => {
+    // Derive company_name from first/last if blank
+    let company_name = form.company_name?.trim();
+    if (!company_name) {
+      const fullName = [form.first_name, form.last_name].filter(Boolean).join(" ").trim();
+      if (!fullName) {
+        setSaveError("Please enter a Business Name or First/Last Name.");
+        return;
+      }
+      company_name = fullName;
+    }
+    setSaveError("");
     setSaving(true);
     const sanitized = {
       ...form,
+      company_name,
       tax_rate: form.tax_rate === "" || form.tax_rate === null || form.tax_rate === undefined ? null : Number(form.tax_rate),
       credit_limit: form.credit_limit === "" || form.credit_limit === null || form.credit_limit === undefined ? null : Number(form.credit_limit),
     };
@@ -81,7 +95,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
           <h2 className="text-lg font-semibold text-white">{client ? "Edit Client" : "Add Client"}</h2>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
-            <Button onClick={save} disabled={saving || !form.company_name} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
               {saving ? "Saving..." : "Save Client"}
             </Button>
             <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
@@ -109,9 +123,14 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                 </div>
               )}
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Client Name * (business, person or couple)</label>
-                <Input value={form.company_name || ""} onChange={e => set("company_name", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" placeholder="e.g. Acme Ltd / John Smith / John & Jane Smith" />
+                <label className="text-xs text-slate-400 mb-1 block">Business Name <span className="text-slate-500">(leave blank to use First &amp; Last Name)</span></label>
+                <Input value={form.company_name || ""} onChange={e => { set("company_name", e.target.value); setSaveError(""); }} className="bg-slate-800 border-slate-700 text-white text-sm" placeholder="e.g. Acme Ltd / John & Jane Smith" />
               </div>
+              {saveError && (
+                <div className="md:col-span-2">
+                  <p className="text-sm text-red-400">{saveError}</p>
+                </div>
+              )}
               {[["first_name", "First Name"], ["last_name", "Last Name"], ["email", "Email"], ["mobile", "Mobile"], ["home_phone", "Home No."], ["phone", "Business No."], ["website", "Website"]].map(([k, l]) => (
                 <div key={k}>
                   <label className="text-xs text-slate-400 mb-1 block">{l}</label>
