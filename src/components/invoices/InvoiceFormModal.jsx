@@ -230,7 +230,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                 <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
                 <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0)} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
                 <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                <span className="col-span-1 text-green-700 text-xs text-right font-medium">£{(Math.round((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1) * 100) / 100).toFixed(2)}</span>
+                <span className="col-span-1" />
                 {!isPaid && <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-400 hover:text-red-500 flex justify-center"><Trash2 className="h-4 w-4" /></button>}
                 {isPaid && <span className="col-span-1" />}
               </div>
