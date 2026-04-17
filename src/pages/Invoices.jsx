@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash } from "lucide-react";
+import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical } from "lucide-react";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import TakePaymentModal from "@/components/invoices/TakePaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
@@ -10,6 +10,7 @@ import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export default function Invoices() {
   const [invoices, setInvoices] = useState([]);
@@ -444,14 +445,21 @@ export default function Invoices() {
                       <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[inv.status] || "slate"}-500/20 text-${statusColors[inv.status] || "slate"}-600`}>{inv.status}</span>
                     </td>
                     <td className={`px-4 ${py}`}>
-                      <div className="flex gap-1">
-                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
-                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
-                         <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} title="Record Payment"><CreditCard className="h-3.5 w-3.5" /></Button>
-                         <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} title="Manage Payments"><Settings className="h-3.5 w-3.5" /></Button>
-                         <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => { setEditInvoice(inv); setShowModal(true); }}>Edit</Button>
-                         <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={(e) => { e.stopPropagation(); if (confirm(`Delete invoice ${inv.invoice_number}?`)) base44.entities.Invoice.delete(inv.id).then(load); }} title="Delete"><Trash className="h-3.5 w-3.5" /></Button>
-                       </div>
+                      <div className="flex gap-1 items-center">
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-7 w-7"><MoreVertical className="h-3.5 w-3.5" /></Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem onClick={() => { setEditInvoice(inv); setShowModal(true); }}>Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} className="text-green-600">Record Payment</DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-blue-500">Manage Payments</DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); if (confirm(`Delete invoice ${inv.invoice_number}?`)) base44.entities.Invoice.delete(inv.id).then(load); }} className="text-red-500">Delete</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </td>
                   </tr>
                 ))}
