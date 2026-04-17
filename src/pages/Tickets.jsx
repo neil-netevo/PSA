@@ -129,7 +129,7 @@ export default function Tickets() {
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
-  const priorityColors = { Critical: "red", High: "orange", Medium: "yellow", Low: "blue" };
+  const priorityColors = { Critical: "red", High: "orange", Normal: "slate", Medium: "yellow", Low: "blue" };
   const statusColors = { New: "blue", Assigned: "purple", Resolved: "green", Escalated: "red", "Waiting on Client": "yellow", "In Diagnosis": "orange", "Repair in Progress": "purple", "QC Testing": "cyan", "Ready for Collection": "green", "Awaiting Parts": "yellow", "Awaiting Device": "slate" };
 
   const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
@@ -233,7 +233,7 @@ export default function Tickets() {
           <select value={bulkPriority} onChange={e => { if (e.target.value) { bulkUpdate({ priority: e.target.value }); setBulkPriority(""); } }}
             className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
             <option value="">Set Priority...</option>
-            {["Critical", "High", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
+            {["Critical", "High", "Normal", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
           </select>
           <select value={bulkAssignee} onChange={e => { if (e.target.value !== "_") { bulkUpdate({ assigned_to: e.target.value === "" ? "" : e.target.value }); setBulkAssignee(""); } }}
             className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
@@ -262,7 +262,7 @@ export default function Tickets() {
           {ALL_STATUSES.map(s => <option key={s}>{s}</option>)}
         </select>
         <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-          {["All", "Critical", "High", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
+          {["All", "Critical", "High", "Normal", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>
       </div>
       </div>

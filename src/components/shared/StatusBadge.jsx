@@ -3,6 +3,7 @@ import React from 'react';
 const priorityColors = {
   Critical: 'red',
   High: 'orange',
+  Normal: 'slate',
   Medium: 'yellow',
   Low: 'blue'
 };
