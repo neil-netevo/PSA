@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders } from "lucide-react";
+import { useRowHeight, saveRowHeight, ROW_HEIGHT_OPTIONS } from "@/hooks/useRowHeight";
 
 import UserAdmin from "@/components/settings/UserAdmin";
 import WorkflowManager from "@/components/settings/WorkflowManager";
@@ -17,6 +18,7 @@ const STATUS_CATEGORIES = ["Workshop", "RMM/Service", "Invoice", "Quote", "Contr
 
 export default function Settings() {
   const [tab, setTab] = useState("statuses");
+  const { rowHeight } = useRowHeight();
   const [statuses, setStatuses] = useState([]);
   const [workingHours, setWorkingHours] = useState([]);
   const [holidays, setHolidays] = useState([]);
@@ -84,6 +86,7 @@ export default function Settings() {
   };
 
   const tabs = [
+    { key: "appearance", label: "Appearance", icon: Sliders },
     { key: "statuses", label: "Statuses", icon: Tag },
     { key: "workflows", label: "Workflows", icon: Tag },
     { key: "payment_methods", label: "Payment Methods", icon: Tag },
@@ -112,6 +115,29 @@ export default function Settings() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-background">
+        {tab === "appearance" && (
+          <div className="max-w-lg">
+            <h2 className="text-lg font-semibold text-foreground mb-4">Appearance</h2>
+            <div className="bg-card border border-border rounded-xl p-4">
+              <p className="text-sm font-medium text-foreground mb-1">Table Row Height</p>
+              <p className="text-xs text-muted-foreground mb-3">Controls the vertical padding of rows across all list views.</p>
+              <div className="flex gap-3">
+                {ROW_HEIGHT_OPTIONS.map(opt => (
+                  <button key={opt.value} onClick={() => saveRowHeight(opt.value)}
+                    className={`flex-1 flex flex-col items-center gap-2 px-4 py-3 rounded-xl border-2 transition-colors ${rowHeight === opt.value ? "border-blue-600 bg-blue-50" : "border-border bg-background hover:bg-muted"}`}>
+                    <div className="w-full space-y-1">
+                      {[1, 2, 3].map(i => (
+                        <div key={i} className={`bg-muted-foreground/20 rounded w-full ${opt.value === "compact" ? "h-1" : opt.value === "normal" ? "h-1.5" : "h-2.5"}`} />
+                      ))}
+                    </div>
+                    <span className={`text-xs font-medium ${rowHeight === opt.value ? "text-blue-600" : "text-muted-foreground"}`}>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {tab === "statuses" && (
           <div>
             <h2 className="text-lg font-semibold text-foreground mb-4">Ticket & System Statuses</h2>

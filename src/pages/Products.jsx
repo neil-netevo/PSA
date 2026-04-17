@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { useRowHeight } from "@/hooks/useRowHeight";
 import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag } from "lucide-react";
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,7 @@ export default function Products() {
   const [showBulkCategory, setShowBulkCategory] = useState(false);
   const fileRef = useRef();
   const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS, user?.id);
+  const { py } = useRowHeight();
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(p => p.id));
@@ -254,30 +256,30 @@ export default function Products() {
             ) : filtered.map(p => (
               <tr key={p.id} onDoubleClick={() => { setEditProduct(p); setShowModal(true); }}
                 className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(p.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
-                <td className="px-4 py-2.5" onClick={e => { e.stopPropagation(); toggleSelect(p.id); }}>
+                <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(p.id); }}>
                   <input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggleSelect(p.id)} className="rounded" />
                 </td>
                 {visibleColumns.map(col => {
                   const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
                   if (col.key === "photo") return (
-                    <td key={col.key} style={style} className="px-2 py-2">
+                    <td key={col.key} style={style} className={`px-2 ${py}`}>
                       {p.photo_url ? <img src={p.photo_url} className="w-8 h-8 rounded object-cover" alt="" /> : <div className="w-8 h-8 rounded bg-muted flex items-center justify-center"><Package className="h-4 w-4 text-muted-foreground" /></div>}
                     </td>
                   );
-                  if (col.key === "name") return <td key={col.key} style={style} className="px-4 py-3 font-medium text-foreground truncate">{p.name}</td>;
-                  if (col.key === "sku") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground font-mono text-xs truncate">{p.sku}</td>;
-                  if (col.key === "barcode") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground font-mono text-xs truncate">{p.barcode}</td>;
-                  if (col.key === "category_id") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{getCatName(p.category_id)}</td>;
-                  if (col.key === "product_type") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{p.product_type}</span></td>;
-                  if (col.key === "sell_price") return <td key={col.key} style={style} className="px-4 py-3 text-green-600 font-medium truncate">£{(p.sell_price || 0).toFixed(2)}</td>;
-                  if (col.key === "cost_price") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">£{(p.cost_price || 0).toFixed(2)}</td>;
-                  if (col.key === "stock_quantity") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className={`font-medium ${p.stock_quantity <= (p.min_stock_level || 0) ? "text-red-500" : "text-foreground"}`}>{p.stock_quantity || 0}</span></td>;
-                  if (col.key === "vendor") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{p.vendor || "-"}</td>;
-                  if (col.key === "location") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{p.location || "-"}</td>;
-                  if (col.key === "is_active") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className={`text-xs font-medium ${p.is_active ? "text-green-600" : "text-red-500"}`}>{p.is_active ? "Yes" : "No"}</span></td>;
-                  return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{String(p[col.key] ?? "-")}</td>;
+                  if (col.key === "name") return <td key={col.key} style={style} className={`px-4 ${py} font-medium text-foreground truncate`}>{p.name}</td>;
+                  if (col.key === "sku") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground font-mono text-xs truncate`}>{p.sku}</td>;
+                  if (col.key === "barcode") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground font-mono text-xs truncate`}>{p.barcode}</td>;
+                  if (col.key === "category_id") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{getCatName(p.category_id)}</td>;
+                  if (col.key === "product_type") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{p.product_type}</span></td>;
+                  if (col.key === "sell_price") return <td key={col.key} style={style} className={`px-4 ${py} text-green-600 font-medium truncate`}>£{(p.sell_price || 0).toFixed(2)}</td>;
+                  if (col.key === "cost_price") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>£{(p.cost_price || 0).toFixed(2)}</td>;
+                  if (col.key === "stock_quantity") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className={`font-medium ${p.stock_quantity <= (p.min_stock_level || 0) ? "text-red-500" : "text-foreground"}`}>{p.stock_quantity || 0}</span></td>;
+                  if (col.key === "vendor") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.vendor || "-"}</td>;
+                  if (col.key === "location") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.location || "-"}</td>;
+                  if (col.key === "is_active") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className={`text-xs font-medium ${p.is_active ? "text-green-600" : "text-red-500"}`}>{p.is_active ? "Yes" : "No"}</span></td>;
+                  return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(p[col.key] ?? "-")}</td>;
                 })}
-                <td className="px-4 py-3 w-16">
+                <td className={`px-4 ${py} w-16`}>
                   <Button variant="ghost" size="sm" onClick={() => { setEditProduct(p); setShowModal(true); }} className="text-xs h-7">Edit</Button>
                 </td>
               </tr>

@@ -2,6 +2,7 @@
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
   safelist: [
+    "py-1.5", "py-2.5", "py-4",
     { pattern: /bg-(red|green|blue|yellow|orange|purple|slate|cyan)-(\d+)(\/\d+)?/ },
     { pattern: /text-(red|green|blue|yellow|orange|purple|slate|cyan)-(\d+)/ },
     { pattern: /border-(red|green|blue|yellow|orange|purple|slate|cyan)-(\d+)(\/\d+)?/ },

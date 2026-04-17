@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useRowHeight } from "@/hooks/useRowHeight";
 import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Lock, Vault, Bandage, Scroll, Trash2 } from "lucide-react";
 import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
@@ -46,6 +47,7 @@ function RmmStatusBadge({ node, onDoubleClick }) {
 }
 
 export default function Assets() {
+  const { py } = useRowHeight();
   const [assets, setAssets] = useState([]);
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
@@ -178,24 +180,24 @@ export default function Assets() {
       <tr key={a.id}
         onDoubleClick={() => { setEditAsset(a); setShowModal(true); }}
         className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(a.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""} ${hasRmmIssue ? "bg-orange-50/30 dark:bg-orange-950/10" : ""}`}>
-        <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+        <td className={`px-4 ${py}`} onClick={e => e.stopPropagation()}>
           <input type="checkbox" checked={selected.includes(a.id)} onChange={() => toggleSelect(a.id)} className="rounded" />
         </td>
-        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.asset_tag}</td>
-        <td className="px-4 py-3 font-medium text-foreground">{a.name}</td>
-        <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{a.asset_type}</span></td>
-        <td className="px-4 py-3 text-muted-foreground text-xs">{groupBy !== "Client" ? getClientName(a.client_id) : null}</td>
-        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{a.ip_address || "—"}</td>
-        <td className="px-4 py-3">
+        <td className={`px-4 ${py} font-mono text-xs text-muted-foreground`}>{a.asset_tag}</td>
+        <td className={`px-4 ${py} font-medium text-foreground`}>{a.name}</td>
+        <td className={`px-4 ${py}`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{a.asset_type}</span></td>
+        <td className={`px-4 ${py} text-muted-foreground text-xs`}>{groupBy !== "Client" ? getClientName(a.client_id) : null}</td>
+        <td className={`px-4 ${py} font-mono text-xs text-muted-foreground`}>{a.ip_address || "—"}</td>
+        <td className={`px-4 ${py}`}>
           <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[a.status] || "slate"}-500/20 text-${statusColors[a.status] || "slate"}-600`}>{a.status}</span>
         </td>
-        <td className="px-4 py-3">
+        <td className={`px-4 ${py}`}>
           <RmmStatusBadge
             node={node}
             onDoubleClick={(e) => { e.stopPropagation(); if (node) setOpenRmmDevice(node); }}
           />
         </td>
-        <td className="px-4 py-3">
+        <td className={`px-4 ${py}`}>
           <div className="flex gap-0.5">
             <ServiceDot enabled={a.is_monitored} label="Monitored" color="blue" />
             <ServiceDot enabled={a.managed_security} label="Security" color="red" />
@@ -204,14 +206,14 @@ export default function Assets() {
             <ServiceDot enabled={a.managed_scripts} label="Scripts" color="purple" />
           </div>
         </td>
-        <td className="px-4 py-3 text-xs text-muted-foreground">
+        <td className={`px-4 ${py} text-xs text-muted-foreground`}>
           {a.warranty_expiry ? (
             <span className={new Date(a.warranty_expiry) < new Date() ? "text-red-500" : ""}>
               {new Date(a.warranty_expiry).toLocaleDateString("en-GB")}
             </span>
           ) : "—"}
         </td>
-        <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+        <td className={`px-4 ${py}`} onClick={e => e.stopPropagation()}>
           <Button variant="ghost" size="sm" onClick={() => { setEditAsset(a); setShowModal(true); }} className="text-xs h-7">Edit</Button>
         </td>
       </tr>

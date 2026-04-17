@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useRowHeight } from "@/hooks/useRowHeight";
 import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2, Trash2 } from "lucide-react";
 import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
@@ -49,6 +50,7 @@ export default function Clients() {
   const [showMerge, setShowMerge] = useState(false);
   const [selected, setSelected] = useState([]);
   const { columns: clientCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("clients_columns", DEFAULT_CLIENT_COLUMNS, user?.id);
+  const { py } = useRowHeight();
 
   const load = () => {
     Promise.all([
@@ -376,42 +378,42 @@ export default function Clients() {
                 <tr key={c.id}
                   onDoubleClick={() => navigate(`/clients/${c.id}`)}
                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(c.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""} ${hasProblem ? "border-l-2 border-l-red-500 bg-red-50/30 dark:bg-red-950/10" : ""}`}>
-                  <td className="px-4 py-3" onClick={e => { e.stopPropagation(); toggleSelect(c.id); }}>
+                  <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(c.id); }}>
                     <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggleSelect(c.id)} className="rounded" />
                   </td>
                   {visibleColumns.map(col => {
                     const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
                     if (col.key === "company_name") return (
-                      <td key={col.key} style={style} className="px-4 py-3 truncate">
+                      <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
                         <div className="font-medium text-foreground truncate">{c.company_name}</div>
                         {parentName && <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5 truncate"><Link2 className="h-2.5 w-2.5 flex-shrink-0" />{parentName}</div>}
                       </td>
                     );
-                    if (col.key === "contact") return <td key={col.key} style={style} className="px-4 py-3 text-foreground truncate">{[c.first_name, c.last_name].filter(Boolean).join(" ") || "-"}</td>;
+                    if (col.key === "contact") return <td key={col.key} style={style} className={`px-4 ${py} text-foreground truncate`}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || "-"}</td>;
                     if (col.key === "email") return (
-                      <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">
+                      <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>
                         {c.email && <a href={`mailto:${c.email}`} onClick={e => e.stopPropagation()} className="hover:text-blue-500 truncate">{c.email}</a>}
                       </td>
                     );
                     if (col.key === "phone") return (
-                      <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">
+                      <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>
                         {c.phone && <a href={`tel:${c.phone}`} onClick={e => e.stopPropagation()} className="hover:text-green-500">{c.phone}</a>}
                       </td>
                     );
-                    if (col.key === "client_type") return <td key={col.key} style={style} className="px-4 py-3 truncate"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>;
+                    if (col.key === "client_type") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>;
                     if (col.key === "status") return (
-                       <td key={col.key} style={style} className="px-4 py-3 truncate">
+                       <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
                          <StatusBadge status={c.status} />
                        </td>
                      );
-                    if (col.key === "city") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{c.city || "-"}</td>;
-                    if (col.key === "postcode") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground truncate">{c.postcode || "-"}</td>;
-                    if (col.key === "client_ref") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground font-mono text-xs truncate">{c.client_ref || "-"}</td>;
-                    if (col.key === "payment_terms") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground text-xs truncate">{c.payment_terms || "-"}</td>;
-                    if (col.key === "account_number") return <td key={col.key} style={style} className="px-4 py-3 text-muted-foreground font-mono text-xs truncate">{c.account_number || "-"}</td>;
-                    return <td key={col.key} style={style} className="px-4 py-3 text-xs text-muted-foreground truncate">{String(c[col.key] ?? "-")}</td>;
+                    if (col.key === "city") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{c.city || "-"}</td>;
+                    if (col.key === "postcode") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{c.postcode || "-"}</td>;
+                    if (col.key === "client_ref") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground font-mono text-xs truncate`}>{c.client_ref || "-"}</td>;
+                    if (col.key === "payment_terms") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{c.payment_terms || "-"}</td>;
+                    if (col.key === "account_number") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground font-mono text-xs truncate`}>{c.account_number || "-"}</td>;
+                    return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(c[col.key] ?? "-")}</td>;
                   })}
-                  <td className="px-4 py-3 w-24">
+                  <td className={`px-4 ${py} w-24`}>
                     <div className="flex gap-1" onClick={e => e.stopPropagation()}>
                       <Button variant="ghost" size="icon" className="h-7 w-7" title="Open" onClick={() => navigate(`/clients/${c.id}`)}>
                         <Eye className="h-3.5 w-3.5" />

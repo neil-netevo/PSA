@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useRowHeight } from "@/hooks/useRowHeight";
 import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Trash2, CreditCard } from "lucide-react";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ExportModal from "@/components/shared/ExportModal";
@@ -21,6 +22,7 @@ export default function Invoices() {
   const [showExport, setShowExport] = useState(false);
   const [selected, setSelected] = useState([]);
   const [paymentInvoice, setPaymentInvoice] = useState(null);
+  const { py } = useRowHeight();
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(i => i.id));
@@ -175,19 +177,19 @@ export default function Invoices() {
                 : filtered.map(inv => (
                   <tr key={inv.id} onDoubleClick={() => { setEditInvoice(inv); setShowModal(true); }}
                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(inv.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
-                    <td className="px-4 py-2.5" onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
+                    <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
                       <input type="checkbox" checked={selected.includes(inv.id)} onChange={() => toggleSelect(inv.id)} className="rounded" />
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">{inv.invoice_number}</td>
-                    <td className="px-4 py-3 text-foreground">{getClientName(inv.client_id)}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{inv.invoice_date}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{inv.due_date || "-"}</td>
-                    <td className="px-4 py-3 font-medium text-foreground">£{(inv.total || 0).toFixed(2)}</td>
-                    <td className="px-4 py-3 text-green-600">£{(inv.amount_paid || 0).toFixed(2)}</td>
-                    <td className="px-4 py-3">
+                    <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{inv.invoice_number}</td>
+                    <td className={`px-4 ${py} text-foreground`}>{getClientName(inv.client_id)}</td>
+                    <td className={`px-4 ${py} text-muted-foreground`}>{inv.invoice_date}</td>
+                    <td className={`px-4 ${py} text-muted-foreground`}>{inv.due_date || "-"}</td>
+                    <td className={`px-4 ${py} font-medium text-foreground`}>£{(inv.total || 0).toFixed(2)}</td>
+                    <td className={`px-4 ${py} text-green-600`}>£{(inv.amount_paid || 0).toFixed(2)}</td>
+                    <td className={`px-4 ${py}`}>
                       <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[inv.status] || "slate"}-500/20 text-${statusColors[inv.status] || "slate"}-600`}>{inv.status}</span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className={`px-4 ${py}`}>
                       <div className="flex gap-1">
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
