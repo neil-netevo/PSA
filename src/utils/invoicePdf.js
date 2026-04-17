@@ -13,7 +13,8 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           .total { font-size: 20px; font-weight: bold; }
           .desc-note { font-size: 18px; color: #666; margin-top: 2px; }
           .company-info { font-size: 18px; color: #000; line-height: 1.4; }
-          .paid-stamp { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 120px; font-weight: bold; color: rgba(0, 128, 0, 0.15); z-index: -1; white-space: nowrap; pointer-events: none; }
+          .paid-stamp { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 120px; font-weight: bold; z-index: -1; white-space: nowrap; pointer-events: none; }
+          .paid-stamp.active { color: rgba(34, 197, 94, 0.2); }
           .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2px solid #000; font-size: 18px; line-height: 1.5; color: #000; }
           .invoice-title { color: #1e40af; font-weight: bold; font-size: 28px; }
           .footer-section p { margin: 0 0 8px 0; }
@@ -24,7 +25,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
         </style>
       </head>
       <body>
-        ${inv.status === "Paid" ? '<div class="paid-stamp">PAID</div>' : ''}
+        ${inv.status === "Paid" ? '<div class="paid-stamp active">PAID</div>' : ''}
         <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
           <div style="flex: 1;">
             <img src="${logoUrl}" style="height: 80px; margin-bottom: 15px;" />
