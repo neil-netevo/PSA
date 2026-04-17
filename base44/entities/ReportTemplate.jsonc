@@ -1,0 +1,106 @@
+{
+  "name": "ReportTemplate",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Template Name"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "type": {
+      "type": "string",
+      "title": "Report Type",
+      "enum": [
+        "Invoices",
+        "Contracts",
+        "Tickets",
+        "Assets",
+        "RMM",
+        "Clients",
+        "Custom"
+      ]
+    },
+    "data_source": {
+      "type": "string",
+      "title": "Data Source Entity"
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        }
+      },
+      "title": "Report Columns"
+    },
+    "filters": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Default Filters"
+    },
+    "groupBy": {
+      "type": "string",
+      "title": "Group By Field"
+    },
+    "header": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "logo_url": {
+          "type": "string"
+        },
+        "company_info": {
+          "type": "string"
+        }
+      },
+      "title": "Header Configuration"
+    },
+    "footer": {
+      "type": "object",
+      "properties": {
+        "payment_details": {
+          "type": "string"
+        },
+        "disclaimer": {
+          "type": "string"
+        },
+        "footer_text": {
+          "type": "string"
+        }
+      },
+      "title": "Footer Configuration"
+    },
+    "is_standard": {
+      "type": "boolean",
+      "title": "Standard Template",
+      "default": false
+    }
+  },
+  "required": [
+    "name",
+    "type",
+    "data_source"
+  ]
+}

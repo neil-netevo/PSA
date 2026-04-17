@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { BarChart2, TrendingUp, ShoppingCart, Ticket, DollarSign, LineChart, AlertCircle } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart as LineChartRecharts, Line } from "recharts";
+import ReportGenerator from "@/components/reports/ReportGenerator";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -41,7 +42,7 @@ function inPeriod(dateStr, range) {
 }
 
 export default function Reports() {
-  const [tab, setTab] = useState("sales");
+  const [tab, setTab] = useState("overview");
   const [period, setPeriod] = useState("1m");
   const [sales, setSales] = useState([]);
   const [invoices, setInvoices] = useState([]);
@@ -197,11 +198,44 @@ export default function Reports() {
        </div>
 
       <div className="flex gap-1 border-b border-border overflow-x-auto">
-         {[["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"]].map(([k, l]) => (
+         {[["overview", "Overview"], ["builder", "Report Builder"], ["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"]].map(([k, l]) => (
            <button key={k} onClick={() => setTab(k)}
              className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
          ))}
        </div>
+
+       {tab === "overview" && (
+         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-4">Quick Summary</h3>
+             <div className="space-y-3 text-sm">
+               <p className="text-muted-foreground">Select a tab above to view detailed analytics or use the Report Builder to create custom reports from all your data.</p>
+               <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-900/50 rounded-lg p-3 mt-4">
+                 <p className="text-xs font-medium text-blue-700 dark:text-blue-400 mb-2">Report Builder Features:</p>
+                 <ul className="text-xs text-blue-600 dark:text-blue-300 space-y-1">
+                   <li>• Create ad-hoc reports from any data source</li>
+                   <li>• Customize columns and apply filters</li>
+                   <li>• Add headers with company branding</li>
+                   <li>• Configure footers with payment details & disclaimers</li>
+                   <li>• Save templates for reuse</li>
+                   <li>• Export to PDF</li>
+                 </ul>
+               </div>
+             </div>
+           </div>
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-4">Key Metrics</h3>
+             <div className="space-y-2 text-sm">
+               <div className="flex justify-between"><span className="text-muted-foreground">Total Revenue:</span><span className="font-semibold">£{totalRevenue.toFixed(0)}</span></div>
+               <div className="flex justify-between"><span className="text-muted-foreground">Net Profit:</span><span className="font-semibold">£{netProfit.toFixed(0)}</span></div>
+               <div className="flex justify-between"><span className="text-muted-foreground">Open Tickets:</span><span className="font-semibold">{tickets.filter(t => !t.resolved_date).length}</span></div>
+               <div className="flex justify-between"><span className="text-muted-foreground">Outstanding Invoices:</span><span className="font-semibold">£{openInvoices.toFixed(0)}</span></div>
+             </div>
+           </div>
+         </div>
+       )}
+
+       {tab === "builder" && <ReportGenerator />}
 
       {tab === "sales" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
