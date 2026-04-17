@@ -63,55 +63,51 @@ export default function ProductPickerModal({ onSelect, onClose }) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9" />
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="space-y-2">
             <button onClick={() => setCatFilter("All")}
-              className={`px-3 py-1 rounded-lg text-xs font-medium flex-shrink-0 transition-colors ${catFilter === "All" ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
+              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${catFilter === "All" ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
               All
             </button>
-            {topLevelCats.map(c => {
-              const hasChildren = getChildCategories(c.id).length > 0;
-              return (
-                <div key={c.id} className="relative group flex-shrink-0">
-                  <button onClick={() => { setCatFilter(c.id); setExpandedCats({}); }}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${catFilter === c.id ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
-                    {c.name}
-                    {hasChildren && <ChevronDown className="h-3 w-3" />}
-                  </button>
-                  {hasChildren && (
-                    <div className="absolute left-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg z-10 min-w-48 hidden group-hover:block">
-                      {getChildCategories(c.id).map(sub => {
-                        const hasSubChildren = getChildCategories(sub.id).length > 0;
-                        return (
-                          <div key={sub.id}>
-                            <button onClick={() => { setCatFilter(sub.id); setExpandedCats({}); }}
-                              className="w-full text-left px-3 py-2 text-xs hover:bg-muted transition-colors flex items-center justify-between">
-                              {sub.name}
-                              {hasSubChildren && <ChevronDown className="h-3 w-3" />}
+            <div className="flex flex-wrap gap-1">
+              {topLevelCats.map(c => {
+                const hasChildren = getChildCategories(c.id).length > 0;
+                const isExpanded = expandedCats[c.id];
+                return (
+                  <div key={c.id} className="contents">
+                    <button onClick={() => {
+                      if (hasChildren) setExpandedCats(prev => ({ ...prev, [c.id]: !isExpanded }));
+                      else setCatFilter(c.id);
+                    }}
+                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${catFilter === c.id ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
+                      {c.name}
+                      {hasChildren && <ChevronDown className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-180" : ""}`} />}
+                    </button>
+                    {isExpanded && hasChildren && getChildCategories(c.id).map(sub => {
+                      const hasSubChildren = getChildCategories(sub.id).length > 0;
+                      const subExpanded = expandedCats[sub.id];
+                      return (
+                        <div key={sub.id} className="contents">
+                          <button onClick={() => {
+                            if (hasSubChildren) setExpandedCats(prev => ({ ...prev, [sub.id]: !subExpanded }));
+                            else setCatFilter(sub.id);
+                          }}
+                            className={`px-3 py-1 rounded-lg text-xs ml-2 transition-colors flex items-center gap-1 ${catFilter === sub.id ? "bg-blue-600 text-white" : "bg-muted/60 text-muted-foreground hover:bg-accent"}`}>
+                            {sub.name}
+                            {hasSubChildren && <ChevronDown className={`h-3 w-3 transition-transform ${subExpanded ? "rotate-180" : ""}`} />}
+                          </button>
+                          {subExpanded && hasSubChildren && getChildCategories(sub.id).map(subsub => (
+                            <button key={subsub.id} onClick={() => setCatFilter(subsub.id)}
+                              className={`px-3 py-1 rounded-lg text-xs ml-4 transition-colors ${catFilter === subsub.id ? "bg-blue-600 text-white" : "bg-muted/40 text-muted-foreground hover:bg-accent"}`}>
+                              {subsub.name}
                             </button>
-                            {hasSubChildren && expandedCats[sub.id] && (
-                              <div className="bg-muted/30 border-l border-border">
-                                {getChildCategories(sub.id).map(subsub => (
-                                  <button key={subsub.id} onClick={() => { setCatFilter(subsub.id); setExpandedCats({}); }}
-                                    className="w-full text-left px-6 py-2 text-xs hover:bg-muted transition-colors">
-                                    {subsub.name}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            {hasSubChildren && !expandedCats[sub.id] && (
-                              <button onClick={() => setExpandedCats(prev => ({ ...prev, [sub.id]: true }))}
-                                className="w-full text-left px-6 py-1 text-xs text-muted-foreground hover:text-foreground text-center">
-                                →
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
