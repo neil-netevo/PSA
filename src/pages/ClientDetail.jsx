@@ -481,7 +481,7 @@ export default function ClientDetail() {
                       <span className="text-xs text-muted-foreground">INV {p.invoice_number}</span>
                       {p.reference && <span className="text-xs text-muted-foreground italic">{p.reference}</span>}
                     </div>
-                    <span className="font-semibold text-green-600">£{(p.amount || 0).toFixed(2)}</span>
+                    <span className="font-semibold text-green-600">£{(Number(p.amount) || 0).toFixed(2)}</span>
                   </div>
                 ))}
               </div>
