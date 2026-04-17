@@ -210,9 +210,9 @@ export default function ClientDetail() {
                 <button onClick={() => { setEditContract({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
                   <Shield className="h-3.5 w-3.5 text-blue-500" /> Contract
                 </button>
-                <button onClick={() => { setEditInvoice({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
-                  <ReceiptText className="h-3.5 w-3.5 text-blue-500" /> Invoice
-                </button>
+                <button onClick={() => { setEditInvoice({ client_id: id, client_name: client.company_name }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                   <ReceiptText className="h-3.5 w-3.5 text-blue-500" /> Invoice
+                 </button>
               </div>
             )}
           </div>
@@ -357,7 +357,7 @@ export default function ClientDetail() {
       {tab === "invoices" && (
         <div className="space-y-3">
           <div className="flex justify-end">
-            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setEditInvoice({ client_id: id })}>+ New Invoice</Button>
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setEditInvoice({ client_id: id, client_name: client.company_name })}>+ New Invoice</Button>
           </div>
           <div className="bg-card border border-border rounded-xl overflow-hidden">
             <table className="w-full text-sm">

@@ -9,7 +9,13 @@ import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave }) {
   const [clients] = useState(initialClients || []);
-  const [selectedClient, setSelectedClient] = useState(() => (initialClients || []).find(c => c.id === invoice?.client_id) || null);
+  const [selectedClient, setSelectedClient] = useState(() => {
+    if (!invoice?.client_id && invoice?.client_name) {
+      const match = (initialClients || []).find(c => c.company_name === invoice.client_name);
+      if (match) return match;
+    }
+    return (initialClients || []).find(c => c.id === invoice?.client_id) || null;
+  });
   const isPaid = invoice?.status === "Paid";
   const today = new Date().toISOString().split("T")[0];
   const normaliseItems = (items) => (items || []).map(it => ({ ...it, price: parseFloat(it.price ?? it.unit_price ?? 0) }));
