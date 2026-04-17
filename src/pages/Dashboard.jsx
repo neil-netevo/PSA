@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { Button } from "@/components/ui/button";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -13,6 +14,7 @@ export default function Dashboard() {
   const [crmTasks, setCrmTasks] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isCompactView, setIsCompactView] = useState(() => localStorage.getItem('dashboardCompactView') === 'true');
 
   useEffect(() => {
     Promise.all([
@@ -81,16 +83,29 @@ export default function Dashboard() {
     </div>
   );
 
+  const toggleCompactView = () => {
+    setIsCompactView(v => {
+      localStorage.setItem('dashboardCompactView', !v);
+      return !v;
+    });
+  };
+
   return (
     <div className="p-6 space-y-6 h-full overflow-auto">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-        <span className="text-muted-foreground text-sm">{new Date().toLocaleDateString("en-GB", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>
+        <div className="flex items-center gap-4">
+          <Button variant="outline" size="sm" onClick={toggleCompactView} className="gap-2">
+            {isCompactView ? <Maximize2 className="h-4 w-4" /> : <Minimize2 className="h-4 w-4" />}
+            {isCompactView ? 'Normal' : 'Compact'}
+          </Button>
+          <span className="text-muted-foreground text-sm">{new Date().toLocaleDateString("en-GB", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>
+        </div>
       </div>
 
       {/* KPI Cards with Quick Stats */}
       <div className="space-y-4">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className={`grid gap-4 ${isCompactView ? 'grid-cols-2 lg:grid-cols-6' : 'grid-cols-2 lg:grid-cols-4'}`}>
           {[
             { label: "Open Tickets", value: openTickets, icon: Ticket, color: "blue", link: "/tickets", gradient: "from-blue-500/10 to-blue-500/5" },
             { label: "Critical Alerts", value: criticalAlerts, icon: AlertTriangle, color: "red", link: "/rmm", gradient: "from-red-500/10 to-red-500/5" },
@@ -98,14 +113,14 @@ export default function Dashboard() {
             { label: "Nodes Online", value: `${onlineNodes}/${nodes.length}`, icon: Monitor, color: "green", link: "/rmm", gradient: "from-green-500/10 to-green-500/5" },
           ].map(({ label, value, icon: Icon, color, link, gradient }) => (
             <Link key={label} to={link}
-              className={`bg-gradient-to-br ${gradient} border border-border rounded-xl p-4 hover:border-${color}-500 transition-colors`}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-muted-foreground text-xs">{label}</p>
-                  <p className={`text-3xl font-bold mt-1 text-${color === "orange" ? "orange" : color}-500`}>{value}</p>
+              className={`bg-gradient-to-br ${gradient} border border-border rounded-xl ${isCompactView ? 'p-2' : 'p-4'} hover:border-${color}-500 transition-colors`}>
+              <div className={`flex ${isCompactView ? 'flex-col items-center' : 'items-center justify-between'}`}>
+                <div className={isCompactView ? 'text-center' : ''}>
+                  <p className={`text-muted-foreground ${isCompactView ? 'text-xs' : 'text-xs'}`}>{label}</p>
+                  <p className={`${isCompactView ? 'text-xl' : 'text-3xl'} font-bold mt-1 text-${color === "orange" ? "orange" : color}-500`}>{value}</p>
                 </div>
-                <div className={`w-10 h-10 rounded-lg bg-${color === "orange" ? "orange" : color}-500/20 flex items-center justify-center`}>
-                  <Icon className={`h-5 w-5 text-${color === "orange" ? "orange" : color}-500`} />
+                <div className={`${isCompactView ? 'w-8 h-8 mt-2' : 'w-10 h-10'} rounded-lg bg-${color === "orange" ? "orange" : color}-500/20 flex items-center justify-center`}>
+                  <Icon className={`${isCompactView ? 'h-4 w-4' : 'h-5 w-5'} text-${color === "orange" ? "orange" : color}-500`} />
                 </div>
               </div>
             </Link>
@@ -129,11 +144,11 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className={`grid gap-6 ${isCompactView ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 lg:grid-cols-3'}`}>
         {/* Ticket Distribution Chart */}
-        <div className="bg-card border border-border rounded-xl p-4 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-foreground mb-4">Tickets by Type</h2>
-          <ResponsiveContainer width="100%" height={180}>
+        <div className={`bg-card border border-border rounded-xl p-4 ${isCompactView ? 'lg:col-span-1' : 'lg:col-span-2'}`}>
+          <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground mb-4`}>Tickets by Type</h2>
+          <ResponsiveContainer width="100%" height={isCompactView ? 120 : 180}>
             <BarChart data={ticketsByType} style={{ cursor: "pointer" }}
               onClick={e => { if (e?.activePayload?.[0]) { const type = ticketsByType[e.activeTooltipIndex]?.fullName; if (type) navigate(`/tickets?type=${encodeURIComponent(type)}`); } }}>
               <XAxis dataKey="name" tick={{ fill: "hsl(215 16% 47%)", fontSize: 11 }} />
@@ -146,8 +161,8 @@ export default function Dashboard() {
 
         {/* System Health */}
         <div className="bg-card border border-border rounded-xl p-4">
-          <h2 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-            <Activity className="h-4 w-4 text-green-500" /> System Health
+          <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground mb-4 flex items-center gap-2`}>
+            <Activity className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> System Health
           </h2>
           <div className="space-y-3">
             {[
@@ -172,23 +187,23 @@ export default function Dashboard() {
       {/* RMM Dashboard Mini */}
       <div className="bg-card border border-border rounded-xl p-4">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
-            <Server className="h-4 w-4 text-blue-500" /> RMM Overview
+          <h2 className={`${isCompactView ? 'text-sm' : 'text-base'} font-semibold text-foreground flex items-center gap-2`}>
+            <Server className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> RMM Overview
           </h2>
           <Link to="/rmm" className="text-xs text-blue-500 hover:underline">Open RMM →</Link>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+        <div className={`grid gap-3 mb-4 ${isCompactView ? 'grid-cols-3 md:grid-cols-5' : 'grid-cols-2 md:grid-cols-4'}`}>
           {rmmNodesByStatus.map(({ label, count, color }) => (
             <Link key={label} to="/rmm"
-              className={`rounded-lg p-3 bg-${color}-500/10 border border-${color}-500/20 hover:border-${color}-500 transition-colors text-center`}>
-              <p className={`text-2xl font-bold text-${color}-500`}>{count}</p>
-              <p className="text-xs text-muted-foreground mt-1">{label} Nodes</p>
+              className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-${color}-500/10 border border-${color}-500/20 hover:border-${color}-500 transition-colors text-center`}>
+              <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-${color}-500`}>{count}</p>
+              <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>{label}</p>
             </Link>
           ))}
           <Link to="/rmm"
-            className="rounded-lg p-3 bg-red-500/10 border border-red-500/20 hover:border-red-500 transition-colors text-center">
-            <p className="text-2xl font-bold text-red-500">{criticalAlerts}</p>
-            <p className="text-xs text-muted-foreground mt-1">Open Alerts</p>
+            className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-red-500/10 border border-red-500/20 hover:border-red-500 transition-colors text-center`}>
+            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-red-500`}>{criticalAlerts}</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Alerts</p>
           </Link>
         </div>
         {recentAlerts.length > 0 && (
@@ -212,23 +227,23 @@ export default function Dashboard() {
       {/* CRM Dashboard Mini */}
       <div className="bg-card border border-border rounded-xl p-4">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
-            <PhoneCall className="h-4 w-4 text-purple-500" /> CRM Overview
+          <h2 className={`${isCompactView ? 'text-sm' : 'text-base'} font-semibold text-foreground flex items-center gap-2`}>
+            <PhoneCall className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> CRM Overview
           </h2>
           <Link to="/crm" className="text-xs text-blue-500 hover:underline">Open CRM →</Link>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
-          <Link to="/crm" className="rounded-lg p-3 bg-red-500/10 border border-red-500/20 hover:border-red-500 transition-colors text-center">
-            <p className="text-2xl font-bold text-red-500">{overdueTasks.length}</p>
-            <p className="text-xs text-muted-foreground mt-1">Overdue Tasks</p>
+        <div className={`grid gap-3 mb-4 ${isCompactView ? 'grid-cols-3' : 'grid-cols-2 md:grid-cols-3'}`}>
+          <Link to="/crm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-red-500/10 border border-red-500/20 hover:border-red-500 transition-colors text-center`}>
+            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-red-500`}>{overdueTasks.length}</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Overdue</p>
           </Link>
-          <Link to="/crm" className="rounded-lg p-3 bg-orange-500/10 border border-orange-500/20 hover:border-orange-500 transition-colors text-center">
-            <p className="text-2xl font-bold text-orange-500">{dueTodayTasks.length}</p>
-            <p className="text-xs text-muted-foreground mt-1">Due Today</p>
+          <Link to="/crm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-orange-500/10 border border-orange-500/20 hover:border-orange-500 transition-colors text-center`}>
+            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-orange-500`}>{dueTodayTasks.length}</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Today</p>
           </Link>
-          <Link to="/crm" className="rounded-lg p-3 bg-purple-500/10 border border-purple-500/20 hover:border-purple-500 transition-colors text-center">
-            <p className="text-2xl font-bold text-purple-500">{highPriTasks.length}</p>
-            <p className="text-xs text-muted-foreground mt-1">High Priority</p>
+          <Link to="/crm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-purple-500/10 border border-purple-500/20 hover:border-purple-500 transition-colors text-center`}>
+            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-purple-500`}>{highPriTasks.length}</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>High Pri</p>
           </Link>
         </div>
         {recentCrmTasks.length > 0 ? (
@@ -258,11 +273,11 @@ export default function Dashboard() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className={`grid gap-6 ${isCompactView ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 lg:grid-cols-2'}`}>
         {/* Critical Tickets */}
         <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-foreground">Critical Tickets</h2>
+            <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground`}>Critical Tickets</h2>
             <Link to="/tickets" className="text-xs text-blue-500 hover:underline">View all</Link>
           </div>
           {urgentTickets.length === 0 ? (
@@ -289,7 +304,7 @@ export default function Dashboard() {
         {/* Overdue Invoices */}
         <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-foreground">Overdue Invoices</h2>
+            <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground`}>Overdue Invoices</h2>
             <Link to="/invoices" className="text-xs text-blue-500 hover:underline">View all</Link>
           </div>
           {invoices.length === 0 ? (
