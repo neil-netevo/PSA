@@ -210,47 +210,39 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
-            <div className="col-span-2">
-              <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-slate-700">Line Items</label>
-              {!isPaid && (
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} className="h-7 text-xs"><Package className="h-3 w-3 mr-1" /> From Products</Button>
-                  <Button variant="outline" size="sm" onClick={addItem} className="h-7 text-xs"><Plus className="h-3 w-3 mr-1" /> Manual</Button>
-                </div>
-              )}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+            <label className="text-sm font-medium text-slate-700">Line Items</label>
+            {!isPaid && (
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} className="h-7 text-xs"><Package className="h-3 w-3 mr-1" /> From Products</Button>
+                <Button variant="outline" size="sm" onClick={addItem} className="h-7 text-xs"><Plus className="h-3 w-3 mr-1" /> Manual</Button>
               </div>
-              <div className="space-y-2">
-              {(form.items || []).map((item, idx) => (
-                <div key={idx} className="grid grid-cols-11 gap-2 items-start">
-                  <div className="col-span-5 space-y-1">
-                    <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                    <Input value={item.short_description || ""} onChange={e => updateItem(idx, "short_description", e.target.value)} placeholder="Short description (optional)" disabled={isPaid} className="bg-white border-slate-300 text-slate-600 text-xs h-7" />
-                  </div>
-                  <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                  <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0)} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                  <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                  {!isPaid && <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-400 hover:text-red-500 flex justify-center"><Trash2 className="h-4 w-4" /></button>}
-                  {isPaid && <span className="col-span-1" />}
-                </div>
-              ))}
-              </div>
+            )}
             </div>
-            <div className="border-l border-slate-200 pl-4">
-              <div className="text-right space-y-1 pt-9">
-                {(form.items || []).map((item, idx) => (
-                  <div key={idx} className="flex justify-between gap-4 text-xs text-slate-600">
-                    <span>{(idx + 1).toString()}</span>
-                    <span className="font-medium">£{(Math.round((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1) * 100) / 100).toFixed(2)}</span>
-                  </div>
-                ))}
-                <div className="border-t border-slate-200 pt-2 mt-2 space-y-1">
-                  <div className="flex gap-8 text-sm text-slate-600"><span>Subtotal</span><span>£{(form.subtotal || 0).toFixed(2)}</span></div>
-                  <div className="flex gap-8 text-sm text-slate-600"><span>VAT</span><span>£{(form.vat_amount || 0).toFixed(2)}</span></div>
-                  <div className="flex gap-8 text-lg font-bold text-slate-900"><span>Total</span><span>£{(form.total || 0).toFixed(2)}</span></div>
+            <div className="space-y-2">
+            {(form.items || []).map((item, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-2 items-start">
+                <div className="col-span-5 space-y-1">
+                  <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                  <Input value={item.short_description || ""} onChange={e => updateItem(idx, "short_description", e.target.value)} placeholder="Short description (optional)" disabled={isPaid} className="bg-white border-slate-300 text-slate-600 text-xs h-7" />
                 </div>
+                <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0)} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <span className="col-span-1" />
+                {!isPaid && <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-400 hover:text-red-500 flex justify-center"><Trash2 className="h-4 w-4" /></button>}
+                {isPaid && <span className="col-span-1" />}
               </div>
+            ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-4 pt-2 border-t border-slate-200">
+            <div className="text-right space-y-1">
+              <div className="flex gap-8 text-sm text-slate-600"><span>Subtotal</span><span>£{(form.subtotal || 0).toFixed(2)}</span></div>
+              <div className="flex gap-8 text-sm text-slate-600"><span>VAT</span><span>£{(form.vat_amount || 0).toFixed(2)}</span></div>
+              <div className="flex gap-8 text-lg font-bold text-slate-900"><span>Total</span><span>£{(form.total || 0).toFixed(2)}</span></div>
             </div>
           </div>
 
