@@ -202,15 +202,25 @@ export default function Invoices() {
 
   const printInvoice = (inv) => {
     const client = clients.find(c => c.id === inv.client_id);
+    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
     const w = window.open("", "_blank");
     w.document.write(`<html><head><title>Invoice ${inv.invoice_number}</title>
-      <style>body{font-family:Arial,sans-serif;padding:40px;color:#333}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}.desc-note{font-size:12px;color:#666;margin-top:4px}</style>
+      <style>body{font-family:Arial,sans-serif;padding:40px;color:#333}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}.desc-note{font-size:12px;color:#666;margin-top:4px}.company-info{font-size:12px;color:#666;line-height:1.4}</style>
     </head><body>
-      <div style="display:flex;justify-content:space-between;margin-bottom:30px">
-        <div><h1>INVOICE</h1><h2 style="color:#2563eb">#${inv.invoice_number}</h2></div>
-        <div style="text-align:right"><h3>ClickIT Services</h3><p>Date: ${inv.invoice_date}</p><p>Due: ${inv.due_date || ""}</p></div>
+      <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:30px">
+        <div style="flex:1"><img src="${logoUrl}" style="height:60px;margin-bottom:10px"/>
+        <div class="company-info">
+          <strong>ClickIT Group Ltd</strong><br>
+          11 Brook Square<br>
+          Rugeley<br>
+          Staffs WS15 2DU<br>
+          <br>
+          REG No. 13934056<br>
+          VAT No. GB314337722
+        </div></div>
+        <div style="text-align:right"><h1 style="margin:0;color:#2563eb">INVOICE</h1><h2 style="margin:5px 0;color:#2563eb">#${inv.invoice_number}</h2><p style="margin:5px 0">Date: ${inv.invoice_date}</p><p style="margin:5px 0">Due: ${inv.due_date || ""}</p>${inv.client_po_ref ? `<p style="margin:5px 0"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}</div>
       </div>
-      <div style="margin-bottom:20px"><strong>Bill To:</strong><br>${client?.company_name || ""}<br>${client?.address_line1 || ""}<br>${client?.city || ""} ${client?.postcode || ""}</div>
+      <div style="margin-bottom:20px;border-top:2px solid #333;padding-top:15px"><strong>Bill To:</strong><br>${client?.company_name || ""}<br>${client?.address_line1 || ""}<br>${client?.city || ""} ${client?.postcode || ""}</div>
       <table><tr><th>Description</th><th>Qty</th><th>Price</th><th>VAT%</th><th>Total</th></tr>
         ${(inv.items || []).map(item => {
           const shortDesc = item.product_id ? getProductShortDesc(item.product_id) : null;

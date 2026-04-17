@@ -10,6 +10,10 @@
       "type": "string",
       "title": "Client"
     },
+    "client_po_ref": {
+      "type": "string",
+      "title": "Client PO Reference"
+    },
     "status": {
       "type": "string",
       "title": "Status",

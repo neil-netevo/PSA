@@ -21,7 +21,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const normaliseItems = (items) => (items || []).map(it => ({ ...it, price: parseFloat(it.price ?? it.unit_price ?? 0) }));
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
     invoice_number: "",
-    client_id: "", invoice_date: today, due_date: "", status: "Draft",
+    client_id: "", client_po_ref: "", invoice_date: today, due_date: "", status: "Draft",
     items: [], payments: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: ""
   });
   const [saving, setSaving] = useState(false);
@@ -179,6 +179,10 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Due Date</label>
               <Input type="date" value={form.due_date || ""} onChange={e => set("due_date", e.target.value)} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs text-slate-500 mb-1 block">Client PO Ref</label>
+              <Input value={form.client_po_ref || ""} onChange={e => set("client_po_ref", e.target.value)} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" placeholder="Optional" />
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Amount Paid</label>
