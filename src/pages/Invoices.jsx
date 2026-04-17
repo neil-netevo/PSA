@@ -262,7 +262,7 @@ export default function Invoices() {
     try {
       const client = clients.find(c => c.id === inv.client_id);
       if (!client?.email) { alert("Client has no email address"); return; }
-      await base44.integrations.Core.SendEmail({
+      await base44.functions.invoke('sendInvoiceEmail', {
         to: client.email,
         from_name: "ClickIT Services",
         subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
