@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet } from "lucide-react";
+import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings } from "lucide-react";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import TakePaymentModal from "@/components/invoices/TakePaymentModal";
+import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
 import ExportModal from "@/components/shared/ExportModal";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ export default function Invoices() {
   const [showExport, setShowExport] = useState(false);
   const [selected, setSelected] = useState([]);
   const [paymentInvoice, setPaymentInvoice] = useState(null);
+  const [managePaymentsInvoice, setManagePaymentsInvoice] = useState(null);
   const [showTakePayment, setShowTakePayment] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
@@ -234,7 +236,8 @@ export default function Invoices() {
                       <div className="flex gap-1">
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="sm" className="text-xs h-7 text-green-600" onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} title="Record Payment"><CreditCard className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} title="Record Payment"><CreditCard className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} title="Manage Payments"><Settings className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => { setEditInvoice(inv); setShowModal(true); }}>Edit</Button>
                       </div>
                     </td>
@@ -254,6 +257,7 @@ export default function Invoices() {
       )}
       {showModal && <InvoiceFormModal invoice={editInvoice} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
       {paymentInvoice && <RecordPaymentModal invoice={paymentInvoice} clients={clients} onClose={() => setPaymentInvoice(null)} onSave={() => { setPaymentInvoice(null); load(); }} />}
+      {managePaymentsInvoice && <ManagePaymentsModal invoice={managePaymentsInvoice} clients={clients} onClose={() => setManagePaymentsInvoice(null)} onSave={() => { setManagePaymentsInvoice(null); load(); }} />}
       {showTakePayment && <TakePaymentModal clients={clients} onClose={() => setShowTakePayment(false)} onSave={() => setShowTakePayment(false)} />}
     </div>
   );
