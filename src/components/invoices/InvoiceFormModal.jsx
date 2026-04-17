@@ -38,13 +38,13 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     }
 
     if (initialClientId && !invoice) {
-      base44.functions.invoke('getClientDetails', { client_id: initialClientId }).then(res => {
-        if (res.data) {
-          setForm(f => ({ ...f, client_id: res.data.id }));
-        }
-      });
+      const client = initialClients?.find(c => c.id === initialClientId);
+      if (client) {
+        setSelectedClient(client);
+        setForm(f => ({ ...f, client_id: client.id }));
+      }
     }
-  }, [invoice, initialClientId]);
+  }, [invoice, initialClientId, initialClients]);
 
   const calcTotals = (items) => {
     const subtotal = Math.round(items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1))), 0) * 100) / 100;
