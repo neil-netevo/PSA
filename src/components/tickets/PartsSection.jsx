@@ -61,10 +61,10 @@ export default function PartsSection({ parts, onChange }) {
           )}
         </div>
         {showDropdown && filtered.length > 0 && (
-          <div className="absolute z-20 top-full mt-1 left-0 right-0 bg-popover border border-border rounded-lg shadow-lg overflow-hidden">
+          <div className="absolute z-20 top-full mt-1 left-0 right-0 bg-white dark:bg-slate-900 border border-border rounded-lg shadow-xl overflow-hidden">
             {filtered.map(p => (
               <button key={p.id} onMouseDown={() => addProduct(p)}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-accent text-left transition-colors">
+                className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors border-b border-border/50 last:border-0">
                 <div>
                   <span className="font-medium text-foreground">{p.name}</span>
                   {p.sku && <span className="ml-2 text-xs text-muted-foreground">SKU: {p.sku}</span>}
@@ -76,7 +76,7 @@ export default function PartsSection({ parts, onChange }) {
           </div>
         )}
         {showDropdown && search.trim() && filtered.length === 0 && (
-          <div className="absolute z-20 top-full mt-1 left-0 right-0 bg-popover border border-border rounded-lg shadow-lg px-3 py-2 text-sm text-muted-foreground">
+          <div className="absolute z-20 top-full mt-1 left-0 right-0 bg-white dark:bg-slate-900 border border-border rounded-lg shadow-xl px-3 py-2 text-sm text-muted-foreground">
             No products found. Add manually below.
           </div>
         )}
