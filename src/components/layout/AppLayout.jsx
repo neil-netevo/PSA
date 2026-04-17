@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation, Outlet } from "react-router-dom";
+import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   Receipt, ClipboardList, Settings, ShieldCheck, BarChart2,
-  ChevronLeft, ChevronRight, Bell, Search, LogOut, Zap, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall
+  ChevronLeft, ChevronRight, Bell, Search, LogOut, Zap, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,17 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const location = useLocation();
+  const navigate = useNavigate();
+
+  // Handle mouse back/forward buttons (button 3 = back, button 4 = forward)
+  useEffect(() => {
+    const handleMouseButton = (e) => {
+      if (e.button === 3) { e.preventDefault(); navigate(-1); }
+      else if (e.button === 4) { e.preventDefault(); navigate(1); }
+    };
+    window.addEventListener("mouseup", handleMouseButton);
+    return () => window.removeEventListener("mouseup", handleMouseButton);
+  }, [navigate]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -84,6 +95,9 @@ export default function AppLayout() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="bg-card border-b border-border px-4 py-2 flex items-center gap-3">
+          <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => navigate(-1)} title="Go back">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
           <div className="flex-1 flex items-center gap-2 bg-muted rounded-md px-3 py-1.5 max-w-md">
             <Search className="h-4 w-4 text-muted-foreground" />
             <input placeholder="Search tickets, clients, assets..." className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1" />
