@@ -119,9 +119,11 @@ export default function Dashboard() {
                   <p className={`text-muted-foreground ${isCompactView ? 'text-xs' : 'text-xs'}`}>{label}</p>
                   <p className={`${isCompactView ? 'text-xl' : 'text-3xl'} font-bold mt-1 text-${color === "orange" ? "orange" : color}-500`}>{value}</p>
                 </div>
-                <div className={`${isCompactView ? 'w-8 h-8 mt-2' : 'w-10 h-10'} rounded-lg bg-${color === "orange" ? "orange" : color}-500/20 flex items-center justify-center`}>
-                  <Icon className={`${isCompactView ? 'h-4 w-4' : 'h-5 w-5'} text-${color === "orange" ? "orange" : color}-500`} />
-                </div>
+                {!isCompactView && (
+                  <div className="w-10 h-10 rounded-lg bg-${color === "orange" ? "orange" : color}-500/20 flex items-center justify-center">
+                    <Icon className="h-5 w-5 text-${color === "orange" ? "orange" : color}-500" />
+                  </div>
+                )}
               </div>
             </Link>
           ))}
