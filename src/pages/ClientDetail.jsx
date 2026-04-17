@@ -509,7 +509,7 @@ export default function ClientDetail() {
       )}
       {editTicket && (
         <TicketFormModal
-          ticket={editTicket?.id ? editTicket : null}
+          ticket={editTicket?.id ? editTicket : { client_id: id }}
           clients={allClients}
           onClose={() => setEditTicket(null)}
           onSave={() => { setEditTicket(null); load(); }}
