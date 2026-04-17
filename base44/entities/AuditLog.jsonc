@@ -1,0 +1,57 @@
+{
+  "name": "AuditLog",
+  "type": "object",
+  "properties": {
+    "entity_type": {
+      "type": "string",
+      "title": "Entity Type"
+    },
+    "entity_id": {
+      "type": "string",
+      "title": "Entity ID"
+    },
+    "action": {
+      "type": "string",
+      "title": "Action",
+      "enum": [
+        "create",
+        "update",
+        "delete"
+      ]
+    },
+    "changed_by": {
+      "type": "string",
+      "title": "Changed By (Email)"
+    },
+    "changed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Changed At"
+    },
+    "old_data": {
+      "type": "object",
+      "title": "Previous Data"
+    },
+    "new_data": {
+      "type": "object",
+      "title": "New Data"
+    },
+    "changed_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Changed Fields"
+    },
+    "summary": {
+      "type": "string",
+      "title": "Summary"
+    }
+  },
+  "required": [
+    "entity_type",
+    "entity_id",
+    "action",
+    "changed_by"
+  ]
+}

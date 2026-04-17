@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark } from "lucide-react";
 import { useRowHeight, saveRowHeight, ROW_HEIGHT_OPTIONS } from "@/hooks/useRowHeight";
 
 import UserAdmin from "@/components/settings/UserAdmin";
@@ -10,6 +10,7 @@ import CategoryManager from "@/components/settings/CategoryManager";
 import PrintSettings from "@/components/settings/PrintSettings";
 import SecuritySettings from "@/components/settings/SecuritySettings";
 import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings";
+import AuditLogManager from "@/components/settings/AuditLogManager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -98,6 +99,7 @@ export default function Settings() {
     { key: "printing", label: "Printing", icon: Printer },
     { key: "holidays", label: "Holidays", icon: Calendar },
     { key: "rmm_servers", label: "RMM Servers", icon: Server },
+    { key: "audit_logs", label: "Audit Logs", icon: Bookmark },
   ];
 
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
@@ -290,29 +292,32 @@ export default function Settings() {
         )}
 
         {tab === "holidays" && (
-          <div>
-            <h2 className="text-lg font-semibold text-foreground mb-4">Public Holidays</h2>
-            <div className="flex gap-2 mb-4">
-              <Input value={newHoliday.name} onChange={e => setNewHoliday(h => ({ ...h, name: e.target.value }))} placeholder="Holiday name" className="flex-1" />
-              <Input type="date" value={newHoliday.date} onChange={e => setNewHoliday(h => ({ ...h, date: e.target.value }))} />
-              <Button onClick={addHoliday} size="sm" className="bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0"><Plus className="h-4 w-4 mr-1" /> Add</Button>
-            </div>
-            <div className="space-y-2">
-              {holidays.sort((a, b) => a.date?.localeCompare(b.date)).map(h => (
-                <div key={h.id} className="flex items-center justify-between p-3 bg-card border border-border rounded-xl">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{h.name}</p>
-                    <p className="text-xs text-muted-foreground">{h.date}</p>
-                  </div>
-                  <button onClick={async () => { await base44.entities.Holiday.delete(h.id); setHolidays(prev => prev.filter(x => x.id !== h.id)); }} className="text-muted-foreground hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
-                </div>
-              ))}
-            </div>
-          </div>
+           <div>
+             <h2 className="text-lg font-semibold text-foreground mb-4">Public Holidays</h2>
+             <div className="flex gap-2 mb-4">
+               <Input value={newHoliday.name} onChange={e => setNewHoliday(h => ({ ...h, name: e.target.value }))} placeholder="Holiday name" className="flex-1" />
+               <Input type="date" value={newHoliday.date} onChange={e => setNewHoliday(h => ({ ...h, date: e.target.value }))} />
+               <Button onClick={addHoliday} size="sm" className="bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0"><Plus className="h-4 w-4 mr-1" /> Add</Button>
+             </div>
+             <div className="space-y-2">
+               {holidays.sort((a, b) => a.date?.localeCompare(b.date)).map(h => (
+                 <div key={h.id} className="flex items-center justify-between p-3 bg-card border border-border rounded-xl">
+                   <div>
+                     <p className="text-sm font-medium text-foreground">{h.name}</p>
+                     <p className="text-xs text-muted-foreground">{h.date}</p>
+                   </div>
+                   <button onClick={async () => { await base44.entities.Holiday.delete(h.id); setHolidays(prev => prev.filter(x => x.id !== h.id)); }} className="text-muted-foreground hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
+                 </div>
+               ))}
+             </div>
+           </div>
+         )}
+
+        {tab === "audit_logs" && (
+          <AuditLogManager />
         )}
 
-
-      </div>
+        </div>
     </div>
   );
 }
