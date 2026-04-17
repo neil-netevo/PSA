@@ -232,7 +232,7 @@ export default function Tickets() {
       </div>
       <div className="flex-1 overflow-auto px-3 pb-3 pt-2 w-full">
       <div className="bg-card border border-border rounded-lg h-full">
-        <table className="w-full text-sm h-full">
+        <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
