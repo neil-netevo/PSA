@@ -89,30 +89,30 @@ export default function TakePaymentModal({ clients, onClose, onSave, initialClie
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-md">
-        <div className="flex items-center justify-between p-4 border-b border-slate-800">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-green-400" /> Take Payment (Credit Account)
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[60] p-4">
+      <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-lg">
+        <div className="flex items-center justify-between p-4 border-b border-border">
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+            <Wallet className="h-5 w-5 text-green-600" /> Take Payment (Credit Account)
           </h2>
           <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
 
         {saved ? (
           <div className="p-6 text-center space-y-4">
-            <CheckCircle2 className="h-12 w-12 text-green-400 mx-auto" />
+            <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto" />
             <div>
-              <p className="text-white font-semibold text-lg">Payment Recorded!</p>
-              <p className="text-slate-400 text-sm mt-1">
+              <p className="text-foreground font-semibold text-lg">Payment Recorded!</p>
+              <p className="text-muted-foreground text-sm mt-1">
                 £{parseFloat(saved.amount).toFixed(2)} credit added to {saved.clientName}
               </p>
             </div>
-            <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 text-xs text-green-300 text-left">
+            <div className="bg-green-500/10 border border-green-200 rounded-lg p-3 text-xs text-green-700 text-left">
               <Wallet className="h-3.5 w-3.5 inline mr-1" />
               This credit is now available to apply against future invoices.
             </div>
             <div className="flex gap-2 justify-center pt-2">
-              <Button variant="outline" onClick={printReceipt} className="border-slate-600 text-slate-300 gap-2">
+              <Button variant="outline" onClick={printReceipt} className="gap-2">
                 <Printer className="h-4 w-4" /> Print Receipt
               </Button>
               <Button onClick={onClose} className="bg-blue-600 hover:bg-blue-700">Done</Button>
@@ -121,15 +121,15 @@ export default function TakePaymentModal({ clients, onClose, onSave, initialClie
         ) : (
           <>
             <div className="p-4 space-y-4">
-              <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-xs text-blue-300">
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-700">
                 <Wallet className="h-3.5 w-3.5 inline mr-1" />
                 This takes a payment and stores it as a client credit to be applied to future invoices.
               </div>
 
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Client</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Client</label>
                 <select value={form.client_id} onChange={e => set("client_id", e.target.value)}
-                  className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring">
                   <option value="">— Select Client —</option>
                   {clients?.filter(c => !c.archived).sort((a, b) => (a.company_name || "").localeCompare(b.company_name || "")).map(c => (
                     <option key={c.id} value={c.id}>{c.company_name}</option>
@@ -139,40 +139,36 @@ export default function TakePaymentModal({ clients, onClose, onSave, initialClie
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-slate-400 mb-1 block">Amount (£)</label>
+                  <label className="text-xs text-muted-foreground mb-1 block">Amount (£)</label>
                   <Input type="number" step="0.01" min="0" value={form.amount}
-                    onChange={e => set("amount", e.target.value)} placeholder="0.00"
-                    className="bg-slate-800 border-slate-700 text-white text-sm" />
+                    onChange={e => set("amount", e.target.value)} placeholder="0.00" />
                 </div>
                 <div>
-                  <label className="text-xs text-slate-400 mb-1 block">Payment Date</label>
+                  <label className="text-xs text-muted-foreground mb-1 block">Payment Date</label>
                   <Input type="date" value={form.payment_date}
-                    onChange={e => set("payment_date", e.target.value)}
-                    className="bg-slate-800 border-slate-700 text-white text-sm" />
+                    onChange={e => set("payment_date", e.target.value)} />
                 </div>
                 <div className="col-span-2">
-                  <label className="text-xs text-slate-400 mb-1 block">Payment Method</label>
+                  <label className="text-xs text-muted-foreground mb-1 block">Payment Method</label>
                   <select value={form.payment_type} onChange={e => set("payment_type", e.target.value)}
-                    className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring">
                     {paymentMethods.map(m => <option key={m}>{m}</option>)}
                   </select>
                 </div>
                 <div className="col-span-2">
-                  <label className="text-xs text-slate-400 mb-1 block">Reference (optional)</label>
+                  <label className="text-xs text-muted-foreground mb-1 block">Reference (optional)</label>
                   <Input value={form.reference} onChange={e => set("reference", e.target.value)}
-                    placeholder="Cheque #, transaction ID..."
-                    className="bg-slate-800 border-slate-700 text-white text-sm" />
+                    placeholder="Cheque #, transaction ID..." />
                 </div>
                 <div className="col-span-2">
-                  <label className="text-xs text-slate-400 mb-1 block">Notes (optional)</label>
+                  <label className="text-xs text-muted-foreground mb-1 block">Notes (optional)</label>
                   <Input value={form.notes} onChange={e => set("notes", e.target.value)}
-                    placeholder="Any notes..."
-                    className="bg-slate-800 border-slate-700 text-white text-sm" />
+                    placeholder="Any notes..." />
                 </div>
               </div>
             </div>
-            <div className="flex justify-end gap-2 p-4 border-t border-slate-800">
-              <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+            <div className="flex justify-end gap-2 p-4 border-t border-border">
+              <Button variant="outline" onClick={onClose}>Cancel</Button>
               <Button onClick={save} disabled={saving} className="bg-green-600 hover:bg-green-700 gap-2">
                 <CreditCard className="h-4 w-4" />
                 {saving ? "Saving..." : "Take Payment & Store Credit"}
