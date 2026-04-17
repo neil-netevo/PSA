@@ -11,23 +11,23 @@ import { Input } from "@/components/ui/input";
 function InfoRow({ label, value, mono }) {
   if (!value && value !== 0) return null;
   return (
-    <div className="flex justify-between items-start gap-3 py-1.5 border-b border-slate-800 last:border-0">
-      <span className="text-xs text-slate-400 flex-shrink-0">{label}</span>
-      <span className={`text-xs text-white text-right ${mono ? "font-mono" : ""}`}>{String(value)}</span>
+    <div className="flex justify-between items-start gap-3 py-1.5 border-b border-slate-700 last:border-0">
+      <span className="text-xs text-slate-300 font-medium flex-shrink-0">{label}</span>
+      <span className={`text-xs text-slate-100 text-right font-semibold ${mono ? "font-mono" : ""}`}>{String(value)}</span>
     </div>
   );
 }
 
 function UsageBar({ label, value, warn = 70, danger = 90 }) {
   const pct = Math.min(100, Math.max(0, Number(value) || 0));
-  const color = pct >= danger ? "bg-red-500" : pct >= warn ? "bg-yellow-500" : "bg-green-500";
+  const color = pct >= danger ? "bg-red-600" : pct >= warn ? "bg-amber-500" : "bg-emerald-500";
   return (
     <div className="mb-3">
       <div className="flex justify-between text-xs mb-1">
-        <span className="text-slate-400">{label}</span>
-        <span className={`font-medium ${pct >= danger ? "text-red-400" : pct >= warn ? "text-yellow-400" : "text-green-400"}`}>{pct}%</span>
+        <span className="text-slate-300 font-medium">{label}</span>
+        <span className={`font-bold ${pct >= danger ? "text-red-400" : pct >= warn ? "text-amber-400" : "text-emerald-300"}`}>{pct}%</span>
       </div>
-      <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
+      <div className="h-2.5 bg-slate-600 rounded-full overflow-hidden border border-slate-500">
         <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -39,24 +39,24 @@ function CollapsibleList({ title, items, renderItem, emptyText }) {
   const [search, setSearch] = useState("");
   const filtered = search ? items.filter(i => JSON.stringify(i).toLowerCase().includes(search.toLowerCase())) : items;
   return (
-    <div className="border border-slate-700 rounded-lg overflow-hidden mb-3">
+    <div className="border border-slate-600 rounded-lg overflow-hidden mb-3">
       <button onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between px-3 py-2.5 bg-slate-800 hover:bg-slate-750 text-sm font-medium text-white">
-        <span>{title} <span className="text-slate-400 font-normal text-xs">({items.length})</span></span>
-        {open ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
+        className="w-full flex items-center justify-between px-3 py-2.5 bg-slate-700 hover:bg-slate-600 text-sm font-semibold text-slate-50">
+        <span>{title} <span className="text-slate-300 font-normal text-xs">({items.length})</span></span>
+        {open ? <ChevronDown className="h-4 w-4 text-slate-300" /> : <ChevronRight className="h-4 w-4 text-slate-300" />}
       </button>
       {open && (
-        <div>
+        <div className="bg-slate-800/50">
           {items.length > 5 && (
-            <div className="px-3 py-2 border-b border-slate-700">
-              <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Filter..." className="h-7 text-xs bg-slate-900 border-slate-600 text-white" />
+            <div className="px-3 py-2 border-b border-slate-600">
+              <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Filter..." className="h-7 text-xs bg-slate-900 border-slate-500 text-slate-100" />
             </div>
           )}
           <div className="max-h-64 overflow-y-auto">
             {filtered.length === 0 ? (
-              <p className="text-xs text-slate-500 p-3">{emptyText || "None"}</p>
+              <p className="text-xs text-slate-400 p-3">{emptyText || "None"}</p>
             ) : (
-              filtered.map((item, i) => <div key={i} className="px-3 py-2 border-b border-slate-800 last:border-0">{renderItem(item)}</div>)
+              filtered.map((item, i) => <div key={i} className="px-3 py-2.5 border-b border-slate-700 last:border-0 hover:bg-slate-700/50 transition-colors">{renderItem(item)}</div>)
             )}
           </div>
         </div>
@@ -133,23 +133,23 @@ export default function NetLockDeviceData({ nodeId, initialTab = "hardware", hid
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between px-4 pt-3 pb-0">
-        <p className="text-xs text-slate-400">
-          {d.device_name} · {d.operating_system || d.platform} · Last seen: {d.last_access ? new Date(d.last_access).toLocaleString("en-GB") : "—"}
-        </p>
-        <Button size="sm" variant="ghost" className="h-6 text-xs gap-1 text-slate-400 hover:text-white" onClick={load}>
-          <RefreshCw className="h-3 w-3" /> Refresh
-        </Button>
-      </div>
+         <p className="text-xs text-slate-300 font-medium">
+           {d.device_name} · {d.operating_system || d.platform} · Last seen: {d.last_access ? new Date(d.last_access).toLocaleString("en-GB") : "—"}
+         </p>
+         <Button size="sm" variant="ghost" className="h-6 text-xs gap-1 text-slate-300 hover:text-slate-100" onClick={load}>
+           <RefreshCw className="h-3 w-3" /> Refresh
+         </Button>
+       </div>
 
       {/* Sub tabs — hidden when parent controls tab selection */}
-      <div className={`flex gap-0 px-2 border-b border-slate-800 mt-2 flex-shrink-0 overflow-x-auto ${hideSubTabs ? "hidden" : ""}`}>
-        {TABS.map(({ key, label, icon: Icon }) => (
-          <button key={key} onClick={() => setActiveTab(key)}
-            className={`flex items-center gap-1.5 px-3 py-2 text-xs whitespace-nowrap border-b-2 transition-colors ${activeTab === key ? "border-blue-500 text-blue-400" : "border-transparent text-slate-400 hover:text-white"}`}>
-            <Icon className="h-3.5 w-3.5" />{label}
-          </button>
-        ))}
-      </div>
+      <div className={`flex gap-0 px-2 border-b border-slate-600 mt-2 flex-shrink-0 overflow-x-auto ${hideSubTabs ? "hidden" : ""}`}>
+         {TABS.map(({ key, label, icon: Icon }) => (
+           <button key={key} onClick={() => setActiveTab(key)}
+             className={`flex items-center gap-1.5 px-3 py-2 text-xs whitespace-nowrap border-b-2 font-medium transition-colors ${activeTab === key ? "border-cyan-500 text-cyan-300" : "border-transparent text-slate-300 hover:text-slate-100"}`}>
+             <Icon className="h-3.5 w-3.5" />{label}
+           </button>
+         ))}
+       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
 
@@ -159,22 +159,22 @@ export default function NetLockDeviceData({ nodeId, initialTab = "hardware", hid
             <UsageBar label="CPU Usage" value={d.cpu_usage} />
             <UsageBar label="RAM Usage" value={d.ram_usage} />
 
-            <div className="bg-slate-800/50 rounded-lg p-3">
-              <p className="text-xs font-medium text-slate-300 mb-2 uppercase tracking-wide">Processor</p>
+            <div className="bg-slate-700 border border-slate-600 rounded-lg p-3">
+              <p className="text-xs font-bold text-blue-300 mb-3 uppercase tracking-wider">Processor</p>
               <InfoRow label="CPU" value={d.cpu} />
               <InfoRow label="Architecture" value={d.architecture} />
               <InfoRow label="Mainboard" value={d.mainboard} />
             </div>
 
-            <div className="bg-slate-800/50 rounded-lg p-3">
-              <p className="text-xs font-medium text-slate-300 mb-2 uppercase tracking-wide">Memory & GPU</p>
+            <div className="bg-slate-700 border border-slate-600 rounded-lg p-3">
+              <p className="text-xs font-bold text-purple-300 mb-3 uppercase tracking-wider">Memory & GPU</p>
               <InfoRow label="RAM" value={d.ram} />
               <InfoRow label="GPU" value={d.gpu} />
               <InfoRow label="TPM" value={d.tpm} />
             </div>
 
-            <div className="bg-slate-800/50 rounded-lg p-3">
-              <p className="text-xs font-medium text-slate-300 mb-2 uppercase tracking-wide">Network</p>
+            <div className="bg-slate-700 border border-slate-600 rounded-lg p-3">
+              <p className="text-xs font-bold text-cyan-300 mb-3 uppercase tracking-wider">Network</p>
               <InfoRow label="Internal IP" value={d.ip_address_internal} mono />
               <InfoRow label="External IP" value={d.ip_address_external} mono />
               <InfoRow label="Domain" value={d.domain} />
@@ -205,19 +205,19 @@ export default function NetLockDeviceData({ nodeId, initialTab = "hardware", hid
               const pct = total > 0 ? Math.round((used / total) * 100) : 0;
               const toGB = b => b > 0 ? (b / 1073741824).toFixed(1) + " GB" : "—";
               return (
-                <div key={i} className="bg-slate-800/50 rounded-lg p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <HardDrive className="h-4 w-4 text-blue-400" />
-                      <span className="text-sm font-medium text-white">{disk.Caption || disk.caption || disk.Drive || disk.drive || `Disk ${i + 1}`}</span>
+                <div key={i} className="bg-slate-700 border border-slate-600 rounded-lg p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <HardDrive className="h-4 w-4 text-cyan-400" />
+                        <span className="text-sm font-semibold text-slate-100">{disk.Caption || disk.caption || disk.Drive || disk.drive || `Disk ${i + 1}`}</span>
+                      </div>
+                      <span className="text-xs text-slate-300 font-medium">{disk.FileSystem || disk.file_system || ""}</span>
                     </div>
-                    <span className="text-xs text-slate-400">{disk.FileSystem || disk.file_system || ""}</span>
+                    <UsageBar label={`${toGB(used)} used of ${toGB(total)}`} value={pct} />
+                    <InfoRow label="Model" value={disk.Model || disk.model} />
+                    <InfoRow label="Serial" value={disk.SerialNumber || disk.serial_number} mono />
+                    <InfoRow label="Type" value={disk.DriveType || disk.MediaType || disk.drive_type} />
                   </div>
-                  <UsageBar label={`${toGB(used)} used of ${toGB(total)}`} value={pct} />
-                  <InfoRow label="Model" value={disk.Model || disk.model} />
-                  <InfoRow label="Serial" value={disk.SerialNumber || disk.serial_number} mono />
-                  <InfoRow label="Type" value={disk.DriveType || disk.MediaType || disk.drive_type} />
-                </div>
               );
             })}
           </div>
@@ -226,21 +226,21 @@ export default function NetLockDeviceData({ nodeId, initialTab = "hardware", hid
         {/* SECURITY */}
         {activeTab === "security" && (
           <div className="space-y-4">
-            <div className="bg-slate-800/50 rounded-lg p-3">
-              <p className="text-xs font-medium text-slate-300 mb-2 uppercase tracking-wide">Protection Status</p>
-              <div className="flex items-center gap-2 py-1.5 border-b border-slate-800">
-                <span className="text-xs text-slate-400 flex-1">Antivirus</span>
-                <span className="text-xs text-white">{d.antivirus_solution || "Unknown"}</span>
+            <div className="bg-slate-700 border border-slate-600 rounded-lg p-3">
+              <p className="text-xs font-bold text-emerald-300 mb-3 uppercase tracking-wider">Protection Status</p>
+              <div className="flex items-center gap-2 py-1.5 border-b border-slate-600">
+                <span className="text-xs text-slate-300 flex-1 font-medium">Antivirus</span>
+                <span className="text-xs text-slate-100 font-semibold">{d.antivirus_solution || "Unknown"}</span>
                 {d.antivirus_solution
-                  ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
-                  : <XCircle className="h-3.5 w-3.5 text-red-500" />}
+                  ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  : <XCircle className="h-3.5 w-3.5 text-red-400" />}
               </div>
               <div className="flex items-center gap-2 py-1.5">
-                <span className="text-xs text-slate-400 flex-1">Firewall</span>
-                <span className="text-xs text-white">{d.firewall_status || "Unknown"}</span>
+                <span className="text-xs text-slate-300 flex-1 font-medium">Firewall</span>
+                <span className="text-xs text-slate-100 font-semibold">{d.firewall_status || "Unknown"}</span>
                 {(d.firewall_status || "").toLowerCase().includes("enabled") || (d.firewall_status || "").toLowerCase() === "on"
-                  ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
-                  : <AlertTriangle className="h-3.5 w-3.5 text-yellow-500" />}
+                  ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  : <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />}
               </div>
             </div>
 
@@ -254,20 +254,20 @@ export default function NetLockDeviceData({ nodeId, initialTab = "hardware", hid
                 )} />
             )}
 
-            <div className="bg-slate-800/50 rounded-lg p-3">
-              <p className="text-xs font-medium text-slate-300 mb-2 uppercase tracking-wide">Patch Status</p>
-              <div className="flex items-center gap-2 py-1.5 border-b border-slate-800">
-                <span className="text-xs text-slate-400 flex-1">Updates Pending</span>
+            <div className="bg-slate-700 border border-slate-600 rounded-lg p-3">
+              <p className="text-xs font-bold text-amber-300 mb-3 uppercase tracking-wider">Patch Status</p>
+              <div className="flex items-center gap-2 py-1.5 border-b border-slate-600">
+                <span className="text-xs text-slate-300 flex-1 font-medium">Updates Pending</span>
                 {d.update_pending
-                  ? <span className="flex items-center gap-1 text-xs text-yellow-400"><AlertTriangle className="h-3.5 w-3.5" /> Yes</span>
-                  : <span className="flex items-center gap-1 text-xs text-green-400"><CheckCircle2 className="h-3.5 w-3.5" /> Up to date</span>}
+                  ? <span className="flex items-center gap-1 text-xs text-amber-400 font-semibold"><AlertTriangle className="h-3.5 w-3.5" /> Yes</span>
+                  : <span className="flex items-center gap-1 text-xs text-emerald-400 font-semibold"><CheckCircle2 className="h-3.5 w-3.5" /> Up to date</span>}
               </div>
               <InfoRow label="Last Update Started" value={d.update_started ? new Date(d.update_started).toLocaleString("en-GB") : null} />
               <InfoRow label="Agent Version" value={d.agent_version} mono />
             </div>
 
-            <div className="bg-slate-800/50 rounded-lg p-3">
-              <p className="text-xs font-medium text-slate-300 mb-2 uppercase tracking-wide">Device Trust</p>
+            <div className="bg-slate-700 border border-slate-600 rounded-lg p-3">
+              <p className="text-xs font-bold text-indigo-300 mb-3 uppercase tracking-wider">Device Trust</p>
               <InfoRow label="Authorized" value={d.authorized ? "Yes" : "No"} />
               <InfoRow label="Blacklisted" value={d.blacklisted ? "Yes" : "No"} />
               <InfoRow label="Synced" value={d.synced ? "Yes" : "No"} />
@@ -331,8 +331,8 @@ export default function NetLockDeviceData({ nodeId, initialTab = "hardware", hid
         {/* STATUS */}
         {activeTab === "status" && (
           <div className="space-y-4">
-            <div className="bg-slate-800/50 rounded-lg p-3">
-              <p className="text-xs font-medium text-slate-300 mb-2 uppercase tracking-wide">Device Info</p>
+            <div className="bg-slate-700 border border-slate-600 rounded-lg p-3">
+              <p className="text-xs font-bold text-blue-300 mb-3 uppercase tracking-wider">Device Info</p>
               <InfoRow label="Device Name" value={d.device_name} />
               <InfoRow label="Platform" value={d.platform} />
               <InfoRow label="OS" value={d.operating_system} />
@@ -344,8 +344,8 @@ export default function NetLockDeviceData({ nodeId, initialTab = "hardware", hid
               <InfoRow label="Group" value={d.group_name} />
             </div>
 
-            <div className="bg-slate-800/50 rounded-lg p-3">
-              <p className="text-xs font-medium text-slate-300 mb-2 uppercase tracking-wide">Activity</p>
+            <div className="bg-slate-700 border border-slate-600 rounded-lg p-3">
+              <p className="text-xs font-bold text-violet-300 mb-3 uppercase tracking-wider">Activity</p>
               <InfoRow label="Last Seen" value={d.last_access ? new Date(d.last_access).toLocaleString("en-GB") : "—"} />
               <InfoRow label="Last Boot" value={d.last_boot} />
               <InfoRow label="Active User" value={d.last_active_user} />
@@ -354,17 +354,17 @@ export default function NetLockDeviceData({ nodeId, initialTab = "hardware", hid
             </div>
 
             <div className="grid grid-cols-3 gap-2">
-              <div className={`p-3 rounded-lg border text-center ${d.authorized ? "bg-green-900/20 border-green-700" : "bg-red-900/20 border-red-700"}`}>
-                {d.authorized ? <CheckCircle2 className="h-5 w-5 mx-auto mb-1 text-green-400" /> : <XCircle className="h-5 w-5 mx-auto mb-1 text-red-400" />}
-                <p className="text-xs text-slate-300">Authorized</p>
+              <div className={`p-3 rounded-lg border font-semibold text-center ${d.authorized ? "bg-emerald-900/30 border-emerald-600" : "bg-red-900/30 border-red-600"}`}>
+                {d.authorized ? <CheckCircle2 className="h-5 w-5 mx-auto mb-1 text-emerald-400" /> : <XCircle className="h-5 w-5 mx-auto mb-1 text-red-400" />}
+                <p className="text-xs text-slate-100">Authorized</p>
               </div>
-              <div className={`p-3 rounded-lg border text-center ${!d.blacklisted ? "bg-green-900/20 border-green-700" : "bg-red-900/20 border-red-700"}`}>
-                {!d.blacklisted ? <CheckCircle2 className="h-5 w-5 mx-auto mb-1 text-green-400" /> : <XCircle className="h-5 w-5 mx-auto mb-1 text-red-400" />}
-                <p className="text-xs text-slate-300">Not Blacklisted</p>
+              <div className={`p-3 rounded-lg border font-semibold text-center ${!d.blacklisted ? "bg-emerald-900/30 border-emerald-600" : "bg-red-900/30 border-red-600"}`}>
+                {!d.blacklisted ? <CheckCircle2 className="h-5 w-5 mx-auto mb-1 text-emerald-400" /> : <XCircle className="h-5 w-5 mx-auto mb-1 text-red-400" />}
+                <p className="text-xs text-slate-100">Not Blacklisted</p>
               </div>
-              <div className={`p-3 rounded-lg border text-center ${!d.update_pending ? "bg-green-900/20 border-green-700" : "bg-yellow-900/20 border-yellow-700"}`}>
-                {!d.update_pending ? <CheckCircle2 className="h-5 w-5 mx-auto mb-1 text-green-400" /> : <AlertTriangle className="h-5 w-5 mx-auto mb-1 text-yellow-400" />}
-                <p className="text-xs text-slate-300">Patches</p>
+              <div className={`p-3 rounded-lg border font-semibold text-center ${!d.update_pending ? "bg-emerald-900/30 border-emerald-600" : "bg-amber-900/30 border-amber-600"}`}>
+                {!d.update_pending ? <CheckCircle2 className="h-5 w-5 mx-auto mb-1 text-emerald-400" /> : <AlertTriangle className="h-5 w-5 mx-auto mb-1 text-amber-400" />}
+                <p className="text-xs text-slate-100">Patches</p>
               </div>
             </div>
           </div>
