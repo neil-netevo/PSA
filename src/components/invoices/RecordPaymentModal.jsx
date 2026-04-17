@@ -190,7 +190,19 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
                   <Wallet className="h-3.5 w-3.5" />
                   Client has <strong>£{totalAvailableCredit.toFixed(2)}</strong> available credit
                 </span>
-                <button onClick={() => { setApplyCredit(v => !v); setCreditAmountToApply(Math.min(totalAvailableCredit, balance).toFixed(2)); }}
+                <button onClick={() => {
+                    const next = !applyCredit;
+                    setApplyCredit(next);
+                    if (next) {
+                      const creditAmt = parseFloat(Math.min(totalAvailableCredit, balance).toFixed(2));
+                      setCreditAmountToApply(creditAmt.toFixed(2));
+                      // Reduce the cash payment amount by the credit being applied
+                      set("amount", Math.max(0, balance - creditAmt).toFixed(2));
+                    } else {
+                      // Restore full balance when credit is removed
+                      set("amount", balance.toFixed(2));
+                    }
+                  }}
                   className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${applyCredit ? "bg-green-600 text-white" : "bg-green-500/20 text-green-300 hover:bg-green-500/40"}`}>
                   {applyCredit ? "✓ Applying Credit" : "Apply Credit"}
                 </button>
@@ -199,8 +211,12 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
                 <div className="flex items-center gap-2">
                   <label className="text-xs text-slate-400 whitespace-nowrap">Credit to apply (£)</label>
                   <Input type="number" step="0.01" min="0" max={Math.min(totalAvailableCredit, balance)}
-                    value={creditAmountToApply} onChange={e => setCreditAmountToApply(e.target.value)}
-                    className="bg-slate-800 border-slate-700 text-white text-sm h-7 w-28" />
+                  value={creditAmountToApply} onChange={e => {
+                    const val = parseFloat(e.target.value) || 0;
+                    setCreditAmountToApply(e.target.value);
+                    set("amount", Math.max(0, balance - val).toFixed(2));
+                  }}
+                  className="bg-slate-800 border-slate-700 text-white text-sm h-7 w-28" />
                   <span className="text-xs text-slate-500">max £{Math.min(totalAvailableCredit, balance).toFixed(2)}</span>
                 </div>
               )}
