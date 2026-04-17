@@ -195,21 +195,21 @@ export default function ClientDetail() {
             </Button>
             {showAddDropdown && (
               <div className="absolute right-0 top-full mt-1 z-20 bg-card border border-border rounded-lg shadow-lg py-1 min-w-40">
-                <button onClick={() => { setEditTicket({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
-                  <ClipboardList className="h-3.5 w-3.5 text-blue-500" /> Ticket
-                </button>
-                <button onClick={() => { setEditAsset({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
-                  <Monitor className="h-3.5 w-3.5 text-blue-500" /> Asset
-                </button>
+                <button onClick={() => { setEditTicket({ client_id: id, client_name: client.company_name }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                   <ClipboardList className="h-3.5 w-3.5 text-blue-500" /> Ticket
+                 </button>
+                <button onClick={() => { setEditAsset({ client_id: id, client_name: client.company_name }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                   <Monitor className="h-3.5 w-3.5 text-blue-500" /> Asset
+                 </button>
                 <button onClick={() => { navigate(`/new-quote?client_id=${id}`); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
                   <FileText className="h-3.5 w-3.5 text-blue-500" /> Quote
                 </button>
                 <button onClick={() => { setShowTakePayment(true); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
                   <Wallet className="h-3.5 w-3.5 text-green-500" /> Payment
                 </button>
-                <button onClick={() => { setEditContract({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
-                  <Shield className="h-3.5 w-3.5 text-blue-500" /> Contract
-                </button>
+                <button onClick={() => { setEditContract({ client_id: id, client_name: client.company_name }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                   <Shield className="h-3.5 w-3.5 text-blue-500" /> Contract
+                 </button>
                 <button onClick={() => { setEditInvoice({ client_id: id, client_name: client.company_name }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
                    <ReceiptText className="h-3.5 w-3.5 text-blue-500" /> Invoice
                  </button>
