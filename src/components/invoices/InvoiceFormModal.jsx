@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
-export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave }) {
+export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId }) {
   const [clients] = useState(initialClients || []);
   const [selectedClient, setSelectedClient] = useState(() => {
     if (!invoice?.client_id && invoice?.client_name) {
@@ -36,7 +36,15 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
         }
       });
     }
-  }, [invoice]);
+
+    if (initialClientId && !invoice) {
+      base44.functions.invoke('getClientDetails', { client_id: initialClientId }).then(res => {
+        if (res.data) {
+          setForm(f => ({ ...f, client_id: res.data.id }));
+        }
+      });
+    }
+  }, [invoice, initialClientId]);
 
   const calcTotals = (items) => {
     const subtotal = Math.round(items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1))), 0) * 100) / 100;
