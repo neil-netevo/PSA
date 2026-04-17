@@ -537,6 +537,7 @@ export default function ClientDetail() {
       {editInvoice && (
         <InvoiceFormModal
           invoice={editInvoice?.id ? editInvoice : null}
+          client_id={editInvoice?.client_id || id}
           clients={allClients}
           onClose={() => setEditInvoice(null)}
           onSave={() => { setEditInvoice(null); load(); }}
