@@ -152,8 +152,8 @@ export default function ClientDetail() {
     const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
     const w = window.open("", "_blank");
     w.document.write(`<html><head><title>Invoice ${inv.invoice_number}</title>
-      <style>body{font-family:Arial,sans-serif;padding:40px;color:#333}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}.desc-note{font-size:12px;color:#666;margin-top:4px}.company-info{font-size:12px;color:#666;line-height:1.4}</style>
-    </head><body>
+      <style>body{font-family:Arial,sans-serif;padding:40px;color:#333;position:relative}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}.desc-note{font-size:12px;color:#666;margin-top:4px}.company-info{font-size:12px;color:#666;line-height:1.4}.paid-stamp{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);font-size:120px;font-weight:bold;color:rgba(0,128,0,0.15);z-index:-1;white-space:nowrap;pointer-events:none}</style>
+    </head><body>${inv.status === "Paid" ? '<div class="paid-stamp">PAID</div>' : ''}
       <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:30px">
         <div style="flex:1"><img src="${logoUrl}" style="height:60px;margin-bottom:10px"/>
         <div class="company-info">
