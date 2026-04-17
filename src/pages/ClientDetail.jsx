@@ -280,11 +280,19 @@ export default function ClientDetail() {
             {client.account_number && <InfoRow label="Account No." value={client.account_number} />}
             {client.payment_terms && <InfoRow label="Payment Terms" value={client.payment_terms} />}
             {client.tax_rate != null && <InfoRow label="Tax Rate" value={`${client.tax_rate}%`} />}
-            <div className="flex items-start gap-2 pt-1 border-t border-border">
-              <span className="text-xs text-muted-foreground w-32 flex-shrink-0 pt-0.5">Available Credit</span>
-              <span className={`text-sm font-semibold ${availableCredit > 0 ? "text-green-600" : "text-muted-foreground"}`}>
-                £{availableCredit.toFixed(2)}
-              </span>
+            <div className="pt-1 border-t border-border space-y-1.5">
+              <div className="flex items-start gap-2">
+                <span className="text-xs text-muted-foreground w-32 flex-shrink-0 pt-0.5">Outstanding</span>
+                <span className={`text-sm font-semibold ${invoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0) > 0 ? "text-orange-600" : "text-muted-foreground"}`}>
+                  £{invoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}
+                </span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-xs text-muted-foreground w-32 flex-shrink-0 pt-0.5">Available Credit</span>
+                <span className={`text-sm font-semibold ${availableCredit > 0 ? "text-green-600" : "text-muted-foreground"}`}>
+                  £{availableCredit.toFixed(2)}
+                </span>
+              </div>
             </div>
           </div>
           {(childClients.length > 0 || parentClient) && (

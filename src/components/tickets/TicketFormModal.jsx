@@ -48,15 +48,21 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority]];
   const responseHrs = slaPolicy?.[responseKey[ticketPriority]];
   const [availableCredit, setAvailableCredit] = useState(0);
+  const [outstandingBalance, setOutstandingBalance] = useState(0);
 
   useEffect(() => {
-    if (!client?.id) { setAvailableCredit(0); return; }
+    if (!client?.id) { setAvailableCredit(0); setOutstandingBalance(0); return; }
     Promise.all([
       base44.entities.ClientCredit.filter({ client_id: client.id, status: "Available" }),
       base44.entities.ClientCredit.filter({ client_id: client.id, status: "Partially Used" }),
-    ]).then(([av, pa]) => {
+      base44.entities.Invoice.filter({ client_id: client.id }),
+    ]).then(([av, pa, invs]) => {
       const total = [...av, ...pa].reduce((sum, c) => sum + ((c.amount || 0) - (c.amount_used || 0)), 0);
       setAvailableCredit(total);
+      const outstanding = invs
+        .filter(i => i.status !== "Paid" && i.status !== "Cancelled")
+        .reduce((sum, i) => sum + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
+      setOutstandingBalance(outstanding);
     }).catch(() => {});
   }, [client?.id]);
 
@@ -140,12 +146,22 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
         </div>
       )}
 
-      {availableCredit > 0 && (
+      {(availableCredit > 0 || outstandingBalance > 0) && (
         <div className="p-4">
           <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Financial</p>
-          <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg px-3 py-2">
-            <p className="text-[10px] text-green-700 dark:text-green-400 font-medium">Available Credit</p>
-            <p className="text-sm font-bold text-green-700 dark:text-green-300">£{availableCredit.toFixed(2)}</p>
+          <div className="space-y-1.5">
+            {outstandingBalance > 0 && (
+              <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-500/30 rounded-lg px-3 py-2">
+                <p className="text-[10px] text-orange-700 dark:text-orange-400 font-medium">Outstanding</p>
+                <p className="text-sm font-bold text-orange-700 dark:text-orange-300">£{outstandingBalance.toFixed(2)}</p>
+              </div>
+            )}
+            {availableCredit > 0 && (
+              <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg px-3 py-2">
+                <p className="text-[10px] text-green-700 dark:text-green-400 font-medium">Available Credit</p>
+                <p className="text-sm font-bold text-green-700 dark:text-green-300">£{availableCredit.toFixed(2)}</p>
+              </div>
+            )}
           </div>
         </div>
       )}
