@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   ArrowLeft, Edit, Archive, RefreshCw, AlertTriangle, Building2,
   User, MapPin, Link2, Monitor, FileText, ReceiptText, ClipboardList,
-  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2, Wallet
+  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2, Wallet, Printer, Mail
 } from "lucide-react";
 import ClientFormModal from "@/components/clients/ClientFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -146,6 +146,45 @@ export default function ClientDetail() {
   const getRmmNode = (assetId) => {
     const asset = assets.find(a => a.id === assetId);
     return asset?.rmm_node_id ? rmmNodes.find(n => n.node_id === asset.rmm_node_id) : null;
+  };
+
+  const printInvoice = (inv) => {
+    const w = window.open("", "_blank");
+    w.document.write(`<html><head><title>Invoice ${inv.invoice_number}</title>
+      <style>body{font-family:Arial,sans-serif;padding:40px;color:#333}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}.desc-note{font-size:12px;color:#666;margin-top:4px}</style>
+    </head><body>
+      <div style="display:flex;justify-content:space-between;margin-bottom:30px">
+        <div><h1>INVOICE</h1><h2 style="color:#2563eb">#${inv.invoice_number}</h2></div>
+        <div style="text-align:right"><h3>ClickIT Services</h3><p>Date: ${inv.invoice_date}</p><p>Due: ${inv.due_date || ""}</p></div>
+      </div>
+      <div style="margin-bottom:20px"><strong>Bill To:</strong><br>${client?.company_name || ""}<br>${client?.address_line1 || ""}<br>${client?.city || ""} ${client?.postcode || ""}</div>
+      <table><tr><th>Description</th><th>Qty</th><th>Price</th><th>VAT%</th><th>Total</th></tr>
+        ${(inv.items || []).map(item => `<tr><td>${item.name || item.description || ""}</td><td>${item.qty || 1}</td><td>£${(item.price || 0).toFixed(2)}</td><td>${item.vat_rate || 20}%</td><td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td></tr>`).join("")}
+      </table>
+      <div style="text-align:right;margin-top:20px">
+        <p>Subtotal: £${(inv.subtotal || 0).toFixed(2)}</p>
+        <p>VAT: £${(inv.vat_amount || 0).toFixed(2)}</p>
+        <p class="total">Total: £${(inv.total || 0).toFixed(2)}</p>
+        ${inv.amount_paid ? `<p>Paid: £${inv.amount_paid.toFixed(2)}</p><p>Balance: £${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</p>` : ""}
+      </div>
+      ${inv.notes ? `<div style="margin-top:30px;padding-top:20px;border-top:1px solid #ddd"><p><strong>Notes:</strong> ${inv.notes}</p></div>` : ""}
+    </body></html>`);
+    w.document.close();
+    w.print();
+  };
+
+  const emailInvoice = async (inv) => {
+    if (!client?.email) { alert("Client has no email address"); return; }
+    await base44.integrations.Core.SendEmail({
+      to: client.email,
+      subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
+      body: `Dear ${client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${inv.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`
+    });
+    if (inv.status === "Draft") {
+      await base44.entities.Invoice.update(inv.id, { status: "Sent" });
+      load();
+    }
+    alert("Invoice email sent!");
   };
 
   const TABS = [
@@ -386,6 +425,8 @@ export default function ClientDetail() {
                     <td className="px-4 py-2.5 font-medium text-orange-600">£{Math.max(0, (inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex gap-1">
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditInvoice(inv)}>Edit</Button>
                         {inv.status !== "Paid" && inv.status !== "Cancelled" && (
                           <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700" onClick={() => setPaymentInvoice(inv)}>+ Pay</Button>
