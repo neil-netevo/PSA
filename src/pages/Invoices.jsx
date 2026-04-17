@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings } from "lucide-react";
+import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings } from "lucide-react";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import TakePaymentModal from "@/components/invoices/TakePaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
@@ -271,7 +271,7 @@ export default function Invoices() {
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Receipt className="h-6 w-6 text-blue-500" /> Invoices</h1>
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><PoundSterling className="h-6 w-6 text-blue-500" /> Invoices</h1>
           <div className="flex bg-muted rounded-lg p-0.5">
             <button onClick={() => setView("invoices")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "invoices" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Invoices</button>
             <button onClick={() => setView("payments")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "payments" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>All Payments</button>

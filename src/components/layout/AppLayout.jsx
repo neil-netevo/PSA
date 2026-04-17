@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
-  Receipt, ClipboardList, Settings, ShieldCheck, BarChart2,
+  PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
   ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
@@ -18,7 +18,7 @@ const navItems = [
   { path: "/products", icon: Package, label: "Products" },
   { path: "/epos", icon: ShoppingCart, label: "EPOS" },
   { path: "/quotes", icon: ClipboardList, label: "Quotes" },
-  { path: "/invoices", icon: Receipt, label: "Invoices" },
+  { path: "/invoices", icon: PoundSterling, label: "Invoices" },
   { path: "/contracts", icon: FileText, label: "Contracts" },
   { path: "/crm", icon: PhoneCall, label: "CRM" },
   { path: "/recurring", icon: RefreshCw, label: "Recurring" },
