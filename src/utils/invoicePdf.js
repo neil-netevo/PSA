@@ -6,15 +6,15 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
     <html>
       <head>
         <style>
-          body { font-family: Arial, sans-serif; padding: 10mm 15mm; color: #333; margin: 0; }
+          body { font-family: Arial, sans-serif; padding: 10mm 15mm; color: #333; margin: 0; font-size: 14px; }
           table { width: 100%; border-collapse: collapse; }
-          th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; }
-          th { background: #f5f5f5; }
-          .total { font-size: 18px; font-weight: bold; }
-          .desc-note { font-size: 12px; color: #666; margin-top: 4px; }
-          .company-info { font-size: 12px; color: #666; line-height: 1.4; }
+          th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; font-size: 13px; }
+          th { background: #f5f5f5; font-weight: bold; }
+          .total { font-size: 20px; font-weight: bold; }
+          .desc-note { font-size: 13px; color: #666; margin-top: 4px; }
+          .company-info { font-size: 13px; color: #666; line-height: 1.5; }
           .paid-stamp { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 120px; font-weight: bold; color: rgba(0, 128, 0, 0.15); z-index: -1; white-space: nowrap; pointer-events: none; }
-          .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2px solid #333; font-size: 11px; line-height: 1.6; color: #333; }
+          .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2px solid #333; font-size: 12px; line-height: 1.6; color: #333; }
           .footer-section p { margin: 0 0 10px 0; }
           .footer-section a { color: #2563eb; }
         </style>
@@ -23,9 +23,9 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
         ${inv.status === "Paid" ? '<div class="paid-stamp">PAID</div>' : ''}
         <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
           <div style="flex: 1;">
-            <img src="${logoUrl}" style="height: 60px; margin-bottom: 10px;" />
+            <img src="${logoUrl}" style="height: 80px; margin-bottom: 15px;" />
             <div class="company-info">
-              <strong>ClickIT Group Ltd</strong><br>
+              <strong style="font-size: 15px;">ClickIT Group Ltd</strong><br>
               11 Brook Square<br>
               Rugeley<br>
               Staffs WS15 2DU<br><br>
@@ -34,18 +34,18 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
             </div>
           </div>
           <div style="text-align: right;">
-            <h1 style="margin: 0; color: #2563eb;">INVOICE</h1>
-            <h2 style="margin: 5px 0; color: #2563eb;">#${inv.invoice_number}</h2>
-            <p style="margin: 5px 0;">Date: ${inv.invoice_date}</p>
-            <p style="margin: 5px 0;">Due: ${inv.due_date || ""}</p>
-            ${inv.client_po_ref ? `<p style="margin: 5px 0;"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}
+            <h1 style="margin: 0; color: #2563eb; font-size: 36px;">INVOICE</h1>
+            <h2 style="margin: 5px 0; color: #2563eb; font-size: 24px;">#${inv.invoice_number}</h2>
+            <p style="margin: 8px 0; font-size: 14px;">Date: ${inv.invoice_date}</p>
+            <p style="margin: 8px 0; font-size: 14px;">Due: ${inv.due_date || ""}</p>
+            ${inv.client_po_ref ? `<p style="margin: 8px 0; font-size: 14px;"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}
           </div>
         </div>
         <div style="margin-bottom: 20px; border-top: 2px solid #333; padding-top: 15px;">
-          <strong>Bill To:</strong><br>
-          ${client?.company_name || ""}<br>
+          <strong style="font-size: 15px;">Bill To:</strong><br>
+          <span style="font-size: 14px;">${client?.company_name || ""}<br>
           ${client?.address_line1 || ""}<br>
-          ${client?.city || ""} ${client?.postcode || ""}
+          ${client?.city || ""} ${client?.postcode || ""}</span>
         </div>
         <table>
           <tr>
@@ -66,10 +66,10 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           `).join("")}
         </table>
         <div style="text-align: right; margin-top: 20px;">
-          <p>Subtotal: £${(inv.subtotal || 0).toFixed(2)}</p>
-          <p>VAT: £${(inv.vat_amount || 0).toFixed(2)}</p>
-          <p class="total">Total: £${(inv.total || 0).toFixed(2)}</p>
-          ${inv.amount_paid ? `<p>Paid: £${inv.amount_paid.toFixed(2)}</p><p>Balance: £${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</p>` : ""}
+          <p style="font-size: 14px;">Subtotal: £${(inv.subtotal || 0).toFixed(2)}</p>
+          <p style="font-size: 14px;">VAT: £${(inv.vat_amount || 0).toFixed(2)}</p>
+          <p class="total" style="font-size: 22px;">Total: £${(inv.total || 0).toFixed(2)}</p>
+          ${inv.amount_paid ? `<p style="font-size: 14px;">Paid: £${inv.amount_paid.toFixed(2)}</p><p style="font-size: 14px;">Balance: £${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</p>` : ""}
         </div>
         ${inv.notes ? `<div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd;"><p><strong>Notes:</strong> ${inv.notes}</p></div>` : ""}
         <div class="footer-section">
