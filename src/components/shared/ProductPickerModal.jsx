@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Search, Package } from "lucide-react";
+import { X, Search, Package, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -10,6 +10,7 @@ export default function ProductPickerModal({ onSelect, onClose }) {
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("All");
   const [loading, setLoading] = useState(true);
+  const [expandedCats, setExpandedCats] = useState({});
 
   useEffect(() => {
     Promise.all([
@@ -25,6 +26,16 @@ export default function ProductPickerModal({ onSelect, onClose }) {
   };
 
   const topLevelCats = categories.filter(c => !c.parent_id);
+  
+  const getChildCategories = (parentId) => categories.filter(c => c.parent_id === parentId);
+  
+  const getCategoryPath = (catId) => {
+    const cat = categories.find(c => c.id === catId);
+    if (!cat) return null;
+    if (!cat.parent_id) return cat.name;
+    const parent = categories.find(c => c.id === cat.parent_id);
+    return parent ? `${getCategoryPath(cat.parent_id)} > ${cat.name}` : cat.name;
+  };
 
   const filtered = products
     .filter(p => {
@@ -57,12 +68,50 @@ export default function ProductPickerModal({ onSelect, onClose }) {
               className={`px-3 py-1 rounded-lg text-xs font-medium flex-shrink-0 transition-colors ${catFilter === "All" ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
               All
             </button>
-            {topLevelCats.map(c => (
-              <button key={c.id} onClick={() => setCatFilter(c.id)}
-                className={`px-3 py-1 rounded-lg text-xs font-medium flex-shrink-0 transition-colors ${catFilter === c.id ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
-                {c.name}
-              </button>
-            ))}
+            {topLevelCats.map(c => {
+              const hasChildren = getChildCategories(c.id).length > 0;
+              return (
+                <div key={c.id} className="relative group flex-shrink-0">
+                  <button onClick={() => { setCatFilter(c.id); setExpandedCats({}); }}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${catFilter === c.id ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
+                    {c.name}
+                    {hasChildren && <ChevronDown className="h-3 w-3" />}
+                  </button>
+                  {hasChildren && (
+                    <div className="absolute left-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg z-10 min-w-48 hidden group-hover:block">
+                      {getChildCategories(c.id).map(sub => {
+                        const hasSubChildren = getChildCategories(sub.id).length > 0;
+                        return (
+                          <div key={sub.id}>
+                            <button onClick={() => { setCatFilter(sub.id); setExpandedCats({}); }}
+                              className="w-full text-left px-3 py-2 text-xs hover:bg-muted transition-colors flex items-center justify-between">
+                              {sub.name}
+                              {hasSubChildren && <ChevronDown className="h-3 w-3" />}
+                            </button>
+                            {hasSubChildren && expandedCats[sub.id] && (
+                              <div className="bg-muted/30 border-l border-border">
+                                {getChildCategories(sub.id).map(subsub => (
+                                  <button key={subsub.id} onClick={() => { setCatFilter(subsub.id); setExpandedCats({}); }}
+                                    className="w-full text-left px-6 py-2 text-xs hover:bg-muted transition-colors">
+                                    {subsub.name}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            {hasSubChildren && !expandedCats[sub.id] && (
+                              <button onClick={() => setExpandedCats(prev => ({ ...prev, [sub.id]: true }))}
+                                className="w-full text-left px-6 py-1 text-xs text-muted-foreground hover:text-foreground text-center">
+                                →
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
