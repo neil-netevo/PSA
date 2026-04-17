@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings } from "lucide-react";
+import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash } from "lucide-react";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import TakePaymentModal from "@/components/invoices/TakePaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
@@ -269,13 +269,25 @@ export default function Invoices() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><PoundSterling className="h-6 w-6 text-blue-500" /> Invoices</h1>
           <div className="flex bg-muted rounded-lg p-0.5">
             <button onClick={() => setView("invoices")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "invoices" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Invoices</button>
             <button onClick={() => setView("payments")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "payments" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>All Payments</button>
           </div>
+          {view === "invoices" && (
+            <div className="flex gap-6 ml-4 pl-4 border-l border-border text-sm">
+              <div>
+                <span className="text-muted-foreground">Total Paid</span>
+                <p className="text-green-600 font-semibold">£{filtered.reduce((s, i) => s + (i.amount_paid || 0), 0).toFixed(2)}</p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Outstanding</span>
+                <p className="text-yellow-600 font-semibold">£{filtered.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}</p>
+              </div>
+            </div>
+          )}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
@@ -394,12 +406,13 @@ export default function Invoices() {
                     </td>
                     <td className={`px-4 ${py}`}>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} title="Record Payment"><CreditCard className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} title="Manage Payments"><Settings className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => { setEditInvoice(inv); setShowModal(true); }}>Edit</Button>
-                      </div>
+                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
+                         <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} title="Record Payment"><CreditCard className="h-3.5 w-3.5" /></Button>
+                         <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} title="Manage Payments"><Settings className="h-3.5 w-3.5" /></Button>
+                         <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => { setEditInvoice(inv); setShowModal(true); }}>Edit</Button>
+                         <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={(e) => { e.stopPropagation(); if (confirm(`Delete invoice ${inv.invoice_number}?`)) base44.entities.Invoice.delete(inv.id).then(load); }} title="Delete"><Trash className="h-3.5 w-3.5" /></Button>
+                       </div>
                     </td>
                   </tr>
                 ))}
