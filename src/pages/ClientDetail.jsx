@@ -39,6 +39,7 @@ export default function ClientDetail() {
   const [assets, setAssets] = useState([]);
   const [rmmNodes, setRmmNodes] = useState([]);
   const [credentials, setCredentials] = useState([]);
+  const [availableCredit, setAvailableCredit] = useState(0);
   const [tab, setTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [showEdit, setShowEdit] = useState(false);
@@ -55,7 +56,7 @@ export default function ClientDetail() {
 
   const load = async () => {
     setLoading(true);
-    const [allC, t, inv, q, con, a, nodes, creds] = await Promise.all([
+    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa] = await Promise.all([
       base44.entities.Client.list(),
       base44.entities.Ticket.filter({ client_id: id }),
       base44.entities.Invoice.filter({ client_id: id }),
@@ -64,6 +65,8 @@ export default function ClientDetail() {
       base44.entities.Asset.filter({ client_id: id }),
       base44.entities.RMMNode.list(),
       base44.entities.SecureCredential.filter({ client_id: id }),
+      base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
+      base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
     ]);
     setAllClients(allC);
     setClient(allC.find(c => c.id === id) || null);
@@ -74,6 +77,8 @@ export default function ClientDetail() {
     setAssets(a);
     setRmmNodes(nodes);
     setCredentials(creds);
+    const totalCredit = [...credAv, ...credPa].reduce((sum, c) => sum + ((c.amount || 0) - (c.amount_used || 0)), 0);
+    setAvailableCredit(totalCredit);
     setLoading(false);
   };
 
@@ -275,6 +280,12 @@ export default function ClientDetail() {
             {client.account_number && <InfoRow label="Account No." value={client.account_number} />}
             {client.payment_terms && <InfoRow label="Payment Terms" value={client.payment_terms} />}
             {client.tax_rate != null && <InfoRow label="Tax Rate" value={`${client.tax_rate}%`} />}
+            <div className="flex items-start gap-2 pt-1 border-t border-border">
+              <span className="text-xs text-muted-foreground w-32 flex-shrink-0 pt-0.5">Available Credit</span>
+              <span className={`text-sm font-semibold ${availableCredit > 0 ? "text-green-600" : "text-muted-foreground"}`}>
+                £{availableCredit.toFixed(2)}
+              </span>
+            </div>
           </div>
           {(childClients.length > 0 || parentClient) && (
             <div className="bg-card border border-border rounded-xl p-4 space-y-3">

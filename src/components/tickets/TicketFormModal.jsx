@@ -47,6 +47,18 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority]];
   const responseHrs = slaPolicy?.[responseKey[ticketPriority]];
+  const [availableCredit, setAvailableCredit] = useState(0);
+
+  useEffect(() => {
+    if (!client?.id) { setAvailableCredit(0); return; }
+    Promise.all([
+      base44.entities.ClientCredit.filter({ client_id: client.id, status: "Available" }),
+      base44.entities.ClientCredit.filter({ client_id: client.id, status: "Partially Used" }),
+    ]).then(([av, pa]) => {
+      const total = [...av, ...pa].reduce((sum, c) => sum + ((c.amount || 0) - (c.amount_used || 0)), 0);
+      setAvailableCredit(total);
+    }).catch(() => {});
+  }, [client?.id]);
 
   if (!client) return (
     <div className="p-4">
@@ -124,6 +136,16 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
               <p className="text-[10px] text-muted-foreground">Resolution</p>
               <p className="text-xs font-bold text-foreground">{resolutionHrs ? `${resolutionHrs}h` : "—"}</p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {availableCredit > 0 && (
+        <div className="p-4">
+          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Financial</p>
+          <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg px-3 py-2">
+            <p className="text-[10px] text-green-700 dark:text-green-400 font-medium">Available Credit</p>
+            <p className="text-sm font-bold text-green-700 dark:text-green-300">£{availableCredit.toFixed(2)}</p>
           </div>
         </div>
       )}
