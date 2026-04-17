@@ -26,6 +26,7 @@ export default function Invoices() {
   const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [managePaymentsInvoice, setManagePaymentsInvoice] = useState(null);
   const [showTakePayment, setShowTakePayment] = useState(false);
+  const [selectedPaymentInvoiceId, setSelectedPaymentInvoiceId] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [view, setView] = useState("invoices"); // "invoices" | "payments"
@@ -417,6 +418,7 @@ export default function Invoices() {
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Method</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Reference</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Amount</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground" />
             </tr>
           </thead>
           <tbody>
@@ -435,6 +437,9 @@ export default function Invoices() {
                       <td className={`px-4 ${py} font-semibold ${parseFloat(p.amount) < 0 ? "text-red-500" : "text-green-600"}`}>
                         {parseFloat(p.amount) < 0 ? "-" : "+"}£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}
                       </td>
+                      <td className={`px-4 ${py}`}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" onClick={() => { setSelectedPaymentInvoiceId(p.invoice_id); setManagePaymentsInvoice(invoices.find(inv => inv.id === p.invoice_id)); }} title="Manage Payment"><Settings className="h-3.5 w-3.5" /></Button>
+                      </td>
                     </tr>
                   ))
             }
@@ -442,7 +447,7 @@ export default function Invoices() {
           {filteredPayments.length > 0 && (
             <tfoot>
               <tr className="border-t-2 border-border bg-muted/50">
-                <td colSpan={5} className="px-4 py-2.5 text-xs font-semibold text-muted-foreground text-right">
+                <td colSpan={6} className="px-4 py-2.5 text-xs font-semibold text-muted-foreground text-right">
                   {filteredPayments.length} payment{filteredPayments.length !== 1 ? "s" : ""} — Total:
                 </td>
                 <td className={`px-4 py-2.5 font-bold text-sm ${pmtTotal < 0 ? "text-red-500" : "text-green-600"}`}>
