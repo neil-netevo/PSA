@@ -8,9 +8,10 @@ export default function ProductPickerModal({ onSelect, onClose }) {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
-  const [catFilter, setCatFilter] = useState("All");
+  const [selectedCat1, setSelectedCat1] = useState("");
+  const [selectedCat2, setSelectedCat2] = useState("");
+  const [selectedCat3, setSelectedCat3] = useState("");
   const [loading, setLoading] = useState(true);
-  const [expandedCats, setExpandedCats] = useState({});
 
   useEffect(() => {
     Promise.all([
@@ -19,23 +20,17 @@ export default function ProductPickerModal({ onSelect, onClose }) {
     ]).then(([p, c]) => { setProducts(p); setCategories(c); setLoading(false); });
   }, []);
 
-  // Get all descendant category IDs for a given parent (recursive)
-  const getDescendantIds = (parentId) => {
-    const children = categories.filter(c => c.parent_id === parentId);
-    return [parentId, ...children.flatMap(c => getDescendantIds(c.id))];
+  const getChildCategories = (parentId) => categories.filter(c => c.parent_id === parentId);
+  const getDescendantIds = (catId) => {
+    const children = getChildCategories(catId);
+    return [catId, ...children.flatMap(c => getDescendantIds(c.id))];
   };
 
   const topLevelCats = categories.filter(c => !c.parent_id);
-  
-  const getChildCategories = (parentId) => categories.filter(c => c.parent_id === parentId);
-  
-  const getCategoryPath = (catId) => {
-    const cat = categories.find(c => c.id === catId);
-    if (!cat) return null;
-    if (!cat.parent_id) return cat.name;
-    const parent = categories.find(c => c.id === cat.parent_id);
-    return parent ? `${getCategoryPath(cat.parent_id)} > ${cat.name}` : cat.name;
-  };
+  const level2Cats = selectedCat1 ? getChildCategories(selectedCat1) : [];
+  const level3Cats = selectedCat2 ? getChildCategories(selectedCat2) : [];
+
+  const activeCatId = selectedCat3 || selectedCat2 || selectedCat1 || null;
 
   const filtered = products
     .filter(p => {
@@ -43,8 +38,8 @@ export default function ProductPickerModal({ onSelect, onClose }) {
       return p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
     })
     .filter(p => {
-      if (catFilter === "All") return true;
-      const validIds = getDescendantIds(catFilter);
+      if (!activeCatId) return true;
+      const validIds = getDescendantIds(activeCatId);
       return validIds.includes(p.category_id);
     });
 
@@ -63,51 +58,28 @@ export default function ProductPickerModal({ onSelect, onClose }) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9" />
           </div>
-          <div className="space-y-2">
-            <button onClick={() => setCatFilter("All")}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${catFilter === "All" ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
-              All
-            </button>
-            <div className="flex flex-wrap gap-1">
-              {topLevelCats.map(c => {
-                const hasChildren = getChildCategories(c.id).length > 0;
-                const isExpanded = expandedCats[c.id];
-                return (
-                  <div key={c.id} className="contents">
-                    <button onClick={() => {
-                      if (hasChildren) setExpandedCats(prev => ({ ...prev, [c.id]: !isExpanded }));
-                      else setCatFilter(c.id);
-                    }}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${catFilter === c.id ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
-                      {c.name}
-                      {hasChildren && <ChevronDown className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-180" : ""}`} />}
-                    </button>
-                    {isExpanded && hasChildren && getChildCategories(c.id).map(sub => {
-                      const hasSubChildren = getChildCategories(sub.id).length > 0;
-                      const subExpanded = expandedCats[sub.id];
-                      return (
-                        <div key={sub.id} className="contents">
-                          <button onClick={() => {
-                            if (hasSubChildren) setExpandedCats(prev => ({ ...prev, [sub.id]: !subExpanded }));
-                            else setCatFilter(sub.id);
-                          }}
-                            className={`px-3 py-1 rounded-lg text-xs ml-2 transition-colors flex items-center gap-1 ${catFilter === sub.id ? "bg-blue-600 text-white" : "bg-muted/60 text-muted-foreground hover:bg-accent"}`}>
-                            {sub.name}
-                            {hasSubChildren && <ChevronDown className={`h-3 w-3 transition-transform ${subExpanded ? "rotate-180" : ""}`} />}
-                          </button>
-                          {subExpanded && hasSubChildren && getChildCategories(sub.id).map(subsub => (
-                            <button key={subsub.id} onClick={() => setCatFilter(subsub.id)}
-                              className={`px-3 py-1 rounded-lg text-xs ml-4 transition-colors ${catFilter === subsub.id ? "bg-blue-600 text-white" : "bg-muted/40 text-muted-foreground hover:bg-accent"}`}>
-                              {subsub.name}
-                            </button>
-                          ))}
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
+          <div className="space-y-2 flex flex-wrap gap-2">
+            <select value={selectedCat1} onChange={(e) => { setSelectedCat1(e.target.value); setSelectedCat2(""); setSelectedCat3(""); }}
+              className="px-3 py-1 rounded-lg text-xs border border-input bg-background text-foreground">
+              <option value="">Select Category</option>
+              {topLevelCats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+
+            {selectedCat1 && level2Cats.length > 0 && (
+              <select value={selectedCat2} onChange={(e) => { setSelectedCat2(e.target.value); setSelectedCat3(""); }}
+                className="px-3 py-1 rounded-lg text-xs border border-input bg-background text-foreground">
+                <option value="">Select Subcategory</option>
+                {level2Cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            )}
+
+            {selectedCat2 && level3Cats.length > 0 && (
+              <select value={selectedCat3} onChange={(e) => setSelectedCat3(e.target.value)}
+                className="px-3 py-1 rounded-lg text-xs border border-input bg-background text-foreground">
+                <option value="">Select Sub-Subcategory</option>
+                {level3Cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            )}
           </div>
         </div>
 
