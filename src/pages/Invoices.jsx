@@ -259,18 +259,23 @@ export default function Invoices() {
   };
 
   const emailInvoice = async (inv) => {
-    const client = clients.find(c => c.id === inv.client_id);
-    if (!client?.email) { alert("Client has no email address"); return; }
-    await base44.integrations.Core.SendEmail({
-      to: client.email,
-      subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
-      body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${inv.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`
-    });
-    if (inv.status === "Draft") {
-      await base44.entities.Invoice.update(inv.id, { status: "Sent" });
-      load();
+    try {
+      const client = clients.find(c => c.id === inv.client_id);
+      if (!client?.email) { alert("Client has no email address"); return; }
+      await base44.integrations.Core.SendEmail({
+        to: client.email,
+        subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
+        body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${inv.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`
+      });
+      if (inv.status === "Draft") {
+        await base44.entities.Invoice.update(inv.id, { status: "Sent" });
+        load();
+      }
+      alert("Invoice email sent!");
+    } catch (error) {
+      console.error("Email error:", error);
+      alert("Failed to send email: " + (error.message || "Unknown error"));
     }
-    alert("Invoice email sent!");
   };
 
   // Flatten all payments across all invoices for the "All Payments" view
