@@ -19,7 +19,10 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   });
   const isPaid = invoice?.status === "Paid";
   const today = new Date().toISOString().split("T")[0];
-  const normaliseItems = (items) => (items || []).map(it => ({ ...it, price: parseFloat(it.price ?? it.unit_price ?? 0) }));
+  const normaliseItems = (items) => (items || []).map(it => {
+    const price = parseFloat(it.price ?? it.unit_price ?? 0);
+    return { ...it, price: isNaN(price) ? 0 : price };
+  });
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
     invoice_number: "",
     client_id: "", client_po_ref: "", invoice_date: today, due_date: "", status: "Draft",
@@ -48,8 +51,17 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   }, [invoice, initialClientId, initialClients]);
 
   const calcTotals = (items) => {
-    const subtotal = Math.round(items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1))), 0) * 100) / 100;
-    const vat_amount = Math.round(items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1)) * ((parseFloat(i.vat_rate || 20)) / 100)), 0) * 100) / 100;
+    const subtotal = Math.round(items.reduce((s, i) => {
+      const price = parseFloat(i.price ?? i.unit_price ?? 0) || 0;
+      const qty = parseFloat(i.qty || 1) || 1;
+      return s + (price * qty);
+    }, 0) * 100) / 100;
+    const vat_amount = Math.round(items.reduce((s, i) => {
+      const price = parseFloat(i.price ?? i.unit_price ?? 0) || 0;
+      const qty = parseFloat(i.qty || 1) || 1;
+      const vatRate = parseFloat(i.vat_rate || 20) || 20;
+      return s + (price * qty * (vatRate / 100));
+    }, 0) * 100) / 100;
     const total = Math.round((subtotal + vat_amount) * 100) / 100;
     return { subtotal, vat_amount, total };
   };
@@ -244,7 +256,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                   <Input value={item.short_description || ""} onChange={e => updateItem(idx, "short_description", e.target.value)} placeholder="Short description (optional)" disabled={isPaid} className="bg-white border-slate-300 text-slate-600 text-xs h-7" />
                 </div>
                 <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0)} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0) || ""} onChange={e => updateItem(idx, "price", e.target.value ? parseFloat(e.target.value) : 0)} placeholder="Price" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
                 <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
                 <span className="col-span-1 text-green-700 text-sm text-right font-medium">£{(Math.round((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1) * 100) / 100).toFixed(2)}</span>
                 {!isPaid && <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-400 hover:text-red-500 flex justify-center"><Trash2 className="h-4 w-4" /></button>}
