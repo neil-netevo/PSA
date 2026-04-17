@@ -4,6 +4,16 @@ import { X, Plus, Trash2, Eye, EyeOff, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+const ENTITY_FIELDS = {
+  Invoice: ["invoice_number", "client_id", "status", "invoice_date", "due_date", "subtotal", "vat_amount", "total", "amount_paid", "payment_terms"],
+  Contract: ["contract_number", "client_id", "title", "status", "start_date", "end_date", "value", "billing_cycle", "auto_renew"],
+  Ticket: ["ticket_number", "title", "ticket_type", "status", "priority", "client_id", "assigned_to", "due_date", "time_spent_minutes"],
+  Asset: ["asset_tag", "name", "asset_type", "client_id", "status", "serial_number", "manufacturer", "model", "purchase_date"],
+  RMMNode: ["node_id", "name", "client_id", "status", "last_seen", "cpu_usage", "ram_usage", "disk_usage", "alerts_count"],
+  Client: ["client_ref", "company_name", "first_name", "last_name", "email", "phone", "status", "client_type"],
+  Product: ["product_id", "name", "sku", "category_id", "cost_price", "sell_price", "stock_quantity", "is_active"]
+};
+
 export default function ReportTemplateBuilder({ template: initialTemplate, onClose, onSave }) {
   const [template, setTemplate] = useState(initialTemplate || {
     name: "",
@@ -39,6 +49,15 @@ export default function ReportTemplateBuilder({ template: initialTemplate, onClo
     updateColumn(idx, "visible", !template.columns[idx].visible);
   };
 
+  const addFieldColumn = (field) => {
+    const label = field.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase());
+    setTemplate(t => ({ ...t, columns: [...(t.columns || []), { field, label, width: 100, visible: true }] }));
+  };
+
+  const getAvailableFields = () => {
+    return template.data_source && ENTITY_FIELDS[template.data_source] ? ENTITY_FIELDS[template.data_source] : [];
+  };
+
   const save = async () => {
     setSaving(true);
     if (initialTemplate?.id) {
@@ -60,7 +79,9 @@ export default function ReportTemplateBuilder({ template: initialTemplate, onClo
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-6">
+         <div className="flex-1 overflow-y-auto flex gap-4 p-4">
+         {/* Main Form */}
+         <div className="flex-1 space-y-6">
           {/* Basic Info */}
           <div className="space-y-3">
             <h3 className="text-sm font-semibold text-slate-700">Basic Information</h3>
@@ -134,9 +155,33 @@ export default function ReportTemplateBuilder({ template: initialTemplate, onClo
             <textarea value={template.footer.footer_text} onChange={e => setTemplate(t => ({ ...t, footer: { ...t.footer, footer_text: e.target.value } }))}
               placeholder="General footer text" rows={1} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-xs px-3 py-2 resize-none" />
           </div>
-        </div>
+          </div>
 
-        {/* Footer Actions */}
+          {/* Fields Sidebar */}
+          <div className="w-56 border-l border-slate-200 pl-4 pr-2 overflow-y-auto">
+          <div className="space-y-3 sticky top-0">
+            <h3 className="text-sm font-semibold text-slate-700">Available Fields</h3>
+            {!template.data_source ? (
+              <p className="text-xs text-slate-500">Select a data source above</p>
+            ) : (
+              <div className="space-y-1 max-h-96 overflow-y-auto">
+                {getAvailableFields().map(field => (
+                  <div
+                    key={field}
+                    onDoubleClick={() => addFieldColumn(field)}
+                    className="text-xs p-2 bg-slate-50 border border-slate-200 rounded cursor-pointer hover:bg-blue-50 hover:border-blue-300 transition-colors"
+                    title="Double-click to add"
+                  >
+                    {field.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          </div>
+          </div>
+
+          {/* Footer Actions */}
         <div className="flex items-center justify-end gap-2 p-4 border-t border-slate-200 flex-shrink-0">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
