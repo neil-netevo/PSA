@@ -144,9 +144,8 @@ export default function ManagePaymentsModal({ invoice, clients, onClose, onSave 
           {payments.length === 0 && (
             <p className="text-center text-slate-500 py-8 text-sm">No payments recorded.</p>
           )}
-          {(
+          {payments.length > 0 && (
             <>
-              {payments.length > 0 && (
               {payments.map((p) => (
                 <div key={p._idx} className={`rounded-lg border ${parseFloat(p.amount) < 0 ? "bg-red-500/10 border-red-500/30" : "bg-slate-800 border-slate-700"}`}>
                   {editingIdx === p._idx ? (
@@ -231,10 +230,10 @@ export default function ManagePaymentsModal({ invoice, clients, onClose, onSave 
                     </div>
                   )}
                 </div>
-              )}
-              </>
-              )}
-        </div>
+                ))}
+                </>
+                )}
+                </div>
 
         {/* Footer */}
         <div className="flex justify-end gap-2 p-4 border-t border-slate-800 flex-shrink-0">
