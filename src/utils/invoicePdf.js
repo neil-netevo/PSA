@@ -19,13 +19,14 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           .invoice-title { color: #1e40af; font-weight: bold; font-size: 28px; }
           .footer-section p { margin: 0 0 8px 0; }
           .footer-section a { color: #2563eb; }
-          .totals-section { text-align: right; margin-top: 20px; }
-          .totals-row { font-size: 20px; padding: 3px 0; }
+          .totals-section { margin-top: 20px; display: flex; justify-content: flex-end; }
+          .totals-column { width: 300px; }
+          .totals-row { font-size: 20px; padding: 3px 0; display: flex; justify-content: space-between; }
           .totals-row.total-amt { font-size: 20px; font-weight: bold; border-top: 2px solid #333; padding-top: 5px; margin-top: 3px; }
         </style>
       </head>
       <body>
-        ${inv.status === "Paid" ? '<div class="paid-stamp active">PAID</div>' : ''}
+
         <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
           <div style="flex: 1;">
             <img src="${logoUrl}" style="height: 80px; margin-bottom: 15px;" />
@@ -71,11 +72,13 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           `).join("")}
         </table>
         <div class="totals-section">
-          <div class="totals-row"><span>Subtotal:</span><span style="margin-left: 40px;">£${(inv.subtotal || 0).toFixed(2)}</span></div>
-          <div class="totals-row"><span>VAT:</span><span style="margin-left: 40px;">£${(inv.vat_amount || 0).toFixed(2)}</span></div>
-          <div class="totals-row total-amt"><span>Total:</span><span style="margin-left: 40px;">£${(inv.total || 0).toFixed(2)}</span></div>
-          ${inv.amount_paid ? `<div class="totals-row"><span>Paid:</span><span style="margin-left: 40px;">£${inv.amount_paid.toFixed(2)}</span></div>
-          <div class="totals-row"><span>Balance:</span><span style="margin-left: 40px;">£${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</span></div>` : ""}
+          <div class="totals-column">
+            <div class="totals-row"><span>Subtotal:</span><span>£${(inv.subtotal || 0).toFixed(2)}</span></div>
+            <div class="totals-row"><span>VAT:</span><span>£${(inv.vat_amount || 0).toFixed(2)}</span></div>
+            <div class="totals-row total-amt"><span>Total:</span><span>£${(inv.total || 0).toFixed(2)}</span></div>
+            ${inv.amount_paid ? `<div class="totals-row"><span>Paid:</span><span>£${inv.amount_paid.toFixed(2)}</span></div>
+            <div class="totals-row"><span>Balance:</span><span>£${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</span></div>` : ""}
+          </div>
         </div>
         ${inv.notes ? `<div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd;"><p><strong>Notes:</strong> ${inv.notes}</p></div>` : ""}
         <div class="footer-section">
