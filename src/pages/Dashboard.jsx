@@ -15,6 +15,10 @@ export default function Dashboard() {
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCompactView, setIsCompactView] = useState(() => localStorage.getItem('dashboardCompactView') === 'true');
+  const [expandedSections, setExpandedSections] = useState(() => {
+    const saved = localStorage.getItem('dashboardExpandedSections');
+    return saved ? JSON.parse(saved) : { ticketsByType: true, systemHealth: true };
+  });
 
   useEffect(() => {
     Promise.all([
@@ -90,6 +94,14 @@ export default function Dashboard() {
     });
   };
 
+  const toggleSection = (section) => {
+    setExpandedSections(prev => {
+      const updated = { ...prev, [section]: !prev[section] };
+      localStorage.setItem('dashboardExpandedSections', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
   return (
     <div className="p-6 space-y-6 h-full overflow-auto">
       <div className="flex items-center justify-between">
@@ -148,42 +160,52 @@ export default function Dashboard() {
 
       <div className={`grid gap-6 ${isCompactView ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 lg:grid-cols-3'}`}>
         {/* Ticket Distribution Chart */}
-        <div className={`bg-card border border-border rounded-xl p-4 ${isCompactView ? 'lg:col-span-1' : 'lg:col-span-2'}`}>
-          <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground mb-4`}>Tickets by Type</h2>
-          <ResponsiveContainer width="100%" height={isCompactView ? 120 : 180}>
-            <BarChart data={ticketsByType} style={{ cursor: "pointer" }}
-              onClick={e => { if (e?.activePayload?.[0]) { const type = ticketsByType[e.activeTooltipIndex]?.fullName; if (type) navigate(`/tickets?type=${encodeURIComponent(type)}`); } }}>
-              <XAxis dataKey="name" tick={{ fill: "hsl(215 16% 47%)", fontSize: 11 }} />
-              <YAxis tick={{ fill: "hsl(215 16% 47%)", fontSize: 11 }} />
-              <Tooltip contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" }} formatter={(v, n, p) => [v, ticketsByType[p.index]?.fullName || n]} />
-              <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+         <div className={`bg-card border border-border rounded-xl p-4 ${isCompactView ? 'lg:col-span-1' : 'lg:col-span-2'}`}>
+           <button onClick={() => toggleSection('ticketsByType')} className="flex items-center justify-between w-full mb-4 hover:opacity-70 transition-opacity">
+             <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground`}>Tickets by Type</h2>
+             <span className="text-muted-foreground">{expandedSections.ticketsByType ? '▼' : '▶'}</span>
+           </button>
+           {expandedSections.ticketsByType && (
+             <ResponsiveContainer width="100%" height={isCompactView ? 120 : 180}>
+               <BarChart data={ticketsByType} style={{ cursor: "pointer" }}
+                 onClick={e => { if (e?.activePayload?.[0]) { const type = ticketsByType[e.activeTooltipIndex]?.fullName; if (type) navigate(`/tickets?type=${encodeURIComponent(type)}`); } }}>
+                 <XAxis dataKey="name" tick={{ fill: "hsl(215 16% 47%)", fontSize: 11 }} />
+                 <YAxis tick={{ fill: "hsl(215 16% 47%)", fontSize: 11 }} />
+                 <Tooltip contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" }} formatter={(v, n, p) => [v, ticketsByType[p.index]?.fullName || n]} />
+                 <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+               </BarChart>
+             </ResponsiveContainer>
+           )}
+         </div>
 
         {/* System Health */}
-        <div className="bg-card border border-border rounded-xl p-4">
-          <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground mb-4 flex items-center gap-2`}>
-            <Activity className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> System Health
-          </h2>
-          <div className="space-y-3">
-            {[
-              { label: "Online Nodes", val: onlineNodes, total: nodes.length, color: "green" },
-              { label: "Open Alerts", val: alerts.length, total: 100, color: "red" },
-              { label: "Active Clients", val: clients.filter(c => c.status === "Active").length, total: clients.length, color: "blue" },
-            ].map(({ label, val, total, color }) => (
-              <div key={label}>
-                <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                  <span>{label}</span>
-                  <span>{val}/{total}</span>
-                </div>
-                <div className="h-1.5 bg-muted rounded-full">
-                  <div className={`h-1.5 bg-${color}-500 rounded-full`} style={{ width: `${Math.min(100, total ? (val / total) * 100 : 0)}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+         <div className="bg-card border border-border rounded-xl p-4">
+           <button onClick={() => toggleSection('systemHealth')} className="flex items-center justify-between w-full mb-4 hover:opacity-70 transition-opacity">
+             <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground flex items-center gap-2`}>
+               <Activity className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> System Health
+             </h2>
+             <span className="text-muted-foreground">{expandedSections.systemHealth ? '▼' : '▶'}</span>
+           </button>
+           {expandedSections.systemHealth && (
+             <div className="space-y-3">
+               {[
+                 { label: "Online Nodes", val: onlineNodes, total: nodes.length, color: "green" },
+                 { label: "Open Alerts", val: alerts.length, total: 100, color: "red" },
+                 { label: "Active Clients", val: clients.filter(c => c.status === "Active").length, total: clients.length, color: "blue" },
+               ].map(({ label, val, total, color }) => (
+                 <div key={label}>
+                   <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                     <span>{label}</span>
+                     <span>{val}/{total}</span>
+                   </div>
+                   <div className="h-1.5 bg-muted rounded-full">
+                     <div className={`h-1.5 bg-${color}-500 rounded-full`} style={{ width: `${Math.min(100, total ? (val / total) * 100 : 0)}%` }} />
+                   </div>
+                 </div>
+               ))}
+             </div>
+           )}
+         </div>
       </div>
 
       {/* RMM Dashboard Mini */}
