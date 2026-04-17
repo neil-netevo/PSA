@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Plus, Trash2, Package, CreditCard, Mail } from "lucide-react";
+import { X, Plus, Trash2, Package, CreditCard, Mail, Download } from "lucide-react";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { generateInvoicePDF } from "@/utils/invoicePdf";
 
 export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId }) {
   const [clients] = useState(initialClients || []);
@@ -94,6 +95,14 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     onSave();
   };
 
+  const downloadPDF = async () => {
+    setSaving(true);
+    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
+    const pdf = await generateInvoicePDF(form, selectedClient, logoUrl);
+    pdf.save(`Invoice-${form.invoice_number}.pdf`);
+    setSaving(false);
+  };
+
   const sendEmail = async () => {
     if (!selectedClient?.email) { alert("Client has no email address"); return; }
     setSaving(true);
@@ -103,17 +112,23 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       setSaving(false);
       return;
     }
+    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
+    const pdf = await generateInvoicePDF(form, selectedClient, logoUrl);
+    const pdfBlob = pdf.output('blob');
+    const file = new File([pdfBlob], `Invoice-${form.invoice_number}.pdf`, { type: 'application/pdf' });
+    const { file_url } = await base44.integrations.Core.UploadFile({ file });
     await base44.integrations.Core.SendEmail({
       to: selectedClient.email,
       subject: `Invoice #${form.invoice_number} from ClickIT Services`,
-      body: `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${form.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`
+      body: `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${form.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`,
+      file_urls: [file_url]
     });
     if (form.status === "Draft") {
       await base44.entities.Invoice.update(invId, { status: "Sent" });
       setForm(f => ({ ...f, status: "Sent" }));
     }
     setSaving(false);
-    alert("Invoice email sent!");
+    alert("Invoice email sent with PDF!");
   };
 
   return (
@@ -130,6 +145,11 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             {invoice?.id && !isPaid && (
               <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-600 hover:bg-green-50">
                 <CreditCard className="h-4 w-4 mr-1" /> Record Payment
+              </Button>
+            )}
+            {invoice?.id && (
+              <Button variant="outline" onClick={downloadPDF} disabled={saving} className="border-purple-600 text-purple-600 hover:bg-purple-50">
+                <Download className="h-4 w-4 mr-1" /> Download PDF
               </Button>
             )}
             {invoice?.id && !isPaid && form.status === "Draft" && (
