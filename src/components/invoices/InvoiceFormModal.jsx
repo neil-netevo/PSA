@@ -67,15 +67,27 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   };
 
   const addProductAsItem = (p) => {
-    const items = [...(form.items || []), { description: p.name, short_description: p.short_description || "", qty: 1, price: p.sell_price || 0, vat_rate: p.vat_rate || 20, product_id: p.id }];
-    setForm(f => ({ ...f, items, ...calcTotals(items) }));
+    const newItem = { 
+      description: p.name, 
+      short_description: p.short_description || "", 
+      qty: 1, 
+      price: Number(p.sell_price) || 0, 
+      vat_rate: Number(p.vat_rate) || 20, 
+      product_id: p.id 
+    };
+    setForm(f => {
+      const items = [...(f.items || []), newItem];
+      return { ...f, items, ...calcTotals(items) };
+    });
   };
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const addItem = () => {
-    const items = [...(form.items || []), { description: "", qty: 1, price: 0, vat_rate: 20 }];
-    setForm(f => ({ ...f, items, ...calcTotals(items) }));
+    setForm(f => {
+      const items = [...(f.items || []), { description: "", qty: 1, price: 0, vat_rate: 20 }];
+      return { ...f, items, ...calcTotals(items) };
+    });
   };
 
   const updateItem = (idx, field, val) => {
@@ -85,8 +97,10 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   };
 
   const removeItem = (idx) => {
-    const items = form.items.filter((_, i) => i !== idx);
-    setForm(f => ({ ...f, items, ...calcTotals(items) }));
+    setForm(f => {
+      const items = f.items.filter((_, i) => i !== idx);
+      return { ...f, items, ...calcTotals(items) };
+    });
   };
 
   const computeStatus = (f) => {
