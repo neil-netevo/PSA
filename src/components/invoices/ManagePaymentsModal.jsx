@@ -22,7 +22,6 @@ export default function ManagePaymentsModal({ invoice, clients, onClose, onSave 
     (invoice.payments || []).map((p, i) => ({ ...p, _idx: i }))
   );
   const isPaid = invoice.status === "Paid";
-  const [pendingLog, setPendingLog] = useState([]);
   const [editingIdx, setEditingIdx] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [editSnapshot, setEditSnapshot] = useState(null);
@@ -43,26 +42,14 @@ export default function ManagePaymentsModal({ invoice, clients, onClose, onSave 
   const cancelEdit = () => { setEditingIdx(null); setEditForm({}); setEditSnapshot(null); };
 
   const saveEdit = async () => {
-    const before = { ...editSnapshot };
-    const after = { ...editForm };
-    delete before._idx; delete after._idx;
-    const user = (await base44.auth.me().catch(() => null))?.full_name || "Staff";
-    const entry = buildLogEntry("edited", before, after, user);
     setPayments(prev => prev.map(p => p._idx === editingIdx ? { ...editForm, _idx: editingIdx } : p));
-    setPendingLog(prev => [...prev, entry]);
     setEditingIdx(null);
     setEditForm({});
     setEditSnapshot(null);
   };
 
-  const removePayment = async (idx) => {
-    const target = payments.find(p => p._idx === idx);
-    const before = { ...target };
-    delete before._idx;
-    const user = (await base44.auth.me().catch(() => null))?.full_name || "Staff";
-    const entry = buildLogEntry("removed", before, null, user);
+  const removePayment = (idx) => {
     setPayments(prev => prev.filter(p => p._idx !== idx));
-    setPendingLog(prev => [...prev, entry]);
     setConfirm(null);
   };
 
