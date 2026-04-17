@@ -30,6 +30,14 @@ export default function Invoices() {
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [view, setView] = useState("invoices"); // "invoices" | "payments"
+  // Payment filters
+  const [pmtPeriod, setPmtPeriod] = useState("all");
+  const [pmtMethod, setPmtMethod] = useState("all");
+  const [pmtSearch, setPmtSearch] = useState("");
+  const [pmtDateFrom, setPmtDateFrom] = useState("");
+  const [pmtDateTo, setPmtDateTo] = useState("");
+  const [pmtAmountMin, setPmtAmountMin] = useState("");
+  const [pmtAmountMax, setPmtAmountMax] = useState("");
   const { py } = useRowHeight();
 
   const INVOICE_FIELD_MAP = {
@@ -174,6 +182,60 @@ export default function Invoices() {
     }))
   ).sort((a, b) => (b.payment_date || "").localeCompare(a.payment_date || ""));
 
+  const allPaymentMethods = [...new Set(allPayments.map(p => p.payment_type).filter(Boolean))].sort();
+
+  const getPeriodRange = (period) => {
+    const now = new Date();
+    const y = now.getFullYear(), m = now.getMonth();
+    if (period === "this_month") return [new Date(y, m, 1), new Date(y, m + 1, 0)];
+    if (period === "last_month") return [new Date(y, m - 1, 1), new Date(y, m, 0)];
+    if (period === "this_quarter") {
+      const q = Math.floor(m / 3);
+      return [new Date(y, q * 3, 1), new Date(y, q * 3 + 3, 0)];
+    }
+    if (period === "last_quarter") {
+      const q = Math.floor(m / 3) - 1;
+      const qy = q < 0 ? y - 1 : y;
+      const qq = ((q % 4) + 4) % 4;
+      return [new Date(qy, qq * 3, 1), new Date(qy, qq * 3 + 3, 0)];
+    }
+    if (period === "this_year") return [new Date(y, 0, 1), new Date(y, 11, 31)];
+    if (period === "last_year") return [new Date(y - 1, 0, 1), new Date(y - 1, 11, 31)];
+    return null;
+  };
+
+  const filteredPayments = allPayments.filter(p => {
+    const pDate = p.payment_date ? new Date(p.payment_date) : null;
+    // Period filter
+    if (pmtPeriod !== "all") {
+      const range = getPeriodRange(pmtPeriod);
+      if (range && pDate && (pDate < range[0] || pDate > range[1])) return false;
+    }
+    // Custom date range
+    if (pmtDateFrom && pDate && pDate < new Date(pmtDateFrom)) return false;
+    if (pmtDateTo && pDate && pDate > new Date(pmtDateTo)) return false;
+    // Method filter
+    if (pmtMethod !== "all" && p.payment_type !== pmtMethod) return false;
+    // Amount range
+    const amt = Math.abs(parseFloat(p.amount) || 0);
+    if (pmtAmountMin !== "" && amt < parseFloat(pmtAmountMin)) return false;
+    if (pmtAmountMax !== "" && amt > parseFloat(pmtAmountMax)) return false;
+    // Text search: invoice#, client, reference, amount, date
+    if (pmtSearch) {
+      const s = pmtSearch.toLowerCase();
+      const matches =
+        p.invoice_number?.toLowerCase().includes(s) ||
+        p.client_name?.toLowerCase().includes(s) ||
+        p.reference?.toLowerCase().includes(s) ||
+        p.payment_date?.includes(s) ||
+        String(p.amount)?.includes(s);
+      if (!matches) return false;
+    }
+    return true;
+  });
+
+  const pmtTotal = filteredPayments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
@@ -219,9 +281,50 @@ export default function Invoices() {
         </div>
       )}
       {view === "payments" && (
-        <div className="relative flex-1 min-w-48 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search payments..." className="pl-9" />
+        <div className="space-y-2">
+          <div className="flex gap-2 flex-wrap">
+            {/* Period */}
+            <select value={pmtPeriod} onChange={e => { setPmtPeriod(e.target.value); setPmtDateFrom(""); setPmtDateTo(""); }}
+              className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9">
+              <option value="all">All Time</option>
+              <option value="this_month">This Month</option>
+              <option value="last_month">Last Month</option>
+              <option value="this_quarter">This Quarter</option>
+              <option value="last_quarter">Last Quarter</option>
+              <option value="this_year">This Year</option>
+              <option value="last_year">Last Year</option>
+              <option value="custom">Custom Range</option>
+            </select>
+            {/* Method */}
+            <select value={pmtMethod} onChange={e => setPmtMethod(e.target.value)}
+              className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9">
+              <option value="all">All Methods</option>
+              {allPaymentMethods.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+            {/* Amount range */}
+            <div className="flex items-center gap-1">
+              <Input value={pmtAmountMin} onChange={e => setPmtAmountMin(e.target.value)} placeholder="Min £" type="number" className="w-24 h-9 text-xs" />
+              <span className="text-muted-foreground text-xs">–</span>
+              <Input value={pmtAmountMax} onChange={e => setPmtAmountMax(e.target.value)} placeholder="Max £" type="number" className="w-24 h-9 text-xs" />
+            </div>
+            {/* Text search */}
+            <div className="relative flex-1 min-w-48">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input value={pmtSearch} onChange={e => setPmtSearch(e.target.value)} placeholder="Search invoice, client, reference, amount, date..." className="pl-9 h-9 text-xs" />
+            </div>
+            {(pmtPeriod !== "all" || pmtMethod !== "all" || pmtSearch || pmtAmountMin || pmtAmountMax || pmtDateFrom || pmtDateTo) && (
+              <button onClick={() => { setPmtPeriod("all"); setPmtMethod("all"); setPmtSearch(""); setPmtAmountMin(""); setPmtAmountMax(""); setPmtDateFrom(""); setPmtDateTo(""); }}
+                className="text-xs text-muted-foreground hover:text-foreground px-2 underline">Clear</button>
+            )}
+          </div>
+          {pmtPeriod === "custom" && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">From</span>
+              <Input type="date" value={pmtDateFrom} onChange={e => setPmtDateFrom(e.target.value)} className="w-36 h-8 text-xs" />
+              <span className="text-xs text-muted-foreground">To</span>
+              <Input type="date" value={pmtDateTo} onChange={e => setPmtDateTo(e.target.value)} className="w-36 h-8 text-xs" />
+            </div>
+          )}
         </div>
       )}
       </div>
@@ -289,36 +392,36 @@ export default function Invoices() {
           </thead>
           <tbody>
             {loading ? <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
-              : allPayments.filter(p =>
-                  !search || p.invoice_number?.toLowerCase().includes(search.toLowerCase()) ||
-                  p.client_name?.toLowerCase().includes(search.toLowerCase()) ||
-                  p.payment_type?.toLowerCase().includes(search.toLowerCase()) ||
-                  p.reference?.toLowerCase().includes(search.toLowerCase())
-                ).length === 0
+              : filteredPayments.length === 0
                 ? <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">No payments found</td></tr>
-                : allPayments
-                    .filter(p =>
-                      !search || p.invoice_number?.toLowerCase().includes(search.toLowerCase()) ||
-                      p.client_name?.toLowerCase().includes(search.toLowerCase()) ||
-                      p.payment_type?.toLowerCase().includes(search.toLowerCase()) ||
-                      p.reference?.toLowerCase().includes(search.toLowerCase())
-                    )
-                    .map((p, i) => (
-                      <tr key={i} className="border-b border-border hover:bg-muted/50 transition-colors">
-                        <td className={`px-4 ${py} text-muted-foreground`}>{p.payment_date || "-"}</td>
-                        <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{p.invoice_number}</td>
-                        <td className={`px-4 ${py} text-foreground`}>{p.client_name}</td>
-                        <td className={`px-4 ${py}`}>
-                          <span className="px-2 py-0.5 rounded text-xs bg-muted text-muted-foreground">{p.payment_type}</span>
-                        </td>
-                        <td className={`px-4 ${py} text-muted-foreground text-xs`}>{p.reference || "-"}</td>
-                        <td className={`px-4 ${py} font-semibold ${parseFloat(p.amount) < 0 ? "text-red-500" : "text-green-600"}`}>
-                          {parseFloat(p.amount) < 0 ? "-" : "+"}£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}
-                        </td>
-                      </tr>
-                    ))
+                : filteredPayments.map((p, i) => (
+                    <tr key={i} className="border-b border-border hover:bg-muted/50 transition-colors">
+                      <td className={`px-4 ${py} text-muted-foreground`}>{p.payment_date || "-"}</td>
+                      <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{p.invoice_number}</td>
+                      <td className={`px-4 ${py} text-foreground`}>{p.client_name}</td>
+                      <td className={`px-4 ${py}`}>
+                        <span className="px-2 py-0.5 rounded text-xs bg-muted text-muted-foreground">{p.payment_type}</span>
+                      </td>
+                      <td className={`px-4 ${py} text-muted-foreground text-xs`}>{p.reference || "-"}</td>
+                      <td className={`px-4 ${py} font-semibold ${parseFloat(p.amount) < 0 ? "text-red-500" : "text-green-600"}`}>
+                        {parseFloat(p.amount) < 0 ? "-" : "+"}£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}
+                      </td>
+                    </tr>
+                  ))
             }
           </tbody>
+          {filteredPayments.length > 0 && (
+            <tfoot>
+              <tr className="border-t-2 border-border bg-muted/50">
+                <td colSpan={5} className="px-4 py-2.5 text-xs font-semibold text-muted-foreground text-right">
+                  {filteredPayments.length} payment{filteredPayments.length !== 1 ? "s" : ""} — Total:
+                </td>
+                <td className={`px-4 py-2.5 font-bold text-sm ${pmtTotal < 0 ? "text-red-500" : "text-green-600"}`}>
+                  £{pmtTotal.toFixed(2)}
+                </td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
       )}
