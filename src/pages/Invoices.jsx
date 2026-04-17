@@ -15,7 +15,6 @@ export default function Invoices() {
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
-  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortField, setSortField] = useState("invoice_date");
   const [sortDir, setSortDir] = useState("desc");
@@ -30,14 +29,14 @@ export default function Invoices() {
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [view, setView] = useState("invoices"); // "invoices" | "payments"
-  // Payment filters
-  const [pmtPeriod, setPmtPeriod] = useState("all");
-  const [pmtMethod, setPmtMethod] = useState("all");
-  const [pmtSearch, setPmtSearch] = useState("");
-  const [pmtDateFrom, setPmtDateFrom] = useState("");
-  const [pmtDateTo, setPmtDateTo] = useState("");
-  const [pmtAmountMin, setPmtAmountMin] = useState("");
-  const [pmtAmountMax, setPmtAmountMax] = useState("");
+  // Shared filters
+  const [filterPeriod, setFilterPeriod] = useState("all");
+  const [filterMethod, setFilterMethod] = useState("all");
+  const [filterSearch, setFilterSearch] = useState("");
+  const [filterDateFrom, setFilterDateFrom] = useState("");
+  const [filterDateTo, setFilterDateTo] = useState("");
+  const [filterAmountMin, setFilterAmountMin] = useState("");
+  const [filterAmountMax, setFilterAmountMax] = useState("");
   const { py } = useRowHeight();
 
   const INVOICE_FIELD_MAP = {
@@ -117,9 +116,71 @@ export default function Invoices() {
     else { setSortField(f); setSortDir("asc"); }
   };
 
+  const getPeriodRange = (period) => {
+    const now = new Date();
+    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+    if (period === "today") return [new Date(y, m, d, 0, 0, 0), new Date(y, m, d, 23, 59, 59)];
+    if (period === "this_week") {
+      const day = now.getDay(); // 0=Sun
+      const startOfWeek = new Date(y, m, d - day);
+      const endOfWeek = new Date(y, m, d + (6 - day), 23, 59, 59);
+      return [startOfWeek, endOfWeek];
+    }
+    if (period === "this_month") return [new Date(y, m, 1), new Date(y, m + 1, 0, 23, 59, 59)];
+    if (period === "last_month") return [new Date(y, m - 1, 1), new Date(y, m, 0, 23, 59, 59)];
+    if (period === "this_quarter") {
+      const q = Math.floor(m / 3);
+      return [new Date(y, q * 3, 1), new Date(y, q * 3 + 3, 0, 23, 59, 59)];
+    }
+    if (period === "last_quarter") {
+      const q = Math.floor(m / 3) - 1;
+      const qy = q < 0 ? y - 1 : y;
+      const qq = ((q % 4) + 4) % 4;
+      return [new Date(qy, qq * 3, 1), new Date(qy, qq * 3 + 3, 0, 23, 59, 59)];
+    }
+    if (period === "this_year") return [new Date(y, 0, 1), new Date(y, 11, 31, 23, 59, 59)];
+    if (period === "last_year") return [new Date(y - 1, 0, 1), new Date(y - 1, 11, 31, 23, 59, 59)];
+    return null;
+  };
+
+  const isInPeriod = (dateStr) => {
+    if (filterPeriod === "all") return true;
+    if (!dateStr) return false;
+    const d = new Date(dateStr);
+    const range = getPeriodRange(filterPeriod);
+    if (!range) return true;
+    return d >= range[0] && d <= range[1];
+  };
+
+  const isInCustomRange = (dateStr) => {
+    if (!dateStr) return true;
+    const d = new Date(dateStr);
+    if (filterDateFrom && d < new Date(filterDateFrom)) return false;
+    if (filterDateTo && d > new Date(filterDateTo + "T23:59:59")) return false;
+    return true;
+  };
+
+  const clearFilters = () => {
+    setFilterPeriod("all"); setFilterMethod("all"); setFilterSearch("");
+    setFilterAmountMin(""); setFilterAmountMax(""); setFilterDateFrom(""); setFilterDateTo("");
+  };
+
+  const hasActiveFilters = filterPeriod !== "all" || filterMethod !== "all" || filterSearch || filterAmountMin || filterAmountMax || filterDateFrom || filterDateTo;
+
   const filtered = invoices
-    .filter(i => i.invoice_number?.includes(search) || getClientName(i.client_id).toLowerCase().includes(search.toLowerCase()))
-    .filter(i => statusFilter === "All" || i.status === statusFilter)
+    .filter(i => {
+      if (!isInPeriod(i.invoice_date)) return false;
+      if (filterPeriod === "custom" && !isInCustomRange(i.invoice_date)) return false;
+      if (statusFilter !== "All" && i.status !== statusFilter) return false;
+      const amt = parseFloat(i.total) || 0;
+      if (filterAmountMin !== "" && amt < parseFloat(filterAmountMin)) return false;
+      if (filterAmountMax !== "" && amt > parseFloat(filterAmountMax)) return false;
+      if (filterSearch) {
+        const s = filterSearch.toLowerCase();
+        if (!i.invoice_number?.toLowerCase().includes(s) && !getClientName(i.client_id).toLowerCase().includes(s) && !i.notes?.toLowerCase().includes(s)) return false;
+      }
+      return true;
+    })
     .sort((a, b) => {
       const av = a[sortField] || ""; const bv = b[sortField] || "";
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
@@ -184,52 +245,20 @@ export default function Invoices() {
 
   const allPaymentMethods = [...new Set(allPayments.map(p => p.payment_type).filter(Boolean))].sort();
 
-  const getPeriodRange = (period) => {
-    const now = new Date();
-    const y = now.getFullYear(), m = now.getMonth();
-    if (period === "this_month") return [new Date(y, m, 1), new Date(y, m + 1, 0)];
-    if (period === "last_month") return [new Date(y, m - 1, 1), new Date(y, m, 0)];
-    if (period === "this_quarter") {
-      const q = Math.floor(m / 3);
-      return [new Date(y, q * 3, 1), new Date(y, q * 3 + 3, 0)];
-    }
-    if (period === "last_quarter") {
-      const q = Math.floor(m / 3) - 1;
-      const qy = q < 0 ? y - 1 : y;
-      const qq = ((q % 4) + 4) % 4;
-      return [new Date(qy, qq * 3, 1), new Date(qy, qq * 3 + 3, 0)];
-    }
-    if (period === "this_year") return [new Date(y, 0, 1), new Date(y, 11, 31)];
-    if (period === "last_year") return [new Date(y - 1, 0, 1), new Date(y - 1, 11, 31)];
-    return null;
-  };
-
   const filteredPayments = allPayments.filter(p => {
-    const pDate = p.payment_date ? new Date(p.payment_date) : null;
-    // Period filter
-    if (pmtPeriod !== "all") {
-      const range = getPeriodRange(pmtPeriod);
-      if (range && pDate && (pDate < range[0] || pDate > range[1])) return false;
-    }
-    // Custom date range
-    if (pmtDateFrom && pDate && pDate < new Date(pmtDateFrom)) return false;
-    if (pmtDateTo && pDate && pDate > new Date(pmtDateTo)) return false;
-    // Method filter
-    if (pmtMethod !== "all" && p.payment_type !== pmtMethod) return false;
-    // Amount range
+    if (!isInPeriod(p.payment_date)) return false;
+    if (filterPeriod === "custom" && !isInCustomRange(p.payment_date)) return false;
+    if (filterMethod !== "all" && p.payment_type !== filterMethod) return false;
     const amt = Math.abs(parseFloat(p.amount) || 0);
-    if (pmtAmountMin !== "" && amt < parseFloat(pmtAmountMin)) return false;
-    if (pmtAmountMax !== "" && amt > parseFloat(pmtAmountMax)) return false;
-    // Text search: invoice#, client, reference, amount, date
-    if (pmtSearch) {
-      const s = pmtSearch.toLowerCase();
-      const matches =
-        p.invoice_number?.toLowerCase().includes(s) ||
-        p.client_name?.toLowerCase().includes(s) ||
-        p.reference?.toLowerCase().includes(s) ||
-        p.payment_date?.includes(s) ||
-        String(p.amount)?.includes(s);
-      if (!matches) return false;
+    if (filterAmountMin !== "" && amt < parseFloat(filterAmountMin)) return false;
+    if (filterAmountMax !== "" && amt > parseFloat(filterAmountMax)) return false;
+    if (filterSearch) {
+      const s = filterSearch.toLowerCase();
+      if (!p.invoice_number?.toLowerCase().includes(s) &&
+          !p.client_name?.toLowerCase().includes(s) &&
+          !p.reference?.toLowerCase().includes(s) &&
+          !p.payment_date?.includes(s) &&
+          !String(p.amount)?.includes(s)) return false;
     }
     return true;
   });
@@ -268,65 +297,65 @@ export default function Invoices() {
         </div>
       )}
 
-      {view === "invoices" && (
-        <div className="flex gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-48">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search invoices..." className="pl-9" />
-          </div>
-          {["All", "Draft", "Sent", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
-            <button key={s} onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
-          ))}
-        </div>
-      )}
-      {view === "payments" && (
-        <div className="space-y-2">
-          <div className="flex gap-2 flex-wrap">
-            {/* Period */}
-            <select value={pmtPeriod} onChange={e => { setPmtPeriod(e.target.value); setPmtDateFrom(""); setPmtDateTo(""); }}
-              className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9">
-              <option value="all">All Time</option>
-              <option value="this_month">This Month</option>
-              <option value="last_month">Last Month</option>
-              <option value="this_quarter">This Quarter</option>
-              <option value="last_quarter">Last Quarter</option>
-              <option value="this_year">This Year</option>
-              <option value="last_year">Last Year</option>
-              <option value="custom">Custom Range</option>
-            </select>
-            {/* Method */}
-            <select value={pmtMethod} onChange={e => setPmtMethod(e.target.value)}
+      <div className="space-y-2">
+        <div className="flex gap-2 flex-wrap items-center">
+          {/* Period */}
+          <select value={filterPeriod} onChange={e => { setFilterPeriod(e.target.value); setFilterDateFrom(""); setFilterDateTo(""); }}
+            className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9">
+            <option value="all">All Time</option>
+            <option value="today">Today</option>
+            <option value="this_week">This Week</option>
+            <option value="this_month">This Month</option>
+            <option value="last_month">Last Month</option>
+            <option value="this_quarter">This Quarter</option>
+            <option value="last_quarter">Last Quarter</option>
+            <option value="this_year">This Year</option>
+            <option value="last_year">Last Year</option>
+            <option value="custom">Custom Range</option>
+          </select>
+          {/* Method (payments only) */}
+          {view === "payments" && (
+            <select value={filterMethod} onChange={e => setFilterMethod(e.target.value)}
               className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9">
               <option value="all">All Methods</option>
               {allPaymentMethods.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
-            {/* Amount range */}
-            <div className="flex items-center gap-1">
-              <Input value={pmtAmountMin} onChange={e => setPmtAmountMin(e.target.value)} placeholder="Min £" type="number" className="w-24 h-9 text-xs" />
-              <span className="text-muted-foreground text-xs">–</span>
-              <Input value={pmtAmountMax} onChange={e => setPmtAmountMax(e.target.value)} placeholder="Max £" type="number" className="w-24 h-9 text-xs" />
-            </div>
-            {/* Text search */}
-            <div className="relative flex-1 min-w-48">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input value={pmtSearch} onChange={e => setPmtSearch(e.target.value)} placeholder="Search invoice, client, reference, amount, date..." className="pl-9 h-9 text-xs" />
-            </div>
-            {(pmtPeriod !== "all" || pmtMethod !== "all" || pmtSearch || pmtAmountMin || pmtAmountMax || pmtDateFrom || pmtDateTo) && (
-              <button onClick={() => { setPmtPeriod("all"); setPmtMethod("all"); setPmtSearch(""); setPmtAmountMin(""); setPmtAmountMax(""); setPmtDateFrom(""); setPmtDateTo(""); }}
-                className="text-xs text-muted-foreground hover:text-foreground px-2 underline">Clear</button>
-            )}
+          )}
+          {/* Amount range */}
+          <div className="flex items-center gap-1">
+            <Input value={filterAmountMin} onChange={e => setFilterAmountMin(e.target.value)} placeholder="Min £" type="number" className="w-24 h-9 text-xs" />
+            <span className="text-muted-foreground text-xs">–</span>
+            <Input value={filterAmountMax} onChange={e => setFilterAmountMax(e.target.value)} placeholder="Max £" type="number" className="w-24 h-9 text-xs" />
           </div>
-          {pmtPeriod === "custom" && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">From</span>
-              <Input type="date" value={pmtDateFrom} onChange={e => setPmtDateFrom(e.target.value)} className="w-36 h-8 text-xs" />
-              <span className="text-xs text-muted-foreground">To</span>
-              <Input type="date" value={pmtDateTo} onChange={e => setPmtDateTo(e.target.value)} className="w-36 h-8 text-xs" />
+          {/* Status buttons (invoices only) */}
+          {view === "invoices" && (
+            <div className="flex gap-1 flex-wrap">
+              {["All", "Draft", "Sent", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
+                <button key={s} onClick={() => setStatusFilter(s)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
+              ))}
             </div>
           )}
+          {/* Text search */}
+          <div className="relative flex-1 min-w-48">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Input value={filterSearch} onChange={e => setFilterSearch(e.target.value)}
+              placeholder={view === "invoices" ? "Search invoice #, client, notes..." : "Search invoice, client, reference, amount, date..."}
+              className="pl-9 h-9 text-xs" />
+          </div>
+          {hasActiveFilters && (
+            <button onClick={clearFilters} className="text-xs text-muted-foreground hover:text-foreground px-2 underline whitespace-nowrap">Clear</button>
+          )}
         </div>
-      )}
+        {filterPeriod === "custom" && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">From</span>
+            <Input type="date" value={filterDateFrom} onChange={e => setFilterDateFrom(e.target.value)} className="w-36 h-8 text-xs" />
+            <span className="text-xs text-muted-foreground">To</span>
+            <Input type="date" value={filterDateTo} onChange={e => setFilterDateTo(e.target.value)} className="w-36 h-8 text-xs" />
+          </div>
+        )}
+      </div>
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       {view === "invoices" ? (
