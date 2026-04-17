@@ -117,11 +117,22 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     const pdfBlob = pdf.output('blob');
     const file = new File([pdfBlob], `Invoice-${form.invoice_number}.pdf`, { type: 'application/pdf' });
     const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    
+    const formatUKDate = (dateStr) => {
+      if (!dateStr) return "Immediate";
+      const d = new Date(dateStr);
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const year = d.getFullYear();
+      return `${day}-${month}-${year}`;
+    };
+    
     await base44.functions.invoke('sendInvoiceEmail', {
       to: selectedClient.email,
       from_name: "ClickIT Services",
       subject: `Invoice #${form.invoice_number} from ClickIT Services`,
-      body: `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${form.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`
+      body: `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(form.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
+      pdf_url: file_url
     });
     if (form.status === "Draft") {
       await base44.entities.Invoice.update(invId, { status: "Sent" });

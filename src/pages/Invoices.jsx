@@ -262,11 +262,21 @@ export default function Invoices() {
     try {
       const client = clients.find(c => c.id === inv.client_id);
       if (!client?.email) { alert("Client has no email address"); return; }
+      
+      const formatUKDate = (dateStr) => {
+        if (!dateStr) return "Immediate";
+        const d = new Date(dateStr);
+        const day = String(d.getDate()).padStart(2, '0');
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const year = d.getFullYear();
+        return `${day}-${month}-${year}`;
+      };
+      
       await base44.functions.invoke('sendInvoiceEmail', {
         to: client.email,
         from_name: "ClickIT Services",
         subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
-        body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${inv.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`
+        body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(inv.due_date)}\n\nThank you for your business.\n\nClickIT Services`
       });
       if (inv.status === "Draft") {
         await base44.entities.Invoice.update(inv.id, { status: "Sent" });

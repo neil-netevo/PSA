@@ -6,7 +6,7 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { to, subject, body, from_name = 'ClickIT Services' } = await req.json();
+    const { to, subject, body, from_name = 'ClickIT Services', pdf_url } = await req.json();
     if (!to || !subject || !body) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
@@ -14,18 +14,32 @@ Deno.serve(async (req) => {
     const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
     const apiKey = Deno.env.get('RESEND_API_KEY');
 
+    const emailPayload = {
+      from: `${from_name} <${fromEmail}>`,
+      to,
+      subject,
+      text: body,
+    };
+
+    // Add attachment if PDF URL provided
+    if (pdf_url) {
+      const pdfResponse = await fetch(pdf_url);
+      const pdfBuffer = await pdfResponse.arrayBuffer();
+      const base64Pdf = btoa(String.fromCharCode(...new Uint8Array(pdfBuffer)));
+      emailPayload.attachments = [{
+        filename: 'invoice.pdf',
+        content: base64Pdf,
+        contentType: 'application/pdf',
+      }];
+    }
+
     const result = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        from: `${from_name} <${fromEmail}>`,
-        to,
-        subject,
-        text: body,
-      }),
+      body: JSON.stringify(emailPayload),
     });
 
     const data = await result.json();
