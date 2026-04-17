@@ -6,15 +6,16 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
     <html>
       <head>
         <style>
-          body { font-family: Arial, sans-serif; padding: 10mm 20mm; color: #333; margin: 0; font-size: 20px; }
+          body { font-family: Arial, sans-serif; padding: 10mm 20mm; color: #000; margin: 0; font-size: 20px; }
           table { width: 100%; border-collapse: collapse; }
           th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; font-size: 20px; }
           th { background: #f5f5f5; font-weight: bold; }
           .total { font-size: 20px; font-weight: bold; }
           .desc-note { font-size: 18px; color: #666; margin-top: 2px; }
-          .company-info { font-size: 18px; color: #666; line-height: 1.4; }
+          .company-info { font-size: 18px; color: #000; line-height: 1.4; }
           .paid-stamp { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 120px; font-weight: bold; color: rgba(0, 128, 0, 0.15); z-index: -1; white-space: nowrap; pointer-events: none; }
-          .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2px solid #333; font-size: 18px; line-height: 1.5; color: #333; }
+          .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2px solid #000; font-size: 18px; line-height: 1.5; color: #000; }
+          .invoice-title { color: #1e40af; font-weight: bold; font-size: 28px; }
           .footer-section p { margin: 0 0 8px 0; }
           .footer-section a { color: #2563eb; }
           .totals-section { text-align: right; margin-top: 20px; }
@@ -37,8 +38,8 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
             </div>
           </div>
           <div style="text-align: right;">
-            <h1 style="margin: 0; color: #2563eb; font-size: 24px; font-weight: bold;">INVOICE</h1>
-            <h2 style="margin: 5px 0; color: #2563eb; font-size: 24px; font-weight: bold;">#${inv.invoice_number}</h2>
+            <h1 class="invoice-title" style="margin: 0;">INVOICE</h1>
+            <h2 class="invoice-title" style="margin: 5px 0;">#${inv.invoice_number}</h2>
             <p style="margin: 8px 0; font-size: 20px;">Date: ${inv.invoice_date}</p>
             <p style="margin: 8px 0; font-size: 20px;">Due: ${inv.due_date || ""}</p>
             ${inv.client_po_ref ? `<p style="margin: 8px 0; font-size: 20px;"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}
