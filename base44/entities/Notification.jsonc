@@ -1,0 +1,53 @@
+{
+  "name": "Notification",
+  "type": "object",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "title": "Recipient Email"
+    },
+    "type": {
+      "type": "string",
+      "title": "Type",
+      "enum": [
+        "ticket_assigned",
+        "sla_breach",
+        "system_alert",
+        "client_chat",
+        "rmm_alert",
+        "general"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
+    "message": {
+      "type": "string",
+      "title": "Message"
+    },
+    "link": {
+      "type": "string",
+      "title": "Link (URL path)"
+    },
+    "is_read": {
+      "type": "boolean",
+      "title": "Read",
+      "default": false
+    },
+    "entity_type": {
+      "type": "string",
+      "title": "Related Entity Type"
+    },
+    "entity_id": {
+      "type": "string",
+      "title": "Related Entity ID"
+    }
+  },
+  "required": [
+    "user_email",
+    "type",
+    "title",
+    "message"
+  ]
+}
