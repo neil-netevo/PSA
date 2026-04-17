@@ -274,10 +274,9 @@ export default function Invoices() {
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><PoundSterling className="h-6 w-6 text-blue-500" /> Invoices</h1>
           <div className="flex bg-muted rounded-lg p-0.5">
             <button onClick={() => setView("invoices")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "invoices" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Invoices</button>
-            <button onClick={() => setView("outstanding")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "outstanding" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Outstanding</button>
             <button onClick={() => setView("payments")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "payments" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>All Payments</button>
           </div>
-          {(view === "invoices" || view === "outstanding") && (
+          {view === "invoices" && (
             <div className="flex gap-6 ml-4 pl-4 border-l border-border text-sm">
               <div>
                 <span className="text-muted-foreground">Total Paid</span>
@@ -341,8 +340,8 @@ export default function Invoices() {
             <span className="text-muted-foreground text-xs">–</span>
             <Input value={filterAmountMax} onChange={e => setFilterAmountMax(e.target.value)} placeholder="Max £" type="number" className="w-24 h-9 text-xs" />
           </div>
-          {/* Status buttons (invoices/outstanding only) */}
-          {(view === "invoices" || view === "outstanding") && (
+          {/* Status buttons (invoices only) */}
+          {view === "invoices" && (
             <div className="flex gap-1 flex-wrap">
               {["All", "Draft", "Sent", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
                 <button key={s} onClick={() => setStatusFilter(s)}
@@ -372,7 +371,7 @@ export default function Invoices() {
       </div>
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
-      {(view === "invoices" || view === "outstanding") ? (
+      {view === "invoices" ? (
       <div className="bg-card border border-border rounded-xl">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">
@@ -389,8 +388,8 @@ export default function Invoices() {
           </thead>
           <tbody>
             {loading ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
-              : (view === "outstanding" ? filtered.filter(i => (i.total || 0) > (i.amount_paid || 0)) : filtered).length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No invoices found</td></tr>
-                : (view === "outstanding" ? filtered.filter(i => (i.total || 0) > (i.amount_paid || 0)) : filtered).map(inv => (
+              : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No invoices found</td></tr>
+                : filtered.map(inv => (
                   <tr key={inv.id} onDoubleClick={() => { setEditInvoice(inv); setShowModal(true); }}
                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(inv.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
                     <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
