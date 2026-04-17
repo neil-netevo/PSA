@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { generateInvoicePDF } from "@/utils/invoicePdf";
 
 export default function Invoices() {
   const [invoices, setInvoices] = useState([]);
@@ -272,11 +273,19 @@ export default function Invoices() {
         return `${day}-${month}-${year}`;
       };
       
+      // Generate PDF
+      const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
+      const pdf = await generateInvoicePDF(inv, client, logoUrl);
+      const pdfBlob = pdf.output('blob');
+      const file = new File([pdfBlob], `Invoice-${inv.invoice_number}.pdf`, { type: 'application/pdf' });
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      
       await base44.functions.invoke('sendInvoiceEmail', {
         to: client.email,
         from_name: "ClickIT Services",
         subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
-        body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(inv.due_date)}\n\nThank you for your business.\n\nClickIT Services`
+        body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(inv.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
+        pdf_url: file_url
       });
       if (inv.status === "Draft") {
         await base44.entities.Invoice.update(inv.id, { status: "Sent" });

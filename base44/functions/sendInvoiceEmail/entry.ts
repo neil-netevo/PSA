@@ -25,11 +25,10 @@ Deno.serve(async (req) => {
     if (pdf_url) {
       const pdfResponse = await fetch(pdf_url);
       const pdfBuffer = await pdfResponse.arrayBuffer();
-      const base64Pdf = btoa(String.fromCharCode(...new Uint8Array(pdfBuffer)));
+      const base64Pdf = btoa(String.fromCharCode.apply(null, new Uint8Array(pdfBuffer)));
       emailPayload.attachments = [{
         filename: 'invoice.pdf',
         content: base64Pdf,
-        contentType: 'application/pdf',
       }];
     }
 
