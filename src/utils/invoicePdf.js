@@ -6,21 +6,20 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
     <html>
       <head>
         <style>
-          body { font-family: Arial, sans-serif; padding: 10mm 20mm; color: #333; margin: 0; font-size: 16px; }
+          body { font-family: Arial, sans-serif; padding: 10mm 20mm; color: #333; margin: 0; font-size: 11px; }
           table { width: 100%; border-collapse: collapse; }
-          th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; font-size: 15px; }
+          th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; font-size: 11px; }
           th { background: #f5f5f5; font-weight: bold; }
-          .total { font-size: 24px; font-weight: bold; }
-          .desc-note { font-size: 14px; color: #666; margin-top: 4px; }
-          .company-info { font-size: 14px; color: #666; line-height: 1.5; }
+          .total { font-size: 13px; font-weight: bold; }
+          .desc-note { font-size: 10px; color: #666; margin-top: 2px; }
+          .company-info { font-size: 10px; color: #666; line-height: 1.4; }
           .paid-stamp { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 120px; font-weight: bold; color: rgba(0, 128, 0, 0.15); z-index: -1; white-space: nowrap; pointer-events: none; }
-          .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2px solid #333; font-size: 14px; line-height: 1.6; color: #333; }
-          .footer-section p { margin: 0 0 10px 0; }
+          .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2px solid #333; font-size: 10px; line-height: 1.5; color: #333; }
+          .footer-section p { margin: 0 0 8px 0; }
           .footer-section a { color: #2563eb; }
-          .totals-section { display: flex; justify-content: flex-end; margin-top: 20px; }
-          .totals-column { width: 250px; }
-          .totals-row { display: flex; justify-content: space-between; font-size: 15px; padding: 5px 0; }
-          .totals-row.total-amt { font-size: 22px; font-weight: bold; border-top: 2px solid #333; padding-top: 10px; margin-top: 5px; }
+          .totals-section { text-align: right; margin-top: 20px; }
+          .totals-row { font-size: 11px; padding: 3px 0; }
+          .totals-row.total-amt { font-size: 13px; font-weight: bold; border-top: 2px solid #333; padding-top: 5px; margin-top: 3px; }
         </style>
       </head>
       <body>
@@ -70,13 +69,11 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           `).join("")}
         </table>
         <div class="totals-section">
-          <div class="totals-column">
-            <div class="totals-row"><span>Subtotal:</span><span>£${(inv.subtotal || 0).toFixed(2)}</span></div>
-            <div class="totals-row"><span>VAT:</span><span>£${(inv.vat_amount || 0).toFixed(2)}</span></div>
-            <div class="totals-row total-amt"><span>Total:</span><span>£${(inv.total || 0).toFixed(2)}</span></div>
-            ${inv.amount_paid ? `<div class="totals-row"><span>Paid:</span><span>£${inv.amount_paid.toFixed(2)}</span></div>
-            <div class="totals-row"><span>Balance:</span><span>£${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</span></div>` : ""}
-          </div>
+          <div class="totals-row"><span>Subtotal:</span><span style="margin-left: 40px;">£${(inv.subtotal || 0).toFixed(2)}</span></div>
+          <div class="totals-row"><span>VAT:</span><span style="margin-left: 40px;">£${(inv.vat_amount || 0).toFixed(2)}</span></div>
+          <div class="totals-row total-amt"><span>Total:</span><span style="margin-left: 40px;">£${(inv.total || 0).toFixed(2)}</span></div>
+          ${inv.amount_paid ? `<div class="totals-row"><span>Paid:</span><span style="margin-left: 40px;">£${inv.amount_paid.toFixed(2)}</span></div>
+          <div class="totals-row"><span>Balance:</span><span style="margin-left: 40px;">£${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</span></div>` : ""}
         </div>
         ${inv.notes ? `<div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd;"><p><strong>Notes:</strong> ${inv.notes}</p></div>` : ""}
         <div class="footer-section">
