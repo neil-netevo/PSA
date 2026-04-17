@@ -29,6 +29,7 @@ export default function Invoices() {
   const [showTakePayment, setShowTakePayment] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
+  const [view, setView] = useState("invoices"); // "invoices" | "payments"
   const { py } = useRowHeight();
 
   const INVOICE_FIELD_MAP = {
@@ -162,11 +163,28 @@ export default function Invoices() {
     alert("Invoice email sent!");
   };
 
+  // Flatten all payments across all invoices for the "All Payments" view
+  const allPayments = invoices.flatMap(inv =>
+    (inv.payments || []).map(p => ({
+      ...p,
+      invoice_number: inv.invoice_number,
+      invoice_id: inv.id,
+      client_name: getClientName(inv.client_id),
+      invoice_total: inv.total,
+    }))
+  ).sort((a, b) => (b.payment_date || "").localeCompare(a.payment_date || ""));
+
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Receipt className="h-6 w-6 text-blue-500" /> Invoices</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Receipt className="h-6 w-6 text-blue-500" /> Invoices</h1>
+          <div className="flex bg-muted rounded-lg p-0.5">
+            <button onClick={() => setView("invoices")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "invoices" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Invoices</button>
+            <button onClick={() => setView("payments")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "payments" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>All Payments</button>
+          </div>
+        </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
@@ -188,18 +206,27 @@ export default function Invoices() {
         </div>
       )}
 
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search invoices..." className="pl-9" />
+      {view === "invoices" && (
+        <div className="flex gap-3 flex-wrap">
+          <div className="relative flex-1 min-w-48">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search invoices..." className="pl-9" />
+          </div>
+          {["All", "Draft", "Sent", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
+            <button key={s} onClick={() => setStatusFilter(s)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
+          ))}
         </div>
-        {["All", "Draft", "Sent", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
-          <button key={s} onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
-        ))}
-      </div>
+      )}
+      {view === "payments" && (
+        <div className="relative flex-1 min-w-48 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search payments..." className="pl-9" />
+        </div>
+      )}
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
+      {view === "invoices" ? (
       <div className="bg-card border border-border rounded-xl">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">
@@ -246,6 +273,55 @@ export default function Invoices() {
           </tbody>
         </table>
       </div>
+      ) : (
+      /* All Payments view */
+      <div className="bg-card border border-border rounded-xl">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 z-10 bg-card">
+            <tr className="border-b border-border bg-muted">
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Invoice #</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Client</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Method</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Reference</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              : allPayments.filter(p =>
+                  !search || p.invoice_number?.toLowerCase().includes(search.toLowerCase()) ||
+                  p.client_name?.toLowerCase().includes(search.toLowerCase()) ||
+                  p.payment_type?.toLowerCase().includes(search.toLowerCase()) ||
+                  p.reference?.toLowerCase().includes(search.toLowerCase())
+                ).length === 0
+                ? <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">No payments found</td></tr>
+                : allPayments
+                    .filter(p =>
+                      !search || p.invoice_number?.toLowerCase().includes(search.toLowerCase()) ||
+                      p.client_name?.toLowerCase().includes(search.toLowerCase()) ||
+                      p.payment_type?.toLowerCase().includes(search.toLowerCase()) ||
+                      p.reference?.toLowerCase().includes(search.toLowerCase())
+                    )
+                    .map((p, i) => (
+                      <tr key={i} className="border-b border-border hover:bg-muted/50 transition-colors">
+                        <td className={`px-4 ${py} text-muted-foreground`}>{p.payment_date || "-"}</td>
+                        <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{p.invoice_number}</td>
+                        <td className={`px-4 ${py} text-foreground`}>{p.client_name}</td>
+                        <td className={`px-4 ${py}`}>
+                          <span className="px-2 py-0.5 rounded text-xs bg-muted text-muted-foreground">{p.payment_type}</span>
+                        </td>
+                        <td className={`px-4 ${py} text-muted-foreground text-xs`}>{p.reference || "-"}</td>
+                        <td className={`px-4 ${py} font-semibold ${parseFloat(p.amount) < 0 ? "text-red-500" : "text-green-600"}`}>
+                          {parseFloat(p.amount) < 0 ? "-" : "+"}£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}
+                        </td>
+                      </tr>
+                    ))
+            }
+          </tbody>
+        </table>
+      </div>
+      )}
       </div>
       {showExport && (
         <ExportModal title="Invoices" columns={EXPORT_COLUMNS} rows={invoices} clients={clients} onClose={() => setShowExport(false)} />

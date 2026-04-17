@@ -46,6 +46,13 @@
       },
       "title": "Payments"
     },
+    "payment_audit_log": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Payment Audit Log"
+    },
     "subtotal": {
       "type": "number",
       "title": "Subtotal"
