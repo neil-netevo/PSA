@@ -23,7 +23,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
     invoice_number: "",
     client_id: "", client_po_ref: "", invoice_date: today, due_date: "", status: "Draft",
-    items: [], payments: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: ""
+    items: [], payments: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: "", invoice_email: ""
   });
   const [saving, setSaving] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
@@ -104,7 +104,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   };
 
   const sendEmail = async () => {
-    if (!selectedClient?.email) { alert("Client has no email address"); return; }
+    const emailAddr = form.invoice_email?.trim() || selectedClient?.email;
+    if (!emailAddr) { alert("No email address found. Add to invoice or client record."); return; }
     setSaving(true);
     const invId = invoice?.id;
     if (!invId) {
@@ -128,7 +129,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     };
     
     await base44.functions.invoke('sendInvoiceEmail', {
-      to: selectedClient.email,
+      to: emailAddr,
       from_name: "ClickIT Services",
       subject: `Invoice #${form.invoice_number} from ClickIT Services`,
       body: `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(form.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
@@ -218,6 +219,10 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Amount Paid</label>
               <Input type="number" value={form.amount_paid || 0} onChange={e => set("amount_paid", parseFloat(e.target.value))} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" />
+            </div>
+            <div className="col-span-2 md:col-span-3">
+              <label className="text-xs text-slate-500 mb-1 block">Invoice Email Address</label>
+              <Input value={form.invoice_email || ""} onChange={e => set("invoice_email", e.target.value)} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" placeholder={selectedClient?.email ? `Default: ${selectedClient.email}` : "No default from client"} />
             </div>
           </div>
 
