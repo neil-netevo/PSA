@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, Package, CreditCard } from "lucide-react";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -20,13 +20,23 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const today = new Date().toISOString().split("T")[0];
   const normaliseItems = (items) => (items || []).map(it => ({ ...it, price: parseFloat(it.price ?? it.unit_price ?? 0) }));
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
-    invoice_number: `INV${Date.now().toString().slice(-6)}`,
+    invoice_number: "",
     client_id: "", invoice_date: today, due_date: "", status: "Draft",
     items: [], payments: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: ""
   });
   const [saving, setSaving] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
+
+  useEffect(() => {
+    if (!invoice && !form.invoice_number) {
+      base44.functions.invoke('getNextInvoiceNumber', {}).then(res => {
+        if (res.data?.invoice_number) {
+          setForm(f => ({ ...f, invoice_number: res.data.invoice_number }));
+        }
+      });
+    }
+  }, [invoice]);
 
   const calcTotals = (items) => {
     const subtotal = Math.round(items.reduce((s, i) => s + (parseFloat(i.price ?? i.unit_price ?? 0) * (parseFloat(i.qty || 1))), 0) * 100) / 100;
