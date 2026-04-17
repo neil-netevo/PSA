@@ -264,6 +264,7 @@ export default function Invoices() {
       if (!client?.email) { alert("Client has no email address"); return; }
       await base44.integrations.Core.SendEmail({
         to: client.email,
+        from_name: "ClickIT Services",
         subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
         body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${inv.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`
       });

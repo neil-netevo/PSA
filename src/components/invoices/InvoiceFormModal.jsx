@@ -119,6 +119,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     const { file_url } = await base44.integrations.Core.UploadFile({ file });
     await base44.integrations.Core.SendEmail({
       to: selectedClient.email,
+      from_name: "ClickIT Services",
       subject: `Invoice #${form.invoice_number} from ClickIT Services`,
       body: `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${form.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`,
       file_urls: [file_url]
