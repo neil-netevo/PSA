@@ -10,6 +10,10 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           table { width: 100%; border-collapse: collapse; }
           th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; font-size: 20px; }
           th { background: #f5f5f5; font-weight: bold; }
+          th:nth-child(2), td:nth-child(2),
+          th:nth-child(3), td:nth-child(3),
+          th:nth-child(4), td:nth-child(4),
+          th:nth-child(5), td:nth-child(5) { text-align: right; }
           .total { font-size: 20px; font-weight: bold; }
           .desc-note { font-size: 18px; color: #666; margin-top: 2px; }
           .company-info { font-size: 18px; color: #000; line-height: 1.4; }
