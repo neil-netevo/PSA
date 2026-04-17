@@ -151,14 +151,29 @@ export default function CategoryManager({ categories, setCategories }) {
     );
   };
 
-  return (
-    <div className="space-y-4 max-w-2xl">
-      <div>
-        <h2 className="text-lg font-semibold text-foreground mb-1">Product Categories</h2>
-        <p className="text-sm text-muted-foreground">Organise products with up to 3 levels: Category → Sub-category → Sub-sub-category.</p>
-      </div>
+  const expandAll = () => {
+    const allIds = categories.map(c => c.id);
+    setExpanded(Object.fromEntries(allIds.map(id => [id, true])));
+  };
 
-      <div>{topLevel.map(renderL1)}</div>
+  const collapseAll = () => {
+    setExpanded({});
+  };
+
+  return (
+     <div className="space-y-4 max-w-2xl">
+       <div className="flex items-start justify-between gap-4">
+         <div>
+           <h2 className="text-lg font-semibold text-foreground mb-1">Product Categories</h2>
+           <p className="text-sm text-muted-foreground">Organise products with up to 3 levels: Category → Sub-category → Sub-sub-category.</p>
+         </div>
+         <div className="flex gap-2">
+           <Button size="sm" variant="outline" onClick={expandAll}>Expand All</Button>
+           <Button size="sm" variant="outline" onClick={collapseAll}>Collapse All</Button>
+         </div>
+       </div>
+
+       <div>{topLevel.map(renderL1)}</div>
 
       <div className="bg-card border border-border rounded-xl p-4">
         <p className="text-xs text-muted-foreground mb-2 font-semibold uppercase tracking-wider">Add Top-Level Category</p>
