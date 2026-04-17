@@ -36,6 +36,7 @@
       "enum": [
         "Critical",
         "High",
+        "Normal",
         "Medium",
         "Low"
       ]

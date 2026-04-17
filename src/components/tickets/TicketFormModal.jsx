@@ -478,9 +478,22 @@ function CommsSection({ ticketId, ticket, client }) {
 }
 
 export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
+  const getDefault3WorkingDays = () => {
+    const d = new Date();
+    let added = 0;
+    while (added < 3) {
+      d.setDate(d.getDate() + 1);
+      const day = d.getDay();
+      if (day !== 0 && day !== 6) added++;
+    }
+    d.setHours(17, 0, 0, 0);
+    return d.toISOString().slice(0, 16);
+  };
+
   const [form, setForm] = useState(ticket || {
     title: "", description: "", ticket_type: "Break/Fix Onsite", status: "New",
-    priority: "Medium", client_id: "", assigned_to: "", workflow_step: ""
+    priority: "Normal", client_id: "", assigned_to: "", workflow_step: "",
+    due_date: getDefault3WorkingDays()
   });
   const [saving, setSaving] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
@@ -666,7 +679,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Priority</label>
                   <select value={form.priority} onChange={e => set("priority", e.target.value)}
                     className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                    {["Critical", "High", "Medium", "Low"].map(v => <option key={v}>{v}</option>)}
+                    {["Critical", "High", "Normal", "Medium", "Low"].map(v => <option key={v}>{v}</option>)}
                   </select>
                 </div>
                 <div>
