@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Trash2, CreditCard } from "lucide-react";
+import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard } from "lucide-react";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ExportModal from "@/components/shared/ExportModal";
+import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -22,7 +23,43 @@ export default function Invoices() {
   const [showExport, setShowExport] = useState(false);
   const [selected, setSelected] = useState([]);
   const [paymentInvoice, setPaymentInvoice] = useState(null);
+  const [showImport, setShowImport] = useState(false);
+  const [importKey, setImportKey] = useState(0);
   const { py } = useRowHeight();
+
+  const INVOICE_FIELD_MAP = {
+    "Invoice #": "invoice_number", "invoice_number": "invoice_number",
+    "Client": "client_id", "client_id": "client_id",
+    "Status": "status", "status": "status",
+    "Invoice Date": "invoice_date", "invoice_date": "invoice_date",
+    "Due Date": "due_date", "due_date": "due_date",
+    "Subtotal": "subtotal", "subtotal": "subtotal",
+    "VAT Amount": "vat_amount", "vat_amount": "vat_amount",
+    "Total": "total", "total": "total",
+    "Amount Paid": "amount_paid", "amount_paid": "amount_paid",
+    "Payment Terms": "payment_terms", "payment_terms": "payment_terms",
+    "Notes": "notes", "notes": "notes",
+    "Source": "source_type", "source_type": "source_type",
+  };
+
+  const handleImport = async (rows) => {
+    const parseNum = v => v !== undefined && v !== "" ? parseFloat(v) : undefined;
+    await base44.entities.Invoice.bulkCreate(rows.map(r => ({
+      invoice_number: r.invoice_number || "",
+      client_id: r.client_id || "",
+      status: r.status || "Draft",
+      invoice_date: r.invoice_date || new Date().toISOString().slice(0, 10),
+      due_date: r.due_date || "",
+      subtotal: parseNum(r.subtotal),
+      vat_amount: parseNum(r.vat_amount),
+      total: parseNum(r.total),
+      amount_paid: parseNum(r.amount_paid),
+      payment_terms: r.payment_terms || "",
+      notes: r.notes || "",
+      source_type: r.source_type || "Manual",
+    })));
+    load();
+  };
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(i => i.id));
@@ -128,6 +165,7 @@ export default function Invoices() {
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Receipt className="h-6 w-6 text-blue-500" /> Invoices</h1>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
+          <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditInvoice(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Invoice
           </Button>
@@ -205,6 +243,11 @@ export default function Invoices() {
       </div>
       {showExport && (
         <ExportModal title="Invoices" columns={EXPORT_COLUMNS} rows={invoices} clients={clients} onClose={() => setShowExport(false)} />
+      )}
+      {showImport && (
+        <ImportCSVModal key={importKey} title="Invoices" fieldMap={INVOICE_FIELD_MAP} requiredFields={["invoice_number"]}
+          sampleRow={{ invoice_number: "INV-001", client_id: "", status: "Draft", invoice_date: "2024-01-15", due_date: "2024-02-15", subtotal: "100.00", vat_amount: "20.00", total: "120.00", amount_paid: "0", notes: "" }}
+          onImport={handleImport} onClose={() => setShowImport(false)} />
       )}
       {showModal && <InvoiceFormModal invoice={editInvoice} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
       {paymentInvoice && <RecordPaymentModal invoice={paymentInvoice} clients={clients} onClose={() => setPaymentInvoice(null)} onSave={() => { setPaymentInvoice(null); load(); }} />}

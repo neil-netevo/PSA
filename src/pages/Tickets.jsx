@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload } from "lucide-react";
+import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
@@ -51,6 +52,40 @@ export default function Tickets() {
   const [bulkAssignee, setBulkAssignee] = useState("");
   const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
   const { py } = useRowHeight();
+  const [showImport, setShowImport] = useState(false);
+  const [importKey, setImportKey] = useState(0);
+
+  const TICKET_FIELD_MAP = {
+    "Ticket #": "ticket_number", "ticket_number": "ticket_number",
+    "Title": "title", "title": "title",
+    "Description": "description", "description": "description",
+    "Type": "ticket_type", "ticket_type": "ticket_type",
+    "Status": "status", "status": "status",
+    "Priority": "priority", "priority": "priority",
+    "Client": "client_id", "client_id": "client_id",
+    "Assigned To": "assigned_to", "assigned_to": "assigned_to",
+    "Due Date": "due_date", "due_date": "due_date",
+    "SLA Due Date": "sla_due_date", "sla_due_date": "sla_due_date",
+    "Tags": "tags", "tags": "tags",
+    "Notes": "notes",
+  };
+
+  const handleImport = async (rows) => {
+    await base44.entities.Ticket.bulkCreate(rows.map(r => ({
+      ticket_number: r.ticket_number || "",
+      title: r.title || "Imported Ticket",
+      description: r.description || "",
+      ticket_type: r.ticket_type || "Break/Fix Onsite",
+      status: r.status || "New",
+      priority: r.priority || "Medium",
+      client_id: r.client_id || "",
+      assigned_to: r.assigned_to || "",
+      due_date: r.due_date || "",
+      sla_due_date: r.sla_due_date || "",
+      tags: r.tags ? r.tags.split("|").map(t => t.trim()).filter(Boolean) : [],
+    })));
+    load();
+  };
 
   const load = () => {
     Promise.all([
@@ -179,6 +214,7 @@ export default function Tickets() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-accent">List</Button>
           <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
+          <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <ColumnCustomizer columns={ticketCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Ticket
@@ -301,6 +337,11 @@ export default function Tickets() {
       </div>
       </div>
       {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      {showImport && (
+        <ImportCSVModal key={importKey} title="Tickets" fieldMap={TICKET_FIELD_MAP} requiredFields={["title"]}
+          sampleRow={{ ticket_number: "TK-001", title: "Fix printer", description: "", ticket_type: "Break/Fix Onsite", status: "New", priority: "Medium", client_id: "", assigned_to: "", due_date: "" }}
+          onImport={handleImport} onClose={() => setShowImport(false)} />
+      )}
     </div>
   );
 }
