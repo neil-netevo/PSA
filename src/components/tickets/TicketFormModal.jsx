@@ -538,10 +538,29 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     if (!statuses.includes(form.status)) set("status", statuses[0]);
   }, [form.ticket_type]);
 
+  const getNextTicketNumber = async () => {
+    const settings = await base44.entities.AppSetting.filter({ key: "ticket_counter" });
+    let counter = 1;
+    if (settings.length > 0) {
+      counter = (parseInt(settings[0].value) || 0) + 1;
+      await base44.entities.AppSetting.update(settings[0].id, { value: String(counter) });
+    } else {
+      // First ever ticket — seed from existing max
+      const existing = await base44.entities.Ticket.list("-created_date", 500);
+      const maxNum = existing.reduce((max, t) => {
+        const n = parseInt((t.ticket_number || "").replace(/\D/g, "")) || 0;
+        return Math.max(max, n);
+      }, 0);
+      counter = maxNum + 1;
+      await base44.entities.AppSetting.create({ key: "ticket_counter", value: String(counter) });
+    }
+    return String(counter).padStart(4, "0");
+  };
+
   const save = async () => {
     setSaving(true);
     const data = { ...form };
-    if (!data.ticket_number) data.ticket_number = `TK${Date.now().toString().slice(-6)}`;
+    if (!data.ticket_number) data.ticket_number = await getNextTicketNumber();
 
     // Calculate stock adjustments
     const oldParts = ticket?.parts || [];
@@ -586,7 +605,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     let ticketId = ticket?.id;
     if (!ticketId) {
       const data = { ...form };
-      if (!data.ticket_number) data.ticket_number = `TK${Date.now().toString().slice(-6)}`;
+      if (!data.ticket_number) data.ticket_number = await getNextTicketNumber();
       const created = await base44.entities.Ticket.create(data);
       ticketId = created.id;
     } else {
