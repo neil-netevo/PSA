@@ -14,6 +14,7 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
     payment_date: new Date().toISOString().split("T")[0],
     reference: "",
     notes: "",
+    isRefund: false,
   });
   const [saving, setSaving] = useState(false);
   const [availableCredits, setAvailableCredits] = useState([]);
@@ -87,19 +88,20 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
       }
     }
 
-    // Add regular payment if amount entered
+    // Add regular payment or refund if amount entered
     if (form.amount && parseFloat(form.amount) > 0) {
+      const paymentAmount = form.isRefund ? -parseFloat(form.amount) : parseFloat(form.amount);
       payments.push({
         id: `pay_${Date.now()}`,
         payment_type: form.payment_type,
-        amount: parseFloat(form.amount),
+        amount: paymentAmount,
         payment_date: form.payment_date,
         reference: form.reference,
         notes: form.notes,
       });
-      totalAdded += parseFloat(form.amount);
+      totalAdded += paymentAmount;
 
-      if (form.payment_type === "On Account") {
+      if (form.payment_type === "On Account" && !form.isRefund) {
         await base44.entities.ClientCredit.create({
           client_id: invoice.client_id,
           amount: parseFloat(form.amount),
@@ -155,6 +157,12 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
           </div>
 
           <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2">
+              <label className="flex items-center gap-2 text-xs text-slate-400 mb-3 cursor-pointer">
+                <input type="checkbox" checked={form.isRefund} onChange={e => set("isRefund", e.target.checked)} className="rounded" />
+                <span>This is a refund</span>
+              </label>
+            </div>
             <div className="col-span-2">
               <label className="text-xs text-slate-400 mb-1 block">Payment Method</label>
               <select value={form.payment_type} onChange={e => set("payment_type", e.target.value)}
@@ -220,6 +228,12 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
                   <span className="text-xs text-slate-500">max £{Math.min(totalAvailableCredit, balance).toFixed(2)}</span>
                 </div>
               )}
+            </div>
+          )}
+
+          {form.isRefund && (
+            <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-xs text-red-300">
+              <span className="font-medium">Refund Mode:</span> This will reduce the amount paid and increase the balance due.
             </div>
           )}
 
