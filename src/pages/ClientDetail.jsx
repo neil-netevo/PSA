@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button";
 import {
   ArrowLeft, Edit, Archive, RefreshCw, AlertTriangle, Building2,
   User, MapPin, Link2, Monitor, FileText, ReceiptText, ClipboardList,
-  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2
+  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2, Wallet
 } from "lucide-react";
 import ClientFormModal from "@/components/clients/ClientFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
-import QuoteFormModal from "@/components/quotes/QuoteFormModal";
+import TakePaymentModal from "@/components/invoices/TakePaymentModal";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
@@ -50,6 +50,7 @@ export default function ClientDetail() {
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState("");
   const [showAddDropdown, setShowAddDropdown] = useState(false);
+  const [showTakePayment, setShowTakePayment] = useState(false);
   const [editTicket, setEditTicket] = useState(null);
 
   const load = async () => {
@@ -195,8 +196,11 @@ export default function ClientDetail() {
                 <button onClick={() => { setEditAsset({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
                   <Monitor className="h-3.5 w-3.5 text-blue-500" /> Asset
                 </button>
-                <button onClick={() => { setEditQuote({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                <button onClick={() => { navigate(`/new-quote?client_id=${id}`); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
                   <FileText className="h-3.5 w-3.5 text-blue-500" /> Quote
+                </button>
+                <button onClick={() => { setShowTakePayment(true); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
+                  <Wallet className="h-3.5 w-3.5 text-green-500" /> Payment
                 </button>
                 <button onClick={() => { setEditContract({ client_id: id }); setShowAddDropdown(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2">
                   <Shield className="h-3.5 w-3.5 text-blue-500" /> Contract
@@ -409,7 +413,7 @@ export default function ClientDetail() {
             </tr></thead>
             <tbody>
               {quotes.length === 0 ? <tr><td colSpan={5} className="text-center py-10 text-muted-foreground">No quotes</td></tr> : quotes.map(q => (
-                 <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditQuote(q)}>
+                 <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => navigate(`/quote/${q.id}`)}>
                   <td className="px-4 py-2.5 font-mono text-xs">{q.quote_number}</td>
                   <td className="px-4 py-2.5 font-medium">{q.title}</td>
                   <td className="px-4 py-2.5 text-xs text-muted-foreground">{q.quote_date}</td>
@@ -527,12 +531,12 @@ export default function ClientDetail() {
           onSave={() => { setPaymentInvoice(null); load(); }}
         />
       )}
-      {editQuote && (
-        <QuoteFormModal
-          quote={editQuote}
+      {showTakePayment && (
+        <TakePaymentModal
           clients={allClients}
-          onClose={() => setEditQuote(null)}
-          onSave={() => { setEditQuote(null); load(); }}
+          initialClientId={id}
+          onClose={() => setShowTakePayment(false)}
+          onSave={() => setShowTakePayment(false)}
         />
       )}
       {editContract && (
