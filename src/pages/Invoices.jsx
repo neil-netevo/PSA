@@ -235,6 +235,24 @@ export default function Invoices() {
         ${inv.amount_paid ? `<p>Paid: £${inv.amount_paid.toFixed(2)}</p><p>Balance: £${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</p>` : ""}
       </div>
       ${inv.notes ? `<div style="margin-top:30px;padding-top:20px;border-top:1px solid #ddd"><p><strong>Notes:</strong> ${inv.notes}</p></div>` : ""}
+      <div style="margin-top:40px;padding-top:20px;border-top:2px solid #333;font-size:11px;line-height:1.6;color:#333">
+        <p style="margin:0 0 10px 0"><strong>DISCLAIMER:</strong><br>Cleared payment for all hardware is required prior to the placement of any orders.</p>
+        <p style="margin:0 0 10px 0"><strong>PAYMENT DETAILS:</strong><br>
+        Bank Name: Barclays Bank<br>
+        Account Name: Click IT Group Ltd<br>
+        Account Number: 23904121<br>
+        Sort Code: 20-84-13<br>
+        SWIFTBIC: BUKBGB22<br>
+        IBAN: GB48 BUKB 2084 1323 9041 21<br>
+        <br>
+        Cheques made payable to Click IT Group Ltd<br>
+        or by Direct Debit using GoCardless service click on the link below to setup<br>
+        <a href="https://pay.gocardless.com/AL000052Y2Q9E7" style="color:#2563eb">https://pay.gocardless.com/AL000052Y2Q9E7</a><br>
+        You will then set up a direct debit agreement whereby we invoice via GoCardless then if you are happy with the invoice you agree to pay.</p>
+        <p style="margin:0 0 10px 0"><strong>Queries or Corrections:</strong><br>
+        Any queries or questions to be raised within 5 days of invoice - contact@clickitgroup.co.uk<br>
+        All goods remain the property of Click IT Group Ltd until payment has been received in full</p>
+      </div>
     </body></html>`);
     w.document.close(); w.print();
   };
