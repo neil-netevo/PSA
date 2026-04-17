@@ -19,10 +19,10 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   });
   const isPaid = invoice?.status === "Paid";
   const today = new Date().toISOString().split("T")[0];
-  const normaliseItems = (items) => (items || []).map(it => {
-    const price = parseFloat(it.price ?? it.unit_price ?? 0);
-    return { ...it, price: isNaN(price) ? 0 : price };
-  });
+  const normaliseItems = (items) => (items || []).map(it => ({
+    ...it,
+    price: Number(it.price ?? it.unit_price ?? 0) || 0
+  }));
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
     invoice_number: "",
     client_id: "", client_po_ref: "", invoice_date: today, due_date: "", status: "Draft",
