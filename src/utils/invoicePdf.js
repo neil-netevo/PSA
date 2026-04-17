@@ -6,7 +6,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
     <html>
       <head>
         <style>
-          body { font-family: Arial, sans-serif; padding: 40px; color: #333; }
+          body { font-family: Arial, sans-serif; padding: 10mm; color: #333; margin: 0; }
           table { width: 100%; border-collapse: collapse; }
           th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; }
           th { background: #f5f5f5; }
@@ -104,10 +104,12 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
   document.body.removeChild(container);
 
   const pdf = new jsPDF('p', 'mm', 'a4');
-  const imgWidth = 210;
+  const pageWidth = 210;
+  const marginSize = 10;
+  const imgWidth = pageWidth - (marginSize * 2);
   const imgHeight = (canvas.height * imgWidth) / canvas.width;
   const imgData = canvas.toDataURL('image/png');
-  pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+  pdf.addImage(imgData, 'PNG', marginSize, marginSize, imgWidth, imgHeight);
 
   return pdf;
 }
