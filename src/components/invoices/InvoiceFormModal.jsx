@@ -10,6 +10,7 @@ import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave }) {
   const [clients] = useState(initialClients || []);
   const [selectedClient, setSelectedClient] = useState(() => (initialClients || []).find(c => c.id === invoice?.client_id) || null);
+  const isPaid = invoice?.status === "Paid";
   const today = new Date().toISOString().split("T")[0];
   const normaliseItems = (items) => (items || []).map(it => ({ ...it, price: parseFloat(it.price ?? it.unit_price ?? 0) }));
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
@@ -71,8 +72,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      {showPicker && <ProductPickerModal onSelect={addProductAsItem} onClose={() => setShowPicker(false)} />}
-      {showPayment && invoice?.id && (
+      {showPicker && !isPaid && <ProductPickerModal onSelect={addProductAsItem} onClose={() => setShowPicker(false)} />}
+      {showPayment && invoice?.id && !isPaid && (
         <RecordPaymentModal invoice={form} clients={clients} onClose={() => setShowPayment(false)}
           onSave={() => { setShowPayment(false); onSave(); }} />
       )}
@@ -80,73 +81,85 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
         <div className="flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0">
           <h2 className="text-lg font-semibold text-slate-900">{invoice ? "Edit Invoice" : "New Invoice"}</h2>
           <div className="flex items-center gap-2">
-            {invoice?.id && (
+            {invoice?.id && !isPaid && (
               <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-600 hover:bg-green-50">
                 <CreditCard className="h-4 w-4 mr-1" /> Record Payment
               </Button>
             )}
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-              {saving ? "Saving..." : "Save Invoice"}
-            </Button>
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            {!isPaid && (
+              <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+                {saving ? "Saving..." : "Save Invoice"}
+              </Button>
+            )}
             <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
           </div>
         </div>
+        {isPaid && (
+          <div className="mx-4 mt-4 px-4 py-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2 text-sm text-green-800">
+            <CreditCard className="h-4 w-4 flex-shrink-0" />
+            This invoice is <strong>Paid</strong> and is locked. To make changes, remove a payment via <em>Manage Payments</em>.
+          </div>
+        )}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Invoice #</label>
-              <Input value={form.invoice_number} onChange={e => set("invoice_number", e.target.value)} className="bg-white border-slate-300 text-slate-900 text-sm" />
+              <Input value={form.invoice_number} onChange={e => set("invoice_number", e.target.value)} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" />
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Client</label>
               <ClientSearchPicker
                 selectedClient={selectedClient}
-                onSelect={c => { setSelectedClient(c); set("client_id", c?.id || ""); }}
+                onSelect={c => { if (isPaid) return; setSelectedClient(c); set("client_id", c?.id || ""); }}
+                disabled={isPaid}
               />
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Status</label>
-              <select value={form.status} onChange={e => set("status", e.target.value)} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
+              <select value={form.status} onChange={e => set("status", e.target.value)} disabled={isPaid} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 disabled:opacity-60 disabled:cursor-not-allowed">
                 {["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial"].map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Invoice Date</label>
-              <Input type="date" value={form.invoice_date} onChange={e => set("invoice_date", e.target.value)} className="bg-white border-slate-300 text-slate-900 text-sm" />
+              <Input type="date" value={form.invoice_date} onChange={e => set("invoice_date", e.target.value)} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" />
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Due Date</label>
-              <Input type="date" value={form.due_date || ""} onChange={e => set("due_date", e.target.value)} className="bg-white border-slate-300 text-slate-900 text-sm" />
+              <Input type="date" value={form.due_date || ""} onChange={e => set("due_date", e.target.value)} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" />
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Amount Paid</label>
-              <Input type="number" value={form.amount_paid || 0} onChange={e => set("amount_paid", parseFloat(e.target.value))} className="bg-white border-slate-300 text-slate-900 text-sm" />
+              <Input type="number" value={form.amount_paid || 0} onChange={e => set("amount_paid", parseFloat(e.target.value))} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" />
             </div>
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-slate-700">Line Items</label>
+            <label className="text-sm font-medium text-slate-700">Line Items</label>
+            {!isPaid && (
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} className="h-7 text-xs"><Package className="h-3 w-3 mr-1" /> From Products</Button>
                 <Button variant="outline" size="sm" onClick={addItem} className="h-7 text-xs"><Plus className="h-3 w-3 mr-1" /> Manual</Button>
               </div>
+            )}
             </div>
             <div className="space-y-2">
-              {(form.items || []).map((item, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-2 items-start">
-                  <div className="col-span-5 space-y-1">
-                    <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" className="bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                    <Input value={item.short_description || ""} onChange={e => updateItem(idx, "short_description", e.target.value)} placeholder="Short description (optional)" className="bg-white border-slate-300 text-slate-600 text-xs h-7" />
-                  </div>
-                  <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                  <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0)} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                  <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                  <span className="col-span-1 text-green-700 text-xs text-right font-medium">£{(Math.round((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1) * 100) / 100).toFixed(2)}</span>
-                  <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-400 hover:text-red-500 flex justify-center"><Trash2 className="h-4 w-4" /></button>
+            {(form.items || []).map((item, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-2 items-start">
+                <div className="col-span-5 space-y-1">
+                  <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                  <Input value={item.short_description || ""} onChange={e => updateItem(idx, "short_description", e.target.value)} placeholder="Short description (optional)" disabled={isPaid} className="bg-white border-slate-300 text-slate-600 text-xs h-7" />
                 </div>
-              ))}
+                <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <Input type="number" step="0.01" value={parseFloat(item.price ?? item.unit_price ?? 0)} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="Price" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <span className="col-span-1 text-green-700 text-xs text-right font-medium">£{(Math.round((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1) * 100) / 100).toFixed(2)}</span>
+                {!isPaid && <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-400 hover:text-red-500 flex justify-center"><Trash2 className="h-4 w-4" /></button>}
+                {isPaid && <span className="col-span-1" />}
+              </div>
+            ))}
             </div>
           </div>
 
@@ -160,7 +173,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
           <div>
             <label className="text-xs text-slate-500 mb-1 block">Notes</label>
-            <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 resize-none" />
+            <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} disabled={isPaid} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 resize-none disabled:opacity-60 disabled:cursor-not-allowed" />
           </div>
         </div>
 

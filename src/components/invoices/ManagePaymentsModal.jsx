@@ -29,6 +29,7 @@ export default function ManagePaymentsModal({ invoice, clients, onClose, onSave 
   const [payments, setPayments] = useState(
     (invoice.payments || []).map((p, i) => ({ ...p, _idx: i }))
   );
+  const isPaid = invoice.status === "Paid";
   const [pendingLog, setPendingLog] = useState([]);
   const [editingIdx, setEditingIdx] = useState(null);
   const [editForm, setEditForm] = useState({});
@@ -167,6 +168,11 @@ export default function ManagePaymentsModal({ invoice, clients, onClose, onSave 
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
+          {isPaid && tab === "payments" && (
+            <div className="px-3 py-2.5 bg-green-500/10 border border-green-500/30 rounded-lg text-xs text-green-300 mb-2">
+              This invoice is <strong>Paid</strong>. You can only remove payments to unlock editing. Adding or editing payments is disabled.
+            </div>
+          )}
           {tab === "payments" ? (
             <>
               {payments.length === 0 && (
@@ -236,11 +242,13 @@ export default function ManagePaymentsModal({ invoice, clients, onClose, onSave 
                         {parseFloat(p.amount) < 0 ? "-" : "+"}£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}
                       </span>
                       <div className="flex gap-1 flex-shrink-0">
-                        <button onClick={() => startEdit(p)} title="Edit"
-                          className="p-1.5 rounded text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors">
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </button>
-                        {parseFloat(p.amount) > 0 && (
+                        {!isPaid && (
+                          <button onClick={() => startEdit(p)} title="Edit"
+                            className="p-1.5 rounded text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors">
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {!isPaid && parseFloat(p.amount) > 0 && (
                           <button onClick={() => setConfirm({ idx: p._idx, action: "refund" })} title="Refund"
                             className="p-1.5 rounded text-slate-400 hover:text-orange-400 hover:bg-orange-500/10 transition-colors">
                             <RefreshCw className="h-3.5 w-3.5" />
