@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer } from "lucide-react";
+import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +55,7 @@ export default function Tickets() {
   const { py } = useRowHeight();
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
+  const [printing, setPrinting] = useState(false);
 
   const TICKET_FIELD_MAP = {
     "Ticket #": "ticket_number", "ticket_number": "ticket_number",
@@ -133,6 +135,53 @@ export default function Tickets() {
   const statusColors = { New: "blue", Assigned: "purple", Resolved: "green", Escalated: "red", "Waiting on Client": "yellow", "In Diagnosis": "orange", "Repair in Progress": "purple", "QC Testing": "cyan", "Ready for Collection": "green", "Awaiting Parts": "yellow", "Awaiting Device": "slate" };
 
   const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
+
+  const handlePrintLabel = async (ticket) => {
+    if (!ticket.client_id || !ticket.ticket_number) {
+      alert("Ticket must have a client and ticket number to print label");
+      return;
+    }
+    try {
+      setPrinting(true);
+      const client = clients.find(c => c.id === ticket.client_id);
+      const barcodeUrl = await generateBarcodeUrl(ticket.ticket_number);
+      const html = await generateTicketLabel(ticket, client, barcodeUrl);
+      printLabel(html);
+    } catch (err) {
+      console.error("Label printing failed:", err);
+      alert("Failed to generate label. Check console for details.");
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const handleBulkPrintLabels = async () => {
+    if (selected.length === 0) {
+      alert("Select tickets to print labels");
+      return;
+    }
+    try {
+      setPrinting(true);
+      for (const ticketId of selected) {
+        const ticket = filtered.find(t => t.id === ticketId);
+        if (!ticket.client_id || !ticket.ticket_number) continue;
+        const client = clients.find(c => c.id === ticket.client_id);
+        const barcodeUrl = await generateBarcodeUrl(ticket.ticket_number);
+        const html = await generateTicketLabel(ticket, client, barcodeUrl);
+        const printWindow = window.open('', '', 'height=600,width=800');
+        printWindow.document.write(html);
+        printWindow.document.close();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        printWindow.print();
+      }
+      setSelected([]);
+    } catch (err) {
+      console.error("Bulk label printing failed:", err);
+      alert("Failed to generate labels. Check console for details.");
+    } finally {
+      setPrinting(false);
+    }
+  };
 
   const filtered = useMemo(() => tickets
     .filter(t => {
@@ -241,6 +290,9 @@ export default function Tickets() {
             {[...new Set(tickets.filter(t => t.assigned_to).map(t => t.assigned_to))].map(a => <option key={a} value={a}>{a}</option>)}
             <option value="_">— Unassign —</option>
           </select>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleBulkPrintLabels} disabled={printing}>
+            <Printer className="h-3.5 w-3.5 mr-1" /> Print Labels
+          </Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}>
             <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
           </Button>
@@ -327,6 +379,7 @@ export default function Tickets() {
                 <td className={`px-4 ${py} w-16`}>
                   <div className="flex gap-1 items-center">
                     <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7 px-1.5">View</Button></Link>
+                    <button onClick={() => handlePrintLabel(t)} disabled={printing} title="Print label" className="text-xs px-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50"><Printer className="h-3 w-3" /></button>
                     <button onClick={() => { setEditTicket(t); setShowModal(true); }} className="text-xs px-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"><Ticket className="h-3 w-3" /></button>
                   </div>
                 </td>
