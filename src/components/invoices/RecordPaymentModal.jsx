@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, CreditCard, Wallet, Building2 } from "lucide-react";
+import { X, CreditCard, Wallet, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -16,8 +16,13 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
     notes: "",
   });
   const [saving, setSaving] = useState(false);
+  const [availableCredits, setAvailableCredits] = useState([]);
+  const [applyCredit, setApplyCredit] = useState(false);
+  const [creditAmountToApply, setCreditAmountToApply] = useState("");
   const balance = Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0));
   const client = clients?.find(c => c.id === invoice.client_id);
+
+  const totalAvailableCredit = availableCredits.reduce((sum, c) => sum + (c.amount - (c.amount_used || 0)), 0);
 
   useEffect(() => {
     base44.entities.AppSetting.filter({ key: "payment_methods" }).then(res => {
@@ -25,6 +30,16 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
         try { setPaymentMethods(JSON.parse(res[0].value)); } catch {}
       }
     }).catch(() => {});
+
+    if (invoice.client_id) {
+      Promise.all([
+        base44.entities.ClientCredit.filter({ client_id: invoice.client_id, status: "Available" }),
+        base44.entities.ClientCredit.filter({ client_id: invoice.client_id, status: "Partially Used" }),
+      ]).then(([av, pa]) => {
+        const all = [...av, ...pa].filter(c => (c.amount - (c.amount_used || 0)) > 0);
+        setAvailableCredits(all);
+      }).catch(() => {});
+    }
   }, []);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -38,34 +53,70 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
   };
 
   const save = async () => {
-    if (!form.amount || form.amount <= 0) { alert("Enter a valid amount."); return; }
     setSaving(true);
 
-    const payment = {
-      id: `pay_${Date.now()}`,
-      payment_type: form.payment_type,
-      amount: parseFloat(form.amount),
-      payment_date: form.payment_date,
-      reference: form.reference,
-      notes: form.notes,
-    };
+    const payments = [...(invoice.payments || [])];
+    let totalAdded = 0;
 
-    const payments = [...(invoice.payments || []), payment];
-    const newAmountPaid = Math.round(((invoice.amount_paid || 0) + parseFloat(form.amount)) * 100) / 100;
-    const newStatus = computeStatus(invoice.total || 0, newAmountPaid, invoice.due_date, invoice.status);
+    // Apply credit if selected
+    if (applyCredit && parseFloat(creditAmountToApply) > 0) {
+      const creditAmt = Math.min(parseFloat(creditAmountToApply), balance, totalAvailableCredit);
+      if (creditAmt > 0) {
+        payments.push({
+          id: `pay_${Date.now()}_cr`,
+          payment_type: "Credit",
+          amount: creditAmt,
+          payment_date: form.payment_date,
+          reference: "Applied from account credit",
+        });
+        totalAdded += creditAmt;
 
-    if (form.payment_type === "On Account") {
-      await base44.entities.ClientCredit.create({
-        client_id: invoice.client_id,
-        amount: parseFloat(form.amount),
-        amount_used: 0,
-        payment_type: "On Account",
-        payment_date: form.payment_date,
-        reference: form.reference || `Credit for INV${invoice.invoice_number}`,
-        notes: form.notes,
-        status: "Available",
-      });
+        // Deduct from credit records oldest first
+        let remaining = creditAmt;
+        for (const cr of availableCredits) {
+          if (remaining <= 0) break;
+          const crAvail = cr.amount - (cr.amount_used || 0);
+          const toDeduct = Math.min(remaining, crAvail);
+          const newUsed = (cr.amount_used || 0) + toDeduct;
+          await base44.entities.ClientCredit.update(cr.id, {
+            amount_used: newUsed,
+            status: newUsed >= cr.amount ? "Fully Used" : "Partially Used",
+          });
+          remaining -= toDeduct;
+        }
+      }
     }
+
+    // Add regular payment if amount entered
+    if (form.amount && parseFloat(form.amount) > 0) {
+      payments.push({
+        id: `pay_${Date.now()}`,
+        payment_type: form.payment_type,
+        amount: parseFloat(form.amount),
+        payment_date: form.payment_date,
+        reference: form.reference,
+        notes: form.notes,
+      });
+      totalAdded += parseFloat(form.amount);
+
+      if (form.payment_type === "On Account") {
+        await base44.entities.ClientCredit.create({
+          client_id: invoice.client_id,
+          amount: parseFloat(form.amount),
+          amount_used: 0,
+          payment_type: "On Account",
+          payment_date: form.payment_date,
+          reference: form.reference || `Credit for INV-${invoice.invoice_number}`,
+          notes: form.notes,
+          status: "Available",
+        });
+      }
+    }
+
+    if (totalAdded <= 0) { alert("Enter an amount or apply credit."); setSaving(false); return; }
+
+    const newAmountPaid = Math.round(((invoice.amount_paid || 0) + totalAdded) * 100) / 100;
+    const newStatus = computeStatus(invoice.total || 0, newAmountPaid, invoice.due_date, invoice.status);
 
     await base44.entities.Invoice.update(invoice.id, { payments, amount_paid: newAmountPaid, status: newStatus });
 
@@ -131,10 +182,35 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
             </div>
           </div>
 
+          {/* Available credit */}
+          {totalAvailableCredit > 0 && (
+            <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-green-300 flex items-center gap-1.5">
+                  <Wallet className="h-3.5 w-3.5" />
+                  Client has <strong>£{totalAvailableCredit.toFixed(2)}</strong> available credit
+                </span>
+                <button onClick={() => { setApplyCredit(v => !v); setCreditAmountToApply(Math.min(totalAvailableCredit, balance).toFixed(2)); }}
+                  className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${applyCredit ? "bg-green-600 text-white" : "bg-green-500/20 text-green-300 hover:bg-green-500/40"}`}>
+                  {applyCredit ? "✓ Applying Credit" : "Apply Credit"}
+                </button>
+              </div>
+              {applyCredit && (
+                <div className="flex items-center gap-2">
+                  <label className="text-xs text-slate-400 whitespace-nowrap">Credit to apply (£)</label>
+                  <Input type="number" step="0.01" min="0" max={Math.min(totalAvailableCredit, balance)}
+                    value={creditAmountToApply} onChange={e => setCreditAmountToApply(e.target.value)}
+                    className="bg-slate-800 border-slate-700 text-white text-sm h-7 w-28" />
+                  <span className="text-xs text-slate-500">max £{Math.min(totalAvailableCredit, balance).toFixed(2)}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           {form.payment_type === "On Account" && (
             <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-xs text-blue-300">
               <Wallet className="h-3.5 w-3.5 inline mr-1" />
-              This payment will be stored as a client credit and automatically allocated to future invoices.
+              This payment will be stored as a client credit and can be applied to future invoices.
             </div>
           )}
 

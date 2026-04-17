@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard } from "lucide-react";
+import { Receipt, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet } from "lucide-react";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
+import TakePaymentModal from "@/components/invoices/TakePaymentModal";
 import ExportModal from "@/components/shared/ExportModal";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export default function Invoices() {
   const [showExport, setShowExport] = useState(false);
   const [selected, setSelected] = useState([]);
   const [paymentInvoice, setPaymentInvoice] = useState(null);
+  const [showTakePayment, setShowTakePayment] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const { py } = useRowHeight();
@@ -166,6 +168,7 @@ export default function Invoices() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
+          <Button variant="outline" size="sm" className="border-green-600 text-green-600 hover:bg-green-50" onClick={() => setShowTakePayment(true)}><Wallet className="h-4 w-4 mr-1" /> Take Payment</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditInvoice(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Invoice
           </Button>
@@ -251,6 +254,7 @@ export default function Invoices() {
       )}
       {showModal && <InvoiceFormModal invoice={editInvoice} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
       {paymentInvoice && <RecordPaymentModal invoice={paymentInvoice} clients={clients} onClose={() => setPaymentInvoice(null)} onSave={() => { setPaymentInvoice(null); load(); }} />}
+      {showTakePayment && <TakePaymentModal clients={clients} onClose={() => setShowTakePayment(false)} onSave={() => setShowTakePayment(false)} />}
     </div>
   );
 }
