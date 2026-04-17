@@ -172,7 +172,14 @@ export default function Invoices() {
     .filter(i => {
       if (!isInPeriod(i.invoice_date)) return false;
       if (filterPeriod === "custom" && !isInCustomRange(i.invoice_date)) return false;
-      if (statusFilter !== "All" && i.status !== statusFilter) return false;
+      if (statusFilter !== "All") {
+        if (statusFilter === "Outstanding") {
+          const outstanding = (i.total || 0) - (i.amount_paid || 0);
+          if (outstanding <= 0) return false;
+        } else if (i.status !== statusFilter) {
+          return false;
+        }
+      }
       const amt = parseFloat(i.total) || 0;
       if (filterAmountMin !== "" && amt < parseFloat(filterAmountMin)) return false;
       if (filterAmountMax !== "" && amt > parseFloat(filterAmountMax)) return false;
@@ -343,7 +350,7 @@ export default function Invoices() {
           {/* Status buttons (invoices only) */}
           {view === "invoices" && (
             <div className="flex gap-1 flex-wrap">
-              {["All", "Draft", "Sent", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
+              {["All", "Draft", "Outstanding", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
                 <button key={s} onClick={() => setStatusFilter(s)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
               ))}
