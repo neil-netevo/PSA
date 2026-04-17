@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -24,6 +24,17 @@ export default function NewQuote() {
   const [selectedClient, setSelectedClient] = useState(null);
   const [valid_until, setValidUntil] = useState(format(addDays(new Date(), 30), "yyyy-MM-dd"));
   const [staffPrompt, setStaffPrompt] = useState("");
+
+  // Auto-select client from URL param
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const clientId = params.get("client_id");
+    if (clientId) {
+      base44.entities.Client.filter({ id: clientId }).then(results => {
+        if (results?.[0]) setSelectedClient(results[0]);
+      });
+    }
+  }, []);
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Quote.create(data),
