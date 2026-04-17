@@ -91,9 +91,11 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   };
 
   const updateItem = (idx, field, val) => {
-    const updatedItem = { ...form.items[idx], [field]: field === "price" ? (val ? parseFloat(val) : 0) : val };
-    const items = form.items.map((item, i) => i === idx ? updatedItem : item);
-    setForm(f => ({ ...f, items, ...calcTotals(items) }));
+    setForm(f => {
+      const updatedItem = { ...f.items[idx], [field]: field === "price" ? (val ? parseFloat(val) : 0) : val };
+      const items = f.items.map((item, i) => i === idx ? updatedItem : item);
+      return { ...f, items, ...calcTotals(items) };
+    });
   };
 
   const removeItem = (idx) => {
