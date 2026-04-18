@@ -258,7 +258,7 @@ export default function EPOS() {
                 <button onClick={() => updateQty(idx, item.qty - 1)} className="w-10 h-10 rounded-lg bg-background border border-border text-foreground text-xl font-bold flex items-center justify-center active:scale-95 touch-manipulation">−</button>
                 <span className="text-base text-foreground w-8 text-center font-semibold">{item.qty}</span>
                 <button onClick={() => updateQty(idx, item.qty + 1)} className="w-10 h-10 rounded-lg bg-background border border-border text-foreground text-xl font-bold flex items-center justify-center active:scale-95 touch-manipulation">+</button>
-                <input type="number" value={item.price} onChange={e => updatePrice(idx, e.target.value)} className="flex-1 bg-background border border-input rounded-lg px-3 py-2 text-sm text-foreground min-w-0" />
+                <input type="number" value={item.price.toFixed(2)} onChange={e => updatePrice(idx, e.target.value)} step="0.01" className="flex-1 bg-background border border-input rounded-lg px-3 py-3 text-base font-medium text-foreground min-w-0" />
                 <span className="text-green-600 text-sm font-semibold">£{(item.price * item.qty).toFixed(2)}</span>
               </div>
             </div>
