@@ -82,7 +82,7 @@ export default function Products() {
 
   const load = () => {
     Promise.all([
-      base44.entities.Product.list(),
+      base44.entities.Product.list(undefined, 5000),
       base44.entities.ProductCategory.list()
     ]).then(([p, c]) => { setProducts(p); setCategories(c); setLoading(false); });
   };
@@ -189,7 +189,7 @@ export default function Products() {
         else toCreate.push(row);
       }
 
-      const BATCH = 5;
+      const BATCH = 20;
       for (let i = 0; i < toUpdate.length; i += BATCH) {
         await Promise.all(toUpdate.slice(i, i + BATCH).map(({ id, data }) => base44.entities.Product.update(id, data)));
       }
