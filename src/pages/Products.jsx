@@ -56,6 +56,7 @@ export default function Products() {
   const [showTargetImport, setShowTargetImport] = useState(false);
   const [showBulkCategory, setShowBulkCategory] = useState(false);
   const [showDisabled, setShowDisabled] = useState(false);
+  const [inStockOnly, setInStockOnly] = useState(false);
   const fileRef = useRef();
   const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS, user?.id);
   const { py } = useRowHeight();
@@ -102,6 +103,7 @@ export default function Products() {
     })
     .filter(p => catFilter === "All" || p.category_id === catFilter)
     .filter(p => typeFilter === "All" || p.product_type === typeFilter)
+    .filter(p => !inStockOnly || (p.stock_quantity > 0))
     .sort((a, b) => {
       const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
       if (typeof av === "number") return sortDir === "asc" ? av - bv : bv - av;
@@ -250,6 +252,10 @@ export default function Products() {
         <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
           <input type="checkbox" checked={showDisabled} onChange={e => setShowDisabled(e.target.checked)} className="rounded" />
           Show Disabled
+        </label>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
+          <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
+          In Stock Only
         </label>
       </div>
       </div>
