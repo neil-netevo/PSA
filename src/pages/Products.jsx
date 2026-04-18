@@ -74,6 +74,11 @@ export default function Products() {
     setSelected([]); load();
   };
 
+  const bulkDisable = async () => {
+    await Promise.all(selected.map(id => base44.entities.Product.update(id, { disabled: true })));
+    setSelected([]); load();
+  };
+
   const load = () => {
     Promise.all([
       base44.entities.Product.list(),
@@ -223,6 +228,7 @@ export default function Products() {
           <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Activate</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Deactivate</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs text-orange-600 border-orange-300 hover:bg-orange-50" onClick={bulkDisable}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Disable</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-purple-600 border-purple-300 hover:bg-purple-50" onClick={() => setShowBulkCategory(true)}><Tag className="h-3.5 w-3.5 mr-1" /> Set Category</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
           <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
