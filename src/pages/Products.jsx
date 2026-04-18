@@ -50,13 +50,23 @@ function CategoryMultiSelect({ categories, value, onChange }) {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  const allIds = categories.map(c => c.id);
+  const allSelected = value.length === 0 || value.length === categories.length;
+
   const toggle = (id) => {
-    onChange(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+    if (value.length === 0) {
+      // currently "all" — switch to all minus this one
+      onChange(allIds.filter(x => x !== id));
+    } else {
+      onChange(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+    }
   };
 
-  const label = value.length === 0 ? "All Categories" : value.length === 1
-    ? categories.find(c => c.id === value[0])?.name || "1 selected"
-    : `${value.length} categories`;
+  const label = value.length === 0 || value.length === categories.length
+    ? "All Categories"
+    : value.length === 1
+      ? categories.find(c => c.id === value[0])?.name || "1 selected"
+      : `${value.length} of ${categories.length}`;
 
   return (
     <div className="relative" ref={ref}>
@@ -72,22 +82,28 @@ function CategoryMultiSelect({ categories, value, onChange }) {
           <div className="p-1">
             <button
               onClick={() => onChange([])}
-              className={`w-full text-left px-3 py-1.5 text-sm rounded hover:bg-muted flex items-center gap-2 ${value.length === 0 ? "text-blue-600 font-medium" : "text-foreground"}`}
+              className={`w-full text-left px-3 py-1.5 text-sm rounded hover:bg-muted flex items-center gap-2 ${allSelected ? "text-blue-600 font-medium" : "text-foreground"}`}
             >
+              <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${allSelected ? "bg-blue-600 border-blue-600" : "border-input"}`}>
+                {allSelected && <span className="text-white text-xs">✓</span>}
+              </div>
               All Categories
             </button>
-            {categories.map(c => (
-              <button
-                key={c.id}
-                onClick={() => toggle(c.id)}
-                className="w-full text-left px-3 py-1.5 text-sm rounded hover:bg-muted flex items-center gap-2"
-              >
-                <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${value.includes(c.id) ? "bg-blue-600 border-blue-600" : "border-input"}`}>
-                  {value.includes(c.id) && <span className="text-white text-xs">✓</span>}
-                </div>
-                <span className="truncate">{c.name}</span>
-              </button>
-            ))}
+            {categories.map(c => {
+              const checked = value.length === 0 || value.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => toggle(c.id)}
+                  className="w-full text-left px-3 py-1.5 text-sm rounded hover:bg-muted flex items-center gap-2"
+                >
+                  <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${checked ? "bg-blue-600 border-blue-600" : "border-input"}`}>
+                    {checked && <span className="text-white text-xs">✓</span>}
+                  </div>
+                  <span className="truncate">{c.name}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
