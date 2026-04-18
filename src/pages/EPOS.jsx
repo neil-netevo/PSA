@@ -26,6 +26,7 @@ export default function EPOS() {
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("tiles");
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [priceKeypad, setPriceKeypad] = useState(null); // { idx, value }
   const barcodeRef = useRef();
 
   useEffect(() => {
@@ -258,7 +259,14 @@ export default function EPOS() {
                 <button onClick={() => updateQty(idx, item.qty - 1)} className="w-10 h-10 rounded-lg bg-background border border-border text-foreground text-xl font-bold flex items-center justify-center active:scale-95 touch-manipulation">−</button>
                 <span className="text-base text-foreground w-8 text-center font-semibold">{item.qty}</span>
                 <button onClick={() => updateQty(idx, item.qty + 1)} className="w-10 h-10 rounded-lg bg-background border border-border text-foreground text-xl font-bold flex items-center justify-center active:scale-95 touch-manipulation">+</button>
-                <input type="number" value={item.price.toFixed(2)} onChange={e => updatePrice(idx, e.target.value)} step="0.01" className="flex-1 bg-background border border-input rounded-lg px-3 py-3 text-base font-medium text-foreground min-w-0" />
+                <input
+                  type="number"
+                  value={item.price.toFixed(2)}
+                  onChange={e => updatePrice(idx, e.target.value)}
+                  step="0.01"
+                  onDoubleClick={() => setPriceKeypad({ idx, value: item.price.toFixed(2) })}
+                  className="flex-1 bg-background border border-input rounded-lg px-3 py-3 text-base font-medium text-foreground min-w-0 cursor-pointer"
+                />
                 <span className="text-green-600 text-sm font-semibold">£{(item.price * item.qty).toFixed(2)}</span>
               </div>
             </div>
@@ -280,6 +288,56 @@ export default function EPOS() {
           )}
         </div>
       </div>
+
+      {/* Numeric Keypad Modal */}
+      {priceKeypad !== null && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-2xl p-5 w-72 shadow-2xl">
+            <h3 className="text-foreground font-semibold mb-3 text-center">Set Price</h3>
+            <div className="bg-muted rounded-xl px-4 py-3 text-right text-2xl font-bold text-foreground mb-4 min-h-[3rem]">
+              £{priceKeypad.value || "0"}
+            </div>
+            <div className="grid grid-cols-3 gap-2 mb-2">
+              {["7","8","9","4","5","6","1","2","3"].map(k => (
+                <button key={k} onClick={() => setPriceKeypad(p => ({
+                  ...p,
+                  value: p.value === "0" ? k : p.value + k
+                }))}
+                  className="h-14 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xl font-semibold active:scale-95 touch-manipulation transition-transform">
+                  {k}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-2 mb-4">
+              <button onClick={() => setPriceKeypad(p => ({
+                ...p,
+                value: p.value.includes(".") ? p.value : p.value + "."
+              }))}
+                className="h-14 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xl font-semibold active:scale-95 touch-manipulation transition-transform">
+                .
+              </button>
+              <button onClick={() => setPriceKeypad(p => ({ ...p, value: "0" }))}
+                className="h-14 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xl font-semibold active:scale-95 touch-manipulation transition-transform">
+                0
+              </button>
+              <button onClick={() => setPriceKeypad(p => ({
+                ...p,
+                value: p.value.length > 1 ? p.value.slice(0, -1) : "0"
+              }))}
+                className="h-14 rounded-xl bg-muted hover:bg-muted/80 text-red-500 text-xl font-semibold active:scale-95 touch-manipulation transition-transform">
+                ⌫
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setPriceKeypad(null)}>Cancel</Button>
+              <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={() => {
+                updatePrice(priceKeypad.idx, priceKeypad.value);
+                setPriceKeypad(null);
+              }}>Set Price</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Manual Item Modal */}
       {showManual && (
