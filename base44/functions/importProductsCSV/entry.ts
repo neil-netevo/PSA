@@ -45,28 +45,21 @@ Deno.serve(async (req) => {
     let updated = 0;
     let created = 0;
 
-    // Process updates in batches of 5 with delay
-    const BATCH = 5;
+    // Process one at a time with a delay to avoid rate limits
     const delay = ms => new Promise(r => setTimeout(r, ms));
 
-    for (let i = 0; i < toUpdate.length; i += BATCH) {
-      const batch = toUpdate.slice(i, i + BATCH);
-      await Promise.all(batch.map(({ id, data }) =>
-        base44.asServiceRole.entities.Product.update(id, data)
-          .then(() => updated++)
-          .catch(err => errors.push(`UPDATE "${data.name || id}": ${err.message || err}`))
-      ));
-      await delay(200);
+    for (const { id, data } of toUpdate) {
+      await base44.asServiceRole.entities.Product.update(id, data)
+        .then(() => updated++)
+        .catch(err => errors.push(`UPDATE "${data.name || id}": ${err.message || err}`));
+      await delay(150);
     }
 
-    for (let i = 0; i < toCreate.length; i += BATCH) {
-      const batch = toCreate.slice(i, i + BATCH);
-      await Promise.all(batch.map(data =>
-        base44.asServiceRole.entities.Product.create(data)
-          .then(() => created++)
-          .catch(err => errors.push(`CREATE "${data.name || '?'}": ${err.message || err}`))
-      ));
-      await delay(200);
+    for (const data of toCreate) {
+      await base44.asServiceRole.entities.Product.create(data)
+        .then(() => created++)
+        .catch(err => errors.push(`CREATE "${data.name || '?'}": ${err.message || err}`));
+      await delay(150);
     }
 
     return Response.json({ success: true, created, updated, errors });
