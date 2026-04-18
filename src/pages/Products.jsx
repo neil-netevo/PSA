@@ -54,6 +54,7 @@ export default function Products() {
   const [selected, setSelected] = useState([]);
   const [showTargetImport, setShowTargetImport] = useState(false);
   const [showBulkCategory, setShowBulkCategory] = useState(false);
+  const [showDisabled, setShowDisabled] = useState(false);
   const fileRef = useRef();
   const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS, user?.id);
   const { py } = useRowHeight();
@@ -88,6 +89,7 @@ export default function Products() {
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "-";
 
   const filtered = products
+    .filter(p => showDisabled ? p.disabled : !p.disabled)
     .filter(p => {
       const q = search.toLowerCase();
       return p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
@@ -238,6 +240,10 @@ export default function Products() {
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           {["All", "Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
         </select>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
+          <input type="checkbox" checked={showDisabled} onChange={e => setShowDisabled(e.target.checked)} className="rounded" />
+          Show Disabled
+        </label>
       </div>
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
