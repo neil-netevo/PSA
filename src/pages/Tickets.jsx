@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download } from "lucide-react";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
@@ -87,6 +87,18 @@ export default function Tickets() {
       tags: r.tags ? r.tags.split("|").map(t => t.trim()).filter(Boolean) : [],
     })));
     load();
+  };
+
+  const exportCSV = () => {
+    const headers = ["ticket_number", "title", "description", "ticket_type", "status", "priority", "client_id", "assigned_to", "due_date", "sla_due_date", "created_date"];
+    const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filtered.map(t => headers.map(h => {
+      if (h === "client_id") return escape(getClientName(t.client_id));
+      if (h === "tags") return escape((t.tags || []).join("|"));
+      return escape(t[h]);
+    }).join(","));
+    const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tickets.csv"; a.click();
   };
 
   const load = () => {
@@ -205,6 +217,7 @@ export default function Tickets() {
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setView("list")}>List View</Button>
             <Button size="sm" className="bg-blue-600 text-white">Kanban</Button>
+            <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
             <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
               <Plus className="h-4 w-4 mr-1" /> New Ticket
             </Button>
@@ -263,6 +276,7 @@ export default function Tickets() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-accent">List</Button>
           <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
+          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <ColumnCustomizer columns={ticketCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>

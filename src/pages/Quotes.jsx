@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, FileText, Clock, CheckCircle2, Send, Building2, Copy, Trash2, ChevronDown } from "lucide-react";
+import { Plus, Search, FileText, Clock, CheckCircle2, Send, Building2, Copy, Trash2, ChevronDown, Download } from "lucide-react";
 import { format } from "date-fns";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
 import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";
@@ -84,6 +84,24 @@ export default function QuotesDashboard() {
     draft: quotes.filter(q => q.status === "draft").length,
   };
 
+  const exportCSV = () => {
+    const headers = ["quote_number", "client", "status", "quote_date", "valid_until", "subtotal", "vat_amount", "total", "notes"];
+    const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filtered.map(q => [
+      escape(q.quote_number),
+      escape(getClientDisplayName(clientMap[q.client_id])),
+      escape(q.status),
+      escape(q.quote_date),
+      escape(q.valid_until),
+      escape(q.subtotal),
+      escape(q.vat_amount),
+      escape(q.total),
+      escape(q.notes),
+    ].join(","));
+    const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "quotes.csv"; a.click();
+  };
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -93,11 +111,16 @@ export default function QuotesDashboard() {
             <h1 className="text-2xl md:text-3xl font-bold text-white">Quote Dashboard</h1>
             <p className="text-slate-400 mt-1 text-sm">Manage and track all customer quotations</p>
           </div>
-          <Link to="/new-quote">
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white gap-2 px-6 rounded-xl font-semibold">
-              <Plus className="w-4 h-4" /> New Quotation
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={exportCSV} className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20">
+              <Download className="w-4 h-4" /> Export CSV
             </Button>
-          </Link>
+            <Link to="/new-quote">
+              <Button className="bg-blue-600 hover:bg-blue-700 text-white gap-2 px-6 rounded-xl font-semibold">
+                <Plus className="w-4 h-4" /> New Quotation
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
 
