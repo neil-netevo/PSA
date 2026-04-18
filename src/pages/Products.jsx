@@ -51,22 +51,34 @@ function CategoryMultiSelect({ categories, value, onChange }) {
   }, []);
 
   const allIds = categories.map(c => c.id);
-  const allSelected = value.length === 0 || value.length === categories.length;
+  // null = unset (show all), array = explicit selection
+  const isAll = value === null;
+  const effectiveSelected = isAll ? allIds : value;
 
   const toggle = (id) => {
-    if (value.length === 0) {
-      // currently "all" — switch to all minus this one
-      onChange(allIds.filter(x => x !== id));
+    const current = isAll ? allIds : value;
+    const next = current.includes(id) ? current.filter(x => x !== id) : [...current, id];
+    onChange(next);
+  };
+
+  const toggleAll = () => {
+    if (isAll || effectiveSelected.length === categories.length) {
+      onChange([]); // deselect all
     } else {
-      onChange(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+      onChange(null); // select all
     }
   };
 
-  const label = value.length === 0 || value.length === categories.length
+  const allSelected = isAll || effectiveSelected.length === categories.length;
+  const noneSelected = !isAll && effectiveSelected.length === 0;
+
+  const label = allSelected
     ? "All Categories"
-    : value.length === 1
-      ? categories.find(c => c.id === value[0])?.name || "1 selected"
-      : `${value.length} of ${categories.length}`;
+    : noneSelected
+      ? "No Categories"
+      : effectiveSelected.length === 1
+        ? categories.find(c => c.id === effectiveSelected[0])?.name || "1 selected"
+        : `${effectiveSelected.length} of ${categories.length}`;
 
   return (
     <div className="relative" ref={ref}>
@@ -81,7 +93,7 @@ function CategoryMultiSelect({ categories, value, onChange }) {
         <div className="absolute z-50 top-full mt-1 left-0 bg-card border border-border rounded-lg shadow-lg min-w-48 max-h-72 overflow-y-auto">
           <div className="p-1">
             <button
-              onClick={() => onChange([])}
+              onClick={toggleAll}
               className={`w-full text-left px-3 py-1.5 text-sm rounded hover:bg-muted flex items-center gap-2 ${allSelected ? "text-blue-600 font-medium" : "text-foreground"}`}
             >
               <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${allSelected ? "bg-blue-600 border-blue-600" : "border-input"}`}>
@@ -90,7 +102,7 @@ function CategoryMultiSelect({ categories, value, onChange }) {
               All Categories
             </button>
             {categories.map(c => {
-              const checked = value.length === 0 || value.includes(c.id);
+              const checked = isAll || effectiveSelected.includes(c.id);
               return (
                 <button
                   key={c.id}
@@ -116,7 +128,7 @@ export default function Products() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
-  const [catFilter, setCatFilter] = useState([]);
+  const [catFilter, setCatFilter] = useState(null); // null = all, [] = none, [...ids] = specific
   const [typeFilter, setTypeFilter] = useState("All");
   const [sortField, setSortField] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
@@ -173,7 +185,7 @@ export default function Products() {
       const q = search.toLowerCase();
       return p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
     })
-    .filter(p => catFilter.length === 0 || catFilter.includes(p.category_id))
+    .filter(p => catFilter === null || catFilter.includes(p.category_id))
     .filter(p => typeFilter === "All" || p.product_type === typeFilter)
     .filter(p => !inStockOnly || (p.stock_quantity > 0))
     .sort((a, b) => {
