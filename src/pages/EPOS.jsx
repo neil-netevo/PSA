@@ -25,7 +25,7 @@ export default function EPOS() {
   const [lastSale, setLastSale] = useState(null);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("tiles");
-  const [inStockOnly, setInStockOnly] = useState(false);
+  const [inStockOnly, setInStockOnly] = useState(true);
   const [priceKeypad, setPriceKeypad] = useState(null); // { idx, value }
   const barcodeRef = useRef();
 
