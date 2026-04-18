@@ -249,17 +249,17 @@ export default function EPOS() {
           </div>
           {cart.length === 0 && <p className="text-muted-foreground text-sm text-center py-8">Cart is empty</p>}
           {cart.map((item, idx) => (
-            <div key={idx} className="bg-muted rounded-lg p-2">
+            <div key={idx} className="bg-muted rounded-lg p-3">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm text-foreground font-medium leading-snug flex-1">{item.name}</p>
-                <button onClick={() => removeFromCart(idx)} className="text-muted-foreground hover:text-red-500 flex-shrink-0"><X className="h-4 w-4" /></button>
+                <button onClick={() => removeFromCart(idx)} className="text-muted-foreground hover:text-red-500 flex-shrink-0 p-1"><X className="h-5 w-5" /></button>
               </div>
-              <div className="flex items-center gap-2 mt-1">
-                <button onClick={() => updateQty(idx, item.qty - 1)} className="w-6 h-6 rounded bg-background border border-border text-foreground text-sm flex items-center justify-center">-</button>
-                <span className="text-sm text-foreground w-6 text-center">{item.qty}</span>
-                <button onClick={() => updateQty(idx, item.qty + 1)} className="w-6 h-6 rounded bg-background border border-border text-foreground text-sm flex items-center justify-center">+</button>
-                <input type="number" value={item.price} onChange={e => updatePrice(idx, e.target.value)} className="flex-1 bg-background border border-input rounded px-2 py-0.5 text-sm text-foreground w-16" />
-                <span className="text-green-600 text-sm font-medium">£{(item.price * item.qty).toFixed(2)}</span>
+              <div className="flex items-center gap-2 mt-2">
+                <button onClick={() => updateQty(idx, item.qty - 1)} className="w-10 h-10 rounded-lg bg-background border border-border text-foreground text-xl font-bold flex items-center justify-center active:scale-95 touch-manipulation">−</button>
+                <span className="text-base text-foreground w-8 text-center font-semibold">{item.qty}</span>
+                <button onClick={() => updateQty(idx, item.qty + 1)} className="w-10 h-10 rounded-lg bg-background border border-border text-foreground text-xl font-bold flex items-center justify-center active:scale-95 touch-manipulation">+</button>
+                <input type="number" value={item.price} onChange={e => updatePrice(idx, e.target.value)} className="flex-1 bg-background border border-input rounded-lg px-3 py-2 text-sm text-foreground min-w-0" />
+                <span className="text-green-600 text-sm font-semibold">£{(item.price * item.qty).toFixed(2)}</span>
               </div>
             </div>
           ))}
