@@ -166,17 +166,25 @@ export default function Products() {
         return obj;
       });
       // Upsert: update existing by SKU/barcode/name, create new ones
+      // Process in batches of 5 to avoid rate limiting
+      const toCreate = [];
+      const toUpdate = [];
       for (const row of rows) {
         const match = products.find(p =>
           (row.sku && p.sku && row.sku === p.sku) ||
           (row.barcode && p.barcode && row.barcode === p.barcode) ||
           (row.name && p.name && row.name.toLowerCase() === p.name.toLowerCase())
         );
-        if (match) {
-          await base44.entities.Product.update(match.id, row);
-        } else {
-          await base44.entities.Product.create(row);
-        }
+        if (match) toUpdate.push({ id: match.id, data: row });
+        else toCreate.push(row);
+      }
+
+      const BATCH = 5;
+      for (let i = 0; i < toUpdate.length; i += BATCH) {
+        await Promise.all(toUpdate.slice(i, i + BATCH).map(({ id, data }) => base44.entities.Product.update(id, data)));
+      }
+      for (let i = 0; i < toCreate.length; i += BATCH) {
+        await Promise.all(toCreate.slice(i, i + BATCH).map(data => base44.entities.Product.create(data)));
       }
       load();
     };
