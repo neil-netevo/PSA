@@ -196,7 +196,7 @@ export default function Products() {
       const errorLog = [];
       setImportStatus({ total, done, errors: 0, errorLog });
 
-      const BATCH = 3;
+      const BATCH = 1;
       const delay = ms => new Promise(res => setTimeout(res, ms));
 
       for (let i = 0; i < toUpdate.length; i += BATCH) {
@@ -208,7 +208,7 @@ export default function Products() {
         ));
         done += batch.length;
         setImportStatus({ total, done, errors: errorLog.length, errorLog: [...errorLog] });
-        await delay(400);
+        await delay(300);
       }
       for (let i = 0; i < toCreate.length; i += BATCH) {
         const batch = toCreate.slice(i, i + BATCH);
@@ -219,7 +219,7 @@ export default function Products() {
         ));
         done += batch.length;
         setImportStatus({ total, done, errors: errorLog.length, errorLog: [...errorLog] });
-        await delay(400);
+        await delay(300);
       }
 
       setImportStatus({ total, done, errors: errorLog.length, errorLog: [...errorLog], complete: true });
