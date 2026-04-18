@@ -122,7 +122,6 @@ export default function Products() {
     reader.onload = async (ev) => {
       const text = ev.target.result;
 
-      // Full CSV parser that handles quoted newlines and multiple delimiters
       const parseCSV = (raw) => {
         const rows = [];
         let row = [];
@@ -131,8 +130,7 @@ export default function Products() {
         const firstLine = raw.split(/\r?\n/)[0];
         const delim = firstLine.includes("\t") ? "\t" : firstLine.includes(";") ? ";" : ",";
         for (let i = 0; i < raw.length; i++) {
-          const ch = raw[i];
-          const next = raw[i + 1];
+          const ch = raw[i]; const next = raw[i + 1];
           if (inQuotes) {
             if (ch === '"' && next === '"') { cur += '"'; i++; }
             else if (ch === '"') inQuotes = false;
@@ -160,70 +158,21 @@ export default function Products() {
       const allRows = parseCSV(text);
       if (allRows.length < 2) { alert("No data rows found in CSV."); return; }
       const headers = allRows[0].map(h => h.replace(/^"|"$/g, "").trim());
-      const REQUIRED_NUM = ["sell_price"];
-      const rows = allRows.slice(1).map(vals => {
-        const obj = headers.reduce((o, h, i) => { o[h] = vals[i] ?? ""; return o; }, {});
-        NUM_FIELDS.forEach(f => {
-          if (obj[f] === "" || obj[f] === undefined) {
-            if (REQUIRED_NUM.includes(f)) obj[f] = 0; else delete obj[f];
-          } else {
-            const n = parseFloat(obj[f]);
-            if (isNaN(n)) { if (REQUIRED_NUM.includes(f)) obj[f] = 0; else delete obj[f]; }
-            else obj[f] = n;
-          }
-        });
-        BOOL_FIELDS.forEach(f => { if (obj[f] !== undefined) obj[f] = obj[f] === "true" || obj[f] === "1"; });
-        return obj;
-      });
+      const rows = allRows.slice(1).map(vals =>
+        headers.reduce((o, h, i) => { o[h] = vals[i] ?? ""; return o; }, {})
+      );
 
-      // Fetch fresh product list for accurate upsert matching
-      const freshProducts = await base44.entities.Product.list(undefined, 5000);
+      const total = rows.length;
+      setImportStatus({ total, done: 0, errors: 0, errorLog: [] });
 
-      const toCreate = [];
-      const toUpdate = [];
-      for (const row of rows) {
-        const match = freshProducts.find(p =>
-          (row.sku && p.sku && row.sku === p.sku) ||
-          (row.barcode && p.barcode && row.barcode === p.barcode) ||
-          (row.name && p.name && row.name.toLowerCase() === p.name.toLowerCase())
-        );
-        if (match) toUpdate.push({ id: match.id, data: row });
-        else toCreate.push(row);
+      try {
+        const res = await base44.functions.invoke('importProductsCSV', { rows });
+        const { created, updated, errors: errorLog } = res.data;
+        setImportStatus({ total, done: created + updated, errors: errorLog.length, errorLog, complete: true });
+        load();
+      } catch (err) {
+        setImportStatus({ total, done: 0, errors: 1, errorLog: [err.message || 'Import failed'], complete: true });
       }
-
-      const total = toCreate.length + toUpdate.length;
-      let done = 0;
-      const errorLog = [];
-      setImportStatus({ total, done, errors: 0, errorLog });
-
-      const BATCH = 1;
-      const delay = ms => new Promise(res => setTimeout(res, ms));
-
-      for (let i = 0; i < toUpdate.length; i += BATCH) {
-        const batch = toUpdate.slice(i, i + BATCH);
-        await Promise.all(batch.map(({ id, data }) =>
-          base44.entities.Product.update(id, data).catch(err => {
-            errorLog.push(`UPDATE "${data.name || id}": ${err.message || err}`);
-          })
-        ));
-        done += batch.length;
-        setImportStatus({ total, done, errors: errorLog.length, errorLog: [...errorLog] });
-        await delay(300);
-      }
-      for (let i = 0; i < toCreate.length; i += BATCH) {
-        const batch = toCreate.slice(i, i + BATCH);
-        await Promise.all(batch.map(data =>
-          base44.entities.Product.create(data).catch(err => {
-            errorLog.push(`CREATE "${data.name || '?'}": ${err.message || err}`);
-          })
-        ));
-        done += batch.length;
-        setImportStatus({ total, done, errors: errorLog.length, errorLog: [...errorLog] });
-        await delay(300);
-      }
-
-      setImportStatus({ total, done, errors: errorLog.length, errorLog: [...errorLog], complete: true });
-      load();
     };
     reader.readAsText(file);
   };
