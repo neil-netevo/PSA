@@ -57,6 +57,7 @@ export default function Products() {
   const [showBulkCategory, setShowBulkCategory] = useState(false);
   const [showDisabled, setShowDisabled] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [importStatus, setImportStatus] = useState(null); // { total, done, errors }
   const fileRef = useRef();
   const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS, user?.id);
   const { py } = useRowHeight();
@@ -127,7 +128,6 @@ export default function Products() {
         let row = [];
         let cur = "";
         let inQuotes = false;
-        // Auto-detect delimiter from header line
         const firstLine = raw.split(/\r?\n/)[0];
         const delim = firstLine.includes("\t") ? "\t" : firstLine.includes(";") ? ";" : ",";
         for (let i = 0; i < raw.length; i++) {
@@ -158,8 +158,8 @@ export default function Products() {
       };
 
       const allRows = parseCSV(text);
-      if (allRows.length < 2) return;
-      const headers = allRows[0].map(h => h.replace(/^"|"$/g, ""));
+      if (allRows.length < 2) { alert("No data rows found in CSV."); return; }
+      const headers = allRows[0].map(h => h.replace(/^"|"$/g, "").trim());
       const REQUIRED_NUM = ["sell_price"];
       const rows = allRows.slice(1).map(vals => {
         const obj = headers.reduce((o, h, i) => { o[h] = vals[i] ?? ""; return o; }, {});
@@ -175,12 +175,14 @@ export default function Products() {
         BOOL_FIELDS.forEach(f => { if (obj[f] !== undefined) obj[f] = obj[f] === "true" || obj[f] === "1"; });
         return obj;
       });
-      // Upsert: update existing by SKU/barcode/name, create new ones
-      // Process in batches of 5 to avoid rate limiting
+
+      // Fetch fresh product list for accurate upsert matching
+      const freshProducts = await base44.entities.Product.list(undefined, 5000);
+
       const toCreate = [];
       const toUpdate = [];
       for (const row of rows) {
-        const match = products.find(p =>
+        const match = freshProducts.find(p =>
           (row.sku && p.sku && row.sku === p.sku) ||
           (row.barcode && p.barcode && row.barcode === p.barcode) ||
           (row.name && p.name && row.name.toLowerCase() === p.name.toLowerCase())
@@ -189,13 +191,31 @@ export default function Products() {
         else toCreate.push(row);
       }
 
-      const BATCH = 20;
+      const total = toCreate.length + toUpdate.length;
+      let done = 0;
+      let errors = 0;
+      setImportStatus({ total, done, errors });
+
+      const BATCH = 10;
       for (let i = 0; i < toUpdate.length; i += BATCH) {
-        await Promise.all(toUpdate.slice(i, i + BATCH).map(({ id, data }) => base44.entities.Product.update(id, data)));
+        const batch = toUpdate.slice(i, i + BATCH);
+        await Promise.all(batch.map(({ id, data }) =>
+          base44.entities.Product.update(id, data).catch(err => { console.error("Update failed:", err); errors++; })
+        ));
+        done += batch.length;
+        setImportStatus({ total, done, errors });
       }
       for (let i = 0; i < toCreate.length; i += BATCH) {
-        await Promise.all(toCreate.slice(i, i + BATCH).map(data => base44.entities.Product.create(data)));
+        const batch = toCreate.slice(i, i + BATCH);
+        await Promise.all(batch.map(data =>
+          base44.entities.Product.create(data).catch(err => { console.error("Create failed:", err); errors++; })
+        ));
+        done += batch.length;
+        setImportStatus({ total, done, errors });
       }
+
+      setImportStatus({ total, done, errors, complete: true });
+      setTimeout(() => setImportStatus(null), 4000);
       load();
     };
     reader.readAsText(file);
@@ -224,6 +244,17 @@ export default function Products() {
           </Button>
         </div>
       </div>
+
+      {importStatus && (
+        <div className={`flex items-center gap-3 px-4 py-2 rounded-lg border text-sm ${importStatus.complete ? "bg-green-50 border-green-300 text-green-700" : "bg-blue-50 border-blue-300 text-blue-700"}`}>
+          {!importStatus.complete && <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />}
+          <span>
+            {importStatus.complete
+              ? `Import complete: ${importStatus.done} products processed${importStatus.errors > 0 ? `, ${importStatus.errors} errors` : " successfully"}.`
+              : `Importing... ${importStatus.done} / ${importStatus.total}`}
+          </span>
+        </div>
+      )}
 
       {selected.length > 0 && (
         <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg">
