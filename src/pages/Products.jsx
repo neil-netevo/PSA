@@ -57,7 +57,7 @@ export default function Products() {
   const [showBulkCategory, setShowBulkCategory] = useState(false);
   const [showDisabled, setShowDisabled] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [importStatus, setImportStatus] = useState(null); // { total, done, errors }
+  const [importStatus, setImportStatus] = useState(null); // { total, done, errors, errorLog }
   const fileRef = useRef();
   const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS, user?.id);
   const { py } = useRowHeight();
@@ -193,29 +193,32 @@ export default function Products() {
 
       const total = toCreate.length + toUpdate.length;
       let done = 0;
-      let errors = 0;
-      setImportStatus({ total, done, errors });
+      const errorLog = [];
+      setImportStatus({ total, done, errors: 0, errorLog });
 
       const BATCH = 10;
       for (let i = 0; i < toUpdate.length; i += BATCH) {
         const batch = toUpdate.slice(i, i + BATCH);
         await Promise.all(batch.map(({ id, data }) =>
-          base44.entities.Product.update(id, data).catch(err => { console.error("Update failed:", err); errors++; })
+          base44.entities.Product.update(id, data).catch(err => {
+            errorLog.push(`UPDATE "${data.name || id}": ${err.message || err}`);
+          })
         ));
         done += batch.length;
-        setImportStatus({ total, done, errors });
+        setImportStatus({ total, done, errors: errorLog.length, errorLog: [...errorLog] });
       }
       for (let i = 0; i < toCreate.length; i += BATCH) {
         const batch = toCreate.slice(i, i + BATCH);
         await Promise.all(batch.map(data =>
-          base44.entities.Product.create(data).catch(err => { console.error("Create failed:", err); errors++; })
+          base44.entities.Product.create(data).catch(err => {
+            errorLog.push(`CREATE "${data.name || '?'}": ${err.message || err}`);
+          })
         ));
         done += batch.length;
-        setImportStatus({ total, done, errors });
+        setImportStatus({ total, done, errors: errorLog.length, errorLog: [...errorLog] });
       }
 
-      setImportStatus({ total, done, errors, complete: true });
-      setTimeout(() => setImportStatus(null), 4000);
+      setImportStatus({ total, done, errors: errorLog.length, errorLog: [...errorLog], complete: true });
       load();
     };
     reader.readAsText(file);
@@ -246,13 +249,22 @@ export default function Products() {
       </div>
 
       {importStatus && (
-        <div className={`flex items-center gap-3 px-4 py-2 rounded-lg border text-sm ${importStatus.complete ? "bg-green-50 border-green-300 text-green-700" : "bg-blue-50 border-blue-300 text-blue-700"}`}>
-          {!importStatus.complete && <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />}
-          <span>
-            {importStatus.complete
-              ? `Import complete: ${importStatus.done} products processed${importStatus.errors > 0 ? `, ${importStatus.errors} errors` : " successfully"}.`
-              : `Importing... ${importStatus.done} / ${importStatus.total}`}
-          </span>
+        <div className={`rounded-lg border text-sm ${importStatus.complete && importStatus.errors === 0 ? "bg-green-50 border-green-300 text-green-700" : importStatus.errors > 0 ? "bg-red-50 border-red-300 text-red-700" : "bg-blue-50 border-blue-300 text-blue-700"}`}>
+          <div className="flex items-center gap-3 px-4 py-2">
+            {!importStatus.complete && <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />}
+            <span className="flex-1">
+              {importStatus.complete
+                ? `Import complete: ${importStatus.done} processed${importStatus.errors > 0 ? `, ${importStatus.errors} errors` : " — all successful"}.`
+                : `Importing... ${importStatus.done} / ${importStatus.total}${importStatus.errors > 0 ? ` (${importStatus.errors} errors so far)` : ""}`}
+            </span>
+            {importStatus.complete && <button onClick={() => setImportStatus(null)} className="text-xs underline opacity-70 hover:opacity-100">Dismiss</button>}
+          </div>
+          {importStatus.errorLog?.length > 0 && (
+            <div className="border-t border-red-200 px-4 py-2 max-h-40 overflow-y-auto space-y-1">
+              <p className="text-xs font-semibold mb-1">Error details:</p>
+              {importStatus.errorLog.map((e, i) => <p key={i} className="text-xs font-mono">{e}</p>)}
+            </div>
+          )}
         </div>
       )}
 
