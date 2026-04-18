@@ -163,12 +163,12 @@ export default function Products() {
       );
 
       const total = rows.length;
-      setImportStatus({ total, done: 0, errors: 0, errorLog: [] });
+      setImportStatus({ total, done: 0, errors: 0, errorLog: [], message: `Sending ${total} products to server for processing...` });
 
       try {
         const res = await base44.functions.invoke('importProductsCSV', { rows });
         const { created, updated, errors: errorLog } = res.data;
-        setImportStatus({ total, done: created + updated, errors: errorLog.length, errorLog, complete: true });
+        setImportStatus({ total, done: created + updated, errors: errorLog.length, errorLog, complete: true, created, updated });
         load();
       } catch (err) {
         setImportStatus({ total, done: 0, errors: 1, errorLog: [err.message || 'Import failed'], complete: true });
@@ -207,8 +207,10 @@ export default function Products() {
             {!importStatus.complete && <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />}
             <span className="flex-1">
               {importStatus.complete
-                ? `Import complete: ${importStatus.done} processed${importStatus.errors > 0 ? `, ${importStatus.errors} errors` : " — all successful"}.`
-                : `Importing... ${importStatus.done} / ${importStatus.total}${importStatus.errors > 0 ? ` (${importStatus.errors} errors so far)` : ""}`}
+                ? importStatus.errors > 0
+                  ? `Import finished: ${importStatus.created} created, ${importStatus.updated} updated, ${importStatus.errors} errors — see details below.`
+                  : `Import complete: ${importStatus.created} created, ${importStatus.updated} updated — all successful! ✓`
+                : importStatus.message || `Importing ${importStatus.total} products — please wait, this may take a minute...`}
             </span>
             {importStatus.complete && <button onClick={() => setImportStatus(null)} className="text-xs underline opacity-70 hover:opacity-100">Dismiss</button>}
           </div>
