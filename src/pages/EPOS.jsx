@@ -25,6 +25,7 @@ export default function EPOS() {
   const [lastSale, setLastSale] = useState(null);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("tiles");
+  const [inStockOnly, setInStockOnly] = useState(false);
   const barcodeRef = useRef();
 
   useEffect(() => {
@@ -69,7 +70,8 @@ export default function EPOS() {
       if (!p.category_id) return false;
       const descendantIds = getDescendantIds(catFilter).map(String);
       return descendantIds.includes(String(p.category_id));
-    });
+    })
+    .filter(p => !inStockOnly || p.product_type === "Service" || (p.stock_quantity > 0));
 
   const addToCart = (product, qty = 1) => {
     setCart(prev => {
@@ -160,6 +162,10 @@ export default function EPOS() {
                 <List className="h-4 w-4" />
               </button>
             </div>
+            <label className="flex items-center gap-1.5 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
+              <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
+              In Stock
+            </label>
             <Button variant="outline" size="sm" onClick={() => setShowManual(true)} className="flex-shrink-0">
               <Plus className="h-4 w-4 mr-1" /> Manual
             </Button>
