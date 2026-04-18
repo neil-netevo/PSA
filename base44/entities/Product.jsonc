@@ -168,6 +168,11 @@
         "type": "string"
       },
       "title": "Tags"
+    },
+    "last_ordered_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Last Ordered Date"
     }
   },
   "required": [

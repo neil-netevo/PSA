@@ -25,6 +25,7 @@ const DEFAULT_PRODUCT_COLUMNS = [
   { key: "vendor", label: "Vendor", width: 120, visible: false },
   { key: "location", label: "Location", width: 120, visible: false },
   { key: "is_active", label: "Active", width: 70, visible: false },
+  { key: "last_ordered_date", label: "Last Ordered", width: 120, visible: false },
 ];
 
 const ALL_FIELDS = [
@@ -291,6 +292,7 @@ export default function Products() {
                   if (col.key === "vendor") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.vendor || "-"}</td>;
                   if (col.key === "location") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.location || "-"}</td>;
                   if (col.key === "is_active") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className={`text-xs font-medium ${p.is_active ? "text-green-600" : "text-red-500"}`}>{p.is_active ? "Yes" : "No"}</span></td>;
+                  if (col.key === "last_ordered_date") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.last_ordered_date ? new Date(p.last_ordered_date).toLocaleDateString('en-GB') : "-"}</td>;
                   return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(p[col.key] ?? "-")}</td>;
                 })}
                 <td className={`px-4 ${py} w-16`}>
