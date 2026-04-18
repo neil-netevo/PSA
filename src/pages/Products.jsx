@@ -266,7 +266,7 @@ export default function Products() {
                   {col.key !== "photo" ? <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span> : ""}
                 </ResizableTh>
               ))}
-              <th className="px-4 py-3 w-16 text-left text-xs font-medium text-muted-foreground">Actions</th>
+
             </tr>
           </thead>
           <tbody>
@@ -301,9 +301,7 @@ export default function Products() {
                   if (col.key === "last_ordered_date") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.last_ordered_date ? new Date(p.last_ordered_date).toLocaleDateString('en-GB') : "-"}</td>;
                   return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(p[col.key] ?? "-")}</td>;
                 })}
-                <td className={`px-4 ${py} w-16`}>
-                  <Button variant="ghost" size="sm" onClick={() => { setEditProduct(p); setShowModal(true); }} className="text-xs h-7">Edit</Button>
-                </td>
+
               </tr>
             ))}
           </tbody>
