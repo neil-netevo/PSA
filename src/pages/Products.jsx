@@ -25,7 +25,7 @@ const DEFAULT_PRODUCT_COLUMNS = [
   { key: "vendor", label: "Vendor", width: 120, visible: false },
   { key: "location", label: "Location", width: 120, visible: false },
   { key: "is_active", label: "Active", width: 70, visible: false },
-  { key: "last_ordered_date", label: "Last Ordered", width: 120, visible: false },
+  { key: "last_ordered_date", label: "Last Purchased", width: 120, visible: false },
 ];
 
 const ALL_FIELDS = [
