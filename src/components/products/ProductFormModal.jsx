@@ -172,11 +172,16 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
           {/* Section: Identification */}
           <div>
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Identification</p>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {field("Product Name *", "name")}
-              {field("Product ID", "product_id")}
-              {field("SKU", "sku")}
-              {field("Barcode", "barcode")}
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Product Name *</label>
+                <Input value={form.name ?? ""} onChange={e => set("name", e.target.value)} className="text-sm w-full" />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                {field("Product ID", "product_id")}
+                {field("SKU", "sku")}
+                {field("Barcode", "barcode")}
+              </div>
             </div>
           </div>
 
