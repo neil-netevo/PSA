@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag } from "lucide-react";
@@ -40,12 +40,67 @@ const ALL_FIELDS = [
 const NUM_FIELDS = ["cost_price", "sell_price", "discount_percent", "vat_rate", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level"];
 const BOOL_FIELDS = ["taxable", "maintain_stock", "is_active", "disabled", "can_be_asset", "can_be_rmm"];
 
+function CategoryMultiSelect({ categories, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef();
+
+  useEffect(() => {
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const toggle = (id) => {
+    onChange(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  };
+
+  const label = value.length === 0 ? "All Categories" : value.length === 1
+    ? categories.find(c => c.id === value[0])?.name || "1 selected"
+    : `${value.length} categories`;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-2 bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2 hover:bg-muted whitespace-nowrap"
+      >
+        {label}
+        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+      </button>
+      {open && (
+        <div className="absolute z-50 top-full mt-1 left-0 bg-card border border-border rounded-lg shadow-lg min-w-48 max-h-72 overflow-y-auto">
+          <div className="p-1">
+            <button
+              onClick={() => onChange([])}
+              className={`w-full text-left px-3 py-1.5 text-sm rounded hover:bg-muted flex items-center gap-2 ${value.length === 0 ? "text-blue-600 font-medium" : "text-foreground"}`}
+            >
+              All Categories
+            </button>
+            {categories.map(c => (
+              <button
+                key={c.id}
+                onClick={() => toggle(c.id)}
+                className="w-full text-left px-3 py-1.5 text-sm rounded hover:bg-muted flex items-center gap-2"
+              >
+                <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${value.includes(c.id) ? "bg-blue-600 border-blue-600" : "border-input"}`}>
+                  {value.includes(c.id) && <span className="text-white text-xs">✓</span>}
+                </div>
+                <span className="truncate">{c.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Products() {
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
-  const [catFilter, setCatFilter] = useState("All");
+  const [catFilter, setCatFilter] = useState([]);
   const [typeFilter, setTypeFilter] = useState("All");
   const [sortField, setSortField] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
@@ -102,7 +157,7 @@ export default function Products() {
       const q = search.toLowerCase();
       return p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
     })
-    .filter(p => catFilter === "All" || p.category_id === catFilter)
+    .filter(p => catFilter.length === 0 || catFilter.includes(p.category_id))
     .filter(p => typeFilter === "All" || p.product_type === typeFilter)
     .filter(p => !inStockOnly || (p.stock_quantity > 0))
     .sort((a, b) => {
@@ -240,10 +295,7 @@ export default function Products() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9" />
         </div>
-        <select value={catFilter} onChange={e => setCatFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-          <option value="All">All Categories</option>
-          {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <CategoryMultiSelect categories={categories} value={catFilter} onChange={setCatFilter} />
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           {["All", "Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
         </select>
