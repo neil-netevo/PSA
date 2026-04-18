@@ -212,7 +212,7 @@ export default function Products() {
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="h-6 w-6 text-blue-500" /> Products</h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="h-6 w-6 text-blue-500" /> Products <span className="text-base font-normal text-muted-foreground">({filtered.length})</span></h1>
         <div className="flex gap-2">
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={importCSV} />
           <Button variant="outline" size="sm" onClick={() => setShowTargetImport(true)} className="gap-1"><RefreshCw className="h-4 w-4" /> Target FTP</Button>
