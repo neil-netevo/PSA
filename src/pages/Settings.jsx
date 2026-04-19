@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark, RefreshCw } from "lucide-react";
 import { useRowHeight, saveRowHeight, ROW_HEIGHT_OPTIONS } from "@/hooks/useRowHeight";
 
 import UserAdmin from "@/components/settings/UserAdmin";
@@ -11,6 +11,7 @@ import PrintSettings from "@/components/settings/PrintSettings";
 import SecuritySettings from "@/components/settings/SecuritySettings";
 import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings";
 import AuditLogManager from "@/components/settings/AuditLogManager";
+import SyncroSyncPanel from "@/components/settings/SyncroSyncPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -87,6 +88,7 @@ export default function Settings() {
   };
 
   const tabs = [
+    { key: "syncro", label: "Syncro Sync", icon: RefreshCw },
     { key: "appearance", label: "Appearance", icon: Sliders },
     { key: "statuses", label: "Statuses", icon: Tag },
     { key: "workflows", label: "Workflows", icon: Tag },
@@ -315,6 +317,13 @@ export default function Settings() {
 
         {tab === "audit_logs" && (
           <AuditLogManager />
+        )}
+
+        {tab === "syncro" && (
+          <div className="max-w-2xl">
+            <h2 className="text-lg font-semibold text-foreground mb-4">Syncro Integration</h2>
+            <SyncroSyncPanel />
+          </div>
         )}
 
         </div>
