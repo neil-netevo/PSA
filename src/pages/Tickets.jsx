@@ -265,7 +265,7 @@ export default function Tickets() {
       <div className="flex-shrink-0 px-3 pt-3 space-y-2">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets <span className="text-base font-normal text-muted-foreground">({filtered.length})</span></h1>
           <div className="flex gap-2 ml-2">
             <div className="inline-flex items-center gap-1 px-2 py-1 bg-red-500/10 rounded-full border border-red-500/20 text-xs">
               <AlertTriangle className="h-3 w-3 text-red-500" />
