@@ -11,7 +11,7 @@ import PrintSettings from "@/components/settings/PrintSettings";
 import SecuritySettings from "@/components/settings/SecuritySettings";
 import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings";
 import AuditLogManager from "@/components/settings/AuditLogManager";
-import SyncroSyncPanel from "@/components/settings/SyncroSyncPanel";
+import SyncroSyncPanel from "@/components/settings/SyncroSyncPanel.jsx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
