@@ -44,9 +44,9 @@ export default function Tickets() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [view, setView] = useState("list");
-  const [sortField, setSortField] = useState("created_date");
-  const [sortDir, setSortDir] = useState("desc");
-  const [groupBy, setGroupBy] = useState("none");
+  const [sortField, setSortField] = useState(() => localStorage.getItem("tickets_sortField") || "created_date");
+  const [sortDir, setSortDir] = useState(() => localStorage.getItem("tickets_sortDir") || "desc");
+  const [groupBy, setGroupBy] = useState(() => localStorage.getItem("tickets_groupBy") || "none");
   const [showModal, setShowModal] = useState(false);
   const [editTicket, setEditTicket] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -57,6 +57,10 @@ export default function Tickets() {
   const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
   const { py } = useRowHeight();
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useTicketViews(user?.id);
+
+  useEffect(() => { localStorage.setItem("tickets_sortField", sortField); }, [sortField]);
+  useEffect(() => { localStorage.setItem("tickets_sortDir", sortDir); }, [sortDir]);
+  useEffect(() => { localStorage.setItem("tickets_groupBy", groupBy); }, [groupBy]);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [printing, setPrinting] = useState(false);
