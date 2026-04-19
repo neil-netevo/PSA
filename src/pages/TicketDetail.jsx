@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -391,8 +392,6 @@ function CommsSection({ ticketId, ticket, client }) {
     setContent("");
     setSaving(false);
   };
-
-  const cfg = TYPE_CONFIG[noteType];
 
   return (
     <div className="space-y-4">
