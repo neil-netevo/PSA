@@ -45,6 +45,10 @@
     "send_error": {
       "type": "string",
       "title": "Send Error"
+    },
+    "syncro_comment_id": {
+      "type": "string",
+      "title": "Syncro Comment ID"
     }
   },
   "required": [
