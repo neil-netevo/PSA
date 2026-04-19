@@ -86,7 +86,23 @@ export default function GroupedTicketList({
           <>
             {groupBy !== "none" && (
               <tr key={`group-${group.key}`} className="border-b border-border bg-muted/30">
-                <td colSpan={visibleColumns.length + 2} className="px-3 py-1.5">
+                <td className="px-4 py-1.5 w-10" onClick={e => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    className="rounded"
+                    checked={group.tickets.length > 0 && group.tickets.every(t => selected.includes(t.id))}
+                    onChange={() => {
+                      const allSelected = group.tickets.every(t => selected.includes(t.id));
+                      const ids = group.tickets.map(t => t.id);
+                      if (allSelected) {
+                        ids.forEach(id => selected.includes(id) && toggleSelect(id));
+                      } else {
+                        ids.forEach(id => !selected.includes(id) && toggleSelect(id));
+                      }
+                    }}
+                  />
+                </td>
+                <td colSpan={visibleColumns.length + 1} className="px-1 py-1.5">
                   <button onClick={() => toggleGroup(group.key)} className="flex items-center gap-2 text-left w-full">
                     {collapsed[group.key]
                       ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
