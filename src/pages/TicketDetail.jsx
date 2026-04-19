@@ -483,6 +483,42 @@ function CommsSection({ ticketId, ticket, client }) {
   );
 }
 
+/* ── Description linked to first TicketNote ── */
+function DescriptionFromComms({ ticketId, fallback }) {
+  const [note, setNote] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!ticketId) return;
+    base44.entities.TicketNote.filter({ ticket_id: ticketId }, "created_date", 1)
+      .then(notes => {
+        setNote(notes[0] || null);
+        setLoaded(true);
+      });
+  }, [ticketId]);
+
+  const text = note?.content || fallback || "";
+
+  return (
+    <div>
+      <label className="text-xs font-medium text-muted-foreground mb-1 block">Description / Issue Details</label>
+      {!loaded ? (
+        <div className="h-20 bg-muted rounded-md animate-pulse" />
+      ) : (
+        <div className="w-full rounded-md bg-muted/50 border border-input text-foreground text-sm px-3 py-2 min-h-[80px] whitespace-pre-wrap">
+          {text || <span className="text-muted-foreground italic">No description available.</span>}
+        </div>
+      )}
+      {note && (
+        <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+          <MessageSquare className="h-3 w-3" />
+          From first communication · {new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /* ── Main Page ── */
 export default function TicketDetail() {
   const { id } = useParams();
@@ -703,12 +739,7 @@ export default function TicketDetail() {
                 </div>
               )}
             </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block">Description / Issue Details</label>
-              <textarea value={ticket.description || ""} onChange={e => set("description", e.target.value)}
-                rows={4} placeholder="Describe the issue..."
-                className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
-            </div>
+            <DescriptionFromComms ticketId={ticket.id} fallback={ticket.description} />
           </div>
 
           {/* ── Parts & Services ── */}
