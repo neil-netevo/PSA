@@ -208,7 +208,13 @@ export default function Tickets() {
     .filter(t => statusFilter === "All" || t.status === statusFilter)
     .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
     .sort((a, b) => {
-      const av = a[sortField] || ""; const bv = b[sortField] || "";
+      let av = a[sortField] || "";
+      let bv = b[sortField] || "";
+      // For date fields, prefer syncro_created_at if sorting by created_date
+      if (sortField === "created_date") {
+        av = a.custom_fields?.syncro_created_at || a.created_date || "";
+        bv = b.custom_fields?.syncro_created_at || b.created_date || "";
+      }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     }), [tickets, search, typeFilter, statusFilter, priorityFilter, sortField, sortDir]);
 
