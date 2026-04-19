@@ -15,9 +15,6 @@ const PRIORITY_MAP = {
   'Normal': 'Normal',
 };
 
-/**
- * Strip HTML tags from a string.
- */
 function stripHtml(html) {
   if (!html) return '';
   return html
@@ -36,18 +33,44 @@ function stripHtml(html) {
     .trim();
 }
 
-/**
- * Determine note type from Syncro comment.
- * - hidden=true → private
- * - sms_body or tech=sms → sms
- * - destination_emails set → email
- * - else → public
- */
 function getNoteType(comment) {
   if (comment.hidden) return 'private';
   if (comment.sms_body || comment.tech === 'sms') return 'sms';
   if (comment.destination_emails && comment.destination_emails.length > 0) return 'email';
   return 'public';
+}
+
+function mapTicketType(syncroType) {
+  if (!syncroType) return 'Break/Fix Onsite';
+  const typeStr = typeof syncroType === 'object' ? (syncroType?.name || '') : String(syncroType);
+  const lower = typeStr.toLowerCase();
+  if (lower.includes('managed') || lower.includes('rmm')) return 'Managed Services';
+  if (lower.includes('workshop') || lower.includes('repair') || lower.includes('bench')) return 'Workshop Repair';
+  if (lower.includes('project')) return 'Projects';
+  if (lower.includes('onboard')) return 'Onboarding';
+  if (lower.includes('internal')) return 'Internal IT';
+  return 'Break/Fix Onsite';
+}
+
+// Save/load sync progress via AppSetting
+async function getSyncProgress(base44) {
+  try {
+    const settings = await base44.asServiceRole.entities.AppSetting.filter({ name: 'syncro_sync_progress' });
+    if (settings[0]?.value) return JSON.parse(settings[0].value);
+  } catch (_) {}
+  return { lastCompletedPage: 0, totalPages: null };
+}
+
+async function saveSyncProgress(base44, data) {
+  try {
+    const settings = await base44.asServiceRole.entities.AppSetting.filter({ name: 'syncro_sync_progress' });
+    const payload = { name: 'syncro_sync_progress', value: JSON.stringify(data) };
+    if (settings[0]) {
+      await base44.asServiceRole.entities.AppSetting.update(settings[0].id, payload);
+    } else {
+      await base44.asServiceRole.entities.AppSetting.create(payload);
+    }
+  } catch (_) {}
 }
 
 Deno.serve(async (req) => {
@@ -66,16 +89,30 @@ Deno.serve(async (req) => {
 
     const base = SYNCRO_BASE(subdomain);
     const body = await req.json().catch(() => ({}));
-    const { mode = 'tickets', page = 1 } = body;
+    const { mode = 'tickets' } = body;
 
     if (mode === 'tickets') {
+      // Resume from last completed page
+      let { page } = body;
+      if (!page) {
+        const progress = await getSyncProgress(base44);
+        page = (progress.lastCompletedPage || 0) + 1;
+      }
       return await syncTicketsPage(base44, base, apiKey, page);
     }
 
-    if (mode === 'notes') {
-      // Import notes for a specific page of tickets already in the DB
-      const { offset = 0 } = body;
-      return await syncNotesPage(base44, base, apiKey, offset);
+    if (mode === 'getProgress') {
+      const progress = await getSyncProgress(base44);
+      return Response.json(progress);
+    }
+
+    if (mode === 'resetProgress') {
+      await saveSyncProgress(base44, { lastCompletedPage: 0, totalPages: null });
+      return Response.json({ ok: true });
+    }
+
+    if (mode === 'fixDates') {
+      return await fixTicketDates(base44, base, apiKey);
     }
 
     return Response.json({ error: `Unknown mode: ${mode}` }, { status: 400 });
@@ -85,31 +122,25 @@ Deno.serve(async (req) => {
   }
 });
 
-/**
- * Sync one page of tickets from Syncro.
- * Each ticket is fetched individually (with comments) using the detail endpoint.
- */
 async function syncTicketsPage(base44, base, apiKey, page) {
   const perPage = 25;
 
-  // Load existing tickets and clients for matching
   const [allClients, existingTickets] = await Promise.all([
     base44.asServiceRole.entities.Client.list(),
     base44.asServiceRole.entities.Ticket.list(),
   ]);
 
-  const clientRefMap = {}; // syncro_customer_id -> base44 client id
+  const clientRefMap = {};
   for (const c of allClients) {
     if (c.client_ref) clientRefMap[String(c.client_ref)] = c.id;
   }
 
-  const syncroIdMap = {}; // syncro_id -> existing base44 ticket
+  const syncroIdMap = {};
   for (const t of existingTickets) {
     const sid = t.custom_fields?.syncro_id;
     if (sid) syncroIdMap[String(sid)] = t;
   }
 
-  // Fetch page of ticket summaries
   const listUrl = `${base}/tickets?api_key=${apiKey}&page=${page}&per_page=${perPage}`;
   const listResp = await fetch(listUrl);
   const listData = await listResp.json();
@@ -125,7 +156,6 @@ async function syncTicketsPage(base44, base, apiKey, page) {
 
   for (const summary of ticketSummaries) {
     try {
-      // Fetch full ticket detail (includes comments)
       const detailResp = await fetch(`${base}/tickets/${summary.id}?api_key=${apiKey}`);
       const detailData = await detailResp.json();
       const t = detailData.ticket;
@@ -149,6 +179,8 @@ async function syncTicketsPage(base44, base, apiKey, page) {
           syncro_id: t.id,
           syncro_customer_id: t.customer_id,
           syncro_user_id: t.user_id,
+          syncro_created_at: t.created_at || null,
+          syncro_updated_at: t.updated_at || null,
         },
       };
 
@@ -166,13 +198,11 @@ async function syncTicketsPage(base44, base, apiKey, page) {
         ticketsCreated++;
       }
 
-      // Sync comments → TicketNotes
+      // Sync comments → TicketNotes (dedup by syncro_comment_id)
       if (t.comments && t.comments.length > 0) {
-        // Load existing notes for this ticket (by syncro comment id stored in custom field)
         const existingNotes = await base44.asServiceRole.entities.TicketNote.filter({ ticket_id: base44TicketId });
         const existingCommentIds = new Set(existingNotes.map(n => n.syncro_comment_id).filter(Boolean));
 
-        // Sort oldest first so first note = initial description
         const sorted = [...t.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
         for (const comment of sorted) {
@@ -190,9 +220,9 @@ async function syncTicketsPage(base44, base, apiKey, page) {
             is_public: !comment.hidden,
             author_name: comment.tech || 'Syncro',
             syncro_comment_id: String(comment.id),
-            created_date_override: comment.created_at,
-            recipient_address: Array.isArray(comment.destination_emails) 
-              ? comment.destination_emails.join(', ') 
+            syncro_created_at: comment.created_at || null,
+            recipient_address: Array.isArray(comment.destination_emails)
+              ? comment.destination_emails.join(', ')
               : (comment.destination_emails || ''),
           });
           notesCreated++;
@@ -206,18 +236,48 @@ async function syncTicketsPage(base44, base, apiKey, page) {
     }
   }
 
-  return Response.json({ ticketsCreated, ticketsUpdated, notesCreated, totalPages, hasMore, errors });
+  // Save progress
+  await saveSyncProgress(base44, { lastCompletedPage: page, totalPages });
+
+  return Response.json({ ticketsCreated, ticketsUpdated, notesCreated, totalPages, hasMore, page, errors });
 }
 
-function mapTicketType(syncroType) {
-  if (!syncroType) return 'Break/Fix Onsite';
-  // ticket_type may be an object like {id, name} or a string
-  const typeStr = typeof syncroType === 'object' ? (syncroType?.name || '') : String(syncroType);
-  const lower = typeStr.toLowerCase();
-  if (lower.includes('managed') || lower.includes('rmm')) return 'Managed Services';
-  if (lower.includes('workshop') || lower.includes('repair') || lower.includes('bench')) return 'Workshop Repair';
-  if (lower.includes('project')) return 'Projects';
-  if (lower.includes('onboard')) return 'Onboarding';
-  if (lower.includes('internal')) return 'Internal IT';
-  return 'Break/Fix Onsite';
+/**
+ * Fix dates on already-imported tickets by fetching their original created_at from Syncro.
+ * Processes in batches to avoid timeouts.
+ */
+async function fixTicketDates(base44, base, apiKey) {
+  const allTickets = await base44.asServiceRole.entities.Ticket.list();
+  const toFix = allTickets.filter(t => t.custom_fields?.syncro_id && !t.custom_fields?.syncro_created_at);
+
+  let fixed = 0;
+  let skipped = 0;
+  const errors = [];
+  const batchSize = 10;
+
+  for (let i = 0; i < Math.min(toFix.length, batchSize); i++) {
+    const ticket = toFix[i];
+    try {
+      const syncroId = ticket.custom_fields.syncro_id;
+      const detailResp = await fetch(`${base}/tickets/${syncroId}?api_key=${apiKey}`);
+      const detailData = await detailResp.json();
+      const t = detailData.ticket;
+      if (!t) { skipped++; continue; }
+
+      await base44.asServiceRole.entities.Ticket.update(ticket.id, {
+        custom_fields: {
+          ...ticket.custom_fields,
+          syncro_created_at: t.created_at || null,
+          syncro_updated_at: t.updated_at || null,
+        },
+      });
+      fixed++;
+      await sleep(120);
+    } catch (e) {
+      errors.push(`Ticket ${ticket.id}: ${e.message}`);
+    }
+  }
+
+  const remaining = Math.max(0, toFix.length - batchSize);
+  return Response.json({ fixed, skipped, remaining, errors });
 }

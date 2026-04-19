@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { RefreshCw, CheckCircle2, AlertCircle, Loader2, RotateCcw, Calendar } from "lucide-react";
 
 function SyncProgress({ progress }) {
   const percent = progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
@@ -22,15 +22,35 @@ function SyncProgress({ progress }) {
 }
 
 export default function SyncroSyncPanel() {
-  const [status, setStatus] = useState(null);
+  const [status, setStatus] = useState(null); // null | 'running' | 'fixing' | 'done' | 'fixed' | 'error'
   const [progress, setProgress] = useState({ current: 0, total: 0, created: 0, updated: 0, notes: 0, errors: [] });
+  const [savedProgress, setSavedProgress] = useState(null); // { lastCompletedPage, totalPages }
+  const [fixResult, setFixResult] = useState(null);
 
-  const runSync = async () => {
+  // Load saved sync progress on mount
+  useEffect(() => {
+    base44.functions.invoke('syncroSync', { mode: 'getProgress' })
+      .then(res => setSavedProgress(res.data))
+      .catch(() => {});
+  }, []);
+
+  const isPartiallyComplete = savedProgress && savedProgress.lastCompletedPage > 0 && 
+    savedProgress.totalPages && savedProgress.lastCompletedPage < savedProgress.totalPages;
+  const isFullyComplete = savedProgress && savedProgress.totalPages &&
+    savedProgress.lastCompletedPage >= savedProgress.totalPages;
+
+  const resetAndSync = async () => {
+    await base44.functions.invoke('syncroSync', { mode: 'resetProgress' });
+    setSavedProgress({ lastCompletedPage: 0, totalPages: null });
+    runSync(1);
+  };
+
+  const runSync = async (startPage) => {
     setStatus('running');
-    setProgress({ current: 0, total: 0, created: 0, updated: 0, notes: 0, errors: [] });
+    setProgress({ current: startPage || 1, total: savedProgress?.totalPages || 0, created: 0, updated: 0, notes: 0, errors: [] });
 
-    let page = 1;
-    let totalPages = null;
+    let page = startPage || ((savedProgress?.lastCompletedPage || 0) + 1);
+    let totalPages = savedProgress?.totalPages || null;
     let totalCreated = 0, totalUpdated = 0, totalNotes = 0;
     let allErrors = [];
 
@@ -46,6 +66,7 @@ export default function SyncroSyncPanel() {
         if (totalPages === null) totalPages = data.totalPages || 1;
 
         setProgress({ current: page, total: totalPages, created: totalCreated, updated: totalUpdated, notes: totalNotes, errors: allErrors });
+        setSavedProgress({ lastCompletedPage: page, totalPages });
 
         if (!data.hasMore) break;
         page++;
@@ -59,50 +80,126 @@ export default function SyncroSyncPanel() {
     setStatus(allErrors.length > 0 ? 'error' : 'done');
   };
 
+  const fixDates = async () => {
+    setStatus('fixing');
+    setFixResult(null);
+    let totalFixed = 0;
+    let remaining = Infinity;
+
+    while (remaining > 0) {
+      try {
+        const res = await base44.functions.invoke('syncroSync', { mode: 'fixDates' });
+        const data = res.data;
+        totalFixed += data.fixed || 0;
+        remaining = data.remaining || 0;
+        setFixResult({ fixed: totalFixed, remaining, errors: data.errors || [] });
+        if (remaining === 0) break;
+        await new Promise(r => setTimeout(r, 500));
+      } catch (e) {
+        setFixResult(r => ({ ...(r || {}), errors: [e.message] }));
+        break;
+      }
+    }
+
+    setStatus('fixed');
+  };
+
   return (
     <div className="bg-card border border-border rounded-xl p-6 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="font-semibold text-foreground">Syncro Full Sync</h3>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Import tickets and all communications / notes from Syncro.
+            Import tickets and all communications from Syncro. Resumes automatically from where it last stopped.
           </p>
+          {isPartiallyComplete && (
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+              ⚡ Resume from page {savedProgress.lastCompletedPage + 1} of {savedProgress.totalPages}
+            </p>
+          )}
+          {isFullyComplete && (
+            <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+              ✓ Last sync completed all {savedProgress.totalPages} pages
+            </p>
+          )}
         </div>
-        <Button
-          onClick={runSync}
-          disabled={status === 'running'}
-          className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
-        >
-          {status === 'running'
-            ? <><Loader2 className="h-4 w-4 animate-spin" /> Syncing...</>
-            : <><RefreshCw className="h-4 w-4" /> Sync Now</>}
-        </Button>
+        <div className="flex flex-col gap-2 flex-shrink-0">
+          <Button
+            onClick={() => runSync()}
+            disabled={status === 'running' || status === 'fixing'}
+            className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
+          >
+            {status === 'running'
+              ? <><Loader2 className="h-4 w-4 animate-spin" /> Syncing...</>
+              : isPartiallyComplete
+                ? <><RefreshCw className="h-4 w-4" /> Resume Sync</>
+                : <><RefreshCw className="h-4 w-4" /> Sync Now</>}
+          </Button>
+          {(isPartiallyComplete || isFullyComplete) && (
+            <Button
+              onClick={resetAndSync}
+              disabled={status === 'running' || status === 'fixing'}
+              variant="outline"
+              size="sm"
+              className="gap-1.5 text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Start From Beginning
+            </Button>
+          )}
+        </div>
       </div>
 
       {status === 'running' && <SyncProgress progress={progress} />}
 
-      {status === 'done' && (
-        <div className="flex items-start gap-3 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 rounded-lg px-4 py-3">
-          <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-          <div className="text-sm text-green-700 dark:text-green-400">
-            <p className="font-medium">Sync complete!</p>
+      {(status === 'done' || status === 'error') && (
+        <div className={`flex items-start gap-3 rounded-lg px-4 py-3 border ${status === 'done'
+          ? 'bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800'
+          : 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800'}`}>
+          {status === 'done'
+            ? <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+            : <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />}
+          <div className={`text-sm ${status === 'done' ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
+            <p className="font-medium">{status === 'done' ? 'Sync complete!' : `Sync finished with ${progress.errors.length} error(s)`}</p>
             <p>{progress.created} tickets created · {progress.updated} updated · {progress.notes} notes imported</p>
+            {progress.errors.length > 0 && (
+              <div className="mt-2 max-h-32 overflow-y-auto space-y-0.5">
+                {progress.errors.map((e, i) => <p key={i} className="font-mono text-xs">{e}</p>)}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {status === 'error' && progress.errors.length > 0 && (
-        <div className="flex items-start gap-3 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-800 rounded-lg px-4 py-3">
-          <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
-          <div className="text-sm text-red-700 dark:text-red-400">
-            <p className="font-medium">Sync finished with errors ({progress.errors.length})</p>
-            <p>{progress.created} created · {progress.updated} updated · {progress.notes} notes</p>
-            <div className="mt-2 max-h-32 overflow-y-auto space-y-0.5">
-              {progress.errors.map((e, i) => <p key={i} className="font-mono text-xs">{e}</p>)}
-            </div>
+      {/* Fix Dates section */}
+      <div className="border-t border-border pt-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-foreground">Fix Original Dates</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Backfill original Syncro created/updated dates on already-imported tickets.
+            </p>
           </div>
+          <Button
+            onClick={fixDates}
+            disabled={status === 'running' || status === 'fixing'}
+            variant="outline"
+            size="sm"
+            className="gap-1.5 flex-shrink-0"
+          >
+            {status === 'fixing'
+              ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Fixing...</>
+              : <><Calendar className="h-3.5 w-3.5" /> Fix Dates</>}
+          </Button>
         </div>
-      )}
+        {fixResult && (
+          <div className="mt-2 text-xs text-muted-foreground">
+            {status === 'fixing'
+              ? `Fixed ${fixResult.fixed} so far · ${fixResult.remaining} remaining...`
+              : `Done: ${fixResult.fixed} tickets updated · ${fixResult.remaining} remaining`}
+            {fixResult.errors?.length > 0 && <span className="text-red-500 ml-2">({fixResult.errors.length} errors)</span>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

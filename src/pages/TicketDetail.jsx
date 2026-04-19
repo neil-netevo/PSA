@@ -727,12 +727,13 @@ export default function TicketDetail() {
                   </div>
                 </div>
               )}
-              {ticket.created_date && (
+              {(ticket.created_date || ticket.custom_fields?.syncro_created_at) && (
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Created</label>
                   <div className="flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-input bg-background text-sm text-foreground">
                     <Calendar className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                    {new Date(ticket.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                    {new Date(ticket.custom_fields?.syncro_created_at || ticket.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    {ticket.custom_fields?.syncro_created_at && <span className="text-xs text-muted-foreground ml-1">(original)</span>}
                   </div>
                 </div>
               )}
