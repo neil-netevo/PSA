@@ -74,8 +74,57 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
   );
 }
 
+/* ── Client Picker ── */
+function ClientPicker({ onSelect }) {
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!search.trim()) { setResults([]); return; }
+    setLoading(true);
+    base44.entities.Client.list().then(all => {
+      const q = search.toLowerCase();
+      setResults(all.filter(c =>
+        c.company_name?.toLowerCase().includes(q) ||
+        c.first_name?.toLowerCase().includes(q) ||
+        c.last_name?.toLowerCase().includes(q) ||
+        c.email?.toLowerCase().includes(q)
+      ).slice(0, 8));
+      setLoading(false);
+    });
+  }, [search]);
+
+  return (
+    <div className="p-4 space-y-2">
+      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Assign Client</p>
+      <div className="relative">
+        <input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search clients..."
+          className="w-full bg-background border border-input text-foreground text-xs rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
+        />
+        {(results.length > 0 || loading) && (
+          <div className="absolute z-20 mt-1 w-full bg-card border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
+            {loading && <p className="text-xs text-muted-foreground px-3 py-2">Searching...</p>}
+            {results.map(c => (
+              <button key={c.id} onClick={() => { onSelect(c); setSearch(""); setResults([]); }}
+                className="w-full text-left px-3 py-2 hover:bg-muted transition-colors border-b border-border last:border-0">
+                <p className="text-xs font-medium text-foreground">{c.company_name}</p>
+                {(c.first_name || c.last_name) && <p className="text-[10px] text-muted-foreground">{c.first_name} {c.last_name}</p>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ── Left sidebar ── */
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient }) {
+  const [changing, setChanging] = useState(false);
   const priorityKey = { Critical: "resolution_time_critical", High: "resolution_time_high", Medium: "resolution_time_medium", Low: "resolution_time_low" };
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority] || "resolution_time_medium"];
@@ -87,6 +136,10 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
       {/* Customer */}
       <div className="p-4">
         <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Customer</p>
+        {client && (
+          <button onClick={() => setChanging(v => !v)} className="text-[10px] text-blue-500 hover:underline mb-1 block">{changing ? "Cancel" : "Change client"}</button>
+        )}
+        {changing && <ClientPicker onSelect={c => { onAssignClient(c); setChanging(false); }} />}
         {client ? (
           <div className="space-y-1.5">
             <Link to={`/clients/${client.id}`} className="text-sm font-semibold text-blue-600 hover:underline block">{client.company_name}</Link>
@@ -122,7 +175,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
             {client.notes && <p className="text-xs text-muted-foreground pt-1 border-t border-border mt-1">{client.notes}</p>}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">No client linked.</p>
+          <ClientPicker onSelect={c => { onAssignClient(c); }} />
         )}
       </div>
 
@@ -614,7 +667,19 @@ export default function TicketDetail() {
 
       {/* ── Left Sidebar ── */}
       <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
-        <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority} />
+        <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority}
+          onAssignClient={async (c) => {
+            setClient(c);
+            set("client_id", c.id);
+            const [conts, ass] = await Promise.all([
+              base44.entities.Contract.filter({ client_id: c.id }),
+              base44.entities.Asset.filter({ client_id: c.id }),
+            ]);
+            const active = conts.filter(x => x.status === "Active");
+            setContracts(active);
+            setAssets(ass);
+          }}
+        />
       </div>
 
       {/* ── Main content ── */}
