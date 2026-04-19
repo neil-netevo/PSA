@@ -103,7 +103,7 @@ export default function Tickets() {
 
   const load = () => {
     Promise.all([
-      base44.entities.Ticket.list("-created_date", 100),
+      base44.entities.Ticket.list("-created_date", 5000),
       base44.entities.Client.list()
     ]).then(([t, c]) => { setTickets(t); setClients(c); setLoading(false); });
   };
@@ -111,7 +111,7 @@ export default function Tickets() {
   useEffect(() => {
     load();
     const unsubscribe = base44.entities.Ticket.subscribe((event) => {
-      if (event.type === 'create') setTickets(prev => [event.data, ...prev].slice(0, 100));
+      if (event.type === 'create') setTickets(prev => [event.data, ...prev]);
       else if (event.type === 'update') setTickets(prev => prev.map(t => t.id === event.id ? event.data : t));
       else if (event.type === 'delete') setTickets(prev => prev.filter(t => t.id !== event.id));
     });
