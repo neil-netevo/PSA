@@ -4,12 +4,12 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  ArrowLeft, User, Phone, Mail, MapPin, FileText, Shield, Monitor,
+  ArrowLeft, User, Phone, Mail, MapPin, FileText,
   CheckCircle2, Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
-  Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Tag,
-  Hash, Calendar, UserCheck, Timer, Package, ExternalLink
+  Lock, MessageSquare, Mail as MailIcon, Send, Trash2,
+  Hash, Calendar, Package, ExternalLink
 } from "lucide-react";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssetFormModal from "@/components/assets/AssetFormModal";
