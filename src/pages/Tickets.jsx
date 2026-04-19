@@ -132,7 +132,11 @@ export default function Tickets() {
     setSelected([]); load();
   };
 
-  const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
+  const getClientName = (id) => {
+    if (!id) return "-";
+    const client = clients.find(c => c.id === id) || clients.find(c => c.client_ref === String(id));
+    return client?.company_name || "-";
+  };
 
   const handleSort = (field) => {
     if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
