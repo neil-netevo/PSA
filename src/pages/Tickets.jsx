@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers } from "lucide-react";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
@@ -10,9 +10,11 @@ import { Link } from "react-router-dom";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
-import ResizableTh from "@/components/shared/ResizableTh";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import { useAuth } from "@/lib/AuthContext";
+import TicketViewManager, { GROUP_OPTIONS, SORT_FIELDS } from "@/components/tickets/TicketViewManager";
+import GroupedTicketList from "@/components/tickets/GroupedTicketList";
+import { useTicketViews } from "@/hooks/useTicketViews";
 
 const DEFAULT_TICKET_COLUMNS = [
   { key: "ticket_number", label: "#", width: 80 },
@@ -44,6 +46,7 @@ export default function Tickets() {
   const [view, setView] = useState("list");
   const [sortField, setSortField] = useState("created_date");
   const [sortDir, setSortDir] = useState("desc");
+  const [groupBy, setGroupBy] = useState("none");
   const [showModal, setShowModal] = useState(false);
   const [editTicket, setEditTicket] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -53,6 +56,7 @@ export default function Tickets() {
   const [bulkAssignee, setBulkAssignee] = useState("");
   const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
   const { py } = useRowHeight();
+  const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useTicketViews(user?.id);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [printing, setPrinting] = useState(false);
@@ -108,6 +112,29 @@ export default function Tickets() {
     ]).then(([t, c]) => { setTickets(t); setClients(c); setLoading(false); });
   };
   
+  // Apply default view once views are loaded and tickets available
+  const [defaultApplied, setDefaultApplied] = useState(false);
+  useEffect(() => {
+    if (defaultApplied || savedViews.length === 0) return;
+    const def = getDefaultView();
+    if (def) applyView(def);
+    setDefaultApplied(true);
+  }, [savedViews]);
+
+  const applyView = (v) => {
+    const c = v.config;
+    if (c.groupBy !== undefined) setGroupBy(c.groupBy);
+    if (c.sortField) setSortField(c.sortField);
+    if (c.sortDir) setSortDir(c.sortDir);
+    if (c.typeFilter) setTypeFilter(c.typeFilter);
+    if (c.statusFilter) setStatusFilter(c.statusFilter);
+    if (c.priorityFilter) setPriorityFilter(c.priorityFilter);
+  };
+
+  const handleSaveView = async (name) => {
+    await saveView(name, { groupBy, sortField, sortDir, typeFilter, statusFilter, priorityFilter });
+  };
+
   useEffect(() => {
     load();
     const unsubscribe = base44.entities.Ticket.subscribe((event) => {
@@ -142,10 +169,6 @@ export default function Tickets() {
     if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
     else { setSortField(field); setSortDir("asc"); }
   };
-
-  const SortIcon = ({ field }) => sortField === field
-    ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
-    : <ChevronUp className="h-3 w-3 opacity-20" />;
 
   const priorityColors = { Critical: "red", High: "orange", Normal: "slate", Medium: "yellow", Low: "blue" };
   const statusColors = { New: "blue", Assigned: "purple", Resolved: "green", Escalated: "red", "Waiting on Client": "yellow", "In Diagnosis": "orange", "Repair in Progress": "purple", "QC Testing": "cyan", "Ready for Collection": "green", "Awaiting Parts": "yellow", "Awaiting Device": "slate" };
@@ -210,13 +233,34 @@ export default function Tickets() {
     .sort((a, b) => {
       let av = a[sortField] || "";
       let bv = b[sortField] || "";
-      // For date fields, prefer syncro_created_at if sorting by created_date
       if (sortField === "created_date") {
         av = a.custom_fields?.syncro_created_at || a.created_date || "";
         bv = b.custom_fields?.syncro_created_at || b.created_date || "";
       }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     }), [tickets, search, typeFilter, statusFilter, priorityFilter, sortField, sortDir]);
+
+  const groupedData = useMemo(() => {
+    if (groupBy === "none") return [{ key: "__all__", tickets: filtered }];
+    const map = {};
+    for (const t of filtered) {
+      const key = t[groupBy] || "Unassigned";
+      if (!map[key]) map[key] = [];
+      map[key].push(t);
+    }
+    // Sort groups: priority order, then alphabetical
+    const PRIORITY_ORDER = ["Critical", "High", "Normal", "Medium", "Low"];
+    const entries = Object.entries(map);
+    if (groupBy === "priority") {
+      entries.sort(([a], [b]) => {
+        const ai = PRIORITY_ORDER.indexOf(a), bi = PRIORITY_ORDER.indexOf(b);
+        return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+      });
+    } else {
+      entries.sort(([a], [b]) => a.localeCompare(b));
+    }
+    return entries.map(([key, tickets]) => ({ key, tickets }));
+  }, [filtered, groupBy]);
 
   if (view === "board") {
     const statuses = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? WORKSHOP_STATUSES : ALL_STATUSES;
@@ -283,12 +327,21 @@ export default function Tickets() {
             </div>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <Button variant="outline" size="sm" onClick={() => setView("list")} className="bg-accent">List</Button>
           <Button variant="outline" size="sm" onClick={() => setView("board")}>Board</Button>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <ColumnCustomizer columns={ticketCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
+          <TicketViewManager
+            currentConfig={{ groupBy, sortField, sortDir, typeFilter, statusFilter, priorityFilter }}
+            savedViews={savedViews}
+            onApplyView={applyView}
+            onSaveView={handleSaveView}
+            onDeleteView={deleteView}
+            onSetDefault={setDefault}
+            defaultViewId={defaultViewId}
+          />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Ticket
           </Button>
@@ -341,76 +394,51 @@ export default function Tickets() {
           {["All", "Critical", "High", "Normal", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>
       </div>
+
+      {/* Group + Sort controls */}
+      <div className="flex gap-3 flex-wrap items-center">
+        <div className="flex items-center gap-2">
+          <Layers className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+          <span className="text-xs text-muted-foreground">Group by</span>
+          <select value={groupBy} onChange={e => setGroupBy(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1.5 h-8">
+            {GROUP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">Sort by</span>
+          <select value={sortField} onChange={e => setSortField(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1.5 h-8">
+            {SORT_FIELDS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <select value={sortDir} onChange={e => setSortDir(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1.5 h-8">
+            <option value="desc">Newest first</option>
+            <option value="asc">Oldest first</option>
+          </select>
+        </div>
+      </div>
       </div>
       <div className="flex-1 overflow-auto px-3 pb-3 pt-2 w-full">
-      <div className="bg-card border border-border rounded-lg h-full">
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-card">
-            <tr className="border-b border-border bg-muted">
-              <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
-              {visibleColumns.map(col => (
-                <ResizableTh key={col.key} width={col.width} onWidthChange={w => setWidth(col.key, w)} onClick={() => handleSort(col.key)} className="cursor-pointer hover:text-foreground">
-                  <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span>
-                </ResizableTh>
-              ))}
-              <th className="px-4 py-3 w-16" />
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
-            ) : filtered.length === 0 ? (
-              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
-            ) : filtered.map(t => (
-              <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
-                 className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
-                <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
-                  <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
-                </td>
-                {visibleColumns.map(col => {
-                  const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
-                  if (col.key === "ticket_number") return <td key={col.key} style={style} className={`px-4 ${py} font-mono text-xs text-muted-foreground truncate`}>#{t.ticket_number || t.id?.slice(0, 6)}</td>;
-                  if (col.key === "title") return (
-                    <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
-                      <div className="flex items-center gap-2">
-                        <Link to={`/tickets/${t.id}`} className="font-medium text-foreground hover:text-blue-500 truncate">{t.title}</Link>
-                        {isSLABreached(t) && <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />}
-                      </div>
-                    </td>
-                  );
-                  if (col.key === "ticket_type") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{t.ticket_type}</span></td>;
-                  if (col.key === "client_id") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{getClientName(t.client_id)}</td>;
-                  if (col.key === "assigned_to") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{t.assigned_to || "-"}</td>;
-                  if (col.key === "status") return (
-                    <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
-                      <StatusBadge status={t.status} />
-                    </td>
-                  );
-                  if (col.key === "priority") return (
-                    <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
-                      <PriorityBadge priority={t.priority} />
-                    </td>
-                  );
-                  if (col.key === "sla_due_date") return (
-                    <td key={col.key} style={style} className={`px-4 ${py} text-xs truncate`}>
-                      {t.sla_due_date ? <span className={isSLABreached(t) ? "text-red-500" : "text-muted-foreground"}>{new Date(t.sla_due_date).toLocaleDateString("en-GB")}</span> : "-"}
-                    </td>
-                  );
-                  if (col.key === "due_date") return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>;
-                  if (col.key === "created_date") return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{t.created_date ? new Date(t.created_date).toLocaleDateString("en-GB") : "-"}</td>;
-                  return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(t[col.key] ?? "-")}</td>;
-                })}
-                <td className={`px-4 ${py} w-16`}>
-                  <div className="flex gap-1 items-center">
-                    <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7 px-1.5">View</Button></Link>
-                    <button onClick={() => handlePrintLabel(t)} disabled={printing} title="Print label" className="text-xs px-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50"><Printer className="h-3 w-3" /></button>
-                    <button onClick={() => { setEditTicket(t); setShowModal(true); }} className="text-xs px-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"><Ticket className="h-3 w-3" /></button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="bg-card border border-border rounded-lg h-full overflow-auto">
+        <GroupedTicketList
+          groupedData={groupedData}
+          visibleColumns={visibleColumns}
+          py={py}
+          selected={selected}
+          toggleSelect={toggleSelect}
+          toggleAll={toggleAll}
+          filteredCount={filtered.length}
+          sortField={sortField}
+          sortDir={sortDir}
+          handleSort={handleSort}
+          getClientName={getClientName}
+          isSLABreached={isSLABreached}
+          setWidth={setWidth}
+          setEditTicket={setEditTicket}
+          setShowModal={setShowModal}
+          handlePrintLabel={handlePrintLabel}
+          printing={printing}
+          loading={loading}
+          groupBy={groupBy}
+        />
       </div>
       </div>
       {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
