@@ -1,54 +1,59 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-/**
- * One-time fix: resolves Syncro customer IDs stored in ticket.client_id
- * to the actual Base44 Client record IDs, by matching on client_ref.
- */
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me();
   if (!user || user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
-  // Load all clients and all tickets
   const [allClients, allTickets] = await Promise.all([
     base44.asServiceRole.entities.Client.list(),
     base44.asServiceRole.entities.Ticket.list(),
   ]);
 
-  // Build a map from client_ref -> Base44 client id
+  // Build map: syncro_customer_id (as string) -> Base44 client id
   const refToId = {};
   for (const c of allClients) {
     if (c.client_ref) refToId[String(c.client_ref)] = c.id;
   }
-
-  // Build a set of valid Base44 client IDs for quick lookup
-  const validIds = new Set(allClients.map(c => c.id));
 
   let fixed = 0;
   let skipped = 0;
   const errors = [];
 
   for (const ticket of allTickets) {
-    const cid = ticket.client_id;
-    if (!cid) { skipped++; continue; }
+    const syncroCustomerId = ticket.custom_fields?.syncro_customer_id;
 
-    // If already a valid Base44 ID, skip
-    if (validIds.has(cid)) { skipped++; continue; }
+    if (!syncroCustomerId || ticket.client_id) { skipped++; continue; }
 
-    // Try to find a matching client by client_ref
-    const realId = refToId[String(cid)];
-    if (!realId) { 
-      errors.push(`Ticket ${ticket.ticket_number || ticket.id}: no client found for ref "${cid}"`);
+    const realId = refToId[String(syncroCustomerId)];
+    if (!realId) {
+      errors.push(`Ticket ${ticket.ticket_number}: no client for syncro_customer_id "${syncroCustomerId}"`);
       skipped++;
       continue;
     }
 
-    try {
-      await base44.asServiceRole.entities.Ticket.update(ticket.id, { client_id: realId });
-      fixed++;
-    } catch (e) {
-      errors.push(`Ticket ${ticket.ticket_number || ticket.id}: ${e.message}`);
+    let attempts = 0;
+    while (attempts < 3) {
+      try {
+        await base44.asServiceRole.entities.Ticket.update(ticket.id, { client_id: realId });
+        fixed++;
+        break;
+      } catch (e) {
+        if (e.message?.includes('Rate limit')) {
+          attempts++;
+          await sleep(2000 * attempts);
+        } else {
+          errors.push(`Ticket ${ticket.ticket_number}: ${e.message}`);
+          break;
+        }
+      }
     }
+    if (attempts === 3) errors.push(`Ticket ${ticket.ticket_number}: gave up after rate limit retries`);
+
+    // Small delay between each update to avoid hitting rate limits
+    await sleep(150);
   }
 
   return Response.json({ fixed, skipped, errors });
