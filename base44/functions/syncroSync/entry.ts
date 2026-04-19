@@ -125,22 +125,7 @@ Deno.serve(async (req) => {
 async function syncTicketsPage(base44, base, apiKey, page) {
   const perPage = 25;
 
-  const [allClients, existingTickets] = await Promise.all([
-    base44.asServiceRole.entities.Client.list(),
-    base44.asServiceRole.entities.Ticket.list(),
-  ]);
-
-  const clientRefMap = {};
-  for (const c of allClients) {
-    if (c.client_ref) clientRefMap[String(c.client_ref)] = c.id;
-  }
-
-  const syncroIdMap = {};
-  for (const t of existingTickets) {
-    const sid = t.custom_fields?.syncro_id;
-    if (sid) syncroIdMap[String(sid)] = t;
-  }
-
+  // Fetch the page of ticket summaries from Syncro first
   const listUrl = `${base}/tickets?api_key=${apiKey}&page=${page}&per_page=${perPage}`;
   const listResp = await fetch(listUrl);
   const listData = await listResp.json();
@@ -149,6 +134,40 @@ async function syncTicketsPage(base44, base, apiKey, page) {
   const totalPages = listData.meta?.total_pages || 1;
   const hasMore = page < totalPages;
 
+  if (ticketSummaries.length === 0) {
+    await saveSyncProgress(base44, { lastCompletedPage: page, totalPages });
+    return Response.json({ ticketsCreated: 0, ticketsUpdated: 0, notesCreated: 0, totalPages, hasMore, page, errors: [] });
+  }
+
+  // Collect unique customer IDs from this page only
+  const customerIds = [...new Set(ticketSummaries.map(s => String(s.customer_id)).filter(Boolean))];
+  const syncroTicketIds = ticketSummaries.map(s => String(s.id));
+
+  // Load only clients matching this page's customer IDs (small targeted queries)
+  const clientRefMap = {};
+  for (const custId of customerIds) {
+    try {
+      const matches = await base44.asServiceRole.entities.Client.filter({ client_ref: custId });
+      if (matches[0]) clientRefMap[custId] = matches[0].id;
+      await sleep(50);
+    } catch (_) {}
+  }
+
+  // Check which of this page's syncro ticket IDs already exist — one query per ticket number
+  // We store syncro_id inside custom_fields so we filter by ticket_number (which equals syncro number)
+  // and also build a number->syncroId map for the detail fetch
+  const summaryNumberMap = {};
+  for (const s of ticketSummaries) summaryNumberMap[String(s.number)] = String(s.id);
+
+  const syncroIdMap = {}; // syncro_id string -> existing base44 ticket
+  for (const ticketNumber of Object.keys(summaryNumberMap)) {
+    try {
+      const matches = await base44.asServiceRole.entities.Ticket.filter({ ticket_number: ticketNumber });
+      if (matches[0]) syncroIdMap[summaryNumberMap[ticketNumber]] = matches[0];
+      await sleep(50);
+    } catch (_) {}
+  }
+
   let ticketsCreated = 0;
   let ticketsUpdated = 0;
   let notesCreated = 0;
@@ -156,6 +175,7 @@ async function syncTicketsPage(base44, base, apiKey, page) {
 
   for (const summary of ticketSummaries) {
     try {
+      await sleep(150); // breathing room between each ticket
       const detailResp = await fetch(`${base}/tickets/${summary.id}?api_key=${apiKey}`);
       const detailData = await detailResp.json();
       const t = detailData.ticket;
@@ -226,11 +246,10 @@ async function syncTicketsPage(base44, base, apiKey, page) {
               : (comment.destination_emails || ''),
           });
           notesCreated++;
-          await sleep(80);
+          await sleep(120);
         }
       }
 
-      await sleep(100);
     } catch (e) {
       errors.push(`Ticket ${summary.id}: ${e.message}`);
     }

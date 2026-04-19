@@ -56,7 +56,7 @@ export default function SyncroSyncPanel() {
 
     while (true) {
       try {
-        const res = await base44.functions.invoke('syncroSync', { mode: 'tickets', page });
+        const res = await base44.functions.invoke('syncroSync', { mode: 'tickets', page: page });
         const data = res.data;
 
         totalCreated += data.ticketsCreated || 0;
