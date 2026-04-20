@@ -79,10 +79,12 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
               ))}
               <div className="md:col-span-2">
                 <label className="text-xs text-slate-400 mb-1 block">Client</label>
-                <ClientSearchPicker
-                  selectedClient={selectedClient}
-                  onSelect={handleClientSelect}
-                />
+                <div className="[&_input]:bg-slate-800 [&_input]:border-slate-700 [&_input]:text-white [&_input]:placeholder:text-slate-400 [&_.bg-card]:bg-slate-800 [&_.border-border]:border-slate-700 [&_.text-foreground]:text-white [&_.text-muted-foreground]:text-slate-400 [&_.hover\:bg-muted]:hover:bg-slate-700 [&_.bg-primary\/10]:bg-blue-500/20 [&_.bg-muted]:bg-slate-700">
+                  <ClientSearchPicker
+                    selectedClient={selectedClient}
+                    onSelect={handleClientSelect}
+                  />
+                </div>
               </div>
               <div>
                 <label className="text-xs text-slate-400 mb-1 block">Contact</label>
