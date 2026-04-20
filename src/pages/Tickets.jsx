@@ -276,10 +276,10 @@ export default function Tickets() {
   if (view === "board") {
     const statuses = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? WORKSHOP_STATUSES : ALL_STATUSES;
     return (
-      <div className="p-6 space-y-4 h-full flex flex-col">
-        <div className="flex items-center justify-between flex-shrink-0">
+      <div className="p-4 space-y-3 h-full flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between flex-shrink-0 flex-wrap gap-2">
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             <Button variant="outline" size="sm" onClick={() => setView("list")}>List View</Button>
             <Button size="sm" className="bg-blue-600 text-white">Kanban</Button>
             <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
@@ -288,44 +288,46 @@ export default function Tickets() {
             </Button>
           </div>
         </div>
-        {hiddenGroups.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-            <span className="text-xs text-muted-foreground">Hidden columns:</span>
-            {hiddenGroups.map(g => (
-              <button key={g} onClick={() => toggleHideGroup(g)}
-                className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-muted border border-border text-muted-foreground hover:text-foreground transition-colors">
-                {g} <span className="text-blue-500">show</span>
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="flex gap-4 overflow-x-auto pb-4 flex-1">
-          {statuses.filter(s => !hiddenGroups.includes(s)).map(status => {
+        <div className="flex gap-4 overflow-x-auto pb-2 flex-1 min-h-0">
+          {statuses.map(status => {
             const col = filtered.filter(t => t.status === status);
             const sc = statusColors[status] || "slate";
+            const isHidden = hiddenGroups.includes(status);
             return (
-              <div key={status} className="flex-shrink-0 w-64 bg-card border border-border rounded-xl">
-                <div className="px-3 py-2 border-b border-border flex items-center justify-between">
-                  <span className={`text-xs font-semibold text-${sc}-500`}>{status}</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{col.length}</span>
-                    <button onClick={() => toggleHideGroup(status)} title="Hide column" className="text-muted-foreground hover:text-foreground transition-colors"><EyeOff className="h-3 w-3" /></button>
-                  </div>
-                </div>
-                <div className="p-2 space-y-2 overflow-y-auto max-h-96">
-                  {col.map(t => (
-                    <Link key={t.id} to={`/tickets/${t.id}`} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
-                      className="block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
-                      <div className="flex items-start justify-between gap-2 mb-1">
-                        <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
-                        <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
+              <div key={status} className={`flex-shrink-0 flex flex-col bg-card border border-border rounded-xl transition-all ${isHidden ? "w-10 opacity-50" : "w-64"}`}>
+                <div className={`px-3 py-2 border-b border-border flex items-center justify-between flex-shrink-0 ${isHidden ? "flex-col gap-1 px-1" : ""}`}>
+                  {isHidden ? (
+                    <>
+                      <button onClick={() => toggleHideGroup(status)} title="Show column" className="text-muted-foreground hover:text-foreground transition-colors"><EyeOff className="h-3 w-3" /></button>
+                      <span className={`text-xs font-semibold text-${sc}-500 writing-mode-vertical`} style={{writingMode:'vertical-rl', textOrientation:'mixed', transform:'rotate(180deg)', whiteSpace:'nowrap', maxHeight:'120px', overflow:'hidden', textOverflow:'ellipsis'}}>{status}</span>
+                      <span className="text-xs bg-muted text-muted-foreground px-1 py-0.5 rounded text-center">{col.length}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className={`text-xs font-semibold text-${sc}-500`}>{status}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{col.length}</span>
+                        <button onClick={() => toggleHideGroup(status)} title="Hide column" className="text-muted-foreground hover:text-foreground transition-colors"><EyeOff className="h-3 w-3" /></button>
                       </div>
-                      <p className="text-sm text-foreground font-medium leading-snug">{t.title}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{getClientName(t.client_id)}</p>
-                      {isSLABreached(t) && <div className="flex items-center gap-1 mt-1 text-red-500 text-xs"><AlertTriangle className="h-3 w-3" /> SLA Breached</div>}
-                    </Link>
-                  ))}
+                    </>
+                  )}
                 </div>
+                {!isHidden && (
+                  <div className="p-2 space-y-2 overflow-y-auto flex-1">
+                    {col.map(t => (
+                      <Link key={t.id} to={`/tickets/${t.id}`}
+                        className="block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
+                          <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
+                        </div>
+                        <p className="text-sm text-foreground font-medium leading-snug">{t.title}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{getClientName(t.client_id)}</p>
+                        {isSLABreached(t) && <div className="flex items-center gap-1 mt-1 text-red-500 text-xs"><AlertTriangle className="h-3 w-3" /> SLA Breached</div>}
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}
