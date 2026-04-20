@@ -10,15 +10,15 @@ export default function PartsSection({ parts, onChange }) {
   const searchRef = useRef(null);
 
   useEffect(() => {
-    base44.entities.Product.list("-updated_date", 500).then(setProducts).catch(() => {});
+    base44.entities.Product.list("-updated_date", 5000).then(setProducts).catch(() => {});
   }, []);
 
   const filtered = search.trim()
     ? products.filter(p =>
         p.name?.toLowerCase().includes(search.toLowerCase()) ||
         p.sku?.toLowerCase().includes(search.toLowerCase())
-      ).slice(0, 10)
-    : [];
+      ).slice(0, 20)
+    : products.slice(0, 20);
 
   const addProduct = (p) => {
     onChange([...parts, {
@@ -75,7 +75,7 @@ export default function PartsSection({ parts, onChange }) {
             ))}
           </div>
         )}
-        {showDropdown && search.trim() && filtered.length === 0 && (
+        {showDropdown && search.trim() && filtered.length === 0 && products.length > 0 && (
           <div className="absolute z-20 top-full mt-1 left-0 right-0 bg-white dark:bg-slate-900 border border-border rounded-lg shadow-xl px-3 py-2 text-sm text-muted-foreground">
             No products found. Add manually below.
           </div>
