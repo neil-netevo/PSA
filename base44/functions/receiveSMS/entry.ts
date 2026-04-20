@@ -1,16 +1,25 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-// This endpoint is called by Twilio as a webhook when an SMS reply is received.
-// Configure it in Twilio console: Phone Numbers → Active Numbers → Messaging → A message comes in → Webhook URL
-// URL: https://your-app-id.base44.app/api/functions/receiveSMS
+// Twilio webhook for inbound SMS replies.
+// Configure in Twilio console: Phone Numbers → Active Numbers → Messaging → Webhook URL
+// URL: https://<your-app>.base44.app/api/functions/receiveSMS
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
-  const formData = await req.formData();
-  const from = formData.get("From");
-  const body = formData.get("Body");
-  const inReplyToSid = formData.get("OriginalRepliedMessageSid") || null;
+  let from, body;
+
+  const contentType = req.headers.get("content-type") || "";
+  if (contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data")) {
+    const formData = await req.formData();
+    from = formData.get("From");
+    body = formData.get("Body");
+  } else {
+    // JSON fallback (for testing)
+    const json = await req.json();
+    from = json.From;
+    body = json.Body;
+  }
 
   if (!from || !body) {
     return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
@@ -18,45 +27,31 @@ Deno.serve(async (req) => {
     });
   }
 
-  // Normalize phone number for matching
   const normalizePhone = (p) => p ? p.replace(/\s+/g, "").replace(/^0/, "+44") : "";
   const fromNormalized = normalizePhone(from);
 
-  // Try to find the most recent ticket linked to this phone number
-  // by looking for the most recent outbound SMS note to/from that number
-  let ticketId = null;
-
+  // Find the most recent outbound SMS note sent to this phone number
   const recentNotes = await base44.asServiceRole.entities.TicketNote.filter(
     { note_type: "sms" },
     "-created_date",
-    50
+    100
   );
 
-  // Find a note that was sent to this phone number
   const matchedNote = recentNotes.find(n => {
     const addr = normalizePhone(n.recipient_address);
-    return addr && addr === fromNormalized;
+    return addr && addr === fromNormalized && n.send_status !== "received";
   });
 
-  if (matchedNote) {
-    ticketId = matchedNote.ticket_id;
-  }
-
-  if (!ticketId) {
-    // Could not match to a ticket — still log it
+  if (!matchedNote) {
     console.log(`Incoming SMS from ${from} could not be matched to a ticket.`);
     return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
       headers: { "Content-Type": "text/xml" }
     });
   }
 
-  // Fetch ticket for context
-  const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: ticketId });
-  const ticket = tickets[0];
-
-  // Create an inbound SMS note on the ticket
+  // Create inbound SMS note on the matched ticket
   await base44.asServiceRole.entities.TicketNote.create({
-    ticket_id: ticketId,
+    ticket_id: matchedNote.ticket_id,
     content: body,
     note_type: "sms",
     is_public: true,
@@ -66,7 +61,8 @@ Deno.serve(async (req) => {
     send_status: "received",
   });
 
-  // Respond with empty TwiML (no auto-reply)
+  console.log(`Inbound SMS from ${from} logged on ticket ${matchedNote.ticket_id}`);
+
   return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
     headers: { "Content-Type": "text/xml" }
   });
