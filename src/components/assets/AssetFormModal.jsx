@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Shield, Database, RefreshCw, Eye, Cpu, Search } from "lucide-react";
+import { X, Shield, Database, RefreshCw, Eye, Cpu } from "lucide-react";
 import RMMDevicePicker from "@/components/assets/RMMDevicePicker";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -24,22 +25,13 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
   const [tab, setTab] = useState("details");
   const [saving, setSaving] = useState(false);
   const [contacts, setContacts] = useState([]);
-  const [clientSearch, setClientSearch] = useState(() => clients.find(c => c.id === (asset?.client_id))?.company_name || "");
-  const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
-  const clientRef = useRef(null);
+  const [selectedClient, setSelectedClient] = useState(() => clients.find(c => c.id === asset?.client_id) || null);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (clientRef.current && !clientRef.current.contains(e.target)) setClientDropdownOpen(false);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const filteredClients = clientSearch
-    ? clients.filter(c => c.company_name?.toLowerCase().includes(clientSearch.toLowerCase()))
-    : clients;
+  const handleClientSelect = (client) => {
+    setSelectedClient(client);
+    set("client_id", client?.id || "");
+  };
 
   useEffect(() => {
     if (form.client_id) {
@@ -85,37 +77,12 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                   <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
                 </div>
               ))}
-              <div ref={clientRef} className="relative">
+              <div className="md:col-span-2">
                 <label className="text-xs text-slate-400 mb-1 block">Client</label>
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-                  <input
-                    value={clientSearch}
-                    onChange={e => { setClientSearch(e.target.value); setClientDropdownOpen(true); }}
-                    onFocus={() => setClientDropdownOpen(true)}
-                    placeholder="Search client..."
-                    className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm pl-8 pr-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-                {clientDropdownOpen && filteredClients.length > 0 && (
-                  <div className="absolute z-50 w-full mt-1 bg-slate-800 border border-slate-700 rounded-md shadow-lg max-h-48 overflow-y-auto">
-                    <div
-                      className="px-3 py-2 text-sm text-slate-400 hover:bg-slate-700 cursor-pointer"
-                      onMouseDown={() => { set("client_id", ""); setClientSearch(""); setClientDropdownOpen(false); }}
-                    >
-                      None
-                    </div>
-                    {filteredClients.map(c => (
-                      <div
-                        key={c.id}
-                        onMouseDown={() => { set("client_id", c.id); setClientSearch(c.company_name); setClientDropdownOpen(false); }}
-                        className={`px-3 py-2 text-sm text-white hover:bg-slate-700 cursor-pointer ${form.client_id === c.id ? "bg-slate-700" : ""}`}
-                      >
-                        {c.company_name}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <ClientSearchPicker
+                  selectedClient={selectedClient}
+                  onSelect={handleClientSelect}
+                />
               </div>
               <div>
                 <label className="text-xs text-slate-400 mb-1 block">Contact</label>
