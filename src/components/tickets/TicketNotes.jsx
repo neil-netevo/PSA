@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 export default function TicketNotes({ ticketId }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
-  const [isPublic, setIsPublic] = useState(false);
+  const [isPublic, setIsPublic] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [user, setUser] = useState(null);
