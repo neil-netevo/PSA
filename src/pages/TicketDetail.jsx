@@ -822,7 +822,7 @@ export default function TicketDetail() {
             icon={ClipboardList}
             title="Workflow"
             color="text-blue-500"
-            defaultOpen={true}
+            defaultOpen={false}
             badge={ticket.workflow_step || "Not started"}
           >
             <WorkflowSection ticketType={ticket.ticket_type} currentStep={ticket.workflow_step}
@@ -834,7 +834,7 @@ export default function TicketDetail() {
             icon={Zap}
             title="AI Recommendations"
             color="text-purple-500"
-            defaultOpen={true}
+            defaultOpen={false}
             badge="Click to expand"
           >
             <AISection ticket={ticket} />
