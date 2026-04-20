@@ -285,8 +285,17 @@ export default function Tickets() {
   const orderedBoardStatuses = useMemo(() => {
     const order = boardColOrder.filter(s => defaultBoardStatuses.includes(s));
     const missing = defaultBoardStatuses.filter(s => !order.includes(s));
-    return [...order, ...missing];
-  }, [boardColOrder, boardStatusesKey]);
+    const all = [...order, ...missing];
+    // Sort: columns with tickets first (by ticket count desc), empty ones last
+    return [...all].sort((a, b) => {
+      const ac = filtered.filter(t => t.status === a).length;
+      const bc = filtered.filter(t => t.status === b).length;
+      if (ac === 0 && bc === 0) return 0;
+      if (ac === 0) return 1;
+      if (bc === 0) return -1;
+      return bc - ac;
+    });
+  }, [boardColOrder, boardStatusesKey, filtered]);
 
   const onBoardDragEnd = (result) => {
     if (!result.destination) return;
