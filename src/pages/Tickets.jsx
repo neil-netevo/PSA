@@ -388,7 +388,10 @@ export default function Tickets() {
                           {/* Cards */}
                           {!isHidden && !isMinimised && (
                             <div className="p-2 space-y-2 overflow-y-auto flex-1">
-                              {col.map(t => (
+                              {[...col].sort((a, b) => {
+                                const order = ["Critical", "High", "Normal", "Medium", "Low"];
+                                return (order.indexOf(a.priority) === -1 ? 99 : order.indexOf(a.priority)) - (order.indexOf(b.priority) === -1 ? 99 : order.indexOf(b.priority));
+                              }).map(t => (
                                 <Link key={t.id} to={`/tickets/${t.id}`} className="block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
                                   <div className="flex items-start justify-between gap-2 mb-1">
                                     <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
