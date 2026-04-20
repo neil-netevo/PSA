@@ -153,6 +153,7 @@ export default function Tickets() {
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(t => t.id));
 
   const bulkUpdate = async (patch) => {
+    if (selected.length > 5 && !confirm(`You are about to update ${selected.length} tickets. Are you sure?`)) return;
     await Promise.all(selected.map(id => base44.entities.Ticket.update(id, patch)));
     setSelected([]); load();
   };
