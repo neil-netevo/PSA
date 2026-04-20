@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff } from "lucide-react";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical } from "lucide-react";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
@@ -273,8 +274,30 @@ export default function Tickets() {
     return entries.map(([key, tickets]) => ({ key, tickets }));
   }, [filtered, groupBy]);
 
+  const boardStatusesKey = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? "workshop" : "all";
+  const defaultBoardStatuses = boardStatusesKey === "workshop" ? WORKSHOP_STATUSES : ALL_STATUSES;
+  const boardOrderKey = `board_col_order_${boardStatusesKey}`;
+  const [boardColOrder, setBoardColOrder] = useState(() => {
+    try { const s = localStorage.getItem(boardOrderKey); return s ? JSON.parse(s) : defaultBoardStatuses; } catch { return defaultBoardStatuses; }
+  });
+
+  // Sync if statuses change (e.g. filter switch)
+  const orderedBoardStatuses = useMemo(() => {
+    const order = boardColOrder.filter(s => defaultBoardStatuses.includes(s));
+    const missing = defaultBoardStatuses.filter(s => !order.includes(s));
+    return [...order, ...missing];
+  }, [boardColOrder, boardStatusesKey]);
+
+  const onBoardDragEnd = (result) => {
+    if (!result.destination) return;
+    const next = [...orderedBoardStatuses];
+    const [moved] = next.splice(result.source.index, 1);
+    next.splice(result.destination.index, 0, moved);
+    setBoardColOrder(next);
+    localStorage.setItem(boardOrderKey, JSON.stringify(next));
+  };
+
   if (view === "board") {
-    const statuses = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? WORKSHOP_STATUSES : ALL_STATUSES;
     return (
       <div className="p-4 space-y-3 h-full flex flex-col overflow-hidden">
         <div className="flex items-center justify-between flex-shrink-0 flex-wrap gap-2">
@@ -288,50 +311,97 @@ export default function Tickets() {
             </Button>
           </div>
         </div>
-        <div className="flex gap-4 overflow-x-auto pb-2 flex-1 min-h-0">
-          {statuses.map(status => {
-            const col = filtered.filter(t => t.status === status);
-            const sc = statusColors[status] || "slate";
-            const isHidden = hiddenGroups.includes(status);
-            return (
-              <div key={status} className={`flex-shrink-0 flex flex-col bg-card border border-border rounded-xl transition-all ${isHidden ? "w-10 opacity-50" : "w-64"}`}>
-                <div className={`px-3 py-2 border-b border-border flex items-center justify-between flex-shrink-0 ${isHidden ? "flex-col gap-1 px-1" : ""}`}>
-                  {isHidden ? (
-                    <>
-                      <button onClick={() => toggleHideGroup(status)} title="Show column" className="text-muted-foreground hover:text-foreground transition-colors"><EyeOff className="h-3 w-3" /></button>
-                      <span className={`text-xs font-semibold text-${sc}-500 writing-mode-vertical`} style={{writingMode:'vertical-rl', textOrientation:'mixed', transform:'rotate(180deg)', whiteSpace:'nowrap', maxHeight:'120px', overflow:'hidden', textOverflow:'ellipsis'}}>{status}</span>
-                      <span className="text-xs bg-muted text-muted-foreground px-1 py-0.5 rounded text-center">{col.length}</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className={`text-xs font-semibold text-${sc}-500`}>{status}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{col.length}</span>
-                        <button onClick={() => toggleHideGroup(status)} title="Hide column" className="text-muted-foreground hover:text-foreground transition-colors"><EyeOff className="h-3 w-3" /></button>
-                      </div>
-                    </>
-                  )}
-                </div>
-                {!isHidden && (
-                  <div className="p-2 space-y-2 overflow-y-auto flex-1">
-                    {col.map(t => (
-                      <Link key={t.id} to={`/tickets/${t.id}`}
-                        className="block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
-                          <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
+        <DragDropContext onDragEnd={onBoardDragEnd}>
+          <Droppable droppableId="board-columns" direction="horizontal">
+            {(provided) => (
+              <div
+                ref={provided.innerRef}
+                {...provided.droppableProps}
+                className="flex gap-4 overflow-x-auto pb-2 flex-1 min-h-0"
+              >
+                {orderedBoardStatuses.map((status, index) => {
+                  const col = filtered.filter(t => t.status === status);
+                  const sc = statusColors[status] || "slate";
+                  const isEmpty = col.length === 0;
+                  const isHidden = hiddenGroups.includes(status);
+                  const isMinimised = isEmpty && !isHidden;
+
+                  return (
+                    <Draggable key={status} draggableId={status} index={index}>
+                      {(drag, snapshot) => (
+                        <div
+                          ref={drag.innerRef}
+                          {...drag.draggableProps}
+                          className={`flex-shrink-0 flex flex-col bg-card border border-border rounded-xl transition-all ${
+                            isHidden ? "w-10 opacity-40" : isMinimised ? "w-14 opacity-60" : "w-64"
+                          } ${snapshot.isDragging ? "shadow-xl ring-2 ring-blue-400/50" : ""}`}
+                        >
+                          {/* Header */}
+                          <div className={`border-b border-border flex items-center justify-between flex-shrink-0 ${
+                            isHidden || isMinimised ? "flex-col gap-1 px-1 py-2" : "px-2 py-2"
+                          }`}>
+                            {isHidden || isMinimised ? (
+                              <>
+                                <div {...drag.dragHandleProps} className="cursor-grab text-muted-foreground hover:text-foreground">
+                                  <GripVertical className="h-3 w-3" />
+                                </div>
+                                <span
+                                  className={`text-xs font-semibold text-${sc}-500`}
+                                  style={{ writingMode: "vertical-rl", textOrientation: "mixed", transform: "rotate(180deg)", whiteSpace: "nowrap", maxHeight: 110, overflow: "hidden" }}
+                                >
+                                  {status}
+                                </span>
+                                <span className="text-xs bg-muted text-muted-foreground px-1 py-0.5 rounded text-center">{col.length}</span>
+                                {isHidden && (
+                                  <button onClick={() => toggleHideGroup(status)} title="Show" className="text-muted-foreground hover:text-foreground transition-colors">
+                                    <EyeOff className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <div {...drag.dragHandleProps} className="cursor-grab text-muted-foreground hover:text-foreground flex-shrink-0">
+                                    <GripVertical className="h-3.5 w-3.5" />
+                                  </div>
+                                  <span className={`text-xs font-semibold text-${sc}-500 truncate`}>{status}</span>
+                                </div>
+                                <div className="flex items-center gap-1 flex-shrink-0">
+                                  <span className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{col.length}</span>
+                                  <button onClick={() => toggleHideGroup(status)} title="Hide column" className="text-muted-foreground hover:text-foreground transition-colors">
+                                    <EyeOff className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </div>
+
+                          {/* Cards */}
+                          {!isHidden && !isMinimised && (
+                            <div className="p-2 space-y-2 overflow-y-auto flex-1">
+                              {col.map(t => (
+                                <Link key={t.id} to={`/tickets/${t.id}`} className="block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
+                                  <div className="flex items-start justify-between gap-2 mb-1">
+                                    <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
+                                    <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
+                                  </div>
+                                  <p className="text-sm text-foreground font-medium leading-snug">{t.title}</p>
+                                  <p className="text-xs text-muted-foreground mt-1">{getClientName(t.client_id)}</p>
+                                  {isSLABreached(t) && <div className="flex items-center gap-1 mt-1 text-red-500 text-xs"><AlertTriangle className="h-3 w-3" /> SLA Breached</div>}
+                                </Link>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                        <p className="text-sm text-foreground font-medium leading-snug">{t.title}</p>
-                        <p className="text-xs text-muted-foreground mt-1">{getClientName(t.client_id)}</p>
-                        {isSLABreached(t) && <div className="flex items-center gap-1 mt-1 text-red-500 text-xs"><AlertTriangle className="h-3 w-3" /> SLA Breached</div>}
-                      </Link>
-                    ))}
-                  </div>
-                )}
+                      )}
+                    </Draggable>
+                  );
+                })}
+                {provided.placeholder}
               </div>
-            );
-          })}
-        </div>
+            )}
+          </Droppable>
+        </DragDropContext>
         {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
       </div>
     );
