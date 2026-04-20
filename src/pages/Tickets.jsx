@@ -44,6 +44,7 @@ export default function Tickets() {
   const [typeFilter, setTypeFilter] = useState(urlParams.get("type") || "All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
+  const [assigneeFilter, setAssigneeFilter] = useState("All"); // "All" | "me"
   const [view, setView] = useState("list");
   const [sortField, setSortField] = useState(() => localStorage.getItem("tickets_sortField") || "created_date");
   const [sortDir, setSortDir] = useState(() => localStorage.getItem("tickets_sortDir") || "desc");
@@ -242,6 +243,7 @@ export default function Tickets() {
     .filter(t => typeFilter === "All" || t.ticket_type === typeFilter)
     .filter(t => statusFilter === "All" || t.status === statusFilter)
     .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
+    .filter(t => assigneeFilter === "All" || (assigneeFilter === "me" && t.assigned_to && user?.full_name && t.assigned_to.toLowerCase().includes(user.full_name.toLowerCase())))
     .sort((a, b) => {
       let av = a[sortField] || "";
       let bv = b[sortField] || "";
@@ -311,7 +313,11 @@ export default function Tickets() {
       <div className="p-4 space-y-3 h-full flex flex-col overflow-hidden">
         <div className="flex items-center justify-between flex-shrink-0 flex-wrap gap-2">
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex gap-2 flex-wrap items-center">
+            <div className="flex rounded-lg border border-input overflow-hidden text-xs">
+              <button onClick={() => setAssigneeFilter("All")} className={`px-3 py-1.5 transition-colors ${assigneeFilter === "All" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
+              <button onClick={() => setAssigneeFilter("me")} className={`px-3 py-1.5 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>Assigned to Me</button>
+            </div>
             <Button variant="outline" size="sm" onClick={() => setView("list")}>List View</Button>
             <Button size="sm" className="bg-blue-600 text-white">Kanban</Button>
             <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
@@ -507,6 +513,10 @@ export default function Tickets() {
         <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           {["All", "Critical", "High", "Normal", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>
+        <div className="flex rounded-lg border border-input overflow-hidden text-xs h-9">
+          <button onClick={() => setAssigneeFilter("All")} className={`px-3 transition-colors ${assigneeFilter === "All" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
+          <button onClick={() => setAssigneeFilter("me")} className={`px-3 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>Mine</button>
+        </div>
       </div>
 
       {/* Hidden groups restore */}
