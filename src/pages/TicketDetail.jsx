@@ -48,6 +48,7 @@ const TYPE_CONFIG = {
   private: { label: "Private Note", icon: Lock,          color: "text-slate-400", bg: "bg-slate-50 border-slate-200 dark:bg-slate-800/60 dark:border-slate-700", badge: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300" },
   public:  { label: "Public Note",  icon: Globe,         color: "text-blue-500",  bg: "bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/30",   badge: "bg-blue-100 text-blue-700 dark:bg-blue-600/30 dark:text-blue-300" },
   sms:     { label: "SMS",          icon: MessageSquare, color: "text-amber-500", bg: "bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-700/30", badge: "bg-amber-100 text-amber-700 dark:bg-amber-600/30 dark:text-amber-300" },
+  sms_reply: { label: "SMS Reply",  icon: MessageSquare, color: "text-green-500", bg: "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/30", badge: "bg-green-100 text-green-700 dark:bg-green-600/30 dark:text-green-300" },
   email:   { label: "Email",        icon: MailIcon,      color: "text-purple-500",bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
 };
 
@@ -397,6 +398,17 @@ function CommsSection({ ticketId, ticket, client }) {
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
     if (ticketId) base44.entities.TicketNote.filter({ ticket_id: ticketId }, "-created_date").then(setNotes);
+
+    // Real-time: auto-add inbound SMS replies as they arrive
+    const unsubscribe = base44.entities.TicketNote.subscribe((event) => {
+      if (event.type === "create" && event.data?.ticket_id === ticketId) {
+        setNotes(prev => {
+          if (prev.find(n => n.id === event.id)) return prev;
+          return [event.data, ...prev];
+        });
+      }
+    });
+    return () => unsubscribe();
   }, [ticketId]);
 
   useEffect(() => {
@@ -503,7 +515,8 @@ function CommsSection({ ticketId, ticket, client }) {
       ) : (
         <div className="space-y-2">
           {notes.map(note => {
-            const t = note.note_type || (note.is_public ? "public" : "private");
+            const isInboundSMS = note.note_type === "sms" && note.send_status === "received";
+            const t = isInboundSMS ? "sms_reply" : (note.note_type || (note.is_public ? "public" : "private"));
             const c = TYPE_CONFIG[t] || TYPE_CONFIG.private;
             const Icon = c.icon;
             return (
