@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff } from "lucide-react";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,9 @@ export default function Tickets() {
   const [sortField, setSortField] = useState(() => localStorage.getItem("tickets_sortField") || "created_date");
   const [sortDir, setSortDir] = useState(() => localStorage.getItem("tickets_sortDir") || "desc");
   const [groupBy, setGroupBy] = useState(() => localStorage.getItem("tickets_groupBy") || "none");
+  const [hiddenGroups, setHiddenGroups] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("tickets_hiddenGroups") || "[]"); } catch { return []; }
+  });
   const [showModal, setShowModal] = useState(false);
   const [editTicket, setEditTicket] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -61,6 +64,9 @@ export default function Tickets() {
   useEffect(() => { localStorage.setItem("tickets_sortField", sortField); }, [sortField]);
   useEffect(() => { localStorage.setItem("tickets_sortDir", sortDir); }, [sortDir]);
   useEffect(() => { localStorage.setItem("tickets_groupBy", groupBy); }, [groupBy]);
+  useEffect(() => { localStorage.setItem("tickets_hiddenGroups", JSON.stringify(hiddenGroups)); }, [hiddenGroups]);
+
+  const toggleHideGroup = (key) => setHiddenGroups(h => h.includes(key) ? h.filter(k => k !== key) : [...h, key]);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [printing, setPrinting] = useState(false);
@@ -282,15 +288,29 @@ export default function Tickets() {
             </Button>
           </div>
         </div>
+        {hiddenGroups.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+            <span className="text-xs text-muted-foreground">Hidden columns:</span>
+            {hiddenGroups.map(g => (
+              <button key={g} onClick={() => toggleHideGroup(g)}
+                className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-muted border border-border text-muted-foreground hover:text-foreground transition-colors">
+                {g} <span className="text-blue-500">show</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex gap-4 overflow-x-auto pb-4 flex-1">
-          {statuses.map(status => {
+          {statuses.filter(s => !hiddenGroups.includes(s)).map(status => {
             const col = filtered.filter(t => t.status === status);
             const sc = statusColors[status] || "slate";
             return (
               <div key={status} className="flex-shrink-0 w-64 bg-card border border-border rounded-xl">
                 <div className="px-3 py-2 border-b border-border flex items-center justify-between">
                   <span className={`text-xs font-semibold text-${sc}-500`}>{status}</span>
-                  <span className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{col.length}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{col.length}</span>
+                    <button onClick={() => toggleHideGroup(status)} title="Hide column" className="text-muted-foreground hover:text-foreground transition-colors"><EyeOff className="h-3 w-3" /></button>
+                  </div>
                 </div>
                 <div className="p-2 space-y-2 overflow-y-auto max-h-96">
                   {col.map(t => (
@@ -400,6 +420,19 @@ export default function Tickets() {
         </select>
       </div>
 
+      {/* Hidden groups restore */}
+      {hiddenGroups.length > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-muted-foreground">Hidden groups:</span>
+          {hiddenGroups.map(g => (
+            <button key={g} onClick={() => toggleHideGroup(g)}
+              className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-muted border border-border text-muted-foreground hover:text-foreground transition-colors">
+              {g} <span className="text-blue-500">show</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Group + Sort controls */}
       <div className="flex gap-3 flex-wrap items-center">
         <div className="flex items-center gap-2">
@@ -443,6 +476,8 @@ export default function Tickets() {
           printing={printing}
           loading={loading}
           groupBy={groupBy}
+          hiddenGroups={hiddenGroups}
+          onToggleHideGroup={toggleHideGroup}
         />
       </div>
       </div>

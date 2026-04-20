@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronRight, AlertTriangle, Printer, Ticket } from "lucide-react";
+import { ChevronDown, ChevronRight, AlertTriangle, Printer, Ticket, EyeOff, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import ResizableTh from "@/components/shared/ResizableTh";
@@ -24,7 +24,8 @@ const GROUP_COLORS = {
 export default function GroupedTicketList({
   groupedData, visibleColumns, py, selected, toggleSelect, toggleAll, filteredCount,
   sortField, sortDir, handleSort, getClientName, isSLABreached, setWidth,
-  setEditTicket, setShowModal, handlePrintLabel, printing, loading, groupBy
+  setEditTicket, setShowModal, handlePrintLabel, printing, loading, groupBy,
+  hiddenGroups, onToggleHideGroup
 }) {
   const [collapsed, setCollapsed] = useState({});
 
@@ -34,7 +35,8 @@ export default function GroupedTicketList({
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
-  const allTickets = groupedData.flatMap(g => g.tickets);
+  const visibleGroups = groupedData.filter(g => !hiddenGroups?.includes(g.key));
+  const allTickets = visibleGroups.flatMap(g => g.tickets);
 
   const renderCell = (t, col) => {
     const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
@@ -82,7 +84,7 @@ export default function GroupedTicketList({
           <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
         ) : allTickets.length === 0 ? (
           <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
-        ) : groupedData.map(group => (
+        ) : visibleGroups.map(group => (
           <>
             {groupBy !== "none" && (
               <tr key={`group-${group.key}`} className="border-b border-border bg-muted/30">
@@ -103,15 +105,22 @@ export default function GroupedTicketList({
                   />
                 </td>
                 <td colSpan={visibleColumns.length + 1} className="px-1 py-1.5">
-                  <button onClick={() => toggleGroup(group.key)} className="flex items-center gap-2 text-left w-full">
-                    {collapsed[group.key]
-                      ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-                      : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${GROUP_COLORS[group.key] || "text-muted-foreground bg-muted border-border"}`}>
-                      {group.key || "Unassigned"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
-                  </button>
+                  <div className="flex items-center gap-2 w-full">
+                    <button onClick={() => toggleGroup(group.key)} className="flex items-center gap-2 text-left flex-1">
+                      {collapsed[group.key]
+                        ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                        : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${GROUP_COLORS[group.key] || "text-muted-foreground bg-muted border-border"}`}>
+                        {group.key || "Unassigned"}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
+                    </button>
+                    {onToggleHideGroup && (
+                      <button onClick={() => onToggleHideGroup(group.key)} title="Hide group" className="text-muted-foreground hover:text-foreground transition-colors pr-2">
+                        <EyeOff className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             )}
