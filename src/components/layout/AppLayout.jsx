@@ -109,14 +109,14 @@ export default function AppLayout() {
             <Search className="h-4 w-4 text-muted-foreground" />
             <input placeholder="Search tickets, clients, assets..." className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1" />
           </div>
-          <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate("/tickets?new=1")}>
-            <Plus className="h-4 w-4" />
-            New Ticket
-          </Button>
           <Button variant="ghost" size="icon" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
           <NotificationBell userEmail={currentUser?.email} />
+          <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate("/tickets?new=1")}>
+            <Plus className="h-4 w-4" />
+            New Ticket
+          </Button>
         </header>
         <main className="flex-1 overflow-hidden bg-background">
           <Outlet />
