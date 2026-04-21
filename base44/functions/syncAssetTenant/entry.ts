@@ -115,6 +115,20 @@ Deno.serve(async (req) => {
       tenantId = result.insertId;
       tenantAction = "created";
 
+      // Create a default "Main" location for the new tenant so devices appear in NetLock's Managed view
+      const locationGuid = generateGUID();
+      const [locResult] = await conn.query(
+        `INSERT INTO locations (tenant_id, guid, name, description, author, date) VALUES (?, ?, ?, ?, ?, ?)`,
+        [tenantId, locationGuid, 'Main', `Default location for ${tenantName}`, user.full_name || 'admin', ts]
+      );
+      const newLocationId = locResult.insertId;
+
+      // Assign the device to this new location as well
+      await conn.query(
+        `UPDATE devices SET location_id = ?, location_name = ? WHERE id = ? AND (location_id IS NULL OR location_id = 0)`,
+        [newLocationId, 'Main', netlockDeviceId]
+      );
+
       // Update the client record with the new NetLock tenant ID and ensure type is Managed Services
       await base44.asServiceRole.entities.Client.update(client_id, {
         netlock_tenant_id: String(tenantId),
