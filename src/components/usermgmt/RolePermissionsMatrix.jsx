@@ -1,0 +1,65 @@
+import { Check, X } from "lucide-react";
+
+const MODULES = [
+  { key: "dashboard", label: "Dashboard" },
+  { key: "clients", label: "Clients" },
+  { key: "tickets", label: "Tickets" },
+  { key: "assets", label: "Assets" },
+  { key: "rmm", label: "RMM" },
+  { key: "products", label: "Products" },
+  { key: "epos", label: "EPOS" },
+  { key: "quotes", label: "Quotes" },
+  { key: "invoices", label: "Invoices" },
+  { key: "contracts", label: "Contracts" },
+  { key: "reports", label: "Reports" },
+  { key: "security", label: "Security" },
+  { key: "settings", label: "Settings" },
+  { key: "crm", label: "CRM" },
+];
+
+const ROLES = ["Admin", "Manager", "Technician", "Billing", "ReadOnly", "EPOS"];
+
+const ROLE_DEFAULTS = {
+  Admin:      { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:true, quotes:true, invoices:true, contracts:true, reports:true, security:true, settings:true, crm:true },
+  Manager:    { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:false, quotes:true, invoices:true, contracts:true, reports:true, security:false, settings:false, crm:true },
+  Technician: { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:false, epos:false, quotes:false, invoices:false, contracts:false, reports:false, security:true, settings:false, crm:false },
+  Billing:    { dashboard:true, clients:true, tickets:false, assets:false, rmm:false, products:true, epos:true, quotes:true, invoices:true, contracts:true, reports:true, security:false, settings:false, crm:false },
+  ReadOnly:   { dashboard:true, clients:true, tickets:true, assets:true, rmm:false, products:true, epos:false, quotes:true, invoices:true, contracts:true, reports:true, security:false, settings:false, crm:true },
+  EPOS:       { dashboard:false, clients:false, tickets:false, assets:false, rmm:false, products:false, epos:true, quotes:false, invoices:false, contracts:false, reports:false, security:false, settings:false, crm:false },
+};
+
+export { MODULES, ROLES, ROLE_DEFAULTS };
+
+export default function RolePermissionsMatrix() {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs border-collapse">
+        <thead>
+          <tr>
+            <th className="text-left py-2 px-3 text-muted-foreground font-medium bg-muted/50 rounded-tl-lg sticky left-0 z-10">Module</th>
+            {ROLES.map(role => (
+              <th key={role} className="py-2 px-3 text-center text-muted-foreground font-medium bg-muted/50 whitespace-nowrap">{role}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {MODULES.map((mod, i) => (
+            <tr key={mod.key} className={i % 2 === 0 ? "bg-background" : "bg-muted/20"}>
+              <td className="py-2 px-3 font-medium text-foreground sticky left-0 bg-inherit">{mod.label}</td>
+              {ROLES.map(role => {
+                const allowed = ROLE_DEFAULTS[role]?.[mod.key] ?? false;
+                return (
+                  <td key={role} className="py-2 px-3 text-center">
+                    {allowed
+                      ? <Check className="h-3.5 w-3.5 text-green-500 mx-auto" />
+                      : <X className="h-3.5 w-3.5 text-slate-300 mx-auto" />}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
