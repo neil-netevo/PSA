@@ -68,8 +68,14 @@ export default function ClientDetail() {
       base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
       base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
     ]);
+    const foundClient = allC.find(c => c.id === id) || null;
+    // If client location is blank, set it to "-"
+    if (foundClient && !foundClient.location?.trim()) {
+      await base44.entities.Client.update(id, { location: "-" });
+      foundClient.location = "-";
+    }
     setAllClients(allC);
-    setClient(allC.find(c => c.id === id) || null);
+    setClient(foundClient);
     setTickets(t);
     setInvoices(inv);
     setQuotes(q);
