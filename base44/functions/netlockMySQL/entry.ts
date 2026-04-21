@@ -130,6 +130,25 @@ Deno.serve(async (req) => {
       return Response.json({ devices: result });
     }
 
+    // Find device by name
+    if (action === "find_device") {
+      const { device_name } = body;
+      if (!device_name) return Response.json({ error: "device_name required" }, { status: 400 });
+      const [rows] = await conn.query(`SELECT id, device_name, tenant_id, tenant_name, location_id, location_name FROM devices WHERE device_name LIKE ?`, [`%${device_name}%`]);
+      return Response.json({ devices: rows });
+    }
+
+    // Move device to a different tenant/location
+    if (action === "move_device") {
+      const { device_id, tenant_id, tenant_name, location_id, location_name } = body;
+      if (!device_id || !tenant_id) return Response.json({ error: "device_id and tenant_id required" }, { status: 400 });
+      await conn.query(
+        `UPDATE devices SET tenant_id = ?, tenant_name = ?, location_id = ?, location_name = ? WHERE id = ?`,
+        [parseInt(tenant_id), tenant_name || '', location_id ? parseInt(location_id) : null, location_name || '', parseInt(device_id)]
+      );
+      return Response.json({ success: true });
+    }
+
     // Get device detail
     if (action === "get_device_detail") {
       const { device_id } = body;
