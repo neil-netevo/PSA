@@ -115,9 +115,14 @@ Deno.serve(async (req) => {
       tenantId = result.insertId;
       tenantAction = "created";
 
-      // Determine location name: use client's location field, else "Office" if business, else "Home"
-      const locationName = (client.location && client.location.trim())
-        || (client.company_name ? `${client.company_name.trim()} Office` : "Home");
+      // If client location is blank, set it to "-" on the client record before syncing
+      const clientLocation = client.location && client.location.trim();
+      if (!clientLocation) {
+        await base44.asServiceRole.entities.Client.update(client_id, { location: "-" });
+      }
+
+      // Determine location name for NetLock: use client's location if set, else "Office" if business, else "Home"
+      const locationName = clientLocation || (client.company_name ? `${client.company_name.trim()} Office` : "Home");
 
       // Create a default location for the new tenant so devices appear in NetLock's Managed view
       const locationGuid = generateGUID();
