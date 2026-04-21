@@ -7,7 +7,7 @@ import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/lab
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
@@ -37,6 +37,7 @@ const TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Inter
 
 export default function Tickets() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState("");
@@ -156,6 +157,15 @@ export default function Tickets() {
   const handleSaveView = async (name) => {
     await saveView(name, { groupBy, sortField, sortDir, typeFilter, statusFilter, priorityFilter });
   };
+
+  // Auto-open new ticket modal if ?new=1 param is present
+  useEffect(() => {
+    if (urlParams.get("new") === "1") {
+      setEditTicket(null);
+      setShowModal(true);
+      navigate("/tickets", { replace: true });
+    }
+  }, []);
 
   useEffect(() => {
     load(showResolved);
