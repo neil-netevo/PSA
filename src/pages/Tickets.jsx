@@ -117,11 +117,21 @@ export default function Tickets() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tickets.csv"; a.click();
   };
 
-  const load = () => {
-    Promise.all([
-      base44.entities.Ticket.list("-created_date", 5000),
-      base44.entities.Client.list()
-    ]).then(([t, c]) => { setTickets(t); setClients(c); setLoading(false); });
+  const [showResolved, setShowResolved] = useState(false);
+
+  const RESOLVED_STATUSES = ["Resolved", "Closed", "Ready for Collection"];
+
+  const load = (includeResolved = showResolved) => {
+    setLoading(true);
+    const ticketPromise = includeResolved
+      ? base44.entities.Ticket.list("-created_date", 5000)
+      : base44.entities.Ticket.filter(
+          { status: { $nin: RESOLVED_STATUSES } },
+          "-created_date",
+          2000
+        );
+    Promise.all([ticketPromise, base44.entities.Client.list()])
+      .then(([t, c]) => { setTickets(t); setClients(c); setLoading(false); });
   };
   
   // Apply default view once views are loaded and tickets available
@@ -148,7 +158,7 @@ export default function Tickets() {
   };
 
   useEffect(() => {
-    load();
+    load(showResolved);
     const unsubscribe = base44.entities.Ticket.subscribe((event) => {
       if (event.type === 'create') setTickets(prev => [event.data, ...prev]);
       else if (event.type === 'update') setTickets(prev => prev.map(t => t.id === event.id ? event.data : t));
@@ -163,13 +173,13 @@ export default function Tickets() {
   const bulkUpdate = async (patch) => {
     if (selected.length > 5 && !confirm(`You are about to update ${selected.length} tickets. Are you sure?`)) return;
     await Promise.all(selected.map(id => base44.entities.Ticket.update(id, patch)));
-    setSelected([]); load();
+    setSelected([]); load(showResolved);
   };
 
   const bulkDelete = async () => {
     if (!confirm(`Delete ${selected.length} ticket(s)? This cannot be undone.`)) return;
     await Promise.all(selected.map(id => base44.entities.Ticket.delete(id)));
-    setSelected([]); load();
+    setSelected([]); load(showResolved);
   };
 
   const getClientName = (id) => {
@@ -425,10 +435,10 @@ export default function Tickets() {
             )}
           </Droppable>
         </DragDropContext>
-        {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
-      </div>
-    );
-  }
+        {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(showResolved); }} />}
+        </div>
+        );
+        }
 
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
@@ -510,6 +520,12 @@ export default function Tickets() {
           <option value="All">All Statuses</option>
           {ALL_STATUSES.map(s => <option key={s}>{s}</option>)}
         </select>
+        <button
+          onClick={() => { const next = !showResolved; setShowResolved(next); load(next); }}
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm transition-colors ${showResolved ? "bg-green-500/10 border-green-500/30 text-green-600" : "bg-background border-input text-muted-foreground hover:text-foreground"}`}
+        >
+          {showResolved ? "✓ Showing All" : "Active Only"}
+        </button>
         <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           {["All", "Critical", "High", "Normal", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>
@@ -580,7 +596,7 @@ export default function Tickets() {
         />
       </div>
       </div>
-      {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(showResolved); }} />}
       {showImport && (
         <ImportCSVModal key={importKey} title="Tickets" fieldMap={TICKET_FIELD_MAP} requiredFields={["title"]}
           sampleRow={{ ticket_number: "TK-001", title: "Fix printer", description: "", ticket_type: "Break/Fix Onsite", status: "New", priority: "Medium", client_id: "", assigned_to: "", due_date: "" }}
