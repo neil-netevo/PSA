@@ -239,6 +239,19 @@ Deno.serve(async (req) => {
       return Response.json({ success: true });
     }
 
+    // Force delete tenant (removes locations too, but not if devices exist)
+    if (action === "force_delete_tenant") {
+      const { tenant_id } = body;
+      if (!tenant_id) return Response.json({ error: "tenant_id required" }, { status: 400 });
+      const [devs] = await conn.query(`SELECT COUNT(*) as cnt FROM devices WHERE tenant_id = ?`, [parseInt(tenant_id)]);
+      if (devs[0].cnt > 0) {
+        return Response.json({ error: `Cannot delete: ${devs[0].cnt} device(s) still in this tenant. Move or delete them first.` }, { status: 409 });
+      }
+      await conn.query(`DELETE FROM locations WHERE tenant_id = ?`, [parseInt(tenant_id)]);
+      await conn.query(`DELETE FROM tenants WHERE id = ?`, [parseInt(tenant_id)]);
+      return Response.json({ success: true });
+    }
+
     // Create location
     if (action === "create_location") {
       const { tenant_id, name, description } = body;

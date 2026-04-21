@@ -31,7 +31,8 @@ export default function RMMDevicesView({ devices, clients, contracts, loading, o
       (d.info?.IpAddresses?.[0] || "").includes(q) ||
       (d.info?.OperatingSystem || "").toLowerCase().includes(q);
     const matchTenant = tenantFilter === "all" || d.tenant_name === tenantFilter;
-    const matchStatus = statusFilter === "all" || (statusFilter === "online" ? d.online === 1 : d.online !== 1);
+    // NetLock convention: online=0 means online, online=1 means offline
+    const matchStatus = statusFilter === "all" || (statusFilter === "online" ? d.online === 0 : d.online !== 0);
     return matchSearch && matchTenant && matchStatus;
   });
 
@@ -95,7 +96,7 @@ function TableView({ devices, clientMap, contractMap, onSelectDevice }) {
             const info = d.info || {};
             const client = clientMap[String(d.tenant_id)];
             const contract = client ? contractMap[client.id] : null;
-            const isOnline = d.online === 1;
+            const isOnline = d.online === 0; // NetLock: 0=online, 1=offline
             const cpu = info.CpuUsage;
             const ram = info.RamUsage;
             return (
@@ -157,7 +158,7 @@ function GridView({ devices, clientMap, onSelectDevice }) {
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       {devices.map(d => {
         const info = d.info || {};
-        const isOnline = d.online === 1;
+        const isOnline = d.online === 0; // NetLock: 0=online, 1=offline
         const cpu = info.CpuUsage;
         const ram = info.RamUsage;
         return (
