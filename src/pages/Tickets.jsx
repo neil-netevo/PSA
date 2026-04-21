@@ -504,7 +504,8 @@ export default function Tickets() {
           <select value={bulkAssignee} onChange={e => { if (e.target.value !== "_") { bulkUpdate({ assigned_to: e.target.value === "" ? "" : e.target.value }); setBulkAssignee(""); } }}
             className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
             <option value="">Assign To...</option>
-            {[...new Set(tickets.filter(t => t.assigned_to).map(t => t.assigned_to))].map(a => <option key={a} value={a}>{a}</option>)}
+            {user?.full_name && <option value={user.full_name}>Me ({user.full_name})</option>}
+            {[...new Set(tickets.filter(t => t.assigned_to && t.assigned_to !== user?.full_name).map(t => t.assigned_to))].map(a => <option key={a} value={a}>{a}</option>)}
             <option value="_">— Unassign —</option>
           </select>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleBulkPrintLabels} disabled={printing}>

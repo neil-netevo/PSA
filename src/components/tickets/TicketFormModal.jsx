@@ -478,6 +478,9 @@ function CommsSection({ ticketId, ticket, client }) {
 }
 
 export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
+  const [currentUser, setCurrentUser] = useState(null);
+  useEffect(() => { base44.auth.me().then(setCurrentUser).catch(() => {}); }, []);
+
   const getDefault3WorkingDays = () => {
     const d = new Date();
     let added = 0;
@@ -703,7 +706,15 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Assigned To</label>
-                  <Input value={form.assigned_to || ""} onChange={e => set("assigned_to", e.target.value)} placeholder="Technician name" className="bg-background h-8 text-sm" />
+                  <div className="flex gap-1.5">
+                    <Input value={form.assigned_to || ""} onChange={e => set("assigned_to", e.target.value)} placeholder="None" className="bg-background h-8 text-sm flex-1" />
+                    {currentUser && (
+                      <Button type="button" size="sm" variant="outline" className="h-8 text-xs whitespace-nowrap px-2"
+                        onClick={() => set("assigned_to", currentUser.full_name || currentUser.email)}>
+                        Assign to Me
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Due Date</label>
