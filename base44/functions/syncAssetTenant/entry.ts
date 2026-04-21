@@ -115,10 +115,11 @@ Deno.serve(async (req) => {
       tenantId = result.insertId;
       tenantAction = "created";
 
-      // Update the client record with the new NetLock tenant ID
+      // Update the client record with the new NetLock tenant ID and ensure type is Managed Services
       await base44.asServiceRole.entities.Client.update(client_id, {
         netlock_tenant_id: String(tenantId),
         netlock_tenant_guid: guid,
+        client_type: client.client_type || "Managed Services",
       });
     } else if (contactPerson) {
       // Tenant exists — update contact person if provided

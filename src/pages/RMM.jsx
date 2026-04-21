@@ -51,7 +51,8 @@ export default function RMM() {
 
   useEffect(() => { loadData(); }, []);
 
-  const onlineCount = devices.filter(d => d.online === 1).length;
+  // In NetLock DB: online=0 means the device IS online, online=1 means offline
+  const onlineCount = devices.filter(d => d.online === 0).length;
   const offlineCount = devices.length - onlineCount;
 
   const sharedProps = { devices, tenants, locations, clients, contracts, loading, onRefresh: loadData, onSelectDevice: setSelectedDevice };

@@ -31,12 +31,19 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
 
   const handleClientSelect = (client) => {
     setSelectedClient(client);
-    set("client_id", client?.id || "");
+    // Reset contact when client changes; auto-pick first contact after contacts load
+    setForm(f => ({ ...f, client_id: client?.id || "", contact_id: "" }));
   };
 
   useEffect(() => {
     if (form.client_id) {
-      base44.entities.ClientContact.filter({ client_id: form.client_id }).then(setContacts);
+      base44.entities.ClientContact.filter({ client_id: form.client_id }).then(loaded => {
+        setContacts(loaded);
+        // Auto-select first contact when client changes and no contact is set
+        if (!form.contact_id && loaded.length > 0) {
+          set("contact_id", loaded[0].id);
+        }
+      });
     } else {
       setContacts([]);
     }
