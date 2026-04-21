@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Shield, Database, RefreshCw, Eye, Cpu } from "lucide-react";
 import RMMDevicePicker from "@/components/assets/RMMDevicePicker";
@@ -26,6 +26,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
   const [saving, setSaving] = useState(false);
   const [contacts, setContacts] = useState([]);
   const [selectedClient, setSelectedClient] = useState(() => clients.find(c => c.id === asset?.client_id) || null);
+  const originalClientId = useRef(asset?.client_id || "");
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const handleClientSelect = (client) => {
@@ -43,8 +44,24 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
 
   const save = async () => {
     setSaving(true);
-    if (asset?.id) await base44.entities.Asset.update(asset.id, form);
-    else await base44.entities.Asset.create(form);
+    let savedAsset;
+    if (asset?.id) {
+      await base44.entities.Asset.update(asset.id, form);
+      savedAsset = { ...asset, ...form };
+    } else {
+      savedAsset = await base44.entities.Asset.create(form);
+    }
+
+    // Sync to NetLock if client changed and asset has an RMM node linked
+    const clientChanged = form.client_id && form.client_id !== originalClientId.current;
+    if (clientChanged && (savedAsset?.rmm_node_id || asset?.rmm_node_id)) {
+      base44.functions.invoke("syncAssetTenant", {
+        asset_id: savedAsset?.id || asset?.id,
+        client_id: form.client_id,
+        contact_id: form.contact_id || "",
+      }).catch(err => console.warn("NetLock tenant sync failed:", err));
+    }
+
     setSaving(false);
     onSave();
   };
