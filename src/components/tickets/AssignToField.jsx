@@ -1,0 +1,46 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+
+export default function AssignToField({ value, onChange }) {
+  const [users, setUsers] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
+
+  useEffect(() => {
+    Promise.all([
+      base44.entities.User.list(),
+      base44.auth.me(),
+    ]).then(([allUsers, me]) => {
+      setUsers(allUsers);
+      setCurrentUser(me);
+    }).catch(() => {});
+  }, []);
+
+  return (
+    <div className="flex gap-1.5">
+      <select
+        value={value || ""}
+        onChange={e => onChange(e.target.value)}
+        className="flex-1 rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8 focus:outline-none focus:ring-1 focus:ring-ring"
+      >
+        <option value="">— None —</option>
+        {users.map(u => (
+          <option key={u.id} value={u.full_name || u.email}>
+            {u.full_name || u.email}
+          </option>
+        ))}
+      </select>
+      {currentUser && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-8 text-xs whitespace-nowrap px-2 flex-shrink-0"
+          onClick={() => onChange(currentUser.full_name || currentUser.email)}
+        >
+          Assign to Me
+        </Button>
+      )}
+    </div>
+  );
+}

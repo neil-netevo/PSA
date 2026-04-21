@@ -12,6 +12,7 @@ import {
   Hash, Calendar, Package, ExternalLink
 } from "lucide-react";
 import PartsSection from "@/components/tickets/PartsSection";
+import AssignToField from "@/components/tickets/AssignToField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
@@ -751,7 +752,7 @@ export default function TicketDetail() {
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Assigned To</label>
-                <Input value={ticket.assigned_to || ""} onChange={e => set("assigned_to", e.target.value)} className="h-8 text-sm" placeholder="Technician name" />
+                <AssignToField value={ticket.assigned_to} onChange={v => set("assigned_to", v)} />
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Due Date</label>
