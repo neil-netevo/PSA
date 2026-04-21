@@ -16,6 +16,9 @@ export default function AssignToField({ value, onChange }) {
     }).catch(() => {});
   }, []);
 
+  const getDisplayName = (u) => u.username || u.full_name || u.email;
+  const myDisplayName = currentUser ? getDisplayName(currentUser) : null;
+
   return (
     <div className="flex gap-1.5">
       <select
@@ -25,18 +28,18 @@ export default function AssignToField({ value, onChange }) {
       >
         <option value="">— None —</option>
         {users.map(u => (
-          <option key={u.id} value={u.full_name || u.email}>
-            {u.full_name || u.email}
+          <option key={u.id} value={getDisplayName(u)}>
+            {getDisplayName(u)}
           </option>
         ))}
       </select>
-      {currentUser && (
+      {currentUser && myDisplayName && (
         <Button
           type="button"
           size="sm"
           variant="outline"
           className="h-8 text-xs whitespace-nowrap px-2 flex-shrink-0"
-          onClick={() => onChange(currentUser.full_name || currentUser.email)}
+          onClick={() => onChange(myDisplayName)}
         >
           Assign to Me
         </Button>

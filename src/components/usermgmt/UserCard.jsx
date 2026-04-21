@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { ChevronDown, ChevronUp, Lock, RotateCcw, CheckSquare, Square, Shield } from "lucide-react";
+import { ChevronDown, ChevronUp, Lock, RotateCcw, CheckSquare, Square, Pencil, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { MODULES, ROLES, ROLE_DEFAULTS } from "./RolePermissionsMatrix";
 import { ROLE_COLORS } from "./InviteUserPanel";
 
@@ -17,6 +18,16 @@ const ROLE_ICONS = {
 export default function UserCard({ user, permission, onRefresh, currentUserEmail }) {
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingUsername, setEditingUsername] = useState(false);
+  const [usernameVal, setUsernameVal] = useState(user.username || "");
+
+  const saveUsername = async () => {
+    setSaving(true);
+    await base44.entities.User.update(user.id, { username: usernameVal.trim() });
+    setEditingUsername(false);
+    await onRefresh();
+    setSaving(false);
+  };
 
   const role = permission?.role || user.role || "Technician";
   const modulePerms = permission?.permissions || ROLE_DEFAULTS[role] || {};
@@ -81,6 +92,27 @@ export default function UserCard({ user, permission, onRefresh, currentUserEmail
             {isSelf && <span className="text-xs bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded font-medium">You</span>}
           </div>
           <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+          <div className="flex items-center gap-1 mt-0.5">
+            {editingUsername ? (
+              <>
+                <Input
+                  value={usernameVal}
+                  onChange={e => setUsernameVal(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") saveUsername(); if (e.key === "Escape") setEditingUsername(false); }}
+                  placeholder="Display name (e.g. Neil)"
+                  className="h-6 text-xs px-2 w-32"
+                  autoFocus
+                />
+                <button onClick={saveUsername} className="text-green-500 hover:text-green-600"><Check className="h-3.5 w-3.5" /></button>
+                <button onClick={() => { setEditingUsername(false); setUsernameVal(user.username || ""); }} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+              </>
+            ) : (
+              <button onClick={() => setEditingUsername(true)} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors">
+                <Pencil className="h-3 w-3" />
+                <span>{user.username ? `"${user.username}"` : "Set display name"}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">

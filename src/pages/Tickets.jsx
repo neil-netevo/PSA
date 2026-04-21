@@ -264,6 +264,7 @@ export default function Tickets() {
     .filter(t => statusFilter === "All" || t.status === statusFilter)
     .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
     .filter(t => assigneeFilter === "All" || (assigneeFilter === "me" && t.assigned_to && (
+        (user?.username && t.assigned_to.toLowerCase() === user.username.toLowerCase()) ||
         (user?.full_name && t.assigned_to.toLowerCase() === user.full_name.toLowerCase()) ||
         (user?.email && t.assigned_to.toLowerCase() === user.email.toLowerCase())
       )))
