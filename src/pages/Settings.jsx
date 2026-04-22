@@ -13,6 +13,7 @@ import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings
 import AuditLogManager from "@/components/settings/AuditLogManager";
 import SyncroSyncPanel from "@/components/settings/SyncroSyncPanel.jsx";
 import SyncroAssetSyncPanel from "@/components/settings/SyncroAssetSyncPanel.jsx";
+import SyncroInvoiceSyncPanel from "@/components/settings/SyncroInvoiceSyncPanel.jsx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -326,6 +327,7 @@ export default function Settings() {
             <div className="space-y-4">
               <SyncroSyncPanel />
               <SyncroAssetSyncPanel />
+              <SyncroInvoiceSyncPanel />
             </div>
           </div>
         )}
