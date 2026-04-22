@@ -18,15 +18,13 @@ const fetchWithRetry = async (url, options = {}, retries = 4) => {
 
 const SYNCRO_BASE = (subdomain) => `https://${subdomain}.syncromsp.com/api/v1`;
 
-function mapStatus(syncroStatus) {
-  if (!syncroStatus) return 'Draft';
-  const s = syncroStatus.toLowerCase();
-  if (s.includes('paid') || s === 'payment_applied') return 'Paid';
-  if (s.includes('partial')) return 'Partial';
-  if (s.includes('void') || s.includes('cancel')) return 'Cancelled';
-  if (s.includes('sent') || s.includes('email')) return 'Sent';
-  if (s.includes('over')) return 'Overdue';
-  if (s.includes('draft')) return 'Draft';
+function deriveStatus(inv, payments) {
+  const total = parseFloat(inv.total) || 0;
+  const balanceDue = parseFloat(inv.balance_due ?? inv.balance ?? total) ;
+  const amountPaid = payments.reduce((s, p) => s + (parseFloat(p.payment_amount) || 0), 0);
+
+  if (inv.is_paid || inv.tech_marked_paid || inv.verified_paid || balanceDue <= 0) return 'Paid';
+  if (amountPaid > 0 && amountPaid < total) return 'Partial';
   return 'Draft';
 }
 
@@ -91,61 +89,64 @@ Deno.serve(async (req) => {
       try {
         await sleep(400);
 
-        const clientId = inv.customer_id ? (clientRefMap[String(inv.customer_id)] || null) : null;
+        // Fetch full invoice detail to get payments and line items
+        const detailResp = await fetchWithRetry(`${base}/invoices/${inv.id}?api_key=${apiKey}`);
+        const detailData = await detailResp.json();
+        const detail = detailData.invoice || inv;
 
-        // Build line items from Syncro invoice line items
-        const items = (inv.line_items || []).map(li => ({
-          name: li.name || li.description || '',
-          description: li.description || '',
+        const clientId = detail.customer_id ? (clientRefMap[String(detail.customer_id)] || null) : null;
+
+        // Build line items
+        const items = (detail.line_items || []).map(li => ({
+          name: li.item || li.name || '',
+          description: li.name || '',
           qty: parseFloat(li.quantity) || 1,
           price: parseFloat(li.price) || 0,
-          vat_rate: parseFloat(li.tax_rate) || 0,
-          total: parseFloat(li.total) || 0,
+          vat_rate: li.taxable ? 20 : 0,
+          total: parseFloat(li.price) * (parseFloat(li.quantity) || 1),
         }));
 
-        // Build payments array from Syncro payment entries
-        const payments = (inv.payments || []).map(p => ({
-          payment_date: p.created_at ? p.created_at.slice(0, 10) : '',
-          amount: parseFloat(p.amount) || 0,
-          payment_type: mapPaymentType(p.payment_method),
-          reference: p.payment_type || p.stripe_charge_id || p.check_number || '',
-          notes: p.memo || '',
-          syncro_payment_id: String(p.id || ''),
-        }));
+        // Build payments — detail endpoint uses payment_amount and applied_at
+        const payments = (detail.payments || [])
+          .filter(p => p.success !== false)
+          .map(p => ({
+            payment_date: p.applied_at || (p.created_at ? p.created_at.slice(0, 10) : ''),
+            amount: parseFloat(p.payment_amount) || 0,
+            payment_type: mapPaymentType(p.payment_method),
+            reference: p.ref_num || '',
+            notes: '',
+            syncro_payment_id: String(p.id || ''),
+          }));
 
-        const subtotal = parseFloat(inv.subtotal) || 0;
-        const vatAmount = parseFloat(inv.tax) || 0;
-        const total = parseFloat(inv.total) || 0;
+        const subtotal = parseFloat(detail.subtotal) || 0;
+        const vatAmount = parseFloat(detail.tax) || 0;
+        const total = parseFloat(detail.total) || 0;
         const amountPaid = payments.reduce((s, p) => s + p.amount, 0);
-
-        // Determine status based on paid amount vs total
-        let status = mapStatus(inv.status);
-        if (amountPaid >= total && total > 0) status = 'Paid';
-        else if (amountPaid > 0 && amountPaid < total) status = 'Partial';
+        const status = deriveStatus(detail, payments);
 
         const invoiceData = {
-          invoice_number: String(inv.number || inv.id),
+          invoice_number: String(detail.number || detail.id),
           ...(clientId ? { client_id: clientId } : {}),
           status,
-          invoice_date: inv.date ? inv.date.slice(0, 10) : '',
-          due_date: inv.due_date ? inv.due_date.slice(0, 10) : '',
+          invoice_date: detail.date ? detail.date.slice(0, 10) : '',
+          due_date: detail.due_date ? detail.due_date.slice(0, 10) : '',
           subtotal,
           vat_amount: vatAmount,
           total,
           amount_paid: amountPaid,
           items,
           payments,
-          notes: inv.notes || '',
+          notes: detail.note || '',
           source_type: 'Manual',
           custom_fields: {
-            syncro_invoice_id: String(inv.id),
-            syncro_customer_id: String(inv.customer_id || ''),
+            syncro_invoice_id: String(detail.id),
+            syncro_customer_id: String(detail.customer_id || ''),
           },
         };
 
         // Check if already imported
         const existing = await base44.asServiceRole.entities.Invoice.filter({
-          'custom_fields.syncro_invoice_id': String(inv.id)
+          'custom_fields.syncro_invoice_id': String(detail.id)
         });
 
         if (existing && existing.length > 0) {
@@ -156,7 +157,7 @@ Deno.serve(async (req) => {
           created++;
         }
       } catch (e) {
-        errors.push(`Invoice ${inv.id}: ${e.message}`);
+        errors.push(`Invoice ${inv.id || '?'}: ${e.message}`);
       }
     }
 

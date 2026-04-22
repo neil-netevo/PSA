@@ -118,10 +118,13 @@
     "recurring_schedule_id": {
       "type": "string",
       "title": "Recurring Schedule"
+    },
+    "custom_fields": {
+      "type": "object",
+      "title": "Custom Fields"
     }
   },
   "required": [
-    "client_id",
     "invoice_date",
     "status"
   ]
