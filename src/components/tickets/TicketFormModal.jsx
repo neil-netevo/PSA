@@ -497,6 +497,16 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     due_date: getDefault3WorkingDays()
   });
   const [saving, setSaving] = useState(false);
+
+  // Auto-assign to current user on new ticket
+  useEffect(() => {
+    if (!ticket) {
+      base44.auth.me().then(me => {
+        const name = me?.full_name || me?.email || "";
+        if (name) setForm(f => ({ ...f, assigned_to: name }));
+      }).catch(() => {});
+    }
+  }, []);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [client, setClient] = useState(() => clients?.find(c => c.id === ticket?.client_id) || null);
   const [contracts, setContracts] = useState([]);
