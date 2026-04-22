@@ -12,6 +12,7 @@ import SecuritySettings from "@/components/settings/SecuritySettings";
 import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings";
 import AuditLogManager from "@/components/settings/AuditLogManager";
 import SyncroSyncPanel from "@/components/settings/SyncroSyncPanel.jsx";
+import SyncroAssetSyncPanel from "@/components/settings/SyncroAssetSyncPanel.jsx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -322,7 +323,10 @@ export default function Settings() {
         {tab === "syncro" && (
           <div className="max-w-2xl">
             <h2 className="text-lg font-semibold text-foreground mb-4">Syncro Integration</h2>
-            <SyncroSyncPanel />
+            <div className="space-y-4">
+              <SyncroSyncPanel />
+              <SyncroAssetSyncPanel />
+            </div>
           </div>
         )}
 
