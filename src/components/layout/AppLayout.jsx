@@ -8,6 +8,7 @@ import {
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/layout/NotificationBell";
+import TicketFormModal from "@/components/tickets/TicketFormModal";
 
 const navItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard" },
@@ -32,11 +33,14 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const [currentUser, setCurrentUser] = useState(null);
+  const [showNewTicket, setShowNewTicket] = useState(false);
+  const [clients, setClients] = useState([]);
   const location = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
+    base44.entities.Client.list().then(setClients).catch(() => {});
   }, []);
 
   // Handle mouse back/forward buttons (button 3 = back, button 4 = forward)
@@ -114,7 +118,7 @@ export default function AppLayout() {
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
             <NotificationBell userEmail={currentUser?.email} />
-            <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate("/tickets?new=1")}>
+            <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setShowNewTicket(true)}>
               <Plus className="h-4 w-4" />
               New Ticket
             </Button>
@@ -124,6 +128,14 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
+      {showNewTicket && (
+        <TicketFormModal
+          ticket={null}
+          clients={clients}
+          onClose={() => setShowNewTicket(false)}
+          onSave={() => setShowNewTicket(false)}
+        />
+      )}
     </div>
   );
 }

@@ -166,14 +166,7 @@ export default function Tickets() {
     await saveView(name, { groupBy, sortField, sortDir, typeFilter, statusFilter, priorityFilter });
   };
 
-  // Auto-open new ticket modal if ?new=1 param is present
-  useEffect(() => {
-    if (urlParams.get("new") === "1") {
-      setEditTicket(null);
-      setShowModal(true);
-      navigate("/tickets", { replace: true });
-    }
-  }, []);
+
 
   useEffect(() => {
     load(showResolved);

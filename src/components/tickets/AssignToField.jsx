@@ -7,13 +7,8 @@ export default function AssignToField({ value, onChange }) {
   const [currentUser, setCurrentUser] = useState(null);
 
   useEffect(() => {
-    Promise.all([
-      base44.entities.User.list(),
-      base44.auth.me(),
-    ]).then(([allUsers, me]) => {
-      setUsers(allUsers);
-      setCurrentUser(me);
-    }).catch(() => {});
+    base44.auth.me().then(setCurrentUser).catch(() => {});
+    base44.entities.User.list().then(setUsers).catch(() => {}); // may fail for non-admins
   }, []);
 
   const getDisplayName = (u) => u.username || u.full_name || u.email;
