@@ -6,7 +6,7 @@ import {
   Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
   ClipboardList, Zap, MessageSquare, CheckCircle, ChevronRight, Circle,
   Info, AlertCircle, Clock, Send, Trash2, Lock, Mail as MailIcon,
-  CheckCircle2, AlertTriangle, Package, FileText
+  CheckCircle2, AlertTriangle, Package, FileText, Briefcase
 } from "lucide-react";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
+import AccessoriesField from "@/components/tickets/AccessoriesField";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -750,6 +751,17 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
               </div>
             </div>
+
+            {/* Accessories (Workshop only) */}
+            {form.ticket_type === "Workshop Repair" && (
+              <div className="border-b border-border px-5 py-5 bg-background">
+                <SectionHeading icon={Briefcase} title="Items Left with Device" color="text-amber-500" />
+                <AccessoriesField
+                  value={form.custom_fields?.accessories_info || {}}
+                  onChange={v => set("custom_fields", { ...(form.custom_fields || {}), accessories_info: v })}
+                />
+              </div>
+            )}
 
             {/* Workflow */}
             <div className="border-b border-border px-5 py-5 bg-background">
