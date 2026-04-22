@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
           ip_address: general.ip || asset.ip_address || '',
           mac_address: macList[0] || asset.mac_address || '',
           notes: asset.notes || '',
-          status: isArchived ? 'Retired' : 'Active',
+          status: isArchived ? 'Active' : 'Inactive',
           client_id: clientId,
           custom_data: {
             syncro_asset_id: String(asset.id),
