@@ -2,6 +2,20 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+const fetchWithRetry = async (url, retries = 3) => {
+  for (let i = 0; i < retries; i++) {
+    const resp = await fetch(url);
+    if (resp.status === 429) {
+      const wait = (i + 1) * 5000;
+      console.log(`Rate limited, waiting ${wait}ms...`);
+      await sleep(wait);
+      continue;
+    }
+    return resp;
+  }
+  throw new Error('Rate limit exceeded after retries');
+};
+
 const SYNCRO_BASE = (subdomain) => `https://${subdomain}.syncromsp.com/api/v1`;
 
 // Map Syncro asset_type strings to our Asset entity enum values
@@ -72,7 +86,7 @@ Deno.serve(async (req) => {
 
     const perPage = 25;
     const listUrl = `${base}/customer_assets?api_key=${apiKey}&page=${page}&per_page=${perPage}`;
-    const listResp = await fetch(listUrl);
+    const listResp = await fetchWithRetry(listUrl);
     if (!listResp.ok) {
       return Response.json({ error: `Syncro API error: ${listResp.status}` }, { status: 500 });
     }
@@ -99,7 +113,7 @@ Deno.serve(async (req) => {
 
     for (const asset of syncroAssets) {
       try {
-        await sleep(100);
+        await sleep(500);
 
         const clientId = asset.customer_id ? (clientRefMap[String(asset.customer_id)] || null) : null;
         const isArchived = asset.archived === true || asset.archived === 'true' || asset.status === 'archived';
