@@ -492,7 +492,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
   };
 
   const [form, setForm] = useState(ticket || {
-    title: "", description: "", ticket_type: "Workshop Repair", status: "Awaiting Device",
+    title: "", description: "", ticket_type: "Workshop Repair", status: "New",
     priority: "Normal", client_id: "", assigned_to: "", workflow_step: "",
     due_date: getDefault3WorkingDays()
   });
