@@ -105,17 +105,22 @@ Deno.serve(async (req) => {
         const isArchived = asset.archived === true || asset.archived === 'true' || asset.status === 'archived';
 
         const props = asset.properties || {};
+        const kabuto = props.kabuto_information || {};
+        const general = kabuto.general || {};
+        const osInfo = kabuto.os || {};
+        const macList = Array.isArray(general.mac) ? general.mac : [];
+
         const assetData = {
-          name: asset.name || asset.asset_name || `Asset ${asset.id}`,
-          asset_type: mapAssetType(asset.asset_type),
-          serial_number: asset.serial || asset.serial_number || props.serial_number || '',
+          name: asset.name || general.name || `Asset ${asset.id}`,
+          asset_type: mapAssetType(general.form_factor || general.chassis_type || asset.asset_type),
+          serial_number: general.serial_number || asset.serial || asset.serial_number || '',
           barcode: asset.barcode || asset.asset_tag || props.barcode || '',
-          manufacturer: asset.manufacturer || props.manufacturer || '',
-          model: asset.model_number || asset.model || props.model || '',
-          os: asset.os_name || props.os_name || props.operating_system || '',
-          os_version: asset.os_version || props.os_version || '',
-          ip_address: asset.ip_address || props.ip_address || '',
-          mac_address: asset.mac_address || props.mac_address || '',
+          manufacturer: general.manufacturer || asset.manufacturer || '',
+          model: general.model || asset.model_number || asset.model || '',
+          os: osInfo.name || asset.os_name || '',
+          os_version: osInfo.build || asset.os_version || '',
+          ip_address: general.ip || asset.ip_address || '',
+          mac_address: macList[0] || asset.mac_address || '',
           notes: asset.notes || '',
           status: isArchived ? 'Retired' : 'Active',
           client_id: clientId,
