@@ -13,6 +13,7 @@ import AssignToField from "@/components/tickets/AssignToField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import AssetPickerField from "@/components/tickets/AssetPickerField";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -512,6 +513,12 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
   const [contracts, setContracts] = useState([]);
   const [assets, setAssets] = useState([]);
   const [slaPolicy, setSlaPolicy] = useState(null);
+  const [newAssetData, setNewAssetData] = useState(null); // pending new asset to create on save
+
+  const handleAssetChange = (assetId, newAsset) => {
+    set("asset_id", assetId || "");
+    setNewAssetData(newAsset || null);
+  };
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -585,6 +592,17 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
 
     // Collect all affected product IDs
     const allProductIds = new Set([...Object.keys(oldQtyMap), ...Object.keys(newQtyMap)]);
+
+    // Create new asset if provided
+    if (newAssetData?.name && data.client_id) {
+      const createdAsset = await base44.entities.Asset.create({
+        ...newAssetData,
+        client_id: data.client_id,
+        status: "Active",
+      });
+      data.asset_id = createdAsset.id;
+      setNewAssetData(null);
+    }
 
     if (ticket?.id) await base44.entities.Ticket.update(ticket.id, data);
     else await base44.entities.Ticket.create(data);
@@ -690,6 +708,10 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
                   <ClientSearchPicker selectedClient={client} onSelect={handleSelectClient} />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Asset / Device</label>
+                  <AssetPickerField clientId={form.client_id} assetId={form.asset_id} onAssetChange={handleAssetChange} />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>
