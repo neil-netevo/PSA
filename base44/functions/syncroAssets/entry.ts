@@ -104,16 +104,18 @@ Deno.serve(async (req) => {
         const clientId = asset.customer_id ? (clientRefMap[String(asset.customer_id)] || null) : null;
         const isArchived = asset.archived === true || asset.archived === 'true' || asset.status === 'archived';
 
+        const props = asset.properties || {};
         const assetData = {
           name: asset.name || asset.asset_name || `Asset ${asset.id}`,
           asset_type: mapAssetType(asset.asset_type),
-          serial_number: asset.serial || asset.serial_number || '',
-          manufacturer: asset.manufacturer || '',
-          model: asset.model_number || asset.model || '',
-          os: asset.os_name || asset.properties?.os_name || '',
-          os_version: asset.os_version || asset.properties?.os_version || '',
-          ip_address: asset.ip_address || asset.properties?.ip_address || '',
-          mac_address: asset.mac_address || asset.properties?.mac_address || '',
+          serial_number: asset.serial || asset.serial_number || props.serial_number || '',
+          barcode: asset.barcode || asset.asset_tag || props.barcode || '',
+          manufacturer: asset.manufacturer || props.manufacturer || '',
+          model: asset.model_number || asset.model || props.model || '',
+          os: asset.os_name || props.os_name || props.operating_system || '',
+          os_version: asset.os_version || props.os_version || '',
+          ip_address: asset.ip_address || props.ip_address || '',
+          mac_address: asset.mac_address || props.mac_address || '',
           notes: asset.notes || '',
           status: isArchived ? 'Retired' : 'Active',
           client_id: clientId,
