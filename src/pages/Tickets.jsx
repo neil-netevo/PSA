@@ -291,7 +291,7 @@ export default function Tickets() {
         bv = b.custom_fields?.syncro_created_at || b.created_date || "";
       }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    }), [tickets, search, typeFilter, statusFilter, priorityFilter, sortField, sortDir]);
+    }), [tickets, search, typeFilter, statusFilter, priorityFilter, assigneeFilter, userProfile, user, sortField, sortDir]);
 
   const groupedData = useMemo(() => {
     if (groupBy === "none") return [{ key: "__all__", tickets: filtered }];
