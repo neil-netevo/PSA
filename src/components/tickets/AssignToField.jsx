@@ -8,10 +8,12 @@ export default function AssignToField({ value, onChange }) {
 
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
-    base44.entities.User.list().then(setUsers).catch(() => {}); // may fail for non-admins
+    base44.functions.invoke("getUsers", {})
+      .then(res => setUsers(res.data?.users || []))
+      .catch(() => {});
   }, []);
 
-  const getDisplayName = (u) => u.username || u.full_name || u.email;
+  const getDisplayName = (u) => u.full_name || u.email || "";
   const myDisplayName = currentUser ? getDisplayName(currentUser) : null;
 
   return (
@@ -28,7 +30,7 @@ export default function AssignToField({ value, onChange }) {
           </option>
         ))}
       </select>
-      {currentUser && myDisplayName && (
+      {myDisplayName && (
         <Button
           type="button"
           size="sm"

@@ -503,7 +503,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     if (!ticket) {
       base44.auth.me().then(me => {
         const name = me?.full_name || me?.email || "";
-        if (name) setForm(f => ({ ...f, assigned_to: name }));
+        if (name) setForm(f => ({ ...f, assigned_to: f.assigned_to || name }));
       }).catch(() => {});
     }
   }, []);
