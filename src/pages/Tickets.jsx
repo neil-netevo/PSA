@@ -65,14 +65,12 @@ export default function Tickets() {
   const { py } = useRowHeight();
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useTicketViews(user?.id);
 
-  // Load full user profile (includes username field)
+  // Fetch own full profile via auth.me() to get custom fields like username
   useEffect(() => {
-    if (user?.id) {
-      base44.entities.User.filter({ id: user.id }).then(res => {
-        if (res[0]) setUserProfile(res[0]);
-      }).catch(() => {});
-    }
-  }, [user?.id]);
+    base44.auth.me()
+      .then(me => { if (me) setUserProfile(me); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => { localStorage.setItem("tickets_sortField", sortField); }, [sortField]);
   useEffect(() => { localStorage.setItem("tickets_sortDir", sortDir); }, [sortDir]);
@@ -273,11 +271,18 @@ export default function Tickets() {
     .filter(t => typeFilter === "All" || t.ticket_type === typeFilter)
     .filter(t => statusFilter === "All" || t.status === statusFilter)
     .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
-    .filter(t => assigneeFilter === "All" || (assigneeFilter === "me" && t.assigned_to && (
-        (userProfile?.username && t.assigned_to.toLowerCase() === userProfile.username.toLowerCase()) ||
-        (user?.full_name && t.assigned_to.toLowerCase() === user.full_name.toLowerCase()) ||
-        (user?.email && t.assigned_to.toLowerCase() === user.email.toLowerCase())
-      )))
+    .filter(t => {
+      if (assigneeFilter === "All") return true;
+      if (assigneeFilter !== "me" || !t.assigned_to) return false;
+      const assigned = t.assigned_to.toLowerCase();
+      // Check username from all possible locations the SDK may return it
+      const myUsername = (userProfile?.username || userProfile?.data?.username || user?.username || "").toLowerCase();
+      const myFullName = (user?.full_name || "").toLowerCase();
+      const myEmail = (user?.email || "").toLowerCase();
+      return (myUsername && assigned === myUsername) ||
+             (myFullName && assigned === myFullName) ||
+             (myEmail && assigned === myEmail);
+    })
     .sort((a, b) => {
       let av = a[sortField] || "";
       let bv = b[sortField] || "";
