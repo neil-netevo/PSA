@@ -38,6 +38,7 @@ const TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Inter
 export default function Tickets() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [userProfile, setUserProfile] = useState(null);
   const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState("");
@@ -63,6 +64,15 @@ export default function Tickets() {
   const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
   const { py } = useRowHeight();
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useTicketViews(user?.id);
+
+  // Load full user profile (includes username field)
+  useEffect(() => {
+    if (user?.id) {
+      base44.entities.User.filter({ id: user.id }).then(res => {
+        if (res[0]) setUserProfile(res[0]);
+      }).catch(() => {});
+    }
+  }, [user?.id]);
 
   useEffect(() => { localStorage.setItem("tickets_sortField", sortField); }, [sortField]);
   useEffect(() => { localStorage.setItem("tickets_sortDir", sortDir); }, [sortDir]);
@@ -264,7 +274,7 @@ export default function Tickets() {
     .filter(t => statusFilter === "All" || t.status === statusFilter)
     .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
     .filter(t => assigneeFilter === "All" || (assigneeFilter === "me" && t.assigned_to && (
-        (user?.username && t.assigned_to.toLowerCase() === user.username.toLowerCase()) ||
+        (userProfile?.username && t.assigned_to.toLowerCase() === userProfile.username.toLowerCase()) ||
         (user?.full_name && t.assigned_to.toLowerCase() === user.full_name.toLowerCase()) ||
         (user?.email && t.assigned_to.toLowerCase() === user.email.toLowerCase())
       )))
