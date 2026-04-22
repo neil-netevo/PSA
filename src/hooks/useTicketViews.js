@@ -12,7 +12,7 @@ export function useTicketViews(userId) {
 
   useEffect(() => {
     if (!settingKey) return;
-    base44.entities.AppSetting.filter({ name: settingKey }).then(results => {
+    base44.entities.AppSetting.filter({ key: settingKey }).then(results => {
       if (results[0]) {
         setSettingId(results[0].id);
         try {
@@ -25,7 +25,7 @@ export function useTicketViews(userId) {
   }, [settingKey]);
 
   const persist = async (views, defId) => {
-    const payload = { name: settingKey, value: JSON.stringify({ views, defaultViewId: defId }) };
+    const payload = { key: settingKey, value: JSON.stringify({ views, defaultViewId: defId }) };
     if (settingId) {
       await base44.entities.AppSetting.update(settingId, payload);
     } else {
