@@ -55,6 +55,25 @@
 @layer base {
   * { @apply border-border; }
   body { @apply bg-background text-foreground font-inter; }
+}
+
+/* Fix ReactQuill toolbar icon sizes */
+.ql-toolbar button,
+.ql-toolbar .ql-picker {
+  height: 24px !important;
+  width: 28px !important;
+}
+.ql-toolbar button svg,
+.ql-toolbar .ql-picker svg {
+  height: 18px !important;
+  width: 18px !important;
+}
+.ql-toolbar {
+  padding: 6px 8px !important;
+  flex-wrap: wrap;
+}
+
+@layer base {
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
