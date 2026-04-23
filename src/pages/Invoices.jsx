@@ -40,6 +40,7 @@ export default function Invoices() {
   const [filterDateTo, setFilterDateTo] = useState("");
   const [filterAmountMin, setFilterAmountMin] = useState("");
   const [filterAmountMax, setFilterAmountMax] = useState("");
+  const [filterProduct, setFilterProduct] = useState("");
   const { py } = useRowHeight();
 
   const INVOICE_FIELD_MAP = {
@@ -165,10 +166,24 @@ export default function Invoices() {
 
   const clearFilters = () => {
     setFilterPeriod("this_month"); setFilterMethod("all"); setFilterSearch("");
-    setFilterAmountMin(""); setFilterAmountMax(""); setFilterDateFrom(""); setFilterDateTo("");
+    setFilterAmountMin(""); setFilterAmountMax(""); setFilterDateFrom(""); setFilterDateTo(""); setFilterProduct("");
   };
 
-  const hasActiveFilters = filterPeriod !== "this_month" || filterMethod !== "all" || filterSearch || filterAmountMin || filterAmountMax || filterDateFrom || filterDateTo;
+  const hasActiveFilters = filterPeriod !== "this_month" || filterMethod !== "all" || filterSearch || filterAmountMin || filterAmountMax || filterDateFrom || filterDateTo || filterProduct;
+
+  // Build unique product list from all invoices for the filter dropdown
+  const productFilterOptions = [];
+  const seenProductKeys = new Set();
+  invoices.forEach(inv => {
+    (inv.items || []).forEach(item => {
+      const key = item.product_id || item.name || item.description;
+      if (!key || seenProductKeys.has(key)) return;
+      seenProductKeys.add(key);
+      const prod = products.find(p => p.id === item.product_id);
+      productFilterOptions.push({ key, label: prod?.name || item.name || item.description || key });
+    });
+  });
+  productFilterOptions.sort((a, b) => a.label.localeCompare(b.label));
 
   const filtered = invoices
     .filter(i => {
@@ -188,6 +203,13 @@ export default function Invoices() {
       if (filterSearch) {
         const s = filterSearch.toLowerCase();
         if (!i.invoice_number?.toLowerCase().includes(s) && !getClientName(i.client_id).toLowerCase().includes(s) && !i.notes?.toLowerCase().includes(s)) return false;
+      }
+      if (filterProduct) {
+        const hasProduct = (i.items || []).some(item => {
+          const key = item.product_id || item.name || item.description;
+          return key === filterProduct;
+        });
+        if (!hasProduct) return false;
       }
       return true;
     })
@@ -299,15 +321,20 @@ export default function Invoices() {
   };
 
   // Flatten all payments across all invoices for the "All Payments" view
-  const allPayments = invoices.flatMap(inv =>
-    (inv.payments || []).map(p => ({
-      ...p,
-      invoice_number: inv.invoice_number,
-      invoice_id: inv.id,
-      client_name: getClientName(inv.client_id),
-      invoice_total: inv.total,
+  const allPayments = invoices
+    .filter(inv => !filterProduct || (inv.items || []).some(item => {
+      const key = item.product_id || item.name || item.description;
+      return key === filterProduct;
     }))
-  ).sort((a, b) => (b.payment_date || "").localeCompare(a.payment_date || ""));
+    .flatMap(inv =>
+      (inv.payments || []).map(p => ({
+        ...p,
+        invoice_number: inv.invoice_number,
+        invoice_id: inv.id,
+        client_name: getClientName(inv.client_id),
+        invoice_total: inv.total,
+      }))
+    ).sort((a, b) => (b.payment_date || "").localeCompare(a.payment_date || ""));
 
   const allPaymentMethods = [...new Set(allPayments.map(p => p.payment_type).filter(Boolean))].sort();
 
@@ -399,6 +426,12 @@ export default function Invoices() {
               {allPaymentMethods.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           )}
+          {/* Product filter */}
+          <select value={filterProduct} onChange={e => setFilterProduct(e.target.value)}
+            className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9 max-w-48">
+            <option value="">All Products</option>
+            {productFilterOptions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+          </select>
           {/* Amount range */}
           <div className="flex items-center gap-1">
             <Input value={filterAmountMin} onChange={e => setFilterAmountMin(e.target.value)} placeholder="Min £" type="number" className="w-24 h-9 text-xs" />
