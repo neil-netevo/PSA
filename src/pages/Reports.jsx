@@ -56,7 +56,7 @@ export default function Reports() {
   useEffect(() => {
     Promise.all([
       base44.entities.Sale.list("-created_date"),
-      base44.entities.Invoice.list("-invoice_date", 100),
+      base44.entities.Invoice.list("-invoice_date"),
       base44.entities.Ticket.list("-created_date", 100),
       base44.entities.Contract.list(),
       base44.entities.Expense.list(),
@@ -107,7 +107,58 @@ export default function Reports() {
     }
   };
 
-  const last7 = buildTimeSeries(filteredSales, "created_date", "total");
+  // Daily sales from invoice payments (flatten all payment records)
+  const allPayments = invoices.flatMap(inv =>
+    (inv.payments || []).map(p => ({
+      payment_date: p.payment_date,
+      amount: parseFloat(p.amount) || 0,
+      payment_type: p.payment_type || "Other",
+    }))
+  ).filter(p => inPeriod(p.payment_date, range));
+
+  const dailySalesData = buildTimeSeries(
+    invoices.filter(i => inPeriod(i.invoice_date, range) && i.amount_paid > 0),
+    "invoice_date",
+    "amount_paid"
+  );
+
+  // Payment type breakdown from invoice payments
+  const paymentTypeTotals = allPayments.reduce((acc, p) => {
+    acc[p.payment_type] = (acc[p.payment_type] || 0) + p.amount;
+    return acc;
+  }, {});
+  const payByTypeFromInvoices = Object.entries(paymentTypeTotals)
+    .map(([name, value]) => ({ name, value }))
+    .filter(d => d.value > 0)
+    .sort((a, b) => b.value - a.value);
+
+  // Top sellers from invoice line items
+  const invoiceItemCounts = {};
+  const invoiceItemRevenue = {};
+  filteredInvoices.forEach(inv => {
+    (inv.items || []).forEach(item => {
+      const key = item.product_id || item.name || item.description;
+      if (!key) return;
+      invoiceItemCounts[key] = (invoiceItemCounts[key] || 0) + (item.qty || item.quantity || 1);
+      invoiceItemRevenue[key] = (invoiceItemRevenue[key] || 0) + ((item.price || item.unit_price || 0) * (item.qty || item.quantity || 1));
+    });
+  });
+  const topSellersFromInvoices = Object.entries(invoiceItemCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 50)
+    .map(([key, qty], idx) => {
+      const prod = products.find(p => p.id === key);
+      return {
+        rank: idx + 1,
+        id: key,
+        name: prod?.name || key,
+        sku: prod?.sku || "",
+        qty,
+        revenue: invoiceItemRevenue[key] || 0
+      };
+    });
+
+  const last7 = dailySalesData;
 
   const invByStatus = ["Draft", "Sent", "Paid", "Overdue", "Partial"].map(s => ({
     name: s, value: filteredInvoices.filter(i => i.status === s).length
@@ -117,9 +168,7 @@ export default function Reports() {
     name: t.split(" ")[0], count: filteredTickets.filter(tk => tk.ticket_type === t).length
   }));
 
-  const payByType = ["Cash", "Card", "Bank Transfer", "Account", "Part Payment"].map(t => ({
-    name: t, value: filteredSales.filter(s => s.payment_type === t).reduce((sum, s) => sum + (s.total || 0), 0)
-  })).filter(d => d.value > 0);
+
 
   const totalRevenue = filteredInvoices.filter(i => i.status === "Paid").reduce((s, i) => s + (i.total || 0), 0);
   const totalSales = filteredSales.reduce((s, sale) => s + (sale.total || 0), 0);
@@ -239,31 +288,37 @@ export default function Reports() {
        {tab === "builder" && <ReportGenerator />}
 
       {tab === "sales" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-card border border-border rounded-xl p-4">
-            <h3 className="text-sm font-semibold text-foreground mb-4">Daily Sales (Last 7 Days)</h3>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={last7}>
-                <XAxis dataKey="date" tick={tickStyle} />
-                <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
-                <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, "Sales"]} />
-                <Bar dataKey="total" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="bg-card border border-border rounded-xl p-4">
-            <h3 className="text-sm font-semibold text-foreground mb-4">Sales by Payment Type</h3>
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie data={payByType} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                  {payByType.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                </Pie>
-                <Tooltip formatter={v => [`£${v.toFixed(2)}`, ""]} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
+         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-1">Payments Received</h3>
+             <p className="text-xs text-muted-foreground mb-4">Based on invoice payments · {PERIODS.find(p => p.value === period)?.label}</p>
+             <ResponsiveContainer width="100%" height={200}>
+               <BarChart data={last7}>
+                 <XAxis dataKey="date" tick={tickStyle} />
+                 <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
+                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, "Received"]} />
+                 <Bar dataKey="total" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+               </BarChart>
+             </ResponsiveContainer>
+           </div>
+           <div className="bg-card border border-border rounded-xl p-4">
+             <h3 className="text-sm font-semibold text-foreground mb-1">Payments by Method</h3>
+             <p className="text-xs text-muted-foreground mb-4">From invoice payment records</p>
+             {payByTypeFromInvoices.length === 0 ? (
+               <p className="text-muted-foreground text-sm text-center py-12">No payment data for this period</p>
+             ) : (
+               <ResponsiveContainer width="100%" height={200}>
+                 <PieChart>
+                   <Pie data={payByTypeFromInvoices} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                     {payByTypeFromInvoices.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                   </Pie>
+                   <Tooltip formatter={v => [`£${v.toFixed(2)}`, ""]} />
+                 </PieChart>
+               </ResponsiveContainer>
+             )}
+           </div>
+         </div>
+       )}
 
       {tab === "invoices" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -417,62 +472,42 @@ export default function Reports() {
          </div>
        )}
 
-      {tab === "topsellers" && (() => {
-        const topSellers = (() => {
-          const counts = {};
-          const revenue = {};
-          filteredSales.forEach(sale => {
-            (sale.items || []).forEach(item => {
-              if (!item.product_id) return;
-              counts[item.product_id] = (counts[item.product_id] || 0) + (item.qty || 1);
-              revenue[item.product_id] = (revenue[item.product_id] || 0) + ((item.price || 0) * (item.qty || 1));
-            });
-          });
-          return Object.entries(counts)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 50)
-            .map(([id, qty], idx) => {
-              const prod = products.find(p => p.id === id);
-              return { rank: idx + 1, id, name: prod?.name || "Unknown Product", sku: prod?.sku || "", qty, revenue: revenue[id] || 0 };
-            });
-        })();
-        return (
-          <div className="bg-card border border-border rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-amber-500" /> Top 50 Best Selling Products
-              </h3>
-              <span className="text-xs text-muted-foreground">{topSellers.length} products · period: {PERIODS.find(p => p.value === period)?.label}</span>
-            </div>
-            {topSellers.length === 0 ? (
-              <p className="text-center text-muted-foreground py-12 text-sm">No sales data for this period</p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-muted border-b border-border text-xs text-muted-foreground">
-                    <th className="px-4 py-2 text-left w-10">#</th>
-                    <th className="px-4 py-2 text-left">Product</th>
-                    <th className="px-4 py-2 text-left">SKU</th>
-                    <th className="px-4 py-2 text-right">Units Sold</th>
-                    <th className="px-4 py-2 text-right">Revenue</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {topSellers.map(item => (
-                    <tr key={item.id} className="border-b border-border hover:bg-muted/50 transition-colors">
-                      <td className="px-4 py-2.5 text-muted-foreground font-mono text-xs">{item.rank}</td>
-                      <td className="px-4 py-2.5 font-medium text-foreground">{item.name}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground text-xs font-mono">{item.sku || "—"}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold text-blue-600">{item.qty}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold text-green-600">£{item.revenue.toFixed(2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+      {tab === "topsellers" && (
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-amber-500" /> Top 50 Best Selling Products
+            </h3>
+            <span className="text-xs text-muted-foreground">{topSellersFromInvoices.length} products · {PERIODS.find(p => p.value === period)?.label} · from invoices</span>
           </div>
-        );
-      })()}
+          {topSellersFromInvoices.length === 0 ? (
+            <p className="text-center text-muted-foreground py-12 text-sm">No invoice line item data for this period</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-muted border-b border-border text-xs text-muted-foreground">
+                  <th className="px-4 py-2 text-left w-10">#</th>
+                  <th className="px-4 py-2 text-left">Product</th>
+                  <th className="px-4 py-2 text-left">SKU</th>
+                  <th className="px-4 py-2 text-right">Units Sold</th>
+                  <th className="px-4 py-2 text-right">Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topSellersFromInvoices.map(item => (
+                  <tr key={item.id} className="border-b border-border hover:bg-muted/50 transition-colors">
+                    <td className="px-4 py-2.5 text-muted-foreground font-mono text-xs">{item.rank}</td>
+                    <td className="px-4 py-2.5 font-medium text-foreground">{item.name}</td>
+                    <td className="px-4 py-2.5 text-muted-foreground text-xs font-mono">{item.sku || "—"}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-blue-600">{item.qty}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-green-600">£{item.revenue.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
 
       {tab === "expenses" && (
          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
