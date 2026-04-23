@@ -171,19 +171,7 @@ export default function Invoices() {
 
   const hasActiveFilters = filterPeriod !== "this_month" || filterMethod !== "all" || filterSearch || filterAmountMin || filterAmountMax || filterDateFrom || filterDateTo || filterProduct;
 
-  // Build unique product list from all invoices for the filter dropdown
-  const productFilterOptions = [];
-  const seenProductKeys = new Set();
-  invoices.forEach(inv => {
-    (inv.items || []).forEach(item => {
-      const key = item.product_id || item.name || item.description;
-      if (!key || seenProductKeys.has(key)) return;
-      seenProductKeys.add(key);
-      const prod = products.find(p => p.id === item.product_id);
-      productFilterOptions.push({ key, label: prod?.name || item.name || item.description || key });
-    });
-  });
-  productFilterOptions.sort((a, b) => a.label.localeCompare(b.label));
+
 
   const filtered = invoices
     .filter(i => {
@@ -205,9 +193,11 @@ export default function Invoices() {
         if (!i.invoice_number?.toLowerCase().includes(s) && !getClientName(i.client_id).toLowerCase().includes(s) && !i.notes?.toLowerCase().includes(s)) return false;
       }
       if (filterProduct) {
+        const fp = filterProduct.toLowerCase();
         const hasProduct = (i.items || []).some(item => {
-          const key = item.product_id || item.name || item.description;
-          return key === filterProduct;
+          const prod = products.find(p => p.id === item.product_id);
+          const name = prod?.name || item.name || item.description || "";
+          return name.toLowerCase().includes(fp);
         });
         if (!hasProduct) return false;
       }
@@ -323,8 +313,9 @@ export default function Invoices() {
   // Flatten all payments across all invoices for the "All Payments" view
   const allPayments = invoices
     .filter(inv => !filterProduct || (inv.items || []).some(item => {
-      const key = item.product_id || item.name || item.description;
-      return key === filterProduct;
+      const prod = products.find(p => p.id === item.product_id);
+      const name = prod?.name || item.name || item.description || "";
+      return name.toLowerCase().includes(filterProduct.toLowerCase());
     }))
     .flatMap(inv =>
       (inv.payments || []).map(p => ({
@@ -426,12 +417,9 @@ export default function Invoices() {
               {allPaymentMethods.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           )}
-          {/* Product filter */}
-          <select value={filterProduct} onChange={e => setFilterProduct(e.target.value)}
-            className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9 max-w-48">
-            <option value="">All Products</option>
-            {productFilterOptions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
+          {/* Product search filter */}
+          <Input value={filterProduct} onChange={e => setFilterProduct(e.target.value)}
+            placeholder="Filter by product..." className="h-9 text-xs w-48" />
           {/* Amount range */}
           <div className="flex items-center gap-1">
             <Input value={filterAmountMin} onChange={e => setFilterAmountMin(e.target.value)} placeholder="Min £" type="number" className="w-24 h-9 text-xs" />
