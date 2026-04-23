@@ -373,6 +373,26 @@ export default function Invoices() {
               </div>
             </div>
           )}
+          {view === "payments" && (
+            <div className="flex gap-6 ml-4 pl-4 border-l border-border text-sm">
+              <div>
+                <span className="text-muted-foreground">Total Paid</span>
+                <p className="text-green-600 font-semibold">£{filteredPayments.filter(p => parseFloat(p.amount) > 0).reduce((s, p) => s + (parseFloat(p.amount) || 0), 0).toFixed(2)}</p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Refunds</span>
+                <p className="text-red-500 font-semibold">£{Math.abs(filteredPayments.filter(p => parseFloat(p.amount) < 0).reduce((s, p) => s + (parseFloat(p.amount) || 0), 0)).toFixed(2)}</p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Net</span>
+                <p className="text-blue-600 font-semibold">£{pmtTotal.toFixed(2)}</p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Transactions</span>
+                <p className="text-foreground font-semibold">{filteredPayments.length}</p>
+              </div>
+            </div>
+          )}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
@@ -413,11 +433,13 @@ export default function Invoices() {
           </select>
           {/* Method (payments only) */}
           {view === "payments" && (
-            <select value={filterMethod} onChange={e => setFilterMethod(e.target.value)}
-              className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9">
-              <option value="all">All Methods</option>
-              {allPaymentMethods.map(m => <option key={m} value={m}>{m}</option>)}
-            </select>
+            <>
+              <select value={filterMethod} onChange={e => setFilterMethod(e.target.value)}
+                className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9">
+                <option value="all">All Methods</option>
+                {allPaymentMethods.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </>
           )}
           {/* Product search filter */}
           <Input value={filterProduct} onChange={e => setFilterProduct(e.target.value)}
