@@ -58,20 +58,13 @@
 }
 
 /* Fix ReactQuill toolbar icon sizes */
-.ql-toolbar button,
-.ql-toolbar .ql-picker {
-  height: 24px !important;
-  width: 28px !important;
-}
-.ql-toolbar button svg,
-.ql-toolbar .ql-picker svg {
-  height: 18px !important;
-  width: 18px !important;
-}
-.ql-toolbar {
-  padding: 6px 8px !important;
-  flex-wrap: wrap;
-}
+.ql-toolbar { padding: 6px 8px !important; flex-wrap: wrap; }
+.ql-toolbar button { height: 24px !important; width: 28px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
+.ql-toolbar button svg { height: 18px !important; width: 18px !important; max-height: 18px !important; max-width: 18px !important; }
+.ql-toolbar .ql-picker { height: 24px !important; }
+.ql-snow .ql-toolbar button svg, .ql-snow.ql-toolbar button svg { height: 18px !important; width: 18px !important; }
+/* Prevent Tailwind base styles from making SVGs huge inside Quill */
+.ql-toolbar svg { display: inline !important; vertical-align: baseline !important; height: 18px !important; width: 18px !important; }
 
 @layer base {
   ::-webkit-scrollbar { width: 6px; height: 6px; }
