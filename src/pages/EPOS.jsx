@@ -4,6 +4,7 @@ import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, B
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 
 export default function EPOS() {
   const [products, setProducts] = useState([]);
@@ -28,6 +29,7 @@ export default function EPOS() {
   const [inStockOnly, setInStockOnly] = useState(true);
   const [priceKeypad, setPriceKeypad] = useState(null); // { idx, value }
   const [sales, setSales] = useState([]);
+  const paymentMethods = usePaymentMethods();
   const barcodeRef = useRef();
 
   useEffect(() => {
@@ -396,16 +398,7 @@ export default function EPOS() {
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Payment Type</label>
                 <div className="grid grid-cols-3 gap-2">
-                  {[["Cash", Banknote], ["Card", CreditCard], ["Account", Building]].map(([type, Icon]) => (
-                    <button key={type} onClick={() => setPaymentType(type)}
-                      className={`flex flex-col items-center gap-1 p-2 rounded-lg border transition-colors ${paymentType === type ? "border-blue-500 bg-blue-500/10 text-blue-600" : "border-border text-muted-foreground hover:border-input"}`}>
-                      <Icon className="h-5 w-5" />
-                      <span className="text-xs">{type}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-3 gap-2 mt-2">
-                  {["Part Payment", "Deposit", "Bank Transfer"].map(type => (
+                  {paymentMethods.map(type => (
                     <button key={type} onClick={() => setPaymentType(type)}
                       className={`flex items-center justify-center p-2 rounded-lg border text-xs transition-colors ${paymentType === type ? "border-blue-500 bg-blue-500/10 text-blue-600" : "border-border text-muted-foreground hover:border-input"}`}>
                       {type}

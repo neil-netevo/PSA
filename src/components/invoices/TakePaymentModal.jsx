@@ -1,13 +1,12 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, CreditCard, Printer, CheckCircle2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-const DEFAULT_PAYMENT_METHODS = ["Cash", "BACS", "Cheque", "Square", "Klarna", "PayPal", "SumUp"];
+import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 
 export default function TakePaymentModal({ clients, onClose, onSave, initialClientId = "" }) {
-  const [paymentMethods, setPaymentMethods] = useState(DEFAULT_PAYMENT_METHODS);
+  const paymentMethods = usePaymentMethods();
   const [form, setForm] = useState({
     client_id: initialClientId,
     amount: "",
@@ -19,14 +18,6 @@ export default function TakePaymentModal({ clients, onClose, onSave, initialClie
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(null); // holds the created credit record
   const receiptRef = useRef(null);
-
-  useEffect(() => {
-    base44.entities.AppSetting.filter({ key: "payment_methods" }).then(res => {
-      if (res?.length && res[0].value) {
-        try { setPaymentMethods(JSON.parse(res[0].value)); } catch {}
-      }
-    }).catch(() => {});
-  }, []);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const client = clients?.find(c => c.id === form.client_id);

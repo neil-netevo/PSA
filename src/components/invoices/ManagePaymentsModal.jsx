@@ -3,8 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { X, CreditCard, Edit2, Trash2, RefreshCw, Save, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-const DEFAULT_PAYMENT_METHODS = ["Cash", "BACS", "Cheque", "Square", "Klarna", "PayPal", "SumUp", "On Account", "Credit"];
+import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 const statusColors = { Draft: "slate", Sent: "blue", Paid: "green", Overdue: "red", Cancelled: "slate", Partial: "yellow" };
 
 function computeStatus(total, paid, dueDate, currentStatus) {
@@ -18,6 +17,7 @@ function computeStatus(total, paid, dueDate, currentStatus) {
 
 
 export default function ManagePaymentsModal({ invoice, clients, onClose, onSave }) {
+  const paymentMethods = usePaymentMethods();
   const [payments, setPayments] = useState(
     (invoice.payments || []).map((p, i) => ({ ...p, _idx: i }))
   );
@@ -142,7 +142,7 @@ export default function ManagePaymentsModal({ invoice, clients, onClose, onSave 
                           <label className="text-xs text-slate-400 mb-1 block">Payment Method</label>
                           <select value={editForm.payment_type || ""} onChange={e => setEditForm(f => ({ ...f, payment_type: e.target.value }))}
                             className="w-full rounded bg-slate-700 border border-slate-600 text-white text-xs px-2 py-1.5">
-                            {DEFAULT_PAYMENT_METHODS.map(m => <option key={m}>{m}</option>)}
+                            {paymentMethods.map(m => <option key={m}>{m}</option>)}
                           </select>
                         </div>
                         <div>

@@ -3,11 +3,10 @@ import { base44 } from "@/api/base44Client";
 import { X, CreditCard, Wallet, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-const DEFAULT_PAYMENT_METHODS = ["Cash", "BACS", "Cheque", "Square", "Klarna", "PayPal", "SumUp", "On Account"];
+import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 
 export default function RecordPaymentModal({ invoice, clients, onClose, onSave }) {
-  const [paymentMethods, setPaymentMethods] = useState(DEFAULT_PAYMENT_METHODS);
+  const paymentMethods = usePaymentMethods();
   const [form, setForm] = useState({
     payment_type: "Cash",
     amount: Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0)),
@@ -26,12 +25,6 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
   const totalAvailableCredit = availableCredits.reduce((sum, c) => sum + (c.amount - (c.amount_used || 0)), 0);
 
   useEffect(() => {
-    base44.entities.AppSetting.filter({ key: "payment_methods" }).then(res => {
-      if (res?.length && res[0].value) {
-        try { setPaymentMethods(JSON.parse(res[0].value)); } catch {}
-      }
-    }).catch(() => {});
-
     if (invoice.client_id) {
       Promise.all([
         base44.entities.ClientCredit.filter({ client_id: invoice.client_id, status: "Available" }),
