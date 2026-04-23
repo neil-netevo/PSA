@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { createConnection } from 'npm:mysql2@3.11.0/promise';
 
 const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
@@ -298,8 +298,9 @@ Deno.serve(async (req) => {
 
     return Response.json({ error: "Unknown action" }, { status: 400 });
   } catch(e) {
-    return Response.json({ error: e.message });
+    console.error("netlockMySQL error:", e);
+    return Response.json({ error: e.message, detail: String(e) }, { status: 500 });
   } finally {
-    await conn.end();
+    if (conn) await conn.end();
   }
 });
