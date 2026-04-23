@@ -51,18 +51,19 @@ export default function Reports() {
   const [expenses, setExpenses] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState([]);
 
   useEffect(() => {
     Promise.all([
-      base44.entities.Sale.list("-created_date", 100),
+      base44.entities.Sale.list("-created_date"),
       base44.entities.Invoice.list("-invoice_date", 100),
       base44.entities.Ticket.list("-created_date", 100),
       base44.entities.Contract.list(),
       base44.entities.Expense.list(),
       base44.entities.Client.list(),
       base44.entities.Product.list()
-    ]).then(([s, inv, t, c, exp, cl]) => { 
-      setSales(s); setInvoices(inv); setTickets(t); setContracts(c); setExpenses(exp); setClients(cl); setLoading(false); 
+    ]).then(([s, inv, t, c, exp, cl, prod]) => { 
+      setSales(s); setInvoices(inv); setTickets(t); setContracts(c); setExpenses(exp); setClients(cl); setProducts(prod); setLoading(false); 
     });
   }, []);
 
@@ -198,7 +199,7 @@ export default function Reports() {
        </div>
 
       <div className="flex gap-1 border-b border-border overflow-x-auto">
-         {[["overview", "Overview"], ["builder", "Report Builder"], ["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"]].map(([k, l]) => (
+         {[["overview", "Overview"], ["builder", "Report Builder"], ["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"]].map(([k, l]) => (
            <button key={k} onClick={() => setTab(k)}
              className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
          ))}
@@ -415,6 +416,63 @@ export default function Reports() {
            </div>
          </div>
        )}
+
+      {tab === "topsellers" && (() => {
+        const topSellers = (() => {
+          const counts = {};
+          const revenue = {};
+          filteredSales.forEach(sale => {
+            (sale.items || []).forEach(item => {
+              if (!item.product_id) return;
+              counts[item.product_id] = (counts[item.product_id] || 0) + (item.qty || 1);
+              revenue[item.product_id] = (revenue[item.product_id] || 0) + ((item.price || 0) * (item.qty || 1));
+            });
+          });
+          return Object.entries(counts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 50)
+            .map(([id, qty], idx) => {
+              const prod = products.find(p => p.id === id);
+              return { rank: idx + 1, id, name: prod?.name || "Unknown Product", sku: prod?.sku || "", qty, revenue: revenue[id] || 0 };
+            });
+        })();
+        return (
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-amber-500" /> Top 50 Best Selling Products
+              </h3>
+              <span className="text-xs text-muted-foreground">{topSellers.length} products · period: {PERIODS.find(p => p.value === period)?.label}</span>
+            </div>
+            {topSellers.length === 0 ? (
+              <p className="text-center text-muted-foreground py-12 text-sm">No sales data for this period</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-muted border-b border-border text-xs text-muted-foreground">
+                    <th className="px-4 py-2 text-left w-10">#</th>
+                    <th className="px-4 py-2 text-left">Product</th>
+                    <th className="px-4 py-2 text-left">SKU</th>
+                    <th className="px-4 py-2 text-right">Units Sold</th>
+                    <th className="px-4 py-2 text-right">Revenue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topSellers.map(item => (
+                    <tr key={item.id} className="border-b border-border hover:bg-muted/50 transition-colors">
+                      <td className="px-4 py-2.5 text-muted-foreground font-mono text-xs">{item.rank}</td>
+                      <td className="px-4 py-2.5 font-medium text-foreground">{item.name}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground text-xs font-mono">{item.sku || "—"}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold text-blue-600">{item.qty}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold text-green-600">£{item.revenue.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        );
+      })()}
 
       {tab === "expenses" && (
          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
