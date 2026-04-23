@@ -57,14 +57,14 @@
   body { @apply bg-background text-foreground font-inter; }
 }
 
-/* Fix ReactQuill toolbar icon sizes */
-.ql-toolbar { padding: 6px 8px !important; flex-wrap: wrap; }
-.ql-toolbar button { height: 24px !important; width: 28px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
-.ql-toolbar button svg { height: 18px !important; width: 18px !important; max-height: 18px !important; max-width: 18px !important; }
-.ql-toolbar .ql-picker { height: 24px !important; }
-.ql-snow .ql-toolbar button svg, .ql-snow.ql-toolbar button svg { height: 18px !important; width: 18px !important; }
-/* Prevent Tailwind base styles from making SVGs huge inside Quill */
-.ql-toolbar svg { display: inline !important; vertical-align: baseline !important; height: 18px !important; width: 18px !important; }
+/* Fix ReactQuill toolbar appearance */
+.ql-toolbar { padding: 6px 8px !important; flex-wrap: wrap; border: 1px solid #d0d0d0; background-color: #f5f5f5; }
+.ql-toolbar button { height: 28px !important; width: 32px !important; padding: 2px !important; margin: 2px 2px !important; border: 1px solid transparent !important; border-radius: 3px !important; cursor: pointer !important; background-color: transparent !important; }
+.ql-toolbar button:hover { background-color: #e0e0e0 !important; }
+.ql-toolbar button.ql-active { background-color: #d0d0d0 !important; }
+.ql-toolbar svg { height: 100% !important; width: 100% !important; }
+.ql-toolbar svg path { fill: currentColor !important; stroke: currentColor !important; }
+.ql-container { border: 1px solid #d0d0d0; border-top: 0; }
 
 @layer base {
   ::-webkit-scrollbar { width: 6px; height: 6px; }
