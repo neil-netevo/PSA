@@ -1,15 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ReactQuill from "react-quill";
 import {
   ArrowLeft, User, Phone, Mail, MapPin, FileText,
   CheckCircle2, Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2,
-  Hash, Calendar, Package, ExternalLink
+  Hash, Calendar, Package, ExternalLink, Monitor
 } from "lucide-react";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
@@ -226,11 +227,18 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
           <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Devices ({assets.length})</p>
           <div className="space-y-1.5">
             {assets.map(a => (
-              <div key={a.id} className={`rounded-lg border px-2.5 py-2 ${a.is_monitored ? "bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/20" : "bg-muted border-border"}`}>
+              <Link
+                key={a.id}
+                to={a.is_monitored ? `/rmm` : `/assets`}
+                className={`block rounded-lg border px-2.5 py-2 hover:opacity-80 transition-opacity cursor-pointer ${a.is_monitored ? "bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/20" : "bg-muted border-border"}`}
+              >
                 <div className="flex items-center justify-between gap-1">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-foreground truncate">{a.name}</p>
-                    <p className="text-[10px] text-muted-foreground">{a.asset_type}</p>
+                    <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                      {a.is_monitored ? <Wifi className="h-2.5 w-2.5 text-blue-400" /> : null}
+                      {a.asset_type}
+                    </p>
                   </div>
                   <div className="flex items-center gap-1 flex-shrink-0">
                     {SERVICE_ICONS.filter(s => a[s.key]).map(s => (
@@ -240,7 +248,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
                     ))}
                   </div>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -385,6 +393,20 @@ Current Status: ${ticket.status}`,
   );
 }
 
+const QUILL_MODULES = {
+  toolbar: [
+    [{ font: [] }, { size: ["small", false, "large", "huge"] }],
+    ["bold", "italic", "underline", "strike"],
+    [{ color: [] }, { background: [] }],
+    [{ list: "ordered" }, { list: "bullet" }],
+    [{ align: [] }],
+    ["blockquote", "code-block"],
+    ["link", "image"],
+    ["clean"],
+  ],
+};
+const QUILL_FORMATS = ["font","size","bold","italic","underline","strike","color","background","list","bullet","align","blockquote","code-block","link","image"];
+
 /* ── Comms & Logs section ── */
 function CommsSection({ ticketId, ticket, client }) {
   const [notes, setNotes] = useState([]);
@@ -432,12 +454,18 @@ function CommsSection({ ticketId, ticket, client }) {
   ];
   const recipientOptions = allRecipientOptions.filter(o => o.type === noteType);
 
+  const isRichType = noteType === "private" || noteType === "public";
+  const plainContent = content.replace(/<[^>]*>/g, "").trim();
+  const hasContent = isRichType ? plainContent.length > 0 : content.trim().length > 0;
+
   const send = async () => {
-    if (!content.trim()) return;
+    if (!hasContent) return;
     setSaving(true);
     const noteData = {
-      ticket_id: ticketId, content: content.trim(), note_type: noteType,
+      ticket_id: ticketId, content: isRichType ? content : content.trim(),
+      note_type: noteType,
       is_public: noteType !== "private",
+      is_rich_text: isRichType,
       author_name: user?.full_name || user?.email || "Unknown",
       recipient_name: (noteType === "sms" || noteType === "email") ? recipient.name : "",
       recipient_address: (noteType === "sms" || noteType === "email") ? recipient.address : "",
@@ -495,13 +523,27 @@ function CommsSection({ ticketId, ticket, client }) {
               )}
             </div>
           )}
-          <textarea value={content} onChange={e => setContent(e.target.value)}
-            placeholder={noteType === "sms" ? "SMS message..." : noteType === "email" ? "Email body..." : "Add a note..."}
-            rows={4}
-            className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+          {isRichType ? (
+            <div className="border border-input rounded-md overflow-hidden">
+              <ReactQuill
+                theme="snow"
+                value={content}
+                onChange={setContent}
+                modules={QUILL_MODULES}
+                formats={QUILL_FORMATS}
+                placeholder={noteType === "public" ? "Write a public note (supports images & rich text)..." : "Add a private note (supports images & rich text)..."}
+                style={{ minHeight: 140 }}
+              />
+            </div>
+          ) : (
+            <textarea value={content} onChange={e => setContent(e.target.value)}
+              placeholder={noteType === "sms" ? "SMS message..." : "Email body..."}
+              rows={4}
+              className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+          )}
           <div className="flex justify-end">
             <Button size="sm" onClick={send}
-              disabled={saving || !content.trim() || ((noteType === "sms" || noteType === "email") && !recipient.address)}
+              disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email") && !recipient.address)}
               className={`gap-1.5 text-xs ${noteType === "sms" ? "bg-amber-600 hover:bg-amber-700" : noteType === "email" ? "bg-purple-600 hover:bg-purple-700" : noteType === "public" ? "bg-blue-600 hover:bg-blue-700" : "bg-slate-600 hover:bg-slate-500"}`}>
               <Send className="h-3.5 w-3.5" />
               {saving ? "Sending..." : noteType === "sms" ? "Send SMS" : noteType === "email" ? "Send Email" : noteType === "public" ? "Post Public Note" : "Add Note"}
@@ -538,7 +580,11 @@ function CommsSection({ ticketId, ticket, client }) {
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <p className="text-sm text-foreground whitespace-pre-wrap">{note.content}</p>
+                {note.is_rich_text ? (
+                  <div className="text-sm text-foreground prose prose-sm max-w-none [&_img]:max-w-full [&_img]:rounded" dangerouslySetInnerHTML={{ __html: note.content }} />
+                ) : (
+                  <p className="text-sm text-foreground whitespace-pre-wrap">{note.content}</p>
+                )}
               </div>
             );
           })}
