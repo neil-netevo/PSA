@@ -94,7 +94,9 @@ Deno.serve(async (req) => {
         const detailData = await detailResp.json();
         const detail = detailData.invoice || inv;
 
-        const clientId = detail.customer_id ? (clientRefMap[String(detail.customer_id)] || null) : null;
+        // Customer is embedded as a nested object in the detail endpoint
+        const syncroCustomerId = detail.customer?.id || detail.customer_id;
+        const clientId = syncroCustomerId ? (clientRefMap[String(syncroCustomerId)] || null) : null;
 
         // Build line items
         const items = (detail.line_items || []).map(li => ({
@@ -140,7 +142,7 @@ Deno.serve(async (req) => {
           source_type: 'Manual',
           custom_fields: {
             syncro_invoice_id: String(detail.id),
-            syncro_customer_id: String(detail.customer_id || ''),
+            syncro_customer_id: String(syncroCustomerId || ''),
           },
         };
 

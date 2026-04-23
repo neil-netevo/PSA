@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -12,21 +14,30 @@ Deno.serve(async (req) => {
     const subdomain = Deno.env.get('SYNCRO_SUBDOMAIN');
     const base = `https://${subdomain}.syncromsp.com/api/v1`;
 
-    // Check a few specific Syncro invoice IDs that have no client
-    const testIds = ['1649704166', '1649705407', '1649707293', '1649713667', '1649714741'];
+    const body = await req.json().catch(() => ({}));
+    const { invoice_numbers } = body;
 
     const results = [];
-    for (const syncroId of testIds) {
+    for (const num of invoice_numbers) {
+      const found = await base44.asServiceRole.entities.Invoice.filter({ invoice_number: String(num) });
+      if (!found || found.length === 0) {
+        results.push({ invoice_number: num, error: 'Not found in DB' });
+        continue;
+      }
+      const inv = found[0];
+      const syncroId = inv.custom_fields?.syncro_invoice_id;
+
+      await sleep(500);
       const resp = await fetch(`${base}/invoices/${syncroId}?api_key=${apiKey}`);
       const data = await resp.json();
-      const inv = data.invoice || data;
+      const syncroInv = data.invoice || {};
+
       results.push({
+        invoice_number: num,
         syncro_id: syncroId,
-        customer_id: inv.customer_id,
-        customer_business_name: inv.customer_business_name,
-        customer_firstname: inv.customer_firstname,
-        customer_lastname: inv.customer_lastname,
-        invoice_number: inv.number,
+        customer_field: syncroInv.customer,
+        customer_id_field: syncroInv.customer_id,
+        name_field: syncroInv.name,
       });
     }
 
