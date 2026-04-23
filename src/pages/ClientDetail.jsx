@@ -15,6 +15,7 @@ import ContractFormModal from "@/components/contracts/ContractFormModal";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
 import ClientCredentials from "@/components/clients/ClientCredentials";
+import ClientContactFormModal from "@/components/clients/ClientContactFormModal";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -53,10 +54,12 @@ export default function ClientDetail() {
   const [showAddDropdown, setShowAddDropdown] = useState(false);
   const [showTakePayment, setShowTakePayment] = useState(false);
   const [editTicket, setEditTicket] = useState(null);
+  const [contacts, setContacts] = useState([]);
+  const [editContact, setEditContact] = useState(null);
 
   const load = async () => {
     setLoading(true);
-    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa] = await Promise.all([
+    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList] = await Promise.all([
       base44.entities.Client.list(),
       base44.entities.Ticket.filter({ client_id: id }),
       base44.entities.Invoice.filter({ client_id: id }),
@@ -67,6 +70,7 @@ export default function ClientDetail() {
       base44.entities.SecureCredential.filter({ client_id: id }),
       base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
       base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
+      base44.entities.ClientContact.filter({ client_id: id }),
     ]);
     const foundClient = allC.find(c => c.id === id) || null;
     // If client location is blank, set it to "-"
@@ -83,6 +87,7 @@ export default function ClientDetail() {
     setAssets(a);
     setRmmNodes(nodes);
     setCredentials(creds);
+    setContacts(contactsList);
     const totalCredit = [...credAv, ...credPa].reduce((sum, c) => sum + ((c.amount || 0) - (c.amount_used || 0)), 0);
     setAvailableCredit(totalCredit);
     setLoading(false);
@@ -223,6 +228,7 @@ export default function ClientDetail() {
 
   const TABS = [
     { key: "overview", label: "Overview", icon: Building2 },
+    { key: "contacts", label: `Contacts (${contacts.length})`, icon: User },
     { key: "tickets", label: `Tickets (${tickets.length})`, icon: ClipboardList },
     { key: "invoices", label: `Invoices (${invoices.length})`, icon: ReceiptText },
     { key: "quotes", label: `Quotes (${quotes.length})`, icon: FileText },
@@ -396,6 +402,49 @@ export default function ClientDetail() {
               {client.custom_notes && <p className="text-sm text-muted-foreground whitespace-pre-wrap border-t border-border pt-2">{client.custom_notes}</p>}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Contacts */}
+      {tab === "contacts" && (
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setEditContact({})}>+ Add Contact</Button>
+          </div>
+          <div className="grid gap-3">
+            {contacts.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground">No contacts</div>
+            ) : (
+              contacts.map(c => (
+                <div key={c.id} className="bg-card border border-border rounded-lg p-4 hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditContact(c)}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-semibold text-sm">{c.first_name} {c.last_name}</h4>
+                        {c.is_primary && <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-600 text-xs font-medium">Primary</span>}
+                      </div>
+                      {c.job_title && <p className="text-xs text-muted-foreground mt-0.5">{c.job_title}</p>}
+                      <div className="flex flex-col gap-1 mt-2">
+                        {c.email && <p className="text-xs text-blue-500"><a href={`mailto:${c.email}`}>{c.email}</a></p>}
+                        {c.phone && <p className="text-xs text-muted-foreground">📞 {c.phone}</p>}
+                        {c.mobile && <p className="text-xs text-muted-foreground">📱 {c.mobile}</p>}
+                      </div>
+                      {c.notes && <p className="text-xs text-muted-foreground mt-2 whitespace-pre-wrap">{c.notes}</p>}
+                    </div>
+                    <div className="flex gap-1">
+                      <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditContact(c)}>Edit</Button>
+                      <Button variant="ghost" size="sm" className="h-7 text-xs text-red-600 hover:text-red-700" onClick={async () => {
+                        if (confirm("Delete this contact?")) {
+                          await base44.entities.ClientContact.delete(c.id);
+                          load();
+                        }
+                      }}>Delete</Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
 
@@ -651,6 +700,14 @@ export default function ClientDetail() {
           onSave={() => { setEditAsset(null); load(); }}
         />
       )}
-    </div>
-  );
-}
+      {editContact !== null && (
+        <ClientContactFormModal
+          contact={editContact?.id ? editContact : null}
+          clientId={id}
+          onClose={() => setEditContact(null)}
+          onSave={() => { setEditContact(null); load(); }}
+        />
+      )}
+      </div>
+      );
+      }
