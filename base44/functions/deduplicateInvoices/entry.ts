@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
     // Fetch all invoices
     const all = await base44.asServiceRole.entities.Invoice.list();
 
-    // Group by invoice_number
+    // Group by invoice_number to find duplicate invoices
     const groups = {};
     for (const inv of all) {
       const num = inv.invoice_number;
@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
       groups[num].push(inv);
     }
 
-    // Find duplicates — keep the one with the latest created_date
+    // Find & delete duplicate invoices — keep the one with the latest created_date
     const toDelete = [];
     for (const [num, invs] of Object.entries(groups)) {
       if (invs.length <= 1) continue;
@@ -31,14 +31,40 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Delete duplicates
     let deleted = 0;
     for (const id of toDelete) {
       await base44.asServiceRole.entities.Invoice.delete(id);
       deleted++;
     }
 
-    return Response.json({ deleted, total: all.length, duplicateGroups: toDelete.length });
+    // Now deduplicate payments within remaining invoices
+    let paymentsDeduped = 0;
+    const remaining = await base44.asServiceRole.entities.Invoice.list();
+    for (const inv of remaining) {
+      if (!inv.payments || inv.payments.length <= 1) continue;
+
+      // Build a key for each payment to detect duplicates
+      const seen = new Map();
+      const dedupedPayments = [];
+
+      for (const payment of inv.payments) {
+        // Key: payment_date + amount + payment_type (most common duplicate pattern)
+        const key = `${payment.payment_date || ''}|${payment.amount || 0}|${payment.payment_type || 'Other'}`;
+        if (!seen.has(key)) {
+          seen.set(key, true);
+          dedupedPayments.push(payment);
+        } else {
+          paymentsDeduped++;
+        }
+      }
+
+      // Update invoice if payments were removed
+      if (dedupedPayments.length < inv.payments.length) {
+        await base44.asServiceRole.entities.Invoice.update(inv.id, { payments: dedupedPayments });
+      }
+    }
+
+    return Response.json({ deleted, paymentsDeduped, total: all.length, duplicateGroups: toDelete.length });
   } catch (e) {
     return Response.json({ error: e.message }, { status: 500 });
   }
