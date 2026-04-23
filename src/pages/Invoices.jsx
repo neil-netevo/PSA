@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical } from "lucide-react";
+import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import TakePaymentModal from "@/components/invoices/TakePaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
@@ -42,6 +43,7 @@ export default function Invoices() {
   const [filterAmountMax, setFilterAmountMax] = useState("");
   const [filterProduct, setFilterProduct] = useState("");
   const { py } = useRowHeight();
+  const settingsPaymentMethods = usePaymentMethods();
 
   const INVOICE_FIELD_MAP = {
     "Invoice #": "invoice_number", "invoice_number": "invoice_number",
@@ -327,7 +329,7 @@ export default function Invoices() {
       }))
     ).sort((a, b) => (b.payment_date || "").localeCompare(a.payment_date || ""));
 
-  const allPaymentMethods = [...new Set(allPayments.map(p => p.payment_type).filter(Boolean))].sort();
+  const allPaymentMethods = settingsPaymentMethods;
 
   const filteredPayments = allPayments.filter(p => {
     if (!isInPeriod(p.payment_date)) return false;
