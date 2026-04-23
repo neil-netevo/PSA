@@ -30,14 +30,12 @@ function deriveStatus(inv, payments) {
 
 function mapPaymentType(method) {
   if (!method) return 'Other';
-  const m = method.toLowerCase();
-  if (m.includes('cash')) return 'Cash';
-  if (m.includes('card') || m.includes('stripe') || m.includes('credit')) return 'Card';
-  if (m.includes('bank') || m.includes('transfer') || m.includes('bacs') || m.includes('bac')) return 'Bank Transfer';
-  if (m.includes('cheque') || m.includes('check')) return 'Cheque';
-  if (m.includes('gocardless') || m.includes('direct')) return 'Bank Transfer';
-  if (m.includes('paypal')) return 'Card';
-  return 'Other';
+  // Preserve the original method name with proper capitalisation
+  // Only normalise obvious variants to keep consistency
+  const m = method.trim();
+  // Title-case single words, otherwise return as-is
+  if (!m) return 'Other';
+  return m.charAt(0).toUpperCase() + m.slice(1);
 }
 
 Deno.serve(async (req) => {

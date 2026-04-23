@@ -1,11 +1,40 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, CheckCircle2, AlertCircle, Loader2, PoundSterling } from "lucide-react";
+import { RefreshCw, CheckCircle2, AlertCircle, Loader2, PoundSterling, Wrench } from "lucide-react";
 
 export default function SyncroInvoiceSyncPanel() {
   const [status, setStatus] = useState(null);
   const [progress, setProgress] = useState({ current: 0, total: 0, created: 0, updated: 0, errors: [] });
+  const [fixStatus, setFixStatus] = useState(null);
+  const [fixProgress, setFixProgress] = useState({ fixed: 0, total: 0, current: 0, errors: [] });
+
+  const runFixPaymentMethods = async () => {
+    setFixStatus('running');
+    setFixProgress({ fixed: 0, total: 0, current: 0, errors: [] });
+    let page = 1;
+    let totalPages = null;
+    let totalFixed = 0;
+    let allErrors = [];
+    while (true) {
+      try {
+        const res = await base44.functions.invoke('fixPaymentMethods', { page });
+        const data = res.data;
+        if (data.error) { allErrors.push(data.error); break; }
+        totalFixed += data.fixed || 0;
+        allErrors = allErrors.concat(data.errors || []);
+        if (totalPages === null) totalPages = data.totalPages || 1;
+        setFixProgress({ fixed: totalFixed, total: data.total || 0, current: page, errors: allErrors });
+        if (!data.hasMore) break;
+        page++;
+        await new Promise(r => setTimeout(r, 500));
+      } catch (e) {
+        allErrors.push(e.message);
+        break;
+      }
+    }
+    setFixStatus(allErrors.length > 0 ? 'error' : 'done');
+  };
 
   const runSync = async () => {
     setStatus('running');
@@ -84,6 +113,49 @@ export default function SyncroInvoiceSyncPanel() {
           </p>
         </div>
       )}
+
+      {/* Fix Payment Methods section */}
+      <div className="border-t border-border pt-4 space-y-3">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <Wrench className="h-4 w-4 text-orange-500" />
+              <h3 className="font-semibold text-foreground">Fix Payment Method Names</h3>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Re-fetches Syncro payment methods for all synced invoices and stores the original names (e.g. BACS, Square) instead of generic labels.
+            </p>
+          </div>
+          <Button
+            onClick={runFixPaymentMethods}
+            disabled={fixStatus === 'running'}
+            variant="outline"
+            className="border-orange-400 text-orange-600 hover:bg-orange-50 gap-2 flex-shrink-0"
+          >
+            {fixStatus === 'running'
+              ? <><Loader2 className="h-4 w-4 animate-spin" /> Fixing...</>
+              : <><Wrench className="h-4 w-4" /> Fix Payment Methods</>}
+          </Button>
+        </div>
+        {fixStatus === 'running' && (
+          <p className="text-xs text-muted-foreground">Page {fixProgress.current} · {fixProgress.fixed} invoices fixed...</p>
+        )}
+        {(fixStatus === 'done' || fixStatus === 'error') && (
+          <div className={`flex items-start gap-3 rounded-lg px-4 py-3 border ${fixStatus === 'done' ? 'bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800' : 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800'}`}>
+            {fixStatus === 'done'
+              ? <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+              : <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />}
+            <div className="text-sm">
+              <p className="font-medium">{fixStatus === 'done' ? `Fixed ${fixProgress.fixed} invoices` : `Finished with ${fixProgress.errors.length} error(s)`}</p>
+              {fixProgress.errors.length > 0 && (
+                <div className="mt-1 max-h-24 overflow-y-auto space-y-0.5">
+                  {fixProgress.errors.map((e, i) => <p key={i} className="font-mono text-xs text-red-600">{e}</p>)}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
       {(status === 'done' || status === 'error') && (
         <div className={`flex items-start gap-3 rounded-lg px-4 py-3 border ${status === 'done'
