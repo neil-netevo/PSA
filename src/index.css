@@ -57,14 +57,23 @@
   body { @apply bg-background text-foreground font-inter; }
 }
 
-/* Fix ReactQuill toolbar appearance */
-.ql-toolbar { padding: 6px 8px !important; flex-wrap: wrap; border: 1px solid #d0d0d0; background-color: #f5f5f5; }
-.ql-toolbar button { height: 28px !important; width: 32px !important; padding: 2px !important; margin: 2px 2px !important; border: 1px solid transparent !important; border-radius: 3px !important; cursor: pointer !important; background-color: transparent !important; }
-.ql-toolbar button:hover { background-color: #e0e0e0 !important; }
-.ql-toolbar button.ql-active { background-color: #d0d0d0 !important; }
-.ql-toolbar svg { height: 100% !important; width: 100% !important; }
-.ql-toolbar svg path { fill: currentColor !important; stroke: currentColor !important; }
-.ql-container { border: 1px solid #d0d0d0; border-top: 0; }
+/* Fix ReactQuill toolbar - suppress size inflation */
+.ql-snow.ql-toolbar { padding: 5px !important; background: #f5f5f5; border: 1px solid #ccc; }
+.ql-snow.ql-toolbar button,
+.ql-snow .ql-toolbar button,
+.ql-toolbar button { 
+  width: 26px !important; 
+  height: 26px !important; 
+  padding: 3px !important;
+  line-height: 1 !important;
+}
+.ql-toolbar button:not(.ql-picker-label) { outline: none !important; border: 1px solid #ccc !important; }
+.ql-toolbar button:hover:not(.ql-picker-label) { background: #e8e8e8 !important; }
+.ql-snow svg { height: 14px !important; width: 14px !important; }
+.ql-stroke { stroke: #444 !important; }
+.ql-fill { fill: #444 !important; }
+.ql-container { border: 1px solid #ccc !important; border-top: 0; }
+.ql-editor { min-height: 140px; }
 
 @layer base {
   ::-webkit-scrollbar { width: 6px; height: 6px; }
