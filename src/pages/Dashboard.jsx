@@ -21,15 +21,21 @@ export default function Dashboard() {
   });
 
   useEffect(() => {
+    const today = new Date().toISOString().split("T")[0];
     Promise.all([
-      base44.entities.Ticket.list("-created_date", 50),
-      base44.entities.RMMAlert.filter({ status: "Open" }, "-created_date", 20),
-      base44.entities.RMMNode.list("-updated_date", 100),
-      base44.entities.Client.list("-created_date", 200),
-      base44.entities.CRMTask.filter({ status: "Pending" }, "-due_date", 50),
-      base44.entities.Invoice.filter({ status: "Overdue" }, "-due_date", 20),
+      base44.entities.Ticket.list("-created_date"),
+      base44.entities.RMMAlert.filter({ status: "Open" }, "-created_date"),
+      base44.entities.RMMNode.list("-updated_date"),
+      base44.entities.Client.list(),
+      base44.entities.CRMTask.filter({ status: "Pending" }, "-due_date"),
+      base44.entities.Invoice.list("-due_date"),
     ]).then(([t, a, n, c, crm, inv]) => {
-      setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(crm); setInvoices(inv); setLoading(false);
+      // Overdue = status is Overdue OR (not Paid/Cancelled and due_date is past)
+      const overdueInvoices = inv.filter(i =>
+        i.status === "Overdue" ||
+        (i.due_date && i.due_date < today && !["Paid", "Cancelled"].includes(i.status) && (i.total || 0) > (i.amount_paid || 0))
+      );
+      setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(crm); setInvoices(overdueInvoices); setLoading(false);
     });
 
     // Subscribe to real-time updates
@@ -144,7 +150,7 @@ export default function Dashboard() {
         {/* Quick stats pills in header section */}
         <div className="flex flex-wrap gap-2">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full border border-border text-xs">
-            <span className="text-muted-foreground">Critical:</span>
+            <span className="text-muted-foreground">SLA Breached:</span>
             <span className="font-semibold text-red-500">{slaBreached}</span>
           </div>
           <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full border border-border text-xs">
