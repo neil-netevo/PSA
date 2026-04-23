@@ -56,6 +56,8 @@ export default function Reports() {
   const [topSellerSort, setTopSellerSort] = useState("qty");
   const [topSellerView, setTopSellerView] = useState("product"); // "product" | "category"
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [invoiceProductFilter, setInvoiceProductFilter] = useState("");
+  const [salesProductFilter, setSalesProductFilter] = useState("");
 
   useEffect(() => {
     Promise.all([
@@ -292,68 +294,177 @@ export default function Reports() {
 
        {tab === "builder" && <ReportGenerator />}
 
-      {tab === "sales" && (
-         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-           <div className="bg-card border border-border rounded-xl p-4">
-             <h3 className="text-sm font-semibold text-foreground mb-1">Payments Received</h3>
-             <p className="text-xs text-muted-foreground mb-4">Based on invoice payments · {PERIODS.find(p => p.value === period)?.label}</p>
-             <ResponsiveContainer width="100%" height={200}>
-               <BarChart data={last7}>
-                 <XAxis dataKey="date" tick={tickStyle} />
-                 <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
-                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, "Received"]} />
-                 <Bar dataKey="total" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-               </BarChart>
-             </ResponsiveContainer>
+      {tab === "sales" && (() => {
+         // Build product options for sales filter
+         const salesProductOptions = [];
+         const seenSalesProdKeys = new Set();
+         filteredInvoices.forEach(inv => {
+           (inv.items || []).forEach(item => {
+             const key = item.product_id || item.name || item.description;
+             if (!key || seenSalesProdKeys.has(key)) return;
+             seenSalesProdKeys.add(key);
+             const prod = products.find(p => p.id === item.product_id);
+             salesProductOptions.push({ key, label: prod?.name || item.name || item.description || key });
+           });
+         });
+         salesProductOptions.sort((a, b) => a.label.localeCompare(b.label));
+
+         // Filter invoices by selected product for sales charts
+         const salesFilteredInvoices = salesProductFilter
+           ? filteredInvoices.filter(inv =>
+               (inv.items || []).some(item => {
+                 const key = item.product_id || item.name || item.description;
+                 return key === salesProductFilter;
+               })
+             )
+           : filteredInvoices;
+
+         // Rebuild payments for filtered invoices
+         const filteredPayments = salesFilteredInvoices.flatMap(inv =>
+           (inv.payments || []).map(p => ({
+             payment_date: p.payment_date,
+             amount: parseFloat(p.amount) || 0,
+             payment_type: p.payment_type || "Other",
+           }))
+         ).filter(p => inPeriod(p.payment_date, range));
+
+         const filteredPayTypeTotals = filteredPayments.reduce((acc, p) => {
+           acc[p.payment_type] = (acc[p.payment_type] || 0) + p.amount;
+           return acc;
+         }, {});
+         const filteredPayByType = Object.entries(filteredPayTypeTotals)
+           .map(([name, value]) => ({ name, value }))
+           .filter(d => d.value > 0)
+           .sort((a, b) => b.value - a.value);
+
+         const filteredSalesChartData = buildTimeSeries(
+           salesFilteredInvoices.filter(i => i.amount_paid > 0),
+           "invoice_date",
+           "amount_paid"
+         );
+
+         return (
+         <div className="space-y-4">
+           <div className="flex items-center gap-3">
+             <label className="text-xs text-muted-foreground whitespace-nowrap">Filter by product:</label>
+             <select value={salesProductFilter} onChange={e => setSalesProductFilter(e.target.value)}
+               className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-8 flex-1 max-w-xs">
+               <option value="">All Products</option>
+               {salesProductOptions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+             </select>
+             {salesProductFilter && <button onClick={() => setSalesProductFilter("")} className="text-xs text-muted-foreground hover:text-foreground underline">Clear</button>}
            </div>
-           <div className="bg-card border border-border rounded-xl p-4">
-             <h3 className="text-sm font-semibold text-foreground mb-1">Payments by Method</h3>
-             <p className="text-xs text-muted-foreground mb-4">From invoice payment records</p>
-             {payByTypeFromInvoices.length === 0 ? (
-               <p className="text-muted-foreground text-sm text-center py-12">No payment data for this period</p>
-             ) : (
+           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+             <div className="bg-card border border-border rounded-xl p-4">
+               <h3 className="text-sm font-semibold text-foreground mb-1">Payments Received</h3>
+               <p className="text-xs text-muted-foreground mb-4">Based on invoice payments · {PERIODS.find(p => p.value === period)?.label}</p>
                <ResponsiveContainer width="100%" height={200}>
-                 <PieChart>
-                   <Pie data={payByTypeFromInvoices} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                     {payByTypeFromInvoices.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                   </Pie>
-                   <Tooltip formatter={v => [`£${v.toFixed(2)}`, ""]} />
-                 </PieChart>
+                 <BarChart data={filteredSalesChartData}>
+                   <XAxis dataKey="date" tick={tickStyle} />
+                   <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
+                   <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, "Received"]} />
+                   <Bar dataKey="total" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                 </BarChart>
                </ResponsiveContainer>
-             )}
+             </div>
+             <div className="bg-card border border-border rounded-xl p-4">
+               <h3 className="text-sm font-semibold text-foreground mb-1">Payments by Method</h3>
+               <p className="text-xs text-muted-foreground mb-4">From invoice payment records</p>
+               {filteredPayByType.length === 0 ? (
+                 <p className="text-muted-foreground text-sm text-center py-12">No payment data for this period</p>
+               ) : (
+                 <ResponsiveContainer width="100%" height={200}>
+                   <PieChart>
+                     <Pie data={filteredPayByType} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                       {filteredPayByType.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                     </Pie>
+                     <Tooltip formatter={v => [`£${v.toFixed(2)}`, ""]} />
+                   </PieChart>
+                 </ResponsiveContainer>
+               )}
+             </div>
            </div>
          </div>
-       )}
+         );
+       })()}
 
-      {tab === "invoices" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-card border border-border rounded-xl p-4">
-            <h3 className="text-sm font-semibold text-foreground mb-4">Invoice Status</h3>
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie data={invByStatus} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, value }) => `${name}: ${value}`}>
-                  {invByStatus.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="bg-card border border-border rounded-xl p-4">
-            <h3 className="text-sm font-semibold text-foreground mb-3">Outstanding Invoices</h3>
-            <div className="space-y-2 overflow-y-auto max-h-48">
-              {invoices.filter(i => ["Sent", "Overdue"].includes(i.status)).map(inv => (
-                <div key={inv.id} className="flex justify-between items-center p-2 bg-muted rounded-lg">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{inv.invoice_number}</p>
-                    <p className="text-xs text-muted-foreground">Due: {inv.due_date || "N/A"}</p>
-                  </div>
-                  <span className={`text-sm font-bold ${inv.status === "Overdue" ? "text-red-500" : "text-yellow-600"}`}>£{((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      {tab === "invoices" && (() => {
+         // Build unique product list from all invoices for the filter dropdown
+         const invoiceProductOptions = [];
+         const seenProductKeys = new Set();
+         filteredInvoices.forEach(inv => {
+           (inv.items || []).forEach(item => {
+             const key = item.product_id || item.name || item.description;
+             if (!key || seenProductKeys.has(key)) return;
+             seenProductKeys.add(key);
+             const prod = products.find(p => p.id === item.product_id);
+             invoiceProductOptions.push({ key, label: prod?.name || item.name || item.description || key });
+           });
+         });
+         invoiceProductOptions.sort((a, b) => a.label.localeCompare(b.label));
+
+         // Filter invoices by selected product
+         const productFilteredInvoices = invoiceProductFilter
+           ? filteredInvoices.filter(inv =>
+               (inv.items || []).some(item => {
+                 const key = item.product_id || item.name || item.description;
+                 return key === invoiceProductFilter;
+               })
+             )
+           : filteredInvoices;
+
+         const productFilteredByStatus = invoiceProductFilter
+           ? invoices.filter(i => ["Sent", "Overdue"].includes(i.status) && (i.items || []).some(item => {
+               const key = item.product_id || item.name || item.description;
+               return key === invoiceProductFilter;
+             }))
+           : invoices.filter(i => ["Sent", "Overdue"].includes(i.status));
+
+         const filteredInvByStatus = ["Draft", "Sent", "Paid", "Overdue", "Partial"].map(s => ({
+           name: s, value: productFilteredInvoices.filter(i => i.status === s).length
+         })).filter(d => d.value > 0);
+
+         return (
+         <div className="space-y-4">
+           <div className="flex items-center gap-3">
+             <label className="text-xs text-muted-foreground whitespace-nowrap">Filter by product:</label>
+             <select value={invoiceProductFilter} onChange={e => setInvoiceProductFilter(e.target.value)}
+               className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-8 flex-1 max-w-xs">
+               <option value="">All Products</option>
+               {invoiceProductOptions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+             </select>
+             {invoiceProductFilter && <button onClick={() => setInvoiceProductFilter("")} className="text-xs text-muted-foreground hover:text-foreground underline">Clear</button>}
+           </div>
+           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+             <div className="bg-card border border-border rounded-xl p-4">
+               <h3 className="text-sm font-semibold text-foreground mb-4">Invoice Status</h3>
+               <ResponsiveContainer width="100%" height={200}>
+                 <PieChart>
+                   <Pie data={filteredInvByStatus} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, value }) => `${name}: ${value}`}>
+                     {filteredInvByStatus.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                   </Pie>
+                   <Tooltip />
+                 </PieChart>
+               </ResponsiveContainer>
+             </div>
+             <div className="bg-card border border-border rounded-xl p-4">
+               <h3 className="text-sm font-semibold text-foreground mb-3">Outstanding Invoices</h3>
+               <div className="space-y-2 overflow-y-auto max-h-48">
+                 {productFilteredByStatus.map(inv => (
+                   <div key={inv.id} className="flex justify-between items-center p-2 bg-muted rounded-lg">
+                     <div>
+                       <p className="text-sm font-medium text-foreground">{inv.invoice_number}</p>
+                       <p className="text-xs text-muted-foreground">Due: {inv.due_date || "N/A"}</p>
+                     </div>
+                     <span className={`text-sm font-bold ${inv.status === "Overdue" ? "text-red-500" : "text-yellow-600"}`}>£{((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</span>
+                   </div>
+                 ))}
+               </div>
+             </div>
+           </div>
+         </div>
+         );
+       })()}
 
       {tab === "tickets" && (
          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
