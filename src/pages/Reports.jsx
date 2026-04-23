@@ -497,15 +497,31 @@ export default function Reports() {
           .sort((a, b) => topSellerSort === "qty" ? b.qty - a.qty : b.revenue - a.revenue)
           .map((item, idx) => ({ ...item, rank: idx + 1 }));
 
+        // Helper: get category name for an aggregation key
+        const getCatNameForKey = (key) => {
+          const prod = products.find(p => p.id === key);
+          if (!prod) return "Uncategorised";
+          const catName = categories.find(c => c.id === prod.category_id)?.name;
+          return catName || "Uncategorised";
+        };
+
         // Products filtered by selected category (if any)
-        const productsInCat = selectedCategory
-          ? topSellersFromInvoices.filter(item => {
-              const prod = products.find(p => p.id === item.id);
-              const cat = prod ? (prod.category_id || "Uncategorised") : "Uncategorised";
-              const catName = categories.find(c => c.id === cat)?.name || "Uncategorised";
-              return catName === selectedCategory;
-            })
-          : topSellersFromInvoices;
+        // Re-aggregate directly from invoices for accuracy (avoids top-50 slice issues)
+        const allItemCounts = {};
+        const allItemRevenue = {};
+        filteredInvoices.forEach(inv => {
+          (inv.items || []).forEach(item => {
+            const key = item.product_id || item.name || item.description;
+            if (!key) return;
+            if (selectedCategory && getCatNameForKey(item.product_id) !== selectedCategory) return;
+            allItemCounts[key] = (allItemCounts[key] || 0) + (item.qty || item.quantity || 1);
+            allItemRevenue[key] = (allItemRevenue[key] || 0) + ((item.price || item.unit_price || 0) * (item.qty || item.quantity || 1));
+          });
+        });
+        const productsInCat = Object.entries(allItemCounts).map(([key, qty]) => {
+          const prod = products.find(p => p.id === key);
+          return { id: key, name: prod?.name || key, sku: prod?.sku || "", qty, revenue: allItemRevenue[key] || 0 };
+        });
 
         const sortedTopSellers = [...productsInCat]
           .sort((a, b) => topSellerSort === "qty" ? b.qty - a.qty : b.revenue - a.revenue)
