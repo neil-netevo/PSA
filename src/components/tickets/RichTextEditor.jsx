@@ -7,7 +7,7 @@ import { Bold, Italic, Strikethrough, List, ListOrdered, Heading2, Quote, Code, 
 export default function RichTextEditor({ value, onChange, placeholder = "Write something..." }) {
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ codeBlock: false }),
+      StarterKit.configure({}),
       Image.configure({ inline: false, allowBase64: true }),
     ],
     content: value || "",
