@@ -105,7 +105,7 @@ export default function EPOS() {
     const saleData = {
       sale_number: `EPOS${Date.now().toString().slice(-6)}`,
       client_id: client?.id || null,
-      client_name: walkIn ? walkInName : client?.company_name,
+      client_name: client ? client.company_name : "Till1 Register",
       items: cart, subtotal, vat_amount: vatAmount, total,
       amount_paid: parseFloat(amountTendered || total),
       change: Math.max(0, change),
