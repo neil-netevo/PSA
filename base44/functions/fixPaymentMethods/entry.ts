@@ -4,11 +4,13 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 const SYNCRO_BASE = (subdomain) => `https://${subdomain}.syncromsp.com/api/v1`;
 
-const fetchWithRetry = async (url, options = {}, retries = 4) => {
+const fetchWithRetry = async (url, options = {}, retries = 6) => {
   for (let i = 0; i < retries; i++) {
     const resp = await fetch(url, options);
     if (resp.status === 429) {
-      await sleep((i + 1) * 8000);
+      const wait = (i + 1) * 15000; // 15s, 30s, 45s, 60s, 75s, 90s
+      console.log(`Rate limited, waiting ${wait}ms (attempt ${i + 1})`);
+      await sleep(wait);
       continue;
     }
     return resp;
@@ -45,8 +47,8 @@ Deno.serve(async (req) => {
     const allInvoices = await base44.asServiceRole.entities.Invoice.list('-invoice_date', 500);
     const syncroInvoices = allInvoices.filter(inv => inv.custom_fields?.syncro_invoice_id);
 
-    // Slice into page batches of 20
-    const batchSize = 20;
+    // Slice into page batches of 5 (smaller to reduce rate limit hits)
+    const batchSize = 5;
     const start = (page - 1) * batchSize;
     const batch = syncroInvoices.slice(start, start + batchSize);
     const totalPages = Math.ceil(syncroInvoices.length / batchSize);
@@ -58,7 +60,7 @@ Deno.serve(async (req) => {
     for (const inv of batch) {
       try {
         const syncroId = inv.custom_fields.syncro_invoice_id;
-        await sleep(400);
+        await sleep(1500);
 
         const resp = await fetchWithRetry(`${base}/invoices/${syncroId}?api_key=${apiKey}`);
         if (!resp.ok) { errors.push(`INV ${inv.invoice_number}: HTTP ${resp.status}`); continue; }

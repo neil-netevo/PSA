@@ -27,7 +27,7 @@ export default function SyncroInvoiceSyncPanel() {
         setFixProgress({ fixed: totalFixed, total: data.total || 0, current: page, errors: allErrors });
         if (!data.hasMore) break;
         page++;
-        await new Promise(r => setTimeout(r, 500));
+        await new Promise(r => setTimeout(r, 2000));
       } catch (e) {
         allErrors.push(e.message);
         break;
