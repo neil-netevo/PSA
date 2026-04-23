@@ -71,8 +71,8 @@ export default function AppLayout() {
         ...clients.filter(c => c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q)).map(c => ({
           type: "Client", id: c.id, title: c.company_name, email: c.email, path: `/clients/${c.id}`
         })),
-        ...assets.filter(a => a.name?.toLowerCase().includes(q) || a.asset_tag?.toLowerCase().includes(q)).map(a => ({
-          type: "Asset", id: a.id, title: a.name, tag: a.asset_tag, path: `/assets`
+        ...assets.filter(a => (a.name?.toLowerCase().includes(q) || a.asset_tag?.toLowerCase().includes(q)) && a.status !== "Retired").map(a => ({
+          type: "Asset", id: a.id, title: a.name, tag: a.asset_tag, path: `/assets?asset_id=${a.id}`
         })),
         ...products.filter(p => p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q)).map(p => ({
           type: "Product", id: p.id, title: p.name, sku: p.sku, path: `/products`
