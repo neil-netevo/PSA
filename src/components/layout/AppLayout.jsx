@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
-  ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, Plus
+  ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, Plus,
+  Loader2
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -35,12 +36,67 @@ export default function AppLayout() {
   const [currentUser, setCurrentUser] = useState(null);
   const [showNewTicket, setShowNewTicket] = useState(false);
   const [clients, setClients] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const searchRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
     base44.entities.Client.list().then(setClients).catch(() => {});
+  }, []);
+
+  const performSearch = async (query) => {
+    if (!query.trim()) {
+      setSearchResults([]);
+      setShowSearchResults(false);
+      return;
+    }
+    setSearchLoading(true);
+    const q = query.toLowerCase();
+    try {
+      const [tickets, assets, products, invoices] = await Promise.all([
+        base44.entities.Ticket.list(),
+        base44.entities.Asset.list(),
+        base44.entities.Product.list(),
+        base44.entities.Invoice.list(),
+      ]);
+      const results = [
+        ...tickets.filter(t => t.title?.toLowerCase().includes(q) || t.ticket_number?.toLowerCase().includes(q)).map(t => ({
+          type: "Ticket", id: t.id, title: t.title, number: t.ticket_number, path: `/tickets/${t.id}`
+        })),
+        ...clients.filter(c => c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q)).map(c => ({
+          type: "Client", id: c.id, title: c.company_name, email: c.email, path: `/clients/${c.id}`
+        })),
+        ...assets.filter(a => a.name?.toLowerCase().includes(q) || a.asset_tag?.toLowerCase().includes(q)).map(a => ({
+          type: "Asset", id: a.id, title: a.name, tag: a.asset_tag, path: `/assets`
+        })),
+        ...products.filter(p => p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q)).map(p => ({
+          type: "Product", id: p.id, title: p.name, sku: p.sku, path: `/products`
+        })),
+        ...invoices.filter(i => i.invoice_number?.toLowerCase().includes(q)).map(i => ({
+          type: "Invoice", id: i.id, title: i.invoice_number, path: `/invoices`
+        })),
+      ].slice(0, 15);
+      setSearchResults(results);
+      setShowSearchResults(true);
+    } catch (error) {
+      console.error("Search error:", error);
+    }
+    setSearchLoading(false);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setShowSearchResults(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   // Handle mouse back/forward buttons (button 3 = back, button 4 = forward)
@@ -109,9 +165,41 @@ export default function AppLayout() {
           <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => navigate(-1)} title="Go back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <div className="flex-1 flex items-center gap-2 bg-muted rounded-md px-3 py-1.5 max-w-md">
-            <Search className="h-4 w-4 text-muted-foreground" />
-            <input placeholder="Search tickets, clients, assets..." className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1" />
+          <div ref={searchRef} className="flex-1 flex flex-col gap-0 bg-muted rounded-md px-0 py-0 max-w-md relative">
+            <div className="flex items-center gap-2 px-3 py-1.5">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <input 
+                placeholder="Search tickets, clients, assets, products, invoices..." 
+                className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1"
+                value={searchQuery}
+                onChange={(e) => { setSearchQuery(e.target.value); performSearch(e.target.value); }}
+                onFocus={() => searchQuery.trim() && setShowSearchResults(true)}
+              />
+            </div>
+            {showSearchResults && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-border rounded-md shadow-lg max-h-96 overflow-y-auto z-50">
+                {searchLoading ? (
+                  <div className="flex items-center justify-center py-4 gap-2 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Searching...
+                  </div>
+                ) : searchResults.length === 0 ? (
+                  <div className="py-4 px-3 text-sm text-muted-foreground text-center">No results found</div>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {searchResults.map((r) => (
+                      <button key={`${r.type}-${r.id}`} onClick={() => { navigate(r.path); setSearchQuery(""); setShowSearchResults(false); }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-muted transition-colors flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-foreground truncate">{r.title}</p>
+                          <p className="text-xs text-muted-foreground">{r.type}{r.number ? ` #${r.number}` : ""}{r.email ? ` - ${r.email}` : ""}{r.tag ? ` - ${r.tag}` : ""}{r.sku ? ` - ${r.sku}` : ""}</p>
+                        </div>
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground ml-2 flex-shrink-0">{r.type}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="ghost" size="icon" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
