@@ -52,7 +52,10 @@ export default function Reports() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [topSellerSort, setTopSellerSort] = useState("qty");
+  const [topSellerView, setTopSellerView] = useState("product"); // "product" | "category"
+  const [selectedCategory, setSelectedCategory] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -62,9 +65,10 @@ export default function Reports() {
       base44.entities.Contract.list(),
       base44.entities.Expense.list(),
       base44.entities.Client.list(),
-      base44.entities.Product.list()
-    ]).then(([s, inv, t, c, exp, cl, prod]) => { 
-      setSales(s); setInvoices(inv); setTickets(t); setContracts(c); setExpenses(exp); setClients(cl); setProducts(prod); setLoading(false); 
+      base44.entities.Product.list(),
+      base44.entities.ProductCategory.list()
+    ]).then(([s, inv, t, c, exp, cl, prod, cats]) => { 
+      setSales(s); setInvoices(inv); setTickets(t); setContracts(c); setExpenses(exp); setClients(cl); setProducts(prod); setCategories(cats); setLoading(false); 
     });
   }, []);
 
@@ -474,42 +478,87 @@ export default function Reports() {
        )}
 
       {tab === "topsellers" && (() => {
-        const sortedTopSellers = [...topSellersFromInvoices].sort((a, b) =>
-          topSellerSort === "qty" ? b.qty - a.qty : b.revenue - a.revenue
-        ).map((item, idx) => ({ ...item, rank: idx + 1 }));
+        // Build category totals from invoice items
+        const catTotals = {};
+        filteredInvoices.forEach(inv => {
+          (inv.items || []).forEach(item => {
+            const key = item.product_id || item.name || item.description;
+            if (!key) return;
+            const prod = products.find(p => p.id === item.product_id);
+            const cat = prod ? (prod.category_id || "Uncategorised") : "Uncategorised";
+            const catName = categories.find(c => c.id === cat)?.name || "Uncategorised";
+            if (!catTotals[catName]) catTotals[catName] = { qty: 0, revenue: 0 };
+            catTotals[catName].qty += (item.qty || item.quantity || 1);
+            catTotals[catName].revenue += (item.price || item.unit_price || 0) * (item.qty || item.quantity || 1);
+          });
+        });
+        const categorySummary = Object.entries(catTotals)
+          .map(([name, d], idx) => ({ rank: idx + 1, name, qty: d.qty, revenue: d.revenue }))
+          .sort((a, b) => topSellerSort === "qty" ? b.qty - a.qty : b.revenue - a.revenue)
+          .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+        // Products filtered by selected category (if any)
+        const productsInCat = selectedCategory
+          ? topSellersFromInvoices.filter(item => {
+              const prod = products.find(p => p.id === item.id);
+              const cat = prod ? (prod.category_id || "Uncategorised") : "Uncategorised";
+              const catName = categories.find(c => c.id === cat)?.name || "Uncategorised";
+              return catName === selectedCategory;
+            })
+          : topSellersFromInvoices;
+
+        const sortedTopSellers = [...productsInCat]
+          .sort((a, b) => topSellerSort === "qty" ? b.qty - a.qty : b.revenue - a.revenue)
+          .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+        const displayRows = topSellerView === "category" ? categorySummary : sortedTopSellers;
+
         return (
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-amber-500" /> Top 50 Best Selling Products
+              <TrendingUp className="h-4 w-4 text-amber-500" />
+              {topSellerView === "category" ? "Top Categories" : selectedCategory ? `Products in: ${selectedCategory}` : "Top 50 Best Selling Products"}
             </h3>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex bg-muted rounded-lg p-0.5">
+                <button onClick={() => { setTopSellerView("product"); setSelectedCategory(null); }} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${topSellerView === "product" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Product</button>
+                <button onClick={() => { setTopSellerView("category"); setSelectedCategory(null); }} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${topSellerView === "category" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Category</button>
+              </div>
+              {topSellerView === "product" && (
+                <select value={selectedCategory || ""} onChange={e => setSelectedCategory(e.target.value || null)}
+                  className="rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1 h-7">
+                  <option value="">All Categories</option>
+                  {categorySummary.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                </select>
+              )}
               <div className="flex bg-muted rounded-lg p-0.5">
                 <button onClick={() => setTopSellerSort("qty")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${topSellerSort === "qty" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>By Qty</button>
                 <button onClick={() => setTopSellerSort("revenue")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${topSellerSort === "revenue" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>By Revenue</button>
               </div>
-              <span className="text-xs text-muted-foreground">{topSellersFromInvoices.length} products · {PERIODS.find(p => p.value === period)?.label}</span>
+              <span className="text-xs text-muted-foreground">{displayRows.length} rows · {PERIODS.find(p => p.value === period)?.label}</span>
             </div>
           </div>
-          {sortedTopSellers.length === 0 ? (
-            <p className="text-center text-muted-foreground py-12 text-sm">No invoice line item data for this period</p>
+          {displayRows.length === 0 ? (
+            <p className="text-center text-muted-foreground py-12 text-sm">No data for this period</p>
           ) : (
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-muted border-b border-border text-xs text-muted-foreground">
                   <th className="px-4 py-2 text-left w-10">#</th>
-                  <th className="px-4 py-2 text-left">Product</th>
-                  <th className="px-4 py-2 text-left">SKU</th>
+                  <th className="px-4 py-2 text-left">{topSellerView === "category" ? "Category" : "Product"}</th>
+                  {topSellerView === "product" && <th className="px-4 py-2 text-left">SKU</th>}
                   <th className={`px-4 py-2 text-right ${topSellerSort === "qty" ? "text-blue-600 font-semibold" : ""}`}>Units Sold</th>
                   <th className={`px-4 py-2 text-right ${topSellerSort === "revenue" ? "text-green-600 font-semibold" : ""}`}>Revenue</th>
                 </tr>
               </thead>
               <tbody>
-                {sortedTopSellers.map(item => (
-                  <tr key={item.id} className="border-b border-border hover:bg-muted/50 transition-colors">
+                {displayRows.map(item => (
+                  <tr key={item.name} onClick={() => topSellerView === "category" ? (setSelectedCategory(item.name), setTopSellerView("product")) : null}
+                    className={`border-b border-border hover:bg-muted/50 transition-colors ${topSellerView === "category" ? "cursor-pointer" : ""}`}>
                     <td className="px-4 py-2.5 text-muted-foreground font-mono text-xs">{item.rank}</td>
                     <td className="px-4 py-2.5 font-medium text-foreground">{item.name}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground text-xs font-mono">{item.sku || "—"}</td>
+                    {topSellerView === "product" && <td className="px-4 py-2.5 text-muted-foreground text-xs font-mono">{item.sku || "—"}</td>}
                     <td className="px-4 py-2.5 text-right font-semibold text-blue-600">{item.qty}</td>
                     <td className="px-4 py-2.5 text-right font-semibold text-green-600">£{item.revenue.toFixed(2)}</td>
                   </tr>
@@ -517,6 +566,7 @@ export default function Reports() {
               </tbody>
             </table>
           )}
+          {topSellerView === "category" && <p className="text-xs text-muted-foreground px-4 py-2 border-t border-border">Click a category row to drill down into its products</p>}
         </div>
         );
       })()}
