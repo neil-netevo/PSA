@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark, RefreshCw } from "lucide-react";
+// Note: Plus/Trash2 still used for holidays/SLA
 import { useRowHeight, saveRowHeight, ROW_HEIGHT_OPTIONS } from "@/hooks/useRowHeight";
 
 import UserAdmin from "@/components/settings/UserAdmin";
@@ -10,6 +11,7 @@ import CategoryManager from "@/components/settings/CategoryManager";
 import PrintSettings from "@/components/settings/PrintSettings";
 import SecuritySettings from "@/components/settings/SecuritySettings";
 import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings";
+import StatusManager from "@/components/settings/StatusManager";
 import AuditLogManager from "@/components/settings/AuditLogManager";
 import SyncroSyncPanel from "@/components/settings/SyncroSyncPanel.jsx";
 import SyncroAssetSyncPanel from "@/components/settings/SyncroAssetSyncPanel.jsx";
@@ -18,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const STATUS_CATEGORIES = ["Workshop", "RMM/Service", "Invoice", "Quote", "Contract", "Asset"];
 
 export default function Settings() {
   const [tab, setTab] = useState("statuses");
@@ -30,7 +31,6 @@ export default function Settings() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [newStatus, setNewStatus] = useState({ name: "", category: "RMM/Service", color: "#3b82f6", pauses_sla: false, is_closed: false });
   const [newHoliday, setNewHoliday] = useState({ name: "", date: "" });
 
   useEffect(() => {
@@ -68,18 +68,6 @@ export default function Settings() {
     }
     setSaving(false);
     alert("Working hours saved!");
-  };
-
-  const addStatus = async () => {
-    if (!newStatus.name) return;
-    const s = await base44.entities.StatusConfig.create(newStatus);
-    setStatuses(prev => [...prev, s]);
-    setNewStatus({ name: "", category: "RMM/Service", color: "#3b82f6", pauses_sla: false, is_closed: false });
-  };
-
-  const deleteStatus = async (id) => {
-    await base44.entities.StatusConfig.delete(id);
-    setStatuses(prev => prev.filter(s => s.id !== id));
   };
 
   const addHoliday = async () => {
@@ -145,53 +133,7 @@ export default function Settings() {
         )}
 
         {tab === "statuses" && (
-          <div>
-            <h2 className="text-lg font-semibold text-foreground mb-4">Ticket & System Statuses</h2>
-            <div className="bg-card border border-border rounded-xl p-4 mb-4">
-              <p className="text-sm font-medium text-foreground mb-3">Add New Status</p>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Name</label>
-                  <Input value={newStatus.name} onChange={e => setNewStatus(s => ({ ...s, name: e.target.value }))} className="text-sm" />
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Category</label>
-                  <select value={newStatus.category} onChange={e => setNewStatus(s => ({ ...s, category: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                    {STATUS_CATEGORIES.map(c => <option key={c}>{c}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Color</label>
-                  <input type="color" value={newStatus.color} onChange={e => setNewStatus(s => ({ ...s, color: e.target.value }))} className="h-9 w-full rounded-md border border-input cursor-pointer" />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="flex items-center gap-1 text-xs text-foreground cursor-pointer"><input type="checkbox" checked={newStatus.pauses_sla} onChange={e => setNewStatus(s => ({ ...s, pauses_sla: e.target.checked }))} /> Pauses SLA</label>
-                  <label className="flex items-center gap-1 text-xs text-foreground cursor-pointer"><input type="checkbox" checked={newStatus.is_closed} onChange={e => setNewStatus(s => ({ ...s, is_closed: e.target.checked }))} /> Closed</label>
-                </div>
-                <Button onClick={addStatus} size="sm" className="bg-blue-600 hover:bg-blue-700 text-white"><Plus className="h-4 w-4 mr-1" /> Add</Button>
-              </div>
-            </div>
-            {STATUS_CATEGORIES.map(cat => {
-              const catStatuses = statuses.filter(s => s.category === cat);
-              if (catStatuses.length === 0) return null;
-              return (
-                <div key={cat} className="mb-4">
-                  <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">{cat}</h3>
-                  <div className="space-y-2">
-                    {catStatuses.map(s => (
-                      <div key={s.id} className="flex items-center gap-3 p-3 bg-card border border-border rounded-xl">
-                        <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: s.color }} />
-                        <span className="text-sm text-foreground flex-1">{s.name}</span>
-                        {s.pauses_sla && <span className="px-2 py-0.5 rounded text-xs bg-yellow-500/20 text-yellow-600">Pauses SLA</span>}
-                        {s.is_closed && <span className="px-2 py-0.5 rounded text-xs bg-muted text-muted-foreground">Closed</span>}
-                        <button onClick={() => deleteStatus(s.id)} className="text-muted-foreground hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <StatusManager statuses={statuses} setStatuses={setStatuses} />
         )}
 
         {tab === "working_hours" && (
