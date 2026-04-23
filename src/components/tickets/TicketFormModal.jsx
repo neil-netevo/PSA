@@ -16,7 +16,7 @@ import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
 import AccessoriesField from "@/components/tickets/AccessoriesField";
 
-const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
+const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
 const TICKET_TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects", "Onboarding"];
 
@@ -551,10 +551,14 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     }
   }, [form.client_id]);
 
-  // Sync status when ticket type changes
+  // Sync status when ticket type changes (new tickets stay "New", existing tickets reset only if invalid)
   const statuses = form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES;
   useEffect(() => {
-    if (!statuses.includes(form.status)) set("status", statuses[0]);
+    if (!ticket && !statuses.includes(form.status)) {
+      set("status", "New");
+    } else if (ticket && !statuses.includes(form.status)) {
+      set("status", statuses[0]);
+    }
   }, [form.ticket_type]);
 
   const getNextTicketNumber = async () => {
