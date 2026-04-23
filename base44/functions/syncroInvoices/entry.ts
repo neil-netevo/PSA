@@ -54,7 +54,16 @@ Deno.serve(async (req) => {
 
     const base = SYNCRO_BASE(subdomain);
     const body = await req.json().catch(() => ({}));
-    const { page = 1 } = body;
+    const { page = 1, resetCheckpoint = false } = body;
+
+    // Load checkpoint (last successfully synced invoice ID)
+    let checkpoint = null;
+    if (!resetCheckpoint) {
+      const settings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncro_invoice_checkpoint' });
+      if (settings.length > 0) {
+        checkpoint = settings[0].value;
+      }
+    }
 
     // Fetch paginated invoices from Syncro
     const listUrl = `${base}/invoices?api_key=${apiKey}&page=${page}&per_page=20`;
@@ -64,9 +73,17 @@ Deno.serve(async (req) => {
     }
     const listData = await listResp.json();
 
-    const syncroInvoices = listData.invoices || [];
+    let syncroInvoices = listData.invoices || [];
     const totalPages = listData.meta?.total_pages || 1;
     const hasMore = page < totalPages;
+
+    // If we have a checkpoint, skip invoices until after it
+    if (checkpoint && page === 1) {
+      const checkpointIndex = syncroInvoices.findIndex(inv => String(inv.id) === checkpoint);
+      if (checkpointIndex !== -1) {
+        syncroInvoices = syncroInvoices.slice(checkpointIndex + 1);
+      }
+    }
 
     if (syncroInvoices.length === 0) {
       return Response.json({ created: 0, updated: 0, totalPages, hasMore, page, errors: [] });
@@ -82,6 +99,7 @@ Deno.serve(async (req) => {
     let created = 0;
     let updated = 0;
     const errors = [];
+    let lastSuccessfulId = checkpoint;
 
     for (const inv of syncroInvoices) {
       try {
@@ -156,12 +174,21 @@ Deno.serve(async (req) => {
           await base44.asServiceRole.entities.Invoice.create(invoiceData);
           created++;
         }
+
+        // Update checkpoint after successful sync
+        lastSuccessfulId = String(detail.id);
+        const checkpointSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncro_invoice_checkpoint' });
+        if (checkpointSettings.length > 0) {
+          await base44.asServiceRole.entities.AppSetting.update(checkpointSettings[0].id, { value: lastSuccessfulId });
+        } else {
+          await base44.asServiceRole.entities.AppSetting.create({ key: 'syncro_invoice_checkpoint', value: lastSuccessfulId });
+        }
       } catch (e) {
         errors.push(`Invoice ${inv.id || '?'}: ${e.message}`);
       }
     }
 
-    return Response.json({ created, updated, totalPages, hasMore, page, errors });
+    return Response.json({ created, updated, totalPages, hasMore, page, errors, checkpoint: lastSuccessfulId });
   } catch (e) {
     console.error(e);
     return Response.json({ error: e.message }, { status: 500 });
