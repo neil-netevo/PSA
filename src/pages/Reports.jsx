@@ -52,6 +52,7 @@ export default function Reports() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [products, setProducts] = useState([]);
+  const [topSellerSort, setTopSellerSort] = useState("qty");
 
   useEffect(() => {
     Promise.all([
@@ -472,15 +473,25 @@ export default function Reports() {
          </div>
        )}
 
-      {tab === "topsellers" && (
+      {tab === "topsellers" && (() => {
+        const sortedTopSellers = [...topSellersFromInvoices].sort((a, b) =>
+          topSellerSort === "qty" ? b.qty - a.qty : b.revenue - a.revenue
+        ).map((item, idx) => ({ ...item, rank: idx + 1 }));
+        return (
         <div className="bg-card border border-border rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-amber-500" /> Top 50 Best Selling Products
             </h3>
-            <span className="text-xs text-muted-foreground">{topSellersFromInvoices.length} products · {PERIODS.find(p => p.value === period)?.label} · from invoices</span>
+            <div className="flex items-center gap-3">
+              <div className="flex bg-muted rounded-lg p-0.5">
+                <button onClick={() => setTopSellerSort("qty")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${topSellerSort === "qty" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>By Qty</button>
+                <button onClick={() => setTopSellerSort("revenue")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${topSellerSort === "revenue" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>By Revenue</button>
+              </div>
+              <span className="text-xs text-muted-foreground">{topSellersFromInvoices.length} products · {PERIODS.find(p => p.value === period)?.label}</span>
+            </div>
           </div>
-          {topSellersFromInvoices.length === 0 ? (
+          {sortedTopSellers.length === 0 ? (
             <p className="text-center text-muted-foreground py-12 text-sm">No invoice line item data for this period</p>
           ) : (
             <table className="w-full text-sm">
@@ -489,12 +500,12 @@ export default function Reports() {
                   <th className="px-4 py-2 text-left w-10">#</th>
                   <th className="px-4 py-2 text-left">Product</th>
                   <th className="px-4 py-2 text-left">SKU</th>
-                  <th className="px-4 py-2 text-right">Units Sold</th>
-                  <th className="px-4 py-2 text-right">Revenue</th>
+                  <th className={`px-4 py-2 text-right ${topSellerSort === "qty" ? "text-blue-600 font-semibold" : ""}`}>Units Sold</th>
+                  <th className={`px-4 py-2 text-right ${topSellerSort === "revenue" ? "text-green-600 font-semibold" : ""}`}>Revenue</th>
                 </tr>
               </thead>
               <tbody>
-                {topSellersFromInvoices.map(item => (
+                {sortedTopSellers.map(item => (
                   <tr key={item.id} className="border-b border-border hover:bg-muted/50 transition-colors">
                     <td className="px-4 py-2.5 text-muted-foreground font-mono text-xs">{item.rank}</td>
                     <td className="px-4 py-2.5 font-medium text-foreground">{item.name}</td>
@@ -507,7 +518,8 @@ export default function Reports() {
             </table>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {tab === "expenses" && (
          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
