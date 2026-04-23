@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package, LayoutGrid, List } from "lucide-react";
+import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package, LayoutGrid, List, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -27,15 +27,32 @@ export default function EPOS() {
   const [viewMode, setViewMode] = useState("tiles");
   const [inStockOnly, setInStockOnly] = useState(true);
   const [priceKeypad, setPriceKeypad] = useState(null); // { idx, value }
+  const [sales, setSales] = useState([]);
   const barcodeRef = useRef();
 
   useEffect(() => {
     Promise.all([
       base44.entities.Product.list(),
       base44.entities.ProductCategory.list(),
-      base44.entities.Client.filter({ status: "Active" })
-    ]).then(([p, c, cl]) => { setProducts(p); setCategories(c); setClients(cl); setLoading(false); });
+      base44.entities.Client.filter({ status: "Active" }),
+      base44.entities.Sale.list("-created_date"),
+    ]).then(([p, c, cl, s]) => { setProducts(p); setCategories(c); setClients(cl); setSales(s); setLoading(false); });
   }, []);
+
+  const topSellerIds = useMemo(() => {
+    const counts = {};
+    sales.forEach(sale => {
+      (sale.items || []).forEach(item => {
+        if (item.product_id) {
+          counts[item.product_id] = (counts[item.product_id] || 0) + (item.qty || 1);
+        }
+      });
+    });
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([id]) => id);
+  }, [sales]);
 
   const l1Categories = categories.filter(c => !c.parent_id);
   const l2Categories = categories.filter(c => c.parent_id === activeL1);
@@ -68,11 +85,18 @@ export default function EPOS() {
     })
     .filter(p => {
       if (catFilter === "All") return true;
+      if (catFilter === "TopSellers") return topSellerIds.includes(p.id);
       if (!p.category_id) return false;
       const descendantIds = getDescendantIds(catFilter).map(String);
       return descendantIds.includes(String(p.category_id));
     })
-    .filter(p => !inStockOnly || p.product_type === "Service" || (p.stock_quantity > 0));
+    .filter(p => !inStockOnly || p.product_type === "Service" || (p.stock_quantity > 0))
+    .sort((a, b) => {
+      if (catFilter === "TopSellers") {
+        return topSellerIds.indexOf(a.id) - topSellerIds.indexOf(b.id);
+      }
+      return 0;
+    });
 
   const addToCart = (product, qty = 1) => {
     setCart(prev => {
@@ -177,6 +201,12 @@ export default function EPOS() {
               className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
                 catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
               }`}>All</button>
+            <button onClick={() => { setCatFilter("TopSellers"); setActiveL1(null); }}
+              className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 flex items-center gap-1.5 ${
+                catFilter === "TopSellers" ? "bg-amber-500 border-amber-500 text-white shadow-md" : "bg-card border-border text-foreground hover:border-amber-400 hover:bg-muted"
+              }`}>
+              <TrendingUp className="h-3.5 w-3.5" /> Top Sellers
+            </button>
             {l1Categories.map(cat => (
               <button key={cat.id} onClick={() => { setActiveL1(cat.id); setCatFilter(cat.id); }}
                 className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
