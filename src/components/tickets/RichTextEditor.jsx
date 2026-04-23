@@ -1,14 +1,20 @@
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
+import Heading from "@tiptap/extension-heading";
+import BulletList from "@tiptap/extension-bullet-list";
+import OrderedList from "@tiptap/extension-ordered-list";
 import { Button } from "@/components/ui/button";
 import { Bold, Italic, Strikethrough, List, ListOrdered, Heading2, Quote, Code, Image as ImageIcon, Undo2, Redo2 } from "lucide-react";
 
 export default function RichTextEditor({ value, onChange, placeholder = "Write something..." }) {
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({}),
+      StarterKit,
       Image.configure({ inline: false, allowBase64: true }),
+      Heading.configure({ levels: [1, 2, 3] }),
+      BulletList,
+      OrderedList,
     ],
     content: value || "",
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
@@ -39,7 +45,7 @@ export default function RichTextEditor({ value, onChange, placeholder = "Write s
           <Strikethrough className="h-4 w-4" />
         </Button>
         <div className="w-px bg-border mx-1" />
-        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} title="Heading">
+        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} title="Heading 2">
           <Heading2 className="h-4 w-4" />
         </Button>
         <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => editor.chain().focus().toggleBulletList().run()} title="Bullet List">
