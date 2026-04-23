@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import ReactQuill from "react-quill";
+import ReactMarkdown from "react-markdown";
 import {
   ArrowLeft, User, Phone, Mail, MapPin, FileText,
   CheckCircle2, Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
@@ -393,19 +393,7 @@ Current Status: ${ticket.status}`,
   );
 }
 
-const QUILL_MODULES = {
-  toolbar: [
-    [{ font: [] }, { size: ["small", false, "large", "huge"] }],
-    ["bold", "italic", "underline", "strike"],
-    [{ color: [] }, { background: [] }],
-    [{ list: "ordered" }, { list: "bullet" }],
-    [{ align: [] }],
-    ["blockquote", "code-block"],
-    ["link", "image"],
-    ["clean"],
-  ],
-};
-const QUILL_FORMATS = ["font","size","bold","italic","underline","strike","color","background","list","bullet","align","blockquote","code-block","link","image"];
+
 
 /* ── Comms & Logs section ── */
 function CommsSection({ ticketId, ticket, client }) {
@@ -523,24 +511,10 @@ function CommsSection({ ticketId, ticket, client }) {
               )}
             </div>
           )}
-          {isRichType ? (
-            <div className="border border-input rounded-md overflow-hidden">
-              <ReactQuill
-                theme="snow"
-                value={content}
-                onChange={setContent}
-                modules={QUILL_MODULES}
-                formats={QUILL_FORMATS}
-                placeholder={noteType === "public" ? "Write a public note (supports images & rich text)..." : "Add a private note (supports images & rich text)..."}
-                style={{ minHeight: 140 }}
-              />
-            </div>
-          ) : (
-            <textarea value={content} onChange={e => setContent(e.target.value)}
-              placeholder={noteType === "sms" ? "SMS message..." : "Email body..."}
-              rows={4}
-              className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
-          )}
+          <textarea value={content} onChange={e => setContent(e.target.value)}
+            placeholder={isRichType ? (noteType === "public" ? "Write a public note (markdown supported)..." : "Add a private note (markdown supported)...") : (noteType === "sms" ? "SMS message..." : "Email body...")}
+            rows={4}
+            className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
           <div className="flex justify-end">
             <Button size="sm" onClick={send}
               disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email") && !recipient.address)}
@@ -581,7 +555,9 @@ function CommsSection({ ticketId, ticket, client }) {
                   </button>
                 </div>
                 {note.is_rich_text ? (
-                  <div className="text-sm text-foreground prose prose-sm max-w-none [&_img]:max-w-full [&_img]:rounded" dangerouslySetInnerHTML={{ __html: note.content }} />
+                  <div className="text-sm text-foreground prose prose-sm dark:prose-invert max-w-none">
+                    <ReactMarkdown>{note.content}</ReactMarkdown>
+                  </div>
                 ) : (
                   <p className="text-sm text-foreground whitespace-pre-wrap">{note.content}</p>
                 )}
