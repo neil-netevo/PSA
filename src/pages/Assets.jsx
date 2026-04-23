@@ -65,6 +65,7 @@ export default function Assets() {
   const [importKey, setImportKey] = useState(0);
   const [openRmmDevice, setOpenRmmDevice] = useState(null);
   const [selected, setSelected] = useState([]);
+  const [showRetired, setShowRetired] = useState(false);
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(a => a.id));
@@ -126,6 +127,7 @@ export default function Assets() {
     })
     .filter(a => typeFilter === "All" || a.asset_type === typeFilter)
     .filter(a => statusFilter === "All" || a.status === statusFilter)
+    .filter(a => showRetired || a.status !== "Retired")
     .sort((a, b) => {
       let av = a[sortField] || ""; let bv = b[sortField] || "";
       if (sortField === "client_id") { av = getClientName(a.client_id); bv = getClientName(b.client_id); }
@@ -256,21 +258,25 @@ export default function Assets() {
       </div>
 
       <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, serial, tag, client..." className="pl-9" />
-        </div>
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-          <option value="All">All Types</option>
-          {["Desktop", "Laptop", "Server", "Network Device", "Printer", "Mobile", "Tablet", "Monitor", "Phone System", "Other"].map(t => <option key={t}>{t}</option>)}
-        </select>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-          {["All", "Active", "Inactive", "In Repair", "Retired", "Lost/Stolen"].map(s => <option key={s}>{s}</option>)}
-        </select>
-        <select value={groupBy} onChange={e => setGroupBy(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-          {["None", "Client", "Type", "Location"].map(g => <option key={g}>Group by: {g}</option>)}
-        </select>
-      </div>
+         <div className="relative flex-1 min-w-48">
+           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, serial, tag, client..." className="pl-9" />
+         </div>
+         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+           <option value="All">All Types</option>
+           {["Desktop", "Laptop", "Server", "Network Device", "Printer", "Mobile", "Tablet", "Monitor", "Phone System", "Other"].map(t => <option key={t}>{t}</option>)}
+         </select>
+         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+           {["All", "Active", "Inactive", "In Repair", "Retired", "Lost/Stolen"].map(s => <option key={s}>{s}</option>)}
+         </select>
+         <select value={groupBy} onChange={e => setGroupBy(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+           {["None", "Client", "Type", "Location"].map(g => <option key={g}>Group by: {g}</option>)}
+         </select>
+         <label className="flex items-center gap-2 px-3 py-2 bg-background border border-input rounded-lg text-sm cursor-pointer hover:bg-muted transition-colors">
+           <input type="checkbox" checked={showRetired} onChange={e => setShowRetired(e.target.checked)} className="rounded" />
+           <span className="text-foreground">View Retired</span>
+         </label>
+       </div>
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl">
