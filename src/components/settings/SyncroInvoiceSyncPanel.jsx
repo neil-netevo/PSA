@@ -24,10 +24,10 @@ export default function SyncroInvoiceSyncPanel() {
         totalFixed += data.fixed || 0;
         allErrors = allErrors.concat(data.errors || []);
         if (totalPages === null) totalPages = data.totalPages || 1;
-        setFixProgress({ fixed: totalFixed, total: data.total || 0, current: page, errors: allErrors });
+        setFixProgress({ fixed: totalFixed, total: data.total || 0, current: page, totalPages: data.totalPages || 1, batchStart: data.batchStart, batchEnd: data.batchEnd, errors: allErrors });
         if (!data.hasMore) break;
         page++;
-        await new Promise(r => setTimeout(r, 2000));
+        await new Promise(r => setTimeout(r, 3000));
       } catch (e) {
         allErrors.push(e.message);
         break;
@@ -138,7 +138,15 @@ export default function SyncroInvoiceSyncPanel() {
           </Button>
         </div>
         {fixStatus === 'running' && (
-          <p className="text-xs text-muted-foreground">Page {fixProgress.current} · {fixProgress.fixed} invoices fixed...</p>
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>Page {fixProgress.current} of {fixProgress.totalPages || '?'} · invoices {fixProgress.batchStart}–{fixProgress.batchEnd} of {fixProgress.total}</span>
+              <span>{fixProgress.fixed} fixed</span>
+            </div>
+            <div className="w-full bg-muted rounded-full h-1.5">
+              <div className="bg-orange-500 h-1.5 rounded-full transition-all duration-300" style={{ width: `${fixProgress.totalPages ? Math.round((fixProgress.current / fixProgress.totalPages) * 100) : 0}%` }} />
+            </div>
+          </div>
         )}
         {(fixStatus === 'done' || fixStatus === 'error') && (
           <div className={`flex items-start gap-3 rounded-lg px-4 py-3 border ${fixStatus === 'done' ? 'bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800' : 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800'}`}>

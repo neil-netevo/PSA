@@ -27,17 +27,23 @@ Deno.serve(async (req) => {
       const inv = found[0];
       const syncroId = inv.custom_fields?.syncro_invoice_id;
 
-      await sleep(500);
+      await sleep(1000);
       const resp = await fetch(`${base}/invoices/${syncroId}?api_key=${apiKey}`);
       const data = await resp.json();
       const syncroInv = data.invoice || {};
 
+      // Return the full raw payments array so we can see all fields
       results.push({
         invoice_number: num,
         syncro_id: syncroId,
-        customer_field: syncroInv.customer,
-        customer_id_field: syncroInv.customer_id,
-        name_field: syncroInv.name,
+        our_payments: inv.payments || [],
+        raw_syncro_payments: syncroInv.payments || [],
+        // Also show all top-level keys to spot any payment-related fields
+        syncro_top_level_keys: Object.keys(syncroInv),
+        is_paid: syncroInv.is_paid,
+        tech_marked_paid: syncroInv.tech_marked_paid,
+        balance_due: syncroInv.balance_due,
+        total: syncroInv.total,
       });
     }
 

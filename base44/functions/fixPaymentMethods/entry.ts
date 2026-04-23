@@ -1,29 +1,21 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-
 const SYNCRO_BASE = (subdomain) => `https://${subdomain}.syncromsp.com/api/v1`;
 
-const fetchWithRetry = async (url, options = {}, retries = 6) => {
+const fetchWithRetry = async (url, retries = 8) => {
   for (let i = 0; i < retries; i++) {
-    const resp = await fetch(url, options);
+    const resp = await fetch(url);
     if (resp.status === 429) {
-      const wait = (i + 1) * 15000; // 15s, 30s, 45s, 60s, 75s, 90s
-      console.log(`Rate limited, waiting ${wait}ms (attempt ${i + 1})`);
+      const wait = Math.min((i + 1) * 20000, 120000); // 20s, 40s, 60s... max 120s
+      console.log(`429 rate limited, waiting ${wait / 1000}s (attempt ${i + 1}/${retries})`);
       await sleep(wait);
       continue;
     }
     return resp;
   }
-  throw new Error('Rate limit exceeded after retries');
+  throw new Error('Rate limit exceeded after all retries');
 };
-
-function preservePaymentType(method) {
-  if (!method) return 'Other';
-  const m = method.trim();
-  if (!m) return 'Other';
-  return m.charAt(0).toUpperCase() + m.slice(1);
-}
 
 Deno.serve(async (req) => {
   try {
@@ -43,12 +35,12 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { page = 1 } = body;
 
-    // Fetch all invoices with a syncro_invoice_id in this page batch
+    // Fetch all invoices with a syncro_invoice_id
     const allInvoices = await base44.asServiceRole.entities.Invoice.list('-invoice_date', 500);
     const syncroInvoices = allInvoices.filter(inv => inv.custom_fields?.syncro_invoice_id);
 
-    // Slice into page batches of 5 (smaller to reduce rate limit hits)
-    const batchSize = 5;
+    // Small batches to avoid rate limits
+    const batchSize = 3;
     const start = (page - 1) * batchSize;
     const batch = syncroInvoices.slice(start, start + batchSize);
     const totalPages = Math.ceil(syncroInvoices.length / batchSize);
@@ -60,34 +52,59 @@ Deno.serve(async (req) => {
     for (const inv of batch) {
       try {
         const syncroId = inv.custom_fields.syncro_invoice_id;
-        await sleep(1500);
+
+        // Generous delay between each request
+        await sleep(2500);
 
         const resp = await fetchWithRetry(`${base}/invoices/${syncroId}?api_key=${apiKey}`);
-        if (!resp.ok) { errors.push(`INV ${inv.invoice_number}: HTTP ${resp.status}`); continue; }
+        if (!resp.ok) {
+          errors.push(`INV ${inv.invoice_number}: HTTP ${resp.status}`);
+          continue;
+        }
 
         const data = await resp.json();
         const detail = data.invoice;
-        if (!detail) { errors.push(`INV ${inv.invoice_number}: no detail`); continue; }
+        if (!detail) {
+          errors.push(`INV ${inv.invoice_number}: no invoice data returned`);
+          continue;
+        }
 
-        const payments = (detail.payments || [])
-          .filter(p => p.success !== false)
+        const rawPayments = detail.payments || [];
+        if (rawPayments.length === 0) continue; // nothing to fix
+
+        const payments = rawPayments
+          .filter(p => p.success !== false && p.success !== null)
           .map(p => ({
             payment_date: p.applied_at || (p.created_at ? p.created_at.slice(0, 10) : ''),
             amount: parseFloat(p.payment_amount) || 0,
-            payment_type: preservePaymentType(p.payment_method),
+            payment_type: p.payment_method ? (p.payment_method.trim() || 'Other') : 'Other',
             reference: p.ref_num || '',
             notes: '',
             syncro_payment_id: String(p.id || ''),
           }));
 
-        await base44.asServiceRole.entities.Invoice.update(inv.id, { payments });
+        const amountPaid = payments.reduce((s, p) => s + p.amount, 0);
+
+        await base44.asServiceRole.entities.Invoice.update(inv.id, {
+          payments,
+          amount_paid: Math.max(0, amountPaid),
+        });
         fixed++;
       } catch (e) {
         errors.push(`INV ${inv.invoice_number}: ${e.message}`);
       }
     }
 
-    return Response.json({ fixed, page, totalPages, hasMore, total: syncroInvoices.length, errors });
+    return Response.json({
+      fixed,
+      page,
+      totalPages,
+      hasMore,
+      total: syncroInvoices.length,
+      batchStart: start + 1,
+      batchEnd: start + batch.length,
+      errors,
+    });
   } catch (e) {
     console.error(e);
     return Response.json({ error: e.message }, { status: 500 });
