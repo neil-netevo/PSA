@@ -15,6 +15,7 @@ import {
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
+import RichTextEditor from "@/components/tickets/RichTextEditor";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -511,10 +512,15 @@ function CommsSection({ ticketId, ticket, client }) {
               )}
             </div>
           )}
-          <textarea value={content} onChange={e => setContent(e.target.value)}
-            placeholder={isRichType ? (noteType === "public" ? "Write a public note (markdown supported)..." : "Add a private note (markdown supported)...") : (noteType === "sms" ? "SMS message..." : "Email body...")}
-            rows={4}
-            className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+          {isRichType ? (
+            <RichTextEditor value={content} onChange={setContent} 
+              placeholder={noteType === "public" ? "Write a public note (supports bold, italic, lists, images...)..." : "Add a private note (supports bold, italic, lists, images)......"} />
+          ) : (
+            <textarea value={content} onChange={e => setContent(e.target.value)}
+              placeholder={noteType === "sms" ? "SMS message..." : "Email body..."}
+              rows={4}
+              className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+          )}
           <div className="flex justify-end">
             <Button size="sm" onClick={send}
               disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email") && !recipient.address)}
@@ -555,9 +561,7 @@ function CommsSection({ ticketId, ticket, client }) {
                   </button>
                 </div>
                 {note.is_rich_text ? (
-                  <div className="text-sm text-foreground prose prose-sm dark:prose-invert max-w-none">
-                    <ReactMarkdown>{note.content}</ReactMarkdown>
-                  </div>
+                  <div className="text-sm text-foreground prose prose-sm dark:prose-invert max-w-none [&_img]:max-w-full [&_img]:rounded-md [&_p]:my-1 [&_ul]:my-2 [&_ol]:my-2 [&_li]:my-0.5 [&_blockquote]:my-2 [&_pre]:bg-muted [&_code]:text-orange-600 dark:[&_code]:text-orange-400" dangerouslySetInnerHTML={{ __html: note.content }} />
                 ) : (
                   <p className="text-sm text-foreground whitespace-pre-wrap">{note.content}</p>
                 )}
