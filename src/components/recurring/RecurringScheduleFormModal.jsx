@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, RefreshCw } from "lucide-react";
+import { X, RefreshCw, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { InvoiceTemplateBuilder, TicketTemplateBuilder } from "@/components/recurring/RecurringTemplateBuilder";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -47,6 +48,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
   });
   const [saving, setSaving] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
+  const [showTemplateBuilder, setShowTemplateBuilder] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -88,6 +90,26 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     onSave();
   };
 
+  // Reset template builder when type or client changes
+  const handleTypeChange = (val) => {
+    set('reference_entity_type', val);
+    set('reference_entity_id', '');
+    setShowTemplateBuilder(false);
+  };
+
+  const handleTemplateCreated = async (entity) => {
+    // Refresh the relevant list and auto-select the new template
+    if (form.reference_entity_type === 'Invoice') {
+      const inv = await base44.entities.Invoice.list("-invoice_date", 200);
+      setInvoices(inv);
+    } else {
+      const tix = await base44.entities.Ticket.list("-created_date", 200);
+      setTickets(tix);
+    }
+    set('reference_entity_id', entity.id);
+    setShowTemplateBuilder(false);
+  };
+
   // Filter templates by selected client
   const allEntities = form.reference_entity_type === 'Invoice' ? invoices : tickets;
   const entityOptions = form.client_id
@@ -122,7 +144,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Entity Type</label>
-              <select value={form.reference_entity_type} onChange={e => { set('reference_entity_type', e.target.value); set('reference_entity_id', ''); }}
+              <select value={form.reference_entity_type} onChange={e => handleTypeChange(e.target.value)}
                 className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
                 <option value="Invoice">Invoice</option>
                 <option value="Ticket">Ticket</option>
@@ -132,7 +154,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Template {form.reference_entity_type}</label>
               <select value={form.reference_entity_id} onChange={e => set('reference_entity_id', e.target.value)}
                 className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-                <option value="">— Select —</option>
+                <option value="">— Select existing —</option>
                 {entityOptions.map(e => (
                   <option key={e.id} value={e.id}>
                     {form.reference_entity_type === 'Invoice'
@@ -143,6 +165,27 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
               </select>
             </div>
           </div>
+
+          {/* Create new template inline */}
+          {!showTemplateBuilder ? (
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs w-full border-dashed"
+              onClick={() => setShowTemplateBuilder(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Create New {form.reference_entity_type} Template
+            </Button>
+          ) : (
+            <>
+              {form.reference_entity_type === 'Invoice' ? (
+                <InvoiceTemplateBuilder clientId={form.client_id} onCreated={handleTemplateCreated} />
+              ) : (
+                <TicketTemplateBuilder clientId={form.client_id} onCreated={handleTemplateCreated} />
+              )}
+              <button className="text-xs text-muted-foreground hover:underline text-center w-full"
+                onClick={() => setShowTemplateBuilder(false)}>
+                Cancel — use existing template instead
+              </button>
+            </>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -198,7 +241,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
 
         <div className="p-4 border-t border-border flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={save} disabled={saving || !form.name || !form.reference_entity_id}>
+          <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={save} disabled={saving || !form.name || !form.reference_entity_id || showTemplateBuilder}>
             {saving ? "Saving..." : "Save Schedule"}
           </Button>
         </div>
