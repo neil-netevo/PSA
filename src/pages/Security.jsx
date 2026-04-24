@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { ShieldCheck, Plus, Eye, EyeOff, Lock, Search, X } from "lucide-react";
+import { ShieldCheck, Plus, Eye, EyeOff, Lock, Search, X, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -13,6 +13,8 @@ export default function Security() {
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({ name: "", credential_type: "Login", client_id: "", contact_id: "", username: "", encrypted_password: "", url: "", notes: "" });
   const [loading, setLoading] = useState(true);
+  const [editCred, setEditCred] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const load = () =>
     Promise.all([
@@ -22,7 +24,22 @@ export default function Security() {
 
   useEffect(() => { load(); }, []);
 
+  const BLANK = { name: "", credential_type: "Login", client_id: "", contact_id: "", username: "", encrypted_password: "", url: "", notes: "" };
+
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
+
+  const openAdd = () => { setForm(BLANK); setEditCred(null); setContacts([]); setShowModal(true); };
+  const openEdit = async (c) => {
+    setForm({ name: c.name, credential_type: c.credential_type, client_id: c.client_id || "", contact_id: c.contact_id || "", username: c.username || "", encrypted_password: c.encrypted_password || "", url: c.url || "", notes: c.notes || "" });
+    setEditCred(c);
+    if (c.client_id) {
+      const ct = await base44.entities.ClientContact.filter({ client_id: c.client_id });
+      setContacts(ct);
+    } else {
+      setContacts([]);
+    }
+    setShowModal(true);
+  };
 
   const loadContactsForClient = async (clientId) => {
     if (clientId) {
@@ -34,11 +51,24 @@ export default function Security() {
   };
 
   const saveCredential = async () => {
-    await base44.entities.SecureCredential.create(form);
+    setSaving(true);
+    if (editCred?.id) {
+      await base44.entities.SecureCredential.update(editCred.id, form);
+    } else {
+      await base44.entities.SecureCredential.create(form);
+    }
     await load();
+    setSaving(false);
     setShowModal(false);
-    setForm({ name: "", credential_type: "Login", client_id: "", contact_id: "", username: "", encrypted_password: "", url: "", notes: "" });
+    setEditCred(null);
+    setForm(BLANK);
     setContacts([]);
+  };
+
+  const deleteCred = async (id) => {
+    if (!confirm("Delete this credential?")) return;
+    await base44.entities.SecureCredential.delete(id);
+    await load();
   };
 
   const filteredCreds = credentials.filter(c =>
@@ -58,7 +88,7 @@ export default function Security() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search credentials..." className="pl-9" />
         </div>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setShowModal(true)}>
+        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={openAdd}>
           <Plus className="h-4 w-4 mr-1" /> Add Credential
         </Button>
       </div>
@@ -73,7 +103,7 @@ export default function Security() {
               <th className="px-4 py-3 text-left text-xs text-muted-foreground">Username</th>
               <th className="px-4 py-3 text-left text-xs text-muted-foreground">URL/Host</th>
               <th className="px-4 py-3 text-left text-xs text-muted-foreground">Password</th>
-              <th className="px-4 py-3" />
+              <th className="px-4 py-3 text-right text-xs text-muted-foreground">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -82,7 +112,7 @@ export default function Security() {
               : filteredCreds.length === 0
                 ? <tr><td colSpan={7} className="text-center py-12 text-muted-foreground">No credentials found</td></tr>
                 : filteredCreds.map(c => (
-                  <tr key={c.id} className="border-b border-border hover:bg-muted/50">
+                  <tr key={c.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => openEdit(c)}>
                     <td className="px-4 py-3 font-medium text-foreground">{c.name}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{getClientName(c.client_id)}</td>
                     <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.credential_type}</span></td>
@@ -99,7 +129,20 @@ export default function Security() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => navigator.clipboard.writeText(c.encrypted_password)}>Copy</Button>
+                      <div className="flex items-center gap-1 justify-end">
+                        <button title="Copy password" onClick={() => navigator.clipboard.writeText(c.encrypted_password)}
+                          className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                        <button onClick={() => openEdit(c)}
+                          className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button onClick={() => deleteCred(c.id)}
+                          className="h-7 w-7 flex items-center justify-center rounded text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -111,7 +154,7 @@ export default function Security() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-xl">
             <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-lg font-semibold text-foreground flex items-center gap-2"><Lock className="h-5 w-5 text-blue-500" /> Add Credential</h2>
+              <h2 className="text-lg font-semibold text-foreground flex items-center gap-2"><Lock className="h-5 w-5 text-blue-500" /> {editCred ? "Edit Credential" : "Add Credential"}</h2>
               <button onClick={() => setShowModal(false)}><X className="h-5 w-5 text-muted-foreground" /></button>
             </div>
             <div className="p-4 space-y-3">
@@ -146,7 +189,7 @@ export default function Security() {
             </div>
             <div className="flex justify-end gap-2 p-4 border-t border-border">
               <Button variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
-              <Button onClick={saveCredential} disabled={!form.name} className="bg-blue-600 hover:bg-blue-700 text-white">Save</Button>
+              <Button onClick={saveCredential} disabled={!form.name || saving} className="bg-blue-600 hover:bg-blue-700 text-white">{saving ? "Saving..." : "Save"}</Button>
             </div>
           </div>
         </div>
