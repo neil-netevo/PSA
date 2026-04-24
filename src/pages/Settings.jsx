@@ -14,6 +14,7 @@ import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings
 import StatusManager from "@/components/settings/StatusManager";
 import AuditLogManager from "@/components/settings/AuditLogManager";
 import UserProfileSettings from "@/components/settings/UserProfileSettings";
+import DeviceDatabaseSettings from "@/components/settings/DeviceDatabaseSettings";
 import SyncroSyncPanel from "@/components/settings/SyncroSyncPanel.jsx";
 import SyncroAssetSyncPanel from "@/components/settings/SyncroAssetSyncPanel.jsx";
 import SyncroInvoiceSyncPanel from "@/components/settings/SyncroInvoiceSyncPanel.jsx";
@@ -92,6 +93,7 @@ export default function Settings() {
     { key: "security", label: "Security", icon: Lock },
     { key: "printing", label: "Printing", icon: Printer },
     { key: "holidays", label: "Holidays", icon: Calendar },
+    { key: "device_db", label: "Device Database", icon: Server },
     { key: "rmm_servers", label: "RMM Servers", icon: Server },
     { key: "audit_logs", label: "Audit Logs", icon: Bookmark },
   ];
@@ -264,6 +266,10 @@ export default function Settings() {
              </div>
            </div>
          )}
+
+        {tab === "device_db" && (
+          <DeviceDatabaseSettings />
+        )}
 
         {tab === "audit_logs" && (
           <AuditLogManager />
