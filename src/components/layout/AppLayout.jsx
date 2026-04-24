@@ -25,7 +25,7 @@ const navItems = [
   { path: "/crm", icon: PhoneCall, label: "CRM" },
   { path: "/recurring", icon: RefreshCw, label: "Recurring" },
   { path: "/reports", icon: BarChart2, label: "Reports" },
-  { path: "/security", icon: ShieldCheck, label: "Security" },
+  { path: "/security", icon: ShieldCheck, label: "Vault" },
   { path: "/users", icon: Users, label: "Users" },
   { path: "/settings", icon: Settings, label: "Settings" },
 ];
