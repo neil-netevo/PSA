@@ -248,7 +248,7 @@ export default function NetLockManagement({ tenants, locations, devices, clients
                           {locDevCount} dev
                         </Badge>
                         <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive hover:text-destructive flex-shrink-0"
-                          onClick={() => handleDeleteLocation(loc)} disabled={loading}>
+                          onClick={(e) => { e.stopPropagation(); handleDeleteLocation(loc); }} disabled={loading}>
                           <Trash2 className="h-3 w-3" />
                         </Button>
                       </div>
