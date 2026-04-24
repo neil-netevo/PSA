@@ -153,19 +153,33 @@ export default function EPOS() {
     setAmountTendered("");
   };
 
-  const printReceipt = () => {
-    const w = window.open("", "_blank");
-    w.document.write(`<html><body style="font-family:monospace;font-size:12px;width:280px">
-      <h3 style="text-align:center">ClickIT Services</h3>
-      <p style="text-align:center">Sale #${lastSale?.sale_number}</p><hr/>
-      ${cart.map(i => `<div>${i.name} x${i.qty} £${(i.price * i.qty).toFixed(2)}</div>`).join("")}
-      <hr/><div>Subtotal: £${subtotal.toFixed(2)}</div><div>VAT: £${vatAmount.toFixed(2)}</div>
-      <div><b>Total: £${total.toFixed(2)}</b></div>
-      <div>Paid: £${parseFloat(amountTendered || total).toFixed(2)}</div>
-      ${change > 0 ? `<div>Change: £${change.toFixed(2)}</div>` : ""}
-      <p style="text-align:center;margin-top:20px">Thank you!</p>
-    </body></html>`);
-    w.document.close(); w.print();
+  const printReceipt = async () => {
+    const { printWithSettings } = await import("@/utils/printWithSettings.js");
+    const receiptHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">
+      <style>
+        body { font-family: monospace; font-size: 12px; width: 280px; margin: 0 auto; padding: 8px; }
+        h3 { text-align: center; margin: 0 0 4px; }
+        .center { text-align: center; }
+        hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+        .row { display: flex; justify-content: space-between; }
+        .total { font-weight: bold; font-size: 14px; }
+      </style>
+    </head><body>
+      <h3>ClickIT Services</h3>
+      <p class="center" style="margin:0 0 4px">Sale #${lastSale?.sale_number || ""}</p>
+      <p class="center" style="margin:0 0 6px;font-size:10px">${new Date().toLocaleString("en-GB")}</p>
+      <hr/>
+      ${cart.map(i => `<div class="row"><span>${i.name} x${i.qty}</span><span>£${(i.price * i.qty).toFixed(2)}</span></div>`).join("")}
+      <hr/>
+      <div class="row"><span>Subtotal</span><span>£${subtotal.toFixed(2)}</span></div>
+      <div class="row"><span>VAT</span><span>£${vatAmount.toFixed(2)}</span></div>
+      <div class="row total"><span>Total</span><span>£${total.toFixed(2)}</span></div>
+      <hr/>
+      <div class="row"><span>Paid (${paymentType})</span><span>£${parseFloat(amountTendered || total).toFixed(2)}</span></div>
+      ${change > 0 ? `<div class="row"><span>Change</span><span>£${change.toFixed(2)}</span></div>` : ""}
+      <p class="center" style="margin-top:16px">Thank you!</p>
+    </body></html>`;
+    await printWithSettings(receiptHtml, "receipts");
   };
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";

@@ -102,7 +102,8 @@ export default function PrintSettings() {
           <Printer className="h-4 w-4 text-blue-500" />
           <h3 className="text-sm font-semibold text-foreground">Available Printers</h3>
         </div>
-        <p className="text-xs text-muted-foreground mb-3">Add your local and network printer names here — they'll appear as options below.</p>
+        <p className="text-xs text-muted-foreground mb-1">Add your local and network printer names here — <strong>use the exact printer name</strong> as it appears in your OS (Windows: Devices & Printers, Mac: System Preferences → Printers). When printing, the browser print dialog will open pre-targeted to that printer.</p>
+        <p className="text-xs text-muted-foreground mb-3">Paper size and orientation are applied automatically via CSS.</p>
         <div className="flex gap-2 mb-3">
           <input
             value={newPrinter}

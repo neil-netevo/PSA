@@ -238,13 +238,7 @@ export async function generateBarcodeUrl(text) {
 }
 
 export async function printLabel(labelHtml) {
-  const printWindow = window.open('', '', 'height=600,width=800');
-  printWindow.document.write(labelHtml);
-  printWindow.document.close();
-  printWindow.focus();
-  
-  // Auto-print after content loads
-  setTimeout(() => {
-    printWindow.print();
-  }, 250);
+  // Use saved print settings for labels (paper size, printer hint, copies)
+  const { printWithSettings } = await import("./printWithSettings.js");
+  await printWithSettings(labelHtml, "labels");
 }
