@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -37,6 +37,8 @@ Deno.serve(async (req) => {
     // Create the new entity based on template
     const { id, created_date, updated_date, created_by, invoice_number, ticket_number, ...templateData } = template;
 
+    let createdEntity = null;
+
     if (schedule.reference_entity_type === 'Invoice') {
       const newInvoice = {
         ...templateData,
@@ -49,7 +51,7 @@ Deno.serve(async (req) => {
         is_recurring: true,
         recurring_schedule_id: schedule.id,
       };
-      await base44.asServiceRole.entities.Invoice.create(newInvoice);
+      createdEntity = await base44.asServiceRole.entities.Invoice.create(newInvoice);
     } else if (schedule.reference_entity_type === 'Ticket') {
       const newTicket = {
         ...templateData,
@@ -60,7 +62,28 @@ Deno.serve(async (req) => {
         is_recurring: true,
         recurring_schedule_id: schedule.id,
       };
-      await base44.asServiceRole.entities.Ticket.create(newTicket);
+      createdEntity = await base44.asServiceRole.entities.Ticket.create(newTicket);
+    }
+
+    // Send email notification if configured
+    if (schedule.send_notification && schedule.notify_email && createdEntity) {
+      try {
+        let subject, body;
+        if (schedule.reference_entity_type === 'Invoice') {
+          subject = `New Invoice Generated – ${schedule.name}`;
+          body = `Dear Customer,\n\nA new invoice has been generated as part of your recurring schedule "${schedule.name}".\n\nInvoice Date: ${today}\nAmount: £${(createdEntity.total || 0).toFixed(2)}\n\nPlease contact us if you have any questions.\n\nKind regards,\nClickIT Group`;
+        } else {
+          subject = `Recurring Job Scheduled – ${schedule.name}`;
+          body = `Dear Customer,\n\nA recurring job has been scheduled for today as part of "${schedule.name}".\n\nJob Title: ${createdEntity.title || schedule.name}\nDate: ${today}\n\nOur team will be in touch shortly. Please contact us if you have any questions.\n\nKind regards,\nClickIT Group`;
+        }
+        await base44.asServiceRole.integrations.Core.SendEmail({
+          to: schedule.notify_email,
+          subject,
+          body,
+        });
+      } catch (emailErr) {
+        console.error('Failed to send notification email:', emailErr.message);
+      }
     }
 
     // Calculate next run date

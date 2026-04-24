@@ -74,6 +74,15 @@
       "type": "boolean",
       "title": "Active",
       "default": true
+    },
+    "send_notification": {
+      "type": "boolean",
+      "title": "Send Email Notification",
+      "default": false
+    },
+    "notify_email": {
+      "type": "string",
+      "title": "Notification Email"
     }
   },
   "required": [

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, RefreshCw, Plus } from "lucide-react";
+import { X, RefreshCw, Plus, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -45,6 +45,8 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     day_of_month: schedule?.day_of_month || "",
     day_of_week: schedule?.day_of_week || [],
     is_active: schedule?.is_active !== false,
+    send_notification: schedule?.send_notification || false,
+    notify_email: schedule?.notify_email || "",
   });
   const [saving, setSaving] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
@@ -60,7 +62,12 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
       setTickets(tix);
       setClients(cl);
       if (schedule?.client_id) {
-        setSelectedClient(cl.find(c => c.id === schedule.client_id) || null);
+        const found = cl.find(c => c.id === schedule.client_id) || null;
+        setSelectedClient(found);
+        // Pre-fill email from client if not already set
+        if (!schedule.notify_email && found?.email) {
+          setForm(f => ({ ...f, notify_email: found.email }));
+        }
       }
     });
   }, []);
@@ -137,7 +144,13 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
             <ClientSearchPicker
               selectedClient={selectedClient}
-              onSelect={c => { setSelectedClient(c); set('client_id', c?.id || ''); set('reference_entity_id', ''); }}
+              onSelect={c => {
+                setSelectedClient(c);
+                set('client_id', c?.id || '');
+                set('reference_entity_id', '');
+                // Auto-fill email from client
+                if (c?.email && !form.notify_email) set('notify_email', c.email);
+              }}
             />
           </div>
 
@@ -236,6 +249,28 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           <div className="flex items-center gap-2">
             <input type="checkbox" id="is_active" checked={form.is_active} onChange={e => set('is_active', e.target.checked)} className="rounded" />
             <label htmlFor="is_active" className="text-sm text-foreground">Active</label>
+          </div>
+
+          {/* Email Notification */}
+          <div className="border border-border rounded-lg p-3 space-y-2 bg-muted/30">
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="send_notification" checked={form.send_notification} onChange={e => set('send_notification', e.target.checked)} className="rounded" />
+              <label htmlFor="send_notification" className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                <Mail className="h-3.5 w-3.5 text-blue-500" /> Send email notification to client when triggered
+              </label>
+            </div>
+            {form.send_notification && (
+              <div>
+                <label className="text-xs font-medium text-muted-foreground block mb-1">Notification Email</label>
+                <Input
+                  type="email"
+                  value={form.notify_email}
+                  onChange={e => set('notify_email', e.target.value)}
+                  placeholder="client@example.com"
+                />
+                <p className="text-xs text-muted-foreground mt-1">An email will be sent each time this schedule creates a new {form.reference_entity_type.toLowerCase()}.</p>
+              </div>
+            )}
           </div>
         </div>
 
