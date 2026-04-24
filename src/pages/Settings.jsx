@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark, RefreshCw } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark, RefreshCw, UserCircle } from "lucide-react";
 // Note: Plus/Trash2 still used for holidays/SLA
 import { useRowHeight, saveRowHeight, ROW_HEIGHT_OPTIONS } from "@/hooks/useRowHeight";
 
@@ -13,6 +13,7 @@ import SecuritySettings from "@/components/settings/SecuritySettings";
 import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings";
 import StatusManager from "@/components/settings/StatusManager";
 import AuditLogManager from "@/components/settings/AuditLogManager";
+import UserProfileSettings from "@/components/settings/UserProfileSettings";
 import SyncroSyncPanel from "@/components/settings/SyncroSyncPanel.jsx";
 import SyncroAssetSyncPanel from "@/components/settings/SyncroAssetSyncPanel.jsx";
 import SyncroInvoiceSyncPanel from "@/components/settings/SyncroInvoiceSyncPanel.jsx";
@@ -22,7 +23,7 @@ import { Input } from "@/components/ui/input";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export default function Settings() {
-  const [tab, setTab] = useState("statuses");
+  const [tab, setTab] = useState("profile");
   const { rowHeight } = useRowHeight();
   const [statuses, setStatuses] = useState([]);
   const [workingHours, setWorkingHours] = useState([]);
@@ -78,6 +79,7 @@ export default function Settings() {
   };
 
   const tabs = [
+    { key: "profile", label: "My Profile", icon: UserCircle },
     { key: "syncro", label: "Syncro Sync", icon: RefreshCw },
     { key: "appearance", label: "Appearance", icon: Sliders },
     { key: "statuses", label: "Statuses", icon: Tag },
@@ -109,6 +111,10 @@ export default function Settings() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-background">
+        {tab === "profile" && (
+          <UserProfileSettings />
+        )}
+
         {tab === "appearance" && (
           <div className="max-w-lg">
             <h2 className="text-lg font-semibold text-foreground mb-4">Appearance</h2>
