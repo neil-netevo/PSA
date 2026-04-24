@@ -103,11 +103,35 @@ export default function NetLockManagement({ tenants, locations, devices, clients
       {/* Add Tenant Form */}
       {addingTenant && (
         <AddTenantForm
+          clients={clients}
           onSave={async (data) => {
             setLoading(true);
+            setError("");
+            // 1. Create tenant in NetLock
             const res = await base44.functions.invoke("netlockMySQL", { action: "create_tenant", ...data });
+            if (res.data?.error) { setError(res.data.error); setLoading(false); return; }
+            const tenantId = res.data?.id;
+            const tenantGuid = res.data?.guid;
+            // 2. Create default "Office" location
+            await base44.functions.invoke("netlockMySQL", { action: "create_location", tenant_id: tenantId, name: "Office", description: "" });
+            // 3. Link or create the client as Managed Services
+            if (data.client_id) {
+              await base44.entities.Client.update(data.client_id, {
+                netlock_tenant_id: String(tenantId),
+                netlock_tenant_guid: tenantGuid || "",
+                client_type: "Managed Services",
+                status: "Active",
+              });
+            } else if (data.company_name) {
+              await base44.entities.Client.create({
+                company_name: data.company_name,
+                status: "Active",
+                client_type: "Managed Services",
+                netlock_tenant_id: String(tenantId),
+                netlock_tenant_guid: tenantGuid || "",
+              });
+            }
             setLoading(false);
-            if (res.data?.error) { setError(res.data.error); return; }
             setAddingTenant(false);
             onRefresh();
           }}
@@ -253,16 +277,76 @@ export default function NetLockManagement({ tenants, locations, devices, clients
   );
 }
 
-function AddTenantForm({ onSave, onCancel, loading }) {
-  const [name, setName] = useState("");
+function AddTenantForm({ onSave, onCancel, loading, clients }) {
+  const [companyName, setCompanyName] = useState("");
   const [description, setDescription] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [search, setSearch] = useState("");
+
+  const availableClients = clients.filter(c => !c.netlock_tenant_id);
+  const filtered = availableClients.filter(c =>
+    c.company_name?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleCompanyChange = (val) => {
+    setCompanyName(val);
+    setDescription(val ? `${val} Agent` : "");
+  };
+
+  const handleClientSelect = (c) => {
+    setClientId(c.id);
+    setSearch(c.company_name);
+    handleCompanyChange(c.company_name);
+  };
+
+  // The tenant "name" in NetLock = description (e.g. "Acme Agent"), company = client name
+  const tenantName = description || companyName;
+
   return (
     <div className="border border-primary/40 rounded-xl p-4 bg-primary/5 space-y-3">
       <p className="text-sm font-medium">New Tenant</p>
-      <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Tenant name *" value={name} onChange={e => setName(e.target.value)} />
-      <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Description (optional)" value={description} onChange={e => setDescription(e.target.value)} />
+
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-muted-foreground">Link to Existing Client (optional)</label>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <input
+            className="w-full border border-border rounded-lg pl-8 pr-3 py-2 text-sm bg-background"
+            placeholder="Search clients..."
+            value={search}
+            onChange={e => { setSearch(e.target.value); setClientId(""); handleCompanyChange(e.target.value); }}
+          />
+        </div>
+        {search && !clientId && filtered.length > 0 && (
+          <div className="border border-border rounded-lg divide-y divide-border max-h-36 overflow-y-auto bg-background">
+            {filtered.map(c => (
+              <button key={c.id} className="w-full text-left px-3 py-2 text-sm hover:bg-muted" onClick={() => handleClientSelect(c)}>
+                {c.company_name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-muted-foreground">Company Name *</label>
+        <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="e.g. Acme Ltd" value={companyName} onChange={e => handleCompanyChange(e.target.value)} />
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-muted-foreground">Tenant Name / Description (auto-filled)</label>
+        <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="e.g. Acme Ltd Agent" value={description} onChange={e => setDescription(e.target.value)} />
+        <p className="text-xs text-muted-foreground">This is used as the identifier in NetLock. Default: "[Company] Agent"</p>
+      </div>
+
+      <p className="text-xs text-blue-600 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+        ✓ An "Office" location will be created automatically. The client will be set to Managed Services.
+      </p>
+
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => onSave({ name, description })} disabled={!name || loading} className="gap-1"><Check className="h-3.5 w-3.5" /> Save</Button>
+        <Button size="sm" onClick={() => onSave({ name: tenantName, description: tenantName, company_name: companyName, client_id: clientId })} disabled={!companyName || loading} className="gap-1">
+          <Check className="h-3.5 w-3.5" /> Create Tenant
+        </Button>
         <Button size="sm" variant="outline" onClick={onCancel}><X className="h-3.5 w-3.5" /></Button>
       </div>
     </div>
@@ -347,17 +431,34 @@ function LinkClientModal({ tenant, linked, clients, loading, onLink, onCreate, o
 }
 
 function EditTenantModal({ tenant, onSave, onClose, loading }) {
-  const [name, setName] = useState(tenant.name_decoded || "");
+  const [companyName, setCompanyName] = useState(tenant.company || tenant.name_decoded || "");
   const [description, setDescription] = useState(tenant.description || "");
+
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
       <div className="bg-card rounded-xl border border-border p-6 w-full max-w-md space-y-4">
         <h3 className="font-semibold">Edit Tenant</h3>
-        <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Tenant name *" value={name} onChange={e => setName(e.target.value)} />
-        <input className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background" placeholder="Description" value={description} onChange={e => setDescription(e.target.value)} />
+        <div className="space-y-1">
+          <label className="text-xs font-medium text-muted-foreground">Company Name *</label>
+          <input
+            className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
+            placeholder="Company name"
+            value={companyName}
+            onChange={e => setCompanyName(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs font-medium text-muted-foreground">Tenant Name / Description</label>
+          <input
+            className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-background"
+            placeholder="e.g. Acme Ltd Agent"
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+          />
+        </div>
         <div className="flex gap-2 justify-end">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => onSave({ name, description })} disabled={!name || loading}>Save</Button>
+          <Button onClick={() => onSave({ name: description || companyName, description: description || companyName, company_name: companyName })} disabled={!companyName || loading}>Save</Button>
         </div>
       </div>
     </div>

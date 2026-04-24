@@ -232,12 +232,13 @@ Deno.serve(async (req) => {
 
     // Update tenant
     if (action === "update_tenant") {
-      const { tenant_id, name, description } = body;
+      const { tenant_id, name, description, company_name } = body;
       if (!tenant_id) return Response.json({ error: "tenant_id required" }, { status: 400 });
-      const plainName = name.trim();
+      const tenantName = (name || description || "").trim();
+      const company = (company_name || tenantName).trim();
       await conn.query(
         `UPDATE tenants SET name = ?, company = ?, description = ? WHERE id = ?`,
-        [plainName, plainName, description || '', parseInt(tenant_id)]
+        [tenantName, company, description || tenantName, parseInt(tenant_id)]
       );
       return Response.json({ success: true });
     }
