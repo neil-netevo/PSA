@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { ShieldCheck, Plus, Eye, EyeOff, Lock, Search, AlertTriangle, Play } from "lucide-react";
+import { ShieldCheck, Plus, Eye, EyeOff, Lock, Search, AlertTriangle, Play, X, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -15,13 +15,19 @@ export default function Security() {
   const [contacts, setContacts] = useState([]);
   const [form, setForm] = useState({ name: "", credential_type: "Login", client_id: "", contact_id: "", username: "", encrypted_password: "", url: "", notes: "" });
   const [loading, setLoading] = useState(true);
+  const [showPenTestModal, setShowPenTestModal] = useState(false);
+  const [products, setProducts] = useState([]);
+  const [penTestForm, setPenTestForm] = useState({ client_id: "", target: "", test_type: "Port Scan", product_id: "", scope_notes: "" });
+  const [productSearch, setProductSearch] = useState("");
+  const [savingPenTest, setSavingPenTest] = useState(false);
 
   useEffect(() => {
     Promise.all([
       base44.entities.SecureCredential.list(),
       base44.entities.PenTestResult.list("-created_date"),
-      base44.entities.Client.list()
-    ]).then(([c, p, cl]) => { setCredentials(c); setPenTests(p); setClients(cl); setLoading(false); });
+      base44.entities.Client.list(),
+      base44.entities.Product.filter({ product_type: "Service" }),
+    ]).then(([c, p, cl, prods]) => { setCredentials(c); setPenTests(p); setClients(cl); setProducts(prods); setLoading(false); });
   }, []);
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
@@ -44,15 +50,30 @@ export default function Security() {
     setContacts([]);
   };
 
-  const startPenTest = async () => {
-    const clientId = prompt("Client ID (or leave blank):") || "";
-    const target = prompt("Target IP/Domain:");
-    if (!target) return;
-    const type = prompt("Test type (Port Scan/Vulnerability Scan/Web App Scan/Network Audit/Full Assessment):") || "Port Scan";
-    await base44.entities.PenTestResult.create({ client_id: clientId, target, test_type: type, status: "Scheduled", findings: [] });
+  const savePenTest = async () => {
+    if (!penTestForm.target) return;
+    setSavingPenTest(true);
+    const selectedProduct = products.find(p => p.id === penTestForm.product_id);
+    await base44.entities.PenTestResult.create({
+      client_id: penTestForm.client_id || undefined,
+      target: penTestForm.target,
+      test_type: penTestForm.test_type,
+      scope_notes: penTestForm.scope_notes || (selectedProduct ? `Product: ${selectedProduct.name}` : ""),
+      status: "Scheduled",
+      findings: [],
+    });
     const tests = await base44.entities.PenTestResult.list("-created_date");
     setPenTests(tests);
+    setSavingPenTest(false);
+    setShowPenTestModal(false);
+    setPenTestForm({ client_id: "", target: "", test_type: "Port Scan", product_id: "", scope_notes: "" });
+    setProductSearch("");
   };
+
+  const filteredProducts = products.filter(p =>
+    p.name?.toLowerCase().includes(productSearch.toLowerCase()) ||
+    p.sku?.toLowerCase().includes(productSearch.toLowerCase())
+  );
 
   const filteredCreds = credentials.filter(c => c.name?.toLowerCase().includes(search.toLowerCase()) || c.username?.toLowerCase().includes(search.toLowerCase()));
 
@@ -127,7 +148,7 @@ export default function Security() {
       {tab === "pentest" && (
         <div className="space-y-4">
           <div className="flex justify-end">
-            <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white" onClick={startPenTest}>
+            <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white" onClick={() => setShowPenTestModal(true)}>
               <Play className="h-4 w-4 mr-1" /> New Pen Test
             </Button>
           </div>
@@ -169,6 +190,69 @@ export default function Security() {
                 )}
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {showPenTestModal && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-xl">
+            <div className="flex items-center justify-between p-4 border-b border-border">
+              <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-red-500" /> New Pen Test
+              </h2>
+              <button onClick={() => setShowPenTestModal(false)}><X className="h-5 w-5 text-muted-foreground" /></button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Client</label>
+                <select value={penTestForm.client_id} onChange={e => setPenTestForm(f => ({ ...f, client_id: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                  <option value="">— Select Client —</option>
+                  {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Target IP / Domain / CIDR *</label>
+                <Input placeholder="e.g. 192.168.1.0/24 or example.com" value={penTestForm.target} onChange={e => setPenTestForm(f => ({ ...f, target: e.target.value }))} className="text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Test Type</label>
+                <select value={penTestForm.test_type} onChange={e => setPenTestForm(f => ({ ...f, test_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                  {["Port Scan", "Vulnerability Scan", "Web App Scan", "Network Audit", "Full Assessment"].map(v => <option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block flex items-center gap-1"><Package className="h-3 w-3" /> Link to Product / Service (optional)</label>
+                <Input placeholder="Search products..." value={productSearch} onChange={e => { setProductSearch(e.target.value); setPenTestForm(f => ({ ...f, product_id: "" })); }} className="text-sm mb-1" />
+                {productSearch && filteredProducts.length > 0 && !penTestForm.product_id && (
+                  <div className="border border-border rounded-lg divide-y divide-border max-h-36 overflow-y-auto bg-background">
+                    {filteredProducts.map(p => (
+                      <button key={p.id} className="w-full text-left px-3 py-2 text-sm hover:bg-muted flex items-center justify-between" onClick={() => { setPenTestForm(f => ({ ...f, product_id: p.id })); setProductSearch(p.name); }}>
+                        <span>{p.name}</span>
+                        <span className="text-xs text-muted-foreground">£{(p.sell_price || 0).toFixed(2)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {penTestForm.product_id && (
+                  <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-sm text-blue-700">
+                    <Package className="h-3.5 w-3.5" />
+                    {products.find(p => p.id === penTestForm.product_id)?.name}
+                    <button className="ml-auto" onClick={() => { setPenTestForm(f => ({ ...f, product_id: "" })); setProductSearch(""); }}><X className="h-3.5 w-3.5" /></button>
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Scope / Notes</label>
+                <textarea rows={2} value={penTestForm.scope_notes} onChange={e => setPenTestForm(f => ({ ...f, scope_notes: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" placeholder="e.g. Exclude 192.168.1.1, authorised by client on 24/04/2026" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 p-4 border-t border-border">
+              <Button variant="outline" onClick={() => setShowPenTestModal(false)}>Cancel</Button>
+              <Button onClick={savePenTest} disabled={!penTestForm.target || savingPenTest} className="bg-red-600 hover:bg-red-700 text-white">
+                {savingPenTest ? "Saving..." : "Create Test"}
+              </Button>
+            </div>
           </div>
         </div>
       )}
