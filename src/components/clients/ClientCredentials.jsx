@@ -4,6 +4,7 @@ import { Plus, Eye, EyeOff, Lock, Trash2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+const ALL_CRED_TYPES = ["Login", "Windows Login", "BIOS/PIN", "Bitlocker Key", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"];
 const BLANK = { name: "", credential_type: "Login", username: "", encrypted_password: "", url: "", notes: "" };
 
 export default function ClientCredentials({ clientId, credentials, onRefresh }) {
@@ -127,7 +128,7 @@ export default function ClientCredentials({ clientId, credentials, onRefresh }) 
                 <label className="text-xs text-muted-foreground mb-1 block">Type</label>
                 <select value={form.credential_type} onChange={e => setForm(f => ({ ...f, credential_type: e.target.value }))}
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                  {["Login", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"].map(v => <option key={v}>{v}</option>)}
+                  {ALL_CRED_TYPES.map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
               <div>

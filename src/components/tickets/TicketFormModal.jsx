@@ -6,7 +6,8 @@ import {
   Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
   ClipboardList, Zap, MessageSquare, CheckCircle, ChevronRight, Circle,
   Info, AlertCircle, Clock, Send, Trash2, Lock, Mail as MailIcon,
-  CheckCircle2, AlertTriangle, Package, FileText, Briefcase
+  CheckCircle2, AlertTriangle, Package, FileText, Briefcase,
+  Eye, EyeOff, Plus, Copy, KeyRound
 } from "lucide-react";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
@@ -480,6 +481,138 @@ function CommsSection({ ticketId, ticket, client }) {
   );
 }
 
+const ASSET_CRED_TYPES = ["Windows Login", "BIOS/PIN", "Bitlocker Key", "Login", "SSH Key", "Other"];
+
+function DevicePasswordsSection({ assetId, clientId }) {
+  const [credentials, setCredentials] = useState([]);
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({ name: "", credential_type: "Windows Login", username: "", encrypted_password: "", notes: "" });
+  const [editCred, setEditCred] = useState(null);
+  const [showPassIds, setShowPassIds] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  const load = () => {
+    if (!assetId) return;
+    base44.entities.SecureCredential.filter({ asset_id: assetId }).then(setCredentials);
+  };
+
+  useEffect(() => { load(); }, [assetId]);
+
+  const openAdd = () => { setForm({ name: "", credential_type: "Windows Login", username: "", encrypted_password: "", notes: "" }); setEditCred(null); setShowModal(true); };
+  const openEdit = (c) => { setForm({ name: c.name, credential_type: c.credential_type, username: c.username || "", encrypted_password: c.encrypted_password || "", notes: c.notes || "" }); setEditCred(c); setShowModal(true); };
+
+  const save = async () => {
+    setSaving(true);
+    const data = { ...form, asset_id: assetId, client_id: clientId };
+    if (editCred?.id) await base44.entities.SecureCredential.update(editCred.id, data);
+    else await base44.entities.SecureCredential.create(data);
+    setSaving(false);
+    setShowModal(false);
+    load();
+  };
+
+  const deleteCred = async (id) => {
+    if (!confirm("Delete this credential?")) return;
+    await base44.entities.SecureCredential.delete(id);
+    load();
+  };
+
+  if (!assetId) return (
+    <p className="text-xs text-muted-foreground bg-muted rounded-lg p-3">Select or save an asset/device first to manage its passwords.</p>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <Button size="sm" variant="outline" onClick={openAdd} className="gap-1.5 text-xs h-7">
+          <Plus className="h-3 w-3" /> Add Password
+        </Button>
+      </div>
+
+      {credentials.length === 0 ? (
+        <p className="text-xs text-muted-foreground text-center py-4">No passwords stored for this device.</p>
+      ) : (
+        <div className="space-y-2">
+          {credentials.map(c => (
+            <div key={c.id} className="bg-muted border border-border rounded-lg px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-medium text-foreground">{c.name}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-background text-muted-foreground text-[10px] border border-border">{c.credential_type}</span>
+                  </div>
+                  {c.username && <p className="text-[10px] text-muted-foreground mt-0.5 font-mono">User: {c.username}</p>}
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="font-mono text-xs text-foreground">{showPassIds[c.id] ? c.encrypted_password : "••••••••"}</span>
+                    <button onClick={() => setShowPassIds(p => ({ ...p, [c.id]: !p[c.id] }))} className="text-muted-foreground hover:text-foreground">
+                      {showPassIds[c.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                    </button>
+                    <button onClick={() => navigator.clipboard.writeText(c.encrypted_password)} className="text-muted-foreground hover:text-foreground">
+                      <Copy className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+                <div className="flex gap-1 flex-shrink-0">
+                  <button onClick={() => openEdit(c)} className="h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-background">
+                    <Wrench className="h-3 w-3" />
+                  </button>
+                  <button onClick={() => deleteCred(c.id)} className="h-6 w-6 flex items-center justify-center rounded text-red-400 hover:text-red-600">
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showModal && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
+          <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-xl">
+            <div className="flex items-center justify-between p-4 border-b border-border">
+              <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+                <Lock className="h-4 w-4 text-blue-500" />
+                {editCred ? "Edit Password" : "Add Device Password"}
+              </h2>
+              <button onClick={() => setShowModal(false)} className="text-muted-foreground hover:text-foreground">✕</button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Name *</label>
+                <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Windows Admin" className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Type</label>
+                <select value={form.credential_type} onChange={e => setForm(f => ({ ...f, credential_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                  {ASSET_CRED_TYPES.map(v => <option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Username</label>
+                <input value={form.username} onChange={e => setForm(f => ({ ...f, username: e.target.value }))} placeholder="e.g. Administrator" className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Password / Key</label>
+                <input value={form.encrypted_password} onChange={e => setForm(f => ({ ...f, encrypted_password: e.target.value }))} placeholder="Password or recovery key" className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Notes</label>
+                <input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder="Optional" className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 p-4 border-t border-border">
+              <Button variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
+              <Button onClick={save} disabled={saving || !form.name} className="bg-blue-600 hover:bg-blue-700">
+                {saving ? "Saving..." : "Save"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
   const getDefault3WorkingDays = () => {
     const d = new Date();
@@ -755,6 +888,14 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
               </div>
             </div>
+
+            {/* Device Passwords (Workshop Repair & Managed Services) */}
+            {(form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
+              <div className="border-b border-border px-5 py-5 bg-background">
+                <SectionHeading icon={KeyRound} title="Device Passwords" color="text-blue-500" />
+                <DevicePasswordsSection assetId={form.asset_id} clientId={form.client_id} />
+              </div>
+            )}
 
             {/* Accessories (Workshop only) */}
             {form.ticket_type === "Workshop Repair" && (
