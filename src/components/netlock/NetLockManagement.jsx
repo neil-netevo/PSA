@@ -55,9 +55,25 @@ export default function NetLockManagement({ tenants, locations, devices, clients
     if (!confirm(`Delete tenant "${tenant.name_decoded}"? This cannot be undone.`)) return;
     setError("");
     setLoading(true);
-    const res = await base44.functions.invoke("netlockMySQL", { action: "delete_tenant", tenant_id: tenant.id });
-    setLoading(false);
-    if (res.data?.error) { setError(res.data.error); return; }
+    let res = await base44.functions.invoke("netlockMySQL", { action: "delete_tenant", tenant_id: tenant.id });
+    if (res.data?.error) {
+      // If it failed due to locations, offer force delete
+      if (res.data.error.includes("location")) {
+        setLoading(false);
+        if (confirm(`${res.data.error}\n\nDo you want to delete all locations and the tenant?`)) {
+          setLoading(true);
+          res = await base44.functions.invoke("netlockMySQL", { action: "force_delete_tenant", tenant_id: tenant.id });
+          setLoading(false);
+          if (res.data?.error) { setError(res.data.error); return; }
+        } else { return; }
+      } else {
+        setLoading(false);
+        setError(res.data.error);
+        return;
+      }
+    } else {
+      setLoading(false);
+    }
     onRefresh();
   };
 
