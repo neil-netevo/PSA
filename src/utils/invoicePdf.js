@@ -53,7 +53,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
         </div>
         <div style="margin-bottom: 20px; border-top: 2px solid #333; padding-top: 15px;">
           <strong style="font-size: 15px;">Bill To:</strong><br>
-          <span style="font-size: 14px;">${client?.company_name || ""}<br>
+          <span style="font-size: 15px;">${client?.company_name || ""}<br>
           ${client?.address_line1 || ""}<br>
           ${client?.city || ""} ${client?.postcode || ""}</span>
         </div>
