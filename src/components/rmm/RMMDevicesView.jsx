@@ -154,7 +154,7 @@ function TableView({ devices, clientMap, contractMap, tenants, onSelectDevice })
                   </Badge>
                 </td>
                 <td className="px-4 py-3">
-                   <div className="flex items-center gap-1">
+                   <div className="flex items-center gap-2.5">
                      <button className="text-muted-foreground hover:text-foreground" onClick={() => onSelectDevice(d)} title="View details">
                        <ExternalLink className="h-3.5 w-3.5" />
                      </button>
