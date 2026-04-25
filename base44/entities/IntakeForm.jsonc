@@ -1,0 +1,54 @@
+{
+  "name": "IntakeForm",
+  "type": "object",
+  "properties": {
+    "ticket_id": {
+      "type": "string",
+      "title": "Ticket"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "asset_id": {
+      "type": "string",
+      "title": "Asset"
+    },
+    "customer_name": {
+      "type": "string",
+      "title": "Customer Name"
+    },
+    "customer_signature": {
+      "type": "string",
+      "title": "Customer Signature (base64)"
+    },
+    "signed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Signed At"
+    },
+    "device_description": {
+      "type": "string",
+      "title": "Device Description"
+    },
+    "reported_issue": {
+      "type": "string",
+      "title": "Reported Issue"
+    },
+    "accessories": {
+      "type": "object",
+      "title": "Accessories Left"
+    },
+    "terms_accepted": {
+      "type": "boolean",
+      "title": "Terms Accepted"
+    },
+    "staff_name": {
+      "type": "string",
+      "title": "Staff Member"
+    }
+  },
+  "required": [
+    "ticket_id"
+  ]
+}

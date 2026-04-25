@@ -17,6 +17,8 @@ import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import RichTextEditor from "@/components/tickets/RichTextEditor";
+import IntakeFormViewer from "@/components/tickets/IntakeFormViewer";
+import IntakeFormModal from "@/components/tickets/IntakeFormModal";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -627,6 +629,8 @@ export default function TicketDetail() {
   const [sidebarAsset, setSidebarAsset] = useState(null);
   const [linkedInvoices, setLinkedInvoices] = useState([]);
   const [showMoreBtn, setShowMoreBtn] = useState(false);
+  const [showIntakeModal, setShowIntakeModal] = useState(false);
+  const [intakeFormKey, setIntakeFormKey] = useState(0);
   const scrollBodyRef = useRef(null);
 
   useEffect(() => {
@@ -910,6 +914,26 @@ export default function TicketDetail() {
             <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
           </CollapsibleSection>
 
+          {/* ── Intake Form (Workshop Repair only) ── */}
+          {ticket.ticket_type === "Workshop Repair" && (
+            <CollapsibleSection
+              icon={ClipboardList}
+              title="Customer Intake Form"
+              color="text-green-600"
+              defaultOpen={true}
+              badge="Signature required"
+            >
+              <IntakeFormViewer
+                key={intakeFormKey}
+                ticketId={ticket.id}
+                ticket={ticket}
+                client={client}
+                asset={assets.find(a => a.id === ticket.asset_id) || null}
+                onRequestSign={() => setShowIntakeModal(true)}
+              />
+            </CollapsibleSection>
+          )}
+
           {/* ── Workflow ── */}
           <CollapsibleSection
             icon={ClipboardList}
@@ -956,6 +980,19 @@ export default function TicketDetail() {
         )}
 
       </div>
+
+      {showIntakeModal && ticket && (
+        <IntakeFormModal
+          ticket={ticket}
+          client={client}
+          asset={assets.find(a => a.id === ticket.asset_id) || null}
+          onClose={() => setShowIntakeModal(false)}
+          onSaved={() => {
+            setShowIntakeModal(false);
+            setIntakeFormKey(k => k + 1);
+          }}
+        />
+      )}
 
       {showAssetModal && (
         <AssetFormModal

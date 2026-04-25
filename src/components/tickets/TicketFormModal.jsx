@@ -484,13 +484,14 @@ function CommsSection({ ticketId, ticket, client }) {
 
 const ASSET_CRED_TYPES = ["Windows Login", "BIOS/PIN", "Bitlocker Key", "Login", "SSH Key", "Other"];
 
-function DevicePasswordsSection({ assetId, clientId }) {
+function DevicePasswordsSection({ assetId, clientId, newAssetData, onAssetCreated }) {
   const [credentials, setCredentials] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({ name: "", credential_type: "Windows Login", username: "", encrypted_password: "", notes: "" });
   const [editCred, setEditCred] = useState(null);
   const [showPassIds, setShowPassIds] = useState({});
   const [saving, setSaving] = useState(false);
+  const [creatingAsset, setCreatingAsset] = useState(false);
 
   const load = () => {
     if (!assetId) return;
@@ -499,7 +500,29 @@ function DevicePasswordsSection({ assetId, clientId }) {
 
   useEffect(() => { load(); }, [assetId]);
 
-  const openAdd = () => { setForm({ name: "", credential_type: "Windows Login", username: "", encrypted_password: "", notes: "" }); setEditCred(null); setShowModal(true); };
+  // If no assetId yet, offer to save asset first then open password modal
+  const handleAddPassword = async () => {
+    if (assetId) {
+      // Asset already exists, open modal directly
+      setForm({ name: "", credential_type: "Windows Login", username: "", encrypted_password: "", notes: "" });
+      setEditCred(null);
+      setShowModal(true);
+      return;
+    }
+    // Need to create asset first
+    setCreatingAsset(true);
+    let name = newAssetData?.name?.trim();
+    const assetPayload = name
+      ? { ...newAssetData, client_id: clientId, status: "Active" }
+      : { name: "Enter Later", asset_type: "Other", client_id: clientId, status: "Active" };
+    const created = await base44.entities.Asset.create(assetPayload);
+    setCreatingAsset(false);
+    onAssetCreated(created);
+    setForm({ name: "", credential_type: "Windows Login", username: "", encrypted_password: "", notes: "" });
+    setEditCred(null);
+    setShowModal(true);
+  };
+
   const openEdit = (c) => { setForm({ name: c.name, credential_type: c.credential_type, username: c.username || "", encrypted_password: c.encrypted_password || "", notes: c.notes || "" }); setEditCred(c); setShowModal(true); };
 
   const save = async () => {
@@ -518,18 +541,24 @@ function DevicePasswordsSection({ assetId, clientId }) {
     load();
   };
 
-  if (!assetId) return (
-    <p className="text-xs text-muted-foreground bg-muted rounded-lg p-3">Select or save an asset/device first to manage its passwords.</p>
+  if (!assetId && !clientId) return (
+    <p className="text-xs text-muted-foreground bg-muted rounded-lg p-3">Select a client first to manage device passwords.</p>
   );
 
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <Button size="sm" variant="outline" onClick={openAdd} className="gap-1.5 text-xs h-7">
-          <Plus className="h-3 w-3" /> Add Password
+        <Button size="sm" variant="outline" onClick={handleAddPassword} disabled={creatingAsset} className="gap-1.5 text-xs h-7">
+          {creatingAsset ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+          {creatingAsset ? "Saving asset..." : "Add Password"}
         </Button>
       </div>
 
+      {!assetId && (
+        <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/30 rounded-lg p-2.5 mb-2">
+          Clicking "Add Password" will save the asset details entered above (or create one called "Enter Later" if none entered).
+        </p>
+      )}
       {credentials.length === 0 ? (
         <p className="text-xs text-muted-foreground text-center py-4">No passwords stored for this device.</p>
       ) : (
@@ -897,7 +926,16 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             {(form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
               <div className="border-b border-border px-5 py-5 bg-background">
                 <SectionHeading icon={KeyRound} title="Device Passwords" color="text-blue-500" />
-                <DevicePasswordsSection assetId={form.asset_id} clientId={form.client_id} />
+                <DevicePasswordsSection
+                  assetId={form.asset_id}
+                  clientId={form.client_id}
+                  newAssetData={newAssetData}
+                  onAssetCreated={(createdAsset) => {
+                    set("asset_id", createdAsset.id);
+                    setNewAssetData(null);
+                    setAssets(prev => [...prev, createdAsset]);
+                  }}
+                />
               </div>
             )}
 
