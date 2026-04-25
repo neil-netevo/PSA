@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package, LayoutGrid, List, TrendingUp } from "lucide-react";
+import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package, LayoutGrid, List, TrendingUp, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
+
+const TILL_CLIENT_NAME = "Till1 Register";
 
 export default function EPOS() {
   const [products, setProducts] = useState([]);
@@ -29,6 +31,8 @@ export default function EPOS() {
   const [inStockOnly, setInStockOnly] = useState(true);
   const [priceKeypad, setPriceKeypad] = useState(null); // { idx, value }
   const [sales, setSales] = useState([]);
+  const [tillClient, setTillClient] = useState(null);
+  const [showRecentSales, setShowRecentSales] = useState(false);
   const paymentMethods = usePaymentMethods();
   const barcodeRef = useRef();
 
@@ -38,7 +42,19 @@ export default function EPOS() {
       base44.entities.ProductCategory.list(),
       base44.entities.Client.filter({ status: "Active" }),
       base44.entities.Sale.list("-created_date"),
-    ]).then(([p, c, cl, s]) => { setProducts(p); setCategories(c); setClients(cl); setSales(s); setLoading(false); });
+    ]).then(async ([p, c, cl, s]) => {
+      setProducts(p);
+      setCategories(c);
+      setClients(cl);
+      setSales(s);
+      // Find or create the Till1 Register client
+      let till = cl.find(x => x.company_name === TILL_CLIENT_NAME);
+      if (!till) {
+        till = await base44.entities.Client.create({ company_name: TILL_CLIENT_NAME, client_type: "Retail", status: "Active" });
+      }
+      setTillClient(till);
+      setLoading(false);
+    });
   }, []);
 
   const topSellerIds = useMemo(() => {
@@ -128,48 +144,96 @@ export default function EPOS() {
   };
 
   const completeSale = async () => {
+    const saleNum = `EPOS${Date.now().toString().slice(-6)}`;
+    const effectiveClientId = client?.id || tillClient?.id || null;
+    const effectiveClientName = client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : TILL_CLIENT_NAME;
+    const amountPaid = parseFloat(amountTendered || total);
+
+    // Build invoice line items from cart
+    const invoiceItems = cart.map(i => ({
+      description: i.name,
+      quantity: i.qty,
+      unit_price: i.price,
+      vat_rate: i.vat_rate || 20,
+      total: i.price * i.qty,
+    }));
+
+    // Create invoice first
+    const invoiceNum = await base44.functions.invoke("getNextInvoiceNumber", {});
+    const invoice = await base44.entities.Invoice.create({
+      invoice_number: invoiceNum?.data?.invoice_number || saleNum,
+      client_id: effectiveClientId,
+      status: "Paid",
+      invoice_date: new Date().toISOString().split("T")[0],
+      due_date: new Date().toISOString().split("T")[0],
+      items: invoiceItems,
+      subtotal,
+      vat_amount: vatAmount,
+      total,
+      amount_paid: amountPaid,
+      payment_terms: "Immediate",
+      source_type: "EPOS",
+      source_id: saleNum,
+      notes: `EPOS Sale — ${paymentType}`,
+    });
+
     const saleData = {
-      sale_number: `EPOS${Date.now().toString().slice(-6)}`,
-      client_id: client?.id || null,
-      client_name: client ? client.company_name : "Till1 Register",
+      sale_number: saleNum,
+      client_id: effectiveClientId,
+      client_name: effectiveClientName,
       items: cart, subtotal, vat_amount: vatAmount, total,
-      amount_paid: parseFloat(amountTendered || total),
+      amount_paid: amountPaid,
       change: Math.max(0, change),
       payment_type: paymentType,
       deposit_amount: parseFloat(depositAmount || 0),
       status: depositAmount ? "Deposit Taken" : "Completed",
+      invoice_id: invoice.id,
       served_by: "Operator"
     };
     const sale = await base44.entities.Sale.create(saleData);
+
     for (const item of cart) {
       const prod = products.find(p => p.id === item.product_id);
       if (prod && prod.product_type !== "Service") {
         await base44.entities.Product.update(prod.id, { stock_quantity: (prod.stock_quantity || 0) - item.qty });
       }
     }
-    setLastSale(sale);
+
+    setSales(prev => [sale, ...prev]);
+    setLastSale({ sale, invoice, cartSnapshot: cart, clientSnapshot: client });
     setCart([]);
     setShowPayModal(false);
     setAmountTendered("");
+    setDepositAmount("");
   };
 
-  const printReceipt = async () => {
+  const printReceiptFromSale = async (saleObj, invoiceObj, cartItems, saleClient) => {
     const { printWithSettings } = await import("@/utils/printWithSettings.js");
-    const saleNum = lastSale?.sale_number || "";
-    const now = new Date();
-    const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + " " + now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    const customerName = client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : "Walk-in Customer";
-    const customerEmail = client?.email || "";
-    const customerAddr = [client?.address_line1, client?.city, client?.postcode].filter(Boolean).join(", ");
-    const customerPhone = client?.mobile || client?.phone || "";
+    const saleNum = saleObj?.sale_number || "";
+    const saleDate = saleObj?.created_date ? new Date(saleObj.created_date) : new Date();
+    const dateStr = saleDate.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + " " + saleDate.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const effectiveClient = saleClient?.company_name !== TILL_CLIENT_NAME ? saleClient : null;
+    const customerName = effectiveClient ? (effectiveClient.company_name || `${effectiveClient.first_name || ""} ${effectiveClient.last_name || ""}`.trim()) : null;
+    const customerEmail = effectiveClient?.email || "";
+    const customerAddr = [effectiveClient?.address_line1, effectiveClient?.city, effectiveClient?.postcode].filter(Boolean).join(", ");
+    const customerPhone = effectiveClient?.mobile || effectiveClient?.phone || "";
+    const items = cartItems || saleObj?.items || [];
+    const saleSubtotal = saleObj?.subtotal ?? items.reduce((s, i) => s + (i.price * i.qty), 0);
+    const saleVat = saleObj?.vat_amount ?? 0;
+    const saleTotal = saleObj?.total ?? saleSubtotal + saleVat;
+    const saleAmountPaid = saleObj?.amount_paid ?? saleTotal;
+    const salePaymentType = saleObj?.payment_type || "";
+    const saleChange = saleObj?.change || 0;
+    const invoiceNum = invoiceObj?.invoice_number || "";
 
-    // Items: product name, qty, unit price, line total
-    const itemRows = cart.map(i => {
-      const lineTotal = (i.price * i.qty);
+    const itemRows = items.map(i => {
+      const price = i.price ?? i.unit_price ?? 0;
+      const qty = i.qty ?? i.quantity ?? 1;
+      const lineTotal = price * qty;
       return `<tr>
         <td style="padding:4px 0;vertical-align:top;font-size:11px">
-          ${i.name}
-          <div style="font-size:10px;color:#555;margin-top:1px">${i.qty} × £${i.price.toFixed(2)}</div>
+          ${i.name || i.description || ""}
+          <div style="font-size:10px;color:#555;margin-top:1px">${qty} × £${Number(price).toFixed(2)}</div>
         </td>
         <td style="padding:4px 0;text-align:right;vertical-align:top;font-size:11px;white-space:nowrap">£${lineTotal.toFixed(2)}</td>
       </tr>`;
@@ -211,12 +275,13 @@ export default function EPOS() {
 
       <div class="center" style="margin:4px 0">
         <div style="font-size:11px">Receipt Number: ${saleNum}</div>
-        <div style="font-size:11px">Payment Date: ${dateStr}</div>
+        ${invoiceNum ? `<div style="font-size:10px;color:#555">Invoice: ${invoiceNum}</div>` : ""}
+        <div style="font-size:11px">Date: ${dateStr}</div>
       </div>
 
       <hr class="divider-dash"/>
 
-      ${client ? `<div style="margin:4px 0;font-size:11px">
+      ${customerName ? `<div style="margin:4px 0;font-size:11px">
         <div class="bold">${customerName}</div>
         ${customerEmail ? `<div>${customerEmail}</div>` : ""}
         ${customerAddr ? `<div>${customerAddr}</div>` : ""}
@@ -231,22 +296,20 @@ export default function EPOS() {
             <th class="col-head" style="text-align:right;width:60px">Total</th>
           </tr>
         </thead>
-        <tbody>
-          ${itemRows}
-        </tbody>
+        <tbody>${itemRows}</tbody>
       </table>
 
       <hr class="divider-dash"/>
 
-      <div class="summary-row"><span class="summary-label">Invoice Subtotal:</span><span class="summary-val">£${subtotal.toFixed(2)}</span></div>
-      <div class="summary-row"><span class="summary-label">Invoice VAT:</span><span class="summary-val">£${vatAmount.toFixed(2)}</span></div>
-      <div class="summary-row"><span class="summary-label">Invoice Total:</span><span class="summary-val">£${total.toFixed(2)}</span></div>
+      <div class="summary-row"><span class="summary-label">Subtotal:</span><span class="summary-val">£${Number(saleSubtotal).toFixed(2)}</span></div>
+      <div class="summary-row"><span class="summary-label">VAT:</span><span class="summary-val">£${Number(saleVat).toFixed(2)}</span></div>
+      <div class="summary-row"><span class="summary-label">Total:</span><span class="summary-val">£${Number(saleTotal).toFixed(2)}</span></div>
 
       <hr class="divider-dash"/>
 
-      <div class="summary-row"><span class="summary-label">Payment Method:</span><span class="summary-val">${paymentType}</span></div>
-      <div class="summary-row pay-total"><span class="summary-label">Payment Amount:</span><span class="summary-val">£${parseFloat(amountTendered || total).toFixed(2)}</span></div>
-      ${change > 0 ? `<div class="summary-row"><span class="summary-label">Change Given:</span><span class="summary-val">£${change.toFixed(2)}</span></div>` : ""}
+      <div class="summary-row"><span class="summary-label">Payment Method:</span><span class="summary-val">${salePaymentType}</span></div>
+      <div class="summary-row pay-total"><span class="summary-label">Amount Paid:</span><span class="summary-val">£${Number(saleAmountPaid).toFixed(2)}</span></div>
+      ${saleChange > 0 ? `<div class="summary-row"><span class="summary-label">Change Given:</span><span class="summary-val">£${Number(saleChange).toFixed(2)}</span></div>` : ""}
 
       <hr class="divider"/>
 
@@ -259,6 +322,27 @@ export default function EPOS() {
     </body></html>`;
 
     await printWithSettings(receiptHtml, "receipts");
+  };
+
+  const printReceipt = async () => {
+    if (!lastSale) return;
+    await printReceiptFromSale(lastSale.sale, lastSale.invoice, lastSale.cartSnapshot, lastSale.clientSnapshot);
+  };
+
+  const reprintSale = async (sale) => {
+    // For reprints, fetch the linked invoice if available
+    let invoice = null;
+    if (sale.invoice_id) {
+      const invs = await base44.entities.Invoice.filter({ id: sale.invoice_id });
+      invoice = invs[0] || null;
+    }
+    // Resolve client (skip if it's the till client)
+    let saleClient = null;
+    if (sale.client_id && sale.client_id !== tillClient?.id) {
+      const cls = await base44.entities.Client.filter({ id: sale.client_id });
+      saleClient = cls[0] || null;
+    }
+    await printReceiptFromSale(sale, invoice, sale.items, saleClient);
   };
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
@@ -288,6 +372,9 @@ export default function EPOS() {
             </label>
             <Button variant="outline" size="sm" onClick={() => setShowManual(true)} className="flex-shrink-0">
               <Plus className="h-4 w-4 mr-1" /> Manual
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setShowRecentSales(true)} className="flex-shrink-0">
+              <History className="h-4 w-4 mr-1" /> Recent
             </Button>
           </div>
           {/* L1 Categories */}
@@ -477,6 +564,36 @@ export default function EPOS() {
                 if (manualItem.name) { addToCart({ id: `manual-${Date.now()}`, name: manualItem.name, sell_price: manualItem.price, vat_rate: 20, product_type: "Service" }); }
                 setManualItem({ name: "", price: 0 }); setShowManual(false);
               }}>Add</Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Recent Sales Modal */}
+      {showRecentSales && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b border-border">
+              <h3 className="font-semibold text-foreground">Recent EPOS Sales</h3>
+              <button onClick={() => setShowRecentSales(false)} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="overflow-y-auto flex-1 p-3 space-y-2">
+              {sales.filter(s => s.sale_number?.startsWith("EPOS")).slice(0, 50).map(sale => (
+                <div key={sale.id} className="flex items-center justify-between bg-muted rounded-lg px-3 py-2 gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">{sale.sale_number}</p>
+                    <p className="text-xs text-muted-foreground">{sale.client_name} · {new Date(sale.created_date).toLocaleString("en-GB", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })}</p>
+                    <p className="text-xs text-muted-foreground">{sale.payment_type} · {sale.status}</p>
+                  </div>
+                  <p className="text-sm font-bold text-foreground whitespace-nowrap">£{Number(sale.total).toFixed(2)}</p>
+                  <Button size="sm" variant="outline" onClick={() => reprintSale(sale)} className="flex-shrink-0">
+                    <Printer className="h-3.5 w-3.5 mr-1" /> Reprint
+                  </Button>
+                </div>
+              ))}
+              {sales.filter(s => s.sale_number?.startsWith("EPOS")).length === 0 && (
+                <p className="text-muted-foreground text-sm text-center py-8">No EPOS sales found</p>
+              )}
             </div>
           </div>
         </div>
