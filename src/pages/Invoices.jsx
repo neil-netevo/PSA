@@ -539,7 +539,7 @@ export default function Invoices() {
                            <DropdownMenuTrigger asChild>
                              <Button variant="ghost" size="icon" className="h-7 w-7"><MoreVertical className="h-3.5 w-3.5 text-foreground" /></Button>
                            </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40">
+                          <DropdownMenuContent align="end" className="w-40 bg-card opacity-100">
                             <DropdownMenuItem onClick={() => { setEditInvoice(inv); setShowModal(true); }} className="text-foreground opacity-100">Edit</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} className="text-green-600 opacity-100">Record Payment</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-blue-500 opacity-100">Manage Payments</DropdownMenuItem>
