@@ -71,32 +71,42 @@ export async function printWithSettings(html, jobKey, overrideConfig) {
     ? html.replace("</head>", `${pageRule}</head>`)
     : pageRule + html;
 
-  // Print the required number of copies
+  // Print the required number of copies using a hidden iframe (no print dialog shown)
   for (let i = 0; i < copies; i++) {
-    const win = window.open("", "_blank", "width=900,height=700");
-    if (!win) { alert("Popup blocked — please allow popups to print."); return; }
+    await new Promise((resolve) => {
+      const iframe = document.createElement("iframe");
+      iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:none;visibility:hidden;";
+      document.body.appendChild(iframe);
 
-    // Set window title to printer name so browser print dialog pre-selects it
-    win.document.title = printerName || document.title;
+      const doc = iframe.contentDocument || iframe.contentWindow.document;
+      doc.open();
+      doc.write(finalHtml);
+      doc.close();
 
-    win.document.open();
-    win.document.write(finalHtml);
-    win.document.close();
-
-    await new Promise(resolve => {
-      win.onload = () => {
+      iframe.onload = () => {
         setTimeout(() => {
-          win.focus();
-          win.print();
-          // Don't close — let user dismiss dialog (closing before print fires cancels it)
-          resolve();
+          try {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+          } catch (_) {}
+          // Remove iframe after a delay to allow print job to spool
+          setTimeout(() => {
+            document.body.removeChild(iframe);
+            resolve();
+          }, 1500);
         }, 300);
       };
-      // Fallback if onload doesn't fire (already loaded)
-      setTimeout(resolve, 800);
+
+      // Fallback
+      setTimeout(() => {
+        try { iframe.contentWindow.print(); } catch (_) {}
+        setTimeout(() => {
+          if (document.body.contains(iframe)) document.body.removeChild(iframe);
+          resolve();
+        }, 1500);
+      }, 1000);
     });
 
-    // Small gap between copies
     if (i < copies - 1) await new Promise(r => setTimeout(r, 600));
   }
 
