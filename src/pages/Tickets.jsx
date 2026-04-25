@@ -63,7 +63,7 @@ export default function Tickets() {
   const [bulkPriority, setBulkPriority] = useState("");
   const [bulkAssignee, setBulkAssignee] = useState("");
   const [bulkType, setBulkType] = useState("");
-  const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
+  const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns, applyColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
   const { py } = useRowHeight();
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useTicketViews(user?.id);
 
@@ -159,13 +159,14 @@ export default function Tickets() {
     if (c.groupBy !== undefined) setGroupBy(c.groupBy);
     if (c.sortField) setSortField(c.sortField);
     if (c.sortDir) setSortDir(c.sortDir);
-    if (c.typeFilter) setTypeFilter(c.typeFilter);
-    if (c.statusFilter) setStatusFilter(c.statusFilter);
-    if (c.priorityFilter) setPriorityFilter(c.priorityFilter);
+    if (c.typeFilter !== undefined) setTypeFilter(c.typeFilter);
+    if (c.statusFilter !== undefined) setStatusFilter(c.statusFilter);
+    if (c.priorityFilter !== undefined) setPriorityFilter(c.priorityFilter);
+    if (c.columns) applyColumns(c.columns);
   };
 
   const handleSaveView = async (name) => {
-    await saveView(name, { groupBy, sortField, sortDir, typeFilter, statusFilter, priorityFilter });
+    await saveView(name, { groupBy, sortField, sortDir, typeFilter, statusFilter, priorityFilter, columns: ticketCols });
   };
 
 

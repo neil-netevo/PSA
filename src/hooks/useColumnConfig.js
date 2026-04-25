@@ -74,5 +74,10 @@ export function useColumnConfig(storageKey, defaultColumns, userId) {
 
   const visibleColumns = columns.filter(c => c.visible !== false);
 
-  return { columns, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns };
+  const applyColumns = useCallback((cols) => {
+    setColumns(cols);
+    debouncedSave(cols);
+  }, [debouncedSave]);
+
+  return { columns, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns, applyColumns };
 }
