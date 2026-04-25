@@ -26,8 +26,22 @@ export async function printTicketDocument(type, ticket, client, asset) {
     await printLabel(html);
 
   } else if (type === "intake") {
-    const accessories = ticket.custom_fields?.accessories_info || {};
-    const dateStr = new Date().toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    // Fetch the saved intake form record for this ticket
+    const intakeForms = ticket.id ? await base44.entities.IntakeForm.filter({ ticket_id: ticket.id }, "-created_date", 1) : [];
+    const intakeForm = intakeForms[0] || null;
+
+    const accessories = intakeForm?.accessories || ticket.custom_fields?.accessories_info || {};
+    const signedAt = intakeForm?.signed_at
+      ? new Date(intakeForm.signed_at).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
+      : new Date().toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+    const signatureHtml = intakeForm?.customer_signature
+      ? `<img src="${intakeForm.customer_signature}" alt="Signature" style="max-height:80px;max-width:260px;display:block;margin-top:4px;" />`
+      : `<div style="border:1px solid #000;height:60px;margin-top:8px;"></div>`;
+
+    const customerName = intakeForm?.customer_name || client?.company_name || "";
+    const reportedIssue = intakeForm?.reported_issue || ticket.description || "";
+
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
     <style>
       @page { size: A4; margin: 20mm; }
@@ -38,7 +52,6 @@ export async function printTicketDocument(type, ticket, client, asset) {
       .field { flex: 1; }
       .label { font-size: 10px; color: #555; margin-bottom: 2px; }
       .val { border-bottom: 1px solid #999; min-height: 18px; padding: 2px 0; }
-      .sig-box { border: 1px solid #000; height: 60px; margin-top: 8px; }
       .barcode { text-align: right; }
       .barcode img { height: 40px; }
       .terms { font-size: 9px; color: #555; margin-top: 16px; border-top: 1px solid #ccc; padding-top: 8px; }
@@ -47,11 +60,11 @@ export async function printTicketDocument(type, ticket, client, asset) {
         <div><h1>Workshop Intake Form</h1><div style="font-size:11px">Click IT Group Ltd · 11 Brook Square, Rugeley, WS15 2DU · +44 1 889 579 990</div></div>
         <div class="barcode"><img src="${barcodeUrl}" alt="${ticketNum}"/><div style="font-size:10px;font-weight:bold">#${ticketNum}</div></div>
       </div>
-      <div style="margin-top:4px;font-size:11px">Date: ${dateStr}</div>
+      <div style="margin-top:4px;font-size:11px">Date: ${signedAt}</div>
 
       <h2>Customer Details</h2>
       <div class="row">
-        <div class="field"><div class="label">Name</div><div class="val">${client?.company_name || ""}</div></div>
+        <div class="field"><div class="label">Name</div><div class="val">${customerName}</div></div>
         <div class="field"><div class="label">Phone</div><div class="val">${client?.mobile || client?.phone || ""}</div></div>
       </div>
       <div class="row">
@@ -70,7 +83,7 @@ export async function printTicketDocument(type, ticket, client, asset) {
       </div>
 
       <h2>Issue Description</h2>
-      <div style="border:1px solid #ccc;min-height:60px;padding:6px;margin:4px 0">${ticket.description || ""}</div>
+      <div style="border:1px solid #ccc;min-height:60px;padding:6px;margin:4px 0">${reportedIssue}</div>
 
       <h2>Items Left with Device</h2>
       <div class="row">
@@ -82,9 +95,10 @@ export async function printTicketDocument(type, ticket, client, asset) {
       <h2>Customer Authorisation</h2>
       <p style="font-size:11px">I authorise Click IT Group Ltd to carry out the necessary work on my device. I agree to the standard terms and conditions.</p>
       <div class="row" style="margin-top:12px">
-        <div class="field"><div class="label">Signature</div><div class="sig-box"></div></div>
-        <div class="field"><div class="label">Date</div><div class="sig-box"></div></div>
+        <div class="field"><div class="label">Signature</div>${signatureHtml}</div>
+        <div class="field"><div class="label">Date Signed</div><div class="val" style="padding-top:4px">${signedAt}</div></div>
       </div>
+      ${intakeForm?.staff_name ? `<div style="margin-top:8px;font-size:10px;color:#555">Staff member: ${intakeForm.staff_name}</div>` : ""}
       <div class="terms">Click IT Group Ltd standard terms apply. We accept no liability for data loss. Please ensure all data is backed up before leaving your device. Items not collected after 90 days may be disposed of.</div>
     </body></html>`;
     await printWithSettings(html, "receipts");
