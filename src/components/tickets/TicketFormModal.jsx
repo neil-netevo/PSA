@@ -936,7 +936,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
 
             {/* Device Passwords (Workshop Repair & Managed Services) */}
              {(form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
-              <div className="border-b border-border px-5 py-5 bg-background">
+              <div className="border-b border-border px-5 py-2 bg-background">
                 <SectionHeading icon={KeyRound} title="Device Passwords" color="text-blue-500" 
                   isExpanded={expandedSections.passwords}
                   onToggle={() => setExpandedSections(s => ({ ...s, passwords: !s.passwords }))} />
@@ -957,7 +957,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
 
             {/* Accessories (Workshop only) */}
              {form.ticket_type === "Workshop Repair" && (
-              <div className="border-b border-border px-5 py-5 bg-background">
+              <div className="border-b border-border px-5 py-2 bg-background">
                 <SectionHeading icon={Briefcase} title="Items Left with Device" color="text-amber-500" 
                   isExpanded={expandedSections.accessories}
                   onToggle={() => setExpandedSections(s => ({ ...s, accessories: !s.accessories }))} />
@@ -971,7 +971,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             )}
 
             {/* Workflow */}
-             <div className="border-b border-border px-5 py-5 bg-background">
+             <div className="border-b border-border px-5 py-2 bg-background">
               <SectionHeading icon={ClipboardList} title="Workflow" color="text-blue-500" 
                 isExpanded={expandedSections.workflow}
                 onToggle={() => setExpandedSections(s => ({ ...s, workflow: !s.workflow }))} />
@@ -982,7 +982,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
               </div>
 
             {/* AI */}
-             <div className="border-b border-border px-5 py-5 bg-background">
+             <div className="border-b border-border px-5 py-2 bg-background">
               <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500" 
                 isExpanded={expandedSections.ai}
                 onToggle={() => setExpandedSections(s => ({ ...s, ai: !s.ai }))} />
@@ -992,7 +992,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
               </div>
 
               {/* Parts & Services */}
-              <div className="border-b border-border px-5 py-5 bg-background">
+              <div className="border-b border-border px-5 py-2 bg-background">
               <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500" 
                 isExpanded={expandedSections.parts}
                 onToggle={() => setExpandedSections(s => ({ ...s, parts: !s.parts }))} />
