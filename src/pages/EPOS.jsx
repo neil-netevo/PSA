@@ -19,9 +19,9 @@ export default function EPOS() {
   const [client, setClient] = useState(null);
   const [walkIn, setWalkIn] = useState(false);
   const [walkInName, setWalkInName] = useState("");
-  const [paymentType, setPaymentType] = useState("Cash");
-  const [amountTendered, setAmountTendered] = useState("");
-  const [depositAmount, setDepositAmount] = useState("");
+  const [paymentSplits, setPaymentSplits] = useState([]); // [{ type, amount }]
+  const [splitType, setSplitType] = useState("Cash");
+  const [splitAmount, setSplitAmount] = useState("");
   const [showPayModal, setShowPayModal] = useState(false);
   const [manualItem, setManualItem] = useState({ name: "", price: 0 });
   const [showManual, setShowManual] = useState(false);
@@ -134,7 +134,9 @@ export default function EPOS() {
   const subtotal = cart.reduce((s, i) => s + (i.price * i.qty), 0);
   const vatAmount = cart.reduce((s, i) => s + (i.price * i.qty * (i.vat_rate / 100)), 0);
   const total = subtotal + vatAmount;
-  const change = parseFloat(amountTendered || 0) - total;
+  const totalPaid = paymentSplits.reduce((s, p) => s + parseFloat(p.amount || 0), 0);
+  const remaining = total - totalPaid;
+  const change = Math.max(0, totalPaid - total);
 
   const handleBarcodeScan = (e) => {
     if (e.key === "Enter") {
@@ -147,7 +149,12 @@ export default function EPOS() {
     const saleNum = `EPOS${Date.now().toString().slice(-6)}`;
     const effectiveClientId = client?.id || tillClient?.id || null;
     const effectiveClientName = client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : TILL_CLIENT_NAME;
-    const amountPaid = parseFloat(amountTendered || total);
+    const amountPaid = totalPaid;
+
+    // Determine payment type label
+    const paymentTypeLabel = paymentSplits.length === 1
+      ? paymentSplits[0].type
+      : "Mixed";
 
     // Build invoice line items from cart
     const invoiceItems = cart.map(i => ({
@@ -174,7 +181,7 @@ export default function EPOS() {
       payment_terms: "Immediate",
       source_type: "EPOS",
       source_id: saleNum,
-      notes: `EPOS Sale — ${paymentType}`,
+      notes: `EPOS Sale — ${paymentTypeLabel}`,
     });
 
     const saleData = {
@@ -183,10 +190,10 @@ export default function EPOS() {
       client_name: effectiveClientName,
       items: cart, subtotal, vat_amount: vatAmount, total,
       amount_paid: amountPaid,
-      change: Math.max(0, change),
-      payment_type: paymentType,
-      deposit_amount: parseFloat(depositAmount || 0),
-      status: depositAmount ? "Deposit Taken" : "Completed",
+      change,
+      payment_type: paymentTypeLabel,
+      payment_split: paymentSplits,
+      status: "Completed",
       invoice_id: invoice.id,
       served_by: "Operator"
     };
@@ -203,8 +210,9 @@ export default function EPOS() {
     setLastSale({ sale, invoice, cartSnapshot: cart, clientSnapshot: client });
     setCart([]);
     setShowPayModal(false);
-    setAmountTendered("");
-    setDepositAmount("");
+    setPaymentSplits([]);
+    setSplitType("Cash");
+    setSplitAmount("");
   };
 
   const printReceiptFromSale = async (saleObj, invoiceObj, cartItems, saleClient) => {
@@ -307,7 +315,10 @@ export default function EPOS() {
 
       <hr class="divider-dash"/>
 
-      <div class="summary-row"><span class="summary-label">Payment Method:</span><span class="summary-val">${salePaymentType}</span></div>
+      ${(saleObj?.payment_split?.length > 1
+        ? saleObj.payment_split.map(sp => `<div class="summary-row"><span class="summary-label">${sp.type}:</span><span class="summary-val">£${Number(sp.amount).toFixed(2)}</span></div>`).join("")
+        : `<div class="summary-row"><span class="summary-label">Payment Method:</span><span class="summary-val">${salePaymentType}</span></div>`
+      )}
       <div class="summary-row pay-total"><span class="summary-label">Amount Paid:</span><span class="summary-val">£${Number(saleAmountPaid).toFixed(2)}</span></div>
       ${saleChange > 0 ? `<div class="summary-row"><span class="summary-label">Change Given:</span><span class="summary-val">£${Number(saleChange).toFixed(2)}</span></div>` : ""}
 
@@ -491,7 +502,7 @@ export default function EPOS() {
           <div className="flex justify-between text-lg font-bold text-foreground"><span>Total</span><span>£{total.toFixed(2)}</span></div>
           <div className="flex gap-2 pt-2">
             <Button className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 text-sm h-9 border border-red-200" variant="ghost" onClick={() => setCart([])}>Clear</Button>
-            <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white text-sm h-9" onClick={() => setShowPayModal(true)} disabled={cart.length === 0}>Pay</Button>
+            <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white text-sm h-9" onClick={() => { setPaymentSplits([]); setSplitType("Cash"); setSplitAmount(""); setShowPayModal(true); }} disabled={cart.length === 0}>Pay</Button>
           </div>
           {lastSale && (
             <Button variant="outline" size="sm" className="w-full mt-1" onClick={printReceipt}>
@@ -602,40 +613,81 @@ export default function EPOS() {
       {/* Payment Modal */}
       {showPayModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-xl p-5 w-80 shadow-xl">
-            <h3 className="text-foreground font-semibold mb-4">Payment — £{total.toFixed(2)}</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Payment Type</label>
-                <div className="grid grid-cols-3 gap-2">
+          <div className="bg-card border border-border rounded-xl p-5 w-96 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-foreground font-semibold">Payment</h3>
+              <button onClick={() => { setShowPayModal(false); setPaymentSplits([]); setSplitType("Cash"); setSplitAmount(""); }} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+            </div>
+
+            {/* Totals summary */}
+            <div className="bg-muted rounded-lg p-3 mb-4 space-y-1 text-sm">
+              <div className="flex justify-between text-muted-foreground"><span>Total</span><span className="font-bold text-foreground">£{total.toFixed(2)}</span></div>
+              {paymentSplits.length > 0 && <>
+                <div className="flex justify-between text-muted-foreground"><span>Paid</span><span className="text-green-600 font-semibold">£{totalPaid.toFixed(2)}</span></div>
+                <div className="flex justify-between font-bold"><span>{remaining > 0 ? "Still Owed" : "Change"}</span><span className={remaining > 0 ? "text-red-500" : "text-green-600"}>£{Math.abs(remaining).toFixed(2)}</span></div>
+              </>}
+            </div>
+
+            {/* Existing payment splits */}
+            {paymentSplits.length > 0 && (
+              <div className="space-y-1.5 mb-3">
+                {paymentSplits.map((sp, i) => (
+                  <div key={i} className="flex items-center justify-between bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2">
+                    <span className="text-sm font-medium text-blue-700">{sp.type}</span>
+                    <span className="text-sm font-bold text-blue-700">£{Number(sp.amount).toFixed(2)}</span>
+                    <button onClick={() => setPaymentSplits(prev => prev.filter((_, n) => n !== i))} className="text-muted-foreground hover:text-red-500 ml-2"><X className="h-4 w-4" /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Add a payment line */}
+            {remaining > 0 || paymentSplits.length === 0 ? (
+              <div className="space-y-2 mb-4">
+                <label className="text-xs text-muted-foreground block">Payment Type</label>
+                <div className="grid grid-cols-3 gap-1.5">
                   {paymentMethods.map(type => (
-                    <button key={type} onClick={() => setPaymentType(type)}
-                      className={`flex items-center justify-center p-2 rounded-lg border text-xs transition-colors ${paymentType === type ? "border-blue-500 bg-blue-500/10 text-blue-600" : "border-border text-muted-foreground hover:border-input"}`}>
+                    <button key={type} onClick={() => setSplitType(type)}
+                      className={`p-2 rounded-lg border text-xs transition-colors ${splitType === type ? "border-blue-500 bg-blue-500/10 text-blue-600 font-semibold" : "border-border text-muted-foreground hover:border-input"}`}>
                       {type}
                     </button>
                   ))}
                 </div>
-              </div>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Amount Tendered</label>
-                <Input type="number" value={amountTendered} onChange={e => setAmountTendered(e.target.value)} placeholder={total.toFixed(2)} />
-              </div>
-              {["Deposit", "Part Payment"].includes(paymentType) && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Deposit / Part Amount</label>
-                  <Input type="number" value={depositAmount} onChange={e => setDepositAmount(e.target.value)} />
+                <div className="flex gap-2 items-center">
+                  <Input
+                    type="number"
+                    value={splitAmount}
+                    onChange={e => setSplitAmount(e.target.value)}
+                    placeholder={remaining > 0 ? remaining.toFixed(2) : total.toFixed(2)}
+                    className="flex-1"
+                    onKeyDown={e => e.key === "Enter" && splitAmount && setSplitAmount(s => s) && document.getElementById("addSplitBtn").click()}
+                  />
+                  <Button id="addSplitBtn" variant="outline" onClick={() => {
+                    const amt = parseFloat(splitAmount) || (remaining > 0 ? remaining : total);
+                    setPaymentSplits(prev => [...prev, { type: splitType, amount: amt }]);
+                    setSplitAmount("");
+                  }}>Add</Button>
+                  {remaining > 0 && (
+                    <Button variant="outline" className="text-xs whitespace-nowrap px-2" onClick={() => {
+                      setPaymentSplits(prev => [...prev, { type: splitType, amount: remaining }]);
+                      setSplitAmount("");
+                    }}>Exact</Button>
+                  )}
                 </div>
-              )}
-              {amountTendered && change >= 0 && (
-                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-2 text-center">
-                  <p className="text-green-600 font-bold text-lg">Change: £{change.toFixed(2)}</p>
-                </div>
-              )}
-            </div>
-            <div className="flex gap-2 mt-4">
-              <Button variant="outline" className="flex-1" onClick={() => setShowPayModal(false)}>Cancel</Button>
-              <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={completeSale}>Complete Sale</Button>
-            </div>
+              </div>
+            ) : (
+              <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-2 text-center mb-4">
+                <p className="text-green-600 font-bold text-lg">Change: £{change.toFixed(2)}</p>
+              </div>
+            )}
+
+            <Button
+              className="w-full bg-green-600 hover:bg-green-700 text-white"
+              disabled={paymentSplits.length === 0 || totalPaid < total}
+              onClick={completeSale}
+            >
+              Complete Sale — £{totalPaid.toFixed(2)} paid
+            </Button>
           </div>
         </div>
       )}
