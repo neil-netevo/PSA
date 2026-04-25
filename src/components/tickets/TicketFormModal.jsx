@@ -935,7 +935,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             </div>
 
             {/* Device Passwords (Workshop Repair & Managed Services) */}
-             {ticket && (form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
+             {(form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
               <div className="border-b border-border px-5 py-5 bg-background">
                 <SectionHeading icon={KeyRound} title="Device Passwords" color="text-blue-500" 
                   isExpanded={expandedSections.passwords}
@@ -956,7 +956,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             )}
 
             {/* Accessories (Workshop only) */}
-             {ticket && form.ticket_type === "Workshop Repair" && (
+             {form.ticket_type === "Workshop Repair" && (
               <div className="border-b border-border px-5 py-5 bg-background">
                 <SectionHeading icon={Briefcase} title="Items Left with Device" color="text-amber-500" 
                   isExpanded={expandedSections.accessories}
@@ -971,7 +971,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             )}
 
             {/* Workflow */}
-             {ticket && <div className="border-b border-border px-5 py-5 bg-background">
+             <div className="border-b border-border px-5 py-5 bg-background">
               <SectionHeading icon={ClipboardList} title="Workflow" color="text-blue-500" 
                 isExpanded={expandedSections.workflow}
                 onToggle={() => setExpandedSections(s => ({ ...s, workflow: !s.workflow }))} />
@@ -979,29 +979,29 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
                 <WorkflowSection ticketType={form.ticket_type} currentStep={form.workflow_step}
                   onStepChange={step => { set("workflow_step", step); set("status", step); }} />
               )}
-              </div>}
+              </div>
 
             {/* AI */}
-             {ticket && <div className="border-b border-border px-5 py-5 bg-background">
+             <div className="border-b border-border px-5 py-5 bg-background">
               <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500" 
                 isExpanded={expandedSections.ai}
                 onToggle={() => setExpandedSections(s => ({ ...s, ai: !s.ai }))} />
               {expandedSections.ai && (
                 <AISection ticket={form} />
               )}
-              </div>}
+              </div>
 
-            {/* Parts & Services */}
-             {ticket && <div className="border-b border-border px-5 py-5 bg-background">
+              {/* Parts & Services */}
+              <div className="border-b border-border px-5 py-5 bg-background">
               <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500" 
                 isExpanded={expandedSections.parts}
                 onToggle={() => setExpandedSections(s => ({ ...s, parts: !s.parts }))} />
               {expandedSections.parts && (
                 <PartsSection parts={form.parts || []} onChange={parts => set("parts", parts)} />
               )}
-              </div>}
+              </div>
 
-            {/* Comms */}
+              {/* Comms */}
             <div className="px-5 py-5 bg-background">
               <SectionHeading icon={MessageSquare} title="Communications & Notes" color="text-green-500" 
                 isExpanded={expandedSections.comms}
