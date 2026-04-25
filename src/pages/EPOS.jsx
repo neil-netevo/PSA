@@ -163,13 +163,15 @@ export default function EPOS() {
     const customerAddr = [client?.address_line1, client?.city, client?.postcode].filter(Boolean).join(", ");
     const customerPhone = client?.mobile || client?.phone || "";
 
-    // Items: product name, qty, ex-VAT line total
+    // Items: product name, qty, unit price, line total
     const itemRows = cart.map(i => {
-      const exVat = (i.price * i.qty);
+      const lineTotal = (i.price * i.qty);
       return `<tr>
-        <td style="padding:4px 0;vertical-align:top;font-size:11px">${i.name}</td>
-        <td style="padding:4px 4px;text-align:center;vertical-align:top;font-size:11px;white-space:nowrap">${i.qty}</td>
-        <td style="padding:4px 0;text-align:right;vertical-align:top;font-size:11px;white-space:nowrap">£${exVat.toFixed(2)}</td>
+        <td style="padding:4px 0;vertical-align:top;font-size:11px">
+          ${i.name}
+          <div style="font-size:10px;color:#555;margin-top:1px">${i.qty} × £${i.price.toFixed(2)}</div>
+        </td>
+        <td style="padding:4px 0;text-align:right;vertical-align:top;font-size:11px;white-space:nowrap">£${lineTotal.toFixed(2)}</td>
       </tr>`;
     }).join("");
 
@@ -225,9 +227,8 @@ export default function EPOS() {
       <table>
         <thead>
           <tr>
-            <th class="col-head" style="text-align:left">Desc</th>
-            <th class="col-head" style="text-align:center;width:28px">Qty</th>
-            <th class="col-head" style="text-align:right;width:60px">Price</th>
+            <th class="col-head" style="text-align:left">Description</th>
+            <th class="col-head" style="text-align:right;width:60px">Total</th>
           </tr>
         </thead>
         <tbody>
