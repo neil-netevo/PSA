@@ -6,6 +6,7 @@ import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Ar
 import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import MergeClientsModal from "@/components/clients/MergeClientsModal";
+import AssignTenantModal from "@/components/clients/AssignTenantModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientFormModal from "@/components/clients/ClientFormModal";
@@ -22,6 +23,7 @@ const DEFAULT_CLIENT_COLUMNS = [
   { key: "phone", label: "Phone", width: 130 },
   { key: "client_type", label: "Type", width: 120 },
   { key: "status", label: "Status", width: 100 },
+  { key: "netlock_tenant_id", label: "NetLock Tenant", width: 140 },
   { key: "city", label: "City", width: 120 },
   { key: "postcode", label: "Postcode", width: 100, visible: false },
   { key: "client_ref", label: "Client ID", width: 90, visible: false },
@@ -49,6 +51,9 @@ export default function Clients() {
   const [showArchived, setShowArchived] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
   const [selected, setSelected] = useState([]);
+  const [tenants, setTenants] = useState([]);
+  const [showTenantModal, setShowTenantModal] = useState(false);
+  const [tenantClientId, setTenantClientId] = useState(null);
   const { columns: clientCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("clients_columns", DEFAULT_CLIENT_COLUMNS, user?.id);
   const { py } = useRowHeight();
 
@@ -57,10 +62,13 @@ export default function Clients() {
       base44.entities.Client.list(),
       base44.entities.Ticket.list(),
       base44.entities.Invoice.list(),
-    ]).then(([c, t, inv]) => {
+      base44.functions.invoke('netlockRMM', { action: 'list_devices' }).then(res => res.data?.devices || []).catch(() => []),
+    ]).then(([c, t, inv, devices]) => {
       setClients(c);
       setTickets(t);
       setInvoices(inv);
+      const uniqueTenants = [...new Map(devices.map(d => [d.tenant_id, { id: d.tenant_id, name: d.tenant_name || d.tenant_id }])).values()];
+      setTenants(uniqueTenants);
       setLoading(false);
     });
   };
@@ -406,6 +414,21 @@ export default function Clients() {
                          <StatusBadge status={c.status} />
                        </td>
                      );
+                    if (col.key === "netlock_tenant_id") {
+                      const isManagedServices = c.client_type === "Managed Services";
+                      return (
+                        <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
+                          {isManagedServices ? (
+                            <button onClick={e => { e.stopPropagation(); setTenantClientId(c.id); setShowTenantModal(true); }}
+                              className="px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 truncate">
+                              {c.netlock_tenant_id || "Assign Tenant"}
+                            </button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </td>
+                      );
+                    }
                     if (col.key === "city") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{c.city || "-"}</td>;
                     if (col.key === "postcode") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{c.postcode || "-"}</td>;
                     if (col.key === "client_ref") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground font-mono text-xs truncate`}>{c.client_ref || "-"}</td>;
@@ -451,6 +474,15 @@ export default function Clients() {
 
       {showModal && (
         <ClientFormModal client={editClient} allClients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
+      )}
+
+      {showTenantModal && tenantClientId && (
+        <AssignTenantModal
+          client={clients.find(c => c.id === tenantClientId)}
+          tenants={tenants}
+          onClose={() => setShowTenantModal(false)}
+          onSave={() => { setShowTenantModal(false); load(); }}
+        />
       )}
     </div>
   );
