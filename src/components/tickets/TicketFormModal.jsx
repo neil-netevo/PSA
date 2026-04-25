@@ -7,7 +7,7 @@ import {
   ClipboardList, Zap, MessageSquare, CheckCircle, ChevronRight, Circle,
   Info, AlertCircle, Clock, Send, Trash2, Lock, Mail as MailIcon,
   CheckCircle2, AlertTriangle, Package, FileText, Briefcase,
-  Eye, EyeOff, Plus, Copy, KeyRound
+  Eye, EyeOff, Plus, Copy, KeyRound, Printer, ChevronDown
 } from "lucide-react";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
@@ -632,6 +632,147 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     due_date: getDefault3WorkingDays()
   });
   const [saving, setSaving] = useState(false);
+  const [showPrintMenu, setShowPrintMenu] = useState(false);
+
+  const handlePrint = async (type) => {
+    setShowPrintMenu(false);
+    const { printWithSettings } = await import("@/utils/printWithSettings.js");
+    const ticketData = { ...form };
+
+    // Fetch asset if linked
+    let asset = null;
+    if (ticketData.asset_id) {
+      const assets = await base44.entities.Asset.filter({ id: ticketData.asset_id });
+      asset = assets[0] || null;
+    }
+
+    if (type === "receipt") {
+      const { generateTicketReceiptHtml } = await import("@/utils/labelPrinting.js");
+      const html = generateTicketReceiptHtml(ticketData, client, asset);
+      await printWithSettings(html, "receipts");
+    } else if (type === "label") {
+      const { generateTicketLabel, generateBarcodeUrl, printLabel } = await import("@/utils/labelPrinting.js");
+      const barcodeUrl = `https://barcodeapi.org/api/128/${encodeURIComponent(ticketData.ticket_number || "")}`;
+      const html = await generateTicketLabel(ticketData, client, barcodeUrl);
+      await printLabel(html);
+    } else if (type === "intake") {
+      const ticketNum = ticketData.ticket_number || "N/A";
+      const dateStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      const accessories = ticketData.custom_fields?.accessories_info || {};
+      const barcodeUrl = `https://barcodeapi.org/api/128/${encodeURIComponent(ticketNum)}`;
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+      <style>
+        @page { size: A4; margin: 20mm; }
+        body { font-family: Arial, sans-serif; font-size: 12px; color: #000; }
+        h1 { font-size: 22px; border-bottom: 2px solid #000; padding-bottom: 6px; }
+        h2 { font-size: 14px; border-bottom: 1px solid #ccc; margin-top: 16px; }
+        .row { display: flex; gap: 20px; margin: 6px 0; }
+        .field { flex: 1; }
+        .label { font-size: 10px; color: #555; margin-bottom: 2px; }
+        .val { border-bottom: 1px solid #999; min-height: 18px; padding: 2px 0; }
+        .sig-box { border: 1px solid #000; height: 60px; margin-top: 8px; }
+        .barcode { text-align: right; }
+        .barcode img { height: 40px; }
+        .terms { font-size: 9px; color: #555; margin-top: 16px; border-top: 1px solid #ccc; padding-top: 8px; }
+      </style></head><body>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div><h1>Workshop Intake Form</h1><div style="font-size:11px">Click IT Group Ltd · 11 Brook Square, Rugeley, WS15 2DU · +44 1 889 579 990</div></div>
+          <div class="barcode"><img src="${barcodeUrl}" alt="${ticketNum}"/><div style="font-size:10px;font-weight:bold">#${ticketNum}</div></div>
+        </div>
+        <div style="margin-top:4px;font-size:11px">Date: ${dateStr}</div>
+
+        <h2>Customer Details</h2>
+        <div class="row">
+          <div class="field"><div class="label">Name</div><div class="val">${client?.company_name || ""}</div></div>
+          <div class="field"><div class="label">Phone</div><div class="val">${client?.mobile || client?.phone || ""}</div></div>
+        </div>
+        <div class="row">
+          <div class="field"><div class="label">Email</div><div class="val">${client?.email || ""}</div></div>
+          <div class="field"><div class="label">Address</div><div class="val">${[client?.address_line1, client?.city, client?.postcode].filter(Boolean).join(", ")}</div></div>
+        </div>
+
+        <h2>Device Details</h2>
+        <div class="row">
+          <div class="field"><div class="label">Manufacturer</div><div class="val">${asset?.manufacturer || ""}</div></div>
+          <div class="field"><div class="label">Model</div><div class="val">${asset?.model || ""}</div></div>
+        </div>
+        <div class="row">
+          <div class="field"><div class="label">Serial Number</div><div class="val">${asset?.serial_number || ""}</div></div>
+          <div class="field"><div class="label">Type</div><div class="val">${asset?.asset_type || ""}</div></div>
+        </div>
+
+        <h2>Issue Description</h2>
+        <div style="border:1px solid #ccc;min-height:60px;padding:6px;margin:4px 0">${ticketData.description || ""}</div>
+
+        <h2>Items Left with Device</h2>
+        <div class="row">
+          <div class="field"><div class="label">Bag / Case</div><div class="val">${(accessories.bags || []).join(", ") || "None"}</div></div>
+          <div class="field"><div class="label">Accessories</div><div class="val">${(accessories.accessories || []).join(", ") || "None"}</div></div>
+        </div>
+        ${accessories.notes ? `<div class="field"><div class="label">Notes</div><div class="val">${accessories.notes}</div></div>` : ""}
+
+        <h2>Customer Authorisation</h2>
+        <p style="font-size:11px">I authorise Click IT Group Ltd to carry out the necessary work on my device. I agree to the standard terms and conditions.</p>
+        <div class="row" style="margin-top:12px">
+          <div class="field"><div class="label">Signature</div><div class="sig-box"></div></div>
+          <div class="field"><div class="label">Date</div><div class="sig-box"></div></div>
+        </div>
+        <div class="terms">Click IT Group Ltd standard terms apply. We accept no liability for data loss. Please ensure all data is backed up before leaving your device. Items not collected after 90 days may be disposed of.</div>
+      </body></html>`;
+      await printWithSettings(html, "receipts");
+    } else if (type === "diagnosis") {
+      const ticketNum = ticketData.ticket_number || "N/A";
+      const barcodeUrl = `https://barcodeapi.org/api/128/${encodeURIComponent(ticketNum)}`;
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+      <style>
+        @page { size: A4; margin: 20mm; }
+        body { font-family: Arial, sans-serif; font-size: 12px; color: #000; }
+        h1 { font-size: 20px; border-bottom: 2px solid #000; padding-bottom: 6px; }
+        h2 { font-size: 13px; border-bottom: 1px solid #ccc; margin-top: 14px; }
+        .row { display: flex; gap: 16px; margin: 5px 0; }
+        .field { flex: 1; }
+        .label { font-size: 10px; color: #555; }
+        .val { font-weight: bold; }
+        .box { border: 1px solid #ccc; min-height: 80px; padding: 6px; margin: 4px 0; }
+        .lines div { border-bottom: 1px solid #ddd; min-height: 24px; }
+        .barcode { text-align: right; }
+        .barcode img { height: 36px; }
+      </style></head><body>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div><h1>Diagnosis Sheet</h1><div style="font-size:11px">Click IT Group Ltd · Ticket #${ticketNum}</div></div>
+          <div class="barcode"><img src="${barcodeUrl}" alt="${ticketNum}"/></div>
+        </div>
+
+        <div class="row">
+          <div class="field"><div class="label">Customer</div><div class="val">${client?.company_name || ""}</div></div>
+          <div class="field"><div class="label">Technician</div><div class="val">${ticketData.assigned_to || ""}</div></div>
+          <div class="field"><div class="label">Date</div><div class="val">${new Date().toLocaleDateString("en-GB")}</div></div>
+        </div>
+        <div class="row">
+          <div class="field"><div class="label">Device</div><div class="val">${asset ? `${asset.manufacturer || ""} ${asset.model || ""}`.trim() : ""}</div></div>
+          <div class="field"><div class="label">Serial</div><div class="val">${asset?.serial_number || ""}</div></div>
+        </div>
+
+        <h2>Reported Issue</h2>
+        <div class="box">${ticketData.description || ""}</div>
+
+        <h2>Diagnosis Findings</h2>
+        <div class="box lines"><div></div><div></div><div></div></div>
+
+        <h2>Parts Required</h2>
+        <div class="box lines"><div></div><div></div></div>
+
+        <h2>Work Carried Out</h2>
+        <div class="box lines"><div></div><div></div><div></div></div>
+
+        <div class="row" style="margin-top:20px">
+          <div class="field"><div class="label">Technician Signature</div><div style="border-bottom:1px solid #000;min-height:40px;margin-top:4px"></div></div>
+          <div class="field"><div class="label">Date Completed</div><div style="border-bottom:1px solid #000;min-height:40px;margin-top:4px"></div></div>
+        </div>
+      </body></html>`;
+      await printWithSettings(html, "diagnosis");
+    }
+  };
 
   // Auto-assign to current user on new ticket
   useEffect(() => {
@@ -817,6 +958,29 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
               {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
               {creatingInvoice ? "Creating..." : "Create Invoice"}
             </Button>
+
+            {/* Print dropdown */}
+            <div className="relative">
+              <Button size="sm" variant="outline" onClick={() => setShowPrintMenu(p => !p)} className="gap-1.5">
+                <Printer className="h-3.5 w-3.5" /> Print <ChevronDown className="h-3 w-3" />
+              </Button>
+              {showPrintMenu && (
+                <div className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg z-50 min-w-[160px] py-1" onMouseLeave={() => setShowPrintMenu(false)}>
+                  {[
+                    { key: "receipt", label: "Ticket Receipt" },
+                    { key: "label",   label: "Ticket Label" },
+                    { key: "intake",  label: "Intake Form" },
+                    { key: "diagnosis", label: "Diagnosis Sheet" },
+                  ].map(opt => (
+                    <button key={opt.key} onClick={() => handlePrint(opt.key)}
+                      className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors">
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <Button onClick={save} disabled={saving || !form.title} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save Ticket"}
