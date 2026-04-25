@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Monitor, Search, ExternalLink, LayoutGrid, List, Filter } from "lucide-react";
+import { Monitor, Search, ExternalLink, LayoutGrid, List, Filter, MoveRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -112,7 +112,7 @@ function TableView({ devices, clientMap, contractMap, tenants, onSelectDevice })
             const cpu = info.CpuUsage;
             const ram = info.RamUsage;
             return (
-              <tr key={d.id} className="border-b border-border last:border-0 hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => onSelectDevice(d)}>
+              <tr key={d.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <div className={`h-2 w-2 rounded-full flex-shrink-0 ${isOnline ? "bg-green-500" : "bg-slate-300"}`} />
@@ -151,18 +151,18 @@ function TableView({ devices, clientMap, contractMap, tenants, onSelectDevice })
                     {isOnline ? "Online" : "Offline"}
                   </Badge>
                 </td>
-                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                  <div className="flex items-center gap-1">
-                    <button className="text-muted-foreground hover:text-foreground" onClick={() => window.open(NETLOCK_URL, "_blank")} title="Open in NetLock">
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </button>
-                    {tenants && tenants.length > 0 && (
-                      <button className="text-muted-foreground hover:text-foreground px-1.5 py-1 rounded text-xs hover:bg-muted" onClick={() => setMoveDevice(d)} title="Move to another tenant">
-                        Move
-                      </button>
-                    )}
-                  </div>
-                </td>
+                <td className="px-4 py-3">
+                   <div className="flex items-center gap-1">
+                     <button className="text-muted-foreground hover:text-foreground" onClick={() => onSelectDevice(d)} title="View details">
+                       <ExternalLink className="h-3.5 w-3.5" />
+                     </button>
+                     {tenants && tenants.length > 0 && (
+                       <button className="text-muted-foreground hover:text-foreground" onClick={() => setMoveDevice(d)} title="Move to another tenant">
+                         <MoveRight className="h-3.5 w-3.5" />
+                       </button>
+                     )}
+                   </div>
+                 </td>
               </tr>
             );
           })}
