@@ -72,8 +72,12 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
         .title {
           font-weight: 600;
           font-size: 6pt;
+          white-space: normal;
+          overflow: visible;
+          text-overflow: clip;
           word-wrap: break-word;
           word-break: break-word;
+          line-height: 1;
         }
         .priority {
           font-size: 9pt;
