@@ -328,7 +328,7 @@ Description: ${ticket.description || "No description provided"}`,
 function CommsSection({ ticketId, ticket, client }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
-  const [noteType, setNoteType] = useState("private");
+  const [noteType, setNoteType] = useState("public");
   const [recipient, setRecipient] = useState({ name: "", address: "" });
   const [emailSubject, setEmailSubject] = useState("");
   const [contacts, setContacts] = useState([]);
