@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical } from "lucide-react";
@@ -15,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { generateInvoicePDF } from "@/utils/invoicePdf";
 
 export default function Invoices() {
+  const location = useLocation();
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
@@ -106,7 +108,18 @@ export default function Invoices() {
       base44.entities.Invoice.list("-invoice_date"),
       base44.entities.Client.list(),
       base44.entities.Product.list()
-    ]).then(([inv, cl, prod]) => { setInvoices(inv); setClients(cl); setProducts(prod); setLoading(false); });
+    ]).then(([inv, cl, prod]) => {
+      setInvoices(inv);
+      setClients(cl);
+      setProducts(prod);
+      setLoading(false);
+      // Open highlighted invoice if navigated from ticket
+      const highlightId = new URLSearchParams(location.search).get("highlight");
+      if (highlightId) {
+        const target = inv.find(i => i.id === highlightId);
+        if (target) { setEditInvoice(target); setShowModal(true); }
+      }
+    });
   };
   useEffect(load, []);
 

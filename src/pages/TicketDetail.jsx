@@ -624,6 +624,7 @@ export default function TicketDetail() {
   const [saving, setSaving] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [showAssetModal, setShowAssetModal] = useState(false);
+  const [linkedInvoice, setLinkedInvoice] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -650,6 +651,10 @@ export default function TicketDetail() {
           }
         }
       }
+      // Load linked invoice
+      base44.entities.Invoice.filter({ ticket_id: id }).then(invs => {
+        if (invs.length > 0) setLinkedInvoice(invs[0]);
+      }).catch(() => {});
       setLoading(false);
     });
   }, [id]);
@@ -676,7 +681,7 @@ export default function TicketDetail() {
       vat_rate: parseFloat(r.vat_rate) || 0,
       total: (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0),
     }));
-    await base44.entities.Invoice.create({
+    const inv = await base44.entities.Invoice.create({
       invoice_number: `INV${Date.now().toString().slice(-6)}`,
       client_id: ticket.client_id,
       status: "Draft",
@@ -689,8 +694,9 @@ export default function TicketDetail() {
       source_id: ticket.id,
       ticket_id: ticket.id,
     });
+    setLinkedInvoice(inv);
     setCreatingInvoice(false);
-    alert("Invoice created as Draft — view it in the Invoices section.");
+    navigate(`/invoices?highlight=${inv.id}`);
   };
 
   const set = (k, v) => setTicket(t => ({ ...t, [k]: v }));
@@ -747,10 +753,16 @@ export default function TicketDetail() {
               <h1 className="text-base font-semibold text-foreground leading-tight truncate">{ticket.title}</h1>
             </div>
           </div>
-          <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 flex-shrink-0 border-green-500 text-green-600 hover:bg-green-50">
-            {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-            {creatingInvoice ? "Creating..." : "Create Invoice"}
-          </Button>
+          {linkedInvoice ? (
+            <Button onClick={() => navigate(`/invoices?highlight=${linkedInvoice.id}`)} size="sm" variant="outline" className="gap-1.5 flex-shrink-0 border-green-500 text-green-600 hover:bg-green-50">
+              <FileText className="h-3.5 w-3.5" /> View Invoice #{linkedInvoice.invoice_number}
+            </Button>
+          ) : (
+            <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 flex-shrink-0 border-green-500 text-green-600 hover:bg-green-50">
+              {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+              {creatingInvoice ? "Creating..." : "Create Invoice"}
+            </Button>
+          )}
           <TicketPrintMenu ticket={ticket} clients={client} />
           <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
