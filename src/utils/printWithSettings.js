@@ -1,6 +1,6 @@
 /**
  * Print utility — fetches print settings from the backend autoPrint function,
- * then silently prints via a hidden iframe using the resolved config.
+ * then opens a print window with the resolved config.
  *
  * jobKey values: labels | invoices | quotes | receipts | reports | diagnosis | contracts | delivery_notes
  */
@@ -15,10 +15,15 @@ export async function getPrintSettings(jobKey) {
   if (_cache[jobKey] && now - _cache[jobKey].ts < 60000) {
     return _cache[jobKey].cfg;
   }
-  const res = await base44.functions.invoke('autoPrint', { jobKey });
-  const cfg = res.data || {};
-  _cache[jobKey] = { cfg, ts: now };
-  return cfg;
+  try {
+    const res = await base44.functions.invoke('autoPrint', { jobKey });
+    const cfg = res.data || {};
+    _cache[jobKey] = { cfg, ts: now };
+    return cfg;
+  } catch (err) {
+    console.warn('[printWithSettings] Could not fetch print settings, using defaults:', err);
+    return { paper_size: 'A4', orientation: 'Portrait', copies: 1, auto_print: false };
+  }
 }
 
 function pageSizeCss(cfg) {
@@ -37,7 +42,7 @@ function pageSizeCss(cfg) {
 }
 
 /**
- * Print HTML silently via hidden iframe, using settings from the autoPrint backend function.
+ * Print HTML by opening a new window, writing the content, triggering print, then closing.
  *
  * @param {string} html    - Full HTML document string
  * @param {string} jobKey  - Print job type (receipts, labels, invoices, etc.)
@@ -56,32 +61,58 @@ export async function printWithSettings(html, jobKey, overrideConfig) {
 
   for (let i = 0; i < copies; i++) {
     await new Promise((resolve) => {
-      const iframe = document.createElement("iframe");
-      iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:none;visibility:hidden;";
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentDocument || iframe.contentWindow.document;
-      doc.open();
-      doc.write(finalHtml);
-      doc.close();
-
-      const doprint = () => {
-        try {
-          iframe.contentWindow.focus();
-          iframe.contentWindow.print();
-        } catch (_) {}
+      const printWindow = window.open('', '_blank', 'width=800,height=600');
+      if (!printWindow) {
+        // Pop-up blocked — fall back to a simple window.print() on current page
+        console.warn('[printWithSettings] Popup blocked. Trying fallback print.');
+        const iframe = document.createElement('iframe');
+        iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;border:none;';
+        document.body.appendChild(iframe);
+        const doc = iframe.contentDocument || iframe.contentWindow.document;
+        doc.open();
+        doc.write(finalHtml);
+        doc.close();
         setTimeout(() => {
-          if (document.body.contains(iframe)) document.body.removeChild(iframe);
-          resolve();
-        }, 1500);
+          try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (_) {}
+          setTimeout(() => {
+            if (document.body.contains(iframe)) document.body.removeChild(iframe);
+            resolve();
+          }, 2000);
+        }, 500);
+        return;
+      }
+
+      printWindow.document.open();
+      printWindow.document.write(finalHtml);
+      printWindow.document.close();
+
+      // Wait for content to render, then print
+      printWindow.onload = () => {
+        setTimeout(() => {
+          printWindow.focus();
+          printWindow.print();
+          // Close after print dialog is dismissed (or after timeout)
+          setTimeout(() => {
+            try { printWindow.close(); } catch (_) {}
+            resolve();
+          }, 1000);
+        }, 250);
       };
 
-      iframe.onload = () => setTimeout(doprint, 300);
-      // Fallback if onload doesn't fire
-      setTimeout(doprint, 1000);
+      // Fallback if onload doesn't fire (some browsers skip it for document.write)
+      setTimeout(() => {
+        try {
+          printWindow.focus();
+          printWindow.print();
+          setTimeout(() => {
+            try { printWindow.close(); } catch (_) {}
+            resolve();
+          }, 1000);
+        } catch (_) { resolve(); }
+      }, 800);
     });
 
-    if (i < copies - 1) await new Promise(r => setTimeout(r, 600));
+    if (i < copies - 1) await new Promise(r => setTimeout(r, 800));
   }
 
   return cfg;
