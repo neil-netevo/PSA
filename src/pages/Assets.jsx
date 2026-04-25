@@ -155,15 +155,15 @@ export default function Assets() {
         }
       }
       
-      // Check for rmm param and find asset by rmm_node_id
-      const rmmId = searchParams.get("rmm");
-      if (rmmId) {
-        const assetToEdit = a.find(asset => asset.rmm_node_id === rmmId);
-        if (assetToEdit) {
-          setEditAsset(assetToEdit);
-          setShowModal(true);
-        }
-      }
+      // Check for rmm param and find asset by rmm_node_id, then open it
+       const rmmId = searchParams.get("rmm");
+       if (rmmId) {
+         const assetToEdit = a.find(asset => asset.rmm_node_id && (asset.rmm_node_id === rmmId || asset.rmm_node_id.toString() === rmmId.toString()));
+         if (assetToEdit) {
+           setEditAsset(assetToEdit);
+           setShowModal(true);
+         }
+       }
     });
   };
   useEffect(load, [searchParams]);
