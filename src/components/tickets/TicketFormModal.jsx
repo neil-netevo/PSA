@@ -725,22 +725,8 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
   }, [form.ticket_type]);
 
   const getNextTicketNumber = async () => {
-    const settings = await base44.entities.AppSetting.filter({ key: "ticket_counter" });
-    let counter = 1;
-    if (settings.length > 0) {
-      counter = (parseInt(settings[0].value) || 0) + 1;
-      await base44.entities.AppSetting.update(settings[0].id, { value: String(counter) });
-    } else {
-      // First ever ticket — seed from existing max
-      const existing = await base44.entities.Ticket.list("-created_date", 500);
-      const maxNum = existing.reduce((max, t) => {
-        const n = parseInt((t.ticket_number || "").replace(/\D/g, "")) || 0;
-        return Math.max(max, n);
-      }, 0);
-      counter = maxNum + 1;
-      await base44.entities.AppSetting.create({ key: "ticket_counter", value: String(counter) });
-    }
-    return String(counter).padStart(4, "0");
+    const res = await base44.functions.invoke("getNextTicketNumber", {});
+    return res.data?.ticket_number || "24001";
   };
 
   const save = async () => {
