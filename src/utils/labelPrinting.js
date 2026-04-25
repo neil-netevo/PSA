@@ -12,76 +12,75 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
       <style>
         @media print {
           * { margin: 0; padding: 0; }
-          body { width: 4in; height: 6in; padding: 0.15in; box-sizing: border-box; }
+          body { width: 2.25in; height: 1.25in; padding: 0.08in; box-sizing: border-box; }
         }
         body { 
-          width: 4in; 
-          height: 6in; 
-          padding: 0.15in; 
+          width: 2.25in; 
+          height: 1.25in; 
+          padding: 0.08in; 
           box-sizing: border-box;
           font-family: Arial, sans-serif; 
           display: flex; 
           flex-direction: column; 
           justify-content: space-between;
-          font-size: 11px;
+          font-size: 9px;
         }
-        .header { text-align: center; margin-bottom: 0.1in; }
+        .header { text-align: center; margin-bottom: 0.03in; }
         .ticket-ref { 
-          font-size: 16px; 
+          font-size: 13px; 
           font-weight: bold; 
-          letter-spacing: 1px;
-          margin-bottom: 0.05in;
+          letter-spacing: 0.5px;
+          margin: 0;
         }
         .barcode-container { 
           text-align: center; 
-          margin: 0.1in 0;
+          margin: 0.04in 0;
         }
         .barcode-container img { 
-          height: 0.4in; 
+          height: 0.2in; 
           max-width: 100%;
         }
         .barcode-text { 
-          font-size: 9px; 
-          letter-spacing: 1px;
+          font-size: 7px; 
+          letter-spacing: 0.5px;
           font-weight: bold;
+          margin-top: 0.02in;
         }
         .details { 
-          line-height: 1.3;
-          margin: 0.1in 0;
+          line-height: 1.15;
+          margin: 0;
+          font-size: 8px;
         }
         .client-name { 
           font-weight: bold; 
-          font-size: 12px;
-          margin-bottom: 0.05in;
+          font-size: 8px;
+          margin: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
         .title { 
           font-weight: bold; 
-          font-size: 10px;
-          margin-bottom: 0.05in;
-          word-wrap: break-word;
-        }
-        .date { 
-          font-size: 9px; 
-          margin-top: 0.1in;
-          border-top: 1px solid #000;
-          padding-top: 0.05in;
+          font-size: 7px;
+          margin: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
       </style>
     </head>
     <body>
       <div class="header">
-        <div class="ticket-ref">${ticket.ticket_number || 'N/A'}</div>
+        <div class="ticket-ref">${(ticket.ticket_number || 'N/A').toUpperCase()}</div>
       </div>
       
       <div class="barcode-container">
-        ${barcodeUrl ? `<img src="${barcodeUrl}" alt="barcode">` : '<div style="border: 1px solid #ccc; height: 0.4in; display: flex; align-items: center; justify-content: center;">No barcode</div>'}
-        <div class="barcode-text">${(ticket.ticket_number || '').toUpperCase()}</div>
+        ${barcodeUrl ? `<img src="${barcodeUrl}" alt="barcode">` : ''}
       </div>
       
       <div class="details">
-        <div class="client-name">${client?.company_name || 'N/A'}</div>
-        <div class="title">${ticket.title || 'N/A'}</div>
-        <div class="date">${ticket.invoice_date ? new Date(ticket.invoice_date).toLocaleDateString('en-GB') : ''}</div>
+        <div class="client-name">${(client?.company_name || 'Walk-in').substring(0, 20)}</div>
+        <div class="title">${(ticket.title || '').substring(0, 25)}</div>
       </div>
     </body>
     </html>
