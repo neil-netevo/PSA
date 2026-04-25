@@ -4,6 +4,11 @@
  */
 
 export async function generateTicketLabel(ticket, client, barcodeUrl) {
+  const ticketNum = (ticket.ticket_number || 'N/A').toUpperCase();
+  const clientName = (client?.company_name || 'Walk-in').substring(0, 22);
+  const status = (ticket.status || '').substring(0, 12);
+  const priority = ticket.priority ? ticket.priority.substring(0, 1).toUpperCase() : '';
+  
   const html = `
     <!DOCTYPE html>
     <html>
@@ -12,75 +17,79 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
       <style>
         @media print {
           * { margin: 0; padding: 0; }
-          body { width: 2.25in; height: 1.25in; padding: 0.08in; box-sizing: border-box; }
+          body { width: 2.25in; height: 1.25in; padding: 0.06in; box-sizing: border-box; }
         }
         body { 
           width: 2.25in; 
           height: 1.25in; 
-          padding: 0.08in; 
+          padding: 0.06in; 
           box-sizing: border-box;
-          font-family: Arial, sans-serif; 
+          font-family: Arial, Helvetica, sans-serif; 
           display: flex; 
           flex-direction: column; 
-          justify-content: space-between;
-          font-size: 9px;
+          justify-content: flex-start;
         }
-        .header { text-align: center; margin-bottom: 0.03in; }
-        .ticket-ref { 
-          font-size: 13px; 
-          font-weight: bold; 
-          letter-spacing: 0.5px;
+        .ticket-num { 
+          font-size: 14px; 
+          font-weight: 900;
+          letter-spacing: -0.5px;
+          line-height: 1;
           margin: 0;
+          padding: 0 0 0.02in 0;
         }
-        .barcode-container { 
+        .barcode-section { 
           text-align: center; 
-          margin: 0.04in 0;
+          flex-grow: 1;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          margin: 0.02in 0;
         }
-        .barcode-container img { 
-          height: 0.2in; 
-          max-width: 100%;
+        .barcode-section img { 
+          height: 0.25in; 
+          max-width: 98%;
         }
-        .barcode-text { 
-          font-size: 7px; 
-          letter-spacing: 0.5px;
-          font-weight: bold;
-          margin-top: 0.02in;
-        }
-        .details { 
-          line-height: 1.15;
+        .meta-row { 
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
           margin: 0;
-          font-size: 8px;
-        }
-        .client-name { 
-          font-weight: bold; 
-          font-size: 8px;
-          margin: 0;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .title { 
-          font-weight: bold; 
+          padding: 0 0.02in;
           font-size: 7px;
-          margin: 0;
+          line-height: 1;
+        }
+        .client-info {
+          flex: 1;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
+          font-weight: 600;
+        }
+        .priority-badge {
+          background: #333;
+          color: white;
+          font-weight: bold;
+          padding: 0 0.04in;
+          border-radius: 1px;
+          font-size: 6px;
+          min-width: 0.15in;
+          text-align: center;
         }
       </style>
     </head>
     <body>
-      <div class="header">
-        <div class="ticket-ref">${(ticket.ticket_number || 'N/A').toUpperCase()}</div>
-      </div>
+      <div class="ticket-num">${ticketNum}</div>
       
-      <div class="barcode-container">
+      <div class="barcode-section">
         ${barcodeUrl ? `<img src="${barcodeUrl}" alt="barcode">` : ''}
       </div>
       
-      <div class="details">
-        <div class="client-name">${(client?.company_name || 'Walk-in').substring(0, 20)}</div>
-        <div class="title">${(ticket.title || '').substring(0, 25)}</div>
+      <div class="meta-row">
+        <div class="client-info">${clientName}</div>
+        ${priority ? `<div class="priority-badge">${priority}</div>` : ''}
+      </div>
+      <div class="meta-row">
+        <div style="font-size:6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${status}</div>
       </div>
     </body>
     </html>
