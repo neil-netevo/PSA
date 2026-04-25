@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Monitor, Search, ExternalLink, LayoutGrid, List, Filter, MoveRight } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Monitor, Search, ExternalLink, LayoutGrid, List, Filter, MoveRight, HardDrive } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -86,7 +87,8 @@ export default function RMMDevicesView({ devices, tenants: allTenants, clients, 
 }
 
 function TableView({ devices, clientMap, contractMap, tenants, onSelectDevice }) {
-  const [moveDevice, setMoveDevice] = useState(null);
+   const navigate = useNavigate();
+   const [moveDevice, setMoveDevice] = useState(null);
 
   return (
     <>
@@ -155,6 +157,9 @@ function TableView({ devices, clientMap, contractMap, tenants, onSelectDevice })
                    <div className="flex items-center gap-1">
                      <button className="text-muted-foreground hover:text-foreground" onClick={() => onSelectDevice(d)} title="View details">
                        <ExternalLink className="h-3.5 w-3.5" />
+                     </button>
+                     <button className="text-muted-foreground hover:text-foreground" onClick={() => navigate(`/assets?node_id=${d.id}`)} title="Open associated asset">
+                       <HardDrive className="h-3.5 w-3.5" />
                      </button>
                      {tenants && tenants.length > 0 && (
                        <button className="text-muted-foreground hover:text-foreground" onClick={() => setMoveDevice(d)} title="Move to another tenant">
