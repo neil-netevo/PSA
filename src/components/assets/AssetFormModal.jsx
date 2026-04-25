@@ -78,16 +78,16 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-slate-800 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-white">{asset ? "Edit Asset" : "Add Asset"}</h2>
+      <div className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
+          <h2 className="text-lg font-semibold text-foreground">{asset ? "Edit Asset" : "Add Asset"}</h2>
           <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
 
-        <div className="flex gap-0 px-2 border-b border-slate-800 flex-shrink-0">
+        <div className="flex gap-0 px-2 border-b border-border flex-shrink-0">
           {TABS.map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)}
-              className={`px-4 py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === k ? "border-blue-500 text-blue-400" : "border-transparent text-slate-400 hover:text-white"}`}>
+              className={`px-4 py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === k ? "border-blue-500 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
               {l}
             </button>
           ))}
@@ -98,13 +98,13 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               {[["asset_tag", "Asset Tag"], ["name", "Asset Name *"], ["manufacturer", "Manufacturer"], ["model", "Model"], ["serial_number", "Serial Number"], ["barcode", "Barcode"]].map(([k, l]) => (
                 <div key={k}>
-                  <label className="text-xs text-slate-400 mb-1 block">{l}</label>
-                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                  <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
+                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
                 </div>
               ))}
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Client</label>
-                <div className="[&_input]:bg-slate-800 [&_input]:border-slate-700 [&_input]:text-white [&_input]:placeholder:text-slate-400 [&_.bg-card]:bg-slate-800 [&_.border-border]:border-slate-700 [&_.text-foreground]:text-white [&_.text-muted-foreground]:text-slate-400 [&_.hover\:bg-muted]:hover:bg-slate-700 [&_.bg-primary\/10]:bg-blue-500/20 [&_.bg-muted]:bg-slate-700">
+                <label className="text-xs text-muted-foreground mb-1 block">Client</label>
+                <div>
                   <ClientSearchPicker
                     selectedClient={selectedClient}
                     onSelect={handleClientSelect}
@@ -112,38 +112,38 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                 </div>
               </div>
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Contact</label>
-                <select value={form.contact_id || ""} onChange={e => set("contact_id", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2" disabled={!form.client_id}>
+                <label className="text-xs text-muted-foreground mb-1 block">Contact</label>
+                <select value={form.contact_id || ""} onChange={e => set("contact_id", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2" disabled={!form.client_id}>
                   <option value="">None</option>
                   {contacts.map(c => <option key={c.id} value={c.id}>{c.first_name} {c.last_name}{c.job_title ? ` (${c.job_title})` : ""}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Linked Product</label>
-                <select value={form.product_id || ""} onChange={e => set("product_id", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Linked Product</label>
+                <select value={form.product_id || ""} onChange={e => set("product_id", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   <option value="">None</option>
                   {products.map(p => <option key={p.id} value={p.id}>{p.name}{p.sku ? ` (${p.sku})` : ""}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Type</label>
-                <select value={form.asset_type || ""} onChange={e => set("asset_type", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Type</label>
+                <select value={form.asset_type || ""} onChange={e => set("asset_type", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   {["Desktop", "Laptop", "Server", "Network Device", "Printer", "Mobile", "Tablet", "Monitor", "Phone System", "Other"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Status</label>
-                <select value={form.status || ""} onChange={e => set("status", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Status</label>
+                <select value={form.status || ""} onChange={e => set("status", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   {["Active", "Inactive", "In Repair", "Retired", "Lost/Stolen"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Location</label>
-                <Input value={form.location || ""} onChange={e => set("location", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                <label className="text-xs text-muted-foreground mb-1 block">Location</label>
+                <Input value={form.location || ""} onChange={e => set("location", e.target.value)} className="text-sm" />
               </div>
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Notes</label>
-                <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
+                <label className="text-xs text-muted-foreground mb-1 block">Notes</label>
+                <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
               </div>
             </div>
           )}
@@ -151,8 +151,8 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
           {tab === "rmm" && (
             <div className="p-4 space-y-5">
               <div>
-                <label className="text-xs text-slate-400 mb-2 block">RMM Device (NetLock)</label>
-                <p className="text-xs text-slate-500 mb-2">Devices for the same client and location are shown first. Double-click the badge on the asset list to open the device.</p>
+                <label className="text-xs text-muted-foreground mb-2 block">RMM Device (NetLock)</label>
+                <p className="text-xs text-muted-foreground mb-2">Devices for the same client and location are shown first. Double-click the badge on the asset list to open the device.</p>
                 <RMMDevicePicker
                   value={form.rmm_node_id || ""}
                   onChange={v => set("rmm_node_id", v)}
@@ -162,14 +162,14 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
               </div>
 
               <div>
-                <p className="text-xs text-slate-400 mb-3 font-medium uppercase tracking-wide">Managed Services</p>
+                <p className="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wide">Managed Services</p>
                 <div className="grid grid-cols-1 gap-2">
                   {SERVICE_FLAGS.map(({ key, label, desc }) => (
-                    <label key={key} className="flex items-center gap-3 p-3 bg-slate-800 border border-slate-700 rounded-lg cursor-pointer hover:bg-slate-700/50">
+                    <label key={key} className="flex items-center gap-3 p-3 bg-muted border border-border rounded-lg cursor-pointer hover:bg-accent">
                       <input type="checkbox" checked={!!form[key]} onChange={e => set(key, e.target.checked)} className="rounded w-4 h-4 flex-shrink-0" />
                       <div>
-                        <p className="text-sm text-white font-medium">{label}</p>
-                        <p className="text-xs text-slate-400">{desc}</p>
+                        <p className="text-sm text-foreground font-medium">{label}</p>
+                        <p className="text-xs text-muted-foreground">{desc}</p>
                       </div>
                     </label>
                   ))}
@@ -188,26 +188,26 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               {[["ip_address", "IP Address"], ["mac_address", "MAC Address"], ["os", "Operating System"], ["os_version", "OS Version"]].map(([k, l]) => (
                 <div key={k}>
-                  <label className="text-xs text-slate-400 mb-1 block">{l}</label>
-                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                  <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
+                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
                 </div>
               ))}
               {[["purchase_date", "Purchase Date"], ["warranty_expiry", "Warranty Expiry"]].map(([k, l]) => (
                 <div key={k}>
-                  <label className="text-xs text-slate-400 mb-1 block">{l}</label>
-                  <Input type="date" value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                  <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
+                  <Input type="date" value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
                 </div>
               ))}
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Photo URL</label>
-                <Input value={form.photo_url || ""} onChange={e => set("photo_url", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                <label className="text-xs text-muted-foreground mb-1 block">Photo URL</label>
+                <Input value={form.photo_url || ""} onChange={e => set("photo_url", e.target.value)} className="text-sm" />
               </div>
             </div>
           )}
         </div>
 
-        <div className="flex justify-end gap-2 p-4 border-t border-slate-800 flex-shrink-0">
-          <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+        <div className="flex justify-end gap-2 p-4 border-t border-border flex-shrink-0">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={saving || !form.name} className="bg-blue-600 hover:bg-blue-700">
             {saving ? "Saving..." : "Save Asset"}
           </Button>

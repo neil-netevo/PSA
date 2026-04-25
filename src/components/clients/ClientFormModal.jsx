@@ -91,11 +91,11 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-slate-800 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-white">{client ? "Edit Client" : "Add Client"}</h2>
+      <div className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
+          <h2 className="text-lg font-semibold text-foreground">{client ? "Edit Client" : "Add Client"}</h2>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Cancel</Button>
+            <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
               {saving ? "Saving..." : "Save Client"}
             </Button>
@@ -103,10 +103,10 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
           </div>
         </div>
 
-        <div className="flex gap-0 px-2 border-b border-slate-800 flex-shrink-0 overflow-x-auto">
+        <div className="flex gap-0 px-2 border-b border-border flex-shrink-0 overflow-x-auto">
           {TABS.map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)}
-              className={`px-3 py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === k ? "border-blue-500 text-blue-400" : "border-transparent text-slate-400 hover:text-white"}`}>
+              className={`px-3 py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === k ? "border-blue-500 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
               {l}
             </button>
           ))}
@@ -117,15 +117,15 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               {(client?.id || form.client_ref) && (
                 <div>
-                  <label className="text-xs text-slate-400 mb-1 block">Client ID</label>
-                  <div className="flex items-center h-9 px-3 rounded-md bg-slate-700/50 border border-slate-700 text-slate-300 text-sm font-mono select-all">
-                    {form.client_ref || <span className="text-slate-500 italic">Auto-generated on save</span>}
+                  <label className="text-xs text-muted-foreground mb-1 block">Client ID</label>
+                  <div className="flex items-center h-9 px-3 rounded-md bg-muted border border-border text-foreground text-sm font-mono select-all">
+                    {form.client_ref || <span className="text-muted-foreground italic">Auto-generated on save</span>}
                   </div>
                 </div>
               )}
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Business Name <span className="text-slate-500">(leave blank to use First &amp; Last Name)</span></label>
-                <Input value={form.company_name || ""} onChange={e => { set("company_name", e.target.value); setSaveError(""); }} className="bg-slate-800 border-slate-700 text-white text-sm" placeholder="e.g. Acme Ltd / John & Jane Smith" />
+                <label className="text-xs text-muted-foreground mb-1 block">Business Name <span className="text-muted-foreground/60">(leave blank to use First &amp; Last Name)</span></label>
+                <Input value={form.company_name || ""} onChange={e => { set("company_name", e.target.value); setSaveError(""); }} className="text-sm" placeholder="e.g. Acme Ltd / John & Jane Smith" />
               </div>
               {saveError && (
                 <div className="md:col-span-2">
@@ -134,37 +134,37 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
               )}
               {[["first_name", "First Name"], ["last_name", "Last Name"], ["email", "Email"], ["mobile", "Mobile"], ["home_phone", "Home No."], ["phone", "Business No."], ["website", "Website"]].map(([k, l]) => (
                 <div key={k}>
-                  <label className="text-xs text-slate-400 mb-1 block">{l}</label>
-                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                  <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
+                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
                 </div>
               ))}
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Client Type</label>
-                <select value={form.client_type || ""} onChange={e => set("client_type", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Client Type</label>
+                <select value={form.client_type || ""} onChange={e => set("client_type", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   {["Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Status</label>
-                <select value={form.status || ""} onChange={e => set("status", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Status</label>
+                <select value={form.status || ""} onChange={e => set("status", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   {["Active", "Inactive", "Prospect", "On Hold"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
               <div className="md:col-span-2" ref={parentRef}>
-                <label className="text-xs text-slate-400 mb-1 block flex items-center gap-1"><Link2 className="h-3 w-3" /> Parent Client (for families / subsidiaries)</label>
+                <label className="text-xs text-muted-foreground mb-1 block flex items-center gap-1"><Link2 className="h-3 w-3" /> Parent Client (for families / subsidiaries)</label>
                 <div className="relative">
                   <Input
                     value={parentSearch}
                     onChange={e => { setParentSearch(e.target.value); setParentOpen(true); }}
                     onFocus={() => setParentOpen(true)}
                     placeholder="Search clients..."
-                    className="bg-slate-800 border-slate-700 text-white text-sm"
+                    className="text-sm"
                   />
                   {parentOpen && (
-                    <div className="absolute z-50 mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg shadow-xl max-h-52 overflow-y-auto">
+                    <div className="absolute z-50 mt-1 w-full bg-card border border-border rounded-lg shadow-xl max-h-52 overflow-y-auto">
                       <button
                         type="button"
-                        className="w-full text-left px-3 py-2 text-sm text-slate-400 hover:bg-slate-700 italic"
+                        className="w-full text-left px-3 py-2 text-sm text-muted-foreground hover:bg-muted italic"
                         onMouseDown={() => { set("parent_client_id", ""); setParentSearch(""); setParentOpen(false); }}
                       >
                         — None (standalone client) —
@@ -175,7 +175,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                           <button
                             key={c.id}
                             type="button"
-                            className="w-full text-left px-3 py-2 text-sm text-white hover:bg-slate-700"
+                            className="w-full text-left px-3 py-2 text-sm text-foreground hover:bg-muted"
                             onMouseDown={() => { set("parent_client_id", c.id); setParentSearch(getClientDisplayName(c)); setParentOpen(false); }}
                           >
                             {getClientDisplayName(c)}
@@ -187,17 +187,17 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                 </div>
               </div>
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Notes</label>
-                <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
+                <label className="text-xs text-muted-foreground mb-1 block">Notes</label>
+                <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
               </div>
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Custom Notes</label>
-                <textarea value={form.custom_notes || ""} onChange={e => set("custom_notes", e.target.value)} rows={2} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2 resize-none" />
+                <label className="text-xs text-muted-foreground mb-1 block">Custom Notes</label>
+                <textarea value={form.custom_notes || ""} onChange={e => set("custom_notes", e.target.value)} rows={2} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
               </div>
               <div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={!!form.archived} onChange={e => set("archived", e.target.checked)} className="rounded" />
-                  <span className="text-xs text-slate-400">Mark as archived</span>
+                  <span className="text-xs text-muted-foreground">Mark as archived</span>
                 </label>
               </div>
             </div>
@@ -206,17 +206,17 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
           {tab === "address" && (
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Address 1</label>
-                <Input value={form.address_line1 || ""} onChange={e => set("address_line1", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                <label className="text-xs text-muted-foreground mb-1 block">Address 1</label>
+                <Input value={form.address_line1 || ""} onChange={e => set("address_line1", e.target.value)} className="text-sm" />
               </div>
               <div className="md:col-span-2">
-                <label className="text-xs text-slate-400 mb-1 block">Address 2</label>
-                <Input value={form.address_line2 || ""} onChange={e => set("address_line2", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                <label className="text-xs text-muted-foreground mb-1 block">Address 2</label>
+                <Input value={form.address_line2 || ""} onChange={e => set("address_line2", e.target.value)} className="text-sm" />
               </div>
               {[["city", "Town"], ["county", "County"], ["postcode", "Postcode"], ["country", "Country"], ["location", "Location / Site"]].map(([k, l]) => (
                 <div key={k}>
-                  <label className="text-xs text-slate-400 mb-1 block">{l}</label>
-                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                  <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
+                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
                 </div>
               ))}
             </div>
@@ -226,21 +226,21 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               {[["vat_number", "VAT Number"], ["company_number", "Company Number"], ["account_number", "Account Number"]].map(([k, l]) => (
                 <div key={k}>
-                  <label className="text-xs text-slate-400 mb-1 block">{l}</label>
-                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                  <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
+                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
                 </div>
               ))}
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Tax Rate %</label>
-                <Input type="number" value={form.tax_rate ?? ""} onChange={e => set("tax_rate", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                <label className="text-xs text-muted-foreground mb-1 block">Tax Rate %</label>
+                <Input type="number" value={form.tax_rate ?? ""} onChange={e => set("tax_rate", e.target.value)} className="text-sm" />
               </div>
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Credit Limit (£)</label>
-                <Input type="number" value={form.credit_limit ?? ""} onChange={e => set("credit_limit", e.target.value)} className="bg-slate-800 border-slate-700 text-white text-sm" />
+                <label className="text-xs text-muted-foreground mb-1 block">Credit Limit (£)</label>
+                <Input type="number" value={form.credit_limit ?? ""} onChange={e => set("credit_limit", e.target.value)} className="text-sm" />
               </div>
               <div>
-                <label className="text-xs text-slate-400 mb-1 block">Payment Terms</label>
-                <select value={form.payment_terms || ""} onChange={e => set("payment_terms", e.target.value)} className="w-full rounded-md bg-slate-800 border border-slate-700 text-white text-sm px-3 py-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Payment Terms</label>
+                <select value={form.payment_terms || ""} onChange={e => set("payment_terms", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   {["Immediate", "7 Days", "14 Days", "30 Days", "60 Days"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
@@ -249,17 +249,17 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
 
           {tab === "marketing" && (
             <div className="p-4 space-y-4">
-              <p className="text-xs text-slate-400">Communication preferences and GDPR consent.</p>
+              <p className="text-xs text-muted-foreground">Communication preferences and GDPR consent.</p>
               <div className="grid grid-cols-1 gap-3">
                 {[["sms_opt_in", "SMS", "Client consents to receive SMS messages"],
                   ["email_opt_in", "Email Marketing", "Client consents to receive marketing emails"],
                   ["newsletter_opt_in", "Newsletter", "Client subscribed to newsletter"],
                   ["gdpr_consent", "GDPR Consent", "Client has given GDPR consent"]].map(([k, l, desc]) => (
-                  <label key={k} className="flex items-center gap-3 p-3 bg-slate-800 border border-slate-700 rounded-lg cursor-pointer hover:bg-slate-700/50">
+                  <label key={k} className="flex items-center gap-3 p-3 bg-muted border border-border rounded-lg cursor-pointer hover:bg-accent">
                     <input type="checkbox" checked={!!form[k]} onChange={e => set(k, e.target.checked)} className="rounded w-4 h-4" />
                     <div>
-                      <p className="text-sm text-white font-medium">{l}</p>
-                      <p className="text-xs text-slate-400">{desc}</p>
+                      <p className="text-sm text-foreground font-medium">{l}</p>
+                      <p className="text-xs text-muted-foreground">{desc}</p>
                     </div>
                   </label>
                 ))}
@@ -270,41 +270,41 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
           {tab === "contacts" && (
             <div className="p-4 space-y-3">
               {!client?.id && (
-                <p className="text-sm text-slate-400 bg-slate-800 rounded-lg p-3">Save the client first before adding contacts.</p>
+                <p className="text-sm text-muted-foreground bg-muted rounded-lg p-3">Save the client first before adding contacts.</p>
               )}
               {contacts.map(c => (
-                <div key={c.id} className="flex items-center gap-3 p-3 bg-slate-800 border border-slate-700 rounded-lg">
+                <div key={c.id} className="flex items-center gap-3 p-3 bg-muted border border-border rounded-lg">
                   <div className="w-8 h-8 rounded-full bg-blue-600/20 flex items-center justify-center flex-shrink-0">
                     <User className="h-4 w-4 text-blue-400" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white">{c.first_name} {c.last_name}</p>
-                    <p className="text-xs text-slate-400">{[c.job_title, c.email, c.phone].filter(Boolean).join(" • ")}</p>
+                    <p className="text-sm font-medium text-foreground">{c.first_name} {c.last_name}</p>
+                    <p className="text-xs text-muted-foreground">{[c.job_title, c.email, c.phone].filter(Boolean).join(" • ")}</p>
                   </div>
-                  <button onClick={() => deleteContact(c.id)} className="text-slate-500 hover:text-red-400 flex-shrink-0">
+                  <button onClick={() => deleteContact(c.id)} className="text-muted-foreground hover:text-red-500 flex-shrink-0">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               ))}
               {addingContact ? (
-                <div className="bg-slate-800 border border-slate-700 rounded-lg p-4 space-y-3">
-                  <p className="text-sm font-medium text-white">New Contact</p>
+                <div className="bg-muted border border-border rounded-lg p-4 space-y-3">
+                  <p className="text-sm font-medium text-foreground">New Contact</p>
                   <div className="grid grid-cols-2 gap-3">
                     {[["first_name", "First Name *"], ["last_name", "Last Name"], ["job_title", "Job Title"], ["email", "Email"], ["phone", "Phone"], ["mobile", "Mobile"]].map(([k, l]) => (
                       <div key={k}>
-                        <label className="text-xs text-slate-400 mb-1 block">{l}</label>
-                        <Input value={newContact[k] || ""} onChange={e => setNewContact(n => ({ ...n, [k]: e.target.value }))} className="bg-slate-900 border-slate-600 text-white text-sm h-8" />
+                        <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
+                        <Input value={newContact[k] || ""} onChange={e => setNewContact(n => ({ ...n, [k]: e.target.value }))} className="text-sm h-8" />
                       </div>
                     ))}
                   </div>
                   <div className="flex gap-2 justify-end">
-                    <Button variant="outline" size="sm" onClick={() => setAddingContact(false)} className="border-slate-600 text-slate-300">Cancel</Button>
+                    <Button variant="outline" size="sm" onClick={() => setAddingContact(false)}>Cancel</Button>
                     <Button size="sm" onClick={saveContact} disabled={!newContact.first_name} className="bg-blue-600 hover:bg-blue-700">Save Contact</Button>
                   </div>
                 </div>
               ) : (
                 client?.id && (
-                  <Button variant="outline" size="sm" onClick={() => setAddingContact(true)} className="border-slate-600 text-slate-300 w-full">
+                  <Button variant="outline" size="sm" onClick={() => setAddingContact(true)} className="w-full">
                     <Plus className="h-4 w-4 mr-1" /> Add Contact
                   </Button>
                 )
