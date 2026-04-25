@@ -107,13 +107,13 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
   const accList = [...(accessories.bags || []), ...(accessories.accessories || [])].filter(Boolean);
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[70] p-4">
-      <div className={`bg-background border border-border rounded-xl flex flex-col overflow-hidden shadow-2xl transition-all duration-200 ${fullscreen ? "w-full h-full max-w-none" : "w-full max-w-3xl max-h-[95vh]"}`}>
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[70] p-2">
+      <div className={`bg-background border border-border rounded-xl flex flex-col overflow-hidden shadow-2xl transition-all duration-200 ${fullscreen ? "w-full h-full max-w-none" : "w-full max-w-5xl h-[95vh]"}`}>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-card flex-shrink-0">
-          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
-            <ClipboardList className="h-4 w-4 text-blue-500" />
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-card flex-shrink-0">
+          <h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
+            <ClipboardList className="h-6 w-6 text-blue-500" />
             Workshop Intake Form — #{ticketNum}
           </h2>
           <div className="flex items-center gap-2">
@@ -127,92 +127,92 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto p-8 space-y-6">
 
           {/* Business header */}
-          <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700/30 rounded-lg px-4 py-3">
-            <p className="text-sm font-bold text-foreground">Click IT Group Ltd</p>
-            <p className="text-xs text-muted-foreground">11 Brook Square, Rugeley, WS15 2DU · +44 1 889 579 990</p>
+          <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700/30 rounded-lg px-5 py-4">
+            <p className="text-base font-bold text-foreground">Click IT Group Ltd</p>
+            <p className="text-sm text-muted-foreground">11 Brook Square, Rugeley, WS15 2DU · +44 1 889 579 990</p>
           </div>
 
           {/* Customer & Device info */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-6">
             <div>
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 block">Customer</label>
-              <p className="text-sm text-foreground font-medium">{client?.company_name || "—"}</p>
-              {(client?.first_name || client?.last_name) && <p className="text-xs text-muted-foreground">{client.first_name} {client.last_name}</p>}
-              {client?.phone && <p className="text-xs text-muted-foreground">{client.phone}</p>}
-              {client?.email && <p className="text-xs text-muted-foreground">{client.email}</p>}
+              <label className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2.5 block">Customer</label>
+              <p className="text-lg text-foreground font-semibold">{client?.company_name || "—"}</p>
+              {(client?.first_name || client?.last_name) && <p className="text-sm text-muted-foreground mt-1">{client.first_name} {client.last_name}</p>}
+              {client?.phone && <p className="text-sm text-muted-foreground">{client.phone}</p>}
+              {client?.email && <p className="text-sm text-muted-foreground">{client.email}</p>}
             </div>
             <div>
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 block">Device</label>
+              <label className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2.5 block">Device</label>
               {asset ? (
                 <>
-                  <p className="text-sm text-foreground font-medium">{asset.name}</p>
-                  {asset.manufacturer && <p className="text-xs text-muted-foreground">{asset.manufacturer} {asset.model}</p>}
-                  {asset.serial_number && <p className="text-xs text-muted-foreground">S/N: {asset.serial_number}</p>}
-                  {asset.asset_type && <p className="text-xs text-muted-foreground">{asset.asset_type}</p>}
+                  <p className="text-lg text-foreground font-semibold">{asset.name}</p>
+                  {asset.manufacturer && <p className="text-sm text-muted-foreground mt-1">{asset.manufacturer} {asset.model}</p>}
+                  {asset.serial_number && <p className="text-sm text-muted-foreground">S/N: {asset.serial_number}</p>}
+                  {asset.asset_type && <p className="text-sm text-muted-foreground">{asset.asset_type}</p>}
                 </>
               ) : (
-                <p className="text-xs text-muted-foreground italic">No device linked</p>
+                <p className="text-sm text-muted-foreground italic">No device linked</p>
               )}
             </div>
           </div>
 
           {/* Reported issue */}
           <div>
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 block">Reported Issue</label>
-            <div className="bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm text-foreground min-h-[60px]">
+            <label className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2.5 block">Reported Issue</label>
+            <div className="bg-muted/50 border border-border rounded-lg px-4 py-3 text-base text-foreground min-h-[100px]">
               {ticket.description || ticket.title || "—"}
             </div>
           </div>
 
           {/* Accessories */}
           <div>
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 block">Items Left with Device</label>
+            <label className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2.5 block">Items Left with Device</label>
             {accList.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {accList.map((a, i) => (
-                  <span key={i} className="text-xs px-2 py-0.5 rounded-full bg-muted border border-border text-foreground">{a}</span>
+                  <span key={i} className="text-sm px-3 py-1.5 rounded-full bg-muted border border-border text-foreground">{a}</span>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground italic">No accessories noted</p>
+              <p className="text-sm text-muted-foreground italic">No accessories noted</p>
             )}
-            {accessories.notes && <p className="text-xs text-muted-foreground mt-1">{accessories.notes}</p>}
+            {accessories.notes && <p className="text-sm text-muted-foreground mt-2">{accessories.notes}</p>}
           </div>
 
           {/* Terms */}
           <div>
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 block">Terms & Conditions</label>
-            <div className="bg-muted/30 border border-border rounded-lg px-3 py-3 text-xs text-muted-foreground whitespace-pre-line leading-relaxed">
+            <label className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2.5 block">Terms & Conditions</label>
+            <div className="bg-muted/30 border border-border rounded-lg px-4 py-3.5 text-sm text-muted-foreground whitespace-pre-line leading-relaxed max-h-[120px] overflow-y-auto">
               {TERMS}
             </div>
-            <label className="flex items-center gap-2 mt-2 cursor-pointer">
+            <label className="flex items-center gap-3 mt-3 cursor-pointer">
               <input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)}
-                className="rounded border-border" />
-              <span className="text-xs text-foreground">Customer has read and accepts the above terms</span>
+                className="rounded border-border w-5 h-5" />
+              <span className="text-sm text-foreground font-medium">Customer has read and accepts the above terms</span>
             </label>
           </div>
 
           {/* Customer name */}
           <div>
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 block">Customer Name (print)</label>
+            <label className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2.5 block">Customer Name (print)</label>
             <input
               value={customerName}
               onChange={e => setCustomerName(e.target.value)}
               placeholder="Full name..."
-              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-full rounded-md bg-background border border-input text-foreground text-base px-4 py-3 focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
 
           {/* Signature pad */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Customer Signature</label>
+            <div className="flex items-center justify-between mb-3">
+              <label className="text-sm font-bold text-muted-foreground uppercase tracking-wide">Customer Signature</label>
               {signed && (
-                <button onClick={clearSignature} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                  <RotateCcw className="h-3 w-3" /> Clear
+                <button onClick={clearSignature} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                  <RotateCcw className="h-4 w-4" /> Clear
                 </button>
               )}
             </div>
@@ -220,44 +220,44 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
               <canvas
                 ref={canvasRef}
                 width={900}
-                height={200}
+                height={300}
                 className="w-full touch-none cursor-crosshair block"
-                style={{ height: fullscreen ? "240px" : "200px" }}
+                style={{ height: fullscreen ? "300px" : "280px" }}
               />
               {!signed && (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <div className="flex items-center gap-2 text-muted-foreground/50">
-                    <PenLine className="h-4 w-4" />
-                    <span className="text-sm">Sign here</span>
+                    <PenLine className="h-5 w-5" />
+                    <span className="text-base">Sign here</span>
                   </div>
                 </div>
               )}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Date: {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
+            <p className="text-sm text-muted-foreground mt-2">Date: {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
           </div>
 
           {/* Staff */}
           <div>
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 block">Staff Member</label>
+            <label className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2.5 block">Staff Member</label>
             <input
               value={staffName}
               onChange={e => setStaffName(e.target.value)}
               placeholder="Staff name..."
-              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-full rounded-md bg-background border border-input text-foreground text-base px-4 py-3 focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
 
         </div>
 
         {/* Footer */}
-        <div className="flex justify-between items-center px-5 py-3.5 border-t border-border bg-card flex-shrink-0 gap-3">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <div className="flex justify-between items-center px-6 py-4 border-t border-border bg-card flex-shrink-0 gap-3">
+          <Button variant="outline" onClick={onClose} className="h-10 px-6 text-base">Cancel</Button>
           <Button
             onClick={handleSave}
             disabled={saving || !signed || !termsAccepted}
-            className="bg-blue-600 hover:bg-blue-700 gap-1.5"
+            className="bg-blue-600 hover:bg-blue-700 gap-2 h-10 px-6 text-base"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />}
             {saving ? "Saving..." : "Save Signed Form"}
           </Button>
         </div>
