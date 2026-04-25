@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Lock, Vault, Bandage, Scroll, Trash2 } from "lucide-react";
@@ -63,6 +64,7 @@ function RmmStatusBadge({ node, onDoubleClick }) {
 
 export default function Assets() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const { py } = useRowHeight();
   const { columns: assetCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("assets_columns", DEFAULT_ASSET_COLUMNS, user?.id);
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useListViews("assets", user?.id);
@@ -142,9 +144,19 @@ export default function Assets() {
       setProducts(p);
       setRmmNodes(r);
       setLoading(false);
+      
+      // Check for edit param and open asset if found
+      const editId = searchParams.get("edit");
+      if (editId) {
+        const assetToEdit = a.find(asset => asset.id === editId);
+        if (assetToEdit) {
+          setEditAsset(assetToEdit);
+          setShowModal(true);
+        }
+      }
     });
   };
-  useEffect(load, []);
+  useEffect(load, [searchParams]);
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
   const getRmmNode = (nodeId) => rmmNodes.find(n => n.node_id === nodeId);

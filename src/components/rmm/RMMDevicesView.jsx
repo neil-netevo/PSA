@@ -158,7 +158,9 @@ function TableView({ devices, clientMap, contractMap, tenants, onSelectDevice })
                      <button className="text-muted-foreground hover:text-foreground" onClick={() => onSelectDevice(d)} title="View details">
                        <ExternalLink className="h-3.5 w-3.5" />
                      </button>
-                     <button className="text-muted-foreground hover:text-foreground" onClick={() => navigate(`/assets?node_id=${d.id}`)} title="Open associated asset">
+                     <button className="text-muted-foreground hover:text-foreground" onClick={() => {
+                       if (d.asset_id) navigate(`/assets?edit=${d.asset_id}`);
+                     }} title="Open associated asset">
                        <HardDrive className="h-3.5 w-3.5" />
                      </button>
                      {tenants && tenants.length > 0 && (
