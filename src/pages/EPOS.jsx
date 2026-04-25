@@ -337,23 +337,33 @@ export default function EPOS() {
 
   const printReceipt = async () => {
     if (!lastSale) return;
-    await printReceiptFromSale(lastSale.sale, lastSale.invoice, lastSale.cartSnapshot, lastSale.clientSnapshot);
+    try {
+      await printReceiptFromSale(lastSale.sale, lastSale.invoice, lastSale.cartSnapshot, lastSale.clientSnapshot);
+    } catch (err) {
+      console.error('Print error:', err);
+      alert('Print failed: ' + err.message);
+    }
   };
 
   const reprintSale = async (sale) => {
-    // For reprints, fetch the linked invoice if available
-    let invoice = null;
-    if (sale.invoice_id) {
-      const invs = await base44.entities.Invoice.filter({ id: sale.invoice_id });
-      invoice = invs[0] || null;
+    try {
+      // For reprints, fetch the linked invoice if available
+      let invoice = null;
+      if (sale.invoice_id) {
+        const invs = await base44.entities.Invoice.filter({ id: sale.invoice_id });
+        invoice = invs[0] || null;
+      }
+      // Resolve client (skip if it's the till client)
+      let saleClient = null;
+      if (sale.client_id && sale.client_id !== tillClient?.id) {
+        const cls = await base44.entities.Client.filter({ id: sale.client_id });
+        saleClient = cls[0] || null;
+      }
+      await printReceiptFromSale(sale, invoice, sale.items, saleClient);
+    } catch (err) {
+      console.error('Reprint error:', err);
+      alert('Reprint failed: ' + err.message);
     }
-    // Resolve client (skip if it's the till client)
-    let saleClient = null;
-    if (sale.client_id && sale.client_id !== tillClient?.id) {
-      const cls = await base44.entities.Client.filter({ id: sale.client_id });
-      saleClient = cls[0] || null;
-    }
-    await printReceiptFromSale(sale, invoice, sale.items, saleClient);
   };
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
