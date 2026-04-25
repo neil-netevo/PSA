@@ -158,7 +158,10 @@ export default function Assets() {
       // Check for rmm param and find asset by rmm_node_id
       const rmmId = searchParams.get("rmm");
       if (rmmId) {
+        console.log("RMM param received:", rmmId);
+        console.log("Assets rmm_node_ids:", a.map(asset => asset.rmm_node_id));
         const assetToEdit = a.find(asset => asset.rmm_node_id === rmmId);
+        console.log("Match found:", !!assetToEdit, assetToEdit?.name);
         if (assetToEdit) {
           setEditAsset(assetToEdit);
           setShowModal(true);
