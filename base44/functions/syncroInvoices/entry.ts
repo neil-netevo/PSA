@@ -142,6 +142,23 @@ Deno.serve(async (req) => {
         const amountPaid = payments.reduce((s, p) => s + p.amount, 0);
         const status = deriveStatus(detail, payments);
 
+        // Try to find linked local ticket via Syncro's ticket_id on the invoice
+        const syncroTicketId = detail.ticket_id ? String(detail.ticket_id) : null;
+        let localTicketId = null;
+        if (syncroTicketId) {
+          try {
+            const matchedTickets = await base44.asServiceRole.entities.Ticket.filter({ ticket_number: syncroTicketId });
+            if (matchedTickets.length === 0) {
+              // fallback: search by syncro_id in custom_fields
+              const allT = await base44.asServiceRole.entities.Ticket.list();
+              const found = allT.find(t => String(t.custom_fields?.syncro_id) === syncroTicketId);
+              if (found) localTicketId = found.id;
+            } else {
+              localTicketId = matchedTickets[0].id;
+            }
+          } catch (_) {}
+        }
+
         const invoiceData = {
           invoice_number: String(detail.number || detail.id),
           ...(clientId ? { client_id: clientId } : {}),
@@ -155,10 +172,12 @@ Deno.serve(async (req) => {
           items,
           payments,
           notes: detail.note || '',
-          source_type: 'Manual',
+          source_type: localTicketId ? 'Ticket' : 'Manual',
+          ...(localTicketId ? { ticket_id: localTicketId, source_id: localTicketId } : {}),
           custom_fields: {
             syncro_invoice_id: String(detail.id),
             syncro_customer_id: String(syncroCustomerId || ''),
+            ...(syncroTicketId ? { syncro_ticket_id: syncroTicketId } : {}),
           },
         };
 
