@@ -9,6 +9,7 @@ import {
   CheckCircle2, AlertTriangle, Package, FileText, Briefcase,
   Eye, EyeOff, Plus, Copy, KeyRound
 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
@@ -381,9 +382,10 @@ function CommsSection({ ticketId, ticket, client }) {
       await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
       note.send_status = r.data?.error ? "failed" : "sent";
     } else { note.send_status = "sent"; }
-    setNotes(prev => [note, ...prev]);
-    setContent("");
-    setSaving(false);
+     setNotes(prev => [note, ...prev]);
+     setContent("");
+     setEmailSubject("");
+     setSaving(false);
   };
 
   const cfg = TYPE_CONFIG[noteType];
@@ -470,7 +472,22 @@ function CommsSection({ ticketId, ticket, client }) {
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <p className="text-sm text-foreground whitespace-pre-wrap">{note.content}</p>
+                    <div className="prose prose-sm max-w-none [&>*]:my-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+                      <ReactMarkdown
+                        components={{
+                          a: ({node, ...props}) => <a {...props} className="text-blue-600 hover:underline" />,
+                          p: ({children}) => <p className="text-sm text-foreground">{children}</p>,
+                          ul: ({children}) => <ul className="text-sm text-foreground list-disc ml-4">{children}</ul>,
+                          ol: ({children}) => <ol className="text-sm text-foreground list-decimal ml-4">{children}</ol>,
+                          li: ({children}) => <li className="text-sm text-foreground">{children}</li>,
+                          blockquote: ({children}) => <blockquote className="text-sm text-muted-foreground border-l-4 border-muted pl-3">{children}</blockquote>,
+                          code: ({children}) => <code className="text-sm bg-muted px-1.5 py-0.5 rounded font-mono text-foreground">{children}</code>,
+                          pre: ({children}) => <pre className="text-sm bg-muted p-2 rounded overflow-auto">{children}</pre>,
+                        }}
+                      >
+                        {note.content}
+                      </ReactMarkdown>
+                    </div>
                   </div>
                 );
               })}
