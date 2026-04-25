@@ -161,6 +161,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "move_device" && deviceId && newTenantId) {
+      let lastError = null;
       for (const path of [`/api/devices/${deviceId}/tenant`, `/api/nodes/${deviceId}/tenant`, `/api/devices/${deviceId}/move`]) {
         try {
           const res = await fetch(`${NETLOCK_URL}${path}`, {
@@ -169,9 +170,12 @@ Deno.serve(async (req) => {
             body: JSON.stringify({ tenantId: newTenantId, tenant_id: newTenantId }),
           });
           if (res.ok) return Response.json({ success: true, result: await res.json() });
-        } catch (_) {}
+          lastError = await res.text();
+        } catch (err) {
+          lastError = err.message;
+        }
       }
-      return Response.json({ success: false, error: "Could not move device to tenant" }, { status: 500 });
+      return Response.json({ success: false, error: lastError || "Could not move device to tenant" }, { status: 500 });
     }
 
     return Response.json({ error: "Unknown action" }, { status: 400 });
