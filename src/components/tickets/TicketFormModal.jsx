@@ -930,7 +930,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             </div>
 
             {/* Device Passwords (Workshop Repair & Managed Services) */}
-            {(form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
+             {ticket && (form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
               <div className="border-b border-border px-5 py-5 bg-background">
                 <SectionHeading icon={KeyRound} title="Device Passwords" color="text-blue-500" />
                 <DevicePasswordsSection
@@ -947,7 +947,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             )}
 
             {/* Accessories (Workshop only) */}
-            {form.ticket_type === "Workshop Repair" && (
+             {ticket && form.ticket_type === "Workshop Repair" && (
               <div className="border-b border-border px-5 py-5 bg-background">
                 <SectionHeading icon={Briefcase} title="Items Left with Device" color="text-amber-500" />
                 <AccessoriesField
@@ -958,23 +958,23 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
             )}
 
             {/* Workflow */}
-            <div className="border-b border-border px-5 py-5 bg-background">
+             {ticket && <div className="border-b border-border px-5 py-5 bg-background">
               <SectionHeading icon={ClipboardList} title="Workflow" color="text-blue-500" />
               <WorkflowSection ticketType={form.ticket_type} currentStep={form.workflow_step}
                 onStepChange={step => { set("workflow_step", step); set("status", step); }} />
-            </div>
+              </div>}
 
             {/* AI */}
-            <div className="border-b border-border px-5 py-5 bg-background">
+             {ticket && <div className="border-b border-border px-5 py-5 bg-background">
               <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500" />
               <AISection ticket={form} />
-            </div>
+              </div>}
 
             {/* Parts & Services */}
-            <div className="border-b border-border px-5 py-5 bg-background">
+             {ticket && <div className="border-b border-border px-5 py-5 bg-background">
               <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500" />
               <PartsSection parts={form.parts || []} onChange={parts => set("parts", parts)} />
-            </div>
+              </div>}
 
             {/* Comms */}
             <div className="px-5 py-5 bg-background">
