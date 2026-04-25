@@ -22,11 +22,15 @@ export default function RMMSidebar({ activeView, onNavigate, collapsed, onToggle
     <div className={`flex flex-col border-r border-border bg-card transition-all duration-200 flex-shrink-0 ${collapsed ? "w-14" : "w-56"}`}>
       {/* Logo area */}
       <div className="flex items-center gap-3 px-3 h-12 border-b border-border flex-shrink-0">
-        <div className="h-7 w-7 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0">
-          <Monitor className="h-4 w-4 text-white" />
-        </div>
-        {!collapsed && <span className="font-bold text-sm truncate">NetLock RMM</span>}
-        <button onClick={onToggle} className="ml-auto text-muted-foreground hover:text-foreground flex-shrink-0">
+        {!collapsed && (
+          <>
+            <div className="h-7 w-7 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0">
+              <Monitor className="h-4 w-4 text-white" />
+            </div>
+            <span className="font-bold text-sm truncate">NetLock RMM</span>
+          </>
+        )}
+        <button onClick={onToggle} className={`text-muted-foreground hover:text-foreground flex-shrink-0 ${collapsed ? "mx-auto" : "ml-auto"}`}>
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
       </div>
