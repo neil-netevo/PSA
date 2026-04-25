@@ -45,9 +45,9 @@ function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpand
       onClick={onToggle}
       className="w-full flex items-center gap-2 mb-3 pb-2 border-b border-border hover:bg-muted/30 -mx-5 px-5 py-2"
     >
-      <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? '' : '-rotate-90'}`} />
       <Icon className={`h-4 w-4 ${color}`} />
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
+      <ChevronDown className={`h-4 w-4 transition-transform flex-shrink-0 ${isExpanded ? '' : '-rotate-90'}`} />
     </button>
   );
 }
@@ -699,7 +699,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
   const [assets, setAssets] = useState([]);
   const [slaPolicy, setSlaPolicy] = useState(null);
   const [newAssetData, setNewAssetData] = useState(null); // pending new asset to create on save
-  const [expandedSections, setExpandedSections] = useState({ comms: true }); // comms expanded by default
+  const [expandedSections, setExpandedSections] = useState(ticket ? { comms: true } : {}); // on new ticket, all collapsed; on edit, comms expanded
 
   const handleAssetChange = (assetId, newAsset) => {
     set("asset_id", assetId || "");
@@ -1002,7 +1002,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
               </div>
 
               {/* Comms */}
-            <div className="px-5 py-5 bg-background">
+            <div className="border-b border-border px-5 py-2 bg-background">
               <SectionHeading icon={MessageSquare} title="Communications & Notes" color="text-green-500" 
                 isExpanded={expandedSections.comms}
                 onToggle={() => setExpandedSections(s => ({ ...s, comms: !s.comms }))} />
