@@ -19,7 +19,7 @@ import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
 import AccessoriesField from "@/components/tickets/AccessoriesField";
 
-const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
+const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
 const TICKET_TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects", "Onboarding"];
 
@@ -747,9 +747,13 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
   };
 
   const save = async () => {
-    setSaving(true);
-    const data = { ...form };
-    if (!data.ticket_number) data.ticket_number = await getNextTicketNumber();
+     setSaving(true);
+     const data = { ...form };
+     if (!data.ticket_number) data.ticket_number = await getNextTicketNumber();
+     // Set resolved_date when status changes to Resolved
+     if (data.status === "Resolved" && !data.resolved_date) {
+       data.resolved_date = new Date().toISOString();
+     }
 
     // Calculate stock adjustments
     const oldParts = ticket?.parts || [];
