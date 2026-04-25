@@ -213,6 +213,13 @@ export default function EPOS() {
     setPaymentSplits([]);
     setSplitType("Cash");
     setSplitAmount("");
+
+    // Auto-print receipt after sale completes
+    try {
+      await printReceiptFromSale(sale, invoice, cart, client);
+    } catch (err) {
+      console.error('Auto-print failed:', err);
+    }
   };
 
   const printReceiptFromSale = async (saleObj, invoiceObj, cartItems, saleClient) => {
