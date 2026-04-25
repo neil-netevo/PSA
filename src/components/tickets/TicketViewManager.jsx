@@ -48,7 +48,7 @@ export default function TicketViewManager({ currentConfig, savedViews, onApplyVi
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-1 z-40 w-64 bg-popover border border-border rounded-xl shadow-xl overflow-hidden">
+          <div className="absolute right-0 top-full mt-1 z-40 w-64 bg-card border border-border rounded-xl shadow-xl overflow-hidden">
             {savedViews.length > 0 && (
               <div className="p-2 border-b border-border">
                 <p className="text-xs font-medium text-muted-foreground px-2 mb-1">Saved Views</p>
