@@ -12,6 +12,7 @@ import {
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2,
   Hash, Calendar, Package, ExternalLink, Monitor
 } from "lucide-react";
+import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
@@ -750,6 +751,7 @@ export default function TicketDetail() {
             {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
             {creatingInvoice ? "Creating..." : "Create Invoice"}
           </Button>
+          <TicketPrintMenu ticket={ticket} clients={client} />
           <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             {saving ? "Saving..." : "Save Changes"}

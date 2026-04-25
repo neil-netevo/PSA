@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronRight, AlertTriangle, Printer, Ticket, EyeOff, Eye } from "lucide-react";
+import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import ResizableTh from "@/components/shared/ResizableTh";
 import { ChevronUp } from "lucide-react";
+import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 
 const GROUP_COLORS = {
   // Priority
@@ -24,7 +25,7 @@ const GROUP_COLORS = {
 export default function GroupedTicketList({
   groupedData, visibleColumns, py, selected, toggleSelect, toggleAll, filteredCount,
   sortField, sortDir, handleSort, getClientName, isSLABreached, setWidth,
-  setEditTicket, setShowModal, handlePrintLabel, printing, loading, groupBy,
+  setEditTicket, setShowModal, clients, loading, groupBy,
   hiddenGroups, onToggleHideGroup
 }) {
   const [collapsed, setCollapsed] = useState({});
@@ -134,7 +135,7 @@ export default function GroupedTicketList({
                 <td className={`px-4 ${py} w-16`}>
                   <div className="flex gap-1 items-center">
                     <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7 px-1.5">View</Button></Link>
-                    <button onClick={() => handlePrintLabel(t)} disabled={printing} title="Print label" className="text-xs px-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50"><Printer className="h-3 w-3" /></button>
+                    <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
                     <button onClick={() => { setEditTicket(t); setShowModal(true); }} className="text-xs px-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"><Ticket className="h-3 w-3" /></button>
                   </div>
                 </td>

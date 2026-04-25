@@ -4,6 +4,7 @@ import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical } from "lucide-react";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
+import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -610,8 +611,7 @@ export default function Tickets() {
           setWidth={setWidth}
           setEditTicket={setEditTicket}
           setShowModal={setShowModal}
-          handlePrintLabel={handlePrintLabel}
-          printing={printing}
+          clients={clients}
           loading={loading}
           groupBy={groupBy}
           hiddenGroups={hiddenGroups}
