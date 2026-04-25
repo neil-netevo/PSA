@@ -609,7 +609,7 @@ export default function ClientDetail() {
                 const node = a.rmm_node_id ? rmmNodes.find(n => n.node_id === a.rmm_node_id) : null;
                 const rmmStatus = node ? node.status : null;
                 return (
-                  <tr key={a.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditAsset(a)}>
+                  <tr key={a.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => node && navigate(`/assets?node_id=${node.node_id}`)} onDoubleClick={() => setEditAsset(a)}>
                     <td className="px-4 py-2.5 font-medium">{a.name}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{a.asset_type}</td>
                     <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{a.status}</span></td>
