@@ -7,7 +7,7 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
   const ticketNum = (ticket.ticket_number || 'N/A').toUpperCase();
   const clientName = (client?.company_name || 'Walk-in').substring(0, 18);
   const clientPhone = (client?.mobile || client?.phone || '').substring(0, 13);
-  const title = (ticket.title || '').substring(0, 22);
+  const title = (ticket.title || '').substring(0, 35);
   const priority = ticket.priority || '';
   
   const html = `
@@ -71,7 +71,9 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
         }
         .title {
           font-weight: 600;
-          font-size: 10pt;
+          font-size: 6pt;
+          word-wrap: break-word;
+          word-break: break-word;
         }
         .priority {
           font-size: 9pt;
