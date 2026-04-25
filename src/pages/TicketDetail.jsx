@@ -624,7 +624,7 @@ export default function TicketDetail() {
   const [saving, setSaving] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [showAssetModal, setShowAssetModal] = useState(false);
-  const [linkedInvoice, setLinkedInvoice] = useState(null);
+  const [linkedInvoices, setLinkedInvoices] = useState([]);
 
   useEffect(() => {
     Promise.all([
@@ -651,15 +651,15 @@ export default function TicketDetail() {
           }
         }
       }
-      // Load linked invoice — check by ticket_id first, then by syncro linked_invoice_id on ticket
+      // Load all linked invoices — check by ticket_id first, then by syncro linked_invoice_id on ticket
       base44.entities.Invoice.filter({ ticket_id: id }).then(async invs => {
-        if (invs.length > 0) {
-          setLinkedInvoice(invs[0]);
-        } else if (t?.custom_fields?.linked_invoice_id) {
+        const all = [...invs];
+        if (all.length === 0 && t?.custom_fields?.linked_invoice_id) {
           // Fallback: Syncro-synced link stored on the ticket
           const invs2 = await base44.entities.Invoice.filter({ id: t.custom_fields.linked_invoice_id });
-          if (invs2.length > 0) setLinkedInvoice(invs2[0]);
+          if (invs2.length > 0) all.push(...invs2);
         }
+        setLinkedInvoices(all);
       }).catch(() => {});
       setLoading(false);
     });
@@ -700,7 +700,7 @@ export default function TicketDetail() {
       source_id: ticket.id,
       ticket_id: ticket.id,
     });
-    setLinkedInvoice(inv);
+    setLinkedInvoices(prev => [...prev, inv]);
     setCreatingInvoice(false);
     navigate(`/invoices?highlight=${inv.id}`);
   };
@@ -759,16 +759,29 @@ export default function TicketDetail() {
               <h1 className="text-base font-semibold text-foreground leading-tight truncate">{ticket.title}</h1>
             </div>
           </div>
-          {linkedInvoice ? (
-            <Button onClick={() => navigate(`/invoices?highlight=${linkedInvoice.id}`)} size="sm" variant="outline" className="gap-1.5 flex-shrink-0 border-green-500 text-green-600 hover:bg-green-50">
-              <FileText className="h-3.5 w-3.5" /> View Invoice #{linkedInvoice.invoice_number}
-            </Button>
-          ) : (
-            <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 flex-shrink-0 border-green-500 text-green-600 hover:bg-green-50">
+          <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
+            {linkedInvoices.map(inv => (
+              <button
+                key={inv.id}
+                onClick={() => navigate(`/invoices?highlight=${inv.id}`)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors"
+                title={`View Invoice #${inv.invoice_number}`}
+              >
+                <FileText className="h-3 w-3" />
+                {inv.invoice_number || inv.id.slice(0, 6)}
+                <span className={`ml-1 px-1 py-0 rounded text-[10px] font-semibold ${
+                  inv.status === "Paid" ? "bg-green-100 text-green-700" :
+                  inv.status === "Overdue" ? "bg-red-100 text-red-700" :
+                  inv.status === "Sent" ? "bg-blue-100 text-blue-700" :
+                  "bg-gray-100 text-gray-600"
+                }`}>{inv.status}</span>
+              </button>
+            ))}
+            <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50">
               {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-              {creatingInvoice ? "Creating..." : "Create Invoice"}
+              {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New Invoice" : "Create Invoice"}
             </Button>
-          )}
+          </div>
           <TicketPrintMenu ticket={ticket} clients={client} />
           <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
