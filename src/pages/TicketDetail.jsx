@@ -65,7 +65,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
     <div className="border-b border-border bg-background">
       <button
         onClick={() => setOpen(v => !v)}
-        className="w-full flex items-center gap-2 px-5 py-3.5 hover:bg-muted/40 transition-colors text-left"
+        className="w-full flex items-center gap-2 px-5 py-2 hover:bg-muted/40 transition-colors text-left"
       >
         <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
         <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
@@ -76,7 +76,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
           ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
           : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
       </button>
-      {open && <div className="px-5 pb-5 pt-1">{children}</div>}
+      {open && <div className="px-5 pb-2 pt-2">{children}</div>}
     </div>
   );
 }
