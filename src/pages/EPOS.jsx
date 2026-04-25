@@ -146,7 +146,9 @@ export default function EPOS() {
   };
 
   const completeSale = async () => {
-    const saleNum = `EPOS${Date.now().toString().slice(-6)}`;
+    // Get next consecutive receipt number
+    const receiptRes = await base44.functions.invoke("getNextReceiptNumber", {});
+    const saleNum = receiptRes.data?.sale_number || `EPOS${Date.now().toString().slice(-6)}`;
     const effectiveClientId = client?.id || tillClient?.id || null;
     const effectiveClientName = client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : TILL_CLIENT_NAME;
     const amountPaid = totalPaid;
