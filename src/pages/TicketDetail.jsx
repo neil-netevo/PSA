@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -626,6 +626,8 @@ export default function TicketDetail() {
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [sidebarAsset, setSidebarAsset] = useState(null);
   const [linkedInvoices, setLinkedInvoices] = useState([]);
+  const [showMoreBtn, setShowMoreBtn] = useState(false);
+  const scrollBodyRef = useRef(null);
 
   useEffect(() => {
     Promise.all([
@@ -708,6 +710,22 @@ export default function TicketDetail() {
 
   const set = (k, v) => setTicket(t => ({ ...t, [k]: v }));
 
+  const checkScroll = useCallback(() => {
+    const el = scrollBodyRef.current;
+    if (!el) return;
+    const hasMore = el.scrollTop + el.clientHeight < el.scrollHeight - 10;
+    setShowMoreBtn(hasMore);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollBodyRef.current;
+    if (!el) return;
+    checkScroll();
+    el.addEventListener("scroll", checkScroll);
+    window.addEventListener("resize", checkScroll);
+    return () => { el.removeEventListener("scroll", checkScroll); window.removeEventListener("resize", checkScroll); };
+  }, [checkScroll, loading]);
+
   if (loading) return <div className="flex items-center justify-center h-full"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>;
   if (!ticket) return <div className="p-8 text-muted-foreground">Ticket not found.</div>;
 
@@ -738,7 +756,7 @@ export default function TicketDetail() {
       </div>
 
       {/* ── Main content ── */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
 
         {/* Top header bar */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 gap-3">
@@ -792,7 +810,7 @@ export default function TicketDetail() {
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto">
+        <div ref={scrollBodyRef} className="flex-1 overflow-y-auto relative">
 
           {/* ── Ticket Details ── */}
           <div className="border-b border-border bg-card px-5 py-4">
@@ -926,6 +944,17 @@ export default function TicketDetail() {
           </CollapsibleSection>
 
         </div>
+
+        {/* More button — positioned over scrollable body */}
+        {showMoreBtn && (
+          <button
+            onClick={() => scrollBodyRef.current?.scrollBy({ top: 300, behavior: "smooth" })}
+            className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-slate-800/85 text-white text-xs font-medium shadow-lg hover:bg-slate-700 transition-colors backdrop-blur-sm"
+          >
+            More <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+        )}
+
       </div>
 
       {showAssetModal && (
