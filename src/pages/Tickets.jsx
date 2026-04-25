@@ -62,6 +62,7 @@ export default function Tickets() {
   const [bulkStatus, setBulkStatus] = useState("");
   const [bulkPriority, setBulkPriority] = useState("");
   const [bulkAssignee, setBulkAssignee] = useState("");
+  const [bulkType, setBulkType] = useState("");
   const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
   const { py } = useRowHeight();
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useTicketViews(user?.id);
@@ -513,6 +514,11 @@ export default function Tickets() {
             className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
             <option value="">Set Priority...</option>
             {["Critical", "High", "Normal", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
+          </select>
+          <select value={bulkType} onChange={e => { if (e.target.value) { bulkUpdate({ ticket_type: e.target.value }); setBulkType(""); } }}
+            className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
+            <option value="">Set Type...</option>
+            {TYPES.map(t => <option key={t}>{t}</option>)}
           </select>
           <select value={bulkAssignee} onChange={e => { if (e.target.value !== "_") { bulkUpdate({ assigned_to: e.target.value === "" ? "" : e.target.value }); setBulkAssignee(""); } }}
             className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
