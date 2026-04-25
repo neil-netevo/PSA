@@ -155,30 +155,108 @@ export default function EPOS() {
 
   const printReceipt = async () => {
     const { printWithSettings } = await import("@/utils/printWithSettings.js");
+    const saleNum = lastSale?.sale_number || "";
+    const now = new Date();
+    const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + " " + now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const customerName = client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : "Walk-in Customer";
+    const customerEmail = client?.email || "";
+    const customerAddr = [client?.address_line1, client?.city, client?.postcode].filter(Boolean).join(", ");
+    const customerPhone = client?.mobile || client?.phone || "";
+
+    // Items: product name, qty, ex-VAT line total
+    const itemRows = cart.map(i => {
+      const exVat = (i.price * i.qty);
+      return `<tr>
+        <td style="padding:4px 0;vertical-align:top;font-size:11px">${i.name}</td>
+        <td style="padding:4px 4px;text-align:center;vertical-align:top;font-size:11px;white-space:nowrap">${i.qty}</td>
+        <td style="padding:4px 0;text-align:right;vertical-align:top;font-size:11px;white-space:nowrap">£${exVat.toFixed(2)}</td>
+      </tr>`;
+    }).join("");
+
+    const barcodeUrl = `https://barcodeapi.org/api/128/${encodeURIComponent(saleNum)}`;
+
     const receiptHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">
-      <style>
-        body { font-family: monospace; font-size: 12px; width: 280px; margin: 0 auto; padding: 8px; }
-        h3 { text-align: center; margin: 0 0 4px; }
-        .center { text-align: center; }
-        hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
-        .row { display: flex; justify-content: space-between; }
-        .total { font-weight: bold; font-size: 14px; }
-      </style>
+    <style>
+      @page { size: 80mm auto; margin: 4mm; }
+      * { box-sizing: border-box; }
+      body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; width: 72mm; margin: 0 auto; padding: 0; color: #000; }
+      .center { text-align: center; }
+      .bold { font-weight: bold; }
+      .title { font-size: 16px; font-weight: bold; letter-spacing: 2px; margin: 6px 0 4px; }
+      .company { font-size: 13px; font-weight: bold; margin: 2px 0; }
+      .divider { border: none; border-top: 1px solid #000; margin: 6px 0; }
+      .divider-dash { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+      table { width: 100%; border-collapse: collapse; }
+      .col-head { font-size: 10px; font-weight: bold; border-bottom: 1px solid #000; padding-bottom: 3px; }
+      .summary-row { display: flex; justify-content: flex-end; gap: 8px; font-size: 11px; margin: 1px 0; }
+      .summary-label { text-align: right; min-width: 110px; }
+      .summary-val { text-align: right; min-width: 55px; }
+      .pay-total { font-size: 13px; font-weight: bold; }
+      .approved { font-size: 14px; font-weight: bold; letter-spacing: 1px; margin: 10px 0 6px; }
+    </style>
     </head><body>
-      <h3>ClickIT Services</h3>
-      <p class="center" style="margin:0 0 4px">Sale #${lastSale?.sale_number || ""}</p>
-      <p class="center" style="margin:0 0 6px;font-size:10px">${new Date().toLocaleString("en-GB")}</p>
-      <hr/>
-      ${cart.map(i => `<div class="row"><span>${i.name} x${i.qty}</span><span>£${(i.price * i.qty).toFixed(2)}</span></div>`).join("")}
-      <hr/>
-      <div class="row"><span>Subtotal</span><span>£${subtotal.toFixed(2)}</span></div>
-      <div class="row"><span>VAT</span><span>£${vatAmount.toFixed(2)}</span></div>
-      <div class="row total"><span>Total</span><span>£${total.toFixed(2)}</span></div>
-      <hr/>
-      <div class="row"><span>Paid (${paymentType})</span><span>£${parseFloat(amountTendered || total).toFixed(2)}</span></div>
-      ${change > 0 ? `<div class="row"><span>Change</span><span>£${change.toFixed(2)}</span></div>` : ""}
-      <p class="center" style="margin-top:16px">Thank you!</p>
+      <div class="center">
+        <div class="title">RECEIPT</div>
+        <div class="company">Click IT Group Ltd</div>
+        <div style="font-size:10px;margin:2px 0">+44 1 889 579 990</div>
+        <div style="font-size:10px">11 Brook Square, Rugeley, WS15 2DU</div>
+        <div style="font-size:10px">Tax ID: 314337722</div>
+      </div>
+
+      <hr class="divider" style="margin:8px 0"/>
+
+      <div class="center bold" style="font-size:12px;margin:4px 0">SALE</div>
+
+      <div class="center" style="margin:4px 0">
+        <div style="font-size:11px">Receipt Number: ${saleNum}</div>
+        <div style="font-size:11px">Payment Date: ${dateStr}</div>
+      </div>
+
+      <hr class="divider-dash"/>
+
+      ${client ? `<div style="margin:4px 0;font-size:11px">
+        <div class="bold">${customerName}</div>
+        ${customerEmail ? `<div>${customerEmail}</div>` : ""}
+        ${customerAddr ? `<div>${customerAddr}</div>` : ""}
+        ${customerPhone ? `<div>${customerPhone}</div>` : ""}
+      </div>
+      <hr class="divider-dash"/>` : ""}
+
+      <table>
+        <thead>
+          <tr>
+            <th class="col-head" style="text-align:left">Desc</th>
+            <th class="col-head" style="text-align:center;width:28px">Qty</th>
+            <th class="col-head" style="text-align:right;width:60px">Price</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemRows}
+        </tbody>
+      </table>
+
+      <hr class="divider-dash"/>
+
+      <div class="summary-row"><span class="summary-label">Invoice Subtotal:</span><span class="summary-val">£${subtotal.toFixed(2)}</span></div>
+      <div class="summary-row"><span class="summary-label">Invoice VAT:</span><span class="summary-val">£${vatAmount.toFixed(2)}</span></div>
+      <div class="summary-row"><span class="summary-label">Invoice Total:</span><span class="summary-val">£${total.toFixed(2)}</span></div>
+
+      <hr class="divider-dash"/>
+
+      <div class="summary-row"><span class="summary-label">Payment Method:</span><span class="summary-val">${paymentType}</span></div>
+      <div class="summary-row pay-total"><span class="summary-label">Payment Amount:</span><span class="summary-val">£${parseFloat(amountTendered || total).toFixed(2)}</span></div>
+      ${change > 0 ? `<div class="summary-row"><span class="summary-label">Change Given:</span><span class="summary-val">£${change.toFixed(2)}</span></div>` : ""}
+
+      <hr class="divider"/>
+
+      <div class="center approved">APPROVED - THANK YOU</div>
+
+      <div class="center" style="margin-top:8px">
+        <img src="${barcodeUrl}" style="max-width:100%;height:40px" alt="${saleNum}" />
+        <div style="font-size:9px;margin-top:2px">${saleNum}</div>
+      </div>
     </body></html>`;
+
     await printWithSettings(receiptHtml, "receipts");
   };
 
