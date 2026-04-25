@@ -5,9 +5,10 @@
 
 export async function generateTicketLabel(ticket, client, barcodeUrl) {
   const ticketNum = (ticket.ticket_number || 'N/A').toUpperCase();
-  const clientName = (client?.company_name || 'Walk-in').substring(0, 22);
-  const status = (ticket.status || '').substring(0, 12);
-  const priority = ticket.priority ? ticket.priority.substring(0, 1).toUpperCase() : '';
+  const clientName = (client?.company_name || 'Walk-in').substring(0, 20);
+  const clientPhone = (client?.mobile || client?.phone || '').substring(0, 14);
+  const title = (ticket.title || '').substring(0, 24);
+  const priority = ticket.priority || '';
   
   const html = `
     <!DOCTYPE html>
@@ -17,80 +18,75 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
       <style>
         @media print {
           * { margin: 0; padding: 0; }
-          body { width: 2.25in; height: 1.25in; padding: 0.06in; box-sizing: border-box; }
+          body { width: 2.25in; height: 1.25in; padding: 0.05in; box-sizing: border-box; }
         }
         body { 
           width: 2.25in; 
           height: 1.25in; 
-          padding: 0.06in; 
+          padding: 0.05in; 
           box-sizing: border-box;
           font-family: Arial, Helvetica, sans-serif; 
           display: flex; 
-          flex-direction: column; 
-          justify-content: flex-start;
-        }
-        .ticket-num { 
-          font-size: 14px; 
-          font-weight: 900;
-          letter-spacing: -0.5px;
-          line-height: 1;
-          margin: 0;
-          padding: 0 0 0.02in 0;
-        }
-        .barcode-section { 
-          text-align: center; 
-          flex-grow: 1;
-          display: flex;
           flex-direction: column;
-          justify-content: center;
-          margin: 0.02in 0;
-        }
-        .barcode-section img { 
-          height: 0.25in; 
-          max-width: 98%;
-        }
-        .meta-row { 
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin: 0;
-          padding: 0 0.02in;
           font-size: 7px;
-          line-height: 1;
+          line-height: 1.1;
         }
-        .client-info {
-          flex: 1;
+        .barcode-top {
+          text-align: center;
+          margin-bottom: 0.03in;
+        }
+        .barcode-top img {
+          height: 0.22in;
+          max-width: 2in;
+        }
+        .divider {
+          border: none;
+          border-top: 0.5px solid #000;
+          margin: 0.01in 0;
+          padding: 0;
+        }
+        .ticket-ref {
+          font-size: 11px;
+          font-weight: bold;
+          text-align: center;
+          margin: 0.01in 0;
+          padding: 0.01in 0;
+        }
+        .info-line {
+          margin: 0;
+          padding: 0;
+          white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          white-space: nowrap;
-          font-weight: 600;
         }
-        .priority-badge {
-          background: #333;
-          color: white;
-          font-weight: bold;
-          padding: 0 0.04in;
-          border-radius: 1px;
+        .phone {
           font-size: 6px;
-          min-width: 0.15in;
-          text-align: center;
+        }
+        .title {
+          font-weight: 600;
+          font-size: 7px;
+        }
+        .priority {
+          font-size: 6px;
+          margin-top: 0.01in;
         }
       </style>
     </head>
     <body>
-      <div class="ticket-num">${ticketNum}</div>
-      
-      <div class="barcode-section">
+      <div class="barcode-top">
         ${barcodeUrl ? `<img src="${barcodeUrl}" alt="barcode">` : ''}
       </div>
       
-      <div class="meta-row">
-        <div class="client-info">${clientName}</div>
-        ${priority ? `<div class="priority-badge">${priority}</div>` : ''}
-      </div>
-      <div class="meta-row">
-        <div style="font-size:6px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${status}</div>
-      </div>
+      <hr class="divider">
+      
+      <div class="ticket-ref">${ticketNum}</div>
+      
+      <hr class="divider">
+      
+      <div class="info-line">${clientName}</div>
+      ${clientPhone ? `<div class="info-line phone">${clientPhone}</div>` : ''}
+      <div class="info-line title">${title}</div>
+      ${priority ? `<div class="priority">${priority}</div>` : ''}
     </body>
     </html>
   `;
