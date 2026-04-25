@@ -540,10 +540,10 @@ export default function Invoices() {
                              <Button variant="ghost" size="icon" className="h-7 w-7"><MoreVertical className="h-3.5 w-3.5 text-foreground" /></Button>
                            </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem onClick={() => { setEditInvoice(inv); setShowModal(true); }}>Edit</DropdownMenuItem>
-                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} className="text-green-600">Record Payment</DropdownMenuItem>
-                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-blue-500">Manage Payments</DropdownMenuItem>
-                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); if (confirm(`Delete invoice ${inv.invoice_number}?`)) base44.entities.Invoice.delete(inv.id).then(load); }} className="text-red-500">Delete</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => { setEditInvoice(inv); setShowModal(true); }} className="text-foreground opacity-100">Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} className="text-green-600 opacity-100">Record Payment</DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-blue-500 opacity-100">Manage Payments</DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); if (confirm(`Delete invoice ${inv.invoice_number}?`)) base44.entities.Invoice.delete(inv.id).then(load); }} className="text-red-500 opacity-100">Delete</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
