@@ -1,16 +1,22 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Monitor, Search, ExternalLink, LayoutGrid, List, Filter } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import MoveDeviceModal from "@/components/netlock/MoveDeviceModal";
 
 const NETLOCK_URL = "https://agent.clickitservice.co.uk";
 
-export default function RMMDevicesView({ devices, clients, contracts, loading, onSelectDevice }) {
+export default function RMMDevicesView({ devices, tenants: allTenants, clients, contracts, loading, onSelectDevice }) {
   const [search, setSearch] = useState("");
   const [tenantFilter, setTenantFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [viewMode, setViewMode] = useState("table"); // table | grid
+  const [knownTenants, setKnownTenants] = useState(allTenants || []);
+
+  useEffect(() => {
+    setKnownTenants(allTenants || []);
+  }, [allTenants]);
 
   const clientMap = {};
   for (const c of clients) {
@@ -21,7 +27,10 @@ export default function RMMDevicesView({ devices, clients, contracts, loading, o
     if (c.client_id) contractMap[c.client_id] = c;
   }
 
-  const tenants = [...new Set(devices.map(d => d.tenant_name).filter(Boolean))].sort();
+  // Use all known tenants from state if available, otherwise derive from devices
+  const tenants = knownTenants && knownTenants.length > 0
+    ? knownTenants.map(t => t.name_decoded || t.name).sort()
+    : [...new Set(devices.map(d => d.tenant_name).filter(Boolean))].sort();
 
   const filtered = devices.filter(d => {
     const q = search.toLowerCase();
@@ -68,7 +77,7 @@ export default function RMMDevicesView({ devices, clients, contracts, loading, o
           <p>No devices match your filters</p>
         </div>
       ) : viewMode === "table" ? (
-        <TableView devices={filtered} clientMap={clientMap} contractMap={contractMap} onSelectDevice={onSelectDevice} />
+        <TableView devices={filtered} clientMap={clientMap} contractMap={contractMap} tenants={knownTenants} onSelectDevice={onSelectDevice} />
       ) : (
         <GridView devices={filtered} clientMap={clientMap} onSelectDevice={onSelectDevice} />
       )}
@@ -76,21 +85,24 @@ export default function RMMDevicesView({ devices, clients, contracts, loading, o
   );
 }
 
-function TableView({ devices, clientMap, contractMap, onSelectDevice }) {
+function TableView({ devices, clientMap, contractMap, tenants, onSelectDevice }) {
+  const [moveDevice, setMoveDevice] = useState(null);
+
   return (
-    <div className="bg-card border border-border rounded-xl overflow-hidden">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border bg-muted/50">
-            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Device</th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden sm:table-cell">Tenant</th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden md:table-cell">OS</th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden lg:table-cell">IP</th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden lg:table-cell">CPU / RAM</th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-            <th className="px-4 py-3" />
-          </tr>
-        </thead>
+    <>
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/50">
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Device</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden sm:table-cell">Tenant</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden md:table-cell">OS</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden lg:table-cell">IP</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground hidden lg:table-cell">CPU / RAM</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
         <tbody>
           {devices.map(d => {
             const info = d.info || {};
@@ -140,16 +152,33 @@ function TableView({ devices, clientMap, contractMap, onSelectDevice }) {
                   </Badge>
                 </td>
                 <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                  <button className="text-muted-foreground hover:text-foreground" onClick={() => window.open(NETLOCK_URL, "_blank")}>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button className="text-muted-foreground hover:text-foreground" onClick={() => window.open(NETLOCK_URL, "_blank")} title="Open in NetLock">
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </button>
+                    {tenants && tenants.length > 0 && (
+                      <button className="text-muted-foreground hover:text-foreground px-1.5 py-1 rounded text-xs hover:bg-muted" onClick={() => setMoveDevice(d)} title="Move to another tenant">
+                        Move
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-    </div>
+      </div>
+
+      {moveDevice && (
+        <MoveDeviceModal
+          device={moveDevice}
+          tenants={tenants || []}
+          onClose={() => setMoveDevice(null)}
+          onMoved={() => onSelectDevice?.(moveDevice)}
+        />
+      )}
+    </>
   );
 }
 

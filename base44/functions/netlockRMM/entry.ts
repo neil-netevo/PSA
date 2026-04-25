@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { action, nodeId, scriptId, scriptArgs, patchIds } = body;
+  const { action, nodeId, scriptId, scriptArgs, patchIds, deviceId, newTenantId } = body;
 
   if (!NETLOCK_URL || !NETLOCK_USER || !NETLOCK_PASS) {
     return Response.json({ error: "NetLock credentials not configured. Set NETLOCK_RMM_URL, NETLOCK_RMM_USERNAME, NETLOCK_RMM_PASSWORD in Settings." }, { status: 500 });
@@ -158,6 +158,20 @@ Deno.serve(async (req) => {
         } catch (_) {}
       }
       return Response.json({ success: false, error: "Could not trigger patch install" }, { status: 500 });
+    }
+
+    if (action === "move_device" && deviceId && newTenantId) {
+      for (const path of [`/api/devices/${deviceId}/tenant`, `/api/nodes/${deviceId}/tenant`, `/api/devices/${deviceId}/move`]) {
+        try {
+          const res = await fetch(`${NETLOCK_URL}${path}`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ tenantId: newTenantId, tenant_id: newTenantId }),
+          });
+          if (res.ok) return Response.json({ success: true, result: await res.json() });
+        } catch (_) {}
+      }
+      return Response.json({ success: false, error: "Could not move device to tenant" }, { status: 500 });
     }
 
     return Response.json({ error: "Unknown action" }, { status: 400 });
