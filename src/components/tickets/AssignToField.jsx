@@ -13,7 +13,11 @@ export default function AssignToField({ value, onChange }) {
       .catch(() => {});
   }, []);
 
-  const getDisplayName = (u) => u.full_name || u.email || "";
+  const capitalize = (str) => str ? str.charAt(0).toUpperCase() + str.slice(1).toLowerCase() : "";
+  const getDisplayName = (u) => {
+    const name = u.full_name || u.email || "";
+    return name.split(" ").map(capitalize).join(" ");
+  };
   const myDisplayName = currentUser ? getDisplayName(currentUser) : null;
 
   return (
