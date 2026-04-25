@@ -514,7 +514,7 @@ function DevicePasswordsSection({ assetId, clientId, newAssetData, onAssetCreate
     let name = newAssetData?.name?.trim();
     const assetPayload = name
       ? { ...newAssetData, client_id: clientId, status: "Active" }
-      : { name: "Enter Later", asset_type: "Other", client_id: clientId, status: "Active" };
+      : { name: "TBC", asset_type: "Other", client_id: clientId, status: "Active" };
     const created = await base44.entities.Asset.create(assetPayload);
     setCreatingAsset(false);
     onAssetCreated(created);
