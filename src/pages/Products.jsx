@@ -13,6 +13,7 @@ import ResizableTh from "@/components/shared/ResizableTh";
 import { useAuth } from "@/lib/AuthContext";
 import { useListViews } from "@/hooks/useListViews";
 import ListViewManager from "@/components/shared/ListViewManager";
+import CategoryTierSelector from "@/components/products/CategoryTierSelector";
 
 const DEFAULT_PRODUCT_COLUMNS = [
   { key: "photo", label: "Photo", width: 56 },
@@ -42,88 +43,7 @@ const ALL_FIELDS = [
 const NUM_FIELDS = ["cost_price", "sell_price", "discount_percent", "vat_rate", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level"];
 const BOOL_FIELDS = ["taxable", "maintain_stock", "is_active", "disabled", "can_be_asset", "can_be_rmm"];
 
-function CategoryMultiSelect({ categories, value, onChange }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef();
 
-  useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-
-  const allIds = categories.map(c => c.id);
-  // null = unset (show all), array = explicit selection
-  const isAll = value === null;
-  const effectiveSelected = isAll ? allIds : value;
-
-  const toggle = (id) => {
-    const current = isAll ? allIds : value;
-    const next = current.includes(id) ? current.filter(x => x !== id) : [...current, id];
-    onChange(next);
-  };
-
-  const toggleAll = () => {
-    if (isAll || effectiveSelected.length === categories.length) {
-      onChange([]); // deselect all
-    } else {
-      onChange(null); // select all
-    }
-  };
-
-  const allSelected = isAll || effectiveSelected.length === categories.length;
-  const noneSelected = !isAll && effectiveSelected.length === 0;
-
-  const label = allSelected
-    ? "All Categories"
-    : noneSelected
-      ? "No Categories"
-      : effectiveSelected.length === 1
-        ? categories.find(c => c.id === effectiveSelected[0])?.name || "1 selected"
-        : `${effectiveSelected.length} of ${categories.length}`;
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-2 bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2 hover:bg-muted whitespace-nowrap"
-      >
-        {label}
-        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-      </button>
-      {open && (
-        <div className="absolute z-50 top-full mt-1 left-0 bg-card border border-border rounded-lg shadow-lg min-w-48 max-h-72 overflow-y-auto">
-          <div className="p-1">
-            <button
-              onClick={toggleAll}
-              className={`w-full text-left px-3 py-1.5 text-sm rounded hover:bg-muted flex items-center gap-2 ${allSelected ? "text-blue-600 font-medium" : "text-foreground"}`}
-            >
-              <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${allSelected ? "bg-blue-600 border-blue-600" : "border-input"}`}>
-                {allSelected && <span className="text-white text-xs">✓</span>}
-              </div>
-              All Categories
-            </button>
-            {categories.map(c => {
-              const checked = isAll || effectiveSelected.includes(c.id);
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => toggle(c.id)}
-                  className="w-full text-left px-3 py-1.5 text-sm rounded hover:bg-muted flex items-center gap-2"
-                >
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${checked ? "bg-blue-600 border-blue-600" : "border-input"}`}>
-                    {checked && <span className="text-white text-xs">✓</span>}
-                  </div>
-                  <span className="truncate">{c.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function Products() {
   const { user } = useAuth();
@@ -365,7 +285,7 @@ export default function Products() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9" />
         </div>
-        <CategoryMultiSelect categories={categories} value={catFilter} onChange={setCatFilter} />
+        <CategoryTierSelector categories={categories} value={catFilter} onChange={setCatFilter} />
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           {["All", "Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
         </select>
