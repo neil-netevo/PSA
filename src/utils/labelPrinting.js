@@ -5,9 +5,9 @@
 
 export async function generateTicketLabel(ticket, client, barcodeUrl) {
   const ticketNum = (ticket.ticket_number || 'N/A').toUpperCase();
-  const clientName = (client?.company_name || 'Walk-in').substring(0, 20);
-  const clientPhone = (client?.mobile || client?.phone || '').substring(0, 14);
-  const title = (ticket.title || '').substring(0, 24);
+  const clientName = (client?.company_name || 'Walk-in').substring(0, 18);
+  const clientPhone = (client?.mobile || client?.phone || '').substring(0, 13);
+  const title = (ticket.title || '').substring(0, 22);
   const priority = ticket.priority || '';
   
   const html = `
@@ -18,39 +18,43 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
       <style>
         @media print {
           * { margin: 0; padding: 0; }
-          body { width: 2.25in; height: 1.25in; padding: 0.05in; box-sizing: border-box; }
+          body { width: 2.25in; height: 1.25in; padding: 0.04in; box-sizing: border-box; }
         }
         body { 
           width: 2.25in; 
           height: 1.25in; 
-          padding: 0.05in; 
+          padding: 0.04in; 
           box-sizing: border-box;
           font-family: Arial, Helvetica, sans-serif; 
           display: flex; 
           flex-direction: column;
-          font-size: 7px;
-          line-height: 1.1;
+          line-height: 1;
         }
         .barcode-top {
           text-align: center;
-          margin-bottom: 0.03in;
+          margin-bottom: 0.02in;
+          flex-shrink: 0;
         }
         .barcode-top img {
-          height: 0.22in;
-          max-width: 2in;
+          height: 0.24in;
+          width: 2.17in;
+          max-width: 100%;
         }
         .divider {
           border: none;
-          border-top: 0.5px solid #000;
-          margin: 0.01in 0;
+          border-top: 0.6px solid #000;
+          margin: 0.008in 0;
           padding: 0;
+          flex-shrink: 0;
         }
         .ticket-ref {
-          font-size: 11px;
+          font-size: 20pt;
           font-weight: bold;
           text-align: center;
-          margin: 0.01in 0;
+          margin: 0;
           padding: 0.01in 0;
+          flex-shrink: 0;
+          line-height: 1;
         }
         .info-line {
           margin: 0;
@@ -58,17 +62,21 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+          font-size: 10pt;
+          flex-shrink: 0;
+          line-height: 1.1;
         }
         .phone {
-          font-size: 6px;
+          font-size: 9pt;
         }
         .title {
           font-weight: 600;
-          font-size: 7px;
+          font-size: 10pt;
         }
         .priority {
-          font-size: 6px;
-          margin-top: 0.01in;
+          font-size: 9pt;
+          margin-top: 0.005in;
+          flex-shrink: 0;
         }
       </style>
     </head>
