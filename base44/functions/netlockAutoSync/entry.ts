@@ -89,8 +89,24 @@ Deno.serve(async (req) => {
         await base44.asServiceRole.entities.Client.update(clientByNetlockId[String(tenant.id)].id, clientData);
         tenantResults.updated.push(name);
       } else {
-        await base44.asServiceRole.entities.Client.create(clientData);
+        const createdClient = await base44.asServiceRole.entities.Client.create(clientData);
         tenantResults.created.push(name);
+
+        // Activate new tenant for rmm-admin user
+        try {
+          const rmmAdminUsers = await base44.asServiceRole.entities.User.filter({ role: "admin" });
+          for (const user of rmmAdminUsers) {
+            const existingPerms = await base44.asServiceRole.entities.UserPermission.filter({ user_email: user.email });
+            const rmmAdminPerm = existingPerms.find(p => p.permission_name === "rmm_admin");
+            if (rmmAdminPerm) {
+              const assignedTenants = rmmAdminPerm.assigned_tenants || [];
+              if (!assignedTenants.includes(createdClient.id)) {
+                assignedTenants.push(createdClient.id);
+                await base44.asServiceRole.entities.UserPermission.update(rmmAdminPerm.id, { assigned_tenants: assignedTenants });
+              }
+            }
+          }
+        } catch (_) {}
       }
     }
     results.tenants = tenantResults;
