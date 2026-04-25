@@ -8,10 +8,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
+import { useAuth } from "@/lib/AuthContext";
+import { useListViews } from "@/hooks/useListViews";
+import ListViewManager from "@/components/shared/ListViewManager";
+import { useColumnConfig } from "@/hooks/useColumnConfig";
 
 const statusColors = { Active: "green", Inactive: "slate", "In Repair": "yellow", Retired: "slate", "Lost/Stolen": "red" };
 
 const SERVICE_ICONS = { Monitored: Monitor, Security: Lock, Backup: Vault, Patching: Bandage, Scripts: Scroll };
+
+const DEFAULT_ASSET_COLUMNS = [
+  { key: "asset_tag", label: "Tag", width: 100 },
+  { key: "name", label: "Name", width: 180 },
+  { key: "asset_type", label: "Type", width: 120 },
+  { key: "client_id", label: "Client", width: 150 },
+  { key: "ip_address", label: "IP", width: 140 },
+  { key: "status", label: "Status", width: 120 },
+  { key: "rmm_node_id", label: "RMM", width: 100 },
+  { key: "warranty_expiry", label: "Warranty", width: 120 },
+];
 
 function ServiceDot({ enabled, label, color }) {
   const Icon = SERVICE_ICONS[label] || Monitor;
@@ -47,7 +62,10 @@ function RmmStatusBadge({ node, onDoubleClick }) {
 }
 
 export default function Assets() {
+  const { user } = useAuth();
   const { py } = useRowHeight();
+  const { columns: assetCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("assets_columns", DEFAULT_ASSET_COLUMNS, user?.id);
+  const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useListViews("assets", user?.id);
   const [assets, setAssets] = useState([]);
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
@@ -90,6 +108,26 @@ export default function Assets() {
     "Location": "location", "Purchase Date": "purchase_date",
     "Warranty Expiry": "warranty_expiry", "Notes": "notes",
     "RMM Node ID": "rmm_node_id", "Tags": "tags"
+  };
+
+  // Apply default view on mount
+  useEffect(() => {
+    const def = getDefaultView();
+    if (def) applyView(def);
+  }, [savedViews.length]);
+
+  const applyView = (v) => {
+    const c = v.config;
+    if (c.sortField) setSortField(c.sortField);
+    if (c.sortDir) setSortDir(c.sortDir);
+    if (c.typeFilter !== undefined) setTypeFilter(c.typeFilter);
+    if (c.statusFilter !== undefined) setStatusFilter(c.statusFilter);
+    if (c.groupBy !== undefined) setGroupBy(c.groupBy);
+    if (c.showRetired !== undefined) setShowRetired(c.showRetired);
+  };
+
+  const handleSaveView = async (name) => {
+    await saveView(name, { sortField, sortDir, typeFilter, statusFilter, groupBy, showRetired });
   };
 
   const load = () => {
@@ -231,11 +269,20 @@ export default function Assets() {
           <span className="ml-1 text-sm font-normal text-muted-foreground">({filtered.length})</span>
         </h1>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
-          <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditAsset(null); setShowModal(true); }}>
-            <Plus className="h-4 w-4 mr-1" /> Add Asset
-          </Button>
+           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
+           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
+           <ListViewManager
+             currentConfig={{ sortField, sortDir, typeFilter, statusFilter, groupBy, showRetired }}
+             savedViews={savedViews}
+             onApplyView={applyView}
+             onSaveView={handleSaveView}
+             onDeleteView={deleteView}
+             onSetDefault={setDefault}
+             defaultViewId={defaultViewId}
+           />
+           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditAsset(null); setShowModal(true); }}>
+             <Plus className="h-4 w-4 mr-1" /> Add Asset
+           </Button>
         </div>
       </div>
 

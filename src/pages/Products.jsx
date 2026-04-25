@@ -11,6 +11,8 @@ import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
 import ResizableTh from "@/components/shared/ResizableTh";
 import { useAuth } from "@/lib/AuthContext";
+import { useListViews } from "@/hooks/useListViews";
+import ListViewManager from "@/components/shared/ListViewManager";
 
 const DEFAULT_PRODUCT_COLUMNS = [
   { key: "photo", label: "Photo", width: 56 },
@@ -144,6 +146,7 @@ export default function Products() {
   const fileRef = useRef();
   const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS, user?.id);
   const { py } = useRowHeight();
+  const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useListViews("products", user?.id);
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(p => p.id));
@@ -162,6 +165,36 @@ export default function Products() {
   const bulkDisable = async () => {
     await Promise.all(selected.map(id => base44.entities.Product.update(id, { disabled: true })));
     setSelected([]); load();
+  };
+
+  // Apply default view on mount
+  useEffect(() => {
+    const def = getDefaultView();
+    if (def) applyView(def);
+  }, [savedViews.length]);
+
+  const applyView = (v) => {
+    const c = v.config;
+    if (c.sortField) setSortField(c.sortField);
+    if (c.sortDir) setSortDir(c.sortDir);
+    if (c.typeFilter !== undefined) setTypeFilter(c.typeFilter);
+    if (c.catFilter !== undefined) setCatFilter(c.catFilter);
+    if (c.showDisabled !== undefined) setShowDisabled(c.showDisabled);
+    if (c.inStockOnly !== undefined) setInStockOnly(c.inStockOnly);
+    if (c.columns) {
+      // Apply column config
+      const colMap = c.columns.reduce((m, col) => ({ ...m, [col.key]: col }), {});
+      productCols.forEach(col => {
+        if (colMap[col.key]) {
+          col.visible = colMap[col.key].visible;
+          col.width = colMap[col.key].width;
+        }
+      });
+    }
+  };
+
+  const handleSaveView = async (name) => {
+    await saveView(name, { sortField, sortDir, typeFilter, catFilter, showDisabled, inStockOnly, columns: productCols });
   };
 
   const load = () => {
@@ -278,6 +311,15 @@ export default function Products() {
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4 mr-1" /> Import CSV</Button>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <ColumnCustomizer columns={productCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
+          <ListViewManager
+            currentConfig={{ sortField, sortDir, typeFilter, catFilter, showDisabled, inStockOnly }}
+            savedViews={savedViews}
+            onApplyView={applyView}
+            onSaveView={handleSaveView}
+            onDeleteView={deleteView}
+            onSetDefault={setDefault}
+            defaultViewId={defaultViewId}
+          />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditProduct(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Product
           </Button>
