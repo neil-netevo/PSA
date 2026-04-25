@@ -1,6 +1,10 @@
 /**
- * Print utility — fetches print settings from the backend autoPrint function,
- * then prints via window.print() with CSS @page sizing applied.
+ * Print utility — Syncro-style autoprint
+ * 
+ * Fetches print settings from autoPrint backend, then:
+ * 1. Opens a print window with the document
+ * 2. Automatically triggers print() without waiting for user dialog
+ * 3. Closes the window after print job is submitted
  *
  * jobKey values: labels | invoices | quotes | receipts | reports | diagnosis | contracts | delivery_notes
  */
@@ -41,14 +45,14 @@ function pageSizeCss(cfg) {
 }
 
 /**
- * Print HTML with settings by opening a new window
+ * Syncro-style autoprint: Opens print window, auto-triggers print, closes window after submission
  */
 export async function printWithSettings(html, jobKey, overrideConfig) {
   const cfg = overrideConfig || await getPrintSettings(jobKey);
   const copies = cfg.copies || 1;
   const pageCss = pageSizeCss(cfg);
 
-  // Inject @page CSS
+  // Inject @page CSS for paper size + orientation
   const pageRule = `<style>@page { size: ${pageCss}; margin: 0; }</style>`;
   const finalHtml = html.includes("</head>")
     ? html.replace("</head>", `${pageRule}</head>`)
@@ -67,28 +71,35 @@ export async function printWithSettings(html, jobKey, overrideConfig) {
       printWindow.document.write(finalHtml);
       printWindow.document.close();
       
-      // Wait for content to load then print
-      await new Promise(resolve => {
-        const checkReady = () => {
-          try {
-            if (printWindow.document.readyState === 'complete') {
-              printWindow.focus();
-              printWindow.print();
-              // Keep window open; browser will close it after print dialog
-              setTimeout(resolve, 500);
-            } else {
-              setTimeout(checkReady, 100);
-            }
-          } catch (e) {
-            console.error('[printWithSettings] Error during print:', e);
-            resolve();
-          }
-        };
-        setTimeout(checkReady, 100);
-      });
+      // Auto-trigger print as soon as content is ready (Syncro-style)
+      // Don't wait for user interaction — just fire and close
+      const printAndClose = () => {
+        try {
+          printWindow.focus();
+          printWindow.print();
+          // Close immediately after print() is called (job is queued in browser)
+          setTimeout(() => {
+            try { printWindow.close(); } catch (_) {}
+          }, 100);
+        } catch (err) {
+          console.error('[printWithSettings] Print error:', err);
+          try { printWindow.close(); } catch (_) {}
+        }
+      };
 
+      // Wait for DOM to be ready
+      if (printWindow.document.readyState === 'loading') {
+        printWindow.addEventListener('DOMContentLoaded', printAndClose);
+      } else {
+        setTimeout(printAndClose, 100);
+      }
+
+      // Failsafe: if DOMContentLoaded doesn't fire within 1s, trigger anyway
+      setTimeout(printAndClose, 1000);
+
+      // Wait a bit between copies
       if (i < copies - 1) {
-        await new Promise(r => setTimeout(r, 1000));
+        await new Promise(r => setTimeout(r, 1500));
       }
     } catch (err) {
       console.error('[printWithSettings] Error:', err);
