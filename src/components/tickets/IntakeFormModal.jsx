@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { X, PenLine, RotateCcw, Check, Loader2, ClipboardList, Printer } from "lucide-react";
+import { X, PenLine, RotateCcw, Check, Loader2, ClipboardList, Maximize2, Minimize2 } from "lucide-react";
 
 const TERMS = `By signing below, I authorise Click IT Group Ltd to carry out diagnostic and repair work on the device described above. I confirm that the information provided is accurate and that I have the authority to authorise this repair.
 
@@ -17,6 +17,7 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
   const [saving, setSaving] = useState(false);
   const [signed, setSigned] = useState(false);
   const [staffName, setStaffName] = useState("");
+  const [fullscreen, setFullscreen] = useState(false);
   const canvasRef = useRef(null);
   const drawing = useRef(false);
   const lastPos = useRef(null);
@@ -107,7 +108,7 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
 
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[70] p-4">
-      <div className="bg-background border border-border rounded-xl w-full max-w-2xl max-h-[95vh] flex flex-col overflow-hidden shadow-2xl">
+      <div className={`bg-background border border-border rounded-xl flex flex-col overflow-hidden shadow-2xl transition-all duration-200 ${fullscreen ? "w-full h-full max-w-none" : "w-full max-w-3xl max-h-[95vh]"}`}>
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-card flex-shrink-0">
@@ -115,9 +116,14 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
             <ClipboardList className="h-4 w-4 text-blue-500" />
             Workshop Intake Form — #{ticketNum}
           </h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setFullscreen(f => !f)} className="text-muted-foreground hover:text-foreground" title={fullscreen ? "Exit fullscreen" : "Fullscreen"}>
+              {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
+            <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable body */}
@@ -213,10 +219,10 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
             <div className="border-2 border-dashed border-border rounded-lg overflow-hidden bg-white relative">
               <canvas
                 ref={canvasRef}
-                width={600}
-                height={150}
+                width={900}
+                height={200}
                 className="w-full touch-none cursor-crosshair block"
-                style={{ height: "150px" }}
+                style={{ height: fullscreen ? "240px" : "200px" }}
               />
               {!signed && (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
