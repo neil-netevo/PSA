@@ -651,9 +651,15 @@ export default function TicketDetail() {
           }
         }
       }
-      // Load linked invoice
-      base44.entities.Invoice.filter({ ticket_id: id }).then(invs => {
-        if (invs.length > 0) setLinkedInvoice(invs[0]);
+      // Load linked invoice — check by ticket_id first, then by syncro linked_invoice_id on ticket
+      base44.entities.Invoice.filter({ ticket_id: id }).then(async invs => {
+        if (invs.length > 0) {
+          setLinkedInvoice(invs[0]);
+        } else if (t?.custom_fields?.linked_invoice_id) {
+          // Fallback: Syncro-synced link stored on the ticket
+          const invs2 = await base44.entities.Invoice.filter({ id: t.custom_fields.linked_invoice_id });
+          if (invs2.length > 0) setLinkedInvoice(invs2[0]);
+        }
       }).catch(() => {});
       setLoading(false);
     });

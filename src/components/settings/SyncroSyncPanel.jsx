@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, CheckCircle2, AlertCircle, Loader2, RotateCcw, Calendar } from "lucide-react";
+import { RefreshCw, CheckCircle2, AlertCircle, Loader2, RotateCcw, Calendar, Link2 } from "lucide-react";
 
 function SyncProgress({ progress }) {
   const percent = progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
@@ -22,10 +22,11 @@ function SyncProgress({ progress }) {
 }
 
 export default function SyncroSyncPanel() {
-  const [status, setStatus] = useState(null); // null | 'running' | 'fixing' | 'done' | 'fixed' | 'error'
+  const [status, setStatus] = useState(null); // null | 'running' | 'fixing' | 'linking' | 'done' | 'fixed' | 'linked' | 'error'
   const [progress, setProgress] = useState({ current: 0, total: 0, created: 0, updated: 0, notes: 0, errors: [] });
   const [savedProgress, setSavedProgress] = useState(null); // { lastCompletedPage, totalPages }
   const [fixResult, setFixResult] = useState(null);
+  const [linkResult, setLinkResult] = useState(null);
 
   // Load saved sync progress on mount
   useEffect(() => {
@@ -169,6 +170,55 @@ export default function SyncroSyncPanel() {
           </div>
         </div>
       )}
+
+      {/* Sync Invoice Links section */}
+      <div className="border-t border-border pt-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-foreground">Sync Invoice Links</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Link existing tickets to their related Syncro invoices. Run after importing both tickets and invoices.
+            </p>
+          </div>
+          <Button
+            onClick={async () => {
+              setStatus('linking');
+              setLinkResult(null);
+              let offset = 0;
+              let totalLinked = 0;
+              let totalSkipped = 0;
+              let allErrors = [];
+              while (true) {
+                const res = await base44.functions.invoke('syncroTicketInvoiceLinks', { offset });
+                const d = res.data;
+                totalLinked += d.linked || 0;
+                totalSkipped += d.skipped || 0;
+                allErrors = allErrors.concat(d.errors || []);
+                setLinkResult({ linked: totalLinked, skipped: totalSkipped, total: d.total, processed: d.offset, errors: allErrors });
+                if (d.done) break;
+                offset = d.offset;
+              }
+              setStatus('linked');
+            }}
+            disabled={status === 'running' || status === 'fixing' || status === 'linking'}
+            variant="outline"
+            size="sm"
+            className="gap-1.5 flex-shrink-0"
+          >
+            {status === 'linking'
+              ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Linking...</>
+              : <><Link2 className="h-3.5 w-3.5" /> Sync Invoice Links</>}
+          </Button>
+        </div>
+        {linkResult && (
+          <div className="mt-2 text-xs text-muted-foreground">
+            {status === 'linking'
+              ? `Processed ${linkResult.processed} of ${linkResult.total} · ${linkResult.linked} linked so far...`
+              : `Done: ${linkResult.linked} tickets linked to invoices · ${linkResult.skipped} skipped`}
+            {linkResult.errors?.length > 0 && <span className="text-red-500 ml-2">({linkResult.errors.length} errors)</span>}
+          </div>
+        )}
+      </div>
 
       {/* Fix Dates section */}
       <div className="border-t border-border pt-4">
