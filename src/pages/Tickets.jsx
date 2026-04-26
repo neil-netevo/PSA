@@ -55,8 +55,11 @@ export default function Tickets() {
   const [hiddenGroups, setHiddenGroups] = useState(() => {
     try { return JSON.parse(localStorage.getItem("tickets_hiddenGroups") || "[]"); } catch { return []; }
   });
-  const [showModal, setShowModal] = useState(false);
-  const [editTicket, setEditTicket] = useState(null);
+  const [modalStack, setModalStack] = useState([]); // [{ticket, key}]
+  // Legacy aliases kept for GroupedTicketList compatibility
+  const showModal = modalStack.length > 0;
+  const setEditTicket = (t) => setModalStack(s => [...s, { ticket: t, key: Date.now() }]);
+  const setShowModal = (open) => { if (open) setModalStack(s => [...s, { ticket: null, key: Date.now() }]); else setModalStack([]); };
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState([]);
   const [bulkStatus, setBulkStatus] = useState("");
@@ -356,7 +359,7 @@ export default function Tickets() {
             <Button variant="outline" size="sm" onClick={() => setView("list")}>List View</Button>
             <Button size="sm" className="bg-blue-600 text-white">Kanban</Button>
             <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
-            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setModalStack(s => [...s, { ticket: null, key: Date.now() }])}>
               <Plus className="h-4 w-4 mr-1" /> New Ticket
             </Button>
           </div>
@@ -460,7 +463,11 @@ export default function Tickets() {
             )}
           </Droppable>
         </DragDropContext>
-        {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(showResolved); }} />}
+        {modalStack.map((m, i) => (
+          <TicketFormModal key={m.key} ticket={m.ticket} clients={clients} stackIndex={i}
+            onClose={() => setModalStack(s => s.filter((_, idx) => idx !== i))}
+            onSave={() => { setModalStack(s => s.filter((_, idx) => idx !== i)); load(showResolved); }} />
+        ))}
         </div>
         );
         }
@@ -497,7 +504,7 @@ export default function Tickets() {
             onSetDefault={setDefault}
             defaultViewId={defaultViewId}
           />
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditTicket(null); setShowModal(true); }}>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setModalStack(s => [...s, { ticket: null, key: Date.now() }])}>
             <Plus className="h-4 w-4 mr-1" /> New Ticket
           </Button>
         </div>
@@ -626,7 +633,11 @@ export default function Tickets() {
         />
       </div>
       </div>
-      {showModal && <TicketFormModal ticket={editTicket} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(showResolved); }} />}
+      {modalStack.map((m, i) => (
+        <TicketFormModal key={m.key} ticket={m.ticket} clients={clients} stackIndex={i}
+          onClose={() => setModalStack(s => s.filter((_, idx) => idx !== i))}
+          onSave={() => { setModalStack(s => s.filter((_, idx) => idx !== i)); load(showResolved); }} />
+      ))}
       {showImport && (
         <ImportCSVModal key={importKey} title="Tickets" fieldMap={TICKET_FIELD_MAP} requiredFields={["title"]}
           sampleRow={{ ticket_number: "TK-001", title: "Fix printer", description: "", ticket_type: "Break/Fix Onsite", status: "New", priority: "Medium", client_id: "", assigned_to: "", due_date: "" }}

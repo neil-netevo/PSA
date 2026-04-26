@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import {
@@ -664,7 +664,7 @@ function DevicePasswordsSection({ assetId, clientId, newAssetData, onAssetCreate
   );
 }
 
-export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
+export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0 }) {
   const getDefault3WorkingDays = () => {
     const d = new Date();
     let added = 0;
@@ -683,6 +683,26 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     due_date: getDefault3WorkingDays()
   });
   const [saving, setSaving] = useState(false);
+
+  // Dragging
+  const dragRef = useRef(null);
+  const posRef = useRef(null);
+  const [pos, setPos] = useState(null); // null = centered (default)
+
+  const onMouseDown = useCallback((e) => {
+    if (e.target.closest("button, input, select, textarea, a")) return;
+    const rect = dragRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    posRef.current = { startX: e.clientX, startY: e.clientY, origX: rect.left, origY: rect.top };
+    const onMove = (ev) => {
+      const dx = ev.clientX - posRef.current.startX;
+      const dy = ev.clientY - posRef.current.startY;
+      setPos({ x: posRef.current.origX + dx, y: posRef.current.origY + dy });
+    };
+    const onUp = () => { document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }, []);
 
   // Auto-assign to current user on new ticket
   useEffect(() => {
@@ -847,12 +867,23 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave }) {
     onSave();
   };
 
+  const modalStyle = pos
+    ? { position: "fixed", left: pos.x, top: pos.y, transform: "none", zIndex: 50 + stackIndex }
+    : { position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 50 + stackIndex };
+
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-background border border-border rounded-xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 bg-black/40 z-40" style={{ zIndex: 49 + stackIndex }}>
+      <div
+        ref={dragRef}
+        style={modalStyle}
+        className="bg-background border border-border rounded-xl w-[96vw] max-w-6xl h-[92vh] flex flex-col overflow-hidden shadow-2xl"
+      >
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0">
+        <div
+          onMouseDown={onMouseDown}
+          className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 cursor-grab active:cursor-grabbing select-none"
+        >
           <h2 className="text-base font-semibold text-foreground">{ticket ? "Edit Ticket" : "New Ticket"}</h2>
           <div className="flex items-center gap-2">
             <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50">
