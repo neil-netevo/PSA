@@ -466,7 +466,8 @@ export default function Tickets() {
         {modalStack.map((m, i) => (
           <TicketFormModal key={m.key} ticket={m.ticket} clients={clients} stackIndex={i}
             onClose={() => setModalStack(s => s.filter((_, idx) => idx !== i))}
-            onSave={() => { setModalStack(s => s.filter((_, idx) => idx !== i)); load(showResolved); }} />
+            onSave={() => { setModalStack(s => s.filter((_, idx) => idx !== i)); load(showResolved); }}
+            onNewTicket={() => setModalStack(s => [...s, { ticket: null, key: Date.now() }])} />
         ))}
         </div>
         );
@@ -636,7 +637,8 @@ export default function Tickets() {
       {modalStack.map((m, i) => (
         <TicketFormModal key={m.key} ticket={m.ticket} clients={clients} stackIndex={i}
           onClose={() => setModalStack(s => s.filter((_, idx) => idx !== i))}
-          onSave={() => { setModalStack(s => s.filter((_, idx) => idx !== i)); load(showResolved); }} />
+          onSave={() => { setModalStack(s => s.filter((_, idx) => idx !== i)); load(showResolved); }}
+          onNewTicket={() => setModalStack(s => [...s, { ticket: null, key: Date.now() }])} />
       ))}
       {showImport && (
         <ImportCSVModal key={importKey} title="Tickets" fieldMap={TICKET_FIELD_MAP} requiredFields={["title"]}

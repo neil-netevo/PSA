@@ -664,7 +664,7 @@ function DevicePasswordsSection({ assetId, clientId, newAssetData, onAssetCreate
   );
 }
 
-export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0 }) {
+export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket }) {
   const getDefault3WorkingDays = () => {
     const d = new Date();
     let added = 0;
@@ -886,6 +886,11 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         >
           <h2 className="text-base font-semibold text-foreground">{ticket ? "Edit Ticket" : "New Ticket"}</h2>
           <div className="flex items-center gap-2">
+            {onNewTicket && (
+              <Button onClick={onNewTicket} size="sm" variant="outline" className="gap-1.5">
+                <Plus className="h-3.5 w-3.5" /> New Ticket
+              </Button>
+            )}
             <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50">
               {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
               {creatingInvoice ? "Creating..." : "Create Invoice"}
