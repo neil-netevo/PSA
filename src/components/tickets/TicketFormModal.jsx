@@ -664,7 +664,7 @@ function DevicePasswordsSection({ assetId, clientId, newAssetData, onAssetCreate
   );
 }
 
-export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false }) {
+export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false, onAutoSave }) {
   const getDefault3WorkingDays = () => {
     const d = new Date();
     let added = 0;
@@ -683,6 +683,29 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     due_date: getDefault3WorkingDays()
   });
   const [saving, setSaving] = useState(false);
+  const [autoSaving, setAutoSaving] = useState(false);
+  const savedTicketIdRef = useRef(ticket?.id || null); // tracks the DB id after auto-create
+
+  // Auto-save: create/update ticket silently when title + client are present
+  const autoSave = useCallback(async (currentForm) => {
+    if (!currentForm.title?.trim()) return;
+    setAutoSaving(true);
+    const data = { ...currentForm };
+    if (!data.ticket_number) {
+      const res = await base44.functions.invoke("getNextTicketNumber", {});
+      data.ticket_number = res.data?.ticket_number || "24001";
+    }
+    let saved;
+    if (savedTicketIdRef.current) {
+      saved = await base44.entities.Ticket.update(savedTicketIdRef.current, data);
+    } else {
+      saved = await base44.entities.Ticket.create(data);
+      savedTicketIdRef.current = saved.id;
+    }
+    setForm(f => ({ ...f, ticket_number: data.ticket_number, id: saved?.id || savedTicketIdRef.current }));
+    if (onAutoSave) onAutoSave({ ...data, id: savedTicketIdRef.current });
+    setAutoSaving(false);
+  }, [onAutoSave]);
 
   // Dragging
   const dragRef = useRef(null);
@@ -730,7 +753,10 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
 
   const handleSelectClient = (c) => {
     setClient(c || null);
-    set("client_id", c?.id || "");
+    const newForm = { ...form, client_id: c?.id || "" };
+    setForm(newForm);
+    // Auto-save when client is selected (if title exists)
+    if (newForm.title?.trim()) autoSave(newForm);
   };
 
   // Load client data when client_id changes
@@ -804,7 +830,8 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       setNewAssetData(null);
     }
 
-    if (ticket?.id) await base44.entities.Ticket.update(ticket.id, data);
+    const existingId = ticket?.id || savedTicketIdRef.current;
+    if (existingId) await base44.entities.Ticket.update(existingId, data);
     else await base44.entities.Ticket.create(data);
 
     // Adjust stock for each affected product
@@ -875,6 +902,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   // Action bar — shared between embedded and standalone modes
   const actionBar = (
     <div className="flex items-center gap-2 flex-wrap">
+      {autoSaving && <span className="text-xs text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />Auto-saving…</span>}
       {!embedded && onNewTicket && (
         <Button onClick={onNewTicket} size="sm" variant="outline" className="gap-1.5">
           <Plus className="h-3.5 w-3.5" /> New Ticket
@@ -908,7 +936,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
                 <div className="col-span-2 md:col-span-3">
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Title *</label>
-                  <Input value={form.title} onChange={e => set("title", e.target.value)} placeholder="Brief description of the issue" className="bg-background" />
+                  <Input value={form.title} onChange={e => set("title", e.target.value)} onBlur={e => { if (e.target.value.trim()) autoSave({ ...form, title: e.target.value.trim() }); }} placeholder="Brief description of the issue" className="bg-background" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>

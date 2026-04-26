@@ -131,6 +131,7 @@ function TicketWindow({ win, clients, onRefresh }) {
           onClose={() => ticketWindowStore.close(win.id)}
           onSave={() => { ticketWindowStore.close(win.id); onRefresh(); }}
           onNewTicket={() => ticketWindowStore.open(null)}
+          onAutoSave={(savedTicket) => ticketWindowStore.updateTicket(win.id, savedTicket)}
           embedded={true}
         />
       </div>
