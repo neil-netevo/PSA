@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import {
@@ -52,7 +54,7 @@ function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpand
   );
 }
 
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onNavigateToClient }) {
   const priorityKey = { Critical: "resolution_time_critical", High: "resolution_time_high", Medium: "resolution_time_medium", Low: "resolution_time_low" };
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority]];
@@ -88,7 +90,10 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
       <div className="p-4">
         <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Customer</p>
         <div className="space-y-1.5">
-          <a href={`/clients/${client.id}`} className="text-sm font-semibold text-foreground hover:text-blue-500 hover:underline cursor-pointer">{client.company_name}</a>
+          <button
+            onClick={() => onNavigateToClient(client.id)}
+            className="text-sm font-semibold text-foreground hover:text-blue-500 hover:underline cursor-pointer text-left"
+          >{client.company_name}</button>
           {(client.first_name || client.last_name) && (
             <div className="flex items-center gap-1.5 text-xs text-foreground">
               <User className="h-3 w-3 text-muted-foreground" />{client.first_name} {client.last_name}
@@ -670,6 +675,7 @@ function DevicePasswordsSection({ assetId, clientId, newAssetData, onAssetCreate
 }
 
 export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false, onAutoSave }) {
+  const navigate = useNavigate();
   const getDefault3WorkingDays = () => {
     const d = new Date();
     let added = 0;
@@ -930,7 +936,13 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     <div className="flex flex-1 overflow-hidden">
       {/* Left sidebar */}
       <div className="w-56 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
-        <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={form.priority} />
+        <ClientSidebar
+          client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={form.priority}
+          onNavigateToClient={(clientId) => {
+            ticketWindowStore.getWindows().forEach(w => { if (!w.minimised) ticketWindowStore.minimize(w.id); });
+            navigate(`/clients/${clientId}`);
+          }}
+        />
       </div>
 
       {/* Main scrollable content */}
