@@ -43,6 +43,13 @@ function TicketWindow({ win, clients, onRefresh }) {
   const resizeRef = useRef(null);
   const [pos, setPos] = useState(win.pos);
   const [size, setSize] = useState({ width: null, height: null }); // null = use CSS defaults
+  const [isDirty, setIsDirty] = useState(false);
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+
+  const handleClose = () => {
+    if (isDirty) setShowCloseConfirm(true);
+    else ticketWindowStore.close(win.id);
+  };
 
   // Safe cascade offset — cycles every 8 windows, small enough to stay on screen
   const cascadeStep = ((win.zIndex - 100) % 8) * 24;
@@ -144,7 +151,7 @@ function TicketWindow({ win, clients, onRefresh }) {
               <Plus className="h-3.5 w-3.5" />
             </button>
             <button
-              onClick={() => ticketWindowStore.close(win.id)}
+              onClick={handleClose}
               title="Close"
               className="h-6 w-6 flex items-center justify-center rounded hover:bg-red-100 text-muted-foreground hover:text-red-600 transition-colors"
             >
@@ -158,11 +165,36 @@ function TicketWindow({ win, clients, onRefresh }) {
           ticket={win.ticket}
           clients={clients}
           onClose={() => ticketWindowStore.close(win.id)}
-          onSave={() => { ticketWindowStore.close(win.id); onRefresh(); }}
+          onSave={() => { setIsDirty(false); ticketWindowStore.close(win.id); onRefresh(); }}
           onNewTicket={() => ticketWindowStore.open(null)}
-          onAutoSave={(savedTicket) => ticketWindowStore.updateTicket(win.id, savedTicket)}
+          onAutoSave={(savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }}
+          onDirtyChange={setIsDirty}
           embedded={true}
         />
+
+        {/* Unsaved changes confirm dialog */}
+        {showCloseConfirm && (
+          <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-50 rounded-xl">
+            <div className="bg-card border border-border rounded-xl shadow-xl p-6 max-w-sm w-full mx-4">
+              <h3 className="text-base font-semibold text-foreground mb-2">Unsaved Changes</h3>
+              <p className="text-sm text-muted-foreground mb-5">This ticket has unsaved changes. Do you want to save before closing?</p>
+              <div className="flex gap-2 justify-end">
+                <button
+                  onClick={() => { setShowCloseConfirm(false); ticketWindowStore.close(win.id); }}
+                  className="px-3 py-1.5 text-sm rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                >
+                  Discard
+                </button>
+                <button
+                  onClick={() => setShowCloseConfirm(false)}
+                  className="px-3 py-1.5 text-sm rounded-md bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                >
+                  Keep Editing
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Resize handle — bottom-right corner */}
         <div

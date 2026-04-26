@@ -674,7 +674,7 @@ function DevicePasswordsSection({ assetId, clientId, newAssetData, onAssetCreate
   );
 }
 
-export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false, onAutoSave }) {
+export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false, onAutoSave, onDirtyChange }) {
   const navigate = useNavigate();
   const getDefault3WorkingDays = () => {
     const d = new Date();
@@ -760,7 +760,10 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     setNewAssetData(newAsset || null);
   };
 
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k, v) => {
+    setForm(f => ({ ...f, [k]: v }));
+    if (onDirtyChange) onDirtyChange(true);
+  };
 
   const handleSelectClient = (c) => {
     setClient(c || null);
@@ -860,6 +863,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     }
 
     setSaving(false);
+    if (onDirtyChange) onDirtyChange(false);
     onSave();
   };
 
