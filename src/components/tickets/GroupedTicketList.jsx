@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff } from "lucide-react";
+import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import { Button } from "@/components/ui/button";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import ResizableTh from "@/components/shared/ResizableTh";
@@ -45,7 +46,7 @@ export default function GroupedTicketList({
     if (col.key === "title") return (
       <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
         <div className="flex items-center gap-2">
-          <Link to={`/tickets/${t.id}`} className="font-medium text-foreground hover:text-blue-500 truncate">{t.title}</Link>
+          <button onClick={() => ticketWindowStore.open(t)} className="font-medium text-foreground hover:text-blue-500 truncate text-left">{t.title}</button>
           {isSLABreached(t) && <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />}
         </div>
       </td>
@@ -134,9 +135,8 @@ export default function GroupedTicketList({
                 {visibleColumns.map(col => renderCell(t, col))}
                 <td className={`px-4 ${py} w-16`}>
                   <div className="flex gap-1 items-center">
-                    <Link to={`/tickets/${t.id}`}><Button variant="ghost" size="sm" className="text-xs h-7 px-1.5">View</Button></Link>
+                    <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => ticketWindowStore.open(t)}>Open</Button>
                     <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
-                    <button onClick={() => { setEditTicket(t); setShowModal(true); }} className="text-xs px-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"><Ticket className="h-3 w-3" /></button>
                   </div>
                 </td>
               </tr>

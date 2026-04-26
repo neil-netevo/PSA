@@ -438,7 +438,7 @@ export default function Tickets() {
                                 const db = new Date(b.custom_fields?.syncro_created_at || b.created_date || 0);
                                 return da - db;
                               }).map(t => (
-                                <Link key={t.id} to={`/tickets/${t.id}`} className="block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
+                                <button key={t.id} onClick={() => ticketWindowStore.open(t)} className="w-full text-left block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
                                   <div className="flex items-start justify-between gap-2 mb-1">
                                     <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
                                     <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
@@ -446,7 +446,7 @@ export default function Tickets() {
                                   <p className="text-sm text-foreground font-medium leading-snug">{t.title}</p>
                                   <p className="text-xs text-muted-foreground mt-1">{getClientName(t.client_id)}</p>
                                   {isSLABreached(t) && <div className="flex items-center gap-1 mt-1 text-red-500 text-xs"><AlertTriangle className="h-3 w-3" /> SLA Breached</div>}
-                                </Link>
+                                </button>
                               ))}
                             </div>
                           )}

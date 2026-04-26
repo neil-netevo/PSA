@@ -774,10 +774,7 @@ export default function TicketDetail() {
               size="sm"
               title="Pop out as floating window"
               className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => {
-                ticketWindowStore.open(ticket);
-                navigate("/tickets");
-              }}
+              onClick={() => { ticketWindowStore.open(ticket); navigate("/tickets"); }}
             >
               <Maximize2 className="h-4 w-4" />
             </Button>
