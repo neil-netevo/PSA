@@ -5,8 +5,14 @@ import { X, Minus, Plus, Ticket } from "lucide-react";
 
 // Taskbar button for a minimised (or open) window
 function TaskbarItem({ win, clients, onRestore, onClose }) {
+  const clientName = win.ticket?.client_id
+    ? clients.find(c => c.id === win.ticket.client_id)?.company_name || ""
+    : "";
   const label = win.ticket
-    ? `#${win.ticket.ticket_number || "…"} ${win.ticket.title || "Ticket"}`
+    ? [
+        win.ticket.ticket_number ? `#${win.ticket.ticket_number}` : null,
+        clientName || win.ticket.title || "Ticket",
+      ].filter(Boolean).join(" — ")
     : "New Ticket";
 
   return (
@@ -47,7 +53,10 @@ function TicketWindow({ win, clients, onRefresh }) {
     const onMove = (ev) => {
       const dx = ev.clientX - posRef.current.startX;
       const dy = ev.clientY - posRef.current.startY;
-      const newPos = { x: posRef.current.origX + dx, y: posRef.current.origY + dy };
+      const newPos = {
+        x: posRef.current.origX + dx,
+        y: Math.max(0, posRef.current.origY + dy), // prevent dragging above top of viewport
+      };
       setPos(newPos);
       ticketWindowStore.setPos(win.id, newPos);
     };
