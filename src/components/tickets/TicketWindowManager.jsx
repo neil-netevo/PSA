@@ -44,8 +44,8 @@ function TicketWindow({ win, clients, onRefresh }) {
   const [pos, setPos] = useState(win.pos);
   const [size, setSize] = useState({ width: null, height: null }); // null = use CSS defaults
 
-  // Stack index for default positioning (use zIndex as rough proxy)
-  const offset = ((win.zIndex - 100) % 12) * 28;
+  // Safe cascade offset — cycles every 8 windows, small enough to stay on screen
+  const cascadeStep = ((win.zIndex - 100) % 8) * 24;
 
   const onMouseDown = useCallback((e) => {
     if (e.target.closest("button, input, select, textarea, a")) return;
@@ -99,7 +99,7 @@ function TicketWindow({ win, clients, onRefresh }) {
 
   const modalStyle = pos
     ? { position: "fixed", left: pos.x, top: pos.y, transform: "none", zIndex: win.zIndex }
-    : { position: "fixed", left: `calc(50% + ${offset}px)`, top: `calc(50% + ${offset}px)`, transform: "translate(-50%, -50%)", zIndex: win.zIndex };
+    : { position: "fixed", left: `calc(50% + ${cascadeStep}px)`, top: `calc(10% + ${cascadeStep}px)`, transform: "translateX(-50%)", zIndex: win.zIndex };
 
   if (win.minimised) return null;
 
