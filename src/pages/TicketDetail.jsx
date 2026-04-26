@@ -4,8 +4,9 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ReactMarkdown from "react-markdown";
+import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import {
-  ArrowLeft, User, Phone, Mail, MapPin, FileText,
+  ArrowLeft, User, Phone, Mail, MapPin, FileText, Maximize2,
   CheckCircle2, Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
@@ -767,6 +768,18 @@ export default function TicketDetail() {
           <div className="flex items-center gap-3 min-w-0">
             <Button variant="ghost" size="sm" onClick={() => navigate("/tickets")} className="h-8 w-8 p-0 flex-shrink-0">
               <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Pop out as floating window"
+              className="h-8 w-8 p-0 flex-shrink-0"
+              onClick={() => {
+                ticketWindowStore.open(ticket);
+                navigate("/tickets");
+              }}
+            >
+              <Maximize2 className="h-4 w-4" />
             </Button>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-0.5">
