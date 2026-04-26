@@ -105,14 +105,13 @@ export default function Invoices() {
   ];
 
   const load = () => {
+    // Load invoices and clients together (needed for display), products deferred
     Promise.all([
       base44.entities.Invoice.list("-invoice_date"),
       base44.entities.Client.list(),
-      base44.entities.Product.list()
-    ]).then(([inv, cl, prod]) => {
+    ]).then(([inv, cl]) => {
       setInvoices(inv);
       setClients(cl);
-      setProducts(prod);
       setLoading(false);
       // Open highlighted invoice if navigated from ticket
       const highlightId = new URLSearchParams(location.search).get("highlight");
@@ -121,6 +120,8 @@ export default function Invoices() {
         if (target) { setEditInvoice(target); setShowModal(true); }
       }
     });
+    // Products only needed for filtering — load in background
+    base44.entities.Product.list().then(setProducts).catch(() => {});
   };
   useEffect(load, []);
 

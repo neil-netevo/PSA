@@ -50,7 +50,15 @@ export default function AppLayout() {
 
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
-    base44.entities.Client.list().then(setClients).catch(() => {});
+    // Only fetch clients if not already cached in sessionStorage
+    const cached = sessionStorage.getItem("_clients_cache");
+    if (cached) {
+      try { setClients(JSON.parse(cached)); } catch {}
+    }
+    base44.entities.Client.list().then(cl => {
+      setClients(cl);
+      sessionStorage.setItem("_clients_cache", JSON.stringify(cl));
+    }).catch(() => {});
   }, []);
 
   const performSearch = async (query) => {

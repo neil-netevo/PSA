@@ -58,18 +58,21 @@ export default function Clients() {
   const { py } = useRowHeight();
 
   const load = () => {
-    Promise.all([
-      base44.entities.Client.list(),
-      base44.entities.Ticket.list(),
-      base44.entities.Invoice.list(),
-      base44.functions.invoke('netlockRMM', { action: 'list_devices' }).then(res => res.data?.devices || []).catch(() => []),
-    ]).then(([c, t, inv, devices]) => {
+    // Load clients first so the page renders immediately, then load secondary data
+    base44.entities.Client.list().then(c => {
       setClients(c);
+      setLoading(false);
+    });
+    // Load problem-map data and tenants in background (don't block initial render)
+    Promise.all([
+      base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 2000),
+      base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 2000),
+      base44.functions.invoke('netlockRMM', { action: 'list_devices' }).then(res => res.data?.devices || []).catch(() => []),
+    ]).then(([t, inv, devices]) => {
       setTickets(t);
       setInvoices(inv);
       const uniqueTenants = [...new Map(devices.map(d => [d.tenant_id, { id: d.tenant_id, name: d.tenant_name || d.tenant_id }])).values()];
       setTenants(uniqueTenants);
-      setLoading(false);
     });
   };
   
