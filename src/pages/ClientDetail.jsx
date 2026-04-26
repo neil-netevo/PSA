@@ -227,10 +227,15 @@ export default function ClientDetail() {
       subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
       body: `Dear ${client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${inv.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`
     });
-    if (inv.status === "Draft") {
-      await base44.entities.Invoice.update(inv.id, { status: "Sent" });
-      load();
+    const isOverdue = inv.status === "Overdue" || (inv.status !== "Paid" && inv.status !== "Cancelled" && inv.due_date && new Date(inv.due_date) < new Date());
+    const updates = { ...(inv.status === "Draft" ? { status: "Sent" } : {}) };
+    if (isOverdue) {
+      updates.custom_fields = { ...(inv.custom_fields || {}), reminders_sent: ((inv.custom_fields?.reminders_sent || 0) + 1) };
     }
+    if (Object.keys(updates).length > 0) {
+      await base44.entities.Invoice.update(inv.id, updates);
+    }
+    load();
     alert("Invoice email sent!");
   };
 
@@ -328,7 +333,19 @@ export default function ClientDetail() {
           <AlertTriangle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
           <div className="text-sm text-red-700 space-y-0.5">
             {openCriticalTickets.length > 0 && <p>{openCriticalTickets.length} open High/Critical priority {openCriticalTickets.length === 1 ? "ticket" : "tickets"}</p>}
-            {overdueInvoices.length > 0 && <p>{overdueInvoices.length} overdue {overdueInvoices.length === 1 ? "invoice" : "invoices"}</p>}
+            {overdueInvoices.length > 0 && (
+              <p>
+                {overdueInvoices.length} overdue {overdueInvoices.length === 1 ? "invoice" : "invoices"}
+                {(() => {
+                  const totalReminders = overdueInvoices.reduce((sum, i) => sum + (i.custom_fields?.reminders_sent || 0), 0);
+                  return totalReminders > 0 ? (
+                    <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-200 text-red-800 text-xs font-semibold">
+                      ✉ {totalReminders} reminder{totalReminders !== 1 ? "s" : ""} sent
+                    </span>
+                  ) : null;
+                })()}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -506,11 +523,18 @@ export default function ClientDetail() {
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date || "-"}</td>
                     <td className="px-4 py-2.5">
-                      <span className={`px-2 py-0.5 rounded text-xs ${
-                        inv.status === "Overdue" ? "bg-red-500/20 text-red-600" :
-                        inv.status === "Paid" ? "bg-green-500/20 text-green-600" :
-                        inv.status === "Partial" ? "bg-yellow-500/20 text-yellow-600" :
-                        "bg-muted text-muted-foreground"}`}>{inv.status}</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`px-2 py-0.5 rounded text-xs ${
+                          inv.status === "Overdue" ? "bg-red-500/20 text-red-600" :
+                          inv.status === "Paid" ? "bg-green-500/20 text-green-600" :
+                          inv.status === "Partial" ? "bg-yellow-500/20 text-yellow-600" :
+                          "bg-muted text-muted-foreground"}`}>{inv.status}</span>
+                        {(inv.custom_fields?.reminders_sent || 0) > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-xs font-semibold" title="Payment reminders sent">
+                            ✉ {inv.custom_fields.reminders_sent}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-2.5 font-medium">£{(inv.total || 0).toFixed(2)}</td>
                     <td className="px-4 py-2.5 text-green-600">£{(inv.amount_paid || 0).toFixed(2)}</td>
