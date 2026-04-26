@@ -7,6 +7,7 @@ import {
   User, MapPin, Link2, Monitor, FileText, ReceiptText, ClipboardList,
   Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2, Wallet, Printer, Mail
 } from "lucide-react";
+import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import ClientFormModal from "@/components/clients/ClientFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -94,6 +95,13 @@ export default function ClientDetail() {
   };
 
   useEffect(() => { load(); }, [id]);
+
+  // Minimise any open ticket windows when viewing a client detail page
+  useEffect(() => {
+    ticketWindowStore.getWindows().forEach(w => {
+      if (!w.minimised) ticketWindowStore.minimize(w.id);
+    });
+  }, []);
 
   const handleArchive = async () => {
     if (!confirm(`Archive "${client.company_name}"?`)) return;
