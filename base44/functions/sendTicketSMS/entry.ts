@@ -7,6 +7,10 @@ Deno.serve(async (req) => {
 
   const { to, message, ticket_id, note_id } = await req.json();
 
+  if (!to || !to.trim()) {
+    return Response.json({ success: false, error: "No recipient phone number provided." }, { status: 400 });
+  }
+
   const sid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const token = Deno.env.get("TWILIO_AUTH_TOKEN");
   const from = Deno.env.get("TWILIO_PHONE_NUMBER");

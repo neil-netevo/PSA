@@ -7,6 +7,10 @@ Deno.serve(async (req) => {
 
   const { to, subject, body, ticket_id } = await req.json();
 
+  if (!to || !to.trim()) {
+    return Response.json({ success: false, error: "No recipient email address provided." }, { status: 400 });
+  }
+
   const apiKey = Deno.env.get("RESEND_API_KEY");
   const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
 
