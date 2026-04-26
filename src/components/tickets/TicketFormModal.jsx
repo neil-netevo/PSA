@@ -867,9 +867,10 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     onSave();
   };
 
+  const offset = stackIndex * 28;
   const modalStyle = pos
     ? { position: "fixed", left: pos.x, top: pos.y, transform: "none", zIndex: 50 + stackIndex }
-    : { position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 50 + stackIndex };
+    : { position: "fixed", left: `calc(50% + ${offset}px)`, top: `calc(50% + ${offset}px)`, transform: "translate(-50%, -50%)", zIndex: 50 + stackIndex };
 
   return (
     <div className="fixed inset-0 bg-black/40 z-40" style={{ zIndex: 49 + stackIndex }}>
