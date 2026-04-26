@@ -88,7 +88,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority })
       <div className="p-4">
         <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Customer</p>
         <div className="space-y-1.5">
-          <p className="text-sm font-semibold text-foreground">{client.company_name}</p>
+          <a href={`/clients/${client.id}`} className="text-sm font-semibold text-foreground hover:text-blue-500 hover:underline cursor-pointer">{client.company_name}</a>
           {(client.first_name || client.last_name) && (
             <div className="flex items-center gap-1.5 text-xs text-foreground">
               <User className="h-3 w-3 text-muted-foreground" />{client.first_name} {client.last_name}
