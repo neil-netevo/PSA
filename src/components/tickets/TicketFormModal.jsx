@@ -43,7 +43,7 @@ function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpand
   return (
     <button
       onClick={onToggle}
-      className="w-full flex items-center gap-2 mb-3 pb-2 border-b border-border hover:bg-muted/30 -mx-5 px-5 py-2"
+      className="w-full flex items-center gap-2 pb-2 border-b border-border hover:bg-muted/30 -mx-5 px-5 py-2"
     >
       <Icon className={`h-4 w-4 ${color}`} />
       <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
@@ -967,78 +967,90 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
 
             {/* Device Passwords (Workshop Repair & Managed Services) */}
              {(form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
-              <div className="border-b border-border px-5 py-2 bg-background">
-                <SectionHeading icon={KeyRound} title="Device Passwords" color="text-blue-500" 
+              <div className="border-b border-border px-5 bg-background">
+                <SectionHeading icon={KeyRound} title="Device Passwords" color="text-blue-500"
                   isExpanded={expandedSections.passwords}
                   onToggle={() => setExpandedSections(s => ({ ...s, passwords: !s.passwords }))} />
                 {expandedSections.passwords && (
-                  <DevicePasswordsSection
-                    assetId={form.asset_id}
-                    clientId={form.client_id}
-                    newAssetData={newAssetData}
-                    onAssetCreated={(createdAsset) => {
-                      set("asset_id", createdAsset.id);
-                      setNewAssetData(null);
-                      setAssets(prev => [...prev, createdAsset]);
-                    }}
-                  />
+                  <div className="pb-3">
+                    <DevicePasswordsSection
+                      assetId={form.asset_id}
+                      clientId={form.client_id}
+                      newAssetData={newAssetData}
+                      onAssetCreated={(createdAsset) => {
+                        set("asset_id", createdAsset.id);
+                        setNewAssetData(null);
+                        setAssets(prev => [...prev, createdAsset]);
+                      }}
+                    />
+                  </div>
                 )}
               </div>
             )}
 
             {/* Accessories (Workshop only) */}
-             {form.ticket_type === "Workshop Repair" && (
-              <div className="border-b border-border px-5 py-2 bg-background">
-                <SectionHeading icon={Briefcase} title="Items Left with Device" color="text-amber-500" 
+            {form.ticket_type === "Workshop Repair" && (
+              <div className="border-b border-border px-5 bg-background">
+                <SectionHeading icon={Briefcase} title="Items Left with Device" color="text-amber-500"
                   isExpanded={expandedSections.accessories}
                   onToggle={() => setExpandedSections(s => ({ ...s, accessories: !s.accessories }))} />
                 {expandedSections.accessories && (
-                  <AccessoriesField
-                    value={form.custom_fields?.accessories_info || {}}
-                    onChange={v => set("custom_fields", { ...(form.custom_fields || {}), accessories_info: v })}
-                  />
+                  <div className="pb-3">
+                    <AccessoriesField
+                      value={form.custom_fields?.accessories_info || {}}
+                      onChange={v => set("custom_fields", { ...(form.custom_fields || {}), accessories_info: v })}
+                    />
+                  </div>
                 )}
               </div>
             )}
 
             {/* Workflow */}
-             <div className="border-b border-border px-5 py-2 bg-background">
-              <SectionHeading icon={ClipboardList} title="Workflow" color="text-blue-500" 
+            <div className="border-b border-border px-5 bg-background">
+              <SectionHeading icon={ClipboardList} title="Workflow" color="text-blue-500"
                 isExpanded={expandedSections.workflow}
                 onToggle={() => setExpandedSections(s => ({ ...s, workflow: !s.workflow }))} />
               {expandedSections.workflow && (
-                <WorkflowSection ticketType={form.ticket_type} currentStep={form.workflow_step}
-                  onStepChange={step => { set("workflow_step", step); set("status", step); }} />
+                <div className="pb-3">
+                  <WorkflowSection ticketType={form.ticket_type} currentStep={form.workflow_step}
+                    onStepChange={step => { set("workflow_step", step); set("status", step); }} />
+                </div>
               )}
-              </div>
+            </div>
 
             {/* AI */}
-             <div className="border-b border-border px-5 py-2 bg-background">
-              <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500" 
+            <div className="border-b border-border px-5 bg-background">
+              <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500"
                 isExpanded={expandedSections.ai}
                 onToggle={() => setExpandedSections(s => ({ ...s, ai: !s.ai }))} />
               {expandedSections.ai && (
-                <AISection ticket={form} />
+                <div className="pb-3">
+                  <AISection ticket={form} />
+                </div>
               )}
-              </div>
+            </div>
 
-              {/* Parts & Services */}
-              <div className="border-b border-border px-5 py-2 bg-background">
-              <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500" 
+            {/* Parts & Services */}
+            <div className="border-b border-border px-5 bg-background">
+              <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500"
                 isExpanded={expandedSections.parts}
                 onToggle={() => setExpandedSections(s => ({ ...s, parts: !s.parts }))} />
               {expandedSections.parts && (
-                <PartsSection parts={form.parts || []} onChange={parts => set("parts", parts)} />
+                <div className="pb-3">
+                  <PartsSection parts={form.parts || []} onChange={parts => set("parts", parts)} />
+                </div>
               )}
-              </div>
+            </div>
 
-              {/* Comms */}
-            <div className="border-b border-border px-5 py-2 bg-background">
-              <SectionHeading icon={MessageSquare} title="Communications & Notes" color="text-green-500" 
+            {/* Comms */}
+            <div className="border-b border-border px-5 bg-background">
+              <SectionHeading icon={MessageSquare} title="Communications & Notes" color="text-green-500"
                 isExpanded={expandedSections.comms}
                 onToggle={() => setExpandedSections(s => ({ ...s, comms: !s.comms }))} />
               {expandedSections.comms && (
-                <CommsSection ticketId={ticket?.id} ticket={form} client={client} />
+                <div className="pb-3">
+                  <CommsSection ticketId={ticket?.id} ticket={form} client={client} />
+                </div>
               )}
             </div>
 
