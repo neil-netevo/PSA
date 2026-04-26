@@ -36,11 +36,13 @@ function TaskbarItem({ win, clients, onRestore, onClose }) {
   );
 }
 
-// A single floating ticket window with its own drag + window chrome
+// A single floating ticket window with its own drag + resize + window chrome
 function TicketWindow({ win, clients, onRefresh }) {
   const dragRef = useRef(null);
   const posRef = useRef(null);
+  const resizeRef = useRef(null);
   const [pos, setPos] = useState(win.pos);
+  const [size, setSize] = useState({ width: null, height: null }); // null = use CSS defaults
 
   // Stack index for default positioning (use zIndex as rough proxy)
   const offset = ((win.zIndex - 100) % 12) * 28;
@@ -55,7 +57,7 @@ function TicketWindow({ win, clients, onRefresh }) {
       const dy = ev.clientY - posRef.current.startY;
       const newPos = {
         x: posRef.current.origX + dx,
-        y: Math.max(0, posRef.current.origY + dy), // prevent dragging above top of viewport
+        y: Math.max(0, posRef.current.origY + dy),
       };
       setPos(newPos);
       ticketWindowStore.setPos(win.id, newPos);
@@ -67,6 +69,33 @@ function TicketWindow({ win, clients, onRefresh }) {
     document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", onUp);
   }, [win.id]);
+
+  const onResizeMouseDown = useCallback((e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = dragRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startW = rect.width;
+    const startH = rect.height;
+    const onMove = (ev) => {
+      setSize({
+        width: Math.max(600, startW + (ev.clientX - startX)),
+        height: Math.max(400, startH + (ev.clientY - startY)),
+      });
+    };
+    const onUp = () => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }, []);
+
+  const sizeStyle = size.width
+    ? { width: size.width, height: size.height, maxWidth: "none" }
+    : {};
 
   const modalStyle = pos
     ? { position: "fixed", left: pos.x, top: pos.y, transform: "none", zIndex: win.zIndex }
@@ -82,7 +111,7 @@ function TicketWindow({ win, clients, onRefresh }) {
     >
       <div
         ref={dragRef}
-        style={{ ...modalStyle, pointerEvents: "all" }}
+        style={{ ...modalStyle, ...sizeStyle, pointerEvents: "all" }}
         className="bg-background border border-border rounded-xl w-[96vw] max-w-6xl h-[90vh] flex flex-col overflow-hidden shadow-2xl"
         onClick={e => { e.stopPropagation(); ticketWindowStore.bringToFront(win.id); }}
       >
@@ -134,6 +163,19 @@ function TicketWindow({ win, clients, onRefresh }) {
           onAutoSave={(savedTicket) => ticketWindowStore.updateTicket(win.id, savedTicket)}
           embedded={true}
         />
+
+        {/* Resize handle — bottom-right corner */}
+        <div
+          ref={resizeRef}
+          onMouseDown={onResizeMouseDown}
+          className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize z-10"
+          style={{ touchAction: "none" }}
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" className="absolute bottom-1 right-1 text-muted-foreground/50">
+            <path d="M10 2 L10 10 L2 10" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+            <path d="M6 6 L10 6 L10 10 L6 10 Z" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+          </svg>
+        </div>
       </div>
     </div>
   );
