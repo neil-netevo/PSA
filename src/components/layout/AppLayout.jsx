@@ -216,7 +216,7 @@ export default function AppLayout() {
             </Button>
           </div>
         </header>
-        <main className={`flex-1 overflow-hidden bg-background transition-all ${hasWindows ? "pb-12" : ""}`}>
+        <main className={`flex-1 overflow-y-auto bg-background transition-all ${hasWindows ? "pb-12" : ""}`}>
           <Outlet />
         </main>
       </div>
