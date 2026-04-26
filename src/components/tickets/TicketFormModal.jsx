@@ -664,7 +664,7 @@ function DevicePasswordsSection({ assetId, clientId, newAssetData, onAssetCreate
   );
 }
 
-export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket }) {
+export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false }) {
   const getDefault3WorkingDays = () => {
     const d = new Date();
     let added = 0;
@@ -872,51 +872,36 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     ? { position: "fixed", left: pos.x, top: pos.y, transform: "none", zIndex: 50 + stackIndex }
     : { position: "fixed", left: `calc(50% + ${offset}px)`, top: `calc(50% + ${offset}px)`, transform: "translate(-50%, -50%)", zIndex: 50 + stackIndex };
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-40" style={{ zIndex: 49 + stackIndex }}>
-      <div
-        ref={dragRef}
-        style={modalStyle}
-        className="bg-background border border-border rounded-xl w-[96vw] max-w-6xl h-[92vh] flex flex-col overflow-hidden shadow-2xl"
-      >
+  // Action bar — shared between embedded and standalone modes
+  const actionBar = (
+    <div className="flex items-center gap-2 flex-wrap">
+      {!embedded && onNewTicket && (
+        <Button onClick={onNewTicket} size="sm" variant="outline" className="gap-1.5">
+          <Plus className="h-3.5 w-3.5" /> New Ticket
+        </Button>
+      )}
+      <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50">
+        {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+        {creatingInvoice ? "Creating..." : "Create Invoice"}
+      </Button>
+      <TicketPrintMenu ticket={form} clients={client ? [client] : []} />
+      <Button onClick={save} disabled={saving || !form.title} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5">
+        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+        {saving ? "Saving..." : "Save Ticket"}
+      </Button>
+      {!embedded && <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>}
+    </div>
+  );
 
-        {/* Header */}
-        <div
-          onMouseDown={onMouseDown}
-          className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 cursor-grab active:cursor-grabbing select-none"
-        >
-          <h2 className="text-base font-semibold text-foreground">{ticket ? "Edit Ticket" : "New Ticket"}</h2>
-          <div className="flex items-center gap-2">
-            {onNewTicket && (
-              <Button onClick={onNewTicket} size="sm" variant="outline" className="gap-1.5">
-                <Plus className="h-3.5 w-3.5" /> New Ticket
-              </Button>
-            )}
-            <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50">
-              {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-              {creatingInvoice ? "Creating..." : "Create Invoice"}
-            </Button>
+  const mainContent = (
+    <div className="flex flex-1 overflow-hidden">
+      {/* Left sidebar */}
+      <div className="w-56 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
+        <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={form.priority} />
+      </div>
 
-            <TicketPrintMenu ticket={form} clients={client ? [client] : []} />
-
-            <Button onClick={save} disabled={saving || !form.title} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5">
-              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              {saving ? "Saving..." : "Save Ticket"}
-            </Button>
-            <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
-          </div>
-        </div>
-
-        {/* Body: sidebar + main */}
-        <div className="flex flex-1 overflow-hidden">
-
-          {/* Left sidebar */}
-          <div className="w-56 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
-            <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={form.priority} />
-          </div>
-
-          {/* Main scrollable content */}
-          <div className="flex-1 overflow-y-auto">
+      {/* Main scrollable content */}
+      <div className="flex-1 overflow-y-auto">
 
             {/* Details */}
             <div className="border-b border-border bg-card px-5 py-4">
@@ -1060,8 +1045,39 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
               )}
             </div>
 
-          </div>
+      </div>
+    </div>
+  );
+
+  // Embedded mode: just the content (window chrome provided by TicketWindowManager)
+  if (embedded) {
+    return (
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-2 border-b border-border bg-card flex-shrink-0">
+          <span className="text-xs text-muted-foreground">{ticket ? `Ticket #${form.ticket_number || "…"}` : "New Ticket"}</span>
+          {actionBar}
         </div>
+        {mainContent}
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 z-40" style={{ zIndex: 49 + stackIndex }}>
+      <div
+        ref={dragRef}
+        style={modalStyle}
+        className="bg-background border border-border rounded-xl w-[96vw] max-w-6xl h-[92vh] flex flex-col overflow-hidden shadow-2xl"
+      >
+        {/* Header */}
+        <div
+          onMouseDown={onMouseDown}
+          className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 cursor-grab active:cursor-grabbing select-none"
+        >
+          <h2 className="text-base font-semibold text-foreground">{ticket ? "Edit Ticket" : "New Ticket"}</h2>
+          {actionBar}
+        </div>
+        {mainContent}
       </div>
     </div>
   );

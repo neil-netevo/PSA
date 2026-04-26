@@ -9,7 +9,8 @@ import {
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/layout/NotificationBell";
-import TicketFormModal from "@/components/tickets/TicketFormModal";
+import TicketWindowManager from "@/components/tickets/TicketWindowManager";
+import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
 const navItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard" },
@@ -34,8 +35,11 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const [currentUser, setCurrentUser] = useState(null);
-  const [showNewTicket, setShowNewTicket] = useState(false);
   const [clients, setClients] = useState([]);
+  const [hasWindows, setHasWindows] = useState(false);
+  useEffect(() => {
+    return ticketWindowStore.subscribe(wins => setHasWindows(wins.length > 0));
+  }, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -206,24 +210,17 @@ export default function AppLayout() {
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
             <NotificationBell userEmail={currentUser?.email} />
-            <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setShowNewTicket(true)}>
+            <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => ticketWindowStore.open(null)}>
               <Plus className="h-4 w-4" />
               New Ticket
             </Button>
           </div>
         </header>
-        <main className="flex-1 overflow-hidden bg-background">
+        <main className={`flex-1 overflow-hidden bg-background transition-all ${hasWindows ? "pb-12" : ""}`}>
           <Outlet />
         </main>
       </div>
-      {showNewTicket && (
-        <TicketFormModal
-          ticket={null}
-          clients={clients}
-          onClose={() => setShowNewTicket(false)}
-          onSave={() => setShowNewTicket(false)}
-        />
-      )}
+      <TicketWindowManager clients={clients} onRefresh={() => {}} />
     </div>
   );
 }

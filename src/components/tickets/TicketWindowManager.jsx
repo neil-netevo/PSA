@@ -1,0 +1,172 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { ticketWindowStore } from "@/lib/ticketWindowStore";
+import TicketFormModal from "@/components/tickets/TicketFormModal";
+import { X, Minus, Plus, Ticket } from "lucide-react";
+
+// Taskbar button for a minimised (or open) window
+function TaskbarItem({ win, clients, onRestore, onClose }) {
+  const label = win.ticket
+    ? `#${win.ticket.ticket_number || "…"} ${win.ticket.title || "Ticket"}`
+    : "New Ticket";
+
+  return (
+    <div
+      className={`flex items-center gap-1.5 max-w-[200px] px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors select-none
+        ${win.minimised
+          ? "bg-card border-border text-foreground hover:bg-muted"
+          : "bg-blue-600/15 border-blue-500/40 text-blue-600 hover:bg-blue-600/25"
+        }`}
+      onClick={onRestore}
+    >
+      <Ticket className="h-3 w-3 flex-shrink-0" />
+      <span className="truncate">{label}</span>
+      <button
+        onClick={e => { e.stopPropagation(); onClose(); }}
+        className="ml-1 text-muted-foreground hover:text-red-500 flex-shrink-0"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </div>
+  );
+}
+
+// A single floating ticket window with its own drag + window chrome
+function TicketWindow({ win, clients, onRefresh }) {
+  const dragRef = useRef(null);
+  const posRef = useRef(null);
+  const [pos, setPos] = useState(win.pos);
+
+  // Stack index for default positioning (use zIndex as rough proxy)
+  const offset = ((win.zIndex - 100) % 12) * 28;
+
+  const onMouseDown = useCallback((e) => {
+    if (e.target.closest("button, input, select, textarea, a")) return;
+    const rect = dragRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    posRef.current = { startX: e.clientX, startY: e.clientY, origX: rect.left, origY: rect.top };
+    const onMove = (ev) => {
+      const dx = ev.clientX - posRef.current.startX;
+      const dy = ev.clientY - posRef.current.startY;
+      const newPos = { x: posRef.current.origX + dx, y: posRef.current.origY + dy };
+      setPos(newPos);
+      ticketWindowStore.setPos(win.id, newPos);
+    };
+    const onUp = () => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  }, [win.id]);
+
+  const modalStyle = pos
+    ? { position: "fixed", left: pos.x, top: pos.y, transform: "none", zIndex: win.zIndex }
+    : { position: "fixed", left: `calc(50% + ${offset}px)`, top: `calc(50% + ${offset}px)`, transform: "translate(-50%, -50%)", zIndex: win.zIndex };
+
+  if (win.minimised) return null;
+
+  return (
+    <div
+      className="fixed inset-0 pointer-events-none"
+      style={{ zIndex: win.zIndex - 1 }}
+      onClick={() => ticketWindowStore.bringToFront(win.id)}
+    >
+      <div
+        ref={dragRef}
+        style={{ ...modalStyle, pointerEvents: "all" }}
+        className="bg-background border border-border rounded-xl w-[96vw] max-w-6xl h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+        onClick={e => { e.stopPropagation(); ticketWindowStore.bringToFront(win.id); }}
+      >
+        {/* Custom window chrome header */}
+        <div
+          onMouseDown={onMouseDown}
+          className="flex items-center justify-between px-4 py-2 border-b border-border bg-card flex-shrink-0 cursor-grab active:cursor-grabbing select-none"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground min-w-0">
+            <Ticket className="h-4 w-4 text-blue-500 flex-shrink-0" />
+            <span className="truncate">
+              {win.ticket
+                ? `Ticket #${win.ticket.ticket_number || "…"} — ${win.ticket.title || ""}`
+                : "New Ticket"}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button
+              onClick={() => ticketWindowStore.minimize(win.id)}
+              title="Minimise"
+              className="h-6 w-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => ticketWindowStore.open(null)}
+              title="New Ticket"
+              className="h-6 w-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => ticketWindowStore.close(win.id)}
+              title="Close"
+              className="h-6 w-6 flex items-center justify-center rounded hover:bg-red-100 text-muted-foreground hover:text-red-600 transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Embed TicketFormModal content — but we need it without its own backdrop/chrome */}
+        <TicketFormModal
+          ticket={win.ticket}
+          clients={clients}
+          onClose={() => ticketWindowStore.close(win.id)}
+          onSave={() => { ticketWindowStore.close(win.id); onRefresh(); }}
+          onNewTicket={() => ticketWindowStore.open(null)}
+          embedded={true}
+        />
+      </div>
+    </div>
+  );
+}
+
+// The global manager — renders all windows + the taskbar
+export default function TicketWindowManager({ clients, onRefresh }) {
+  const [windows, setWindows] = useState([]);
+
+  useEffect(() => {
+    return ticketWindowStore.subscribe(setWindows);
+  }, []);
+
+  const openWindows = windows.filter(w => !w.minimised);
+  const taskbarItems = windows; // show all in taskbar
+
+  if (windows.length === 0) return null;
+
+  return (
+    <>
+      {/* Floating windows */}
+      {openWindows.map(win => (
+        <TicketWindow
+          key={win.id}
+          win={win}
+          clients={clients}
+          onRefresh={onRefresh}
+        />
+      ))}
+
+      {/* Taskbar at bottom */}
+      <div className="fixed bottom-0 left-0 right-0 z-[200] flex items-center gap-2 px-4 py-2 bg-card/95 backdrop-blur border-t border-border shadow-lg">
+        <span className="text-xs text-muted-foreground font-medium mr-1 flex-shrink-0">Open:</span>
+        {taskbarItems.map(win => (
+          <TaskbarItem
+            key={win.id}
+            win={win}
+            clients={clients}
+            onRestore={() => ticketWindowStore.restore(win.id)}
+            onClose={() => ticketWindowStore.close(win.id)}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
