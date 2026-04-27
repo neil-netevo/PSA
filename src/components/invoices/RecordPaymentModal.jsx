@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, CreditCard, Wallet, CheckCircle2 } from "lucide-react";
+import { X, CreditCard, Wallet, CheckCircle2, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
@@ -19,6 +19,7 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
   const [availableCredits, setAvailableCredits] = useState([]);
   const [applyCredit, setApplyCredit] = useState(false);
   const [creditAmountToApply, setCreditAmountToApply] = useState("");
+  const [resolveTicketPrompt, setResolveTicketPrompt] = useState(null); // { ticketId, ticketNumber }
   const balance = Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0));
   const client = clients?.find(c => c.id === invoice.client_id);
 
@@ -115,7 +116,31 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
 
     await base44.entities.Invoice.update(invoice.id, { payments, amount_paid: newAmountPaid, status: newStatus });
 
+    // If invoice is now fully paid and has a linked ticket, prompt to resolve it
+    if (newStatus === "Paid" && invoice.ticket_id) {
+      try {
+        const tickets = await base44.entities.Ticket.filter({ id: invoice.ticket_id });
+        const ticket = tickets[0];
+        if (ticket && ticket.status !== "Resolved" && ticket.status !== "Closed") {
+          setSaving(false);
+          setResolveTicketPrompt({ ticketId: ticket.id, ticketNumber: ticket.ticket_number, ticketTitle: ticket.title });
+          return;
+        }
+      } catch {}
+    }
+
     setSaving(false);
+    onSave();
+  };
+
+  const handleResolveTicket = async (resolve) => {
+    if (resolve && resolveTicketPrompt) {
+      await base44.entities.Ticket.update(resolveTicketPrompt.ticketId, {
+        status: "Resolved",
+        resolved_date: new Date().toISOString(),
+      });
+    }
+    setResolveTicketPrompt(null);
     onSave();
   };
 
@@ -260,6 +285,41 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
           </Button>
         </div>
       </div>
+
+      {/* Resolve ticket prompt */}
+      {resolveTicketPrompt && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[70] p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-sm shadow-2xl">
+            <div className="p-5 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0">
+                  <CheckCircle2 className="h-5 w-5 text-green-400" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-white">Invoice Paid in Full</h3>
+                  <p className="text-xs text-slate-400">Payment has cleared the outstanding balance.</p>
+                </div>
+              </div>
+              <div className="bg-slate-800 rounded-lg p-3 text-sm">
+                <p className="text-slate-300">
+                  This invoice is linked to ticket{" "}
+                  <span className="font-mono font-semibold text-blue-300">#{resolveTicketPrompt.ticketNumber}</span>
+                  {resolveTicketPrompt.ticketTitle && <span className="text-slate-400"> — {resolveTicketPrompt.ticketTitle}</span>}
+                </p>
+                <p className="text-slate-400 text-xs mt-1">Would you like to mark this ticket as Resolved?</p>
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => handleResolveTicket(false)} className="border-slate-700 text-slate-300">
+                  Leave Open
+                </Button>
+                <Button onClick={() => handleResolveTicket(true)} className="bg-green-600 hover:bg-green-700 gap-1.5">
+                  <CheckCircle2 className="h-4 w-4" /> Mark as Resolved
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
