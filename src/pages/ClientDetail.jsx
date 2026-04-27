@@ -493,7 +493,7 @@ export default function ClientDetail() {
                 const db = b.due_date ? new Date(b.due_date).getTime() : Infinity;
                 return da - db;
               }).map(t => (
-               <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => navigate(`/tickets/${t.id}`)}>
+               <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => ticketWindowStore.open(t)}>
                   <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
                   <td className="px-4 py-2.5 font-medium">{t.title}</td>
                   <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.ticket_type}</td>
