@@ -97,6 +97,7 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
   };
 
   return (
+    <>
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
         <DialogHeader>
@@ -204,5 +205,6 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
         onSave={handleProductCreated}
       />
     )}
+    </>
   );
 }
