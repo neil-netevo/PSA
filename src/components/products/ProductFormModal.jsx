@@ -24,6 +24,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
   const [importLoading, setImportLoading] = useState(false);
   const [showTargetPicker, setShowTargetPicker] = useState(false);
   const [generatingDesc, setGeneratingDesc] = useState(false);
+  const [similarProducts, setSimilarProducts] = useState([]);
+  const [showDuplicateWarning, setShowDuplicateWarning] = useState(false);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -65,13 +67,46 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
     setImportLoading(false);
     };
 
-    const save = async () => {
+  const doSave = async () => {
     setSaving(true);
     if (product?.id) await base44.entities.Product.update(product.id, form);
     else await base44.entities.Product.create(form);
     setSaving(false);
+    setShowDuplicateWarning(false);
     onSave();
-    };
+  };
+
+  const save = async () => {
+    // Only check duplicates for new products
+    if (!product?.id && form.name) {
+      const newNameLower = form.name.toLowerCase().trim();
+      const existing = await base44.entities.Product.list();
+      const similar = existing.filter(p => {
+        const existingName = (p.name || "").toLowerCase().trim();
+        if (!existingName) return false;
+        // Check if names share significant overlap (one contains the other, or are very similar)
+        return existingName.includes(newNameLower) || newNameLower.includes(existingName) ||
+          levenshteinSimilarity(newNameLower, existingName) > 0.75;
+      });
+      if (similar.length > 0) {
+        setSimilarProducts(similar);
+        setShowDuplicateWarning(true);
+        return;
+      }
+    }
+    await doSave();
+  };
+
+  const levenshteinSimilarity = (a, b) => {
+    if (a === b) return 1;
+    const m = a.length, n = b.length;
+    if (m === 0 || n === 0) return 0;
+    const dp = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => i === 0 ? j : j === 0 ? i : 0));
+    for (let i = 1; i <= m; i++)
+      for (let j = 1; j <= n; j++)
+        dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] : 1 + Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]);
+    return 1 - dp[m][n] / Math.max(m, n);
+  };
 
     // Category hierarchy helpers
   const l1cats = categories.filter(c => !c.parent_id);
@@ -370,6 +405,36 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
         onClose={() => setShowTargetPicker(false)}
         onSelect={data => { setForm(f => ({ ...f, ...data })); setShowTargetPicker(false); }}
       />
+    )}
+
+    {showDuplicateWarning && (
+      <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
+        <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-2xl p-5">
+          <h3 className="text-lg font-semibold text-foreground mb-1">Similar Product Found</h3>
+          <p className="text-sm text-muted-foreground mb-3">
+            The following product(s) with a similar name already exist:
+          </p>
+          <div className="space-y-2 mb-4 max-h-48 overflow-y-auto">
+            {similarProducts.map(p => (
+              <div key={p.id} className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                {p.photo_url && <img src={p.photo_url} className="w-8 h-8 object-cover rounded flex-shrink-0" alt="" />}
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
+                  {p.sku && <p className="text-xs text-muted-foreground">SKU: {p.sku}</p>}
+                  <p className="text-xs text-amber-700">£{(p.sell_price || 0).toFixed(2)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="text-sm text-foreground mb-4">Do you still want to save this product?</p>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setShowDuplicateWarning(false)}>Cancel</Button>
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={doSave} disabled={saving}>
+              {saving ? "Saving..." : "Save Anyway"}
+            </Button>
+          </div>
+        </div>
+      </div>
     )}
   </>
   );
