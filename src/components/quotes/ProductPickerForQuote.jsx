@@ -3,7 +3,8 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, Package, Link as LinkIcon, Loader2, CheckCircle2, X } from "lucide-react";
+import { Search, Package, Link as LinkIcon, Loader2, CheckCircle2, X, Plus } from "lucide-react";
+import ProductFormModal from "@/components/products/ProductFormModal";
 
 export default function ProductPickerForQuote({ onAdd, onClose }) {
   const [tab, setTab] = useState("db"); // "db" | "url"
@@ -14,10 +15,24 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
   const [fetchingUrl, setFetchingUrl] = useState(false);
   const [fetchError, setFetchError] = useState("");
   const [added, setAdded] = useState(new Set());
+  const [showCreateProduct, setShowCreateProduct] = useState(false);
+  const [categories, setCategories] = useState([]);
 
   useEffect(() => {
-    base44.entities.Product.list().then(p => { setProducts(p); setLoading(false); });
+    Promise.all([
+      base44.entities.Product.list(),
+      base44.entities.ProductCategory.list(),
+    ]).then(([p, c]) => { setProducts(p); setCategories(c); setLoading(false); });
   }, []);
+
+  const handleProductCreated = async () => {
+    // Reload products and auto-add the newest one
+    const updated = await base44.entities.Product.list();
+    setProducts(updated);
+    const newest = [...updated].sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0];
+    if (newest) handleAddProduct(newest);
+    setShowCreateProduct(false);
+  };
 
   const filtered = products.filter(p => {
     if (!search.trim()) return true;
@@ -104,10 +119,15 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
 
         {tab === "db" && (
           <div className="flex flex-col flex-1 min-h-0">
-            <div className="relative mb-3">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input placeholder="Search by name, SKU, description..." value={search}
-                onChange={e => setSearch(e.target.value)} className="pl-9" />
+            <div className="flex gap-2 mb-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input placeholder="Search by name, SKU, description..." value={search}
+                  onChange={e => setSearch(e.target.value)} className="pl-9" />
+              </div>
+              <Button size="sm" variant="outline" className="gap-1.5 shrink-0" onClick={() => setShowCreateProduct(true)}>
+                <Plus className="w-3.5 h-3.5" /> New Product
+              </Button>
             </div>
             {loading ? (
               <div className="flex items-center justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
@@ -175,5 +195,14 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
         </div>
       </DialogContent>
     </Dialog>
+
+    {showCreateProduct && (
+      <ProductFormModal
+        product={null}
+        categories={categories}
+        onClose={() => setShowCreateProduct(false)}
+        onSave={handleProductCreated}
+      />
+    )}
   );
 }
