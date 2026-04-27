@@ -81,12 +81,21 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
     if (!product?.id && form.name) {
       const newNameLower = form.name.toLowerCase().trim();
       const existing = await base44.entities.Product.list();
+      const newDescLower = (form.description || "").replace(/<[^>]+>/g, "").toLowerCase().trim();
       const similar = existing.filter(p => {
         const existingName = (p.name || "").toLowerCase().trim();
-        if (!existingName) return false;
-        // Check if names share significant overlap (one contains the other, or are very similar)
-        return existingName.includes(newNameLower) || newNameLower.includes(existingName) ||
-          levenshteinSimilarity(newNameLower, existingName) > 0.75;
+        const existingDesc = (p.description || "").replace(/<[^>]+>/g, "").toLowerCase().trim();
+        // Check name similarity
+        const nameSimilar = existingName && (
+          existingName.includes(newNameLower) || newNameLower.includes(existingName) ||
+          levenshteinSimilarity(newNameLower, existingName) > 0.75
+        );
+        // Check description similarity (only if both have descriptions)
+        const descSimilar = newDescLower.length > 10 && existingDesc.length > 10 && (
+          existingDesc.includes(newDescLower) || newDescLower.includes(existingDesc) ||
+          levenshteinSimilarity(newDescLower, existingDesc) > 0.8
+        );
+        return nameSimilar || descSimilar;
       });
       if (similar.length > 0) {
         setSimilarProducts(similar);
@@ -415,16 +424,31 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
             The following product(s) with a similar name already exist:
           </p>
           <div className="space-y-2 mb-4 max-h-48 overflow-y-auto">
-            {similarProducts.map(p => (
-              <div key={p.id} className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                {p.photo_url && <img src={p.photo_url} className="w-8 h-8 object-cover rounded flex-shrink-0" alt="" />}
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
-                  {p.sku && <p className="text-xs text-muted-foreground">SKU: {p.sku}</p>}
-                  <p className="text-xs text-amber-700">£{(p.sell_price || 0).toFixed(2)}</p>
+            {similarProducts.map(p => {
+              const newNameLower = form.name.toLowerCase().trim();
+              const existingName = (p.name || "").toLowerCase().trim();
+              const newDescLower = (form.description || "").replace(/<[^>]+>/g, "").toLowerCase().trim();
+              const existingDesc = (p.description || "").replace(/<[^>]+>/g, "").toLowerCase().trim();
+              const matchedByDesc = newDescLower.length > 10 && existingDesc.length > 10 && (
+                existingDesc.includes(newDescLower) || newDescLower.includes(existingDesc) ||
+                levenshteinSimilarity(newDescLower, existingDesc) > 0.8
+              );
+              const matchedByName = existingName.includes(newNameLower) || newNameLower.includes(existingName) ||
+                levenshteinSimilarity(newNameLower, existingName) > 0.75;
+              return (
+                <div key={p.id} className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  {p.photo_url && <img src={p.photo_url} className="w-8 h-8 object-cover rounded flex-shrink-0" alt="" />}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
+                    {p.sku && <p className="text-xs text-muted-foreground">SKU: {p.sku}</p>}
+                    <p className="text-xs text-amber-700">£{(p.sell_price || 0).toFixed(2)}</p>
+                    <p className="text-xs text-amber-600 mt-0.5">
+                      Matched by: {[matchedByName && "name", matchedByDesc && "description"].filter(Boolean).join(" & ")}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <p className="text-sm text-foreground mb-4">Do you still want to save this product?</p>
           <div className="flex gap-2 justify-end">
