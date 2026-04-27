@@ -141,8 +141,9 @@ export default function Tickets() {
           "-created_date",
           2000
         );
-    Promise.all([ticketPromise, base44.entities.Client.list()])
-      .then(([t, c]) => { setTickets(t); setClients(c); setLoading(false); });
+    // Load tickets first so the list renders immediately, then clients arrive for name resolution
+    ticketPromise.then(t => { setTickets(t); setLoading(false); });
+    base44.entities.Client.list().then(c => setClients(c));
   };
   
   // Apply default view once views are loaded and tickets available

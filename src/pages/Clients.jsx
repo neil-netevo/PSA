@@ -58,22 +58,30 @@ export default function Clients() {
   const { py } = useRowHeight();
 
   const load = () => {
-    // Load clients first so the page renders immediately, then load secondary data
+    // Load clients immediately
     base44.entities.Client.list().then(c => {
       setClients(c);
       setLoading(false);
     });
-    // Load problem-map data and tenants in background (don't block initial render)
+    // Load problem-map data in background
     Promise.all([
       base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 2000),
       base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 2000),
-      base44.functions.invoke('netlockRMM', { action: 'list_devices' }).then(res => res.data?.devices || []).catch(() => []),
-    ]).then(([t, inv, devices]) => {
+    ]).then(([t, inv]) => {
       setTickets(t);
       setInvoices(inv);
-      const uniqueTenants = [...new Map(devices.map(d => [d.tenant_id, { id: d.tenant_id, name: d.tenant_name || d.tenant_id }])).values()];
-      setTenants(uniqueTenants);
     });
+  };
+
+  // Lazy-load tenants only when the tenant modal is opened
+  const loadTenants = () => {
+    if (tenants.length > 0) return;
+    base44.functions.invoke('netlockRMM', { action: 'list_devices' })
+      .then(res => {
+        const devices = res.data?.devices || [];
+        const uniqueTenants = [...new Map(devices.map(d => [d.tenant_id, { id: d.tenant_id, name: d.tenant_name || d.tenant_id }])).values()];
+        setTenants(uniqueTenants);
+      }).catch(() => {});
   };
   
   useEffect(() => {
@@ -422,7 +430,7 @@ export default function Clients() {
                       return (
                         <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
                           {isManagedServices ? (
-                            <button onClick={e => { e.stopPropagation(); setTenantClientId(c.id); setShowTenantModal(true); }}
+                            <button onClick={e => { e.stopPropagation(); loadTenants(); setTenantClientId(c.id); setShowTenantModal(true); }}
                               className="px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 truncate">
                               {c.netlock_tenant_id || "Assign Tenant"}
                             </button>
