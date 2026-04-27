@@ -57,6 +57,12 @@ export default function ClientDetail() {
   const [editTicket, setEditTicket] = useState(null);
   const [contacts, setContacts] = useState([]);
   const [editContact, setEditContact] = useState(null);
+  const [showAllTickets, setShowAllTickets] = useState(false);
+  const [showAllInvoices, setShowAllInvoices] = useState(false);
+  const [showAllQuotes, setShowAllQuotes] = useState(false);
+  const [showAllContracts, setShowAllContracts] = useState(false);
+  const [showAllAssets, setShowAllAssets] = useState(false);
+  const PAGE_SIZE = 8;
 
   const load = async () => {
     setLoading(true);
@@ -484,26 +490,40 @@ export default function ClientDetail() {
               ))}
             </tr></thead>
             <tbody>
-              {tickets.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : [...tickets].sort((a, b) => {
-                const PRIORITY_ORDER = { Critical: 0, High: 1, Normal: 2, Medium: 3, Low: 4 };
-                const pa = PRIORITY_ORDER[a.priority] ?? 5;
-                const pb = PRIORITY_ORDER[b.priority] ?? 5;
-                if (pa !== pb) return pa - pb;
-                const da = a.due_date ? new Date(a.due_date).getTime() : Infinity;
-                const db = b.due_date ? new Date(b.due_date).getTime() : Infinity;
-                return da - db;
-              }).map(t => (
-               <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => ticketWindowStore.open(t)}>
-                  <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
-                  <td className="px-4 py-2.5 font-medium">{t.title}</td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.ticket_type}</td>
-                  <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{t.status}</span></td>
-                  <td className="px-4 py-2.5">
-                    <span className={`px-2 py-0.5 rounded text-xs ${t.priority === "Critical" ? "bg-red-500/20 text-red-600" : t.priority === "High" ? "bg-orange-500/20 text-orange-600" : "bg-muted text-muted-foreground"}`}>{t.priority}</span>
-                  </td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>
-                </tr>
-              ))}
+              {(() => {
+                const sorted = [...tickets].sort((a, b) => {
+                  const PRIORITY_ORDER = { Critical: 0, High: 1, Normal: 2, Medium: 3, Low: 4 };
+                  const pa = PRIORITY_ORDER[a.priority] ?? 5;
+                  const pb = PRIORITY_ORDER[b.priority] ?? 5;
+                  if (pa !== pb) return pa - pb;
+                  const da = a.due_date ? new Date(a.due_date).getTime() : Infinity;
+                  const db = b.due_date ? new Date(b.due_date).getTime() : Infinity;
+                  return da - db;
+                });
+                const visible = showAllTickets ? sorted : sorted.slice(0, PAGE_SIZE);
+                const hidden = sorted.length - PAGE_SIZE;
+                return (
+                  <>
+                    {sorted.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : visible.map(t => (
+                      <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => ticketWindowStore.open(t)}>
+                        <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
+                        <td className="px-4 py-2.5 font-medium">{t.title}</td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.ticket_type}</td>
+                        <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{t.status}</span></td>
+                        <td className="px-4 py-2.5">
+                          <span className={`px-2 py-0.5 rounded text-xs ${t.priority === "Critical" ? "bg-red-500/20 text-red-600" : t.priority === "High" ? "bg-orange-500/20 text-orange-600" : "bg-muted text-muted-foreground"}`}>{t.priority}</span>
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>
+                      </tr>
+                    ))}
+                    {!showAllTickets && hidden > 0 && (
+                      <tr><td colSpan={6} className="px-4 py-2">
+                        <button onClick={() => setShowAllTickets(true)} className="text-xs text-blue-500 hover:underline font-medium">+{hidden} more</button>
+                      </td></tr>
+                    )}
+                  </>
+                );
+              })()}
             </tbody>
           </table>
         </div>
@@ -523,42 +543,55 @@ export default function ClientDetail() {
                 ))}
               </tr></thead>
               <tbody>
-                {invoices.length === 0
-                  ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
-                  : invoices.map(inv => (
-                  <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onDoubleClick={() => setEditInvoice(inv)}>
-                    <td className="px-4 py-2.5 font-mono text-xs font-medium">{inv.invoice_number}</td>
-                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
-                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date || "-"}</td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded text-xs ${
-                          inv.status === "Overdue" ? "bg-red-500/20 text-red-600" :
-                          inv.status === "Paid" ? "bg-green-500/20 text-green-600" :
-                          inv.status === "Partial" ? "bg-yellow-500/20 text-yellow-600" :
-                          "bg-muted text-muted-foreground"}`}>{inv.status}</span>
-                        {(inv.custom_fields?.reminders_sent || 0) > 0 && (
-                          <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-xs font-semibold" title="Payment reminders sent">
-                            ✉ {inv.custom_fields.reminders_sent}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5 font-medium">£{(inv.total || 0).toFixed(2)}</td>
-                    <td className="px-4 py-2.5 text-green-600">£{(inv.amount_paid || 0).toFixed(2)}</td>
-                    <td className="px-4 py-2.5 font-medium text-orange-600">£{Math.max(0, (inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditInvoice(inv)}>Edit</Button>
-                        {inv.status !== "Paid" && inv.status !== "Cancelled" && (
-                          <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700" onClick={() => setPaymentInvoice(inv)}>+ Pay</Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {(() => {
+                  const visible = showAllInvoices ? invoices : invoices.slice(0, PAGE_SIZE);
+                  const hidden = invoices.length - PAGE_SIZE;
+                  return (
+                    <>
+                      {invoices.length === 0
+                        ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
+                        : visible.map(inv => (
+                        <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onDoubleClick={() => setEditInvoice(inv)}>
+                          <td className="px-4 py-2.5 font-mono text-xs font-medium">{inv.invoice_number}</td>
+                          <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
+                          <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date || "-"}</td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`px-2 py-0.5 rounded text-xs ${
+                                inv.status === "Overdue" ? "bg-red-500/20 text-red-600" :
+                                inv.status === "Paid" ? "bg-green-500/20 text-green-600" :
+                                inv.status === "Partial" ? "bg-yellow-500/20 text-yellow-600" :
+                                "bg-muted text-muted-foreground"}`}>{inv.status}</span>
+                              {(inv.custom_fields?.reminders_sent || 0) > 0 && (
+                                <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-xs font-semibold" title="Payment reminders sent">
+                                  ✉ {inv.custom_fields.reminders_sent}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 font-medium">£{(inv.total || 0).toFixed(2)}</td>
+                          <td className="px-4 py-2.5 text-green-600">£{(inv.amount_paid || 0).toFixed(2)}</td>
+                          <td className="px-4 py-2.5 font-medium text-orange-600">£{Math.max(0, (inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex gap-1">
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
+                              <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditInvoice(inv)}>Edit</Button>
+                              {inv.status !== "Paid" && inv.status !== "Cancelled" && (
+                                <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700" onClick={() => setPaymentInvoice(inv)}>+ Pay</Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {!showAllInvoices && hidden > 0 && (
+                        <tr><td colSpan={8} className="px-4 py-2">
+                          <button onClick={() => setShowAllInvoices(true)} className="text-xs text-blue-500 hover:underline font-medium">+{hidden} more</button>
+                        </td></tr>
+                      )}
+                    </>
+                  );
+                })()}
               </tbody>
             </table>
           </div>
@@ -596,15 +629,28 @@ export default function ClientDetail() {
               ))}
             </tr></thead>
             <tbody>
-              {quotes.length === 0 ? <tr><td colSpan={5} className="text-center py-10 text-muted-foreground">No quotes</td></tr> : quotes.map(q => (
-                 <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => navigate(`/quote/${q.id}`)}>
-                  <td className="px-4 py-2.5 font-mono text-xs">{q.quote_number}</td>
-                  <td className="px-4 py-2.5 font-medium">{q.title}</td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{q.quote_date}</td>
-                  <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{q.status}</span></td>
-                  <td className="px-4 py-2.5 font-medium">£{(q.total || 0).toFixed(2)}</td>
-                </tr>
-              ))}
+              {(() => {
+                const visible = showAllQuotes ? quotes : quotes.slice(0, PAGE_SIZE);
+                const hidden = quotes.length - PAGE_SIZE;
+                return (
+                  <>
+                    {quotes.length === 0 ? <tr><td colSpan={5} className="text-center py-10 text-muted-foreground">No quotes</td></tr> : visible.map(q => (
+                      <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => navigate(`/quote/${q.id}`)}>
+                        <td className="px-4 py-2.5 font-mono text-xs">{q.quote_number}</td>
+                        <td className="px-4 py-2.5 font-medium">{q.title}</td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">{q.quote_date}</td>
+                        <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{q.status}</span></td>
+                        <td className="px-4 py-2.5 font-medium">£{(q.total || 0).toFixed(2)}</td>
+                      </tr>
+                    ))}
+                    {!showAllQuotes && hidden > 0 && (
+                      <tr><td colSpan={5} className="px-4 py-2">
+                        <button onClick={() => setShowAllQuotes(true)} className="text-xs text-blue-500 hover:underline font-medium">+{hidden} more</button>
+                      </td></tr>
+                    )}
+                  </>
+                );
+              })()}
             </tbody>
           </table>
         </div>
@@ -620,16 +666,29 @@ export default function ClientDetail() {
               ))}
             </tr></thead>
             <tbody>
-              {contracts.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No contracts</td></tr> : contracts.map(c => (
-                 <tr key={c.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditContract(c)}>
-                  <td className="px-4 py-2.5 font-mono text-xs">{c.contract_number}</td>
-                  <td className="px-4 py-2.5 font-medium">{c.title}</td>
-                  <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded text-xs ${c.status === "Active" ? "bg-green-500/20 text-green-600" : "bg-muted text-muted-foreground"}`}>{c.status}</span></td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{c.start_date}</td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{c.end_date}</td>
-                  <td className="px-4 py-2.5 font-medium">{c.value ? `£${c.value.toFixed(2)}` : "-"}</td>
-                </tr>
-              ))}
+              {(() => {
+                const visible = showAllContracts ? contracts : contracts.slice(0, PAGE_SIZE);
+                const hidden = contracts.length - PAGE_SIZE;
+                return (
+                  <>
+                    {contracts.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No contracts</td></tr> : visible.map(c => (
+                      <tr key={c.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditContract(c)}>
+                        <td className="px-4 py-2.5 font-mono text-xs">{c.contract_number}</td>
+                        <td className="px-4 py-2.5 font-medium">{c.title}</td>
+                        <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded text-xs ${c.status === "Active" ? "bg-green-500/20 text-green-600" : "bg-muted text-muted-foreground"}`}>{c.status}</span></td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">{c.start_date}</td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">{c.end_date}</td>
+                        <td className="px-4 py-2.5 font-medium">{c.value ? `£${c.value.toFixed(2)}` : "-"}</td>
+                      </tr>
+                    ))}
+                    {!showAllContracts && hidden > 0 && (
+                      <tr><td colSpan={6} className="px-4 py-2">
+                        <button onClick={() => setShowAllContracts(true)} className="text-xs text-blue-500 hover:underline font-medium">+{hidden} more</button>
+                      </td></tr>
+                    )}
+                  </>
+                );
+              })()}
             </tbody>
           </table>
         </div>
@@ -645,34 +704,47 @@ export default function ClientDetail() {
               ))}
             </tr></thead>
             <tbody>
-              {assets.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No assets</td></tr> : assets.map(a => {
-                const node = a.rmm_node_id ? rmmNodes.find(n => n.node_id === a.rmm_node_id) : null;
-                const rmmStatus = node ? node.status : null;
+              {(() => {
+                const visible = showAllAssets ? assets : assets.slice(0, PAGE_SIZE);
+                const hidden = assets.length - PAGE_SIZE;
                 return (
-                  <tr key={a.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => node && navigate(`/assets?node_id=${node.node_id}`)} onDoubleClick={() => setEditAsset(a)}>
-                    <td className="px-4 py-2.5 font-medium">{a.name}</td>
-                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{a.asset_type}</td>
-                    <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{a.status}</span></td>
-                    <td className="px-4 py-2.5">
-                      {a.rmm_node_id ? (
-                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border ${rmmStatus === "Online" ? "bg-green-500/10 text-green-600 border-green-200" : rmmStatus === "Offline" ? "bg-red-500/10 text-red-500 border-red-200" : "bg-blue-500/10 text-blue-600 border-blue-200"}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${rmmStatus === "Online" ? "bg-green-500" : rmmStatus === "Offline" ? "bg-red-500" : "bg-blue-500"}`} />
-                          {rmmStatus || "RMM"}
-                        </span>
-                      ) : "-"}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex gap-1">
-                        {a.is_monitored && <span title="Monitored" className="h-5 w-5 rounded bg-blue-500/10 text-blue-600 flex items-center justify-center text-xs">M</span>}
-                        {a.managed_security && <span title="Managed Security" className="h-5 w-5 rounded bg-red-500/10 text-red-600 flex items-center justify-center text-xs">S</span>}
-                        {a.managed_backup && <span title="Managed Backup" className="h-5 w-5 rounded bg-green-500/10 text-green-600 flex items-center justify-center text-xs">B</span>}
-                        {a.auto_patching && <span title="Auto Patching" className="h-5 w-5 rounded bg-orange-500/10 text-orange-600 flex items-center justify-center text-xs">P</span>}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{a.serial_number || "-"}</td>
-                  </tr>
+                  <>
+                    {assets.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No assets</td></tr> : visible.map(a => {
+                      const node = a.rmm_node_id ? rmmNodes.find(n => n.node_id === a.rmm_node_id) : null;
+                      const rmmStatus = node ? node.status : null;
+                      return (
+                        <tr key={a.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => node && navigate(`/assets?node_id=${node.node_id}`)} onDoubleClick={() => setEditAsset(a)}>
+                          <td className="px-4 py-2.5 font-medium">{a.name}</td>
+                          <td className="px-4 py-2.5 text-xs text-muted-foreground">{a.asset_type}</td>
+                          <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{a.status}</span></td>
+                          <td className="px-4 py-2.5">
+                            {a.rmm_node_id ? (
+                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border ${rmmStatus === "Online" ? "bg-green-500/10 text-green-600 border-green-200" : rmmStatus === "Offline" ? "bg-red-500/10 text-red-500 border-red-200" : "bg-blue-500/10 text-blue-600 border-blue-200"}`}>
+                                <span className={`h-1.5 w-1.5 rounded-full ${rmmStatus === "Online" ? "bg-green-500" : rmmStatus === "Offline" ? "bg-red-500" : "bg-blue-500"}`} />
+                                {rmmStatus || "RMM"}
+                              </span>
+                            ) : "-"}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex gap-1">
+                              {a.is_monitored && <span title="Monitored" className="h-5 w-5 rounded bg-blue-500/10 text-blue-600 flex items-center justify-center text-xs">M</span>}
+                              {a.managed_security && <span title="Managed Security" className="h-5 w-5 rounded bg-red-500/10 text-red-600 flex items-center justify-center text-xs">S</span>}
+                              {a.managed_backup && <span title="Managed Backup" className="h-5 w-5 rounded bg-green-500/10 text-green-600 flex items-center justify-center text-xs">B</span>}
+                              {a.auto_patching && <span title="Auto Patching" className="h-5 w-5 rounded bg-orange-500/10 text-orange-600 flex items-center justify-center text-xs">P</span>}
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{a.serial_number || "-"}</td>
+                        </tr>
+                      );
+                    })}
+                    {!showAllAssets && hidden > 0 && (
+                      <tr><td colSpan={6} className="px-4 py-2">
+                        <button onClick={() => setShowAllAssets(true)} className="text-xs text-blue-500 hover:underline font-medium">+{hidden} more</button>
+                      </td></tr>
+                    )}
+                  </>
                 );
-              })}
+              })()}
             </tbody>
           </table>
         </div>
