@@ -39,8 +39,8 @@ export default function EPOS() {
 
   useEffect(() => {
     Promise.all([
-      base44.entities.Product.list(undefined, 500),
-      base44.entities.ProductCategory.list(undefined, 500),
+      base44.entities.Product.list(),
+      base44.entities.ProductCategory.list(),
       base44.entities.Client.filter({ status: "Active" }),
       base44.entities.Sale.list("-created_date"),
     ]).then(async ([p, c, cl, s]) => {
@@ -74,27 +74,22 @@ export default function EPOS() {
   }, [sales]);
 
   const l1Categories = categories.filter(c => !c.parent_id);
-  const l2Categories = categories.filter(c => String(c.parent_id) === String(activeL1));
-  const l3Categories = categories.filter(c => String(c.parent_id) === String(activeL2));
+  const l2Categories = categories.filter(c => c.parent_id === activeL1);
+  const l3Categories = categories.filter(c => c.parent_id === activeL2);
 
-  // Build a category ID map once for faster lookup (string keys for safety)
-  const categoryChildMap = useMemo(() => {
-    const map = {};
-    categories.forEach(c => {
-      if (c.parent_id) {
-        const key = String(c.parent_id);
-        if (!map[key]) map[key] = [];
-        map[key].push(String(c.id));
-      }
-    });
-    return map;
-  }, [categories]);
+  // Build a category ID map once for faster lookup
+  const categoryChildMap = {};
+  categories.forEach(c => {
+    if (c.parent_id) {
+      if (!categoryChildMap[c.parent_id]) categoryChildMap[c.parent_id] = [];
+      categoryChildMap[c.parent_id].push(c.id);
+    }
+  });
 
-  // Get all descendant IDs recursively using the map (all as strings)
+  // Get all descendant IDs recursively using the map
   const getDescendantIds = (id) => {
-    const sid = String(id);
-    const result = [sid];
-    const queue = [sid];
+    const result = [id];
+    const queue = [id];
     while (queue.length > 0) {
       const current = queue.shift();
       const children = categoryChildMap[current] || [];
@@ -112,14 +107,10 @@ export default function EPOS() {
       if (catFilter === "All") return true;
       if (catFilter === "TopSellers") return topSellerIds.includes(p.id);
       if (!p.category_id) return false;
-      const descendantIds = getDescendantIds(catFilter);
-      const matches = descendantIds.includes(String(p.category_id));
-      if (!matches && p.name?.toLowerCase().includes("ethernet")) {
-        console.log("[EPOS cat debug]", { product: p.name, category_id: p.category_id, catFilter, descendantIds });
-      }
-      return matches;
+      const descendantIds = getDescendantIds(catFilter).map(String);
+      return descendantIds.includes(String(p.category_id));
     })
-    .filter(p => !inStockOnly || p.product_type === "Service" || p.maintain_stock === false || (p.stock_quantity > 0))
+    .filter(p => !inStockOnly || p.product_type === "Service" || (p.stock_quantity > 0))
     .sort((a, b) => {
       if (catFilter === "TopSellers") {
         return topSellerIds.indexOf(a.id) - topSellerIds.indexOf(b.id);
@@ -469,7 +460,6 @@ export default function EPOS() {
           )}
         </div>
         <div className={`flex-1 overflow-y-auto p-4 content-start ${viewMode === "tiles" ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" : "flex flex-col gap-2"}`}>
-          {!loading && <div className="col-span-4 text-xs text-muted-foreground pb-1 pl-1">{filteredProducts.length} product{filteredProducts.length !== 1 ? "s" : ""} shown (of {products.length} total)</div>}
           {loading ? <div className="col-span-4 text-center text-muted-foreground py-12">Loading...</div>
             : filteredProducts.map(p => viewMode === "tiles" ? (
               <button key={p.id} onClick={() => addToCart(p)}
