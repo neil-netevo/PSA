@@ -115,7 +115,7 @@ export default function EPOS() {
       const descendantIds = getDescendantIds(catFilter);
       return descendantIds.includes(String(p.category_id));
     })
-    .filter(p => !inStockOnly || p.product_type === "Service" || p.stock_quantity == null || (p.stock_quantity > 0))
+    .filter(p => !inStockOnly || p.product_type === "Service" || (p.stock_quantity > 0))
     .sort((a, b) => {
       if (catFilter === "TopSellers") {
         return topSellerIds.indexOf(a.id) - topSellerIds.indexOf(b.id);
