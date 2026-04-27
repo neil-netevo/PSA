@@ -213,16 +213,20 @@ function TicketWindow({ win, clients, onRefresh }) {
   );
 }
 
+const TASKBAR_MAX = 6;
+
 // The global manager — renders all windows + the taskbar
 export default function TicketWindowManager({ clients, onRefresh }) {
   const [windows, setWindows] = useState([]);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     return ticketWindowStore.subscribe(setWindows);
   }, []);
 
   const openWindows = windows.filter(w => !w.minimised);
-  const taskbarItems = windows; // show all in taskbar
+  const visibleItems = showAll ? windows : windows.slice(0, TASKBAR_MAX);
+  const hiddenCount = windows.length - TASKBAR_MAX;
 
   if (windows.length === 0) return null;
 
@@ -239,9 +243,9 @@ export default function TicketWindowManager({ clients, onRefresh }) {
       ))}
 
       {/* Taskbar at bottom */}
-      <div className="fixed bottom-0 left-0 right-0 z-[200] flex items-center gap-2 px-4 py-2 bg-card/95 backdrop-blur border-t border-border shadow-lg">
+      <div className="fixed bottom-0 left-0 right-0 z-[200] flex items-center gap-2 px-4 py-2 bg-card/95 backdrop-blur border-t border-border shadow-lg flex-wrap">
         <span className="text-xs text-muted-foreground font-medium mr-1 flex-shrink-0">Open:</span>
-        {taskbarItems.map(win => (
+        {visibleItems.map(win => (
           <TaskbarItem
             key={win.id}
             win={win}
@@ -250,6 +254,22 @@ export default function TicketWindowManager({ clients, onRefresh }) {
             onClose={() => ticketWindowStore.close(win.id)}
           />
         ))}
+        {!showAll && hiddenCount > 0 && (
+          <button
+            onClick={() => setShowAll(true)}
+            className="px-2.5 py-1.5 rounded-lg border border-border bg-muted text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0"
+          >
+            +{hiddenCount} more
+          </button>
+        )}
+        {showAll && windows.length > TASKBAR_MAX && (
+          <button
+            onClick={() => setShowAll(false)}
+            className="px-2.5 py-1.5 rounded-lg border border-border bg-muted text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0"
+          >
+            Show less
+          </button>
+        )}
       </div>
     </>
   );
