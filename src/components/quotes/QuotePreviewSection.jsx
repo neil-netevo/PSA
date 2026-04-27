@@ -102,23 +102,6 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   return (
     <div className="space-y-6">
 
-      {/* Layout controls (staff/editing only) */}
-      {isStaff && (
-        <div className="flex items-center gap-2 justify-end">
-          <span className="text-xs text-muted-foreground mr-1">Layout:</span>
-          {[
-            { n: 1, icon: Square, label: "1 col" },
-            { n: 2, icon: LayoutGrid, label: "2 col" },
-            { n: 3, icon: Columns, label: "3 col" },
-          ].map(({ n, icon: Icon, label }) => (
-            <button key={n} onClick={() => setColumnsAndSave(n)} title={label}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs border transition-colors ${columns === n ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
-              <Icon className="w-3.5 h-3.5" /> {label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* Intro */}
       <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-3">
@@ -185,11 +168,24 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                 ) : null}
 
                 {editing && isStaff && (
-                  <div className="mb-3">
+                  <div className="mb-3 flex items-center gap-2 flex-wrap">
                     <Button size="sm" variant="outline" className="gap-2 text-xs"
                       onClick={() => setAddingToSection(section.id)}>
                       <Plus className="w-3.5 h-3.5" /> Add Product
                     </Button>
+                    <div className="flex items-center gap-1 ml-auto">
+                      <span className="text-xs text-muted-foreground mr-1">Layout:</span>
+                      {[
+                        { n: 1, icon: Square, label: "1 col" },
+                        { n: 2, icon: LayoutGrid, label: "2 col" },
+                        { n: 3, icon: Columns, label: "3 col" },
+                      ].map(({ n, icon: Icon, label }) => (
+                        <button key={n} onClick={() => setColumnsAndSave(n)} title={label}
+                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${columns === n ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
+                          <Icon className="w-3 h-3" /> {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 
