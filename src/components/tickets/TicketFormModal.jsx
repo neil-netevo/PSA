@@ -674,6 +674,21 @@ function DevicePasswordsSection({ assetId, clientId, newAssetData, onAssetCreate
   );
 }
 
+function useScrollOverflow(ref) {
+  const [hasMore, setHasMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setHasMore(el.scrollHeight - el.scrollTop - el.clientHeight > 40);
+    check();
+    el.addEventListener("scroll", check);
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => { el.removeEventListener("scroll", check); ro.disconnect(); };
+  }, [ref]);
+  return hasMore;
+}
+
 export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false, onAutoSave, onDirtyChange }) {
   const navigate = useNavigate();
   const getDefault3WorkingDays = () => {
@@ -719,6 +734,8 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   }, [onAutoSave]);
 
   // Dragging
+  const scrollRef = useRef(null);
+  const hasMoreContent = useScrollOverflow(scrollRef);
   const dragRef = useRef(null);
   const posRef = useRef(null);
   const [pos, setPos] = useState(null); // null = centered (default)
@@ -937,7 +954,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   );
 
   const mainContent = (
-    <div className="flex flex-1 overflow-hidden">
+    <div className="flex flex-1 overflow-hidden relative">
       {/* Left sidebar */}
       <div className="w-56 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
         <ClientSidebar
@@ -950,7 +967,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       </div>
 
       {/* Main scrollable content */}
-      <div className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
 
             {/* Details */}
             <div className="border-b border-border bg-card px-5 py-4">
@@ -1095,6 +1112,17 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
             </div>
 
       </div>
+      {/* Scroll overflow indicator */}
+      {hasMoreContent && (
+        <div className="absolute bottom-0 left-0 right-0 pointer-events-none z-10 flex flex-col items-center justify-end"
+          style={{ height: 48 }}>
+          <div className="w-full h-full bg-gradient-to-t from-background/80 to-transparent" />
+          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 px-3 py-1 rounded-full bg-muted/90 border border-border shadow text-xs text-muted-foreground font-medium pointer-events-none select-none">
+            <svg className="h-3 w-3 animate-bounce" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+            more below
+          </div>
+        </div>
+      )}
     </div>
   );
 
