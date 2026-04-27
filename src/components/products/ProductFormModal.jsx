@@ -143,8 +143,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
 
   return (
     <>
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[200] p-4 pointer-events-none" onClick={e => e.stopPropagation()}>
-      <div className="bg-card border border-border rounded-xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-xl pointer-events-auto" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[200] p-4" onClick={e => e.stopPropagation()}>
+      <div className="bg-card border border-border rounded-xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
           <h2 className="text-lg font-semibold text-foreground">{product ? "Edit Product" : "Add Product"}</h2>
           <div className="flex items-center gap-2">
