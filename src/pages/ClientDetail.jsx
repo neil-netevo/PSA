@@ -484,7 +484,15 @@ export default function ClientDetail() {
               ))}
             </tr></thead>
             <tbody>
-              {tickets.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : tickets.map(t => (
+              {tickets.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : [...tickets].sort((a, b) => {
+                const PRIORITY_ORDER = { Critical: 0, High: 1, Normal: 2, Medium: 3, Low: 4 };
+                const pa = PRIORITY_ORDER[a.priority] ?? 5;
+                const pb = PRIORITY_ORDER[b.priority] ?? 5;
+                if (pa !== pb) return pa - pb;
+                const da = a.due_date ? new Date(a.due_date).getTime() : Infinity;
+                const db = b.due_date ? new Date(b.due_date).getTime() : Infinity;
+                return da - db;
+              }).map(t => (
                <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => navigate(`/tickets/${t.id}`)}>
                   <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
                   <td className="px-4 py-2.5 font-medium">{t.title}</td>
