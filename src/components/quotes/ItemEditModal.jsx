@@ -39,19 +39,39 @@ export default function ItemEditModal({ item, onSave, onClose }) {
 
   const set = (field, value) => setForm(p => {
     const updated = { ...p, [field]: value };
-    if (["unit_price", "unit_price_inc_vat", "cost_price_ex_vat", "quantity"].includes(field)) {
+    if (["unit_price", "unit_price_inc_vat", "cost_price_ex_vat", "margin_percent", "quantity"].includes(field)) {
       const qty = Number(field === "quantity" ? value : updated.quantity) || 1;
+      const cost = parseFloat(field === "cost_price_ex_vat" ? value : updated.cost_price_ex_vat) || 0;
+
       if (field === "unit_price") {
-        updated.unit_price_inc_vat = parseFloat(((parseFloat(value) || 0) * 1.2).toFixed(2));
+        // Sell ex-VAT entered → calc inc-VAT and margin
+        const sell = parseFloat(value) || 0;
+        updated.unit_price_inc_vat = parseFloat((sell * 1.2).toFixed(2));
+        updated.margin_percent = sell > 0 ? parseFloat((((sell - cost) / sell) * 100).toFixed(2)) : 0;
       } else if (field === "unit_price_inc_vat") {
-        updated.unit_price = parseFloat(((parseFloat(value) || 0) / 1.2).toFixed(2));
+        // Sell inc-VAT entered → calc ex-VAT and margin
+        const incVat = parseFloat(value) || 0;
+        const sell = parseFloat((incVat / 1.2).toFixed(2));
+        updated.unit_price = sell;
+        updated.margin_percent = sell > 0 ? parseFloat((((sell - cost) / sell) * 100).toFixed(2)) : 0;
+      } else if (field === "margin_percent") {
+        // Margin entered → calc sell from cost
+        const margin = parseFloat(value) || 0;
+        if (cost > 0 && margin < 100) {
+          const sell = parseFloat((cost / (1 - margin / 100)).toFixed(2));
+          updated.unit_price = sell;
+          updated.unit_price_inc_vat = parseFloat((sell * 1.2).toFixed(2));
+        }
+      } else if (field === "cost_price_ex_vat") {
+        // Cost changed → recalc margin only (keep sell price)
+        const sell = parseFloat(updated.unit_price) || 0;
+        updated.margin_percent = sell > 0 ? parseFloat((((sell - (parseFloat(value) || 0)) / sell) * 100).toFixed(2)) : 0;
       }
+
       const exVat = parseFloat(updated.unit_price) || 0;
       const incVat = parseFloat(updated.unit_price_inc_vat) || 0;
-      const cost = parseFloat(updated.cost_price_ex_vat) || 0;
       updated.total_price = parseFloat((exVat * qty).toFixed(2));
       updated.total_price_inc_vat = parseFloat((incVat * qty).toFixed(2));
-      updated.margin_percent = exVat > 0 ? parseFloat((((exVat - cost) / exVat) * 100).toFixed(2)) : 0;
     }
     return updated;
   });
@@ -133,26 +153,45 @@ export default function ItemEditModal({ item, onSave, onClose }) {
           </div>
 
           <div className="border border-border rounded-xl p-4 space-y-3 bg-muted/30">
-            <p className="font-semibold text-sm">Pricing</p>
+            <p className="font-semibold text-sm">Pricing <span className="text-xs font-normal text-muted-foreground ml-1">— any field auto-calculates the others</span></p>
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Quantity</Label>
                 <Input type="number" min="1" value={form.quantity || 1} onChange={e => set("quantity", parseFloat(e.target.value) || 1)} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Cost Price (ex. VAT) £</Label>
-                <Input type="number" step="0.01" min="0" value={form.cost_price_ex_vat || ""} onChange={e => set("cost_price_ex_vat", parseFloat(e.target.value) || 0)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Unit Price (ex. VAT) £</Label>
-                <Input type="number" step="0.01" min="0" value={form.unit_price || ""} onChange={e => set("unit_price", e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Unit Price (inc. VAT) £</Label>
-                <Input type="number" step="0.01" min="0" value={form.unit_price_inc_vat || ""} onChange={e => set("unit_price_inc_vat", e.target.value)} />
+                <Label className="text-xs text-amber-700">Buy Price (ex. VAT) £ <span className="text-muted-foreground font-normal">— cost</span></Label>
+                <Input type="number" step="0.01" min="0" value={form.cost_price_ex_vat || ""}
+                  onChange={e => set("cost_price_ex_vat", parseFloat(e.target.value) || 0)}
+                  className="border-amber-200 focus:border-amber-400" />
               </div>
             </div>
-            <div className="bg-background border border-border rounded-lg p-3 grid grid-cols-3 gap-3 text-sm">
+
+            <div className="grid grid-cols-3 gap-3 bg-background border border-border rounded-lg p-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-blue-700">Sell Price (ex. VAT) £</Label>
+                <Input type="number" step="0.01" min="0" value={form.unit_price || ""}
+                  onChange={e => set("unit_price", e.target.value)}
+                  className="border-blue-200 focus:border-blue-500" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-blue-700">Sell Price (inc. VAT) £</Label>
+                <Input type="number" step="0.01" min="0" value={form.unit_price_inc_vat || ""}
+                  onChange={e => set("unit_price_inc_vat", e.target.value)}
+                  className="border-blue-200 focus:border-blue-500" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-green-700">Margin %</Label>
+                <Input type="number" step="0.1" min="0" max="99" value={form.margin_percent || ""}
+                  onChange={e => set("margin_percent", e.target.value)}
+                  className="border-green-200 focus:border-green-500" />
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground italic">Enter sell ex-VAT, sell inc-VAT, or margin — the others will auto-calculate. Changing the buy price recalculates margin.</p>
+
+            <div className="bg-slate-50 border border-border rounded-lg p-3 grid grid-cols-3 gap-3 text-sm">
               <div>
                 <p className="text-xs text-muted-foreground">Line Total (ex. VAT)</p>
                 <p className="font-bold">£{Number(form.total_price || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
@@ -163,7 +202,7 @@ export default function ItemEditModal({ item, onSave, onClose }) {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Gross Margin</p>
-                <p className={`font-bold ${Number(form.margin_percent) > 0 ? "text-green-600" : "text-muted-foreground"}`}>
+                <p className={`font-bold text-lg ${Number(form.margin_percent) > 0 ? "text-green-600" : "text-muted-foreground"}`}>
                   {Number(form.margin_percent || 0).toFixed(1)}%
                 </p>
               </div>

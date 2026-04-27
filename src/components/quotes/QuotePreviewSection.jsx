@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import ItemCard from "@/components/quotes/ItemCard";
 import ItemEditModal from "@/components/quotes/ItemEditModal";
 import SectionApprovalPanel from "@/components/quotes/SectionApprovalPanel";
+import ProductPickerForQuote from "@/components/quotes/ProductPickerForQuote";
 
 const categoryIcon = { hardware: "🖥️", software: "💿", networking: "🌐", services: "🔧", licensing: "📋" };
 
@@ -25,6 +27,11 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   const [expanded, setExpanded] = useState({});
   const [editingItem, setEditingItem] = useState(null);
   const [localQuote, setLocalQuote] = useState(null);
+  const [addingToSection, setAddingToSection] = useState(null); // sectionId
+  const [columns, setColumns] = useState(() => {
+    const saved = localStorage.getItem("quoteLayoutColumns");
+    return saved ? parseInt(saved) : 2;
+  });
 
   const q = localQuote || quote;
   const sections = q.sections || [];
@@ -52,6 +59,31 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     setEditingItem(null);
   };
 
+  const handleAddItemToSection = (sectionId, newItem) => {
+    const newSections = sections.map(s =>
+      s.id !== sectionId ? s : { ...s, items: [...(s.items || []), newItem] }
+    );
+    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    setLocalQuote({ ...(localQuote || quote), ...recalc });
+    onUpdate && onUpdate(recalc);
+  };
+
+  const handleRemoveItem = (sectionId, itemId) => {
+    const newSections = sections.map(s =>
+      s.id !== sectionId ? s : { ...s, items: (s.items || []).filter(i => i.id !== itemId) }
+    );
+    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    setLocalQuote({ ...(localQuote || quote), ...recalc });
+    onUpdate && onUpdate(recalc);
+  };
+
+  const setColumnsAndSave = (n) => {
+    setColumns(n);
+    localStorage.setItem("quoteLayoutColumns", n);
+  };
+
+  const colClass = columns === 1 ? "grid-cols-1" : columns === 3 ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3" : "grid-cols-1 md:grid-cols-2";
+
   const editingItemData = editingItem
     ? sections.find(s => s.id === editingItem.sectionId)?.items?.find(i => i.id === editingItem.itemId)
     : null;
@@ -69,6 +101,24 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
 
   return (
     <div className="space-y-6">
+
+      {/* Layout controls (staff/editing only) */}
+      {isStaff && (
+        <div className="flex items-center gap-2 justify-end">
+          <span className="text-xs text-muted-foreground mr-1">Layout:</span>
+          {[
+            { n: 1, icon: Square, label: "1 col" },
+            { n: 2, icon: LayoutGrid, label: "2 col" },
+            { n: 3, icon: Columns, label: "3 col" },
+          ].map(({ n, icon: Icon, label }) => (
+            <button key={n} onClick={() => setColumnsAndSave(n)} title={label}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs border transition-colors ${columns === n ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
+              <Icon className="w-3.5 h-3.5" /> {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Intro */}
       <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-3">
@@ -134,15 +184,30 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                   </div>
                 ) : null}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {editing && isStaff && (
+                  <div className="mb-3">
+                    <Button size="sm" variant="outline" className="gap-2 text-xs"
+                      onClick={() => setAddingToSection(section.id)}>
+                      <Plus className="w-3.5 h-3.5" /> Add Product
+                    </Button>
+                  </div>
+                )}
+
+                <div className={`grid ${colClass} gap-4`}>
                   {(section.items || []).map(item => (
                     <div key={item.id} className="relative group">
                       <ItemCard item={item} isStaff={isStaff} />
                       {editing && (
-                        <button onClick={() => setEditingItem({ sectionId: section.id, itemId: item.id })}
-                          className="absolute top-2 right-2 bg-primary text-white rounded-lg px-2 py-1 text-xs flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-md">
-                          <Pencil className="w-3 h-3" /> Edit
-                        </button>
+                        <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button onClick={() => setEditingItem({ sectionId: section.id, itemId: item.id })}
+                            className="bg-primary text-white rounded-lg px-2 py-1 text-xs flex items-center gap-1 shadow-md">
+                            <Pencil className="w-3 h-3" /> Edit
+                          </button>
+                          <button onClick={() => handleRemoveItem(section.id, item.id)}
+                            className="bg-destructive text-white rounded-lg px-2 py-1 text-xs shadow-md">
+                            ✕
+                          </button>
+                        </div>
                       )}
                     </div>
                   ))}
@@ -219,6 +284,12 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
         <ItemEditModal item={editingItemData}
           onSave={(updated) => handleItemSave(editingItem.sectionId, updated)}
           onClose={() => setEditingItem(null)} />
+      )}
+
+      {addingToSection && (
+        <ProductPickerForQuote
+          onAdd={(item) => handleAddItemToSection(addingToSection, item)}
+          onClose={() => setAddingToSection(null)} />
       )}
     </div>
   );
