@@ -74,22 +74,27 @@ export default function EPOS() {
   }, [sales]);
 
   const l1Categories = categories.filter(c => !c.parent_id);
-  const l2Categories = categories.filter(c => c.parent_id === activeL1);
-  const l3Categories = categories.filter(c => c.parent_id === activeL2);
+  const l2Categories = categories.filter(c => String(c.parent_id) === String(activeL1));
+  const l3Categories = categories.filter(c => String(c.parent_id) === String(activeL2));
 
-  // Build a category ID map once for faster lookup
-  const categoryChildMap = {};
-  categories.forEach(c => {
-    if (c.parent_id) {
-      if (!categoryChildMap[c.parent_id]) categoryChildMap[c.parent_id] = [];
-      categoryChildMap[c.parent_id].push(c.id);
-    }
-  });
+  // Build a category ID map once for faster lookup (string keys for safety)
+  const categoryChildMap = useMemo(() => {
+    const map = {};
+    categories.forEach(c => {
+      if (c.parent_id) {
+        const key = String(c.parent_id);
+        if (!map[key]) map[key] = [];
+        map[key].push(String(c.id));
+      }
+    });
+    return map;
+  }, [categories]);
 
-  // Get all descendant IDs recursively using the map
+  // Get all descendant IDs recursively using the map (all as strings)
   const getDescendantIds = (id) => {
-    const result = [id];
-    const queue = [id];
+    const sid = String(id);
+    const result = [sid];
+    const queue = [sid];
     while (queue.length > 0) {
       const current = queue.shift();
       const children = categoryChildMap[current] || [];
@@ -107,7 +112,7 @@ export default function EPOS() {
       if (catFilter === "All") return true;
       if (catFilter === "TopSellers") return topSellerIds.includes(p.id);
       if (!p.category_id) return false;
-      const descendantIds = getDescendantIds(catFilter).map(String);
+      const descendantIds = getDescendantIds(catFilter);
       return descendantIds.includes(String(p.category_id));
     })
     .filter(p => !inStockOnly || p.product_type === "Service" || (p.stock_quantity > 0))
