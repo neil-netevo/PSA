@@ -505,7 +505,7 @@ export default function ClientDetail() {
                 return (
                   <>
                     {sorted.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : visible.map(t => (
-                      <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => ticketWindowStore.open(t)}>
+                      <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => ticketWindowStore.open(t)}>
                         <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
                         <td className="px-4 py-2.5 font-medium">{t.title}</td>
                         <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.ticket_type}</td>
@@ -551,7 +551,7 @@ export default function ClientDetail() {
                       {invoices.length === 0
                         ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
                         : visible.map(inv => (
-                        <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onDoubleClick={() => setEditInvoice(inv)}>
+                        <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onClick={() => setEditInvoice(inv)}>
                           <td className="px-4 py-2.5 font-mono text-xs font-medium">{inv.invoice_number}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date || "-"}</td>
@@ -635,7 +635,7 @@ export default function ClientDetail() {
                 return (
                   <>
                     {quotes.length === 0 ? <tr><td colSpan={5} className="text-center py-10 text-muted-foreground">No quotes</td></tr> : visible.map(q => (
-                      <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => navigate(`/quote/${q.id}`)}>
+                      <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/quote/${q.id}`)}>
                         <td className="px-4 py-2.5 font-mono text-xs">{q.quote_number}</td>
                         <td className="px-4 py-2.5 font-medium">{q.title}</td>
                         <td className="px-4 py-2.5 text-xs text-muted-foreground">{q.quote_date}</td>
@@ -672,7 +672,7 @@ export default function ClientDetail() {
                 return (
                   <>
                     {contracts.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No contracts</td></tr> : visible.map(c => (
-                      <tr key={c.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onDoubleClick={() => setEditContract(c)}>
+                      <tr key={c.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => setEditContract(c)}>
                         <td className="px-4 py-2.5 font-mono text-xs">{c.contract_number}</td>
                         <td className="px-4 py-2.5 font-medium">{c.title}</td>
                         <td className="px-4 py-2.5"><span className={`px-2 py-0.5 rounded text-xs ${c.status === "Active" ? "bg-green-500/20 text-green-600" : "bg-muted text-muted-foreground"}`}>{c.status}</span></td>
@@ -713,7 +713,7 @@ export default function ClientDetail() {
                       const node = a.rmm_node_id ? rmmNodes.find(n => n.node_id === a.rmm_node_id) : null;
                       const rmmStatus = node ? node.status : null;
                       return (
-                        <tr key={a.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => node && navigate(`/assets?node_id=${node.node_id}`)} onDoubleClick={() => setEditAsset(a)}>
+                        <tr key={a.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => setEditAsset(a)}>
                           <td className="px-4 py-2.5 font-medium">{a.name}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{a.asset_type}</td>
                           <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{a.status}</span></td>

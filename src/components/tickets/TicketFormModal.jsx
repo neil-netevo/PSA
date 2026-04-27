@@ -20,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
 import AccessoriesField from "@/components/tickets/AccessoriesField";
+import AssetFormModal from "@/components/assets/AssetFormModal";
+import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 
 const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -54,16 +56,17 @@ function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpand
   );
 }
 
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onNavigateToClient }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onNavigateToClient, onOpenInvoice, onOpenAsset }) {
   const priorityKey = { Critical: "resolution_time_critical", High: "resolution_time_high", Medium: "resolution_time_medium", Low: "resolution_time_low" };
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority]];
   const responseHrs = slaPolicy?.[responseKey[ticketPriority]];
   const [availableCredit, setAvailableCredit] = useState(0);
   const [outstandingBalance, setOutstandingBalance] = useState(0);
+  const [outstandingInvoices, setOutstandingInvoices] = useState([]);
 
   useEffect(() => {
-    if (!client?.id) { setAvailableCredit(0); setOutstandingBalance(0); return; }
+    if (!client?.id) { setAvailableCredit(0); setOutstandingBalance(0); setOutstandingInvoices([]); return; }
     Promise.all([
       base44.entities.ClientCredit.filter({ client_id: client.id, status: "Available" }),
       base44.entities.ClientCredit.filter({ client_id: client.id, status: "Partially Used" }),
@@ -71,9 +74,9 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
     ]).then(([av, pa, invs]) => {
       const total = [...av, ...pa].reduce((sum, c) => sum + ((c.amount || 0) - (c.amount_used || 0)), 0);
       setAvailableCredit(total);
-      const outstanding = invs
-        .filter(i => i.status !== "Paid" && i.status !== "Cancelled")
-        .reduce((sum, i) => sum + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
+      const unpaid = invs.filter(i => i.status !== "Paid" && i.status !== "Cancelled");
+      setOutstandingInvoices(unpaid);
+      const outstanding = unpaid.reduce((sum, i) => sum + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
       setOutstandingBalance(outstanding);
     }).catch(() => {});
   }, [client?.id]);
@@ -170,10 +173,21 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
         <div className="p-4">
           <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Financial</p>
           <div className="space-y-1.5">
-            {outstandingBalance > 0 && (
-              <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-500/30 rounded-lg px-3 py-2">
-                <p className="text-[10px] text-orange-700 dark:text-orange-400 font-medium">Outstanding</p>
-                <p className="text-sm font-bold text-orange-700 dark:text-orange-300">£{outstandingBalance.toFixed(2)}</p>
+            {outstandingInvoices.length > 0 && (
+              <div>
+                <p className="text-[10px] text-orange-700 dark:text-orange-400 font-medium mb-1">Outstanding — £{outstandingBalance.toFixed(2)}</p>
+                <div className="space-y-1">
+                  {outstandingInvoices.map(inv => (
+                    <button key={inv.id} onClick={() => onOpenInvoice && onOpenInvoice(inv)}
+                      className="w-full text-left bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-500/30 rounded-lg px-3 py-1.5 hover:opacity-80 transition-opacity">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-mono text-orange-700 dark:text-orange-300">{inv.invoice_number || "—"}</span>
+                        <span className="text-xs font-bold text-orange-700 dark:text-orange-300">£{Math.max(0, (inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</span>
+                      </div>
+                      <span className={`text-[10px] ${inv.status === "Overdue" ? "text-red-600" : "text-orange-600"}`}>{inv.status}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {availableCredit > 0 && (
@@ -191,7 +205,8 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
           <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Devices ({assets.length})</p>
           <div className="space-y-1.5">
             {assets.map(a => (
-              <div key={a.id} className={`rounded-lg border px-2.5 py-2 ${a.is_monitored ? "bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/20" : "bg-muted border-border"}`}>
+              <div key={a.id} onClick={() => onOpenAsset && onOpenAsset(a)}
+                className={`rounded-lg border px-2.5 py-2 cursor-pointer hover:opacity-80 transition-opacity ${a.is_monitored ? "bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/20" : "bg-muted border-border"}`}>
                 <div className="flex items-center justify-between gap-1">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-foreground truncate">{a.name}</p>
@@ -771,6 +786,8 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [slaPolicy, setSlaPolicy] = useState(null);
   const [newAssetData, setNewAssetData] = useState(null); // pending new asset to create on save
   const [expandedSections, setExpandedSections] = useState(ticket ? { comms: true } : {}); // on new ticket, all collapsed; on edit, comms expanded
+  const [sidebarEditAsset, setSidebarEditAsset] = useState(null);
+  const [sidebarEditInvoice, setSidebarEditInvoice] = useState(null);
 
   const handleAssetChange = (assetId, newAsset) => {
     set("asset_id", assetId || "");
@@ -963,6 +980,8 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
             ticketWindowStore.getWindows().forEach(w => { if (!w.minimised) ticketWindowStore.minimize(w.id); });
             navigate(`/clients/${clientId}`);
           }}
+          onOpenAsset={(asset) => setSidebarEditAsset(asset)}
+          onOpenInvoice={(inv) => setSidebarEditInvoice(inv)}
         />
       </div>
 
@@ -1126,6 +1145,28 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     </div>
   );
 
+  const sidebarModals = (
+    <>
+      {sidebarEditAsset && (
+        <AssetFormModal
+          asset={sidebarEditAsset}
+          clients={clients}
+          onClose={() => setSidebarEditAsset(null)}
+          onSave={() => { setSidebarEditAsset(null); setAssets(prev => prev.map(a => a.id === sidebarEditAsset.id ? { ...a, ...sidebarEditAsset } : a)); }}
+        />
+      )}
+      {sidebarEditInvoice && (
+        <InvoiceFormModal
+          invoice={sidebarEditInvoice}
+          client_id={sidebarEditInvoice.client_id}
+          clients={clients}
+          onClose={() => setSidebarEditInvoice(null)}
+          onSave={() => setSidebarEditInvoice(null)}
+        />
+      )}
+    </>
+  );
+
   // Embedded mode: just the content (window chrome provided by TicketWindowManager)
   if (embedded) {
     return (
@@ -1135,6 +1176,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
           {actionBar}
         </div>
         {mainContent}
+        {sidebarModals}
       </div>
     );
   }
@@ -1156,6 +1198,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         </div>
         {mainContent}
       </div>
+      {sidebarModals}
     </div>
   );
 }
