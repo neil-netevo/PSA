@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
+import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
 export default function Invoices() {
   const location = useLocation();
@@ -532,7 +533,7 @@ export default function Invoices() {
                     <td className={`px-4 ${py}`}>
                       <div className="flex gap-1 items-center">
                         {inv.ticket_id && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" onClick={() => navigate(`/tickets/${inv.ticket_id}`)} title="View linked ticket"><Ticket className="h-3.5 w-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" onClick={async (e) => { e.stopPropagation(); const tickets = await base44.entities.Ticket.filter({ id: inv.ticket_id }); if (tickets[0]) ticketWindowStore.open(tickets[0]); }} title="View linked ticket"><Ticket className="h-3.5 w-3.5" /></Button>
                         )}
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
