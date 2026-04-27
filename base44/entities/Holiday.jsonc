@@ -1,0 +1,23 @@
+{
+  "name": "Holiday",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Holiday Name"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+    },
+    "is_recurring": {
+      "type": "boolean",
+      "title": "Annual Recurring"
+    }
+  },
+  "required": [
+    "name",
+    "date"
+  ]
+}

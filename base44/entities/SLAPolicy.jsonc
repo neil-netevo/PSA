@@ -1,0 +1,69 @@
+{
+  "name": "SLAPolicy",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Policy Name"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "response_time_critical": {
+      "type": "number",
+      "title": "Response Time Critical (hrs)"
+    },
+    "response_time_high": {
+      "type": "number",
+      "title": "Response Time High (hrs)"
+    },
+    "response_time_medium": {
+      "type": "number",
+      "title": "Response Time Medium (hrs)"
+    },
+    "response_time_low": {
+      "type": "number",
+      "title": "Response Time Low (hrs)"
+    },
+    "resolution_time_critical": {
+      "type": "number",
+      "title": "Resolution Time Critical (hrs)"
+    },
+    "resolution_time_high": {
+      "type": "number",
+      "title": "Resolution Time High (hrs)"
+    },
+    "resolution_time_medium": {
+      "type": "number",
+      "title": "Resolution Time Medium (hrs)"
+    },
+    "resolution_time_low": {
+      "type": "number",
+      "title": "Resolution Time Low (hrs)"
+    },
+    "pause_statuses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Statuses that Pause SLA Clock"
+    },
+    "business_hours_only": {
+      "type": "boolean",
+      "title": "Business Hours Only"
+    },
+    "applies_to": {
+      "type": "string",
+      "title": "Applies To",
+      "enum": [
+        "Managed Services Only",
+        "All Clients",
+        "Custom"
+      ]
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "ClientNote",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "note": {
+      "type": "string",
+      "title": "Note"
+    },
+    "note_type": {
+      "type": "string",
+      "title": "Type",
+      "enum": [
+        "General",
+        "Technical",
+        "Billing",
+        "Complaint",
+        "Important"
+      ]
+    },
+    "is_pinned": {
+      "type": "boolean",
+      "title": "Pinned"
+    }
+  },
+  "required": [
+    "client_id",
+    "note"
+  ]
+}

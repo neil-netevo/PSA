@@ -1,0 +1,21 @@
+{
+  "name": "AppSetting",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "title": "Setting Key"
+    },
+    "value": {
+      "type": "string",
+      "title": "Value"
+    },
+    "category": {
+      "type": "string",
+      "title": "Category"
+    }
+  },
+  "required": [
+    "key"
+  ]
+}

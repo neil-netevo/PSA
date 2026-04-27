@@ -1,0 +1,51 @@
+{
+  "name": "ScriptRun",
+  "type": "object",
+  "properties": {
+    "script_id": {
+      "type": "string",
+      "title": "Script"
+    },
+    "node_id": {
+      "type": "string",
+      "title": "Node"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Pending",
+        "Running",
+        "Completed",
+        "Failed"
+      ]
+    },
+    "output": {
+      "type": "string",
+      "title": "Output"
+    },
+    "exit_code": {
+      "type": "number",
+      "title": "Exit Code"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Completed"
+    },
+    "run_by": {
+      "type": "string",
+      "title": "Run By"
+    }
+  },
+  "required": [
+    "script_id",
+    "node_id",
+    "status"
+  ]
+}

@@ -131,7 +131,7 @@ function ClientPicker({ onSelect }) {
 }
 
 /* ── Left sidebar ── */
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice }) {
   const [changing, setChanging] = useState(false);
   const priorityKey = { Critical: "resolution_time_critical", High: "resolution_time_high", Medium: "resolution_time_medium", Low: "resolution_time_low" };
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
@@ -222,6 +222,33 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
               <p className="text-[10px] text-muted-foreground">Resolution</p>
               <p className="text-xs font-bold text-foreground">{resolutionHrs ? `${resolutionHrs}h` : "—"}</p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Linked Invoices */}
+      {linkedInvoices?.length > 0 && (
+        <div className="p-4">
+          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Invoices ({linkedInvoices.length})</p>
+          <div className="space-y-1.5">
+            {linkedInvoices.map(inv => (
+              <button
+                key={inv.id}
+                onClick={() => onOpenInvoice && onOpenInvoice(inv)}
+                className="w-full text-left rounded-lg border border-border bg-muted px-2.5 py-2 hover:bg-accent transition-colors"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-mono font-medium text-foreground">{inv.invoice_number || inv.id.slice(0, 6)}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                    inv.status === "Paid" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" :
+                    inv.status === "Overdue" ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" :
+                    inv.status === "Sent" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" :
+                    "bg-muted text-muted-foreground"
+                  }`}>{inv.status}</span>
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-0.5">£{(inv.total || 0).toFixed(2)}</p>
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -745,6 +772,8 @@ export default function TicketDetail() {
       {/* ── Left Sidebar ── */}
       <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
         <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority}
+          linkedInvoices={linkedInvoices}
+          onOpenInvoice={(inv) => navigate(`/invoices?highlight=${inv.id}`)}
           onOpenAsset={(a) => { setSidebarAsset(a); setShowAssetModal(true); }}
           onAssignClient={async (c) => {
             setClient(c);

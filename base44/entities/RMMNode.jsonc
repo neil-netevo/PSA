@@ -1,0 +1,93 @@
+{
+  "name": "RMMNode",
+  "type": "object",
+  "properties": {
+    "node_id": {
+      "type": "string",
+      "title": "Node ID"
+    },
+    "name": {
+      "type": "string",
+      "title": "Node Name"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "asset_id": {
+      "type": "string",
+      "title": "Asset"
+    },
+    "ip_address": {
+      "type": "string",
+      "title": "IP Address"
+    },
+    "os": {
+      "type": "string",
+      "title": "OS"
+    },
+    "os_version": {
+      "type": "string",
+      "title": "OS Version"
+    },
+    "agent_version": {
+      "type": "string",
+      "title": "Agent Version"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Online",
+        "Offline",
+        "Warning",
+        "Critical",
+        "Unknown"
+      ]
+    },
+    "last_seen": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Seen"
+    },
+    "cpu_usage": {
+      "type": "number",
+      "title": "CPU %"
+    },
+    "ram_usage": {
+      "type": "number",
+      "title": "RAM %"
+    },
+    "disk_usage": {
+      "type": "number",
+      "title": "Disk %"
+    },
+    "alerts_count": {
+      "type": "number",
+      "title": "Active Alerts"
+    },
+    "meshcentral_id": {
+      "type": "string",
+      "title": "MeshCentral ID"
+    },
+    "mesh_group": {
+      "type": "string",
+      "title": "Mesh Group"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "name",
+    "status"
+  ]
+}

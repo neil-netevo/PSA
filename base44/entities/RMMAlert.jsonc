@@ -1,0 +1,64 @@
+{
+  "name": "RMMAlert",
+  "type": "object",
+  "properties": {
+    "node_id": {
+      "type": "string",
+      "title": "Node"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "alert_type": {
+      "type": "string",
+      "title": "Alert Type"
+    },
+    "severity": {
+      "type": "string",
+      "title": "Severity",
+      "enum": [
+        "Info",
+        "Warning",
+        "Critical"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "title": "Message"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Open",
+        "Acknowledged",
+        "Resolved",
+        "Auto-Remediated"
+      ]
+    },
+    "auto_remediated": {
+      "type": "boolean",
+      "title": "Auto Remediated"
+    },
+    "remediation_action": {
+      "type": "string",
+      "title": "Remediation Action"
+    },
+    "ticket_id": {
+      "type": "string",
+      "title": "Ticket"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Resolved At"
+    }
+  },
+  "required": [
+    "node_id",
+    "alert_type",
+    "severity",
+    "status"
+  ]
+}

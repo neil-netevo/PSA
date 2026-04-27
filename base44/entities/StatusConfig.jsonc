@@ -1,0 +1,46 @@
+{
+  "name": "StatusConfig",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Status Name"
+    },
+    "category": {
+      "type": "string",
+      "title": "Category",
+      "enum": [
+        "Workshop",
+        "RMM/Service",
+        "Invoice",
+        "Quote",
+        "Contract",
+        "Asset"
+      ]
+    },
+    "color": {
+      "type": "string",
+      "title": "Color"
+    },
+    "is_closed": {
+      "type": "boolean",
+      "title": "Closed Status"
+    },
+    "pauses_sla": {
+      "type": "boolean",
+      "title": "Pauses SLA Clock"
+    },
+    "sort_order": {
+      "type": "number",
+      "title": "Sort Order"
+    },
+    "is_default": {
+      "type": "boolean",
+      "title": "Default"
+    }
+  },
+  "required": [
+    "name",
+    "category"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "name": "ContractTemplate",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Template Name"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "content": {
+      "type": "string",
+      "title": "Contract Content"
+    },
+    "default_billing_cycle": {
+      "type": "string",
+      "title": "Default Billing Cycle"
+    },
+    "default_sla_policy_id": {
+      "type": "string",
+      "title": "Default SLA Policy"
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Services"
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

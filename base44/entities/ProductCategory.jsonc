@@ -1,0 +1,29 @@
+{
+  "name": "ProductCategory",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Category Name"
+    },
+    "parent_id": {
+      "type": "string",
+      "title": "Parent Category"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "icon": {
+      "type": "string",
+      "title": "Icon"
+    },
+    "color": {
+      "type": "string",
+      "title": "Color"
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

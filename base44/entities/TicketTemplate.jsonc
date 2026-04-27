@@ -1,0 +1,45 @@
+{
+  "name": "TicketTemplate",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Template Name"
+    },
+    "ticket_type": {
+      "type": "string",
+      "title": "Ticket Type"
+    },
+    "default_status": {
+      "type": "string",
+      "title": "Default Status"
+    },
+    "default_priority": {
+      "type": "string",
+      "title": "Default Priority"
+    },
+    "description_template": {
+      "type": "string",
+      "title": "Description Template"
+    },
+    "custom_fields": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Custom Fields"
+    },
+    "workflow_id": {
+      "type": "string",
+      "title": "Default Workflow"
+    },
+    "sla_policy_id": {
+      "type": "string",
+      "title": "Default SLA"
+    }
+  },
+  "required": [
+    "name",
+    "ticket_type"
+  ]
+}

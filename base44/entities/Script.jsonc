@@ -1,0 +1,70 @@
+{
+  "name": "Script",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Script Name"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "script_type": {
+      "type": "string",
+      "title": "Type",
+      "enum": [
+        "PowerShell",
+        "Bash",
+        "Python",
+        "CMD",
+        "VBScript"
+      ]
+    },
+    "platform": {
+      "type": "string",
+      "title": "Platform",
+      "enum": [
+        "Windows",
+        "macOS",
+        "Linux",
+        "All"
+      ]
+    },
+    "content": {
+      "type": "string",
+      "title": "Script Content"
+    },
+    "category": {
+      "type": "string",
+      "title": "Category"
+    },
+    "is_remediation": {
+      "type": "boolean",
+      "title": "Auto-Remediation Script"
+    },
+    "alert_type": {
+      "type": "string",
+      "title": "Triggers for Alert Type"
+    },
+    "parameters": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Parameters"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    }
+  },
+  "required": [
+    "name",
+    "script_type",
+    "platform"
+  ]
+}

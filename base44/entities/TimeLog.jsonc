@@ -1,0 +1,54 @@
+{
+  "name": "TimeLog",
+  "type": "object",
+  "properties": {
+    "ticket_id": {
+      "type": "string",
+      "title": "Ticket"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "technician": {
+      "type": "string",
+      "title": "Technician"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "start_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+    },
+    "end_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End"
+    },
+    "duration_minutes": {
+      "type": "number",
+      "title": "Duration (mins)"
+    },
+    "is_billable": {
+      "type": "boolean",
+      "title": "Billable",
+      "default": true
+    },
+    "rate": {
+      "type": "number",
+      "title": "Hourly Rate"
+    },
+    "is_out_of_hours": {
+      "type": "boolean",
+      "title": "Out of Hours"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "technician",
+    "duration_minutes"
+  ]
+}

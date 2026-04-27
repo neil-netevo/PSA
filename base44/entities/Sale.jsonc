@@ -1,0 +1,100 @@
+{
+  "name": "Sale",
+  "type": "object",
+  "properties": {
+    "sale_number": {
+      "type": "string",
+      "title": "Sale #"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "client_name": {
+      "type": "string",
+      "title": "Client Name (Walk-in)"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Items"
+    },
+    "subtotal": {
+      "type": "number",
+      "title": "Subtotal"
+    },
+    "vat_amount": {
+      "type": "number",
+      "title": "VAT Amount"
+    },
+    "total": {
+      "type": "number",
+      "title": "Total"
+    },
+    "amount_paid": {
+      "type": "number",
+      "title": "Amount Paid"
+    },
+    "change": {
+      "type": "number",
+      "title": "Change"
+    },
+    "payment_type": {
+      "type": "string",
+      "title": "Payment Type",
+      "enum": [
+        "Cash",
+        "Card",
+        "Bank Transfer",
+        "Cheque",
+        "Part Payment",
+        "Account",
+        "Mixed"
+      ]
+    },
+    "payment_split": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Payment Split"
+    },
+    "deposit_amount": {
+      "type": "number",
+      "title": "Deposit Amount"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Completed",
+        "Refunded",
+        "Partial Refund",
+        "On Account",
+        "Deposit Taken"
+      ]
+    },
+    "receipt_printed": {
+      "type": "boolean",
+      "title": "Receipt Printed"
+    },
+    "invoice_id": {
+      "type": "string",
+      "title": "Invoice"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "served_by": {
+      "type": "string",
+      "title": "Served By"
+    }
+  },
+  "required": [
+    "total",
+    "status"
+  ]
+}

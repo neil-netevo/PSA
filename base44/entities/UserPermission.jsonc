@@ -1,0 +1,41 @@
+{
+  "name": "UserPermission",
+  "type": "object",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "title": "User Email"
+    },
+    "role": {
+      "type": "string",
+      "title": "Role",
+      "enum": [
+        "Admin",
+        "Technician",
+        "Manager",
+        "Billing",
+        "ReadOnly",
+        "EPOS"
+      ]
+    },
+    "permissions": {
+      "type": "object",
+      "title": "Module Permissions"
+    },
+    "can_access_modules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Accessible Modules"
+    },
+    "working_hours_only": {
+      "type": "boolean",
+      "title": "Working Hours Only Access"
+    }
+  },
+  "required": [
+    "user_email",
+    "role"
+  ]
+}
