@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2 } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from "recharts";
 import { Button } from "@/components/ui/button";
 
 export default function Dashboard() {
@@ -13,11 +13,13 @@ export default function Dashboard() {
   const [clients, setClients] = useState([]);
   const [crmTasks, setCrmTasks] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const [assets, setAssets] = useState([]);
+  const [metricHistory, setMetricHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCompactView, setIsCompactView] = useState(() => localStorage.getItem('dashboardCompactView') === 'true');
   const [expandedSections, setExpandedSections] = useState(() => {
     const saved = localStorage.getItem('dashboardExpandedSections');
-    return saved ? JSON.parse(saved) : { ticketsByType: true, systemHealth: true };
+    return saved ? JSON.parse(saved) : { assetHealth: true, systemHealth: true };
   });
 
   useEffect(() => {
@@ -29,13 +31,16 @@ export default function Dashboard() {
       base44.entities.Client.list(),
       base44.entities.CRMTask.filter({ status: "Pending" }, "-due_date"),
       base44.entities.Invoice.list("-due_date"),
-    ]).then(([t, a, n, c, crm, inv]) => {
-      // Overdue = status is Overdue OR (not Paid/Cancelled and due_date is past)
+      base44.entities.Asset.filter({ is_monitored: true }),
+      base44.entities.DeviceMetricHistory.list("-recorded_at", 100),
+    ]).then(([t, a, n, c, crm, inv, ast, mh]) => {
       const overdueInvoices = inv.filter(i =>
         i.status === "Overdue" ||
         (i.due_date && i.due_date < today && !["Paid", "Cancelled"].includes(i.status) && (i.total || 0) > (i.amount_paid || 0))
       );
-      setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(crm); setInvoices(overdueInvoices); setLoading(false);
+      setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(crm); setInvoices(overdueInvoices);
+      setAssets(ast); setMetricHistory(mh);
+      setLoading(false);
     });
 
     // Subscribe to real-time updates
@@ -65,19 +70,53 @@ export default function Dashboard() {
     const dueTodayTasks = crmTasks.filter(t => t.due_date === today);
     const highPriTasks = crmTasks.filter(t => t.priority === "High");
 
-    const ticketsByType = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"].map(type => ({
-      name: type.split(" ")[0],
-      fullName: type,
-      count: tickets.filter(t => t.ticket_type === type).length
-    }));
-
     return {
       openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets,
-      overdueTasks, dueTodayTasks, highPriTasks, today, ticketsByType
+      overdueTasks, dueTodayTasks, highPriTasks, today
     };
   }, [tickets, alerts, nodes, crmTasks]);
 
-  const { openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets, overdueTasks, dueTodayTasks, highPriTasks, today, ticketsByType } = stats;
+  const { openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets, overdueTasks, dueTodayTasks, highPriTasks, today } = stats;
+
+  // Asset health metrics derived from latest metric history per device
+  const assetHealthStats = useMemo(() => {
+    const latestByDevice = {};
+    metricHistory.forEach(m => {
+      if (!latestByDevice[m.device_id] || m.recorded_at > latestByDevice[m.device_id].recorded_at) {
+        latestByDevice[m.device_id] = m;
+      }
+    });
+    const latest = Object.values(latestByDevice);
+    const highCpu = latest.filter(m => (m.cpu_percent || 0) > 80);
+    const highRam = latest.filter(m => (m.ram_percent || 0) > 85);
+    const highTemp = latest.filter(m => (m.cpu_temp || 0) > 75);
+    const diskCritical = latest.filter(m => (m.disk_usages || []).some(d => d.percent > 90));
+    const avgCpu = latest.length ? Math.round(latest.reduce((s, m) => s + (m.cpu_percent || 0), 0) / latest.length) : 0;
+    const avgRam = latest.length ? Math.round(latest.reduce((s, m) => s + (m.ram_percent || 0), 0) / latest.length) : 0;
+    const avgTemp = latest.filter(m => m.cpu_temp).length
+      ? Math.round(latest.filter(m => m.cpu_temp).reduce((s, m) => s + m.cpu_temp, 0) / latest.filter(m => m.cpu_temp).length)
+      : null;
+
+    // Build 24h trend from history (group by hour)
+    const now = Date.now();
+    const buckets = Array.from({ length: 12 }, (_, i) => {
+      const hourAgo = now - (11 - i) * 2 * 60 * 60 * 1000;
+      const label = new Date(hourAgo).getHours().toString().padStart(2, "0") + ":00";
+      const inBucket = metricHistory.filter(m => {
+        const t = new Date(m.recorded_at).getTime();
+        return t >= hourAgo && t < hourAgo + 2 * 60 * 60 * 1000;
+      });
+      const avgC = inBucket.length ? Math.round(inBucket.reduce((s, m) => s + (m.cpu_percent || 0), 0) / inBucket.length) : null;
+      const avgR = inBucket.length ? Math.round(inBucket.reduce((s, m) => s + (m.ram_percent || 0), 0) / inBucket.length) : null;
+      return { label, cpu: avgC, ram: avgR };
+    });
+
+    const managedCount = assets.filter(a => a.is_monitored).length;
+    const secureCount = assets.filter(a => a.managed_security).length;
+    const backupCount = assets.filter(a => a.managed_backup).length;
+
+    return { highCpu, highRam, highTemp, diskCritical, avgCpu, avgRam, avgTemp, trend: buckets, managedCount, secureCount, backupCount, deviceCount: latest.length };
+  }, [metricHistory, assets]);
 
   const recentAlerts = useMemo(() => alerts.slice(0, 5), [alerts]);
   const recentCrmTasks = useMemo(() => crmTasks.slice(0, 5), [crmTasks]);
@@ -164,54 +203,99 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className={`grid gap-6 ${isCompactView ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 lg:grid-cols-3'}`}>
-        {/* Ticket Distribution Chart */}
-         <div className={`bg-card border border-border rounded-xl p-4 ${isCompactView ? 'lg:col-span-1' : 'lg:col-span-2'}`}>
-           <button onClick={() => toggleSection('ticketsByType')} className="flex items-center justify-between w-full mb-4 hover:opacity-70 transition-opacity">
-             <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground`}>Tickets by Type</h2>
-             <span className="text-muted-foreground">{expandedSections.ticketsByType ? '▼' : '▶'}</span>
-           </button>
-           {expandedSections.ticketsByType && (
-             <ResponsiveContainer width="100%" height={isCompactView ? 120 : 180}>
-               <BarChart data={ticketsByType} style={{ cursor: "pointer" }}
-                 onClick={e => { if (e?.activePayload?.[0]) { const type = ticketsByType[e.activeTooltipIndex]?.fullName; if (type) navigate(`/tickets?type=${encodeURIComponent(type)}`); } }}>
-                 <XAxis dataKey="name" tick={{ fill: "hsl(215 16% 47%)", fontSize: 11 }} />
-                 <YAxis tick={{ fill: "hsl(215 16% 47%)", fontSize: 11 }} />
-                 <Tooltip contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" }} formatter={(v, n, p) => [v, ticketsByType[p.index]?.fullName || n]} />
-                 <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-               </BarChart>
-             </ResponsiveContainer>
-           )}
-         </div>
+      {/* Managed Assets Health & Performance */}
+      <div className="bg-card border border-border rounded-xl p-4">
+        <button onClick={() => toggleSection('assetHealth')} className="flex items-center justify-between w-full mb-4 hover:opacity-70 transition-opacity">
+          <h2 className={`${isCompactView ? 'text-sm' : 'text-base'} font-semibold text-foreground flex items-center gap-2`}>
+            <Monitor className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> Managed Assets — Health &amp; Performance
+          </h2>
+          <span className="text-muted-foreground">{expandedSections.assetHealth ? '▼' : '▶'}</span>
+        </button>
+        {expandedSections.assetHealth && (
+          <div className="space-y-5">
+            {/* Summary tiles */}
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+              {[
+                { label: "Monitored", value: assetHealthStats.managedCount, icon: Monitor, color: "blue" },
+                { label: "Secured", value: assetHealthStats.secureCount, icon: Shield, color: "green" },
+                { label: "Backup", value: assetHealthStats.backupCount, icon: Database, color: "purple" },
+                { label: "Avg CPU", value: assetHealthStats.deviceCount ? `${assetHealthStats.avgCpu}%` : "—", icon: Cpu, color: assetHealthStats.avgCpu > 80 ? "red" : assetHealthStats.avgCpu > 60 ? "orange" : "green" },
+                { label: "Avg RAM", value: assetHealthStats.deviceCount ? `${assetHealthStats.avgRam}%` : "—", icon: Activity, color: assetHealthStats.avgRam > 85 ? "red" : assetHealthStats.avgRam > 70 ? "orange" : "green" },
+                { label: "Avg Temp", value: assetHealthStats.avgTemp !== null ? `${assetHealthStats.avgTemp}°C` : "—", icon: Thermometer, color: assetHealthStats.avgTemp > 75 ? "red" : assetHealthStats.avgTemp > 60 ? "orange" : "green" },
+                { label: "Disk Critical", value: assetHealthStats.diskCritical.length, icon: HardDrive, color: assetHealthStats.diskCritical.length > 0 ? "red" : "green" },
+              ].map(({ label, value, icon: Icon, color }) => (
+                <Link key={label} to="/assets"
+                  className={`rounded-lg p-3 bg-${color}-500/10 border border-${color}-500/20 hover:border-${color}-500 transition-colors text-center`}>
+                  <Icon className={`h-4 w-4 text-${color}-500 mx-auto mb-1`} />
+                  <p className={`text-lg font-bold text-${color}-500`}>{value}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
+                </Link>
+              ))}
+            </div>
 
-        {/* System Health */}
-         <div className="bg-card border border-border rounded-xl p-4">
-           <button onClick={() => toggleSection('systemHealth')} className="flex items-center justify-between w-full mb-4 hover:opacity-70 transition-opacity">
-             <h2 className={`${isCompactView ? 'text-xs' : 'text-sm'} font-semibold text-foreground flex items-center gap-2`}>
-               <Activity className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> System Health
-             </h2>
-             <span className="text-muted-foreground">{expandedSections.systemHealth ? '▼' : '▶'}</span>
-           </button>
-           {expandedSections.systemHealth && (
-             <div className="space-y-3">
-               {[
-                 { label: "Online Nodes", val: onlineNodes, total: nodes.length, color: "green" },
-                 { label: "Open Alerts", val: alerts.length, total: 100, color: "red" },
-                 { label: "Active Clients", val: clients.filter(c => c.status === "Active").length, total: clients.length, color: "blue" },
-               ].map(({ label, val, total, color }) => (
-                 <div key={label}>
-                   <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                     <span>{label}</span>
-                     <span>{val}/{total}</span>
-                   </div>
-                   <div className="h-1.5 bg-muted rounded-full">
-                     <div className={`h-1.5 bg-${color}-500 rounded-full`} style={{ width: `${Math.min(100, total ? (val / total) * 100 : 0)}%` }} />
-                   </div>
-                 </div>
-               ))}
-             </div>
-           )}
-         </div>
+            {/* Alert badges */}
+            {(assetHealthStats.highCpu.length > 0 || assetHealthStats.highRam.length > 0 || assetHealthStats.highTemp.length > 0) && (
+              <div className="flex flex-wrap gap-2">
+                {assetHealthStats.highCpu.length > 0 && (
+                  <span className="flex items-center gap-1.5 px-3 py-1 bg-red-500/10 border border-red-500/30 rounded-full text-xs text-red-600">
+                    <Cpu className="h-3 w-3" /> {assetHealthStats.highCpu.length} device{assetHealthStats.highCpu.length > 1 ? "s" : ""} &gt;80% CPU
+                  </span>
+                )}
+                {assetHealthStats.highRam.length > 0 && (
+                  <span className="flex items-center gap-1.5 px-3 py-1 bg-orange-500/10 border border-orange-500/30 rounded-full text-xs text-orange-600">
+                    <Activity className="h-3 w-3" /> {assetHealthStats.highRam.length} device{assetHealthStats.highRam.length > 1 ? "s" : ""} &gt;85% RAM
+                  </span>
+                )}
+                {assetHealthStats.highTemp.length > 0 && (
+                  <span className="flex items-center gap-1.5 px-3 py-1 bg-yellow-500/10 border border-yellow-500/30 rounded-full text-xs text-yellow-700">
+                    <Thermometer className="h-3 w-3" /> {assetHealthStats.highTemp.length} device{assetHealthStats.highTemp.length > 1 ? "s" : ""} &gt;75°C
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Performance trend chart */}
+            {assetHealthStats.deviceCount > 0 && assetHealthStats.trend.some(t => t.cpu !== null) ? (
+              <div>
+                <p className="text-xs text-muted-foreground mb-2">Avg CPU &amp; RAM — last 24h</p>
+                <ResponsiveContainer width="100%" height={isCompactView ? 100 : 140}>
+                  <LineChart data={assetHealthStats.trend}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(214 32% 85%)" />
+                    <XAxis dataKey="label" tick={{ fill: "hsl(215 16% 47%)", fontSize: 10 }} interval={2} />
+                    <YAxis domain={[0, 100]} tick={{ fill: "hsl(215 16% 47%)", fontSize: 10 }} unit="%" />
+                    <Tooltip contentStyle={{ background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, fontSize: 11 }} />
+                    <Line type="monotone" dataKey="cpu" stroke="#3b82f6" strokeWidth={2} dot={false} name="CPU %" connectNulls />
+                    <Line type="monotone" dataKey="ram" stroke="#a855f7" strokeWidth={2} dot={false} name="RAM %" connectNulls />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center py-4 text-muted-foreground">
+                <Activity className="h-6 w-6 mb-1 text-muted-foreground/50" />
+                <p className="text-xs">{assetHealthStats.managedCount === 0 ? "No monitored assets configured" : "No performance data recorded yet"}</p>
+              </div>
+            )}
+
+            {/* System health bars */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-border">
+              {[
+                { label: "Online Nodes", val: onlineNodes, total: nodes.length, color: "green" },
+                { label: "Open Alerts", val: alerts.length, total: Math.max(alerts.length, 10), color: "red" },
+                { label: "Active Clients", val: clients.filter(c => c.status === "Active").length, total: clients.length, color: "blue" },
+              ].map(({ label, val, total, color }) => (
+                <div key={label}>
+                  <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                    <span>{label}</span>
+                    <span className="font-medium">{val}{total !== val ? `/${total}` : ""}</span>
+                  </div>
+                  <div className="h-2 bg-muted rounded-full">
+                    <div className={`h-2 bg-${color}-500 rounded-full transition-all`} style={{ width: `${Math.min(100, total ? (val / total) * 100 : 0)}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* RMM Dashboard Mini */}
