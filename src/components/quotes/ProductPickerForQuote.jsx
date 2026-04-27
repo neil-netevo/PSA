@@ -32,7 +32,7 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
       description: p.short_description || p.description || "",
       tech_specs: p.specs || "",
       why_needed: "",
-      image_url: p.image_url || "",
+      image_url: p.photo_url || p.image_url || "",
       supplier_url: p.supplier_url || "",
       cost_price_ex_vat: Number(p.buy_price || p.cost_price || 0),
       unit_price: Number(p.sell_price || 0),
@@ -121,8 +121,8 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
                   return (
                     <div key={p.id}
                       className="flex items-center gap-3 p-3 border border-border rounded-lg hover:bg-muted/40 transition-colors">
-                      {p.image_url ? (
-                        <img src={p.image_url} alt={p.name} className="w-10 h-10 object-contain rounded border border-border flex-shrink-0 bg-white" onError={e => e.target.style.display = "none"} />
+                      {(p.photo_url || p.image_url) ? (
+                        <img src={p.photo_url || p.image_url} alt={p.name} className="w-10 h-10 object-contain rounded border border-border flex-shrink-0 bg-white" onError={e => e.target.style.display = "none"} />
                       ) : (
                         <div className="w-10 h-10 bg-muted rounded border border-border flex items-center justify-center flex-shrink-0">
                           <Package className="w-5 h-5 text-muted-foreground/40" />
