@@ -20,6 +20,7 @@ import AssetFormModal from "@/components/assets/AssetFormModal";
 import RichTextEditor from "@/components/tickets/RichTextEditor";
 import IntakeFormViewer from "@/components/tickets/IntakeFormViewer";
 import IntakeFormModal from "@/components/tickets/IntakeFormModal";
+import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -659,17 +660,20 @@ export default function TicketDetail() {
   const [showMoreBtn, setShowMoreBtn] = useState(false);
   const [showIntakeModal, setShowIntakeModal] = useState(false);
   const [intakeFormKey, setIntakeFormKey] = useState(0);
+  const [editInvoice, setEditInvoice] = useState(null);
+  const [allClients, setAllClients] = useState([]);
   const scrollBodyRef = useRef(null);
 
   useEffect(() => {
     Promise.all([
       base44.entities.Ticket.filter({ id }),
       base44.entities.Client.list()
-    ]).then(async ([tickets, allClients]) => {
+    ]).then(async ([tickets, clients]) => {
+      setAllClients(clients);
       const t = tickets[0];
       setTicket(t);
       if (t?.client_id) {
-        const c = allClients.find(cl => cl.id === t.client_id);
+        const c = clients.find(cl => cl.id === t.client_id);
         setClient(c || null);
         if (c) {
           const [conts, ass] = await Promise.all([
@@ -773,7 +777,7 @@ export default function TicketDetail() {
       <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
         <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority}
           linkedInvoices={linkedInvoices}
-          onOpenInvoice={(inv) => navigate(`/invoices?highlight=${inv.id}`)}
+          onOpenInvoice={(inv) => setEditInvoice(inv)}
           onOpenAsset={(a) => { setSidebarAsset(a); setShowAssetModal(true); }}
           onAssignClient={async (c) => {
             setClient(c);
@@ -826,7 +830,7 @@ export default function TicketDetail() {
             {linkedInvoices.map(inv => (
               <button
                 key={inv.id}
-                onClick={() => navigate(`/invoices?highlight=${inv.id}`)}
+                onClick={() => setEditInvoice(inv)}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors"
                 title={`View Invoice #${inv.invoice_number}`}
               >
@@ -1029,6 +1033,19 @@ export default function TicketDetail() {
           onSaved={() => {
             setShowIntakeModal(false);
             setIntakeFormKey(k => k + 1);
+          }}
+        />
+      )}
+
+      {editInvoice && (
+        <InvoiceFormModal
+          invoice={editInvoice}
+          client_id={editInvoice.client_id}
+          clients={allClients}
+          onClose={() => setEditInvoice(null)}
+          onSave={() => {
+            setEditInvoice(null);
+            base44.entities.Invoice.filter({ ticket_id: id }).then(setLinkedInvoices);
           }}
         />
       )}
