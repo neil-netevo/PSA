@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
     if (action === "create_automation") {
       const d = data || {};
       const [result] = await conn.query(
-        `INSERT INTO automations (name, description, author, date, category, sub_category, condition, expected_result, trigger, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO automations (name, description, author, date, category, sub_category, \`condition\`, expected_result, \`trigger\`, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           d.name || 'New Automation',
           d.description || '',
