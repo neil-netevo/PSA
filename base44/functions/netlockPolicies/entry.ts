@@ -18,8 +18,14 @@ function now() {
 }
 
 function parseJson(str) {
-  if (!str) return {};
-  try { return typeof str === 'string' ? JSON.parse(str) : str; } catch(_) { return {}; }
+  if (!str) return null;
+  try { return typeof str === 'string' ? JSON.parse(str) : str; } catch(_) { return str; }
+}
+
+function serializeJson(val) {
+  if (val === null || val === undefined) return null;
+  if (typeof val === 'string') return val;
+  return JSON.stringify(val);
 }
 
 Deno.serve(async (req) => {
@@ -38,13 +44,133 @@ Deno.serve(async (req) => {
   }
 
   try {
+
+    // ── REAL POLICIES TABLE ───────────────────────────────────────────────
+    if (action === "list_policies") {
+      const [rows] = await conn.query(`SELECT * FROM policies ORDER BY name ASC`);
+      const JSON_FIELDS = [
+        'antivirus_settings','antivirus_exclusions','antivirus_scan_jobs',
+        'antivirus_controlled_folder_access_folders','sensors','jobs',
+        'tray_icon_settings','agent_settings','patch_management_settings',
+        'script_policy','windows_firewall_settings','scripting_settings','network_discovery_settings'
+      ];
+      const policies = rows.map(r => {
+        const p = { ...r };
+        for (const f of JSON_FIELDS) {
+          if (p[f] !== undefined) p[f] = parseJson(p[f]);
+        }
+        return p;
+      });
+      // Also get device count per policy
+      const [devRows] = await conn.query(`SELECT policy_id, COUNT(*) as count FROM devices WHERE policy_id IS NOT NULL GROUP BY policy_id`).catch(() => [[]]);
+      const devMap = {};
+      for (const dr of devRows) devMap[dr.policy_id] = dr.count;
+      for (const p of policies) p._device_count = devMap[p.id] || 0;
+
+      return Response.json({ success: true, policies });
+    }
+
+    if (action === "get_policy") {
+      const { policyId: pid } = body;
+      if (!pid) return Response.json({ error: "policyId required" }, { status: 400 });
+      const [rows] = await conn.query(`SELECT * FROM policies WHERE id = ? LIMIT 1`, [parseInt(pid)]);
+      if (!rows.length) return Response.json({ error: "Policy not found" }, { status: 404 });
+      const p = { ...rows[0] };
+      const JSON_FIELDS = [
+        'antivirus_settings','antivirus_exclusions','antivirus_scan_jobs',
+        'antivirus_controlled_folder_access_folders','sensors','jobs',
+        'tray_icon_settings','agent_settings','patch_management_settings',
+        'script_policy','windows_firewall_settings','scripting_settings','network_discovery_settings'
+      ];
+      for (const f of JSON_FIELDS) {
+        if (p[f] !== undefined) p[f] = parseJson(p[f]);
+      }
+      return Response.json({ success: true, policy: p });
+    }
+
+    if (action === "create_policy") {
+      const d = data || {};
+      const [result] = await conn.query(
+        `INSERT INTO policies (name, description, author, date, antivirus_settings, antivirus_exclusions, antivirus_scan_jobs, sensors, jobs, agent_settings, patch_management_settings, windows_firewall_settings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          d.name || 'New Policy',
+          d.description || '',
+          user.email || 'admin',
+          now(),
+          serializeJson(d.antivirus_settings || {}),
+          serializeJson(d.antivirus_exclusions || []),
+          serializeJson(d.antivirus_scan_jobs || []),
+          serializeJson(d.sensors || []),
+          serializeJson(d.jobs || []),
+          serializeJson(d.agent_settings || {}),
+          serializeJson(d.patch_management_settings || {}),
+          serializeJson(d.windows_firewall_settings || {}),
+        ]
+      );
+      return Response.json({ success: true, id: result.insertId });
+    }
+
+    if (action === "update_policy" && policyId) {
+      const d = data || {};
+      await conn.query(
+        `UPDATE policies SET name=?, description=?, antivirus_settings=?, antivirus_exclusions=?, antivirus_scan_jobs=?, sensors=?, jobs=?, agent_settings=?, patch_management_settings=?, windows_firewall_settings=? WHERE id=?`,
+        [
+          d.name,
+          d.description || '',
+          serializeJson(d.antivirus_settings || {}),
+          serializeJson(d.antivirus_exclusions || []),
+          serializeJson(d.antivirus_scan_jobs || []),
+          serializeJson(d.sensors || []),
+          serializeJson(d.jobs || []),
+          serializeJson(d.agent_settings || {}),
+          serializeJson(d.patch_management_settings || {}),
+          serializeJson(d.windows_firewall_settings || {}),
+          parseInt(policyId),
+        ]
+      );
+      return Response.json({ success: true });
+    }
+
+    if (action === "delete_policy" && policyId) {
+      await conn.query(`DELETE FROM policies WHERE id = ?`, [parseInt(policyId)]);
+      return Response.json({ success: true });
+    }
+
+    // Assign a policy to a device
+    if (action === "assign_policy_to_device") {
+      const { deviceId, pid } = body;
+      if (!deviceId) return Response.json({ error: "deviceId required" }, { status: 400 });
+      if (pid) {
+        await conn.query(`UPDATE devices SET policy_id=? WHERE id=?`, [parseInt(pid), parseInt(deviceId)]);
+      } else {
+        await conn.query(`UPDATE devices SET policy_id=NULL WHERE id=?`, [parseInt(deviceId)]);
+      }
+      return Response.json({ success: true });
+    }
+
+    // Get devices with their assigned policy
+    if (action === "list_devices_with_policies") {
+      const [rows] = await conn.query(
+        `SELECT d.id, d.device_name, d.platform, d.tenant_name, d.group_name, d.ip_address_internal, d.last_access, d.authorized,
+                p.id as policy_id, p.name as policy_name
+         FROM devices d
+         LEFT JOIN policies p ON d.policy_id = p.id
+         ORDER BY d.device_name ASC`
+      ).catch(async () => {
+        // policy_id column might not exist yet on devices table
+        const [r] = await conn.query(`SELECT id, device_name, platform, tenant_name, group_name, ip_address_internal, last_access, authorized FROM devices ORDER BY device_name LIMIT 200`);
+        return [r.map(d => ({ ...d, policy_id: null, policy_name: null }))];
+      });
+      return Response.json({ success: true, devices: rows });
+    }
+
     // ── AUTOMATIONS (real NetLock table) ──────────────────────────────────
     if (action === "list_automations") {
       const [rows] = await conn.query(`SELECT * FROM automations ORDER BY id DESC`);
       const automations = rows.map(r => ({
         ...r,
         json_data: parseJson(r.json),
-        enabled: true, // NetLock automations don't have an enabled flag, default true
+        enabled: true,
       }));
       return Response.json({ success: true, automations });
     }
@@ -72,76 +198,14 @@ Deno.serve(async (req) => {
     if (action === "update_automation" && automationId) {
       const d = data || {};
       await conn.query(
-        `UPDATE automations SET name=?, description=?, category=?, sub_category=?, condition_val=?, expected_result=?, trigger=?, json=? WHERE id=?`,
-        [
-          d.name,
-          d.description || '',
-          d.category || 0,
-          d.sub_category || 0,
-          d.condition || 1,
-          d.expected_result || '',
-          d.trigger || 'Default',
-          JSON.stringify(d),
-          parseInt(automationId),
-        ]
-      ).catch(async () => {
-        // fallback: column might be named differently
-        await conn.query(
-          `UPDATE automations SET name=?, description=?, json=? WHERE id=?`,
-          [d.name, d.description || '', JSON.stringify(d), parseInt(automationId)]
-        );
-      });
+        `UPDATE automations SET name=?, description=?, json=? WHERE id=?`,
+        [d.name, d.description || '', JSON.stringify(d), parseInt(automationId)]
+      );
       return Response.json({ success: true });
     }
 
     if (action === "delete_automation" && automationId) {
       await conn.query(`DELETE FROM automations WHERE id = ?`, [parseInt(automationId)]);
-      return Response.json({ success: true });
-    }
-
-    // ── POLICIES (stored in automations table with category=1) ───────────
-    if (action === "list_policies") {
-      // NetLock doesn't have a separate policies table - use automations with category type
-      const [rows] = await conn.query(`SELECT * FROM automations WHERE category = 1 ORDER BY id DESC`);
-      const policies = rows.map(r => ({
-        ...r,
-        type: r.expected_result || 'Custom',
-        enabled: true,
-      }));
-      return Response.json({ success: true, policies });
-    }
-
-    if (action === "create_policy") {
-      const d = data || {};
-      const [result] = await conn.query(
-        `INSERT INTO automations (name, description, author, date, category, sub_category, condition, expected_result, trigger, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          d.name || 'New Policy',
-          d.description || '',
-          user.email || 'admin',
-          now(),
-          1, // category=1 means policy
-          0,
-          1,
-          d.type || 'Custom',
-          'Policy',
-          JSON.stringify(d),
-        ]
-      );
-      return Response.json({ success: true, id: result.insertId });
-    }
-
-    if (action === "update_policy" && policyId) {
-      const d = data || {};
-      await conn.query(
-        `UPDATE automations SET name=?, description=?, expected_result=?, json=? WHERE id=?`,
-        [d.name, d.description || '', d.type || 'Custom', JSON.stringify(d), parseInt(policyId)]
-      );
-      return Response.json({ success: true });
-    }
-
-    if (action === "delete_policy" && policyId) {
-      await conn.query(`DELETE FROM automations WHERE id = ?`, [parseInt(policyId)]);
       return Response.json({ success: true });
     }
 
@@ -157,7 +221,7 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, groups: rows });
     }
 
-    // ── DEVICE DETAIL (rich data for asset modal tabs) ───────────────────
+    // ── DEVICE DETAIL ─────────────────────────────────────────────────────
     if (action === "get_device_detail") {
       const { nodeId } = body;
       if (!nodeId) return Response.json({ error: "nodeId required" }, { status: 400 });
@@ -176,24 +240,28 @@ Deno.serve(async (req) => {
       );
       if (!rows.length) return Response.json({ error: "Device not found" }, { status: 404 });
       const d = rows[0];
-      // Parse all JSON fields
       const jsonFields = ['antivirus_products','antivirus_information','disks','network_adapters',
         'applications_installed','applications_services','applications_logon',
         'applications_scheduled_tasks','applications_drivers','processes'];
-      for (const f of jsonFields) {
-        d[f] = parseJson(d[f]);
-      }
+      for (const f of jsonFields) d[f] = parseJson(d[f]);
       return Response.json({ success: true, device: d });
     }
 
-    // ── RAW DEVICE INSPECT ───────────────────────────────────────────────
+    // ── INSPECT ANY TABLE ─────────────────────────────────────────────────
     if (action === "inspect_devices") {
       const [cols] = await conn.query(`SHOW COLUMNS FROM devices`);
       const [tables] = await conn.query(`SHOW TABLES`);
-      // Return minimal data only
       const fields = cols.map(c => `${c.Field}|${c.Type}`);
       const tableList = tables.map(t => Object.values(t)[0]);
       return Response.json({ success: true, fields, tables: tableList });
+    }
+
+    if (action === "inspect_table") {
+      const { tableName } = body;
+      if (!tableName) return Response.json({ error: "tableName required" }, { status: 400 });
+      const [cols] = await conn.query(`SHOW COLUMNS FROM \`${tableName}\``);
+      const [sample] = await conn.query(`SELECT * FROM \`${tableName}\` LIMIT 3`);
+      return Response.json({ success: true, columns: cols, sample });
     }
 
     return Response.json({ error: "Unknown action" }, { status: 400 });
