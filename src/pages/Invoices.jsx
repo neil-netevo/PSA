@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket } from "lucide-react";
+import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy } from "lucide-react";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import TakePaymentModal from "@/components/invoices/TakePaymentModal";
@@ -36,6 +36,7 @@ export default function Invoices() {
   const [selectedPaymentInvoiceId, setSelectedPaymentInvoiceId] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
+  const [deduping, setDeduping] = useState(false);
   const [view, setView] = useState("invoices"); // "invoices" | "payments"
   // Shared filters
   const [filterPeriod, setFilterPeriod] = useState("this_month");
@@ -413,6 +414,20 @@ export default function Invoices() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
+          <Button variant="outline" size="sm" disabled={deduping} onClick={async () => {
+            if (!confirm("This will remove duplicate invoices (keeping the newest of each number) and deduplicate payments. Continue?")) return;
+            setDeduping(true);
+            try {
+              const res = await base44.functions.invoke("deduplicateInvoices", {});
+              const { deleted, paymentsDeduped } = res.data;
+              alert(`Done! Removed ${deleted} duplicate invoice${deleted !== 1 ? "s" : ""}${paymentsDeduped ? ` and ${paymentsDeduped} duplicate payment${paymentsDeduped !== 1 ? "s" : ""}` : ""}.`);
+              load();
+            } finally {
+              setDeduping(false);
+            }
+          }}>
+            <Copy className="h-4 w-4 mr-1" />{deduping ? "Removing..." : "Remove Duplicates"}
+          </Button>
           <Button variant="outline" size="sm" className="border-green-600 text-green-600 hover:bg-green-50" onClick={() => setShowTakePayment(true)}><Wallet className="h-4 w-4 mr-1" /> Take Payment</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditInvoice(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Invoice
