@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
     if (action === "create_policy") {
       const d = data || {};
       const [result] = await conn.query(
-        `INSERT INTO policies (name, description, author, date, antivirus_settings, antivirus_exclusions, antivirus_scan_jobs, sensors, jobs, agent_settings, patch_management_settings, windows_firewall_settings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO policies (name, description, author, date, antivirus_settings, antivirus_exclusions, antivirus_scan_jobs, sensors, jobs, agent_settings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           d.name || 'New Policy',
           d.description || '',
@@ -103,8 +103,6 @@ Deno.serve(async (req) => {
           serializeJson(d.sensors || []),
           serializeJson(d.jobs || []),
           serializeJson(d.agent_settings || {}),
-          serializeJson(d.patch_management_settings || {}),
-          serializeJson(d.windows_firewall_settings || {}),
         ]
       );
       return Response.json({ success: true, id: result.insertId });
@@ -113,7 +111,7 @@ Deno.serve(async (req) => {
     if (action === "update_policy" && policyId) {
       const d = data || {};
       await conn.query(
-        `UPDATE policies SET name=?, description=?, antivirus_settings=?, antivirus_exclusions=?, antivirus_scan_jobs=?, sensors=?, jobs=?, agent_settings=?, patch_management_settings=?, windows_firewall_settings=? WHERE id=?`,
+        `UPDATE policies SET name=?, description=?, antivirus_settings=?, antivirus_exclusions=?, antivirus_scan_jobs=?, sensors=?, jobs=?, agent_settings=? WHERE id=?`,
         [
           d.name,
           d.description || '',
@@ -123,8 +121,6 @@ Deno.serve(async (req) => {
           serializeJson(d.sensors || []),
           serializeJson(d.jobs || []),
           serializeJson(d.agent_settings || {}),
-          serializeJson(d.patch_management_settings || {}),
-          serializeJson(d.windows_firewall_settings || {}),
           parseInt(policyId),
         ]
       );
