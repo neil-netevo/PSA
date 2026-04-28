@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import {
   X, Pencil, Shield, Settings2, Cpu, FileText, Globe, Lock,
   CheckCircle2, XCircle, ChevronDown, ChevronRight, Users, Calendar,
-  ToggleLeft, ToggleRight, Eye, AlertTriangle
+  ToggleLeft, ToggleRight, Eye, AlertTriangle, Copy, Loader2
 } from "lucide-react";
 
 function BoolRow({ label, value }) {
@@ -42,7 +42,8 @@ function Section({ icon, title, children, defaultOpen = false, color = "blue" })
   );
 }
 
-export default function PolicyDetailPanel({ policy, groups, onClose, onEdit, onDeleted }) {
+export default function PolicyDetailPanel({ policy, groups, onClose, onEdit, onDeleted, onClone }) {
+  const [cloning, setCloning] = useState(false);
   const av = policy.antivirus_settings || {};
   const pm = policy.patch_management_settings || {};
   const fw = policy.windows_firewall_settings || {};
@@ -65,6 +66,9 @@ export default function PolicyDetailPanel({ policy, groups, onClose, onEdit, onD
         <div className="flex gap-2 flex-shrink-0">
           <Button size="sm" variant="outline" onClick={onEdit} className="gap-1.5 h-8">
             <Pencil className="h-3.5 w-3.5" /> Edit
+          </Button>
+          <Button size="sm" variant="outline" disabled={cloning} onClick={async () => { setCloning(true); await onClone(policy); setCloning(false); }} className="gap-1.5 h-8">
+            {cloning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />} Clone
           </Button>
           <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={onClose}>
             <X className="h-4 w-4" />

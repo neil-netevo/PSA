@@ -58,6 +58,15 @@ export default function RMMPolicies({ devices = [] }) {
     setShowDetail(false);
   };
 
+  const clonePolicy = async (policy) => {
+    const { id, _device_count, ...rest } = policy;
+    await base44.functions.invoke("netlockPolicies", {
+      action: "create_policy",
+      data: { ...rest, name: `${policy.name} (Copy)` },
+    });
+    await load();
+  };
+
   const filtered = policies.filter(p =>
     (p.name || "").toLowerCase().includes(search.toLowerCase()) ||
     (p.description || "").toLowerCase().includes(search.toLowerCase())
@@ -220,6 +229,7 @@ export default function RMMPolicies({ devices = [] }) {
             onClose={() => setShowDetail(false)}
             onEdit={() => openEdit(selectedPolicy)}
             onDeleted={() => { setShowDetail(false); load(); }}
+            onClone={clonePolicy}
           />
         </div>
       )}
