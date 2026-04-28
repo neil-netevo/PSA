@@ -65,7 +65,7 @@ const DEFAULT_AUTO = {
   cooldown_minutes: 60,
 };
 
-function AutomationModal({ automation, policies, scripts, devices, groups, onSave, onClose }) {
+function AutomationModal({ automation, policies, scripts, devices, groups, devicesLoading, onSave, onClose }) {
   // Merge defaults with all stored fields (backend spreads json blob at top level)
   const initialForm = automation
     ? { ...DEFAULT_AUTO, ...automation }
@@ -319,24 +319,30 @@ function AutomationModal({ automation, policies, scripts, devices, groups, onSav
                   </div>
                 </div>
               )}
-              {form.target_type === "nodes" && devices.length > 0 && (
+              {form.target_type === "nodes" && (
                 <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Devices</label>
-                  <div className="space-y-1 max-h-48 overflow-y-auto border border-border rounded-lg p-2">
-                    {devices.map(d => (
-                      <label key={d.id} className="flex items-center gap-2 text-xs cursor-pointer">
-                        <input type="checkbox"
-                          checked={(form.target_nodes || []).includes(d.id)}
-                          onChange={e => {
-                            set("target_nodes", e.target.checked
-                              ? [...(form.target_nodes || []), d.id]
-                              : (form.target_nodes || []).filter(x => x !== d.id));
-                          }} />
-                        <span>{d.device_name || d.name}</span>
-                        {d.tenant_name && <span className="text-muted-foreground">· {d.tenant_name}</span>}
-                      </label>
-                    ))}
-                  </div>
+                  <label className="text-xs text-muted-foreground mb-1 block">Devices ({devices.length})</label>
+                  {devicesLoading || devices.length === 0 ? (
+                    <div className="flex items-center justify-center py-6 border border-border rounded-lg text-xs text-muted-foreground gap-2">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> {devicesLoading ? "Loading devices..." : "No devices found"}
+                    </div>
+                  ) : (
+                    <div className="space-y-1 max-h-48 overflow-y-auto border border-border rounded-lg p-2">
+                      {devices.map(d => (
+                        <label key={d.id} className="flex items-center gap-2 text-xs cursor-pointer hover:bg-muted px-1 py-0.5 rounded">
+                          <input type="checkbox"
+                            checked={(form.target_nodes || []).includes(d.id)}
+                            onChange={e => {
+                              set("target_nodes", e.target.checked
+                                ? [...(form.target_nodes || []), d.id]
+                                : (form.target_nodes || []).filter(x => x !== d.id));
+                            }} />
+                          <span className="font-medium">{d.device_name || d.name}</span>
+                          {d.tenant_name && <span className="text-muted-foreground">· {d.tenant_name}</span>}
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -585,6 +591,7 @@ export default function RMMAutomations({ devices = [] }) {
           policies={policies}
           scripts={scripts}
           devices={netlockDevices}
+          devicesLoading={loading}
           groups={groups}
           onSave={() => { setShowModal(false); load(); }}
           onClose={() => setShowModal(false)}
