@@ -51,8 +51,8 @@ function TicketWindow({ win, clients, onRefresh }) {
     else ticketWindowStore.close(win.id);
   };
 
-  // Safe cascade offset — cycles every 8 windows, small enough to stay on screen
-  const cascadeStep = ((win.zIndex - 100) % 8) * 24;
+  // Snapshot cascade offset once on mount so bringToFront doesn't shift position
+  const cascadeStep = useRef(((win.zIndex - 100) % 8) * 24).current;
 
   const onMouseDown = useCallback((e) => {
     if (e.target.closest("button, input, select, textarea, a")) return;
@@ -114,13 +114,12 @@ function TicketWindow({ win, clients, onRefresh }) {
     <div
       className="fixed inset-0 pointer-events-none"
       style={{ zIndex: win.zIndex - 1 }}
-      onClick={() => ticketWindowStore.bringToFront(win.id)}
     >
       <div
         ref={dragRef}
         style={{ ...modalStyle, ...sizeStyle, pointerEvents: "all" }}
         className="bg-background border border-border rounded-xl w-[96vw] max-w-6xl h-[90vh] flex flex-col overflow-hidden shadow-2xl"
-        onClick={e => { e.stopPropagation(); ticketWindowStore.bringToFront(win.id); }}
+        onMouseDown={() => ticketWindowStore.bringToFront(win.id)}
       >
         {/* Custom window chrome header */}
         <div
