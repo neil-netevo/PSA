@@ -29,10 +29,9 @@ Deno.serve(async (req) => {
     if (!callerRaw) return Response.json({ ok: true });
 
     const from = callerRaw.toString().replace(/\s+/g, "").replace(/-/g, "");
-    await base44.asServiceRole.entities.AppSetting.create({
-      key: `cli_queue_${Date.now()}`,
-      value: JSON.stringify({ from, received_at: new Date().toISOString() }),
-      category: "cli_queue",
+    await base44.asServiceRole.entities.CLIQueue.create({
+      from,
+      received_at: new Date().toISOString(),
     });
 
     return Response.json({ ok: true });
@@ -43,15 +42,16 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-    const pending = await base44.asServiceRole.entities.AppSetting.filter({ category: "cli_queue" });
+    const pending = await base44.asServiceRole.entities.CLIQueue.list();
     if (pending.length === 0) return Response.json({ calls: [] });
 
     // Delete immediately
-    await Promise.all(pending.map(p => base44.asServiceRole.entities.AppSetting.delete(p.id)));
+    await Promise.all(pending.map(p => base44.asServiceRole.entities.CLIQueue.delete(p.id)));
 
-    const calls = pending.map(p => {
-      try { return JSON.parse(p.value); } catch { return null; }
-    }).filter(Boolean);
+    const calls = pending.map(p => ({
+      from: p.from,
+      received_at: p.received_at,
+    }));
 
     return Response.json({ calls });
   }
@@ -62,10 +62,9 @@ Deno.serve(async (req) => {
     if (!user || user.role !== "admin") return Response.json({ error: "Forbidden" }, { status: 403 });
 
     const from = body.from || "01234567890";
-    await base44.asServiceRole.entities.AppSetting.create({
-      key: `cli_queue_${Date.now()}`,
-      value: JSON.stringify({ from, received_at: new Date().toISOString() }),
-      category: "cli_queue",
+    await base44.asServiceRole.entities.CLIQueue.create({
+      from,
+      received_at: new Date().toISOString(),
     });
 
     return Response.json({ ok: true });

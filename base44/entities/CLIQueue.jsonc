@@ -1,0 +1,18 @@
+{
+  "name": "CLIQueue",
+  "type": "object",
+  "properties": {
+    "from": {
+      "type": "string",
+      "title": "Caller Number"
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Received At"
+    }
+  },
+  "required": [
+    "from"
+  ]
+}
