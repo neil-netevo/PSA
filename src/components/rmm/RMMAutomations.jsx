@@ -4,75 +4,53 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Zap, Plus, Pencil, Trash2, RefreshCw, Search, X, Save, Loader2,
-  AlertTriangle, Play, Pause, CheckCircle2, Clock, Monitor, Terminal,
-  ShieldCheck, Bell, Calendar, ChevronRight, ToggleLeft, ToggleRight
+  AlertTriangle, Play, Clock, ChevronRight, ToggleLeft, ToggleRight
 } from "lucide-react";
 
-const TRIGGER_TYPES = [
-  { value: "schedule", label: "Scheduled", icon: Calendar },
-  { value: "alert", label: "On Alert", icon: Bell },
-  { value: "patch", label: "On Patch Event", icon: ShieldCheck },
-  { value: "device_offline", label: "Device Goes Offline", icon: Monitor },
-  { value: "device_online", label: "Device Comes Online", icon: Monitor },
-  { value: "cpu_threshold", label: "CPU Threshold Exceeded", icon: Monitor },
-  { value: "disk_threshold", label: "Disk Threshold Exceeded", icon: Monitor },
-  { value: "ram_threshold", label: "RAM Threshold Exceeded", icon: Monitor },
-  { value: "manual", label: "Manual Trigger", icon: Play },
+// NetLock category codes (category field)
+const CATEGORIES = [
+  { value: 0, label: "General" },
+  { value: 1, label: "Security" },
+  { value: 2, label: "Maintenance" },
+  { value: 3, label: "Monitoring" },
+  { value: 4, label: "Patching" },
+  { value: 5, label: "Scripting" },
 ];
 
-const ACTION_TYPES = [
-  { value: "run_script", label: "Run Script" },
-  { value: "apply_policy", label: "Apply Policy" },
-  { value: "send_alert", label: "Send Alert / Notification" },
-  { value: "restart_device", label: "Restart Device" },
-  { value: "install_patches", label: "Install Patches" },
-  { value: "run_scan", label: "Run Security Scan" },
-  { value: "send_email", label: "Send Email" },
-  { value: "run_backup", label: "Trigger Backup" },
+// NetLock sub-category codes
+const SUB_CATEGORIES = [
+  { value: 0, label: "None" },
+  { value: 1, label: "Antivirus" },
+  { value: 2, label: "Firewall" },
+  { value: 3, label: "Windows Update" },
+  { value: 4, label: "Backup" },
+  { value: 5, label: "Custom Script" },
 ];
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+// NetLock condition codes (condition field = int)
+const CONDITIONS = [
+  { value: 0, label: "Always run" },
+  { value: 1, label: "Run if condition met" },
+  { value: 2, label: "Run once" },
+  { value: 3, label: "Run on change" },
+];
 
 const DEFAULT_AUTO = {
   name: "",
   description: "",
-  enabled: true,
-  trigger_type: "schedule",
-  // Schedule
-  schedule_type: "daily",
-  schedule_time: "03:00",
-  schedule_day: "sunday",
-  schedule_cron: "",
-  // Alert trigger
-  alert_severity: "critical",
-  alert_type: "",
-  // Thresholds
-  threshold_value: 90,
-  threshold_duration: 5,
-  // Action
-  action_type: "run_script",
-  script_id: "",
-  policy_id: "",
-  notification_message: "",
-  email_recipients: "",
-  // Targets
-  target_type: "all",
-  target_groups: [],
-  target_nodes: [],
-  // Conditions
-  conditions: [],
-  max_runs_per_day: 0,
-  cooldown_minutes: 60,
+  category: 0,
+  sub_category: 0,
+  condition: 0,
+  trigger: "",
+  expected_result: "",
 };
 
-function AutomationModal({ automation, policies, scripts, devices, groups, devicesLoading, onSave, onClose }) {
-  // Merge defaults with all stored fields (backend spreads json blob at top level)
+function AutomationModal({ automation, onSave, onClose }) {
   const initialForm = automation
     ? { ...DEFAULT_AUTO, ...automation }
     : { ...DEFAULT_AUTO };
   const [form, setForm] = useState(initialForm);
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState("general");
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -82,19 +60,15 @@ function AutomationModal({ automation, policies, scripts, devices, groups, devic
     await base44.functions.invoke("netlockPolicies", {
       action,
       automationId: form.id,
-      data: form
+      data: form,
     });
     setSaving(false);
     onSave();
   };
 
-  const TABS = [["general", "General"], ["trigger", "Trigger"], ["action", "Action"], ["targets", "Targets"], ["conditions", "Conditions"]];
-
-  const TriggerIcon = TRIGGER_TYPES.find(t => t.value === form.trigger_type)?.icon || Zap;
-
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+      <div className="bg-card border border-border rounded-xl w-full max-w-lg flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-border">
           <h2 className="font-semibold text-foreground flex items-center gap-2">
             <Zap className="h-4 w-4 text-yellow-500" />
@@ -103,294 +77,66 @@ function AutomationModal({ automation, policies, scripts, devices, groups, devic
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
 
-        <div className="flex border-b border-border px-2 flex-shrink-0 overflow-x-auto">
-          {TABS.map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)}
-              className={`px-3 py-2 text-xs font-medium border-b-2 whitespace-nowrap transition-colors ${tab === k ? "border-yellow-500 text-yellow-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <div className="p-4 space-y-4">
+          {/* Name */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Name *</label>
+            <Input value={form.name} onChange={e => set("name", e.target.value)} placeholder="Automation name" />
+          </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {tab === "general" && (
-            <>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Automation Name *</label>
-                <Input value={form.name} onChange={e => set("name", e.target.value)} placeholder="e.g. Nightly Patch Install" />
-              </div>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Description</label>
-                <textarea value={form.description} onChange={e => set("description", e.target.value)}
-                  rows={3} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
-              </div>
-              <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
-                <input type="checkbox" id="auto-enabled" checked={form.enabled} onChange={e => set("enabled", e.target.checked)} className="rounded" />
-                <label htmlFor="auto-enabled" className="text-sm text-foreground">Automation Enabled</label>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Max Runs Per Day (0 = unlimited)</label>
-                  <Input type="number" min={0} value={form.max_runs_per_day} onChange={e => set("max_runs_per_day", Number(e.target.value))} />
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Cooldown (minutes)</label>
-                  <Input type="number" min={0} value={form.cooldown_minutes} onChange={e => set("cooldown_minutes", Number(e.target.value))} />
-                </div>
-              </div>
-            </>
-          )}
+          {/* Description */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Description</label>
+            <textarea value={form.description} onChange={e => set("description", e.target.value)}
+              rows={2} placeholder="Optional description"
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
+          </div>
 
-          {tab === "trigger" && (
-            <>
-              <div>
-                <label className="text-xs text-muted-foreground mb-2 block">Trigger Type</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {TRIGGER_TYPES.map(t => {
-                    const Icon = t.icon;
-                    return (
-                      <button key={t.value} onClick={() => set("trigger_type", t.value)}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm text-left transition-colors ${form.trigger_type === t.value ? "border-yellow-500 bg-yellow-500/10 text-yellow-600 dark:text-yellow-400" : "border-border hover:bg-muted"}`}>
-                        <Icon className="h-4 w-4 flex-shrink-0" />
-                        <span className="text-xs">{t.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {form.trigger_type === "schedule" && (
-                <div className="space-y-3 p-3 bg-muted rounded-lg">
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Schedule Type</label>
-                    <select value={form.schedule_type} onChange={e => set("schedule_type", e.target.value)}
-                      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                      <option value="once">One Time</option>
-                      <option value="hourly">Hourly</option>
-                      <option value="daily">Daily</option>
-                      <option value="weekly">Weekly</option>
-                      <option value="monthly">Monthly</option>
-                      <option value="cron">Custom (Cron)</option>
-                    </select>
-                  </div>
-                  {form.schedule_type === "cron" ? (
-                    <div>
-                      <label className="text-xs text-muted-foreground mb-1 block">Cron Expression</label>
-                      <Input value={form.schedule_cron} onChange={e => set("schedule_cron", e.target.value)} placeholder="0 3 * * *" />
-                      <p className="text-xs text-muted-foreground mt-1">Format: minute hour day month weekday</p>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-3">
-                      {form.schedule_type === "weekly" && (
-                        <div>
-                          <label className="text-xs text-muted-foreground mb-1 block">Day of Week</label>
-                          <select value={form.schedule_day} onChange={e => set("schedule_day", e.target.value)}
-                            className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                            {DAYS.map(d => <option key={d} value={d.toLowerCase()}>{d}</option>)}
-                          </select>
-                        </div>
-                      )}
-                      <div>
-                        <label className="text-xs text-muted-foreground mb-1 block">Time</label>
-                        <Input type="time" value={form.schedule_time} onChange={e => set("schedule_time", e.target.value)} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {form.trigger_type === "alert" && (
-                <div className="space-y-3 p-3 bg-muted rounded-lg">
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Alert Severity</label>
-                    <select value={form.alert_severity} onChange={e => set("alert_severity", e.target.value)}
-                      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                      <option value="info">Info</option>
-                      <option value="warning">Warning</option>
-                      <option value="critical">Critical</option>
-                      <option value="any">Any</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Alert Type (optional)</label>
-                    <Input value={form.alert_type} onChange={e => set("alert_type", e.target.value)} placeholder="e.g. disk, cpu, service" />
-                  </div>
-                </div>
-              )}
-
-              {["cpu_threshold", "disk_threshold", "ram_threshold"].includes(form.trigger_type) && (
-                <div className="space-y-3 p-3 bg-muted rounded-lg">
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Threshold Value (%)</label>
-                    <Input type="number" min={1} max={100} value={form.threshold_value} onChange={e => set("threshold_value", Number(e.target.value))} />
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Duration (minutes before triggering)</label>
-                    <Input type="number" min={1} value={form.threshold_duration} onChange={e => set("threshold_duration", Number(e.target.value))} />
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          {tab === "action" && (
-            <>
-              <div>
-                <label className="text-xs text-muted-foreground mb-2 block">Action Type</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {ACTION_TYPES.map(a => (
-                    <button key={a.value} onClick={() => set("action_type", a.value)}
-                      className={`px-3 py-2 rounded-lg border text-xs text-left transition-colors ${form.action_type === a.value ? "border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400" : "border-border hover:bg-muted"}`}>
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {form.action_type === "run_script" && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Script</label>
-                  <select value={form.script_id} onChange={e => set("script_id", e.target.value)}
-                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                    <option value="">-- Select Script --</option>
-                    {scripts.map(s => <option key={s.id || s._id} value={s.id || s._id}>{s.name}</option>)}
-                  </select>
-                </div>
-              )}
-
-              {form.action_type === "apply_policy" && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Policy</label>
-                  <select value={form.policy_id} onChange={e => set("policy_id", e.target.value)}
-                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                    <option value="">-- Select Policy --</option>
-                    {policies.map(p => <option key={p.id || p._id} value={p.id || p._id}>{p.name}</option>)}
-                  </select>
-                </div>
-              )}
-
-              {(form.action_type === "send_alert" || form.action_type === "send_email") && (
-                <>
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Message</label>
-                    <textarea value={form.notification_message} onChange={e => set("notification_message", e.target.value)}
-                      rows={3} placeholder="Alert message..."
-                      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
-                  </div>
-                  {form.action_type === "send_email" && (
-                    <div>
-                      <label className="text-xs text-muted-foreground mb-1 block">Recipients (comma-separated emails)</label>
-                      <Input value={form.email_recipients} onChange={e => set("email_recipients", e.target.value)} placeholder="admin@company.com, tech@company.com" />
-                    </div>
-                  )}
-                </>
-              )}
-            </>
-          )}
-
-          {tab === "targets" && (
-            <>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Apply To</label>
-                <select value={form.target_type} onChange={e => set("target_type", e.target.value)}
-                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                  <option value="all">All Devices</option>
-                  <option value="groups">Specific Groups</option>
-                  <option value="nodes">Specific Devices</option>
-                </select>
-              </div>
-              {form.target_type === "groups" && groups.length > 0 && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Groups</label>
-                  <div className="space-y-1 max-h-40 overflow-y-auto border border-border rounded-lg p-2">
-                    {groups.map(g => (
-                      <label key={g.id || g._id} className="flex items-center gap-2 text-xs">
-                        <input type="checkbox"
-                          checked={form.target_groups?.includes(g.id || g._id)}
-                          onChange={e => {
-                            const id = g.id || g._id;
-                            set("target_groups", e.target.checked
-                              ? [...(form.target_groups || []), id]
-                              : (form.target_groups || []).filter(x => x !== id));
-                          }} />
-                        {g.name || g.meshname || g.id}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {form.target_type === "nodes" && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Devices ({devices.length})</label>
-                  {devicesLoading || devices.length === 0 ? (
-                    <div className="flex items-center justify-center py-6 border border-border rounded-lg text-xs text-muted-foreground gap-2">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> {devicesLoading ? "Loading devices..." : "No devices found"}
-                    </div>
-                  ) : (
-                    <div className="space-y-1 max-h-48 overflow-y-auto border border-border rounded-lg p-2">
-                      {devices.map(d => (
-                        <label key={d.id} className="flex items-center gap-2 text-xs cursor-pointer hover:bg-muted px-1 py-0.5 rounded">
-                          <input type="checkbox"
-                            checked={(form.target_nodes || []).includes(d.id)}
-                            onChange={e => {
-                              set("target_nodes", e.target.checked
-                                ? [...(form.target_nodes || []), d.id]
-                                : (form.target_nodes || []).filter(x => x !== d.id));
-                            }} />
-                          <span className="font-medium">{d.device_name || d.name}</span>
-                          {d.tenant_name && <span className="text-muted-foreground">· {d.tenant_name}</span>}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-
-          {tab === "conditions" && (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">Optional: Add extra conditions that must be met before the automation runs.</p>
-              {(form.conditions || []).map((cond, idx) => (
-                <div key={idx} className="flex items-center gap-2 p-2 bg-muted rounded-lg">
-                  <select value={cond.field} onChange={e => {
-                    const conditions = [...form.conditions];
-                    conditions[idx] = { ...cond, field: e.target.value };
-                    set("conditions", conditions);
-                  }} className="rounded bg-background border border-input text-xs px-2 py-1">
-                    <option value="time_of_day">Time of Day</option>
-                    <option value="device_uptime">Device Uptime (hrs)</option>
-                    <option value="last_patch_days">Days Since Last Patch</option>
-                  </select>
-                  <select value={cond.operator} onChange={e => {
-                    const conditions = [...form.conditions];
-                    conditions[idx] = { ...cond, operator: e.target.value };
-                    set("conditions", conditions);
-                  }} className="rounded bg-background border border-input text-xs px-2 py-1">
-                    <option value="gt">Greater than</option>
-                    <option value="lt">Less than</option>
-                    <option value="eq">Equal to</option>
-                  </select>
-                  <Input value={cond.value} onChange={e => {
-                    const conditions = [...form.conditions];
-                    conditions[idx] = { ...cond, value: e.target.value };
-                    set("conditions", conditions);
-                  }} className="h-7 text-xs flex-1" placeholder="Value" />
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500 flex-shrink-0"
-                    onClick={() => set("conditions", form.conditions.filter((_, i) => i !== idx))}>
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              ))}
-              <Button size="sm" variant="outline" className="h-7 text-xs gap-1"
-                onClick={() => set("conditions", [...(form.conditions || []), { field: "time_of_day", operator: "gt", value: "" }])}>
-                <Plus className="h-3.5 w-3.5" /> Add Condition
-              </Button>
+          {/* Category & Sub-category */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
+              <select value={form.category} onChange={e => set("category", Number(e.target.value))}
+                className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
             </div>
-          )}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Sub-category</label>
+              <select value={form.sub_category} onChange={e => set("sub_category", Number(e.target.value))}
+                className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                {SUB_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Trigger */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Trigger</label>
+            <Input value={form.trigger} onChange={e => set("trigger", e.target.value)}
+              placeholder="e.g. Remote(Auth) + Monitoring, Schedule, On Alert" />
+            <p className="text-xs text-muted-foreground mt-1">Describes what triggers this automation on the NetLock server.</p>
+          </div>
+
+          {/* Condition */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Condition</label>
+            <select value={form.condition} onChange={e => set("condition", Number(e.target.value))}
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+              {CONDITIONS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          </div>
+
+          {/* Expected Result */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Expected Result / Target</label>
+            <Input value={form.expected_result} onChange={e => set("expected_result", e.target.value)}
+              placeholder="e.g. device name, policy name, outcome description" />
+            <p className="text-xs text-muted-foreground mt-1">What this automation should do or which device/policy it targets.</p>
+          </div>
         </div>
 
-        <div className="flex justify-end gap-2 p-4 border-t border-border flex-shrink-0">
+        <div className="flex justify-end gap-2 p-4 border-t border-border">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={saving || !form.name} className="bg-yellow-600 hover:bg-yellow-700 gap-1.5">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -404,10 +150,6 @@ function AutomationModal({ automation, policies, scripts, devices, groups, devic
 
 export default function RMMAutomations({ devices = [] }) {
   const [automations, setAutomations] = useState([]);
-  const [policies, setPolicies] = useState([]);
-  const [scripts, setScripts] = useState([]);
-  const [groups, setGroups] = useState([]);
-  const [netlockDevices, setNetlockDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -419,18 +161,8 @@ export default function RMMAutomations({ devices = [] }) {
     setLoading(true);
     setApiError(null);
     try {
-      const [aRes, pRes, sRes, gRes, dRes] = await Promise.all([
-        base44.functions.invoke("netlockPolicies", { action: "list_automations" }),
-        base44.functions.invoke("netlockPolicies", { action: "list_policies" }),
-        base44.functions.invoke("netlockPolicies", { action: "list_scripts" }),
-        base44.functions.invoke("netlockPolicies", { action: "list_groups" }),
-        base44.functions.invoke("netlockPolicies", { action: "list_devices_with_policies" }),
-      ]);
+      const aRes = await base44.functions.invoke("netlockPolicies", { action: "list_automations" });
       setAutomations(aRes.data?.automations || []);
-      setPolicies(pRes.data?.policies || []);
-      setScripts(sRes.data?.scripts || []);
-      setGroups(gRes.data?.groups || []);
-      setNetlockDevices(dRes.data?.devices || []);
     } catch (e) {
       setApiError(e.message);
     }
@@ -588,11 +320,6 @@ export default function RMMAutomations({ devices = [] }) {
       {showModal && (
         <AutomationModal
           automation={editAuto}
-          policies={policies}
-          scripts={scripts}
-          devices={netlockDevices}
-          devicesLoading={loading}
-          groups={groups}
           onSave={() => { setShowModal(false); load(); }}
           onClose={() => setShowModal(false)}
         />
