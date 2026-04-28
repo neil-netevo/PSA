@@ -223,7 +223,11 @@ export default function Invoices() {
       return true;
     })
     .sort((a, b) => {
-      const av = a[sortField] || ""; const bv = b[sortField] || "";
+      const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
+      const numFields = ["total", "subtotal", "vat_amount", "amount_paid"];
+      if (numFields.includes(sortField)) {
+        return sortDir === "asc" ? (parseFloat(av) || 0) - (parseFloat(bv) || 0) : (parseFloat(bv) || 0) - (parseFloat(av) || 0);
+      }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     });
 
