@@ -10,13 +10,9 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const { action } = body;
 
-  // Called by Twilio webhook when a call comes in (no auth required - validated by shared secret)
+  // Called by Twilio webhook when a call comes in
   if (action === "twilio_webhook") {
-    const { From, secret } = body;
-    const expectedSecret = Deno.env.get("CLI_WEBHOOK_SECRET") || "cli_secret_123";
-    if (secret !== expectedSecret) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const { From } = body;
 
     if (!From) return Response.json({ ok: true });
 
