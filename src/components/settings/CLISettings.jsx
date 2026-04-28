@@ -14,12 +14,8 @@ export default function CLISettings() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const appId = import.meta.env.VITE_BASE44_APP_ID;
-    if (appId) {
-      setWebhookUrl(`https://api.base44.com/api/apps/${appId}/functions/cliReceive`);
-    } else {
-      setWebhookUrl("Go to Dashboard → Code → Functions → incomingCall to copy the URL");
-    }
+    // Use the app's own URL — HiHi opens this page in a browser, it processes the call then closes
+    setWebhookUrl(`${window.location.origin}/cli-receive`);
 
     // Load enabled setting
     base44.entities.AppSetting.filter({ key: "cli_enabled" }).then(res => {
