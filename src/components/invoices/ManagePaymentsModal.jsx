@@ -7,7 +7,7 @@ import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 const statusColors = { Draft: "slate", Sent: "blue", Paid: "green", Overdue: "red", Cancelled: "slate", Partial: "yellow" };
 
 function computeStatus(total, paid, dueDate, currentStatus) {
-  if (currentStatus === "Draft" || currentStatus === "Cancelled") return currentStatus;
+  if (currentStatus === "Cancelled") return currentStatus;
   if (total > 0 && paid >= total) return "Paid";
   if (paid > 0 && paid < total) return "Partial";
   if (dueDate && new Date(dueDate) < new Date() && paid < total) return "Overdue";

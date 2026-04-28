@@ -40,7 +40,7 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const computeStatus = (total, paid, dueDate, currentStatus) => {
-    if (currentStatus === "Draft" || currentStatus === "Cancelled") return currentStatus;
+    if (currentStatus === "Cancelled") return currentStatus;
     if (total > 0 && paid >= total) return "Paid";
     if (paid > 0 && paid < total) return "Partial";
     if (dueDate && new Date(dueDate) < new Date() && paid < total) return "Overdue";
