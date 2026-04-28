@@ -66,10 +66,10 @@ const DEFAULT_AUTO = {
 };
 
 function AutomationModal({ automation, policies, scripts, devices, groups, onSave, onClose }) {
-  // Merge stored json_data back into the form so edits show existing values
+  // Merge defaults with all stored fields (backend spreads json blob at top level)
   const initialForm = automation
-    ? { ...DEFAULT_AUTO, ...automation, ...(automation.json_data || {}) }
-    : DEFAULT_AUTO;
+    ? { ...DEFAULT_AUTO, ...automation }
+    : { ...DEFAULT_AUTO };
   const [form, setForm] = useState(initialForm);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("general");

@@ -163,11 +163,11 @@ Deno.serve(async (req) => {
     // ── AUTOMATIONS (real NetLock table) ──────────────────────────────────
     if (action === "list_automations") {
       const [rows] = await conn.query(`SELECT * FROM automations ORDER BY id DESC`);
-      const automations = rows.map(r => ({
-        ...r,
-        json_data: parseJson(r.json),
-        enabled: true,
-      }));
+      const automations = rows.map(r => {
+        const jsonData = parseJson(r.json) || {};
+        // Spread stored json blob on top so all form fields are at the top level
+        return { ...jsonData, ...r, id: r.id, json_data: jsonData, enabled: true };
+      });
       return Response.json({ success: true, automations });
     }
 
