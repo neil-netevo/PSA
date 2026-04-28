@@ -10,6 +10,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/layout/NotificationBell";
 import TicketWindowManager from "@/components/tickets/TicketWindowManager";
+import CLIPopup from "@/components/layout/CLIPopup";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
 const navItems = [
@@ -229,6 +230,7 @@ export default function AppLayout() {
         </main>
       </div>
       <TicketWindowManager clients={clients} onRefresh={() => {}} />
+      <CLIPopup clients={clients} />
     </div>
   );
 }
