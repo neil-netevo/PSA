@@ -17,7 +17,7 @@ function BoolRow({ label, value }) {
   );
 }
 
-function Section({ icon: Icon, title, children, defaultOpen = false, color = "blue" }) {
+function Section({ icon, title, children, defaultOpen = false, color = "blue" }) {
   const [open, setOpen] = useState(defaultOpen);
   const colors = {
     blue: "text-blue-500 bg-blue-50 dark:bg-blue-900/20",
