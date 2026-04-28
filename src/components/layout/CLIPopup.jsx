@@ -57,20 +57,34 @@ export default function CLIPopup({ clients = [] }) {
   useEffect(() => {
     if (!clients.length) return;
 
-    const poll = async () => {
-      try {
-        const res = await base44.functions.invoke("incomingCall", { action: "poll" });
-        const incoming = res.data?.calls || [];
-        if (incoming.length > 0) {
-          const processed = await Promise.all(incoming.map(c => processCall(c.from)));
-          setCalls(prev => [...prev, ...processed]);
+    // Listen for CLI calls stored in localStorage by CLIReceive page
+    const handleStorageChange = () => {
+      const keys = Object.keys(localStorage);
+      const cliKeys = keys.filter(k => k.startsWith("cli_incoming_"));
+      
+      cliKeys.forEach(async key => {
+        const data = JSON.parse(localStorage.getItem(key) || "{}");
+        if (data.from) {
+          const processed = await processCall(data.from);
+          setCalls(prev => [...prev, processed]);
+          localStorage.removeItem(key);
         }
-      } catch {}
+      });
     };
 
-    poll();
-    const interval = setInterval(poll, 1000);
-    return () => clearInterval(interval);
+    // Check on mount (in case call came in before component mounted)
+    handleStorageChange();
+    
+    // Listen for storage events from other tabs/popups
+    window.addEventListener("storage", handleStorageChange);
+    
+    // Also check periodically as fallback (in case storage event doesn't fire)
+    const interval = setInterval(handleStorageChange, 500);
+    
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      clearInterval(interval);
+    };
   }, [clients, processCall]);
 
   const dismiss = (idx) => setCalls(prev => prev.filter((_, i) => i !== idx));
