@@ -81,27 +81,27 @@ export default function CLISettings() {
         </div>
       </div>
 
-      {/* Webhook URL */}
+      {/* HiHi Setup */}
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-        <p className="text-sm font-medium text-foreground">HiHi Webhook URL</p>
+        <p className="text-sm font-medium text-foreground">HiHi Configuration</p>
         <p className="text-xs text-muted-foreground">
-          Paste this URL into your HiHi phone system's CLI/webhook settings. HiHi will POST the caller's number to this endpoint on every incoming call.
+          In HiHi, go to <strong>Events → Call Events</strong>, add a <strong>Call: Ringing</strong> event, leave the <strong>Program</strong> field blank, and paste the following into the <strong>Parameters</strong> field:
         </p>
         <div className="flex gap-2">
           <div className="flex-1 bg-muted rounded-lg px-3 py-2 text-xs font-mono text-foreground break-all select-all">
-            {webhookUrl || "Loading..."}
+            {webhookUrl ? `${webhookUrl}?cli=%Call\\CallerContact\\Tel%` : "Loading..."}
           </div>
-          <Button variant="outline" size="sm" onClick={copyUrl} className="flex-shrink-0 gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(`${webhookUrl}?cli=%Call\\CallerContact\\Tel%`); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className="flex-shrink-0 gap-1.5">
             {copied ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied!" : "Copy"}
           </Button>
         </div>
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 text-xs text-blue-600 flex gap-2">
+        <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 text-xs text-amber-700 flex gap-2">
           <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
           <div>
-            <strong>Tip:</strong> The webhook accepts both JSON and form-encoded POST requests and auto-detects common caller ID field names
-            (<code className="bg-blue-500/10 px-1 rounded">cli</code>, <code className="bg-blue-500/10 px-1 rounded">From</code>, <code className="bg-blue-500/10 px-1 rounded">caller_id</code>, <code className="bg-blue-500/10 px-1 rounded">number</code>, etc.).
-            If HiHi uses a different field name, let your developer know.
+            <strong>Important:</strong> Leave the <strong>Program</strong> field blank in HiHi — this makes it open the URL as a browser window.
+            HiHi will replace <code className="bg-amber-500/10 px-1 rounded">%Call\CallerContact\Tel%</code> with the actual caller number automatically.
+            The browser window will open briefly and close — this is normal.
           </div>
         </div>
       </div>
@@ -110,7 +110,7 @@ export default function CLISettings() {
       <div className="bg-card border border-border rounded-xl p-4 space-y-2">
         <p className="text-sm font-medium text-foreground">How it works</p>
         <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal list-inside">
-          <li>HiHi sends the incoming caller's number to the webhook above.</li>
+          <li>HiHi opens a browser window with the caller's number in the URL.</li>
           <li>The app matches the number against client phone fields (Business No., Mobile, Home No., Caller ID).</li>
           <li>A popup appears for all logged-in staff showing the client name, status, and recent open tickets.</li>
           <li>Staff can click to open the client or create a new ticket directly from the popup.</li>
