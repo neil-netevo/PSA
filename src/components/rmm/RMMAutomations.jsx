@@ -324,16 +324,16 @@ function AutomationModal({ automation, policies, scripts, devices, groups, onSav
                   <label className="text-xs text-muted-foreground mb-1 block">Devices</label>
                   <div className="space-y-1 max-h-48 overflow-y-auto border border-border rounded-lg p-2">
                     {devices.map(d => (
-                      <label key={d.nodeid || d.id} className="flex items-center gap-2 text-xs">
+                      <label key={d.id} className="flex items-center gap-2 text-xs cursor-pointer">
                         <input type="checkbox"
-                          checked={form.target_nodes?.includes(d.nodeid || d.id)}
+                          checked={(form.target_nodes || []).includes(d.id)}
                           onChange={e => {
-                            const id = d.nodeid || d.id;
                             set("target_nodes", e.target.checked
-                              ? [...(form.target_nodes || []), id]
-                              : (form.target_nodes || []).filter(x => x !== id));
+                              ? [...(form.target_nodes || []), d.id]
+                              : (form.target_nodes || []).filter(x => x !== d.id));
                           }} />
-                        {d.name || d.hostname}
+                        <span>{d.device_name || d.name}</span>
+                        {d.tenant_name && <span className="text-muted-foreground">· {d.tenant_name}</span>}
                       </label>
                     ))}
                   </div>
@@ -401,6 +401,7 @@ export default function RMMAutomations({ devices = [] }) {
   const [policies, setPolicies] = useState([]);
   const [scripts, setScripts] = useState([]);
   const [groups, setGroups] = useState([]);
+  const [netlockDevices, setNetlockDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -412,16 +413,18 @@ export default function RMMAutomations({ devices = [] }) {
     setLoading(true);
     setApiError(null);
     try {
-      const [aRes, pRes, sRes, gRes] = await Promise.all([
+      const [aRes, pRes, sRes, gRes, dRes] = await Promise.all([
         base44.functions.invoke("netlockPolicies", { action: "list_automations" }),
         base44.functions.invoke("netlockPolicies", { action: "list_policies" }),
         base44.functions.invoke("netlockPolicies", { action: "list_scripts" }),
         base44.functions.invoke("netlockPolicies", { action: "list_groups" }),
+        base44.functions.invoke("netlockPolicies", { action: "list_devices_with_policies" }),
       ]);
       setAutomations(aRes.data?.automations || []);
       setPolicies(pRes.data?.policies || []);
       setScripts(sRes.data?.scripts || []);
       setGroups(gRes.data?.groups || []);
+      setNetlockDevices(dRes.data?.devices || []);
     } catch (e) {
       setApiError(e.message);
     }
@@ -581,7 +584,7 @@ export default function RMMAutomations({ devices = [] }) {
           automation={editAuto}
           policies={policies}
           scripts={scripts}
-          devices={devices}
+          devices={netlockDevices}
           groups={groups}
           onSave={() => { setShowModal(false); load(); }}
           onClose={() => setShowModal(false)}
