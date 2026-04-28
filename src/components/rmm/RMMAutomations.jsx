@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Zap, Plus, Pencil, Trash2, RefreshCw, Search, X, Save, Loader2,
-  AlertTriangle, Play, Clock, ChevronRight, ToggleLeft, ToggleRight
+  AlertTriangle, Play, ChevronRight, ToggleLeft, ToggleRight
 } from "lucide-react";
 
 // NetLock category codes (category field)
@@ -195,23 +195,8 @@ export default function RMMAutomations({ devices = [] }) {
     (a.name || "").toLowerCase().includes(search.toLowerCase())
   );
 
-  const getTriggerLabel = (a) => {
-    if (a.trigger) return a.trigger;
-    return TRIGGER_TYPES.find(t => t.value === a.trigger_type)?.label || a.trigger_type || "Default";
-  };
-  const getActionLabel = (a) => {
-    if (a.expected_result) return a.expected_result;
-    return ACTION_TYPES.find(x => x.value === a.action_type)?.label || a.action_type || "—";
-  };
-
-  const getScheduleText = (a) => {
-    if (a.trigger_type !== "schedule") return null;
-    const parts = [];
-    if (a.schedule_type) parts.push(a.schedule_type);
-    if (a.schedule_day) parts.push(`(${a.schedule_day})`);
-    if (a.schedule_time) parts.push(`at ${a.schedule_time}`);
-    return parts.join(" ");
-  };
+  const getTriggerLabel = (a) => a.trigger || "—";
+  const getActionLabel = (a) => a.expected_result || "—";
 
   return (
     <div className="p-6 space-y-4">
@@ -260,14 +245,12 @@ export default function RMMAutomations({ devices = [] }) {
       ) : (
         <div className="space-y-3">
           {filtered.map(a => {
-            const TIcon = TRIGGER_TYPES.find(t => t.value === a.trigger_type)?.icon || Clock;
-            const schedText = getScheduleText(a);
             return (
               <div key={a.id || a._id} className={`bg-card border rounded-xl p-4 transition-colors ${a.enabled !== false ? "border-border hover:border-yellow-500/40" : "border-border opacity-60"}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     <div className={`h-9 w-9 rounded-lg flex items-center justify-center flex-shrink-0 ${a.enabled !== false ? "bg-yellow-500/10" : "bg-muted"}`}>
-                      <TIcon className={`h-4 w-4 ${a.enabled !== false ? "text-yellow-500" : "text-muted-foreground"}`} />
+                      <Zap className={`h-4 w-4 ${a.enabled !== false ? "text-yellow-500" : "text-muted-foreground"}`} />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -281,7 +264,6 @@ export default function RMMAutomations({ devices = [] }) {
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                           <ChevronRight className="h-3 w-3" />
                           <span className="text-foreground font-medium">{getTriggerLabel(a)}</span>
-                          {schedText && <span className="text-muted-foreground">· {schedText}</span>}
                         </span>
                         <span className="text-xs text-muted-foreground">→</span>
                         <span className="text-xs font-medium text-blue-500">{getActionLabel(a)}</span>
