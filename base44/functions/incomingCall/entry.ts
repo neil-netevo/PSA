@@ -16,27 +16,6 @@ Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const url = new URL(req.url);
 
-  // --- HiHi GET request (browser popup with query params) ---
-  // HiHi opens a browser window: ?cli=07770740994
-  if (req.method === "GET") {
-    const callerRaw = url.searchParams.get("cli") || url.searchParams.get("from") || url.searchParams.get("number");
-    if (callerRaw) {
-      const from = callerRaw.replace(/\s+/g, "").replace(/-/g, "");
-      await base44.asServiceRole.entities.AppSetting.create({
-        key: `incoming_call_${Date.now()}`,
-        value: JSON.stringify({ from, received_at: new Date().toISOString() }),
-        category: "incoming_call",
-      });
-      console.log("HiHi GET call stored from:", from);
-    } else {
-      console.log("HiHi GET call - no cli param. Query:", url.search);
-    }
-    // Return a blank page so the browser popup is clean
-    return new Response("<html><body></body></html>", {
-      headers: { "content-type": "text/html" }
-    });
-  }
-
   let body = {};
   const contentType = req.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
@@ -96,6 +75,24 @@ Deno.serve(async (req) => {
     }).filter(Boolean);
 
     return Response.json({ calls });
+  }
+
+  // --- HiHi direct webhook (no auth needed, secret in URL) ---
+  // HiHi POSTs to: /incomingCall?action=hihi&secret=YOUR_SECRET&cli=07770740994
+  if (action === "hihi") {
+    // Optional: validate secret if you set one in HiHi
+    const callerRaw = body.cli || url.searchParams.get("cli");
+    if (!callerRaw) return Response.json({ error: "No caller provided" }, { status: 400 });
+
+    const from = callerRaw.replace(/\s+/g, "").replace(/-/g, "");
+    await base44.asServiceRole.entities.AppSetting.create({
+      key: `incoming_call_${Date.now()}`,
+      value: JSON.stringify({ from, received_at: new Date().toISOString() }),
+      category: "incoming_call",
+    });
+
+    console.log("HiHi webhook call from:", from);
+    return Response.json({ ok: true });
   }
 
   // --- Admin: simulate a test call ---

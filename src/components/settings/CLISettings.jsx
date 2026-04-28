@@ -14,8 +14,8 @@ export default function CLISettings() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    // Use the app's own URL — HiHi opens this page in a browser, it processes the call then closes
-    setWebhookUrl(`${window.location.origin}/cli-receive`);
+    // Store webhook URL for reference
+    setWebhookUrl(window.location.origin);
 
     // Load enabled setting
     base44.entities.AppSetting.filter({ key: "cli_enabled" }).then(res => {
@@ -81,23 +81,21 @@ export default function CLISettings() {
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <p className="text-sm font-medium text-foreground">HiHi Configuration</p>
         <p className="text-xs text-muted-foreground">
-          In HiHi, go to <strong>Events → Call Events</strong>, add a <strong>Call: Ringing</strong> event, leave the <strong>Program</strong> field blank, and paste the following into the <strong>Parameters</strong> field:
+          In HiHi, go to <strong>Events → Call Events</strong>, add a <strong>Call: Ringing</strong> event, set the <strong>Program</strong> to <code className="bg-muted px-1 rounded">POST</code>, and paste the following into the <strong>Parameters</strong> field:
         </p>
         <div className="flex gap-2">
           <div className="flex-1 bg-muted rounded-lg px-3 py-2 text-xs font-mono text-foreground break-all select-all">
-            {webhookUrl ? `${webhookUrl}?cli=%Call\\CallerContact\\Tel%` : "Loading..."}
+            {`https://${window.location.hostname}/api/functions/incomingCall?action=hihi&cli=%Call\\CallerContact\\Tel%`}
           </div>
-          <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(`${webhookUrl}?cli=%Call\\CallerContact\\Tel%`); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className="flex-shrink-0 gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(`https://${window.location.hostname}/api/functions/incomingCall?action=hihi&cli=%Call\\CallerContact\\Tel%`); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className="flex-shrink-0 gap-1.5">
             {copied ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied!" : "Copy"}
           </Button>
         </div>
-        <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 text-xs text-amber-700 flex gap-2">
+        <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 text-xs text-blue-700 flex gap-2">
           <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
           <div>
-            <strong>Important:</strong> Leave the <strong>Program</strong> field blank in HiHi — this makes it open the URL as a browser window.
-            HiHi will replace <code className="bg-amber-500/10 px-1 rounded">%Call\CallerContact\Tel%</code> with the actual caller number automatically.
-            The browser window will open and <strong>close itself automatically</strong> — this is normal.
+            <strong>How it works:</strong> HiHi will POST the caller number directly to this endpoint. The app polls every second and shows the popup within 1 second of the call arriving.
           </div>
         </div>
       </div>
