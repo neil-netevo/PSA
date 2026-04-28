@@ -6,7 +6,7 @@ import {
   ShieldCheck, Plus, Pencil, Trash2, RefreshCw, Search, X,
   Save, Loader2, Monitor, Settings2, Lock, Globe, ChevronRight,
   Users, AlertTriangle, CheckCircle2, Eye, Shield, Cpu, Wifi,
-  FileText, Layers, ToggleLeft, ToggleRight
+  FileText, Layers, ToggleLeft, ToggleRight, Copy
 } from "lucide-react";
 import PolicyDetailPanel from "./PolicyDetailPanel";
 
@@ -231,6 +231,10 @@ export default function RMMPolicies({ devices = [] }) {
             policy={editPolicy}
             onClose={() => setShowForm(false)}
             onSaved={() => { setShowForm(false); load(); }}
+            onClone={() => {
+              const { id, ...rest } = editPolicy;
+              setEditPolicy({ ...rest, name: `${rest.name} (Copy)` });
+            }}
           />
         </div>
       )}
@@ -239,7 +243,7 @@ export default function RMMPolicies({ devices = [] }) {
 }
 
 // ── Inline Form Panel ────────────────────────────────────────────────────────
-function PolicyFormPanel({ policy, onClose, onSaved }) {
+function PolicyFormPanel({ policy, onClose, onSaved, onClone }) {
   const [form, setForm] = useState(policy ? { ...policy } : {
     name: "",
     description: "",
@@ -277,6 +281,11 @@ function PolicyFormPanel({ policy, onClose, onSaved }) {
       <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
         <h3 className="font-semibold text-foreground">{form.id ? "Edit Policy" : "New Policy"}</h3>
         <div className="flex gap-2">
+          {form.id && (
+            <Button variant="outline" size="sm" onClick={onClone} className="gap-1.5 text-amber-600 border-amber-300 hover:bg-amber-50">
+              <Copy className="h-3.5 w-3.5" /> Clone
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
           <Button size="sm" onClick={save} disabled={saving || !form.name} className="bg-blue-600 hover:bg-blue-700 gap-1.5">
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
