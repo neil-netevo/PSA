@@ -81,22 +81,20 @@ export default function CLISettings() {
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <p className="text-sm font-medium text-foreground">HiHi Configuration</p>
         <p className="text-xs text-muted-foreground">
-          In HiHi, go to <strong>Events → Call Events</strong>, add a <strong>Call: Ringing</strong> event, set the <strong>Program</strong> to <code className="bg-muted px-1 rounded">POST</code>, and paste the following into the <strong>Parameters</strong> field:
+          In HiHi, go to <strong>Events → Call Events</strong>, add a <strong>Call: Ringing</strong> event, set <strong>Program</strong> to <code className="bg-muted px-1 rounded">POST</code>, and paste this into <strong>Parameters</strong>:
         </p>
         <div className="flex gap-2">
           <div className="flex-1 bg-muted rounded-lg px-3 py-2 text-xs font-mono text-foreground break-all select-all">
-            {`https://${window.location.hostname}/api/functions/incomingCall?action=hihi&cli=%Call\\CallerContact\\Tel%`}
+            {`${window.location.origin}/api/functions/incomingCall?cli=%Call\\CallerContact\\Tel%`}
           </div>
-          <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(`https://${window.location.hostname}/api/functions/incomingCall?action=hihi&cli=%Call\\CallerContact\\Tel%`); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className="flex-shrink-0 gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/api/functions/incomingCall?cli=%Call\\CallerContact\\Tel%`); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className="flex-shrink-0 gap-1.5">
             {copied ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied!" : "Copy"}
           </Button>
         </div>
         <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 text-xs text-blue-700 flex gap-2">
           <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
-          <div>
-            <strong>How it works:</strong> HiHi will POST the caller number directly to this endpoint. The app polls every second and shows the popup within 1 second of the call arriving.
-          </div>
+          <div>Popup shows client name, status, and open tickets within 1 second of the incoming call.</div>
         </div>
       </div>
 
