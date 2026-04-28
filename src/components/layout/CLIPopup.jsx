@@ -36,17 +36,22 @@ export default function CLIPopup({ clients = [] }) {
 
   const processCall = useCallback(async (rawFrom) => {
     const client = matchClient(clients, rawFrom);
-    let tickets = [];
+    // Show popup immediately without waiting for ticket fetch
+    const result = { from: rawFrom, received_at: new Date().toISOString(), client, tickets: [] };
+    
+    // Fetch tickets asynchronously in background
     if (client) {
-      try {
-        // Get open tickets for this client
-        const all = await base44.entities.Ticket.filter({ client_id: client.id });
-        tickets = all.filter(t => !["Resolved", "Closed", "Cancelled"].includes(t.status))
+      base44.entities.Ticket.filter({ client_id: client.id })
+        .then(all => all.filter(t => !["Resolved", "Closed", "Cancelled"].includes(t.status))
           .sort((a, b) => (b.updated_date || "").localeCompare(a.updated_date || ""))
-          .slice(0, 5);
-      } catch {}
+          .slice(0, 5))
+        .then(tickets => {
+          setCalls(prev => prev.map(c => c.from === rawFrom ? { ...c, tickets } : c));
+        })
+        .catch(() => {});
     }
-    return { from: rawFrom, received_at: new Date().toISOString(), client, tickets };
+    
+    return result;
   }, [clients]);
 
   useEffect(() => {
@@ -64,7 +69,7 @@ export default function CLIPopup({ clients = [] }) {
     };
 
     poll();
-    const interval = setInterval(poll, 5000);
+    const interval = setInterval(poll, 1000);
     return () => clearInterval(interval);
   }, [clients, processCall]);
 
