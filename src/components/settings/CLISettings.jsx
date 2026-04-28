@@ -16,7 +16,7 @@ export default function CLISettings() {
   useEffect(() => {
     const appId = import.meta.env.VITE_BASE44_APP_ID;
     if (appId) {
-      setWebhookUrl(`https://api.base44.com/api/apps/${appId}/functions/incomingCall`);
+      setWebhookUrl(`https://api.base44.com/api/apps/${appId}/functions/cliReceive`);
     } else {
       setWebhookUrl("Go to Dashboard → Code → Functions → incomingCall to copy the URL");
     }
@@ -101,7 +101,7 @@ export default function CLISettings() {
           <div>
             <strong>Important:</strong> Leave the <strong>Program</strong> field blank in HiHi — this makes it open the URL as a browser window.
             HiHi will replace <code className="bg-amber-500/10 px-1 rounded">%Call\CallerContact\Tel%</code> with the actual caller number automatically.
-            The browser window will open briefly and close — this is normal.
+            The browser window will open and <strong>close itself automatically</strong> — this is normal.
           </div>
         </div>
       </div>
