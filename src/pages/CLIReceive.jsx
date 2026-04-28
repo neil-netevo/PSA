@@ -7,13 +7,13 @@ export default function CLIReceive() {
 
     if (callerRaw) {
       const from = callerRaw.replace(/\s+/g, "").replace(/-/g, "");
-      // Signal the main app instantly via localStorage
-      localStorage.setItem("cli_incoming_" + Date.now(), JSON.stringify({ from, received_at: new Date().toISOString() }));
-      // Trigger storage event for other tabs
-      window.dispatchEvent(new StorageEvent('storage', { key: 'cli_call', newValue: from }));
+      const key = "cli_incoming_" + Date.now();
+      localStorage.setItem(key, JSON.stringify({ from, received_at: new Date().toISOString() }));
+      // Wait for localStorage to flush, then close
+      setTimeout(() => window.close(), 50);
+    } else {
+      window.close();
     }
-
-    window.close();
   }, []);
 
   return null;

@@ -63,23 +63,28 @@ export default function CLIPopup({ clients = [] }) {
       const cliKeys = keys.filter(k => k.startsWith("cli_incoming_"));
       
       cliKeys.forEach(async key => {
-        const data = JSON.parse(localStorage.getItem(key) || "{}");
-        if (data.from) {
-          const processed = await processCall(data.from);
-          setCalls(prev => [...prev, processed]);
+        try {
+          const data = JSON.parse(localStorage.getItem(key) || "{}");
+          if (data.from) {
+            const processed = await processCall(data.from);
+            setCalls(prev => [...prev, processed]);
+          }
+        } catch (e) {
+          console.error("CLI popup error:", e);
+        } finally {
           localStorage.removeItem(key);
         }
       });
     };
 
-    // Check on mount (in case call came in before component mounted)
+    // Check on mount
     handleStorageChange();
     
-    // Listen for storage events from other tabs/popups
+    // Listen for storage events from popup windows
     window.addEventListener("storage", handleStorageChange);
     
-    // Also check periodically as fallback (in case storage event doesn't fire)
-    const interval = setInterval(handleStorageChange, 500);
+    // Poll frequently in case storage event doesn't fire reliably
+    const interval = setInterval(handleStorageChange, 200);
     
     return () => {
       window.removeEventListener("storage", handleStorageChange);
