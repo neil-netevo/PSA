@@ -85,7 +85,7 @@ export default function Invoices() {
   };
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
-  const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(i => i.id));
+  const toggleAll = (filtered) => setSelected(s => s.length === filtered.length ? [] : filtered.map(i => i.id));
 
   const bulkDelete = async () => {
     if (!confirm(`Delete ${selected.length} invoices?`)) return;
@@ -224,7 +224,7 @@ export default function Invoices() {
     })
     .sort((a, b) => {
       const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
-      const numFields = ["total", "subtotal", "vat_amount", "amount_paid"];
+      const numFields = ["total", "subtotal", "vat_amount", "amount_paid", "invoice_number"];
       if (numFields.includes(sortField)) {
         return sortDir === "asc" ? (parseFloat(av) || 0) - (parseFloat(bv) || 0) : (parseFloat(bv) || 0) - (parseFloat(av) || 0);
       }
@@ -521,7 +521,7 @@ export default function Invoices() {
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
-              <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
+              <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={() => toggleAll(filtered)} className="rounded" /></th>
               {[["invoice_number", "Invoice #"],
                ["client_id", "Client"], ["invoice_date", "Date"], ["due_date", "Due Date"], ["total", "Total"], ["amount_paid", "Paid"], ["status", "Status"]].map(([f, l]) => (
                 <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => handleSort(f)}>
