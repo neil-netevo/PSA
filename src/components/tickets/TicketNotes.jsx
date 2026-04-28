@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { MessageSquare, Lock, Globe, Plus, Trash2 } from "lucide-react";
+import { Lock, Globe, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import ReactQuill from "react-quill";
 
 export default function TicketNotes({ ticketId }) {
   const [notes, setNotes] = useState([]);
@@ -24,11 +25,12 @@ export default function TicketNotes({ ticketId }) {
   }, [ticketId]);
 
   const addNote = async () => {
-    if (!content.trim() || !ticketId) return;
+    const stripped = content.replace(/<[^>]*>/g, "").trim();
+    if (!stripped || !ticketId) return;
     setSaving(true);
     const note = await base44.entities.TicketNote.create({
       ticket_id: ticketId,
-      content: content.trim(),
+      content: content,
       is_public: isPublic,
       author_name: user?.full_name || user?.email || "Unknown"
     });
@@ -50,13 +52,21 @@ export default function TicketNotes({ ticketId }) {
     <div className="space-y-4">
       {/* Add note */}
       <div className="bg-slate-800 border border-slate-700 rounded-lg p-3 space-y-3">
-        <textarea
-          value={content}
-          onChange={e => setContent(e.target.value)}
-          placeholder="Add a note..."
-          rows={3}
-          className="w-full bg-slate-900 border border-slate-600 text-white text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-blue-500"
-        />
+        <div className="rounded-md overflow-hidden [&_.ql-toolbar]:bg-slate-700 [&_.ql-toolbar]:border-slate-600 [&_.ql-container]:border-slate-600 [&_.ql-editor]:bg-slate-900 [&_.ql-editor]:text-white [&_.ql-editor]:min-h-[80px] [&_.ql-editor]:text-sm [&_.ql-stroke]:stroke-slate-300 [&_.ql-fill]:fill-slate-300 [&_.ql-picker-label]:text-slate-300">
+          <ReactQuill
+            value={content}
+            onChange={setContent}
+            placeholder="Add a note..."
+            modules={{
+              toolbar: [
+                ["bold", "italic", "underline", "strike"],
+                [{ list: "ordered" }, { list: "bullet" }],
+                ["link"],
+                ["clean"],
+              ],
+            }}
+          />
+        </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
@@ -70,7 +80,7 @@ export default function TicketNotes({ ticketId }) {
               <Globe className="h-3 w-3" /> Public
             </button>
           </div>
-          <Button size="sm" onClick={addNote} disabled={saving || !content.trim()} className="bg-blue-600 hover:bg-blue-700 h-7 text-xs gap-1">
+          <Button size="sm" onClick={addNote} disabled={saving} className="bg-blue-600 hover:bg-blue-700 h-7 text-xs gap-1">
             <Plus className="h-3 w-3" /> {saving ? "Adding..." : "Add Note"}
           </Button>
         </div>
@@ -99,7 +109,7 @@ export default function TicketNotes({ ticketId }) {
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <p className="text-sm text-slate-200 whitespace-pre-wrap">{note.content}</p>
+              <div className="text-sm text-slate-200 prose prose-sm prose-invert max-w-none [&_a]:text-blue-400" dangerouslySetInnerHTML={{ __html: note.content }} />
             </div>
           ))}
         </div>
