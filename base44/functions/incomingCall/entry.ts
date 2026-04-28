@@ -14,8 +14,30 @@ function extractCaller(body) {
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  const url = new URL(req.url);
 
-  // Parse body — support both JSON and form-encoded
+  // --- HiHi GET request (browser popup with query params) ---
+  // HiHi opens a browser window: ?cli=07770740994
+  if (req.method === "GET") {
+    const callerRaw = url.searchParams.get("cli") || url.searchParams.get("from") || url.searchParams.get("number");
+    if (callerRaw) {
+      const from = callerRaw.replace(/\s+/g, "").replace(/-/g, "");
+      await base44.asServiceRole.entities.AppSetting.create({
+        key: `incoming_call_${Date.now()}`,
+        value: JSON.stringify({ from, received_at: new Date().toISOString() }),
+        category: "incoming_call",
+      });
+      console.log("HiHi GET call stored from:", from);
+    } else {
+      console.log("HiHi GET call - no cli param. Query:", url.search);
+    }
+    // Return a blank page so the browser popup is clean
+    return new Response("<html><body></body></html>", {
+      headers: { "content-type": "text/html" }
+    });
+  }
+
+  // Parse body — support both JSON and form-encoded (POST)
   let body = {};
   const contentType = req.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
@@ -26,12 +48,10 @@ Deno.serve(async (req) => {
       for (const [k, v] of formData.entries()) body[k] = v;
     }
   } else {
-    // Try JSON first, then form
     const text = await req.text().catch(() => "");
     try {
       body = JSON.parse(text);
     } catch {
-      // Try URL-encoded
       const params = new URLSearchParams(text);
       for (const [k, v] of params.entries()) body[k] = v;
     }
