@@ -37,7 +37,6 @@ Deno.serve(async (req) => {
     });
   }
 
-  // Parse body — support both JSON and form-encoded (POST)
   let body = {};
   const contentType = req.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
@@ -57,16 +56,15 @@ Deno.serve(async (req) => {
     }
   }
 
-  const { action } = body;
+  const { action, cli } = body;
 
   // --- HiHi / external phone system webhook ---
   // Called with no action field — just a raw call notification
   if (!action || action === "webhook") {
-    const callerRaw = extractCaller(body);
+    const callerRaw = cli || extractCaller(body);
     if (!callerRaw) {
-      // Log unknown payload for debugging
       console.log("Incoming call webhook - no caller found. Body keys:", Object.keys(body).join(", "));
-      return Response.json({ ok: true, debug: "no caller field detected", received: body });
+      return Response.json({ ok: true });
     }
 
     const from = callerRaw.replace(/\s+/g, "").replace(/-/g, "");
