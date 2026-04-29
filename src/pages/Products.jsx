@@ -159,6 +159,7 @@ export default function Products() {
 
   const browserFiltered = products
     .filter(p => !p.disabled)
+    .filter(p => !inStockOnly || (p.stock_quantity > 0))
     .filter(p => {
       if (browserCatFilter === "All") return true;
       const cat = categories.find(c => c.id === browserCatFilter);
@@ -403,6 +404,10 @@ export default function Products() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." className="pl-9" />
             </div>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
+              <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
+              In Stock Only
+            </label>
             <div className="flex border border-border rounded-md overflow-hidden flex-shrink-0">
               <button onClick={() => setBrowserViewMode("tiles")} className={`px-2 py-1.5 transition-colors ${browserViewMode === "tiles" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
                 <LayoutGrid className="h-4 w-4" />
