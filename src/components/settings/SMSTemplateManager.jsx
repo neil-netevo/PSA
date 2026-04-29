@@ -42,7 +42,9 @@ function getVariables(type) {
 const MAX_SMS_LENGTH = 160;
 const BLANK = { name: "", template_type: "general", trigger_status: "", body: "", is_active: true };
 
-export default function SMSTemplateManager({ ticketStatuses = [] }) {
+export default function SMSTemplateManager({ statuses = [] }) {
+  const ticketStatuses = statuses.filter(s => s.category === "Workshop" || s.category === "RMM/Service");
+  const invoiceStatuses = statuses.filter(s => s.category === "Invoice");
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
@@ -114,15 +116,15 @@ export default function SMSTemplateManager({ ticketStatuses = [] }) {
             </div>
           </div>
 
-          {editing.template_type === "ticket_status" && (
+          {(editing.template_type === "ticket_status" || editing.template_type === "invoice") && (
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Trigger Status</label>
               <select value={editing.trigger_status} onChange={e => setEditing(v => ({ ...v, trigger_status: e.target.value }))}
                 className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
                 <option value="">— Select a status —</option>
-                {ticketStatuses.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+                {(editing.template_type === "invoice" ? invoiceStatuses : ticketStatuses).map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
               </select>
-              <p className="text-xs text-muted-foreground mt-1">This SMS will be sent automatically when a ticket's status changes to this value.</p>
+              <p className="text-xs text-muted-foreground mt-1">This SMS will be sent automatically when the status changes to this value.</p>
             </div>
           )}
 

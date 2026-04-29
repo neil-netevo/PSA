@@ -286,11 +286,11 @@ export default function Settings() {
         )}
 
         {tab === "email_templates" && (
-          <EmailTemplateManager ticketStatuses={statuses} />
+          <EmailTemplateManager statuses={statuses} />
         )}
 
         {tab === "sms_templates" && (
-          <SMSTemplateManager ticketStatuses={statuses} />
+          <SMSTemplateManager statuses={statuses} />
         )}
 
         {tab === "syncro" && (
