@@ -96,6 +96,14 @@ Deno.serve(async (req) => {
       if (c.client_ref) clientRefMap[String(c.client_ref)] = c.id;
     }
 
+    // Build existing invoice map (syncro_invoice_id -> base44 invoice id) to avoid duplicates
+    const allExistingInvoices = await base44.asServiceRole.entities.Invoice.list();
+    const existingInvoiceMap = {};
+    for (const inv of allExistingInvoices) {
+      const sid = inv.custom_fields?.syncro_invoice_id;
+      if (sid) existingInvoiceMap[String(sid)] = inv.id;
+    }
+
     let created = 0;
     let updated = 0;
     const errors = [];
@@ -181,16 +189,14 @@ Deno.serve(async (req) => {
           },
         };
 
-        // Check if already imported
-        const existing = await base44.asServiceRole.entities.Invoice.filter({
-          'custom_fields.syncro_invoice_id': String(detail.id)
-        });
-
-        if (existing && existing.length > 0) {
-          await base44.asServiceRole.entities.Invoice.update(existing[0].id, invoiceData);
+        // Check if already imported using pre-built map
+        const existingId = existingInvoiceMap[String(detail.id)];
+        if (existingId) {
+          await base44.asServiceRole.entities.Invoice.update(existingId, invoiceData);
           updated++;
         } else {
-          await base44.asServiceRole.entities.Invoice.create(invoiceData);
+          const newInv = await base44.asServiceRole.entities.Invoice.create(invoiceData);
+          existingInvoiceMap[String(detail.id)] = newInv.id;
           created++;
         }
 

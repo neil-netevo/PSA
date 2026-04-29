@@ -107,6 +107,14 @@ Deno.serve(async (req) => {
       if (c.client_ref) clientRefMap[String(c.client_ref)] = c.id;
     }
 
+    // Build a map of syncro_asset_id -> existing base44 asset id
+    const allExistingAssets = await base44.asServiceRole.entities.Asset.list();
+    const existingAssetMap = {};
+    for (const a of allExistingAssets) {
+      const sid = a.custom_data?.syncro_asset_id;
+      if (sid) existingAssetMap[String(sid)] = a.id;
+    }
+
     let created = 0;
     let updated = 0;
     const errors = [];
@@ -144,16 +152,13 @@ Deno.serve(async (req) => {
           },
         };
 
-        // Check if already imported
-        const existing = await base44.asServiceRole.entities.Asset.filter({
-          'custom_data.syncro_asset_id': String(asset.id)
-        });
-
-        if (existing && existing.length > 0) {
-          await base44.asServiceRole.entities.Asset.update(existing[0].id, assetData);
+        const existingId = existingAssetMap[String(asset.id)];
+        if (existingId) {
+          await base44.asServiceRole.entities.Asset.update(existingId, assetData);
           updated++;
         } else {
-          await base44.asServiceRole.entities.Asset.create(assetData);
+          const newAsset = await base44.asServiceRole.entities.Asset.create(assetData);
+          existingAssetMap[String(asset.id)] = newAsset.id;
           created++;
         }
       } catch (e) {
