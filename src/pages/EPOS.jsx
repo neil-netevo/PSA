@@ -494,7 +494,7 @@ export default function EPOS() {
       </div>
 
       {/* Cart */}
-      <div className="w-80 flex flex-col bg-card border-l border-border">
+      <div className="w-80 flex flex-col bg-card border-l border-border overflow-hidden">
         <div className="p-3 border-b border-border">
           <div className="mb-2">
             <span className="text-xs text-muted-foreground">Customer <span className="italic">(leave blank for walk-in)</span></span>
@@ -532,7 +532,7 @@ export default function EPOS() {
           ))}
         </div>
 
-        <div className="border-t border-border p-3 space-y-1">
+        <div className="border-t border-border p-3 space-y-1 flex-shrink-0 bg-card">
           <div className="flex justify-between text-sm text-muted-foreground"><span>Subtotal</span><span>£{subtotal.toFixed(2)}</span></div>
           <div className="flex justify-between text-sm text-muted-foreground"><span>VAT</span><span>£{vatAmount.toFixed(2)}</span></div>
           <div className="flex justify-between text-lg font-bold text-foreground"><span>Total</span><span>£{total.toFixed(2)}</span></div>
