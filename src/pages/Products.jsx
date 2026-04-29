@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2 } from "lucide-react";
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +47,11 @@ const BOOL_FIELDS = ["taxable", "maintain_stock", "is_active", "disabled", "can_
 
 export default function Products() {
   const { user } = useAuth();
+  const [pageView, setPageView] = useState("list"); // "list" | "browser"
+  const [activeL1, setActiveL1] = useState(null);
+  const [activeL2, setActiveL2] = useState(null);
+  const [browserCatFilter, setBrowserCatFilter] = useState("All");
+  const [browserViewMode, setBrowserViewMode] = useState("tiles"); // "tiles" | "list"
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
@@ -147,6 +152,27 @@ export default function Products() {
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     });
 
+  // Browser view: category hierarchy
+  const l1Categories = categories.filter(c => !c.parent_id);
+  const l2Categories = activeL1 ? categories.filter(c => c.parent_id === activeL1) : [];
+  const l3Categories = activeL2 ? categories.filter(c => c.parent_id === activeL2) : [];
+
+  const browserFiltered = products
+    .filter(p => !p.disabled)
+    .filter(p => {
+      if (browserCatFilter === "All") return true;
+      const cat = categories.find(c => c.id === browserCatFilter);
+      if (!cat) return p.category_id === browserCatFilter;
+      // Include children
+      const childIds = categories.filter(c => c.parent_id === browserCatFilter).map(c => c.id);
+      const grandChildIds = categories.filter(c => childIds.includes(c.parent_id)).map(c => c.id);
+      return [browserCatFilter, ...childIds, ...grandChildIds].includes(p.category_id);
+    })
+    .filter(p => {
+      const q = search.toLowerCase();
+      return !q || p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
+    });
+
   const SortIcon = ({ field }) => sortField === field
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
@@ -224,8 +250,19 @@ export default function Products() {
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="h-6 w-6 text-blue-500" /> Products <span className="text-base font-normal text-muted-foreground">({filtered.length})</span></h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="h-6 w-6 text-blue-500" /> Products <span className="text-base font-normal text-muted-foreground">({pageView === "list" ? filtered.length : browserFiltered.length})</span></h1>
         <div className="flex gap-2">
+          {/* View toggle */}
+          <div className="flex border border-border rounded-lg overflow-hidden">
+            <button onClick={() => setPageView("list")} title="List View"
+              className={`px-3 py-2 flex items-center gap-1.5 text-sm transition-colors ${pageView === "list" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+              <Table2 className="h-4 w-4" /> List
+            </button>
+            <button onClick={() => setPageView("browser")} title="Category Browser"
+              className={`px-3 py-2 flex items-center gap-1.5 text-sm transition-colors ${pageView === "browser" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+              <LayoutGrid className="h-4 w-4" /> Browse
+            </button>
+          </div>
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={importCSV} />
           <Button variant="outline" size="sm" onClick={() => setShowTargetImport(true)} className="gap-1"><RefreshCw className="h-4 w-4" /> Target FTP</Button>
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4 mr-1" /> Import CSV</Button>
@@ -268,7 +305,7 @@ export default function Products() {
         </div>
       )}
 
-      {selected.length > 0 && (
+      {pageView === "list" && selected.length > 0 && (
         <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg">
           <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Activate</Button>
@@ -280,6 +317,7 @@ export default function Products() {
         </div>
       )}
 
+      {pageView === "list" && (
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -298,7 +336,9 @@ export default function Products() {
           In Stock Only
         </label>
       </div>
+      )}
       </div>
+      {pageView === "list" ? (
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       <div className="bg-card border border-border rounded-xl">
         <table className="w-full text-sm">
@@ -312,7 +352,6 @@ export default function Products() {
                   {col.key !== "photo" ? <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span> : ""}
                 </ResizableTh>
               ))}
-
             </tr>
           </thead>
           <tbody>
@@ -347,13 +386,111 @@ export default function Products() {
                   if (col.key === "last_ordered_date") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.last_ordered_date ? new Date(p.last_ordered_date).toLocaleDateString('en-GB') : "-"}</td>;
                   return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(p[col.key] ?? "-")}</td>;
                 })}
-
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       </div>
+      ) : (
+      /* Category Browser View */
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Category nav */}
+        <div className="flex-shrink-0 px-6 pb-3 space-y-2">
+          {/* Search bar */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." className="pl-9" />
+            </div>
+            <div className="flex border border-border rounded-md overflow-hidden flex-shrink-0">
+              <button onClick={() => setBrowserViewMode("tiles")} className={`px-2 py-1.5 transition-colors ${browserViewMode === "tiles" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+                <LayoutGrid className="h-4 w-4" />
+              </button>
+              <button onClick={() => setBrowserViewMode("list")} className={`px-2 py-1.5 transition-colors ${browserViewMode === "list" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+                <List className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+          {/* L1 */}
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            <button onClick={() => { setBrowserCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
+              className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${browserCatFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+              All
+            </button>
+            {l1Categories.map(cat => (
+              <button key={cat.id} onClick={() => { setActiveL1(cat.id); setActiveL2(null); setBrowserCatFilter(cat.id); }}
+                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+                {cat.name}
+              </button>
+            ))}
+          </div>
+          {/* L2 */}
+          {activeL1 && l2Categories.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
+              <button onClick={() => { setBrowserCatFilter(activeL1); setActiveL2(null); }}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL1 && !activeL2 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                All in category
+              </button>
+              {l2Categories.map(cat => (
+                <button key={cat.id} onClick={() => { setActiveL2(cat.id); setBrowserCatFilter(cat.id); }}
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                  {cat.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {/* L3 */}
+          {activeL2 && l3Categories.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1 pl-4">
+              <button onClick={() => setBrowserCatFilter(activeL2)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL2 ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                All in subcategory
+              </button>
+              {l3Categories.map(cat => (
+                <button key={cat.id} onClick={() => setBrowserCatFilter(cat.id)}
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === cat.id ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                  {cat.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {/* Product grid/list */}
+        <div className={`flex-1 overflow-y-auto px-6 pb-6 ${browserViewMode === "tiles" ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 content-start" : "flex flex-col gap-2"}`}>
+          {loading ? (
+            <div className="col-span-5 text-center text-muted-foreground py-12">Loading...</div>
+          ) : browserFiltered.length === 0 ? (
+            <div className="col-span-5 text-center text-muted-foreground py-12">No products found</div>
+          ) : browserFiltered.map(p => browserViewMode === "tiles" ? (
+            <button key={p.id} onDoubleClick={() => { setEditProduct(p); setShowModal(true); }} onClick={() => { setEditProduct(p); setShowModal(true); }}
+              className="bg-card border border-border rounded-xl p-3 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95">
+              {p.photo_url
+                ? <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />
+                : <div className="w-full h-20 bg-muted rounded-lg mb-2 flex items-center justify-center"><Package className="h-8 w-8 text-muted-foreground/40" /></div>}
+              <p className="text-sm font-medium text-foreground leading-snug">{p.name}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{p.sku}</p>
+              <p className="text-green-600 font-bold mt-1">£{(p.sell_price || 0).toFixed(2)}</p>
+              {p.maintain_stock && <p className={`text-xs mt-0.5 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>Stock: {p.stock_quantity || 0}</p>}
+            </button>
+          ) : (
+            <button key={p.id} onClick={() => { setEditProduct(p); setShowModal(true); }}
+              className="bg-card border border-border rounded-lg px-4 py-2.5 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95 flex items-center gap-4">
+              {p.photo_url
+                ? <img src={p.photo_url} className="w-10 h-10 object-cover rounded-md flex-shrink-0" alt="" />
+                : <div className="w-10 h-10 bg-muted rounded-md flex items-center justify-center flex-shrink-0"><Package className="h-5 w-5 text-muted-foreground/40" /></div>}
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
+                {p.sku && <p className="text-xs text-muted-foreground">{p.sku}</p>}
+              </div>
+              <p className="text-xs text-muted-foreground flex-shrink-0">{getCatName(p.category_id)}</p>
+              {p.maintain_stock && <p className={`text-xs flex-shrink-0 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>Stock: {p.stock_quantity || 0}</p>}
+              <p className="text-green-600 font-bold text-sm flex-shrink-0">£{(p.sell_price || 0).toFixed(2)}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+      )}
       {showTargetImport && (
         <TargetFTPImportModal onClose={() => setShowTargetImport(false)} onImported={() => { setShowTargetImport(false); load(); }} />
       )}
