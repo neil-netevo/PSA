@@ -135,7 +135,7 @@ export default function AppLayout() {
   }, [theme]);
 
   return (
-    <div className="flex h-screen bg-background text-foreground overflow-hidden">
+    <div className="flex h-screen w-screen bg-background text-foreground overflow-hidden">
       {/* Sidebar */}
       <aside className={`flex flex-col bg-card border-r border-border transition-all duration-300 ${collapsed ? "w-16" : "w-56"}`}>
         <div className="flex items-center justify-between px-3 py-4 border-b border-border">
