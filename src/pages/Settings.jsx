@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark, RefreshCw, UserCircle, Phone, Mail } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare } from "lucide-react";
 // Note: Plus/Trash2 still used for holidays/SLA
 import { useRowHeight, saveRowHeight, ROW_HEIGHT_OPTIONS } from "@/hooks/useRowHeight";
 
@@ -20,6 +20,7 @@ import SyncroAssetSyncPanel from "@/components/settings/SyncroAssetSyncPanel.jsx
 import SyncroInvoiceSyncPanel from "@/components/settings/SyncroInvoiceSyncPanel.jsx";
 import CLISettings from "@/components/settings/CLISettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
+import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -100,6 +101,7 @@ export default function Settings() {
     { key: "audit_logs", label: "Audit Logs", icon: Bookmark },
     { key: "cli", label: "CLI / Caller ID", icon: Phone },
     { key: "email_templates", label: "Email Templates", icon: Mail },
+    { key: "sms_templates", label: "SMS Templates", icon: MessageSquare },
   ];
 
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
@@ -285,6 +287,10 @@ export default function Settings() {
 
         {tab === "email_templates" && (
           <EmailTemplateManager ticketStatuses={statuses} />
+        )}
+
+        {tab === "sms_templates" && (
+          <SMSTemplateManager ticketStatuses={statuses} />
         )}
 
         {tab === "syncro" && (

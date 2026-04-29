@@ -1,0 +1,37 @@
+{
+  "name": "SMSTemplate",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Template Name"
+    },
+    "template_type": {
+      "type": "string",
+      "title": "Template Type",
+      "enum": [
+        "general",
+        "ticket_status",
+        "invoice"
+      ]
+    },
+    "trigger_status": {
+      "type": "string",
+      "title": "Trigger Status (for ticket_status type)"
+    },
+    "body": {
+      "type": "string",
+      "title": "Message Body"
+    },
+    "is_active": {
+      "type": "boolean",
+      "title": "Active",
+      "default": true
+    }
+  },
+  "required": [
+    "name",
+    "template_type",
+    "body"
+  ]
+}
