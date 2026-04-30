@@ -15,78 +15,35 @@ Deno.serve(async (req) => {
     for (const [k, v] of params.entries()) body[k] = v;
   } else if (contentType.includes("multipart/form-data")) {
     const formData = await req.formData().catch(() => null);
-    if (formData) {
-      for (const [k, v] of formData.entries()) body[k] = v;
-    }
+    if (formData) for (const [k, v] of formData.entries()) body[k] = v;
   }
 
-  // Extract caller from body or query params
-  const callerRaw = body.cli || body.from || body.number || url.searchParams.get("cli");
+  const callerRaw = body.cli || body.from || body.number ||
+    url.searchParams.get("cli") || url.searchParams.get("from") ||
+    url.searchParams.get("number") || url.searchParams.get("caller");
   const action = body.action || url.searchParams.get("action") || "incoming";
 
-  // --- HiHi incoming call (POST with cli parameter) ---
-  if (action === "incoming" || (!action && callerRaw)) {
+  // --- Incoming call (from HiHi or simulate) ---
+  if (action === "incoming" || action === "simulate") {
+    if (action === "simulate") {
+      const user = await base44.auth.me();
+      if (!user || user.role !== "admin") return Response.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     if (!callerRaw) return Response.json({ ok: true });
 
     const from = callerRaw.toString().replace(/\s+/g, "").replace(/-/g, "");
+    console.log(`[incomingCall] action=${action} from=${from}`);
+
     await base44.asServiceRole.entities.CLIQueue.create({
       from,
       received_at: new Date().toISOString(),
     });
 
-    // Try to match a client by phone number and log the call
-    try {
-      const allClients = await base44.asServiceRole.entities.Client.list();
-      const normalizePhone = (p) => {
-        if (!p) return "";
-        let n = p.replace(/\D/g, "");
-        if (n.startsWith("44") && n.length === 12) n = "0" + n.slice(2);
-        return n;
-      };
-      const normFrom = normalizePhone(from);
-      const matched = allClients.find(c =>
-        [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normFrom)
-      );
-      if (matched) {
-        await base44.asServiceRole.entities.ClientCommsLog.create({
-          client_id: matched.id,
-          channel: "Phone Call",
-          direction: "Inbound",
-          subject: `Inbound call from ${from}`,
-          body: "",
-          sent_at: new Date().toISOString(),
-          contact_name: from,
-          related_entity_type: "None",
-          source: "Auto - Phone",
-        });
-      }
-    } catch (e) {
-      console.warn("Failed to log inbound call comms:", e.message);
-    }
-
     return Response.json({ ok: true });
   }
 
-  // --- Frontend poll for incoming calls ---
-  if (action === "poll") {
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-
-    const pending = await base44.asServiceRole.entities.CLIQueue.list();
-    if (pending.length === 0) return Response.json({ calls: [] });
-
-    // Delete immediately
-    await Promise.all(pending.map(p => base44.asServiceRole.entities.CLIQueue.delete(p.id)));
-
-    const calls = pending.map(p => ({
-      from: p.from,
-      received_at: p.received_at,
-    }));
-
-    return Response.json({ calls });
-  }
-
-  // --- Log outbound call ---
+  // --- Log outbound call (called from frontend when user clicks a tel: link) ---
   if (action === "outbound") {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -105,20 +62,6 @@ Deno.serve(async (req) => {
       contact_name: contact_name || phone,
       related_entity_type: "None",
       source: "Auto - Phone",
-    });
-
-    return Response.json({ ok: true });
-  }
-
-  // --- Admin test call ---
-  if (action === "simulate") {
-    const user = await base44.auth.me();
-    if (!user || user.role !== "admin") return Response.json({ error: "Forbidden" }, { status: 403 });
-
-    const from = body.from || "01234567890";
-    await base44.asServiceRole.entities.CLIQueue.create({
-      from,
-      received_at: new Date().toISOString(),
     });
 
     return Response.json({ ok: true });
