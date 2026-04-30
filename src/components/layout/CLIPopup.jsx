@@ -58,19 +58,21 @@ export default function CLIPopup({ clients = [] }) {
       } catch {}
     }
 
-    // Delete queue entry to clean up
+    // Delete queue entry to clean up (after popup has had time to show)
     setTimeout(() => {
       base44.entities.CLIQueue.delete(id).catch(() => {});
-    }, 3000);
+    }, 10000);
   }, [clients]);
 
   useEffect(() => {
     console.log("[CLIPopup] Setting up CLIQueue subscription, clients loaded:", clients.length);
 
     const unsub = base44.entities.CLIQueue.subscribe((event) => {
-      console.log("[CLIPopup] CLIQueue event:", event.type, event.data);
+      console.log("[CLIPopup] CLIQueue event:", event.type, event.id, event.data);
       if (event.type === "create" && event.data) {
-        handleNewCall({ id: event.id || event.data.id, ...event.data });
+        const id = event.data.id || event.id;
+        const from = event.data.from;
+        handleNewCall({ id, from, ...event.data });
       }
     });
 

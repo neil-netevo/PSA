@@ -39,9 +39,8 @@ Deno.serve(async (req) => {
 
     console.log(`[incomingCall] CLIQueue record created for ${from}`);
 
-    // Return a self-closing HTML page so the browser tab closes immediately
     return new Response(
-      `<!DOCTYPE html><html><head><title>Call</title></head><body><script>window.close();<\/script></body></html>`,
+      `<!DOCTYPE html><html><head><title>Incoming Call</title><style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0f4f8;color:#555;font-size:1rem;}</style></head><body><p>Incoming call logged. You may close this tab.</p></body></html>`,
       { headers: { "Content-Type": "text/html" } }
     );
   }
