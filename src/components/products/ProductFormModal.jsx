@@ -3,7 +3,6 @@ import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
 import { X, Upload, Plus, Download, Loader2, Info } from "lucide-react";
 import TargetProductPicker from "./TargetProductPicker";
-import VendorPopup from "@/components/vendors/VendorPopup";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +10,7 @@ import { Input } from "@/components/ui/input";
 const sel = "w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 disabled:opacity-40";
 const ta = "w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none";
 
-export default function ProductFormModal({ product, categories, onClose, onSave }) {
+export default function ProductFormModal({ product, categories, onClose, onSave, onVendorClick }) {
   const [form, setForm] = useState(product || {
     name: "", sku: "", barcode: "", product_id: "", description: "", long_description: "",
     product_type: "Physical", condition: "New", cost_price: 0, margin_percent: 0, sell_price: 0, discount_percent: 0,
@@ -29,7 +28,6 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
   const [similarProducts, setSimilarProducts] = useState([]);
   const [showDuplicateWarning, setShowDuplicateWarning] = useState(false);
   const [vendors, setVendors] = useState([]);
-  const [vendorPopup, setVendorPopup] = useState(null);
 
   useEffect(() => {
     base44.entities.Vendor.list().then(setVendors).catch(() => {});
@@ -292,8 +290,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
                       <option key={v.id} value={v.name}>{v.name}</option>
                     ))}
                   </select>
-                  {form.vendor && vendors.find(v => v.name === form.vendor) && (
-                    <button type="button" onClick={() => setVendorPopup(vendors.find(v => v.name === form.vendor))}
+                  {form.vendor && vendors.find(v => v.name === form.vendor) && onVendorClick && (
+                    <button type="button" onClick={() => onVendorClick(vendors.find(v => v.name === form.vendor))}
                       className="flex items-center justify-center w-9 h-9 rounded-md border border-input bg-background hover:bg-blue-50 hover:border-blue-300 transition-colors" title="View vendor details">
                       <Info className="h-3.5 w-3.5 text-blue-500" />
                     </button>
@@ -309,8 +307,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
                       <option key={v.id} value={v.name}>{v.name} {v.vendor_type ? `(${v.vendor_type})` : ""}</option>
                     ))}
                   </select>
-                  {form.supplier && vendors.find(v => v.name === form.supplier) && (
-                    <button type="button" onClick={() => setVendorPopup(vendors.find(v => v.name === form.supplier))}
+                  {form.supplier && vendors.find(v => v.name === form.supplier) && onVendorClick && (
+                    <button type="button" onClick={() => onVendorClick(vendors.find(v => v.name === form.supplier))}
                       className="flex items-center justify-center w-9 h-9 rounded-md border border-input bg-background hover:bg-blue-50 hover:border-blue-300 transition-colors" title="View supplier details">
                       <Info className="h-3.5 w-3.5 text-blue-500" />
                     </button>
@@ -454,8 +452,6 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
         onSelect={data => { setForm(f => ({ ...f, ...data })); setShowTargetPicker(false); }}
       />
     )}
-
-    {vendorPopup && <VendorPopup vendor={vendorPopup} onClose={() => setVendorPopup(null)} />}
 
     {showDuplicateWarning && (
       <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">

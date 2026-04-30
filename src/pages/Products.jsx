@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useListViews } from "@/hooks/useListViews";
 import ListViewManager from "@/components/shared/ListViewManager";
 import CategoryTierSelector from "@/components/products/CategoryTierSelector";
+import VendorPopup from "@/components/vendors/VendorPopup";
 
 const DEFAULT_PRODUCT_COLUMNS = [
   { key: "photo", label: "Photo", width: 56 },
@@ -68,6 +69,7 @@ export default function Products() {
   const [showDisabled, setShowDisabled] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [importStatus, setImportStatus] = useState(null); // { total, done, errors, errorLog }
+  const [vendorPopup, setVendorPopup] = useState(null);
   const fileRef = useRef();
   const { columns: productCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("products_columns", DEFAULT_PRODUCT_COLUMNS, user?.id);
   const { py } = useRowHeight();
@@ -500,8 +502,9 @@ export default function Products() {
         <TargetFTPImportModal onClose={() => setShowTargetImport(false)} onImported={() => { setShowTargetImport(false); load(); }} />
       )}
       {showModal && (
-        <ProductFormModal product={editProduct} categories={categories} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
+        <ProductFormModal product={editProduct} categories={categories} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} onVendorClick={setVendorPopup} />
       )}
+      {vendorPopup && <VendorPopup vendor={vendorPopup} onClose={() => setVendorPopup(null)} />}
       {showBulkCategory && (
         <BulkCategoryModal
           selectedIds={selected}
