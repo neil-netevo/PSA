@@ -35,9 +35,10 @@ export default function CLIPopup({ clients = [] }) {
   const handleNewCall = useCallback(async (record) => {
     const { id, from } = record;
 
-    // Deduplicate by record ID
+    // Deduplicate by record ID — delete first to prevent re-poll picking it up
     if (!from || seenIds.current.has(id)) return;
     seenIds.current.add(id);
+    base44.entities.CLIQueue.delete(id).catch(() => {});
 
     console.log("[CLIPopup] Incoming call from:", from);
 
@@ -58,8 +59,7 @@ export default function CLIPopup({ clients = [] }) {
       } catch {}
     }
 
-    // Delete queue entry immediately so it doesn't re-trigger on next poll
-    base44.entities.CLIQueue.delete(id).catch(() => {});
+
   }, [clients]);
 
   useEffect(() => {
