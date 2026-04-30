@@ -30,8 +30,16 @@ function formatPhone(raw) {
 
 export default function CLIPopup({ clients = [] }) {
   const [calls, setCalls] = useState([]);
+  const [clientsCache, setClientsCache] = useState(clients);
   const seenIds = useRef(new Set());
   const callsRef = useRef(calls);
+
+  // Update clients cache when they arrive
+  useEffect(() => {
+    if (clients.length > 0) {
+      setClientsCache(clients);
+    }
+  }, [clients]);
 
   const handleNewCall = useCallback(async (record) => {
     const { id, from } = record;
@@ -42,7 +50,7 @@ export default function CLIPopup({ clients = [] }) {
 
     console.log("[CLIPopup] Incoming call from:", from);
 
-    const client = matchClient(clients, from);
+    const client = matchClient(clientsCache, from);
     const callEntry = { id, from, received_at: new Date().toISOString(), client, tickets: [] };
 
     setCalls(prev => [...prev, callEntry]);
@@ -56,11 +64,13 @@ export default function CLIPopup({ clients = [] }) {
           .sort((a, b) => (b.updated_date || "").localeCompare(a.updated_date || ""))
           .slice(0, 5);
         setCalls(prev => prev.map(c => c.id === id ? { ...c, tickets: open } : c));
-      } catch {}
+      } catch (err) {
+        console.error("[CLIPopup] Ticket fetch error:", err);
+      }
     }
 
 
-  }, [clients]);
+  }, [clientsCache]);
 
   useEffect(() => {
     callsRef.current = calls;
