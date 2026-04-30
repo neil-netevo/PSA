@@ -1,4 +1,4 @@
-import { Monitor, LayoutDashboard, Bell, Shield, Terminal, BarChart2, Sparkles, RefreshCw, Settings, ChevronLeft, ChevronRight, Wifi, WifiOff, ShieldCheck, Zap, Briefcase, Activity } from "lucide-react";
+import { Monitor, LayoutDashboard, Bell, Shield, Terminal, BarChart2, Sparkles, RefreshCw, Settings, ChevronLeft, ChevronRight, Wifi, WifiOff, ShieldCheck, Zap, Briefcase, Activity, Lock } from "lucide-react";
 
 const NAV = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -11,6 +11,7 @@ const NAV = [
   { id: "jobs", label: "Jobs", icon: Briefcase },
   { id: "sensors", label: "Sensors", icon: Activity },
   { id: "reports", label: "Reports", icon: BarChart2 },
+  { id: "webroot", label: "Security Reports", icon: Lock },
   { id: "ai", label: "AI Assistant", icon: Sparkles },
   null,
   { id: "sync", label: "Sync", icon: RefreshCw },
