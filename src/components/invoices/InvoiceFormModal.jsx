@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, Package, CreditCard, Mail, Download } from "lucide-react";
+import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [saving, setSaving] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
+  const [productPopup, setProductPopup] = useState(null);
 
   useEffect(() => {
     if (!invoice && !form.invoice_number) {
@@ -175,6 +177,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       {showPicker && !isPaid && <ProductPickerModal onSelect={addProductAsItem} onClose={() => setShowPicker(false)} />}
+      {productPopup && <ProductDetailPopup productId={productPopup.id} productName={productPopup.name} onClose={() => setProductPopup(null)} />}
       {showPayment && invoice?.id && !isPaid && (
         <RecordPaymentModal invoice={form} clients={clients} onClose={() => setShowPayment(false)}
           onSave={() => { setShowPayment(false); onSave(); }} />
@@ -267,7 +270,9 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             </div>
             <div className="space-y-2">
             {(form.items || []).map((item, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 items-start">
+              <div key={idx} className="grid grid-cols-12 gap-2 items-start group"
+                onDoubleClick={() => setProductPopup({ id: item.product_id, name: item.description })}
+                title={item.product_id ? "Double-click to view product details" : ""}>
                 <div className="col-span-5 space-y-1">
                   <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm h-8" />
                   <Input value={item.short_description || ""} onChange={e => updateItem(idx, "short_description", e.target.value)} placeholder="Short description (optional)" disabled={isPaid} className="bg-white border-slate-300 text-slate-600 text-xs h-7" />

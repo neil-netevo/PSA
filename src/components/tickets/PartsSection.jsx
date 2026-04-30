@@ -1,12 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, Search, X } from "lucide-react";
+import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import { Button } from "@/components/ui/button";
 
 export default function PartsSection({ parts, onChange }) {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
+  const [productPopup, setProductPopup] = useState(null);
   const searchRef = useRef(null);
 
   useEffect(() => {
@@ -41,6 +43,8 @@ export default function PartsSection({ parts, onChange }) {
   const vatTotal = Math.round(parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0) * ((parseFloat(r.vat_rate) || 0) / 100), 0) * 100) / 100;
 
   return (
+    <>
+    {productPopup && <ProductDetailPopup productId={productPopup.id} productName={productPopup.name} onClose={() => setProductPopup(null)} />}
     <div className="space-y-3">
       {/* Product search */}
       <div className="relative" ref={searchRef}>
@@ -100,7 +104,9 @@ export default function PartsSection({ parts, onChange }) {
               {parts.map((row, i) => {
                 const lineTotal = Math.round((parseFloat(row.qty) || 0) * (parseFloat(row.unit_price) || 0) * 100) / 100;
                 return (
-                  <tr key={i} className="border-b border-border/50">
+                  <tr key={i} className="border-b border-border/50 cursor-default"
+                    onDoubleClick={() => setProductPopup({ id: row.product_id, name: row.name })}
+                    title={row.product_id ? "Double-click to view product details" : ""}>
                     <td className="pr-2 py-1.5">
                       <input value={row.name} onChange={e => update(i, "name", e.target.value)} placeholder="Description"
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
@@ -147,5 +153,6 @@ export default function PartsSection({ parts, onChange }) {
         </div>
       )}
     </div>
+    </>
   );
 }
