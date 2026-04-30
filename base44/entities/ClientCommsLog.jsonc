@@ -68,7 +68,8 @@
       "enum": [
         "Manual",
         "Auto - Email",
-        "Auto - SMS"
+        "Auto - SMS",
+        "Auto - Phone"
       ]
     }
   },

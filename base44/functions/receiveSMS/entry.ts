@@ -61,6 +61,28 @@ Deno.serve(async (req) => {
     send_status: "received",
   });
 
+  // Auto-log to ClientCommsLog
+  try {
+    const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: matchedNote.ticket_id });
+    const cid = tickets[0]?.client_id;
+    if (cid) {
+      await base44.asServiceRole.entities.ClientCommsLog.create({
+        client_id: cid,
+        channel: "SMS",
+        direction: "Inbound",
+        subject: `Inbound SMS from ${from}`,
+        body: body,
+        sent_at: new Date().toISOString(),
+        related_entity_type: "Ticket",
+        related_entity_id: matchedNote.ticket_id,
+        contact_name: from,
+        source: "Auto - SMS",
+      });
+    }
+  } catch (e) {
+    console.warn("Failed to log inbound SMS comms:", e.message);
+  }
+
   console.log(`Inbound SMS from ${from} logged on ticket ${matchedNote.ticket_id}`);
 
   return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {

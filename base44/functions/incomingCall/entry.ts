@@ -34,6 +34,36 @@ Deno.serve(async (req) => {
       received_at: new Date().toISOString(),
     });
 
+    // Try to match a client by phone number and log the call
+    try {
+      const allClients = await base44.asServiceRole.entities.Client.list();
+      const normalizePhone = (p) => {
+        if (!p) return "";
+        let n = p.replace(/\D/g, "");
+        if (n.startsWith("44") && n.length === 12) n = "0" + n.slice(2);
+        return n;
+      };
+      const normFrom = normalizePhone(from);
+      const matched = allClients.find(c =>
+        [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normFrom)
+      );
+      if (matched) {
+        await base44.asServiceRole.entities.ClientCommsLog.create({
+          client_id: matched.id,
+          channel: "Phone Call",
+          direction: "Inbound",
+          subject: `Inbound call from ${from}`,
+          body: "",
+          sent_at: new Date().toISOString(),
+          contact_name: from,
+          related_entity_type: "None",
+          source: "Auto - Phone",
+        });
+      }
+    } catch (e) {
+      console.warn("Failed to log inbound call comms:", e.message);
+    }
+
     return Response.json({ ok: true });
   }
 
