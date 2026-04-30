@@ -29,8 +29,13 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
   const [showDuplicateWarning, setShowDuplicateWarning] = useState(false);
   const [vendors, setVendors] = useState([]);
 
+  const [suppliers, setSuppliers] = useState([]);
+
   useEffect(() => {
-    base44.entities.Vendor.list().then(setVendors).catch(() => {});
+    base44.entities.Vendor.list().then(all => {
+      setVendors(all.filter(v => v.vendor_type !== "Supplier"));
+      setSuppliers(all.filter(v => v.vendor_type === "Supplier"));
+    }).catch(() => {});
   }, []);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -303,8 +308,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                 <div className="flex gap-1">
                   <select value={form.supplier || ""} onChange={e => set("supplier", e.target.value)} className={`${sel} flex-1`}>
                     <option value="">-- None --</option>
-                    {vendors.map(v => (
-                      <option key={v.id} value={v.name}>{v.name} {v.vendor_type ? `(${v.vendor_type})` : ""}</option>
+                    {suppliers.map(v => (
+                      <option key={v.id} value={v.name}>{v.name}</option>
                     ))}
                   </select>
                   {form.supplier && vendors.find(v => v.name === form.supplier) && onVendorClick && (
