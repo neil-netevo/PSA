@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
-import { X, Upload, Plus, Download, Loader2, ExternalLink } from "lucide-react";
+import { X, Upload, Plus, Download, Loader2, Info } from "lucide-react";
 import TargetProductPicker from "./TargetProductPicker";
+import VendorPopup from "@/components/vendors/VendorPopup";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
   const [similarProducts, setSimilarProducts] = useState([]);
   const [showDuplicateWarning, setShowDuplicateWarning] = useState(false);
   const [vendors, setVendors] = useState([]);
+  const [vendorPopup, setVendorPopup] = useState(null);
 
   useEffect(() => {
     base44.entities.Vendor.list().then(setVendors).catch(() => {});
@@ -286,17 +288,15 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
                 <div className="flex gap-1">
                   <select value={form.vendor || ""} onChange={e => set("vendor", e.target.value)} className={`${sel} flex-1`}>
                     <option value="">-- None --</option>
-                    {vendors.filter(v => ["Manufacturer","Distributor","Other"].includes(v.vendor_type) || !v.vendor_type).map(v => (
-                      <option key={v.id} value={v.name}>{v.name}</option>
-                    ))}
-                    {vendors.filter(v => v.vendor_type === "Supplier" || v.vendor_type === "Service Provider").map(v => (
+                    {vendors.map(v => (
                       <option key={v.id} value={v.name}>{v.name}</option>
                     ))}
                   </select>
                   {form.vendor && vendors.find(v => v.name === form.vendor) && (
-                    <a href="/vendors" className="flex items-center justify-center w-9 h-9 rounded-md border border-input bg-background hover:bg-muted" title="View vendor">
-                      <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-                    </a>
+                    <button type="button" onClick={() => setVendorPopup(vendors.find(v => v.name === form.vendor))}
+                      className="flex items-center justify-center w-9 h-9 rounded-md border border-input bg-background hover:bg-blue-50 hover:border-blue-300 transition-colors" title="View vendor details">
+                      <Info className="h-3.5 w-3.5 text-blue-500" />
+                    </button>
                   )}
                 </div>
               </div>
@@ -310,9 +310,10 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
                     ))}
                   </select>
                   {form.supplier && vendors.find(v => v.name === form.supplier) && (
-                    <a href="/vendors" className="flex items-center justify-center w-9 h-9 rounded-md border border-input bg-background hover:bg-muted" title="View supplier">
-                      <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-                    </a>
+                    <button type="button" onClick={() => setVendorPopup(vendors.find(v => v.name === form.supplier))}
+                      className="flex items-center justify-center w-9 h-9 rounded-md border border-input bg-background hover:bg-blue-50 hover:border-blue-300 transition-colors" title="View supplier details">
+                      <Info className="h-3.5 w-3.5 text-blue-500" />
+                    </button>
                   )}
                 </div>
               </div>
@@ -453,6 +454,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave 
         onSelect={data => { setForm(f => ({ ...f, ...data })); setShowTargetPicker(false); }}
       />
     )}
+
+    {vendorPopup && <VendorPopup vendor={vendorPopup} onClose={() => setVendorPopup(null)} />}
 
     {showDuplicateWarning && (
       <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
