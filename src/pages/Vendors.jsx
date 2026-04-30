@@ -10,11 +10,14 @@ export default function Vendors() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("All");
+  const [tab, setTab] = useState("vendors"); // "vendors" | "suppliers"
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [expanded, setExpanded] = useState({});
 
-  const TYPES = ["All", "Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
+  const VENDOR_TYPES = ["All", "Vendor", "Manufacturer", "Distributor", "Service Provider", "Other"];
+  const SUPPLIER_TYPES = ["All", "Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
+  const TYPES = tab === "vendors" ? VENDOR_TYPES : SUPPLIER_TYPES;
 
   useEffect(() => {
     load();
@@ -33,11 +36,16 @@ export default function Vendors() {
     setVendors(prev => prev.filter(v => v.id !== id));
   };
 
+  const VENDOR_TAB_TYPES = ["Vendor", "Manufacturer", "Distributor", "Service Provider", "Other"];
+  const SUPPLIER_TAB_TYPES = ["Supplier"];
+
   const filtered = vendors.filter(v => {
     const q = search.toLowerCase();
     const matchSearch = !q || v.name?.toLowerCase().includes(q) || v.account_number?.toLowerCase().includes(q) || v.website?.toLowerCase().includes(q);
     const matchType = filterType === "All" || v.vendor_type === filterType;
-    return matchSearch && matchType;
+    const tabTypes = tab === "vendors" ? VENDOR_TAB_TYPES : SUPPLIER_TAB_TYPES;
+    const matchTab = tabTypes.includes(v.vendor_type) || (!v.vendor_type && tab === "vendors");
+    return matchSearch && matchType && matchTab;
   });
 
   const toggleExpand = (id) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
@@ -61,11 +69,23 @@ export default function Vendors() {
       <div className="flex items-center justify-between mb-5">
         <div>
           <h1 className="text-xl font-bold text-foreground">Vendors & Suppliers</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">{vendors.length} vendor{vendors.length !== 1 ? "s" : ""}</p>
+          <p className="text-sm text-muted-foreground mt-0.5">{filtered.length} record{filtered.length !== 1 ? "s" : ""}</p>
         </div>
         <Button className="bg-blue-600 hover:bg-blue-700 text-white gap-2" onClick={() => { setEditing(null); setShowModal(true); }}>
-          <Plus className="h-4 w-4" /> Add Vendor
+          <Plus className="h-4 w-4" /> Add {tab === "vendors" ? "Vendor" : "Supplier"}
         </Button>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 mb-4 border-b border-border">
+        <button onClick={() => { setTab("vendors"); setFilterType("All"); }}
+          className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${tab === "vendors" ? "border-blue-600 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          Vendors
+        </button>
+        <button onClick={() => { setTab("suppliers"); setFilterType("All"); }}
+          className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${tab === "suppliers" ? "border-blue-600 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          Suppliers
+        </button>
       </div>
 
       {/* Filters */}

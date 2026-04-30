@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const VENDOR_TYPES = ["Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
+const VENDOR_TYPES = ["Vendor", "Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
 const CONTACT_ROLES = ["Sales", "Technical", "Support", "Accounts", "Management", "Other"];
 
 const sel = "w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2";
@@ -14,7 +14,7 @@ const blankContact = () => ({ name: "", role: "Sales", email: "", phone: "", mob
 
 export default function VendorFormModal({ vendor, onClose, onSave }) {
   const [form, setForm] = useState(vendor || {
-    name: "", vendor_type: "Supplier", website: "", account_number: "",
+    name: "", vendor_type: "Vendor", website: "", account_number: "",
     address_line1: "", address_line2: "", city: "", county: "", postcode: "", country: "UK",
     notes: "", contacts: []
   });
