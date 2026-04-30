@@ -17,6 +17,7 @@ import AssetFormModal from "@/components/assets/AssetFormModal";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
 import ClientCredentials from "@/components/clients/ClientCredentials";
 import ClientContactFormModal from "@/components/clients/ClientContactFormModal";
+import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -228,11 +229,24 @@ export default function ClientDetail() {
 
   const emailInvoice = async (inv) => {
     if (!client?.email) { alert("Client has no email address"); return; }
+    const emailSubject = `Invoice #${inv.invoice_number} from ClickIT Services`;
+    const emailBody = `Dear ${client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${inv.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`;
     await base44.integrations.Core.SendEmail({
       to: client.email,
-      subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
-      body: `Dear ${client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${inv.due_date || "Immediate"}\n\nThank you for your business.\n\nClickIT Services`
+      subject: emailSubject,
+      body: emailBody
     });
+    base44.entities.ClientCommsLog.create({
+      client_id: id,
+      channel: "Email",
+      direction: "Outbound",
+      subject: emailSubject,
+      body: emailBody,
+      sent_at: new Date().toISOString(),
+      related_entity_type: "Invoice",
+      related_entity_id: inv.id,
+      source: "Auto - Email",
+    }).catch(() => {});
     const isOverdue = inv.status === "Overdue" || (inv.status !== "Paid" && inv.status !== "Cancelled" && inv.due_date && new Date(inv.due_date) < new Date());
     const updates = { ...(inv.status === "Draft" ? { status: "Sent" } : {}) };
     if (isOverdue) {
@@ -254,6 +268,7 @@ export default function ClientDetail() {
     { key: "contracts", label: `Contracts (${contracts.length})`, icon: Shield },
     { key: "assets", label: `Assets (${assets.length})`, icon: Monitor },
     { key: "credentials", label: `Credentials (${credentials.length})`, icon: Lock },
+    { key: "comms", label: "Comms", icon: Mail },
   ];
 
   return (
@@ -754,6 +769,9 @@ export default function ClientDetail() {
       {tab === "credentials" && (
         <ClientCredentials clientId={id} credentials={credentials} onRefresh={load} />
       )}
+
+      {/* Comms */}
+      {tab === "comms" && <ClientCommsLogTab clientId={id} />}
 
       {showEdit && (
         <ClientFormModal

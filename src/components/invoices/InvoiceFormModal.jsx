@@ -159,13 +159,28 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       return `${day}-${month}-${year}`;
     };
     
+    const emailSubject = `Invoice #${form.invoice_number} from ClickIT Services`;
+    const emailBody = `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(form.due_date)}\n\nThank you for your business.\n\nClickIT Services`;
     await base44.functions.invoke('sendInvoiceEmail', {
       to: emailAddr,
       from_name: "ClickIT Services",
-      subject: `Invoice #${form.invoice_number} from ClickIT Services`,
-      body: `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(form.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
+      subject: emailSubject,
+      body: emailBody,
       pdf_url: file_url
     });
+    if (form.client_id) {
+      base44.entities.ClientCommsLog.create({
+        client_id: form.client_id,
+        channel: "Email",
+        direction: "Outbound",
+        subject: emailSubject,
+        body: emailBody,
+        sent_at: new Date().toISOString(),
+        related_entity_type: "Invoice",
+        related_entity_id: invId,
+        source: "Auto - Email",
+      }).catch(() => {});
+    }
     if (form.status === "Draft") {
       await base44.entities.Invoice.update(invId, { status: "Sent" });
       setForm(f => ({ ...f, status: "Sent" }));

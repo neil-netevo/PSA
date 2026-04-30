@@ -1,0 +1,196 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X } from "lucide-react";
+
+const CHANNEL_ICONS = {
+  Email: Mail,
+  SMS: MessageSquare,
+  "Phone Call": Phone,
+  Letter: FileText,
+  "In Person": Users,
+  Other: FileText,
+};
+
+const CHANNEL_COLORS = {
+  Email: "text-blue-600 bg-blue-50 border-blue-200",
+  SMS: "text-green-600 bg-green-50 border-green-200",
+  "Phone Call": "text-orange-600 bg-orange-50 border-orange-200",
+  Letter: "text-purple-600 bg-purple-50 border-purple-200",
+  "In Person": "text-teal-600 bg-teal-50 border-teal-200",
+  Other: "text-slate-600 bg-slate-50 border-slate-200",
+};
+
+const sel = "w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2";
+
+function LogForm({ clientId, onSave, onCancel }) {
+  const [form, setForm] = useState({
+    channel: "Email",
+    direction: "Outbound",
+    subject: "",
+    body: "",
+    contact_name: "",
+    sent_at: new Date().toISOString().slice(0, 16),
+    related_entity_type: "None",
+    related_entity_id: "",
+    source: "Manual",
+  });
+  const [saving, setSaving] = useState(false);
+
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const save = async () => {
+    if (!form.subject && !form.body) return alert("Please enter a subject or message.");
+    setSaving(true);
+    await base44.entities.ClientCommsLog.create({
+      ...form,
+      client_id: clientId,
+      sent_at: new Date(form.sent_at).toISOString(),
+    });
+    setSaving(false);
+    onSave();
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-foreground">Log Communication</h3>
+        <button onClick={onCancel} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div>
+          <label className="text-xs text-muted-foreground mb-1 block">Channel</label>
+          <select value={form.channel} onChange={e => set("channel", e.target.value)} className={sel}>
+            {["Email", "SMS", "Phone Call", "Letter", "In Person", "Other"].map(v => <option key={v}>{v}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground mb-1 block">Direction</label>
+          <select value={form.direction} onChange={e => set("direction", e.target.value)} className={sel}>
+            <option>Outbound</option>
+            <option>Inbound</option>
+          </select>
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground mb-1 block">Date & Time</label>
+          <input type="datetime-local" value={form.sent_at} onChange={e => set("sent_at", e.target.value)}
+            className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2" />
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground mb-1 block">Contact Name</label>
+          <Input value={form.contact_name} onChange={e => set("contact_name", e.target.value)} placeholder="Who did you speak to?" className="text-sm" />
+        </div>
+      </div>
+      <div>
+        <label className="text-xs text-muted-foreground mb-1 block">Subject / Summary</label>
+        <Input value={form.subject} onChange={e => set("subject", e.target.value)} placeholder="Brief summary..." className="text-sm" />
+      </div>
+      <div>
+        <label className="text-xs text-muted-foreground mb-1 block">Notes / Message</label>
+        <textarea value={form.body} onChange={e => set("body", e.target.value)} rows={3} placeholder="Full details..."
+          className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onCancel}>Cancel</Button>
+        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={save} disabled={saving}>
+          {saving ? "Saving..." : "Save Log"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export default function ClientCommsLogTab({ clientId }) {
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [channelFilter, setChannelFilter] = useState("All");
+
+  const load = async () => {
+    setLoading(true);
+    const data = await base44.entities.ClientCommsLog.filter({ client_id: clientId }, "-sent_at", 200);
+    setLogs(data);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, [clientId]);
+
+  const filtered = channelFilter === "All" ? logs : logs.filter(l => l.channel === channelFilter);
+
+  const fmt = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) + " " +
+      d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          {["All", "Email", "SMS", "Phone Call", "Letter", "In Person", "Other"].map(ch => (
+            <button key={ch} onClick={() => setChannelFilter(ch)}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${channelFilter === ch ? "bg-blue-600 text-white border-blue-600" : "bg-background text-muted-foreground border-border hover:border-blue-300 hover:text-blue-600"}`}>
+              {ch}
+            </button>
+          ))}
+        </div>
+        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1" onClick={() => setShowForm(true)}>
+          <Plus className="h-3.5 w-3.5" /> Log Communication
+        </Button>
+      </div>
+
+      {showForm && (
+        <LogForm clientId={clientId} onSave={() => { setShowForm(false); load(); }} onCancel={() => setShowForm(false)} />
+      )}
+
+      {loading && <div className="text-center py-10 text-muted-foreground text-sm">Loading...</div>}
+
+      {!loading && filtered.length === 0 && (
+        <div className="text-center py-12 text-muted-foreground">
+          <MessageSquare className="h-10 w-10 mx-auto mb-3 opacity-30" />
+          <p className="text-sm">No communications logged yet.</p>
+          <p className="text-xs mt-1">Emails and SMS sent from this app are recorded automatically.</p>
+        </div>
+      )}
+
+      {!loading && filtered.length > 0 && (
+        <div className="space-y-2">
+          {filtered.map(log => {
+            const Icon = CHANNEL_ICONS[log.channel] || FileText;
+            const color = CHANNEL_COLORS[log.channel] || CHANNEL_COLORS.Other;
+            return (
+              <div key={log.id} className="bg-card border border-border rounded-lg p-4 hover:bg-muted/30 transition-colors">
+                <div className="flex items-start gap-3">
+                  <div className={`flex-shrink-0 w-8 h-8 rounded-lg border flex items-center justify-center ${color}`}>
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${color}`}>
+                        {log.direction === "Inbound"
+                          ? <ArrowDownLeft className="h-3 w-3" />
+                          : <ArrowUpRight className="h-3 w-3" />}
+                        {log.direction}
+                      </span>
+                      <span className="text-xs font-semibold text-foreground">{log.channel}</span>
+                      {log.contact_name && <span className="text-xs text-muted-foreground">· {log.contact_name}</span>}
+                      {log.source && log.source !== "Manual" && (
+                        <span className="text-xs px-1.5 py-0.5 rounded bg-purple-50 text-purple-600 border border-purple-200">{log.source}</span>
+                      )}
+                      <span className="text-xs text-muted-foreground ml-auto">{fmt(log.sent_at)}</span>
+                    </div>
+                    {log.subject && <p className="text-sm font-medium text-foreground mt-1">{log.subject}</p>}
+                    {log.body && <p className="text-sm text-muted-foreground mt-0.5 whitespace-pre-wrap line-clamp-3">{log.body}</p>}
+                    {log.sent_by && <p className="text-xs text-muted-foreground mt-1">By: {log.sent_by}</p>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

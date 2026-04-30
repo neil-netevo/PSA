@@ -1,0 +1,80 @@
+{
+  "name": "ClientCommsLog",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "direction": {
+      "type": "string",
+      "title": "Direction",
+      "enum": [
+        "Outbound",
+        "Inbound"
+      ]
+    },
+    "channel": {
+      "type": "string",
+      "title": "Channel",
+      "enum": [
+        "Email",
+        "SMS",
+        "Phone Call",
+        "Letter",
+        "In Person",
+        "Other"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "title": "Subject / Summary"
+    },
+    "body": {
+      "type": "string",
+      "title": "Message / Notes"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Date & Time"
+    },
+    "sent_by": {
+      "type": "string",
+      "title": "Sent By"
+    },
+    "contact_name": {
+      "type": "string",
+      "title": "Contact Name"
+    },
+    "related_entity_type": {
+      "type": "string",
+      "title": "Related To",
+      "enum": [
+        "Ticket",
+        "Invoice",
+        "Quote",
+        "Contract",
+        "None"
+      ]
+    },
+    "related_entity_id": {
+      "type": "string",
+      "title": "Related Record ID"
+    },
+    "source": {
+      "type": "string",
+      "title": "Source",
+      "enum": [
+        "Manual",
+        "Auto - Email",
+        "Auto - SMS"
+      ]
+    }
+  },
+  "required": [
+    "client_id",
+    "channel",
+    "direction"
+  ]
+}
