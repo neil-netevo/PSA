@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { X, Globe, Phone, Mail, User, Building2 } from "lucide-react";
 
 const ROLE_COLORS = {
@@ -11,8 +12,8 @@ const ROLE_COLORS = {
 export default function VendorPopup({ vendor, onClose }) {
   if (!vendor) return null;
 
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" onClick={onClose}>
+  return createPortal(
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999] p-4" onClick={onClose}>
       <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-start justify-between p-4 border-b border-border">
@@ -110,6 +111,7 @@ export default function VendorPopup({ vendor, onClose }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
