@@ -110,6 +110,11 @@ export default function Vendors() {
                   )}
                 </div>
                 <div className="flex items-center gap-4 mt-0.5 flex-wrap">
+                  {vendor.phone && (
+                    <a href={`tel:${vendor.phone}`} className="flex items-center gap-1 text-xs text-foreground">
+                      <Phone className="h-3 w-3 text-muted-foreground" /> {vendor.phone}
+                    </a>
+                  )}
                   {vendor.website && (
                     <a href={vendor.website.startsWith("http") ? vendor.website : `https://${vendor.website}`} target="_blank" rel="noreferrer"
                       className="flex items-center gap-1 text-xs text-blue-600 hover:underline">

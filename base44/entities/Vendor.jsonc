@@ -21,6 +21,10 @@
       "type": "string",
       "title": "Website"
     },
+    "phone": {
+      "type": "string",
+      "title": "Main Phone"
+    },
     "account_number": {
       "type": "string",
       "title": "Account Number"

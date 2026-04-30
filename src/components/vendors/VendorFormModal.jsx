@@ -80,6 +80,7 @@ export default function VendorFormModal({ vendor, onClose, onSave }) {
               </div>
               {field("Account Number", "account_number", "Your account ref with vendor")}
               {field("Website", "website", "https://example.com")}
+              {field("Main Phone", "phone", "e.g. 01234 567890")}
             </div>
           </div>
 
