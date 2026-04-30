@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
     const from = String(callerRaw).replace(/[\s\-]/g, "");
     console.log(`[incomingCall] from=${from} action=${action}`);
 
-    // Create record once — client-side localStorage lock in the HTML prevents duplicate tabs
+    // Create record once — CLIPopup component will handle UI display
     await base44.asServiceRole.entities.CLIQueue.create({
       from,
       received_at: new Date().toISOString(),
@@ -70,9 +70,8 @@ Deno.serve(async (req) => {
 
     console.log(`[incomingCall] CLIQueue record created for ${from}`);
 
-    // Return an HTML page that uses localStorage to block duplicate browser tabs
-    // opened within 10 seconds for the same number (handles Chrome/Edge double-launch)
-    return new Response(callHtml(from), { headers: { "Content-Type": "text/html" } });
+    // Return success response (no HTML popup, CLIPopup handles all display)
+    return Response.json({ ok: true });
   }
 
   // ── Outbound call log (from frontend) ─────────────────────────────────────
