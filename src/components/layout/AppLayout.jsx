@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
   ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, Plus,
-  Loader2
+  Loader2, Truck
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ const navItems = [
   { path: "/crm", icon: PhoneCall, label: "CRM" },
   { path: "/recurring", icon: RefreshCw, label: "Recurring" },
   { path: "/reports", icon: BarChart2, label: "Reports" },
+  { path: "/vendors", icon: Truck, label: "Vendors" },
   { path: "/security", icon: ShieldCheck, label: "Vault" },
   { path: "/users", icon: Users, label: "Users" },
   { path: "/settings", icon: Settings, label: "Settings" },

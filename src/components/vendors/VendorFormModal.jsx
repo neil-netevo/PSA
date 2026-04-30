@@ -1,0 +1,164 @@
+import { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { Plus, Trash2, X } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+const VENDOR_TYPES = ["Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
+const CONTACT_ROLES = ["Sales", "Technical", "Support", "Accounts", "Management", "Other"];
+
+const sel = "w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2";
+
+const blankContact = () => ({ name: "", role: "Sales", email: "", phone: "", mobile: "", notes: "" });
+
+export default function VendorFormModal({ vendor, onClose, onSave }) {
+  const [form, setForm] = useState(vendor || {
+    name: "", vendor_type: "Supplier", website: "", account_number: "",
+    address_line1: "", address_line2: "", city: "", county: "", postcode: "", country: "UK",
+    notes: "", contacts: []
+  });
+  const [saving, setSaving] = useState(false);
+
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const addContact = () => set("contacts", [...(form.contacts || []), blankContact()]);
+
+  const updateContact = (i, k, v) => {
+    const contacts = [...(form.contacts || [])];
+    contacts[i] = { ...contacts[i], [k]: v };
+    set("contacts", contacts);
+  };
+
+  const removeContact = (i) => set("contacts", (form.contacts || []).filter((_, j) => j !== i));
+
+  const save = async () => {
+    if (!form.name.trim()) return;
+    setSaving(true);
+    if (vendor?.id) await base44.entities.Vendor.update(vendor.id, form);
+    else await base44.entities.Vendor.create(form);
+    setSaving(false);
+    onSave();
+  };
+
+  const field = (label, key, placeholder = "") => (
+    <div>
+      <label className="text-xs text-muted-foreground mb-1 block">{label}</label>
+      <Input value={form[key] || ""} onChange={e => set(key, e.target.value)} placeholder={placeholder} className="text-sm" />
+    </div>
+  );
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0">
+        <DialogHeader className="p-4 border-b border-border flex-shrink-0">
+          <div className="flex items-center justify-between">
+            <DialogTitle>{vendor ? "Edit Vendor" : "Add Vendor"}</DialogTitle>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={onClose}>Cancel</Button>
+              <Button onClick={save} disabled={saving || !form.name.trim()} className="bg-blue-600 hover:bg-blue-700 text-white">
+                {saving ? "Saving..." : "Save Vendor"}
+              </Button>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-5">
+          {/* Basic Info */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Basic Information</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="md:col-span-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Vendor Name *</label>
+                <Input value={form.name || ""} onChange={e => set("name", e.target.value)} className="text-sm" placeholder="e.g. Tech Components Ltd" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Type</label>
+                <select value={form.vendor_type || "Supplier"} onChange={e => set("vendor_type", e.target.value)} className={sel}>
+                  {VENDOR_TYPES.map(t => <option key={t}>{t}</option>)}
+                </select>
+              </div>
+              {field("Account Number", "account_number", "Your account ref with vendor")}
+              {field("Website", "website", "https://example.com")}
+            </div>
+          </div>
+
+          {/* Address */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Address</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="md:col-span-2">{field("Address Line 1", "address_line1")}</div>
+              <div className="md:col-span-2">{field("Address Line 2", "address_line2")}</div>
+              {field("City", "city")}
+              {field("County", "county")}
+              {field("Postcode", "postcode")}
+              {field("Country", "country")}
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Notes</label>
+            <textarea
+              value={form.notes || ""}
+              onChange={e => set("notes", e.target.value)}
+              rows={3}
+              placeholder="General notes, support hours, return policies, etc."
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none"
+            />
+          </div>
+
+          {/* Contacts */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Contacts</p>
+              <Button size="sm" variant="outline" onClick={addContact} className="gap-1.5 h-7 text-xs">
+                <Plus className="h-3.5 w-3.5" /> Add Contact
+              </Button>
+            </div>
+            <div className="space-y-3">
+              {(form.contacts || []).length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-4">No contacts yet. Add Sales, Technical, Support contacts.</p>
+              )}
+              {(form.contacts || []).map((c, i) => (
+                <div key={i} className="bg-muted/40 border border-border rounded-xl p-3 relative">
+                  <button onClick={() => removeContact(i)} className="absolute top-2 right-2 text-muted-foreground hover:text-red-500 p-1">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3 pr-8">
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Name</label>
+                      <Input value={c.name || ""} onChange={e => updateContact(i, "name", e.target.value)} className="text-sm h-8" placeholder="Contact name" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Role</label>
+                      <select value={c.role || "Sales"} onChange={e => updateContact(i, "role", e.target.value)} className={`${sel} h-8 py-0`}>
+                        {CONTACT_ROLES.map(r => <option key={r}>{r}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Email</label>
+                      <Input type="email" value={c.email || ""} onChange={e => updateContact(i, "email", e.target.value)} className="text-sm h-8" placeholder="email@example.com" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Phone</label>
+                      <Input value={c.phone || ""} onChange={e => updateContact(i, "phone", e.target.value)} className="text-sm h-8" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Mobile</label>
+                      <Input value={c.mobile || ""} onChange={e => updateContact(i, "mobile", e.target.value)} className="text-sm h-8" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Notes</label>
+                      <Input value={c.notes || ""} onChange={e => updateContact(i, "notes", e.target.value)} className="text-sm h-8" placeholder="e.g. preferred contact method" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

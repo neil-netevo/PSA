@@ -1,0 +1,95 @@
+{
+  "name": "Vendor",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Vendor Name"
+    },
+    "vendor_type": {
+      "type": "string",
+      "title": "Type",
+      "enum": [
+        "Supplier",
+        "Manufacturer",
+        "Distributor",
+        "Service Provider",
+        "Other"
+      ]
+    },
+    "website": {
+      "type": "string",
+      "title": "Website"
+    },
+    "account_number": {
+      "type": "string",
+      "title": "Account Number"
+    },
+    "address_line1": {
+      "type": "string",
+      "title": "Address Line 1"
+    },
+    "address_line2": {
+      "type": "string",
+      "title": "Address Line 2"
+    },
+    "city": {
+      "type": "string",
+      "title": "City"
+    },
+    "county": {
+      "type": "string",
+      "title": "County"
+    },
+    "postcode": {
+      "type": "string",
+      "title": "Postcode"
+    },
+    "country": {
+      "type": "string",
+      "title": "Country",
+      "default": "UK"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    },
+    "contacts": {
+      "type": "array",
+      "title": "Contacts",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "mobile": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

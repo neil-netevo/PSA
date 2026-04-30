@@ -1,0 +1,195 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { Plus, Search, Pencil, Trash2, Globe, ChevronDown, ChevronRight, Phone, Mail, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import VendorFormModal from "@/components/vendors/VendorFormModal";
+
+export default function Vendors() {
+  const [vendors, setVendors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState("All");
+  const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [expanded, setExpanded] = useState({});
+
+  const TYPES = ["All", "Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const load = async () => {
+    setLoading(true);
+    const data = await base44.entities.Vendor.list("-created_date");
+    setVendors(data);
+    setLoading(false);
+  };
+
+  const deleteVendor = async (id) => {
+    if (!confirm("Delete this vendor?")) return;
+    await base44.entities.Vendor.delete(id);
+    setVendors(prev => prev.filter(v => v.id !== id));
+  };
+
+  const filtered = vendors.filter(v => {
+    const q = search.toLowerCase();
+    const matchSearch = !q || v.name?.toLowerCase().includes(q) || v.account_number?.toLowerCase().includes(q) || v.website?.toLowerCase().includes(q);
+    const matchType = filterType === "All" || v.vendor_type === filterType;
+    return matchSearch && matchType;
+  });
+
+  const toggleExpand = (id) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
+
+  const ROLE_COLORS = {
+    "Sales": "bg-blue-100 text-blue-700",
+    "Technical": "bg-green-100 text-green-700",
+    "Support": "bg-purple-100 text-purple-700",
+    "Accounts": "bg-yellow-100 text-yellow-700",
+    "Management": "bg-red-100 text-red-700",
+  };
+
+  if (loading) return (
+    <div className="flex items-center justify-center h-full">
+      <div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" />
+    </div>
+  );
+
+  return (
+    <div className="p-6">
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <h1 className="text-xl font-bold text-foreground">Vendors & Suppliers</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">{vendors.length} vendor{vendors.length !== 1 ? "s" : ""}</p>
+        </div>
+        <Button className="bg-blue-600 hover:bg-blue-700 text-white gap-2" onClick={() => { setEditing(null); setShowModal(true); }}>
+          <Plus className="h-4 w-4" /> Add Vendor
+        </Button>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3 mb-5">
+        <div className="relative flex-1 min-w-48">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input className="pl-9" placeholder="Search vendors..." value={search} onChange={e => setSearch(e.target.value)} />
+        </div>
+        <div className="flex gap-1 flex-wrap">
+          {TYPES.map(t => (
+            <button key={t} onClick={() => setFilterType(t)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterType === t ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Vendor list */}
+      <div className="space-y-3">
+        {filtered.length === 0 && (
+          <div className="text-center py-16 text-muted-foreground">
+            <p className="text-lg font-medium">No vendors found</p>
+            <p className="text-sm mt-1">Add your first vendor to get started</p>
+          </div>
+        )}
+        {filtered.map(vendor => (
+          <div key={vendor.id} className="bg-card border border-border rounded-xl overflow-hidden">
+            {/* Header row */}
+            <div className="flex items-center gap-3 px-4 py-3">
+              <button onClick={() => toggleExpand(vendor.id)} className="text-muted-foreground hover:text-foreground transition-colors">
+                {expanded[vendor.id] ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              </button>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-semibold text-foreground">{vendor.name}</span>
+                  {vendor.vendor_type && (
+                    <span className="px-2 py-0.5 rounded-full text-xs bg-muted text-muted-foreground">{vendor.vendor_type}</span>
+                  )}
+                  {vendor.account_number && (
+                    <span className="text-xs text-muted-foreground">Acc: {vendor.account_number}</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-4 mt-0.5 flex-wrap">
+                  {vendor.website && (
+                    <a href={vendor.website.startsWith("http") ? vendor.website : `https://${vendor.website}`} target="_blank" rel="noreferrer"
+                      className="flex items-center gap-1 text-xs text-blue-600 hover:underline">
+                      <Globe className="h-3 w-3" /> {vendor.website}
+                    </a>
+                  )}
+                  {(vendor.contacts || []).length > 0 && (
+                    <span className="text-xs text-muted-foreground">{vendor.contacts.length} contact{vendor.contacts.length !== 1 ? "s" : ""}</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-1 flex-shrink-0">
+                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                  onClick={() => { setEditing(vendor); setShowModal(true); }}>
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-red-500"
+                  onClick={() => deleteVendor(vendor.id)}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Expanded: contacts + notes */}
+            {expanded[vendor.id] && (
+              <div className="border-t border-border px-4 py-3 bg-muted/30 space-y-3">
+                {vendor.notes && (
+                  <p className="text-sm text-muted-foreground">{vendor.notes}</p>
+                )}
+                {(vendor.contacts || []).length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Contacts</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {vendor.contacts.map((c, i) => (
+                        <div key={i} className="bg-card border border-border rounded-lg p-3">
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <User className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                            <span className="text-sm font-medium text-foreground">{c.name || "Unnamed"}</span>
+                            {c.role && (
+                              <span className={`px-1.5 py-0.5 rounded text-xs font-medium ${ROLE_COLORS[c.role] || "bg-muted text-muted-foreground"}`}>
+                                {c.role}
+                              </span>
+                            )}
+                          </div>
+                          <div className="space-y-0.5">
+                            {c.email && (
+                              <a href={`mailto:${c.email}`} className="flex items-center gap-1.5 text-xs text-blue-600 hover:underline">
+                                <Mail className="h-3 w-3" /> {c.email}
+                              </a>
+                            )}
+                            {c.phone && (
+                              <a href={`tel:${c.phone}`} className="flex items-center gap-1.5 text-xs text-foreground">
+                                <Phone className="h-3 w-3 text-muted-foreground" /> {c.phone}
+                              </a>
+                            )}
+                            {c.mobile && (
+                              <a href={`tel:${c.mobile}`} className="flex items-center gap-1.5 text-xs text-foreground">
+                                <Phone className="h-3 w-3 text-muted-foreground" /> {c.mobile} (mobile)
+                              </a>
+                            )}
+                            {c.notes && <p className="text-xs text-muted-foreground mt-1 italic">{c.notes}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {showModal && (
+        <VendorFormModal
+          vendor={editing}
+          onClose={() => setShowModal(false)}
+          onSave={() => { setShowModal(false); load(); }}
+        />
+      )}
+    </div>
+  );
+}
