@@ -31,6 +31,18 @@ Deno.serve(async (req) => {
     const from = String(callerRaw).replace(/[\s\-]/g, "");
     console.log(`[incomingCall] from=${from} action=${action}`);
 
+    // Deduplicate: skip if same number was logged in the last 10 seconds
+    const recent = await base44.asServiceRole.entities.CLIQueue.list();
+    const cutoff = Date.now() - 10_000;
+    const duplicate = recent.find(r => r.from === from && new Date(r.received_at || r.created_date).getTime() > cutoff);
+    if (duplicate) {
+      console.log(`[incomingCall] Duplicate suppressed for ${from}`);
+      return new Response(
+        `<!DOCTYPE html><html><head><title>Incoming Call</title><style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0f4f8;color:#555;font-size:1rem;}</style></head><body><p>Call logged. Going back...</p><script>setTimeout(function(){if(history.length>1){history.back();}else{window.close();}},1500);<\/script></body></html>`,
+        { headers: { "Content-Type": "text/html" } }
+      );
+    }
+
     // Use service role — no auth needed (called by HiHi without session)
     await base44.asServiceRole.entities.CLIQueue.create({
       from,
