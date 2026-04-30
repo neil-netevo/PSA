@@ -9,21 +9,23 @@ function closeHtml() {
 function callHtml(from) {
   return `<!DOCTYPE html><html><head><title>Incoming Call</title>
 <style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0f4f8;color:#555;font-size:1rem;}</style>
-</head><body><p>Call logged. Closing...</p>
+</head><body><p>Call logged from ${from}. You can close this window.</p>
 <script>
 (function(){
   var key = 'cli_lock_' + '${from}';
   var now = Date.now();
   var last = parseInt(localStorage.getItem(key) || '0', 10);
   if (now - last < 10000) {
-    // Duplicate tab — close immediately without doing anything
-    window.close();
-    setTimeout(function(){ history.back(); }, 200);
+    // Duplicate tab — redirect away
+    setTimeout(function(){ window.location.href = 'about:blank'; }, 500);
     return;
   }
   localStorage.setItem(key, String(now));
-  // Normal close after brief delay
-  setTimeout(function(){ window.close(); setTimeout(function(){ history.back(); }, 200); }, 1500);
+  // Try to close, fall back to blank if it fails (browser security)
+  setTimeout(function(){ 
+    try { window.close(); } catch(e) {}
+    setTimeout(function(){ window.location.href = 'about:blank'; }, 200);
+  }, 1500);
 })();
 <\/script>
 </body></html>`;

@@ -71,7 +71,15 @@ export default function CLIPopup({ clients = [] }) {
 
     poll(); // immediate check on mount
     const interval = setInterval(poll, 5000);
-    return () => clearInterval(interval);
+
+    // Real-time subscription to catch calls instantly when app is open
+    const unsubscribe = base44.entities.CLIQueue.subscribe((event) => {
+      if (event.type === "create" && event.data?.status === "pending") {
+        handleNewCall({ id: event.id, from: event.data.from, received_at: event.data.received_at });
+      }
+    });
+
+    return () => { clearInterval(interval); unsubscribe(); };
   }, [clients, handleNewCall]);
 
   const dismiss = async (id) => {
