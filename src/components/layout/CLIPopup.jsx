@@ -31,6 +31,7 @@ function formatPhone(raw) {
 export default function CLIPopup({ clients = [] }) {
   const [calls, setCalls] = useState([]);
   const seenIds = useRef(new Set());
+  const callsRef = useRef(calls);
 
   const handleNewCall = useCallback(async (record) => {
     const { id, from } = record;
@@ -62,11 +63,17 @@ export default function CLIPopup({ clients = [] }) {
   }, [clients]);
 
   useEffect(() => {
+    callsRef.current = calls;
+  }, [calls]);
+
+  useEffect(() => {
     const poll = async () => {
       try {
         const queued = await base44.entities.CLIQueue.filter({ status: "pending" });
         queued.forEach(q => handleNewCall({ id: q.id, from: q.from, received_at: q.received_at }));
-      } catch {}
+      } catch (err) {
+        console.error("[CLIPopup] Poll error:", err);
+      }
     };
 
     poll(); // immediate check on mount
@@ -80,7 +87,7 @@ export default function CLIPopup({ clients = [] }) {
     });
 
     return () => { clearInterval(interval); unsubscribe(); };
-  }, [clients, handleNewCall]);
+  }, [handleNewCall]);
 
   const dismiss = async (id) => {
     setCalls(prev => prev.filter(c => c.id !== id));
@@ -91,9 +98,9 @@ export default function CLIPopup({ clients = [] }) {
   if (calls.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[200] flex flex-col gap-3 max-w-sm w-full pointer-events-none">
-      {calls.map((call) => (
-        <div key={call.id} className="pointer-events-auto bg-card border border-border rounded-xl shadow-2xl overflow-hidden animate-in slide-in-from-right-4 duration-300">
+    <div className="fixed top-4 right-4 z-[200] pointer-events-none">
+      {calls.map((call, idx) => (
+        <div key={call.id} className="pointer-events-auto bg-card border border-border rounded-xl shadow-2xl overflow-hidden animate-in slide-in-from-right-4 duration-300 absolute max-w-sm w-96" style={{ top: `${idx * 24}px`, right: `${idx * 20}px` }}>
           {/* Header */}
           <div className={`flex items-center justify-between px-4 py-3 ${call.client ? "bg-green-600" : "bg-amber-500"}`}>
             <div className="flex items-center gap-2 text-white">
