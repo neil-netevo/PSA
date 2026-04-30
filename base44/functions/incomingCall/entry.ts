@@ -31,10 +31,11 @@ Deno.serve(async (req) => {
     const from = String(callerRaw).replace(/[\s\-]/g, "");
     console.log(`[incomingCall] from=${from} action=${action}`);
 
-    // Deduplicate: skip if same number was logged in the last 10 seconds
-    const recent = await base44.asServiceRole.entities.CLIQueue.list();
-    const cutoff = Date.now() - 10_000;
-    const duplicate = recent.find(r => r.from === from && new Date(r.received_at || r.created_date).getTime() > cutoff);
+    // Deduplicate: skip if same number was logged in the last 15 seconds
+    // Use a filter by 'from' to narrow down quickly
+    const recent = await base44.asServiceRole.entities.CLIQueue.filter({ from });
+    const cutoff = Date.now() - 15_000;
+    const duplicate = recent.find(r => new Date(r.received_at || r.created_date).getTime() > cutoff);
     if (duplicate) {
       console.log(`[incomingCall] Duplicate suppressed for ${from}`);
       return new Response(
