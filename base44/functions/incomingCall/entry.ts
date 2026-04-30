@@ -38,7 +38,12 @@ Deno.serve(async (req) => {
     });
 
     console.log(`[incomingCall] CLIQueue record created for ${from}`);
-    return Response.json({ ok: true });
+
+    // Return a self-closing HTML page so the browser tab closes immediately
+    return new Response(
+      `<!DOCTYPE html><html><head><title>Call</title></head><body><script>window.close();<\/script></body></html>`,
+      { headers: { "Content-Type": "text/html" } }
+    );
   }
 
   // ── Outbound call log (from frontend) ─────────────────────────────────────

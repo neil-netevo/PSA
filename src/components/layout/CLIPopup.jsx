@@ -74,10 +74,12 @@ export default function CLIPopup({ clients = [] }) {
       }
     });
 
-    // Also do an initial check for any missed calls in the queue
+    // Also do an initial check for any missed calls in the queue (only last 30 seconds)
     base44.entities.CLIQueue.list().then(queued => {
-      console.log("[CLIPopup] Initial queue check:", queued.length, "items");
-      queued.forEach(q => handleNewCall({ id: q.id, from: q.from }));
+      const cutoff = Date.now() - 30_000;
+      const recent = queued.filter(q => new Date(q.received_at || q.created_date).getTime() > cutoff);
+      console.log("[CLIPopup] Initial queue check:", queued.length, "items,", recent.length, "recent");
+      recent.forEach(q => handleNewCall({ id: q.id, from: q.from }));
     }).catch(() => {});
 
     return () => unsub();
