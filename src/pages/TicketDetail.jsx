@@ -21,6 +21,7 @@ import RichTextEditor from "@/components/tickets/RichTextEditor";
 import IntakeFormViewer from "@/components/tickets/IntakeFormViewer";
 import IntakeFormModal from "@/components/tickets/IntakeFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
+import { logOutboundCall } from "@/lib/logOutboundCall";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -158,12 +159,12 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
               </div>
             )}
             {client.phone && (
-              <a href={`tel:${client.phone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500">
+              <a href={`tel:${client.phone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.phone)}>
                 <Phone className="h-3 w-3 text-muted-foreground" />{client.phone}
               </a>
             )}
             {client.mobile && (
-              <a href={`tel:${client.mobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500">
+              <a href={`tel:${client.mobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.mobile)}>
                 <Phone className="h-3 w-3 text-muted-foreground" />{client.mobile} <span className="text-muted-foreground">(mob)</span>
               </a>
             )}

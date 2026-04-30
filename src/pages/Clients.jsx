@@ -15,6 +15,7 @@ import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
 import ResizableTh from "@/components/shared/ResizableTh";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useAuth } from "@/lib/AuthContext";
+import { logOutboundCall } from "@/lib/logOutboundCall";
 
 const DEFAULT_CLIENT_COLUMNS = [
   { key: "company_name", label: "Client Name", width: 200 },
@@ -416,7 +417,7 @@ export default function Clients() {
                     );
                     if (col.key === "phone") return (
                       <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>
-                        {c.phone && <a href={`tel:${c.phone}`} onClick={e => e.stopPropagation()} className="hover:text-green-500">{c.phone}</a>}
+                        {c.phone && <a href={`tel:${c.phone}`} onClick={e => { e.stopPropagation(); logOutboundCall(c.id, c.phone); }} className="hover:text-green-500">{c.phone}</a>}
                       </td>
                     );
                     if (col.key === "client_type") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>;

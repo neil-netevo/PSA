@@ -86,6 +86,30 @@ Deno.serve(async (req) => {
     return Response.json({ calls });
   }
 
+  // --- Log outbound call ---
+  if (action === "outbound") {
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+
+    const { client_id, phone, contact_name } = body;
+    if (!client_id || !phone) return Response.json({ error: "client_id and phone required" }, { status: 400 });
+
+    await base44.asServiceRole.entities.ClientCommsLog.create({
+      client_id,
+      channel: "Phone Call",
+      direction: "Outbound",
+      subject: `Outbound call to ${phone}`,
+      body: "",
+      sent_at: new Date().toISOString(),
+      sent_by: user.full_name || user.email,
+      contact_name: contact_name || phone,
+      related_entity_type: "None",
+      source: "Auto - Phone",
+    });
+
+    return Response.json({ ok: true });
+  }
+
   // --- Admin test call ---
   if (action === "simulate") {
     const user = await base44.auth.me();

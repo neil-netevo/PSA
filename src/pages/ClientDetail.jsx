@@ -18,6 +18,7 @@ import TicketFormModal from "@/components/tickets/TicketFormModal";
 import ClientCredentials from "@/components/clients/ClientCredentials";
 import ClientContactFormModal from "@/components/clients/ClientContactFormModal";
 import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
+import { logOutboundCall } from "@/lib/logOutboundCall";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -388,9 +389,9 @@ export default function ClientDetail() {
             <h3 className="font-semibold text-sm flex items-center gap-2"><User className="h-4 w-4 text-blue-500" /> Contact</h3>
             {(client.first_name || client.last_name) && <InfoRow label="Name" value={`${client.first_name || ""} ${client.last_name || ""}`.trim()} />}
             {client.email && <InfoRow label="Email" value={<a href={`mailto:${client.email}`} className="text-blue-500 hover:underline">{client.email}</a>} />}
-            {client.phone && <InfoRow label="Business No." value={<a href={`tel:${client.phone}`} className="hover:underline">{client.phone}</a>} />}
-            {client.home_phone && <InfoRow label="Home No." value={<a href={`tel:${client.home_phone}`} className="hover:underline">{client.home_phone}</a>} />}
-            {client.mobile && <InfoRow label="Mobile" value={<a href={`tel:${client.mobile}`} className="hover:underline">{client.mobile}</a>} />}
+            {client.phone && <InfoRow label="Business No." value={<a href={`tel:${client.phone}`} className="hover:underline" onClick={() => logOutboundCall(id, client.phone)}>{client.phone}</a>} />}
+            {client.home_phone && <InfoRow label="Home No." value={<a href={`tel:${client.home_phone}`} className="hover:underline" onClick={() => logOutboundCall(id, client.home_phone)}>{client.home_phone}</a>} />}
+            {client.mobile && <InfoRow label="Mobile" value={<a href={`tel:${client.mobile}`} className="hover:underline" onClick={() => logOutboundCall(id, client.mobile)}>{client.mobile}</a>} />}
             {client.website && <InfoRow label="Website" value={<a href={client.website} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">{client.website}</a>} />}
           </div>
           <div className="bg-card border border-border rounded-xl p-4 space-y-3">
@@ -473,8 +474,8 @@ export default function ClientDetail() {
                       {c.job_title && <p className="text-xs text-muted-foreground mt-0.5">{c.job_title}</p>}
                       <div className="flex flex-col gap-1 mt-2">
                         {c.email && <p className="text-xs text-blue-500"><a href={`mailto:${c.email}`}>{c.email}</a></p>}
-                        {c.phone && <p className="text-xs text-muted-foreground">📞 {c.phone}</p>}
-                        {c.mobile && <p className="text-xs text-muted-foreground">📱 {c.mobile}</p>}
+                        {c.phone && <p className="text-xs text-muted-foreground">📞 <a href={`tel:${c.phone}`} className="hover:underline" onClick={() => logOutboundCall(id, c.phone, `${c.first_name} ${c.last_name}`)}>{c.phone}</a></p>}
+                        {c.mobile && <p className="text-xs text-muted-foreground">📱 <a href={`tel:${c.mobile}`} className="hover:underline" onClick={() => logOutboundCall(id, c.mobile, `${c.first_name} ${c.last_name}`)}>{c.mobile}</a></p>}
                       </div>
                       {c.notes && <p className="text-xs text-muted-foreground mt-2 whitespace-pre-wrap">{c.notes}</p>}
                     </div>
