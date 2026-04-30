@@ -81,7 +81,7 @@ export default function CLISettings() {
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <p className="text-sm font-medium text-foreground">HiHi Configuration</p>
         <p className="text-xs text-muted-foreground">
-          In HiHi, go to <strong>Events → Call Events</strong>, add a <strong>Call: Ringing</strong> event, set <strong>Program</strong> to <code className="bg-muted px-1 rounded">POST</code>, and paste this into <strong>Parameters</strong>:
+          In HiHi, go to <strong>Events → Call Events</strong>, add a <strong>Call: Ringing</strong> event, set <strong>Program</strong> to your browser (e.g. <code className="bg-muted px-1 rounded">chrome.exe</code> or <code className="bg-muted px-1 rounded">msedge.exe</code>), and paste this into <strong>Parameters</strong>:
         </p>
         <div className="flex gap-2">
           <div className="flex-1 bg-muted rounded-lg px-3 py-2 text-xs font-mono text-foreground break-all select-all">
@@ -102,7 +102,7 @@ export default function CLISettings() {
       <div className="bg-card border border-border rounded-xl p-4 space-y-2">
         <p className="text-sm font-medium text-foreground">How it works</p>
         <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal list-inside">
-          <li>HiHi opens a browser window with the caller's number in the URL.</li>
+          <li>HiHi launches your browser with the caller's number in the URL as a GET request.</li>
           <li>The app matches the number against client phone fields (Business No., Mobile, Home No., Caller ID).</li>
           <li>A popup appears for all logged-in staff showing the client name, status, and recent open tickets.</li>
           <li>Staff can click to open the client or create a new ticket directly from the popup.</li>
