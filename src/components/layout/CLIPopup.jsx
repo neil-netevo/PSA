@@ -10,6 +10,8 @@ function normalizePhone(num) {
   let n = num.replace(/\D/g, "");
   // Convert +44XXXXXXXXXX -> 0XXXXXXXXXX
   if (n.startsWith("44") && n.length === 12) n = "0" + n.slice(2);
+  // Convert 44XXXXXXXXXX (without +) -> 0XXXXXXXXXX
+  if (n.startsWith("44") && n.length === 12) n = "0" + n.slice(2);
   return n;
 }
 
@@ -32,17 +34,16 @@ function formatPhone(raw) {
 }
 
 export default function CLIPopup({ clients = [] }) {
-  const [calls, setCalls] = useState([]); // [{from, received_at, client, tickets}]
+  const [calls, setCalls] = useState([]);
 
   const processCall = useCallback(async (rawFrom) => {
     const client = matchClient(clients, rawFrom);
-    // Show popup immediately without waiting for ticket fetch
     const result = { from: rawFrom, received_at: new Date().toISOString(), client, tickets: [] };
-    
-    // Fetch tickets asynchronously in background
+
     if (client) {
       base44.entities.Ticket.filter({ client_id: client.id })
-        .then(all => all.filter(t => !["Resolved", "Closed", "Cancelled"].includes(t.status))
+        .then(all => all
+          .filter(t => !["Resolved", "Closed", "Cancelled"].includes(t.status))
           .sort((a, b) => (b.updated_date || "").localeCompare(a.updated_date || ""))
           .slice(0, 5))
         .then(tickets => {
@@ -50,27 +51,32 @@ export default function CLIPopup({ clients = [] }) {
         })
         .catch(() => {});
     }
-    
+
     return result;
   }, [clients]);
 
   useEffect(() => {
     if (!clients.length) return;
 
-    const poll = async () => {
-      try {
-        const res = await base44.functions.invoke("incomingCall", { action: "poll" });
-        const incoming = res.data?.calls || [];
-        if (incoming.length > 0) {
-          const processed = await Promise.all(incoming.map(c => processCall(c.from)));
-          setCalls(prev => [...prev, ...processed]);
-        }
-      } catch {}
-    };
+    // Subscribe to real-time CLIQueue changes instead of polling
+    const unsubscribe = base44.entities.CLIQueue.subscribe(async (event) => {
+      if (event.type === "create" && event.data?.from) {
+        const processed = await processCall(event.data.from);
+        setCalls(prev => {
+          // Avoid duplicate popups for same number within 10 seconds
+          const recent = prev.find(c => normalizePhone(c.from) === normalizePhone(event.data.from)
+            && (Date.now() - new Date(c.received_at).getTime()) < 10000);
+          if (recent) return prev;
+          return [...prev, processed];
+        });
+        // Clean up the queue entry after a short delay
+        setTimeout(() => {
+          base44.entities.CLIQueue.delete(event.data.id).catch(() => {});
+        }, 2000);
+      }
+    });
 
-    poll();
-    const interval = setInterval(poll, 1000);
-    return () => clearInterval(interval);
+    return () => unsubscribe();
   }, [clients, processCall]);
 
   const dismiss = (idx) => setCalls(prev => prev.filter((_, i) => i !== idx));
@@ -125,17 +131,13 @@ export default function CLIPopup({ clients = [] }) {
                     <div className="space-y-1.5 max-h-40 overflow-y-auto">
                       {call.tickets.map(t => (
                         <button key={t.id}
-                          onClick={async () => { ticketWindowStore.open(t); dismiss(idx); }}
+                          onClick={() => { ticketWindowStore.open(t); dismiss(idx); }}
                           className="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg bg-muted hover:bg-accent transition-colors group">
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-medium text-foreground truncate">{t.title}</p>
                             <div className="flex items-center gap-1.5 mt-0.5">
                               <span className="text-xs text-muted-foreground font-mono">#{t.ticket_number}</span>
-                              <span className={`text-xs px-1 py-0.5 rounded text-[10px] leading-none ${
-                                t.status === "Open" ? "bg-blue-500/10 text-blue-600" :
-                                t.status === "In Progress" ? "bg-yellow-500/10 text-yellow-600" :
-                                "bg-muted text-muted-foreground"
-                              }`}>{t.status}</span>
+                              <span className="text-xs px-1 py-0.5 rounded bg-muted text-muted-foreground text-[10px] leading-none">{t.status}</span>
                             </div>
                           </div>
                           <ExternalLink className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 flex-shrink-0" />
