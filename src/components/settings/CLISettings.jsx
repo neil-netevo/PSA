@@ -13,9 +13,11 @@ export default function CLISettings() {
   const [enabled, setEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const appId = import.meta.env.VITE_BASE44_APP_ID;
+  const functionUrl = `https://api.base44.app/api/apps/${appId}/functions/incomingCall`;
+
   useEffect(() => {
-    // Store webhook URL for reference
-    setWebhookUrl(window.location.origin);
+    setWebhookUrl(functionUrl);
 
     // Load enabled setting
     base44.entities.AppSetting.filter({ key: "cli_enabled" }).then(res => {
@@ -85,9 +87,9 @@ export default function CLISettings() {
         </p>
         <div className="flex gap-2">
           <div className="flex-1 bg-muted rounded-lg px-3 py-2 text-xs font-mono text-foreground break-all select-all">
-            {`${window.location.origin}/api/functions/incomingCall?cli=%Call\\CallerContact\\Tel%`}
+            {`${functionUrl}?cli=%Call\\CallerContact\\Tel%`}
           </div>
-          <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/api/functions/incomingCall?cli=%Call\\CallerContact\\Tel%`); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className="flex-shrink-0 gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(`${functionUrl}?cli=%Call\\CallerContact\\Tel%`); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className="flex-shrink-0 gap-1.5">
             {copied ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
             {copied ? "Copied!" : "Copy"}
           </Button>
