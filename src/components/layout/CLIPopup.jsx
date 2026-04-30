@@ -58,33 +58,23 @@ export default function CLIPopup({ clients = [] }) {
       } catch {}
     }
 
-    // Delete queue entry to clean up (after popup has had time to show)
-    setTimeout(() => {
-      base44.entities.CLIQueue.delete(id).catch(() => {});
-    }, 10000);
+    // Delete queue entry immediately so it doesn't re-trigger on next poll
+    base44.entities.CLIQueue.delete(id).catch(() => {});
   }, [clients]);
 
   useEffect(() => {
-    console.log("[CLIPopup] Setting up CLIQueue subscription, clients loaded:", clients.length);
+    const poll = async () => {
+      try {
+        const queued = await base44.entities.CLIQueue.list();
+        const cutoff = Date.now() - 60_000;
+        const recent = queued.filter(q => new Date(q.received_at || q.created_date).getTime() > cutoff);
+        recent.forEach(q => handleNewCall({ id: q.id, from: q.from, received_at: q.received_at }));
+      } catch {}
+    };
 
-    const unsub = base44.entities.CLIQueue.subscribe((event) => {
-      console.log("[CLIPopup] CLIQueue event:", event.type, event.id, event.data);
-      if (event.type === "create" && event.data) {
-        const id = event.data.id || event.id;
-        const from = event.data.from;
-        handleNewCall({ id, from, ...event.data });
-      }
-    });
-
-    // Also do an initial check for any missed calls in the queue (only last 30 seconds)
-    base44.entities.CLIQueue.list().then(queued => {
-      const cutoff = Date.now() - 30_000;
-      const recent = queued.filter(q => new Date(q.received_at || q.created_date).getTime() > cutoff);
-      console.log("[CLIPopup] Initial queue check:", queued.length, "items,", recent.length, "recent");
-      recent.forEach(q => handleNewCall({ id: q.id, from: q.from }));
-    }).catch(() => {});
-
-    return () => unsub();
+    poll(); // immediate check on mount
+    const interval = setInterval(poll, 5000);
+    return () => clearInterval(interval);
   }, [clients, handleNewCall]);
 
   const dismiss = (id) => setCalls(prev => prev.filter(c => c.id !== id));

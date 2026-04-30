@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
     console.log(`[incomingCall] CLIQueue record created for ${from}`);
 
     return new Response(
-      `<!DOCTYPE html><html><head><title>Incoming Call</title><style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0f4f8;color:#555;font-size:1rem;}</style></head><body><p>Incoming call logged. You may close this tab.</p></body></html>`,
+      `<!DOCTYPE html><html><head><title>Incoming Call</title><style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0f4f8;color:#555;font-size:1rem;}</style></head><body><p>Call logged. Going back...</p><script>setTimeout(function(){if(history.length>1){history.back();}else{window.close();}},1500);<\/script></body></html>`,
       { headers: { "Content-Type": "text/html" } }
     );
   }
