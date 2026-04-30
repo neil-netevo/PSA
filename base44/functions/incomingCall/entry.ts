@@ -1,5 +1,34 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+function closeHtml() {
+  return `<!DOCTYPE html><html><head><title>Incoming Call</title></head><body>
+<script>window.close();setTimeout(function(){history.back();},300);<\/script>
+</body></html>`;
+}
+
+function callHtml(from) {
+  return `<!DOCTYPE html><html><head><title>Incoming Call</title>
+<style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0f4f8;color:#555;font-size:1rem;}</style>
+</head><body><p>Call logged. Closing...</p>
+<script>
+(function(){
+  var key = 'cli_lock_' + '${from}';
+  var now = Date.now();
+  var last = parseInt(localStorage.getItem(key) || '0', 10);
+  if (now - last < 10000) {
+    // Duplicate tab — close immediately without doing anything
+    window.close();
+    setTimeout(function(){ history.back(); }, 200);
+    return;
+  }
+  localStorage.setItem(key, String(now));
+  // Normal close after brief delay
+  setTimeout(function(){ window.close(); setTimeout(function(){ history.back(); }, 200); }, 1500);
+})();
+<\/script>
+</body></html>`;
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const url = new URL(req.url);
@@ -31,17 +60,13 @@ Deno.serve(async (req) => {
     const from = String(callerRaw).replace(/[\s\-]/g, "");
     console.log(`[incomingCall] from=${from} action=${action}`);
 
-    // Deduplicate: skip if same number was logged in the last 15 seconds
-    // Use a filter by 'from' to narrow down quickly
+    // Deduplicate server-side: skip if same number was logged in the last 15 seconds
     const recent = await base44.asServiceRole.entities.CLIQueue.filter({ from });
     const cutoff = Date.now() - 15_000;
     const duplicate = recent.find(r => new Date(r.received_at || r.created_date).getTime() > cutoff);
     if (duplicate) {
       console.log(`[incomingCall] Duplicate suppressed for ${from}`);
-      return new Response(
-        `<!DOCTYPE html><html><head><title>Incoming Call</title><style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0f4f8;color:#555;font-size:1rem;}</style></head><body><p>Call logged. Going back...</p><script>setTimeout(function(){window.close();setTimeout(function(){history.back();},200);},1500);<\/script></body></html>`,
-        { headers: { "Content-Type": "text/html" } }
-      );
+      return new Response(closeHtml(), { headers: { "Content-Type": "text/html" } });
     }
 
     // Use service role — no auth needed (called by HiHi without session)
@@ -52,10 +77,9 @@ Deno.serve(async (req) => {
 
     console.log(`[incomingCall] CLIQueue record created for ${from}`);
 
-    return new Response(
-      `<!DOCTYPE html><html><head><title>Incoming Call</title><style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0f4f8;color:#555;font-size:1rem;}</style></head><body><p>Call logged. Going back...</p><script>setTimeout(function(){window.close();setTimeout(function(){history.back();},200);},1500);<\/script></body></html>`,
-      { headers: { "Content-Type": "text/html" } }
-    );
+    // Return an HTML page that uses localStorage to block duplicate browser tabs
+    // opened within 10 seconds for the same number (handles Chrome/Edge double-launch)
+    return new Response(callHtml(from), { headers: { "Content-Type": "text/html" } });
   }
 
   // ── Outbound call log (from frontend) ─────────────────────────────────────
