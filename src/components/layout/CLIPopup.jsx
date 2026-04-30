@@ -38,8 +38,6 @@ export default function CLIPopup({ clients = [] }) {
     // Deduplicate by record ID — add to set immediately before any async work
     if (!from || seenIds.current.has(id)) return;
     seenIds.current.add(id);
-    // Delete synchronously before anything else so the next poll won't see it
-    try { await base44.entities.CLIQueue.delete(id); } catch {}
 
     console.log("[CLIPopup] Incoming call from:", from);
 
@@ -66,10 +64,8 @@ export default function CLIPopup({ clients = [] }) {
   useEffect(() => {
     const poll = async () => {
       try {
-        const queued = await base44.entities.CLIQueue.list();
-        const cutoff = Date.now() - 60_000;
-        const recent = queued.filter(q => new Date(q.received_at || q.created_date).getTime() > cutoff);
-        recent.forEach(q => handleNewCall({ id: q.id, from: q.from, received_at: q.received_at }));
+        const queued = await base44.entities.CLIQueue.filter({ status: "pending" });
+        queued.forEach(q => handleNewCall({ id: q.id, from: q.from, received_at: q.received_at }));
       } catch {}
     };
 
@@ -78,7 +74,11 @@ export default function CLIPopup({ clients = [] }) {
     return () => clearInterval(interval);
   }, [clients, handleNewCall]);
 
-  const dismiss = (id) => setCalls(prev => prev.filter(c => c.id !== id));
+  const dismiss = async (id) => {
+    setCalls(prev => prev.filter(c => c.id !== id));
+    // Mark call as acknowledged so it doesn't show again
+    try { await base44.entities.CLIQueue.update(id, { status: "acknowledged" }); } catch {}
+  };
 
   if (calls.length === 0) return null;
 
