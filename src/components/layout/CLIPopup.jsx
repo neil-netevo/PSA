@@ -1,16 +1,12 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
-// Normalize a phone number to digits only for comparison
 function normalizePhone(num) {
   if (!num) return "";
-  let n = num.replace(/\D/g, "");
-  // Convert +44XXXXXXXXXX -> 0XXXXXXXXXX
-  if (n.startsWith("44") && n.length === 12) n = "0" + n.slice(2);
-  // Convert 44XXXXXXXXXX (without +) -> 0XXXXXXXXXX
+  let n = String(num).replace(/\D/g, "");
   if (n.startsWith("44") && n.length === 12) n = "0" + n.slice(2);
   return n;
 }
@@ -18,10 +14,9 @@ function normalizePhone(num) {
 function matchClient(clients, rawNumber) {
   const norm = normalizePhone(rawNumber);
   if (!norm) return null;
-  return clients.find(c => {
-    const fields = [c.phone, c.mobile, c.home_phone, c.caller_id];
-    return fields.some(f => f && normalizePhone(f) === norm);
-  }) || null;
+  return clients.find(c =>
+    [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === norm)
+  ) || null;
 }
 
 function formatPhone(raw) {
@@ -35,58 +30,67 @@ function formatPhone(raw) {
 
 export default function CLIPopup({ clients = [] }) {
   const [calls, setCalls] = useState([]);
+  const seenIds = useRef(new Set());
 
-  const processCall = useCallback(async (rawFrom) => {
-    const client = matchClient(clients, rawFrom);
-    const result = { from: rawFrom, received_at: new Date().toISOString(), client, tickets: [] };
+  const handleNewCall = useCallback(async (record) => {
+    const { id, from } = record;
 
+    // Deduplicate by record ID
+    if (!from || seenIds.current.has(id)) return;
+    seenIds.current.add(id);
+
+    console.log("[CLIPopup] Incoming call from:", from);
+
+    const client = matchClient(clients, from);
+    const callEntry = { id, from, received_at: new Date().toISOString(), client, tickets: [] };
+
+    setCalls(prev => [...prev, callEntry]);
+
+    // Fetch open tickets if client matched
     if (client) {
-      base44.entities.Ticket.filter({ client_id: client.id })
-        .then(all => all
+      try {
+        const allTickets = await base44.entities.Ticket.filter({ client_id: client.id });
+        const open = allTickets
           .filter(t => !["Resolved", "Closed", "Cancelled"].includes(t.status))
           .sort((a, b) => (b.updated_date || "").localeCompare(a.updated_date || ""))
-          .slice(0, 5))
-        .then(tickets => {
-          setCalls(prev => prev.map(c => c.from === rawFrom ? { ...c, tickets } : c));
-        })
-        .catch(() => {});
+          .slice(0, 5);
+        setCalls(prev => prev.map(c => c.id === id ? { ...c, tickets: open } : c));
+      } catch {}
     }
 
-    return result;
+    // Delete queue entry to clean up
+    setTimeout(() => {
+      base44.entities.CLIQueue.delete(id).catch(() => {});
+    }, 3000);
   }, [clients]);
 
   useEffect(() => {
-    if (!clients.length) return;
+    console.log("[CLIPopup] Setting up CLIQueue subscription, clients loaded:", clients.length);
 
-    // Subscribe to real-time CLIQueue changes instead of polling
-    const unsubscribe = base44.entities.CLIQueue.subscribe(async (event) => {
-      if (event.type === "create" && event.data?.from) {
-        const processed = await processCall(event.data.from);
-        setCalls(prev => {
-          // Avoid duplicate popups for same number within 10 seconds
-          const recent = prev.find(c => normalizePhone(c.from) === normalizePhone(event.data.from)
-            && (Date.now() - new Date(c.received_at).getTime()) < 10000);
-          if (recent) return prev;
-          return [...prev, processed];
-        });
-        // Clean up the queue entry after a short delay
-        setTimeout(() => {
-          base44.entities.CLIQueue.delete(event.data.id).catch(() => {});
-        }, 2000);
+    const unsub = base44.entities.CLIQueue.subscribe((event) => {
+      console.log("[CLIPopup] CLIQueue event:", event.type, event.data);
+      if (event.type === "create" && event.data) {
+        handleNewCall({ id: event.id || event.data.id, ...event.data });
       }
     });
 
-    return () => unsubscribe();
-  }, [clients, processCall]);
+    // Also do an initial check for any missed calls in the queue
+    base44.entities.CLIQueue.list().then(queued => {
+      console.log("[CLIPopup] Initial queue check:", queued.length, "items");
+      queued.forEach(q => handleNewCall({ id: q.id, from: q.from }));
+    }).catch(() => {});
 
-  const dismiss = (idx) => setCalls(prev => prev.filter((_, i) => i !== idx));
+    return () => unsub();
+  }, [clients, handleNewCall]);
+
+  const dismiss = (id) => setCalls(prev => prev.filter(c => c.id !== id));
 
   if (calls.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[200] flex flex-col gap-3 max-w-sm w-full">
-      {calls.map((call, idx) => (
-        <div key={idx} className="bg-card border border-border rounded-xl shadow-2xl overflow-hidden animate-in slide-in-from-right-4 duration-300">
+    <div className="fixed top-4 right-4 z-[200] flex flex-col gap-3 max-w-sm w-full pointer-events-none">
+      {calls.map((call) => (
+        <div key={call.id} className="pointer-events-auto bg-card border border-border rounded-xl shadow-2xl overflow-hidden animate-in slide-in-from-right-4 duration-300">
           {/* Header */}
           <div className={`flex items-center justify-between px-4 py-3 ${call.client ? "bg-green-600" : "bg-amber-500"}`}>
             <div className="flex items-center gap-2 text-white">
@@ -94,7 +98,7 @@ export default function CLIPopup({ clients = [] }) {
               <span className="text-sm font-semibold">Incoming Call</span>
               <span className="text-xs opacity-80">{formatPhone(call.from)}</span>
             </div>
-            <button onClick={() => dismiss(idx)} className="text-white/70 hover:text-white">
+            <button onClick={() => dismiss(call.id)} className="text-white/70 hover:text-white">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -102,7 +106,6 @@ export default function CLIPopup({ clients = [] }) {
           <div className="p-4 space-y-3">
             {call.client ? (
               <>
-                {/* Client info */}
                 <div className="flex items-start gap-3">
                   <div className="h-9 w-9 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0">
                     <User className="h-4 w-4 text-blue-500" />
@@ -117,12 +120,11 @@ export default function CLIPopup({ clients = [] }) {
                     )}
                   </div>
                   <Button size="sm" variant="outline" className="h-7 text-xs flex-shrink-0 gap-1"
-                    onClick={() => { window.open(`/clients/${call.client.id}`, "_self"); dismiss(idx); }}>
+                    onClick={() => { window.location.href = `/clients/${call.client.id}`; dismiss(call.id); }}>
                     <ExternalLink className="h-3 w-3" /> Open
                   </Button>
                 </div>
 
-                {/* Open tickets */}
                 {call.tickets.length > 0 && (
                   <div>
                     <p className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
@@ -131,7 +133,7 @@ export default function CLIPopup({ clients = [] }) {
                     <div className="space-y-1.5 max-h-40 overflow-y-auto">
                       {call.tickets.map(t => (
                         <button key={t.id}
-                          onClick={() => { ticketWindowStore.open(t); dismiss(idx); }}
+                          onClick={() => { ticketWindowStore.open(t); dismiss(call.id); }}
                           className="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg bg-muted hover:bg-accent transition-colors group">
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-medium text-foreground truncate">{t.title}</p>
@@ -151,9 +153,8 @@ export default function CLIPopup({ clients = [] }) {
                   <p className="text-xs text-muted-foreground">No open tickets for this client.</p>
                 )}
 
-                {/* New ticket button */}
                 <Button size="sm" className="w-full h-7 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700"
-                  onClick={() => { ticketWindowStore.open({ client_id: call.client.id }); dismiss(idx); }}>
+                  onClick={() => { ticketWindowStore.open({ client_id: call.client.id }); dismiss(call.id); }}>
                   <Ticket className="h-3 w-3" /> New Ticket for {call.client.company_name}
                 </Button>
               </>
