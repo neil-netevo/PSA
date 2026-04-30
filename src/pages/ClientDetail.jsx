@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   ArrowLeft, Edit, Archive, RefreshCw, AlertTriangle, Building2,
   User, MapPin, Link2, Monitor, FileText, ReceiptText, ClipboardList,
-  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2, Wallet, Printer, Mail
+  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2, Wallet, Printer, Mail, Loader2
 } from "lucide-react";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import ClientFormModal from "@/components/clients/ClientFormModal";
@@ -18,6 +18,7 @@ import TicketFormModal from "@/components/tickets/TicketFormModal";
 import ClientCredentials from "@/components/clients/ClientCredentials";
 import ClientContactFormModal from "@/components/clients/ClientContactFormModal";
 import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
+import ClientSecurityReportModal from "@/components/clients/ClientSecurityReportModal";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
@@ -64,6 +65,7 @@ export default function ClientDetail() {
   const [showAllQuotes, setShowAllQuotes] = useState(false);
   const [showAllContracts, setShowAllContracts] = useState(false);
   const [showAllAssets, setShowAllAssets] = useState(false);
+  const [showSecurityReport, setShowSecurityReport] = useState(false);
   const PAGE_SIZE = 8;
 
   const load = async () => {
@@ -333,6 +335,9 @@ export default function ClientDetail() {
           <Button variant="outline" size="sm" className="gap-1" onClick={syncToNetLock} disabled={syncing}>
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
             {client.netlock_tenant_id ? "Sync to NetLock" : "Add to NetLock"}
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1" onClick={() => setShowSecurityReport(true)}>
+            <Lock className="h-3.5 w-3.5" /> Security Report
           </Button>
           <Button variant="outline" size="sm" className="gap-1" onClick={() => setShowEdit(true)}>
             <Edit className="h-3.5 w-3.5" /> Edit
@@ -838,6 +843,13 @@ export default function ClientDetail() {
           clientId={id}
           onClose={() => setEditContact(null)}
           onSave={() => { setEditContact(null); load(); }}
+        />
+      )}
+      {showSecurityReport && (
+        <ClientSecurityReportModal
+          clientId={id}
+          clientName={client.company_name}
+          onClose={() => setShowSecurityReport(false)}
         />
       )}
       </div>
