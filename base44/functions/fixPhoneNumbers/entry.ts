@@ -2,49 +2,46 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+// Check if a value is a corrupted $concat object
+const isCorrupted = (val) => val && typeof val === 'object' && '$concat' in val;
+
+// Extract the original number from the $concat array (second element, strip leading $)
+const extractOriginal = (val) => {
+  if (!isCorrupted(val)) return null;
+  const parts = val['$concat'];
+  // parts is ['0', '$fieldname'] - the original number was the field reference value
+  // We can't recover the original, but we know it was missing a leading 0
+  // The $concat was ['0', '$mobile'] meaning original was e.g. '7581416984'
+  // Unfortunately we lost the original value - we need to clear these to empty string
+  return null;
+};
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
-    const body = await req.json().catch(() => ({}));
-    const skip = body.skip || 0;
-    const limit = 50;
+    // Fix corrupted mobile fields (set to empty string since original is lost)
+    const mobileBatch = await base44.asServiceRole.entities.Client.list('-created_date', 500);
+    
+    let fixedMobile = 0, fixedPhone = 0, fixedHomePhone = 0;
 
-    const needsFix = (num) => {
-      if (!num || typeof num !== 'string') return false;
-      const t = num.trim();
-      if (!t || t.startsWith('0') || t.startsWith('+')) return false;
-      return /^\d[\d\s\-(). ]+$/.test(t);
-    };
-
-    const fix = (num) => '0' + num.trim();
-
-    const clients = await base44.asServiceRole.entities.Client.list('-created_date', limit, skip);
-
-    let updated = 0;
-    const results = [];
-
-    for (const client of clients) {
+    for (const client of mobileBatch) {
       const changes = {};
-      if (needsFix(client.phone)) changes.phone = fix(client.phone);
-      if (needsFix(client.mobile)) changes.mobile = fix(client.mobile);
-      if (needsFix(client.home_phone)) changes.home_phone = fix(client.home_phone);
+      if (isCorrupted(client.mobile)) { changes.mobile = ''; fixedMobile++; }
+      if (isCorrupted(client.phone)) { changes.phone = ''; fixedPhone++; }
+      if (isCorrupted(client.home_phone)) { changes.home_phone = ''; fixedHomePhone++; }
 
       if (Object.keys(changes).length > 0) {
         await base44.asServiceRole.entities.Client.update(client.id, changes);
-        await sleep(100);
-        updated++;
-        results.push({ name: client.company_name, ...changes });
+        await sleep(50);
       }
     }
 
     return Response.json({
       success: true,
-      fetched: clients.length,
-      updated,
-      results,
-      has_more: clients.length === limit,
-      next_skip: skip + limit,
+      fixed_mobile: fixedMobile,
+      fixed_phone: fixedPhone,
+      fixed_home_phone: fixedHomePhone,
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
