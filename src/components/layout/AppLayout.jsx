@@ -9,9 +9,9 @@ import {
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import NotificationBell from "@/components/layout/NotificationBell";
-import TicketWindowManager from "@/components/tickets/TicketWindowManager";
-import CLIPopup from "@/components/layout/CLIPopup";
+import NotificationBell from "@/components/layout/NotificationBell.jsx";
+import TicketWindowManager from "@/components/tickets/TicketWindowManager.jsx";
+import CLIPopup from "@/components/layout/CLIPopup.jsx";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
 const defaultNavItems = [
