@@ -97,8 +97,9 @@ Deno.serve(async (req) => {
         }
         
         const updateData = {};
-        if (syncClient.phone) updateData.phone = syncClient.phone;
-        if (syncClient.mobile) updateData.mobile = syncClient.mobile;
+        // Syncro uses business_phone and mobile_phone field names
+        if (syncClient.business_phone) updateData.phone = syncClient.business_phone;
+        if (syncClient.mobile_phone) updateData.mobile = syncClient.mobile_phone;
         
         if (existingClient) {
           if (Object.keys(updateData).length > 0) {
@@ -110,8 +111,8 @@ Deno.serve(async (req) => {
           const newClientData = {
             company_name: companyName,
             email: email || '',
-            phone: syncClient.phone || '',
-            mobile: syncClient.mobile || '',
+            phone: syncClient.business_phone || '',
+            mobile: syncClient.mobile_phone || '',
             address_line1: syncClient.address_line_1 || '',
             address_line2: syncClient.address_line_2 || '',
             city: syncClient.city || '',
