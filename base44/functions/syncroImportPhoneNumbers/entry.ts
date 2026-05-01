@@ -203,13 +203,17 @@ Deno.serve(async (req) => {
       
       // Save checkpoint only every CHECKPOINT_INTERVAL records
       if ((idx + 1) % CHECKPOINT_INTERVAL === 0) {
-        const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
-        if (cpSettings.length > 0) {
-          await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: String(idx + 1) });
-        } else {
-          await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_checkpoint', value: String(idx + 1), category: 'Syncro' });
+        try {
+          const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
+          if (cpSettings.length > 0) {
+            await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: String(idx + 1) });
+          } else {
+            await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_checkpoint', value: String(idx + 1), category: 'Syncro' });
+          }
+          console.log(`[syncroImportPhoneNumbers] Checkpoint: ${idx + 1}/${total} - Updated: ${updated}, Created: ${created}`);
+        } catch (cpErr) {
+          console.log(`[syncroImportPhoneNumbers] Checkpoint save skipped at ${idx + 1} (rate limit): continuing sync`);
         }
-        console.log(`[syncroImportPhoneNumbers] Checkpoint: ${idx + 1}/${total} - Updated: ${updated}, Created: ${created}`);
       }
       
       await sleep(50);
@@ -226,16 +230,20 @@ Deno.serve(async (req) => {
     
     // Clear checkpoint and update last sync time on successful completion
     const now = new Date().toISOString();
-    const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
-    if (cpSettings.length > 0) {
-      await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: '0' });
-    }
-    
-    const existingSetting = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' });
-    if (existingSetting.length > 0) {
-      await base44.asServiceRole.entities.AppSetting.update(existingSetting[0].id, { value: now });
-    } else {
-      await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_lastSync', value: now, category: 'Syncro' });
+    try {
+      const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
+      if (cpSettings.length > 0) {
+        await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: '0' });
+      }
+      
+      const existingSetting = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' });
+      if (existingSetting.length > 0) {
+        await base44.asServiceRole.entities.AppSetting.update(existingSetting[0].id, { value: now });
+      } else {
+        await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_lastSync', value: now, category: 'Syncro' });
+      }
+    } catch (finalErr) {
+      console.log(`[syncroImportPhoneNumbers] Final checkpoint/sync time save failed, but sync data was created`);
     }
     
     return Response.json({
