@@ -44,7 +44,14 @@ export default function SyncroClientSyncPanel() {
       setForceFullSync(false);
       setCurrentPosition(0);
     } catch (err) {
-      setError(err.message || 'Sync failed');
+      // Fetch final checkpoint position on error
+      try {
+        const status = await base44.functions.invoke('syncroImportStatus', {});
+        setCurrentPosition(status.data.current_position);
+        setError(`Sync failed at record ${status.data.current_position}. ${err.message || 'Unknown error'}`);
+      } catch {
+        setError(err.message || 'Sync failed');
+      }
     } finally {
       setSyncing(false);
     }
