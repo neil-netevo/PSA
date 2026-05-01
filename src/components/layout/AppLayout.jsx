@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
@@ -10,10 +10,9 @@ import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
-
-const NotificationBell = lazy(() => import("@/components/layout/NotificationBell"));
-const TicketWindowManager = lazy(() => import("@/components/tickets/TicketWindowManager"));
-const CLIPopup = lazy(() => import("@/components/layout/CLIPopup"));
+import NotificationBell from "@/components/layout/NotificationBell.jsx";
+import TicketWindowManager from "@/components/tickets/TicketWindowManager.jsx";
+import CLIPopup from "@/components/layout/CLIPopup.jsx";
 
 const defaultNavItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard" },
@@ -302,9 +301,7 @@ export default function AppLayout() {
             <Button variant="ghost" size="icon" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
-            <Suspense fallback={null}>
-              <NotificationBell userEmail={currentUser?.email} />
-            </Suspense>
+            <NotificationBell userEmail={currentUser?.email} />
             <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => ticketWindowStore.open(null)}>
               <Plus className="h-4 w-4" />
               New Ticket
@@ -315,12 +312,8 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
-      <Suspense fallback={null}>
-        <TicketWindowManager clients={clients} onRefresh={() => {}} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <CLIPopup clients={clients} />
-      </Suspense>
+      <TicketWindowManager clients={clients} onRefresh={() => {}} />
+      <CLIPopup clients={clients} />
     </div>
   );
 }
