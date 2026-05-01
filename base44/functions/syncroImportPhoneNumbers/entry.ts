@@ -44,8 +44,8 @@ async function getSyncroClients(apiKey, subdomain, sinceDate) {
 }
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const BATCH_SIZE = 50;
-const CHECKPOINT_INTERVAL = 50; // Save checkpoint every N records
+const BATCH_SIZE = 30;
+const CHECKPOINT_INTERVAL = 100; // Save checkpoint every N records
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -197,14 +197,13 @@ Deno.serve(async (req) => {
           await base44.asServiceRole.entities.Client.bulkCreate(toCreate);
           created += toCreate.length;
           toCreate.length = 0;
-          await sleep(1000);
+          await sleep(300);
         }
       }
       
       // Save checkpoint only every CHECKPOINT_INTERVAL records
       if ((idx + 1) % CHECKPOINT_INTERVAL === 0) {
         try {
-          await sleep(500);
           const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
           if (cpSettings.length > 0) {
             await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: String(idx + 1) });
@@ -212,12 +211,13 @@ Deno.serve(async (req) => {
             await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_checkpoint', value: String(idx + 1), category: 'Syncro' });
           }
           console.log(`[syncroImportPhoneNumbers] Checkpoint: ${idx + 1}/${total} - Updated: ${updated}, Created: ${created}`);
+          await sleep(200);
         } catch (cpErr) {
           console.log(`[syncroImportPhoneNumbers] Checkpoint save skipped at ${idx + 1} (rate limit): continuing sync`);
         }
       }
       
-      await sleep(300);
+      await sleep(50);
     }
     
     // Create remaining batch
