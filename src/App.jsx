@@ -28,6 +28,7 @@ import CRM from "@/pages/CRM";
 import UserManagement from "@/pages/UserManagement";
 import CLIReceive from "@/pages/CLIReceive";
 import Vendors from "@/pages/Vendors";
+import PartsOrders from "@/pages/PartsOrders";
 
 const queryClient = new QueryClient();
 
@@ -75,6 +76,7 @@ function AuthenticatedApp() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/users" element={<UserManagement />} />
         <Route path="/vendors" element={<Vendors />} />
+        <Route path="/parts-orders" element={<PartsOrders />} />
       </Route>
       <Route path="/cli-receive" element={<CLIReceive />} />
       <Route path="/portal" element={<ClientPortal />} />

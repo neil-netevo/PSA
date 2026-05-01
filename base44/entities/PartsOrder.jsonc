@@ -1,0 +1,52 @@
+{
+  "name": "PartsOrder",
+  "type": "object",
+  "properties": {
+    "order_number": {
+      "type": "string",
+      "title": "Order Number"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "draft",
+        "approved",
+        "ordered",
+        "received"
+      ],
+      "default": "draft",
+      "description": "Draft \u2192 Approved \u2192 Ordered \u2192 Received"
+    },
+    "supplier_url": {
+      "type": "string",
+      "title": "Supplier Order URL"
+    },
+    "ordered_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Order Date"
+    },
+    "received_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Received Date"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "total_cost": {
+      "type": "number",
+      "title": "Total Cost (\u00a3)"
+    },
+    "total_sell_price": {
+      "type": "number",
+      "title": "Total Sell Price (\u00a3)"
+    }
+  },
+  "required": [
+    "order_number",
+    "status"
+  ]
+}

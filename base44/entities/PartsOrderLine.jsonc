@@ -1,0 +1,68 @@
+{
+  "name": "PartsOrderLine",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "title": "Parts Order"
+    },
+    "product_id": {
+      "type": "string",
+      "title": "Product"
+    },
+    "product_name": {
+      "type": "string",
+      "title": "Product Name"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "photo_url": {
+      "type": "string",
+      "title": "Photo URL"
+    },
+    "quantity": {
+      "type": "number",
+      "title": "Quantity",
+      "default": 1
+    },
+    "cost_price": {
+      "type": "number",
+      "title": "Cost Price (\u00a3)"
+    },
+    "sell_price": {
+      "type": "number",
+      "title": "Sell Price (\u00a3)"
+    },
+    "margin_percent": {
+      "type": "number",
+      "title": "Margin %"
+    },
+    "linked_tickets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Linked Tickets"
+    },
+    "received": {
+      "type": "boolean",
+      "title": "Received",
+      "default": false
+    },
+    "invoiced": {
+      "type": "boolean",
+      "title": "Invoiced",
+      "default": false
+    },
+    "invoice_id": {
+      "type": "string",
+      "title": "Invoice"
+    }
+  },
+  "required": [
+    "order_id",
+    "product_name"
+  ]
+}
