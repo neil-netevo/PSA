@@ -7,16 +7,28 @@ export default function SyncroClientSyncPanel() {
   const [syncing, setSyncing] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [progress, setProgress] = useState(0);
+  const [startTime, setStartTime] = useState(null);
 
   const handleSync = async () => {
     setSyncing(true);
     setError(null);
     setResult(null);
+    setProgress(0);
+    setStartTime(Date.now());
+    
+    // Simulate progress while syncing
+    const progressInterval = setInterval(() => {
+      setProgress(prev => Math.min(prev + Math.random() * 15, 90));
+    }, 800);
 
     try {
       const response = await base44.functions.invoke('syncroImportPhoneNumbers', {});
+      clearInterval(progressInterval);
+      setProgress(100);
       setResult(response.data);
     } catch (err) {
+      clearInterval(progressInterval);
       setError(err.message || 'Sync failed');
     } finally {
       setSyncing(false);
@@ -41,17 +53,42 @@ export default function SyncroClientSyncPanel() {
         {syncing ? 'Syncing...' : 'Start Full Sync'}
       </Button>
 
+      {syncing && (
+        <div className="mt-4 space-y-2">
+          <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+            <div 
+              className="bg-blue-600 h-full transition-all duration-300"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">{Math.round(progress)}% Complete</p>
+        </div>
+      )}
+
       {result && (
         <div className="mt-4 p-3 bg-green-500/10 border border-green-500/30 rounded-lg">
           <div className="flex gap-2 items-start">
             <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
-            <div className="text-sm text-green-700">
+            <div className="text-sm text-green-700 flex-1">
               <p className="font-medium">{result.message}</p>
-              <ul className="text-xs mt-2 space-y-1">
-                <li>From Syncro: <span className="font-semibold">{result.synced_from_syncro}</span></li>
-                <li>Updated: <span className="font-semibold">{result.updated}</span></li>
-                <li>Created: <span className="font-semibold">{result.created}</span></li>
-              </ul>
+              <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
+                <div className="bg-white/50 rounded p-2">
+                  <p className="text-green-600 font-semibold">{result.synced_from_syncro}</p>
+                  <p className="text-green-700/70">Syncro Records</p>
+                </div>
+                <div className="bg-white/50 rounded p-2">
+                  <p className="text-green-600 font-semibold">{result.updated}</p>
+                  <p className="text-green-700/70">Updated</p>
+                </div>
+                <div className="bg-white/50 rounded p-2">
+                  <p className="text-green-600 font-semibold">{result.created}</p>
+                  <p className="text-green-700/70">Created</p>
+                </div>
+                <div className="bg-white/50 rounded p-2">
+                  <p className="text-green-600 font-semibold">{result.with_phone_data || 0}</p>
+                  <p className="text-green-700/70">With Phone Data</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
