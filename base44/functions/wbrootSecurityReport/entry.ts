@@ -62,16 +62,45 @@ async function findSiteForClient(gsmKey, clientName, headers) {
   return partial || null;
 }
 
-// Fetch threat history for a site within a date range
+// Fetch threat history for a site — Webroot limits to max 90 days per request
+// If range > 90 days, chunk into multiple requests
 async function getSiteThreatHistory(gsmKey, siteId, startDate, endDate, headers) {
-  const url = `${GSM_API}/${gsmKey}/sites/${siteId}/threathistory?startDate=${startDate}&endDate=${endDate}&pageSize=1000&pageNr=1`;
-  const res = await fetch(url, { headers });
-  if (!res.ok) {
-    const err = await res.text();
-    console.error(`[wbrootSecurityReport] Threat history error: ${res.status} - ${err}`);
-    return null;
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  const diffDays = (end - start) / (1000 * 60 * 60 * 24);
+
+  // Chunk into 89-day windows if needed
+  const chunks = [];
+  if (diffDays > 89) {
+    let cursor = new Date(start);
+    while (cursor < end) {
+      const chunkEnd = new Date(Math.min(cursor.getTime() + 89 * 86400000, end.getTime()));
+      chunks.push({ from: cursor.toISOString().split('T')[0], to: chunkEnd.toISOString().split('T')[0] });
+      cursor = new Date(chunkEnd.getTime() + 86400000);
+    }
+  } else {
+    chunks.push({ from: startDate, to: endDate });
   }
-  return await res.json();
+
+  const allRecords = [];
+  for (const chunk of chunks) {
+    let pageNr = 1;
+    while (true) {
+      const url = `${GSM_API}/${gsmKey}/sites/${siteId}/threathistory?startDate=${chunk.from}&endDate=${chunk.to}&pageSize=1000&pageNr=${pageNr}`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        const err = await res.text();
+        console.error(`[wbrootSecurityReport] Threat history error: ${res.status} - ${err}`);
+        break;
+      }
+      const data = await res.json();
+      const records = data?.ThreatRecords || data?.threatRecords || data?.data || [];
+      allRecords.push(...records);
+      if (!data?.MoreAvailable) break;
+      pageNr++;
+    }
+  }
+  return allRecords;
 }
 
 Deno.serve(async (req) => {
@@ -128,20 +157,27 @@ Deno.serve(async (req) => {
       const siteId = site.SiteId || site.siteId || site.id;
       console.log(`[wbrootSecurityReport] Found site: ${site.SiteName || site.siteName || site.name} (ID: ${siteId})`);
 
-      const threatData = await getSiteThreatHistory(gsmKey, siteId, fromDate, toDate, webrootHeaders);
-      const threats = threatData?.ThreatHistory || threatData?.threatHistory || threatData?.data || [];
+      const threats = await getSiteThreatHistory(gsmKey, siteId, fromDate, toDate, webrootHeaders);
+      console.log(`[wbrootSecurityReport] Total threat records found: ${threats.length}`);
 
-      // Count by severity
+      // Derive severity from MalwareGroup name (Webroot doesn't return a severity field)
       const counts = { critical: 0, high: 0, medium: 0, low: 0 };
       for (const t of threats) {
-        const sev = (t.Severity || t.severity || '').toLowerCase();
-        if (sev === 'critical') counts.critical++;
-        else if (sev === 'high') counts.high++;
-        else if (sev === 'medium' || sev === 'med') counts.medium++;
-        else if (sev === 'low') counts.low++;
+        const group = (t.MalwareGroup || t.malwareGroup || '').toLowerCase();
+        // Known high-severity indicators
+        if (group.includes('ransom') || group.includes('trojan') || group.includes('rootkit') || group.includes('backdoor') || group.includes('exploit')) {
+          counts.critical++;
+        } else if (group.includes('virus') || group.includes('worm') || group.includes('spyware') || group.includes('keylogger')) {
+          counts.high++;
+        } else if (group.includes('adware') || group.includes('hijack') || group.includes('downloader')) {
+          counts.medium++;
+        } else {
+          // PUA, generic, etc.
+          counts.low++;
+        }
       }
       const total = threats.length;
-      const securityScore = Math.max(0, Math.min(100, 100 - (counts.critical * 10) - (counts.high * 5) - (counts.medium * 2) - (counts.low * 1)));
+      const securityScore = Math.max(0, Math.min(100, 100 - (counts.critical * 15) - (counts.high * 8) - (counts.medium * 3) - (counts.low * 1)));
 
       const reportData = {
         client_name: client.company_name,
