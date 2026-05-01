@@ -23,8 +23,8 @@ export default function ClientSecurityReportModal({ clientId, clientName, onClos
 
     doc.setFontSize(11);
     doc.setTextColor(100, 100, 100);
-    doc.text(`Client: ${clientName}`, 20, 32);
-    doc.text(`Report Date: ${report.report_date}`, 20, 40);
+    doc.text(`Client: ${clientName || ''}`, 20, 32);
+    doc.text(`Report Date: ${report.report_date || ''}`, 20, 40);
 
     // Score box
     doc.setFillColor(scoreR, scoreG, scoreB);
@@ -63,7 +63,7 @@ export default function ClientSecurityReportModal({ clientId, clientName, onClos
       doc.text(m.label, x + 4, y + 8);
       doc.setFontSize(16);
       doc.setTextColor(m.r, m.g, m.b);
-      doc.text(String(m.value), x + 4, y + 19);
+      doc.text(String(m.value ?? 0), x + 4, y + 19);
     });
 
     // Recommendation
@@ -74,7 +74,8 @@ export default function ClientSecurityReportModal({ clientId, clientName, onClos
     doc.text('Recommendation:', 26, 143);
     doc.setFontSize(11);
     doc.setTextColor(92, 40, 10);
-    doc.text(report.recommendation, 26, 153);
+    const recLines = doc.splitTextToSize(String(report.recommendation || 'N/A'), 160);
+    doc.text(recLines, 26, 153);
 
     doc.setFontSize(8);
     doc.setTextColor(150, 150, 150);
