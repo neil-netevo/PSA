@@ -2,46 +2,42 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-// Check if a value is a corrupted $concat object
-const isCorrupted = (val) => val && typeof val === 'object' && '$concat' in val;
-
-// Extract the original number from the $concat array (second element, strip leading $)
-const extractOriginal = (val) => {
-  if (!isCorrupted(val)) return null;
-  const parts = val['$concat'];
-  // parts is ['0', '$fieldname'] - the original number was the field reference value
-  // We can't recover the original, but we know it was missing a leading 0
-  // The $concat was ['0', '$mobile'] meaning original was e.g. '7581416984'
-  // Unfortunately we lost the original value - we need to clear these to empty string
-  return null;
+const needsFix = (num) => {
+  if (!num || typeof num !== 'string') return false;
+  const t = num.trim();
+  return t.length > 0 && !t.startsWith('0') && !t.startsWith('+') && /^\d+$/.test(t);
 };
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const body = await req.json().catch(() => ({}));
+    const pageSize = 200;
+    const page = body.page || 0;
 
-    // Fix corrupted mobile fields (set to empty string since original is lost)
-    const mobileBatch = await base44.asServiceRole.entities.Client.list('-created_date', 500);
-    
-    let fixedMobile = 0, fixedPhone = 0, fixedHomePhone = 0;
+    const all = await base44.asServiceRole.entities.Client.list('-created_date', pageSize, page * pageSize);
 
-    for (const client of mobileBatch) {
+    let updated = 0;
+    for (const client of all) {
       const changes = {};
-      if (isCorrupted(client.mobile)) { changes.mobile = ''; fixedMobile++; }
-      if (isCorrupted(client.phone)) { changes.phone = ''; fixedPhone++; }
-      if (isCorrupted(client.home_phone)) { changes.home_phone = ''; fixedHomePhone++; }
+      if (needsFix(client.mobile)) changes.mobile = '0' + client.mobile.trim();
+      if (needsFix(client.phone)) changes.phone = '0' + client.phone.trim();
+      if (needsFix(client.home_phone)) changes.home_phone = '0' + client.home_phone.trim();
 
       if (Object.keys(changes).length > 0) {
         await base44.asServiceRole.entities.Client.update(client.id, changes);
-        await sleep(50);
+        await sleep(80);
+        updated++;
       }
     }
 
     return Response.json({
       success: true,
-      fixed_mobile: fixedMobile,
-      fixed_phone: fixedPhone,
-      fixed_home_phone: fixedHomePhone,
+      page,
+      fetched: all.length,
+      updated,
+      has_more: all.length === pageSize,
+      next_page: page + 1,
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
