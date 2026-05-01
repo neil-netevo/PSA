@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
@@ -9,11 +9,11 @@ import {
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { lazy, Suspense } from "react";
+import { ticketWindowStore } from "@/lib/ticketWindowStore";
+
 const NotificationBell = lazy(() => import("@/components/layout/NotificationBell"));
 const TicketWindowManager = lazy(() => import("@/components/tickets/TicketWindowManager"));
 const CLIPopup = lazy(() => import("@/components/layout/CLIPopup"));
-import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
 const defaultNavItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard" },
