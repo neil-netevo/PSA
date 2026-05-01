@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
@@ -10,12 +10,31 @@ export default function SyncroClientSyncPanel() {
   const [progress, setProgress] = useState(0);
   const [startTime, setStartTime] = useState(null);
   const [forceFullSync, setForceFullSync] = useState(false);
+  const [currentPosition, setCurrentPosition] = useState(0);
+  const [statusCheckInterval, setStatusCheckInterval] = useState(null);
+
+  // Poll for status every 5 seconds while syncing
+  useEffect(() => {
+    if (!syncing) return;
+    
+    const interval = setInterval(async () => {
+      try {
+        const status = await base44.functions.invoke('syncroImportStatus', {});
+        setCurrentPosition(status.data.current_position);
+      } catch (err) {
+        console.error('Status check failed:', err);
+      }
+    }, 5000);
+    
+    return () => clearInterval(interval);
+  }, [syncing]);
 
   const handleSync = async () => {
     setSyncing(true);
     setError(null);
     setResult(null);
     setProgress(0);
+    setCurrentPosition(0);
     setStartTime(Date.now());
 
     try {
@@ -23,6 +42,7 @@ export default function SyncroClientSyncPanel() {
       setProgress(100);
       setResult(response.data);
       setForceFullSync(false);
+      setCurrentPosition(0);
     } catch (err) {
       setError(err.message || 'Sync failed');
     } finally {
@@ -65,11 +85,18 @@ export default function SyncroClientSyncPanel() {
       </div>
 
       {syncing && (
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 space-y-3">
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 border-2 border-slate-200 border-t-blue-600 rounded-full animate-spin" />
             <p className="text-xs text-muted-foreground">Processing... If interrupted, sync will resume from where it left off</p>
           </div>
+          {currentPosition > 0 && (
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
+              <p className="text-xs font-medium text-foreground mb-2">Current Progress</p>
+              <p className="text-sm font-semibold text-blue-600">Record #{currentPosition}</p>
+              <p className="text-xs text-muted-foreground mt-1">Position: {currentPosition} clients processed</p>
+            </div>
+          )}
         </div>
       )}
 
