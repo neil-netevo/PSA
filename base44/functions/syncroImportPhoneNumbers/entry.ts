@@ -1,16 +1,15 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-const SYNCRO_API = 'https://api.syncromsp.com/api/v1';
+const SYNCRO_BASE = (subdomain) => `https://${subdomain}.syncromsp.com/api/v1`;
 
 async function getSyncroClients(apiKey, subdomain) {
   const results = [];
   let pageNum = 1;
+  const base = SYNCRO_BASE(subdomain);
   
   while (true) {
-    const url = `${SYNCRO_API}/customers?page=${pageNum}&page_size=100`;
-    const res = await fetch(url, {
-      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
-    });
+    const url = `${base}/customers?api_key=${apiKey}&page=${pageNum}&per_page=100`;
+    const res = await fetch(url);
     
     if (!res.ok) {
       const err = await res.text();
@@ -23,7 +22,8 @@ async function getSyncroClients(apiKey, subdomain) {
     if (customers.length === 0) break;
     
     results.push(...customers);
-    if (!data.has_more) break;
+    const totalPages = data.meta?.total_pages || 1;
+    if (pageNum >= totalPages) break;
     pageNum++;
   }
   
