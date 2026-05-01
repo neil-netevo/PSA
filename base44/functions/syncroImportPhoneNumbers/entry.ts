@@ -63,11 +63,31 @@ Deno.serve(async (req) => {
       
       if (!companyName) continue;
       
-      // Try to find existing client by company name or email
-      let existingClient = existingClients.find(c => 
-        c.company_name?.toLowerCase() === companyName.toLowerCase() ||
-        (email && c.email?.toLowerCase() === email.toLowerCase())
+      // Multi-strategy duplicate detection to prevent any duplicates
+      let existingClient = null;
+      
+      // Strategy 1: Exact company name match
+      existingClient = existingClients.find(c => 
+        c.company_name?.toLowerCase() === companyName.toLowerCase()
       );
+      
+      // Strategy 2: Email match (if email exists)
+      if (!existingClient && email) {
+        existingClient = existingClients.find(c => 
+          c.email?.toLowerCase() === email.toLowerCase()
+        );
+      }
+      
+      // Strategy 3: Partial company name match (prevent duplicates with similar names)
+      if (!existingClient) {
+        const nameLower = companyName.toLowerCase();
+        existingClient = existingClients.find(c => {
+          const cNameLower = c.company_name?.toLowerCase() || '';
+          return cNameLower === nameLower || 
+                 cNameLower.includes(nameLower) || 
+                 nameLower.includes(cNameLower);
+        });
+      }
       
       // Extract phone numbers from Syncro
       const updateData = {};
@@ -75,14 +95,14 @@ Deno.serve(async (req) => {
       if (syncClient.mobile) updateData.mobile = syncClient.mobile;
       
       if (existingClient) {
-        // Update existing client
+        // Update existing client with phone data
         if (Object.keys(updateData).length > 0) {
           await base44.asServiceRole.entities.Client.update(existingClient.id, updateData);
           updated++;
-          console.log(`[syncroImportPhoneNumbers] Updated client: ${companyName}`);
+          console.log(`[syncroImportPhoneNumbers] Updated client: ${companyName} with phone data`);
         }
       } else {
-        // Create new client
+        // Create new client only if no match found
         const newClientData = {
           company_name: companyName,
           email: email || '',
@@ -98,7 +118,6 @@ Deno.serve(async (req) => {
           client_type: 'Prospect',
         };
         
-        // Extract first and last name if available
         if (syncClient.first_name) newClientData.first_name = syncClient.first_name;
         if (syncClient.last_name) newClientData.last_name = syncClient.last_name;
         
