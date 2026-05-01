@@ -113,12 +113,21 @@ Deno.serve(async (req) => {
         }
         
         const updateData = {};
-        // Syncro uses phone and mobile field names
+        // Update all available fields from Syncro
         if (syncClient.phone) updateData.phone = syncClient.phone;
         if (syncClient.mobile) updateData.mobile = syncClient.mobile;
+        if (syncClient.email) updateData.email = syncClient.email;
+        if (syncClient.firstname) updateData.first_name = syncClient.firstname;
+        if (syncClient.lastname) updateData.last_name = syncClient.lastname;
+        if (syncClient.address) updateData.address_line1 = syncClient.address;
+        if (syncClient.address_2) updateData.address_line2 = syncClient.address_2;
+        if (syncClient.city) updateData.city = syncClient.city;
+        if (syncClient.state) updateData.county = syncClient.state;
+        if (syncClient.zip) updateData.postcode = syncClient.zip;
+        if (syncClient.notes) updateData.notes = syncClient.notes;
         
         if (existingClient) {
-          // Update if Syncro has phone data
+          // Update with available data
           if (Object.keys(updateData).length > 0) {
             await base44.asServiceRole.entities.Client.update(existingClient.id, updateData);
             updated++;
