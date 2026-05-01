@@ -208,9 +208,25 @@ Deno.serve(async (req) => {
       }
 
       const total = threats.length > 0 ? threats.length : (counts.critical + counts.high + counts.medium + counts.low);
+
+      // Active infection from site flags carries heavy penalty regardless of threat classification
+      const activeInfectionPenalty = siteInfected ? 40 : 0;
+      const infectedPcPenalty = pcsInfected24 * 10;
       const securityScore = Math.max(0, Math.min(100,
-        100 - (counts.critical * 15) - (counts.high * 8) - (counts.medium * 3) - (counts.low * 1)
+        100 - activeInfectionPenalty - infectedPcPenalty
+            - (counts.critical * 15) - (counts.high * 8) - (counts.medium * 3) - (counts.low * 1)
       ));
+
+      let recommendation;
+      if (siteInfected || pcsInfected24 > 0) {
+        recommendation = `ACTIVE INFECTION DETECTED: ${pcsInfected24} PC(s) currently infected. Immediate remediation required — please contact our support team urgently.`;
+      } else if (securityScore < 60) {
+        recommendation = 'Urgent action required. Critical threats detected — immediate remediation recommended.';
+      } else if (securityScore < 80) {
+        recommendation = 'Security needs attention. Review and remediate high-priority threats.';
+      } else {
+        recommendation = 'Good security posture. Continue regular scans and patching.';
+      }
 
       return Response.json({
         success: true,
@@ -231,11 +247,8 @@ Deno.serve(async (req) => {
           infected_endpoints: infectedEndpoints,
           pcs_infected_24h: pcsInfected24,
           total_endpoints: totalEndpoints,
-          recommendation: securityScore > 80
-            ? 'Good security posture. Continue regular scans and patching.'
-            : securityScore > 60
-              ? 'Security needs attention. Review and remediate high-priority threats.'
-              : 'Urgent action required. Critical threats detected — immediate remediation recommended.',
+          active_infection: siteInfected || pcsInfected24 > 0,
+          recommendation,
         }
       });
     }

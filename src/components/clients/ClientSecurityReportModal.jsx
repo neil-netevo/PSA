@@ -284,6 +284,17 @@ ClickIT PSA
                 )}
               </div>
 
+              {/* Active Infection Banner */}
+              {report.active_infection && (
+                <div className="flex items-start gap-3 p-3 bg-red-100 border border-red-400 rounded-lg">
+                  <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-sm text-red-800">Active Infection Detected</p>
+                    <p className="text-xs text-red-700">{report.pcs_infected_24h} PC(s) currently infected — immediate action required.</p>
+                  </div>
+                </div>
+              )}
+
               {/* Threat Summary */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="bg-muted p-3 rounded-lg">
@@ -298,9 +309,9 @@ ClickIT PSA
                   <p className="text-xs text-amber-700">High</p>
                   <p className="text-2xl font-bold text-amber-700">{report.high}</p>
                 </div>
-                <div className="bg-blue-100/50 p-3 rounded-lg">
-                  <p className="text-xs text-blue-700">Patches Needed</p>
-                  <p className="text-2xl font-bold text-blue-700">{report.patches_required}</p>
+                <div className="bg-red-100/50 p-3 rounded-lg">
+                  <p className="text-xs text-red-700">PCs Infected (24h)</p>
+                  <p className="text-2xl font-bold text-red-700">{report.pcs_infected_24h ?? 0}</p>
                 </div>
               </div>
 
