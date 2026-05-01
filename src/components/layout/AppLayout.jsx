@@ -201,7 +201,7 @@ export default function AppLayout() {
                                 <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing">
                                   <GripVertical className="h-4 w-4 text-muted-foreground" />
                                 </div>
-                                <Icon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                                {Icon && <Icon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />}
                                 {!collapsed && <span className="text-sm text-muted-foreground">{label}</span>}
                               </div>
                             </div>
@@ -220,7 +220,7 @@ export default function AppLayout() {
               return (
                 <Link key={path} to={path}
                   className={`flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
-                  <Icon className="h-4 w-4 flex-shrink-0" />
+                  {Icon && <Icon className="h-4 w-4 flex-shrink-0" />}
                   {!collapsed && <span>{label}</span>}
                 </Link>
               );
