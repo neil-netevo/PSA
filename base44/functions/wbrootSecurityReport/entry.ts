@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-const GSM_API = 'https://unityapi.webrootcloudav.com/service/api/console/gsm';
+const BASE_API = 'https://unityapi.webrootcloudav.com/service/api';
+const GSM_API = `${BASE_API}/console/gsm`;
 
 async function getWebrootToken() {
   const username = Deno.env.get('WEBROOT_USERNAME');
@@ -28,6 +29,24 @@ async function getWebrootToken() {
 
   const { access_token } = await tokenResponse.json();
   return access_token;
+}
+
+// Fetch the GSM keycode from the API (it's different from WEBROOT_PARTNER_ID)
+async function getGsmKey(headers) {
+  // Fetch GSM consoles from the API to get the keycode
+  const res = await fetch(`${GSM_API}`, { headers });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Failed to fetch GSM consoles: ${res.status} - ${err}`);
+  }
+  const data = await res.json();
+  const consoles = data?.Consoles || data?.consoles || data?.data || [];
+  if (!consoles.length) throw new Error('No GSM consoles found for this account');
+  // Return the keycode of the first console
+  const key = consoles[0]?.GsmKey || consoles[0]?.gsmKey || consoles[0]?.keycode || consoles[0]?.Keycode;
+  if (!key) throw new Error(`Could not extract GSM keycode from console data: ${JSON.stringify(consoles[0])}`);
+  console.log(`[wbrootSecurityReport] Using GSM key from API: ${key}`);
+  return key;
 }
 
 // Fetch all sites for the GSM keycode and find matching site by name
@@ -75,8 +94,6 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const { action, client_id, date_from, date_to, period_label } = body;
 
-  const gsmKey = Deno.env.get('WEBROOT_PARTNER_ID');
-
   try {
     const access_token = await getWebrootToken();
 
@@ -84,6 +101,8 @@ Deno.serve(async (req) => {
       'Authorization': `Bearer ${access_token}`,
       'Content-Type': 'application/json',
     };
+
+    const gsmKey = await getGsmKey(webrootHeaders);
 
     if (action === 'generateReport') {
       const client = await base44.asServiceRole.entities.Client.get(client_id);
