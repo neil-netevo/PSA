@@ -6,6 +6,7 @@ import {
   Building2, Wifi, WifiOff, AlertTriangle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 const PRIORITY_COLOR = {
   Critical: "text-red-600 bg-red-50 border-red-200",
@@ -117,18 +118,12 @@ function DeviceCard({ device, aiReview }) {
 }
 
 export default function ManagedClientReport() {
-  const [clients, setClients] = useState([]);
-  const [selectedClientId, setSelectedClientId] = useState("");
+  const [selectedClient, setSelectedClient] = useState(null);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [report, setReport] = useState(null);
-  const [loadingClients, setLoadingClients] = useState(true);
 
-  useEffect(() => {
-    base44.entities.Client.filter({ status: 'Active', client_type: 'Managed Services' })
-      .then(c => { setClients(c.sort((a,b) => a.company_name.localeCompare(b.company_name))); setLoadingClients(false); })
-      .catch(() => setLoadingClients(false));
-  }, []);
+  const selectedClientId = selectedClient?.id;
 
   const generate = async (sendEmail = false) => {
     if (!selectedClientId) return;
@@ -147,7 +142,7 @@ export default function ManagedClientReport() {
     sendEmail ? setSending(false) : setLoading(false);
   };
 
-  const selectedClient = clients.find(c => c.id === selectedClientId);
+
 
   return (
     <div className="space-y-5">
@@ -162,20 +157,13 @@ export default function ManagedClientReport() {
         </div>
 
         <div className="flex gap-3 flex-wrap items-end">
-          <div className="flex-1 min-w-48">
+          <div className="flex-1 min-w-64">
             <label className="text-xs font-medium text-muted-foreground block mb-1">Select Client</label>
-            {loadingClients ? (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Loading clients...</div>
-            ) : (
-              <select
-                value={selectedClientId}
-                onChange={e => { setSelectedClientId(e.target.value); setReport(null); }}
-                className="w-full rounded-lg border border-border bg-background text-foreground text-sm px-3 py-2"
-              >
-                <option value="">— Choose a managed client —</option>
-                {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
-              </select>
-            )}
+            <ClientSearchPicker
+              selectedClient={selectedClient}
+              onSelect={c => { setSelectedClient(c); setReport(null); }}
+              placeholder="Search clients by name, email or phone..."
+            />
           </div>
           <Button onClick={() => generate(false)} disabled={!selectedClientId || loading || sending} className="gap-2 bg-blue-600 hover:bg-blue-700">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
