@@ -6,6 +6,7 @@ async function getSyncroClients(apiKey, subdomain) {
   const results = [];
   let pageNum = 1;
   const base = SYNCRO_BASE(subdomain);
+  let sampleLogged = false;
   
   while (true) {
     const url = `${base}/customers?api_key=${apiKey}&page=${pageNum}&per_page=100`;
@@ -20,6 +21,15 @@ async function getSyncroClients(apiKey, subdomain) {
     const customers = data.customers || [];
     
     if (customers.length === 0) break;
+    
+    // Log first customer with any contact info to see field structure
+    if (!sampleLogged && customers.length > 0) {
+      const sample = customers.find(c => c.business_phone || c.mobile_phone || c.phone || c.mobile);
+      if (sample) {
+        console.log('[syncroImportPhoneNumbers] Sample customer:', JSON.stringify(sample, null, 2));
+        sampleLogged = true;
+      }
+    }
     
     results.push(...customers);
     const totalPages = data.meta?.total_pages || 1;
@@ -52,20 +62,26 @@ Deno.serve(async (req) => {
     const syncroClients = await getSyncroClients(apiKey, subdomain);
     console.log(`[syncroImportPhoneNumbers] Got ${syncroClients.length} clients from Syncro`);
     
+    // Count upfront how many have phone data
+    const withPhoneData = syncroClients.filter(c => c.phone || c.mobile).length;
+    console.log(`[syncroImportPhoneNumbers] ${withPhoneData} Syncro clients have phone/mobile data`);
+    
     // Fetch all existing clients from DB
     const existingClients = await base44.asServiceRole.entities.Client.list('-created_date', 5000);
     console.log(`[syncroImportPhoneNumbers] Found ${existingClients.length} existing clients in DB`);
     
     let updated = 0;
     let created = 0;
-    const batchSize = 10;
+    let skipped = 0;
+    const batchSize = 5; // Smaller batches to avoid rate limits
     
     // Process in batches to avoid resource exhaustion
     for (let i = 0; i < syncroClients.length; i += batchSize) {
       const batch = syncroClients.slice(i, i + batchSize);
       
       await Promise.all(batch.map(async (syncClient) => {
-        const companyName = syncClient.business_and_first_name || syncClient.name || '';
+        // Syncro sends business_and_full_name, fullname, business_name, or individual names
+        const companyName = syncClient.business_and_full_name || syncClient.business_name || syncClient.fullname || syncClient.name || '';
         const email = syncClient.email || '';
         
         if (!companyName) return;
@@ -97,53 +113,60 @@ Deno.serve(async (req) => {
         }
         
         const updateData = {};
-        // Syncro uses business_phone and mobile_phone field names
-        if (syncClient.business_phone) updateData.phone = syncClient.business_phone;
-        if (syncClient.mobile_phone) updateData.mobile = syncClient.mobile_phone;
+        // Syncro uses phone and mobile field names
+        if (syncClient.phone) updateData.phone = syncClient.phone;
+        if (syncClient.mobile) updateData.mobile = syncClient.mobile;
         
         if (existingClient) {
+          // Update if Syncro has phone data
           if (Object.keys(updateData).length > 0) {
             await base44.asServiceRole.entities.Client.update(existingClient.id, updateData);
             updated++;
-            console.log(`[syncroImportPhoneNumbers] Updated: ${companyName}`);
+          } else {
+            skipped++;
           }
         } else {
           const newClientData = {
             company_name: companyName,
             email: email || '',
-            phone: syncClient.business_phone || '',
-            mobile: syncClient.mobile_phone || '',
-            address_line1: syncClient.address_line_1 || '',
-            address_line2: syncClient.address_line_2 || '',
+            phone: syncClient.phone || '',
+            mobile: syncClient.mobile || '',
+            address_line1: syncClient.address || '',
             city: syncClient.city || '',
             county: syncClient.state || '',
-            postcode: syncClient.postal_code || '',
-            country: syncClient.country || 'UK',
+            postcode: syncClient.zip || '',
+            country: 'UK',
             status: 'Active',
             client_type: 'Prospect',
           };
           
-          if (syncClient.first_name) newClientData.first_name = syncClient.first_name;
-          if (syncClient.last_name) newClientData.last_name = syncClient.last_name;
+          if (syncClient.firstname) newClientData.first_name = syncClient.firstname;
+          if (syncClient.lastname) newClientData.last_name = syncClient.lastname;
           
           await base44.asServiceRole.entities.Client.create(newClientData);
           created++;
-          console.log(`[syncroImportPhoneNumbers] Created: ${companyName}`);
         }
+        
+        // Add per-record delay to avoid rate limits
+        await sleep(150);
       }));
       
-      // Delay between batches to avoid resource spikes
+      // Delay between batches to avoid rate limits and resource spikes
       if (i + batchSize < syncroClients.length) {
-        await sleep(200);
+        await sleep(500);
       }
     }
+    
+    console.log(`[syncroImportPhoneNumbers] Summary: ${withPhoneData} Syncro records have phone data, ${updated} updated, ${created} created, ${skipped} skipped (matched but no phones)`);
     
     return Response.json({
       success: true,
       synced_from_syncro: syncroClients.length,
+      with_phone_data: withPhoneData,
       updated,
       created,
-      message: `Synced ${syncroClients.length} Syncro clients: updated ${updated} existing, created ${created} new`
+      skipped,
+      message: `Synced ${syncroClients.length} Syncro clients: ${withPhoneData} have phone numbers, updated ${updated}, created ${created}`
     });
     
   } catch (error) {
