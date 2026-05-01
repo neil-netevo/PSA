@@ -24,6 +24,7 @@ const navItems = [
   { path: "/quotes", icon: ClipboardList, label: "Quotes" },
   { path: "/invoices", icon: PoundSterling, label: "Invoices" },
   { path: "/contracts", icon: FileText, label: "Contracts" },
+  { path: "/parts-orders", icon: Package, label: "Parts Orders" },
   { path: "/crm", icon: PhoneCall, label: "CRM" },
   { path: "/recurring", icon: RefreshCw, label: "Recurring" },
   { path: "/reports", icon: BarChart2, label: "Reports" },
