@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming } from "lucide-react";
+import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
@@ -183,16 +183,29 @@ export default function CLIPopup({ clients = [] }) {
                 </Button>
               </>
             ) : (
-              <div className="flex items-start gap-3">
-                <div className="h-9 w-9 rounded-full bg-amber-500/10 flex items-center justify-center flex-shrink-0">
-                  <Phone className="h-4 w-4 text-amber-500" />
+              <>
+                <div className="flex items-start gap-3">
+                  <div className="h-9 w-9 rounded-full bg-amber-500/10 flex items-center justify-center flex-shrink-0">
+                    <Phone className="h-4 w-4 text-amber-500" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Unknown Caller</p>
+                    <p className="text-xs text-muted-foreground">{formatPhone(call.from)}</p>
+                    <p className="text-xs text-muted-foreground mt-1">Number not found in client database.</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">Unknown Caller</p>
-                  <p className="text-xs text-muted-foreground">{formatPhone(call.from)}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Number not found in client database.</p>
+
+                <div className="space-y-2 pt-2">
+                  <Button size="sm" className="w-full h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700"
+                    onClick={() => { ticketWindowStore.open({ client_phone: call.from, is_new_client: true }); dismiss(call.id); }}>
+                    <Plus className="h-3 w-3" /> Create New Ticket
+                  </Button>
+                  <Button size="sm" variant="outline" className="w-full h-7 text-xs gap-1.5"
+                    onClick={() => { window.location.href = `/clients?new=true&phone=${encodeURIComponent(call.from)}`; dismiss(call.id); }}>
+                    <User className="h-3 w-3" /> Add as New Client
+                  </Button>
                 </div>
-              </div>
+              </>
             )}
           </div>
         </div>
