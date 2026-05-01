@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
-  const { action, client_id } = body;
+  const { action, client_id, date_from, date_to, period_label } = body;
 
   const apiEndpoint = 'https://unityapi.webrootcloudav.com/service/api/console/gsm/';
 
@@ -82,6 +82,9 @@ Deno.serve(async (req) => {
       const reportData = {
         client_name: client.company_name,
         report_date: new Date().toLocaleDateString('en-GB'),
+        period_label: period_label || null,
+        date_from: date_from || null,
+        date_to: date_to || null,
         security_score: securityScore,
         total_threats: threats?.count || 0,
         critical: threats?.data?.filter(t => t.severity === 'critical')?.length || 0,

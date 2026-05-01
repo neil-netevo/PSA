@@ -4,10 +4,35 @@ import { Button } from "@/components/ui/button";
 import { X, AlertCircle, Loader2, Mail, Download } from "lucide-react";
 import { jsPDF } from "jspdf";
 
+const PERIODS = [
+  { label: 'Last 7 Days',   days: 7 },
+  { label: 'Last 30 Days',  days: 30 },
+  { label: 'Last 90 Days',  days: 90 },
+  { label: 'Last 6 Months', days: 180 },
+  { label: 'Last 12 Months',days: 365 },
+  { label: 'Custom Range',  days: null },
+];
+
+function toDateStr(date) {
+  return date.toISOString().split('T')[0];
+}
+
 export default function ClientSecurityReportModal({ clientId, clientName, onClose }) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [selectedPeriod, setSelectedPeriod] = useState(PERIODS[1]); // default 30 days
+  const [customFrom, setCustomFrom] = useState(toDateStr(new Date(Date.now() - 30 * 86400000)));
+  const [customTo, setCustomTo] = useState(toDateStr(new Date()));
+
+  const getDateRange = () => {
+    if (selectedPeriod.days !== null) {
+      const to = new Date();
+      const from = new Date(Date.now() - selectedPeriod.days * 86400000);
+      return { from: toDateStr(from), to: toDateStr(to) };
+    }
+    return { from: customFrom, to: customTo };
+  };
 
   const downloadPDF = () => {
     if (!report) return;
@@ -25,6 +50,9 @@ export default function ClientSecurityReportModal({ clientId, clientName, onClos
     doc.setTextColor(100, 100, 100);
     doc.text(`Client: ${clientName || ''}`, 20, 32);
     doc.text(`Report Date: ${report.report_date || ''}`, 20, 40);
+    if (report.period_label) {
+      doc.text(`Period: ${report.period_label}`, 20, 47);
+    }
 
     // Score box
     doc.setFillColor(scoreR, scoreG, scoreB);
@@ -93,10 +121,14 @@ export default function ClientSecurityReportModal({ clientId, clientName, onClos
 
   const generateReport = async () => {
     setLoading(true);
+    const { from, to } = getDateRange();
     try {
       const res = await base44.functions.invoke('wbrootSecurityReport', {
         action: 'generateReport',
         client_id: clientId,
+        date_from: from,
+        date_to: to,
+        period_label: selectedPeriod.days !== null ? selectedPeriod.label : `${from} to ${to}`,
       });
       setReport(res.data);
     } catch (error) {
@@ -164,14 +196,59 @@ ClickIT PSA
         {/* Content */}
         <div className="p-6 space-y-4">
           {!report ? (
-            <div className="text-center space-y-4">
+            <div className="space-y-5">
               <p className="text-sm text-muted-foreground">
                 Generate a security report for <strong>{clientName}</strong>
               </p>
+
+              {/* Period Selector */}
+              <div>
+                <p className="text-xs font-medium text-foreground mb-2">Report Period</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {PERIODS.map(p => (
+                    <button
+                      key={p.label}
+                      onClick={() => setSelectedPeriod(p)}
+                      className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                        selectedPeriod.label === p.label
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-card border-border text-foreground hover:bg-muted'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Custom Date Range */}
+              {selectedPeriod.days === null && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground block mb-1">From</label>
+                    <input
+                      type="date"
+                      value={customFrom}
+                      onChange={e => setCustomFrom(e.target.value)}
+                      className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground block mb-1">To</label>
+                    <input
+                      type="date"
+                      value={customTo}
+                      onChange={e => setCustomTo(e.target.value)}
+                      className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background"
+                    />
+                  </div>
+                </div>
+              )}
+
               <Button
                 onClick={generateReport}
                 disabled={loading}
-                className="gap-2 bg-blue-600 hover:bg-blue-700"
+                className="w-full gap-2 bg-blue-600 hover:bg-blue-700"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 {loading ? 'Generating...' : 'Generate Report'}
@@ -184,6 +261,7 @@ ClickIT PSA
                 <div>
                   <h3 className="font-bold text-lg">{clientName}</h3>
                   <p className="text-xs text-muted-foreground">Report Date: {report.report_date}</p>
+                  {report.period_label && <p className="text-xs text-muted-foreground">Period: {report.period_label}</p>}
                 </div>
                 <div className={`text-right px-4 py-2 rounded-lg ${
                   report.security_score >= 80 ? 'bg-green-100 text-green-700' :
