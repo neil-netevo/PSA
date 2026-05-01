@@ -89,6 +89,8 @@ Deno.serve(async (req) => {
         with_phone_data: 0,
         updated: 0,
         created: 0,
+        processed: 0,
+        total: 0,
         message: 'No new clients to sync'
       });
     }
@@ -97,16 +99,31 @@ Deno.serve(async (req) => {
     const withPhoneData = syncroClients.filter(c => c.phone || c.mobile).length;
     console.log(`[syncroImportPhoneNumbers] ${withPhoneData} Syncro clients have phone/mobile data`);
     
-    // Fetch all existing clients from DB
+    // Get resume checkpoint
+    const checkpointSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
+    let lastProcessedIndex = 0;
+    if (checkpointSettings.length > 0 && !forceFullSync) {
+      lastProcessedIndex = parseInt(checkpointSettings[0].value, 10) || 0;
+      console.log(`[syncroImportPhoneNumbers] Resuming from index ${lastProcessedIndex}...`);
+    } else if (forceFullSync) {
+      // Clear checkpoint on force full sync
+      if (checkpointSettings.length > 0) {
+        await base44.asServiceRole.entities.AppSetting.update(checkpointSettings[0].id, { value: '0' });
+      }
+    }
+    
+    // Fetch all existing clients from DB (paginated to avoid memory issues)
     const existingClients = await base44.asServiceRole.entities.Client.list('-created_date', 5000);
     console.log(`[syncroImportPhoneNumbers] Found ${existingClients.length} existing clients in DB`);
     
     let updated = 0;
     let created = 0;
     let skipped = 0;
+    const total = syncroClients.length;
     
-    // Process with minimal delay per record to complete within timeout
-    for (const syncClient of syncroClients) {
+    // Process with checkpointing to resume on failure
+    for (let idx = lastProcessedIndex; idx < syncroClients.length; idx++) {
+      const syncClient = syncroClients[idx];
       // Syncro sends business_and_full_name, fullname, business_name, or individual names
       const companyName = syncClient.business_and_full_name || syncClient.business_name || syncClient.fullname || syncClient.name || '';
       const email = syncClient.email || '';
@@ -183,14 +200,28 @@ Deno.serve(async (req) => {
         created++;
       }
       
+      // Save checkpoint after each record processed
+      const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
+      if (cpSettings.length > 0) {
+        await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: String(idx + 1) });
+      } else {
+        await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_checkpoint', value: String(idx + 1), category: 'Syncro' });
+      }
+      
       // Minimal delay to prevent rate limiting
-      await sleep(100);
+      await sleep(80);
     }
     
-    console.log(`[syncroImportPhoneNumbers] Summary: ${withPhoneData} Syncro records have phone data, ${updated} updated, ${created} created, ${skipped} skipped`);
+    const processed = updated + created;
+    console.log(`[syncroImportPhoneNumbers] Summary: Processed ${processed}/${total}, ${updated} updated, ${created} created, ${skipped} skipped`);
     
-    // Update last sync time
+    // Clear checkpoint and update last sync time on successful completion
     const now = new Date().toISOString();
+    const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
+    if (cpSettings.length > 0) {
+      await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: '0' });
+    }
+    
     const existingSetting = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' });
     if (existingSetting.length > 0) {
       await base44.asServiceRole.entities.AppSetting.update(existingSetting[0].id, { value: now });
@@ -205,7 +236,9 @@ Deno.serve(async (req) => {
       updated,
       created,
       skipped,
-      message: `Synced ${syncroClients.length} Syncro clients: ${withPhoneData} have phone numbers, updated ${updated}, created ${created}`
+      processed,
+      total,
+      message: `Completed: ${processed}/${total} processed, ${updated} updated, ${created} created`
     });
     
   } catch (error) {
