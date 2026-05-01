@@ -2,14 +2,17 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const SYNCRO_BASE = (subdomain) => `https://${subdomain}.syncromsp.com/api/v1`;
 
-async function getSyncroClients(apiKey, subdomain) {
+async function getSyncroClients(apiKey, subdomain, sinceDate) {
   const results = [];
   let pageNum = 1;
   const base = SYNCRO_BASE(subdomain);
   let sampleLogged = false;
   
   while (true) {
-    const url = `${base}/customers?api_key=${apiKey}&page=${pageNum}&per_page=100`;
+    let url = `${base}/customers?api_key=${apiKey}&page=${pageNum}&per_page=100`;
+    if (sinceDate) {
+      url += `&updated_since=${sinceDate}`;
+    }
     const res = await fetch(url);
     
     if (!res.ok) {
@@ -58,9 +61,30 @@ Deno.serve(async (req) => {
   }
   
   try {
-    console.log('[syncroImportPhoneNumbers] Fetching clients from Syncro...');
-    const syncroClients = await getSyncroClients(apiKey, subdomain);
+    // Get last sync time from app settings
+    let lastSyncSetting = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' });
+    let sinceDate = null;
+    
+    if (lastSyncSetting.length > 0) {
+      sinceDate = lastSyncSetting[0].value;
+      console.log(`[syncroImportPhoneNumbers] Fetching clients updated since ${sinceDate}...`);
+    } else {
+      console.log('[syncroImportPhoneNumbers] First sync - fetching all clients...');
+    }
+    
+    const syncroClients = await getSyncroClients(apiKey, subdomain, sinceDate);
     console.log(`[syncroImportPhoneNumbers] Got ${syncroClients.length} clients from Syncro`);
+    
+    if (syncroClients.length === 0) {
+      return Response.json({
+        success: true,
+        synced_from_syncro: 0,
+        with_phone_data: 0,
+        updated: 0,
+        created: 0,
+        message: 'No new clients to sync'
+      });
+    }
     
     // Count upfront how many have phone data
     const withPhoneData = syncroClients.filter(c => c.phone || c.mobile).length;
@@ -157,6 +181,15 @@ Deno.serve(async (req) => {
     }
     
     console.log(`[syncroImportPhoneNumbers] Summary: ${withPhoneData} Syncro records have phone data, ${updated} updated, ${created} created, ${skipped} skipped (matched but no phones)`);
+    
+    // Update last sync time
+    const now = new Date().toISOString();
+    const existingSetting = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' });
+    if (existingSetting.length > 0) {
+      await base44.asServiceRole.entities.AppSetting.update(existingSetting[0].id, { value: now });
+    } else {
+      await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_lastSync', value: now, category: 'Syncro' });
+    }
     
     return Response.json({
       success: true,
