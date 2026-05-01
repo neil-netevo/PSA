@@ -4,8 +4,9 @@ import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
   ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, Plus,
-  Loader2, Truck
+  Loader2, Truck, GripVertical
 } from "lucide-react";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/layout/NotificationBell";
@@ -13,7 +14,7 @@ import TicketWindowManager from "@/components/tickets/TicketWindowManager";
 import CLIPopup from "@/components/layout/CLIPopup";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
-const navItems = [
+const defaultNavItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard" },
   { path: "/clients", icon: Building2, label: "Clients" },
   { path: "/tickets", icon: Ticket, label: "Tickets" },
@@ -40,6 +41,11 @@ export default function AppLayout() {
   const [currentUser, setCurrentUser] = useState(null);
   const [clients, setClients] = useState([]);
   const [hasWindows, setHasWindows] = useState(false);
+  const [navItems, setNavItems] = useState(() => {
+    const saved = localStorage.getItem("navItemsOrder");
+    return saved ? JSON.parse(saved) : defaultNavItems;
+  });
+  const [editingOrder, setEditingOrder] = useState(false);
   useEffect(() => {
     return ticketWindowStore.subscribe(wins => setHasWindows(wins.length > 0));
   }, []);
@@ -50,6 +56,23 @@ export default function AppLayout() {
   const searchRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
+
+  const handleDragEnd = (result) => {
+    const { source, destination } = result;
+    if (!destination) return;
+    
+    const items = Array.from(navItems);
+    const [reordered] = items.splice(source.index, 1);
+    items.splice(destination.index, 0, reordered);
+    
+    setNavItems(items);
+    localStorage.setItem("navItemsOrder", JSON.stringify(items));
+  };
+
+  const resetMenuOrder = () => {
+    setNavItems(defaultNavItems);
+    localStorage.setItem("navItemsOrder", JSON.stringify(defaultNavItems));
+  };
 
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
@@ -155,19 +178,75 @@ export default function AppLayout() {
         </div>
 
         <nav className="flex-1 py-2 overflow-y-auto">
-          {navItems.map(({ path, icon: Icon, label }) => {
-            const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
-            return (
-              <Link key={path} to={path}
-                className={`flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
-                <Icon className="h-4 w-4 flex-shrink-0" />
-                {!collapsed && <span>{label}</span>}
-              </Link>
-            );
-          })}
+          {editingOrder ? (
+            <DragDropContext onDragEnd={handleDragEnd}>
+              <Droppable droppableId="nav">
+                {(provided, snapshot) => (
+                  <div
+                    {...provided.droppableProps}
+                    ref={provided.innerRef}
+                    className={`transition-colors ${snapshot.isDraggingOver ? "bg-accent/50" : ""}`}
+                  >
+                    {navItems.map(({ path, icon: Icon, label }, index) => {
+                      const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
+                      return (
+                        <Draggable key={path} draggableId={path} index={index}>
+                          {(provided, snapshot) => (
+                            <div
+                              ref={provided.innerRef}
+                              {...provided.draggableProps}
+                              className={`mx-1 rounded-md transition-all ${snapshot.isDragging ? "bg-primary/20 shadow-md" : ""}`}
+                            >
+                              <div className="flex items-center gap-2 px-3 py-2">
+                                <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing">
+                                  <GripVertical className="h-4 w-4 text-muted-foreground" />
+                                </div>
+                                <Icon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                                {!collapsed && <span className="text-sm text-muted-foreground">{label}</span>}
+                              </div>
+                            </div>
+                          )}
+                        </Draggable>
+                      );
+                    })}
+                    {provided.placeholder}
+                  </div>
+                )}
+              </Droppable>
+            </DragDropContext>
+          ) : (
+            navItems.map(({ path, icon: Icon, label }) => {
+              const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
+              return (
+                <Link key={path} to={path}
+                  className={`flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
+                  <Icon className="h-4 w-4 flex-shrink-0" />
+                  {!collapsed && <span>{label}</span>}
+                </Link>
+              );
+            })
+          )}
         </nav>
 
-        <div className="border-t border-border p-2">
+        <div className="border-t border-border p-2 space-y-1">
+          {editingOrder && !collapsed && (
+            <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs"
+              onClick={() => { setEditingOrder(false); }}>
+              Done Reordering
+            </Button>
+          )}
+          {editingOrder && !collapsed && (
+            <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs"
+              onClick={resetMenuOrder}>
+              Reset Order
+            </Button>
+          )}
+          {!editingOrder && !collapsed && (
+            <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setEditingOrder(true)}>
+              Reorder Menu
+            </Button>
+          )}
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-slate-400 hover:text-white"
             onClick={() => base44.auth.logout()}>
             <LogOut className="h-4 w-4 text-muted-foreground" />
