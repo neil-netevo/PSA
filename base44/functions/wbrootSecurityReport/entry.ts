@@ -3,8 +3,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 async function getWebrootToken() {
   const username = Deno.env.get('WEBROOT_USERNAME');
   const password = Deno.env.get('WEBROOT_PASSWORD');
-  const clientId = Deno.env.get('WEBROOT_API_KEY');
-  const clientSecret = Deno.env.get('WEBROOT_PARTNER_ID');
+  const clientId = Deno.env.get('WEBROOT_PARTNER_ID');
+  const clientSecret = Deno.env.get('WEBROOT_API_KEY');
 
   const tokenResponse = await fetch('https://unityapi.webrootcloudav.com/auth/token', {
     method: 'POST',
