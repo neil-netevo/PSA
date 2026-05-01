@@ -256,21 +256,32 @@ ClickIT PSA
             </div>
           ) : (
             <>
+              {/* No site found warning */}
+              {report.no_site_found && (
+                <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-lg">
+                  <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                  <p className="text-sm text-red-800">{report.recommendation}</p>
+                </div>
+              )}
+
               {/* Report Header */}
               <div className="flex items-start justify-between pb-4 border-b border-border">
                 <div>
                   <h3 className="font-bold text-lg">{clientName}</h3>
+                  {report.webroot_site_name && <p className="text-xs text-blue-600">Webroot site: {report.webroot_site_name}</p>}
                   <p className="text-xs text-muted-foreground">Report Date: {report.report_date}</p>
                   {report.period_label && <p className="text-xs text-muted-foreground">Period: {report.period_label}</p>}
                 </div>
-                <div className={`text-right px-4 py-2 rounded-lg ${
-                  report.security_score >= 80 ? 'bg-green-100 text-green-700' :
-                  report.security_score >= 60 ? 'bg-amber-100 text-amber-700' :
-                  'bg-red-100 text-red-700'
-                }`}>
-                  <p className="text-2xl font-bold">{report.security_score}</p>
-                  <p className="text-xs">Security Score</p>
-                </div>
+                {!report.no_site_found && (
+                  <div className={`text-right px-4 py-2 rounded-lg ${
+                    report.security_score >= 80 ? 'bg-green-100 text-green-700' :
+                    report.security_score >= 60 ? 'bg-amber-100 text-amber-700' :
+                    'bg-red-100 text-red-700'
+                  }`}>
+                    <p className="text-2xl font-bold">{report.security_score}</p>
+                    <p className="text-xs">Security Score</p>
+                  </div>
+                )}
               </div>
 
               {/* Threat Summary */}

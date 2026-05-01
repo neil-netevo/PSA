@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+const GSM_API = 'https://unityapi.webrootcloudav.com/service/api/console/gsm';
+
 async function getWebrootToken() {
   const username = Deno.env.get('WEBROOT_USERNAME');
   const password = Deno.env.get('WEBROOT_PASSWORD');
@@ -28,6 +30,43 @@ async function getWebrootToken() {
   return access_token;
 }
 
+// Fetch all sites for the GSM keycode and find matching site by name
+async function findSiteForClient(gsmKey, clientName, headers) {
+  const res = await fetch(`${GSM_API}/${gsmKey}/sites`, { headers });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Failed to list Webroot sites: ${res.status} - ${err}`);
+  }
+  const data = await res.json();
+  const sites = data?.Sites || data?.sites || data?.data || [];
+
+  if (!sites.length) {
+    console.warn('[wbrootSecurityReport] No sites returned from GSM');
+    return null;
+  }
+
+  // Try exact match first, then case-insensitive partial match
+  const nameLower = clientName.toLowerCase().trim();
+  const exact = sites.find(s => (s.SiteName || s.siteName || s.name || '').toLowerCase().trim() === nameLower);
+  if (exact) return exact;
+
+  const partial = sites.find(s => (s.SiteName || s.siteName || s.name || '').toLowerCase().includes(nameLower) ||
+    nameLower.includes((s.SiteName || s.siteName || s.name || '').toLowerCase()));
+  return partial || null;
+}
+
+// Fetch threat history for a site within a date range
+async function getSiteThreatHistory(gsmKey, siteId, startDate, endDate, headers) {
+  const url = `${GSM_API}/${gsmKey}/sites/${siteId}/threathistory?startDate=${startDate}&endDate=${endDate}&pageSize=1000&pageNr=1`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    const err = await res.text();
+    console.error(`[wbrootSecurityReport] Threat history error: ${res.status} - ${err}`);
+    return null;
+  }
+  return await res.json();
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me();
@@ -36,7 +75,7 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const { action, client_id, date_from, date_to, period_label } = body;
 
-  const apiEndpoint = 'https://unityapi.webrootcloudav.com/service/api/console/gsm/';
+  const gsmKey = Deno.env.get('WEBROOT_PARTNER_ID');
 
   try {
     const access_token = await getWebrootToken();
@@ -46,53 +85,72 @@ Deno.serve(async (req) => {
       'Content-Type': 'application/json',
     };
 
-    // Fetch threat & vulnerability data from Webroot
-    if (action === 'fetchSecurityData') {
-      const res = await fetch(`${apiEndpoint}threats`, { headers: webrootHeaders });
-
-      if (!res.ok) {
-        console.error(`[wbrootSecurityReport] Webroot API error: ${res.status}`);
-        return Response.json({ error: 'Failed to fetch Webroot data', status: res.status }, { status: res.status });
-      }
-
-      const threats = await res.json();
-      const summary = {
-        total_threats: threats?.count || 0,
-        critical: threats?.data?.filter(t => t.severity === 'critical')?.length || 0,
-        high: threats?.data?.filter(t => t.severity === 'high')?.length || 0,
-        medium: threats?.data?.filter(t => t.severity === 'medium')?.length || 0,
-        low: threats?.data?.filter(t => t.severity === 'low')?.length || 0,
-        vulnerabilities: threats?.vulnerabilities || [],
-        patches_required: threats?.pending_patches || 0,
-        last_scan: threats?.last_scan_date || new Date().toISOString(),
-      };
-
-      return Response.json({ success: true, data: summary });
-    }
-
-    // Generate report for a specific client
     if (action === 'generateReport') {
       const client = await base44.asServiceRole.entities.Client.get(client_id);
       if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
 
-      const dataRes = await fetch(`${apiEndpoint}threats`, { headers: webrootHeaders });
-      const threats = await dataRes.json();
-      const securityScore = Math.max(0, 100 - (threats?.count || 0) * 5);
+      // Default to last 30 days if no dates supplied
+      const toDate = date_to || new Date().toISOString().split('T')[0];
+      const fromDate = date_from || new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
+
+      // Find the matching Webroot site for this client
+      const site = await findSiteForClient(gsmKey, client.company_name, webrootHeaders);
+      if (!site) {
+        console.warn(`[wbrootSecurityReport] No Webroot site found matching: ${client.company_name}`);
+        return Response.json({
+          success: true,
+          data: {
+            client_name: client.company_name,
+            report_date: new Date().toLocaleDateString('en-GB'),
+            period_label: period_label || `${fromDate} to ${toDate}`,
+            date_from: fromDate,
+            date_to: toDate,
+            security_score: null,
+            total_threats: 0,
+            critical: 0,
+            high: 0,
+            medium: 0,
+            low: 0,
+            patches_required: 0,
+            recommendation: 'No matching Webroot site found for this client. Please ensure the client name matches their Webroot site name.',
+            no_site_found: true,
+          }
+        });
+      }
+
+      const siteId = site.SiteId || site.siteId || site.id;
+      console.log(`[wbrootSecurityReport] Found site: ${site.SiteName || site.siteName || site.name} (ID: ${siteId})`);
+
+      const threatData = await getSiteThreatHistory(gsmKey, siteId, fromDate, toDate, webrootHeaders);
+      const threats = threatData?.ThreatHistory || threatData?.threatHistory || threatData?.data || [];
+
+      // Count by severity
+      const counts = { critical: 0, high: 0, medium: 0, low: 0 };
+      for (const t of threats) {
+        const sev = (t.Severity || t.severity || '').toLowerCase();
+        if (sev === 'critical') counts.critical++;
+        else if (sev === 'high') counts.high++;
+        else if (sev === 'medium' || sev === 'med') counts.medium++;
+        else if (sev === 'low') counts.low++;
+      }
+      const total = threats.length;
+      const securityScore = Math.max(0, Math.min(100, 100 - (counts.critical * 10) - (counts.high * 5) - (counts.medium * 2) - (counts.low * 1)));
 
       const reportData = {
         client_name: client.company_name,
+        webroot_site_name: site.SiteName || site.siteName || site.name,
         report_date: new Date().toLocaleDateString('en-GB'),
-        period_label: period_label || null,
-        date_from: date_from || null,
-        date_to: date_to || null,
+        period_label: period_label || `${fromDate} to ${toDate}`,
+        date_from: fromDate,
+        date_to: toDate,
         security_score: securityScore,
-        total_threats: threats?.count || 0,
-        critical: threats?.data?.filter(t => t.severity === 'critical')?.length || 0,
-        high: threats?.data?.filter(t => t.severity === 'high')?.length || 0,
-        medium: threats?.data?.filter(t => t.severity === 'medium')?.length || 0,
-        low: threats?.data?.filter(t => t.severity === 'low')?.length || 0,
-        patches_required: threats?.pending_patches || 0,
-        recommendation: securityScore > 80 ? 'Good posture' : securityScore > 60 ? 'Needs attention' : 'Urgent action required',
+        total_threats: total,
+        critical: counts.critical,
+        high: counts.high,
+        medium: counts.medium,
+        low: counts.low,
+        patches_required: 0,
+        recommendation: securityScore > 80 ? 'Good security posture. Continue regular scans and patching.' : securityScore > 60 ? 'Security needs attention. Review and remediate high-priority threats.' : 'Urgent action required. Critical threats detected — immediate remediation recommended.',
       };
 
       return Response.json({ success: true, data: reportData });
