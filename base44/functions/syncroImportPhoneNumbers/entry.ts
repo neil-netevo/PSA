@@ -122,11 +122,11 @@ Deno.serve(async (req) => {
     let created = 0;
     let skipped = 0;
     const total = syncroClients.length;
+    const toCreate = [];
     
-    // Process with checkpointing to resume on failure
+    // Process and batch updates
     for (let idx = lastProcessedIndex; idx < syncroClients.length; idx++) {
       const syncClient = syncroClients[idx];
-      // Syncro sends business_and_full_name, fullname, business_name, or individual names
       const companyName = syncClient.business_and_full_name || syncClient.business_name || syncClient.fullname || syncClient.name || '';
       const email = syncClient.email || '';
       
@@ -135,19 +135,16 @@ Deno.serve(async (req) => {
       // Multi-strategy duplicate detection
       let existingClient = null;
       
-      // Strategy 1: Exact company name match
       existingClient = existingClients.find(c => 
         c.company_name?.toLowerCase() === companyName.toLowerCase()
       );
       
-      // Strategy 2: Email match
       if (!existingClient && email) {
         existingClient = existingClients.find(c => 
           c.email?.toLowerCase() === email.toLowerCase()
         );
       }
       
-      // Strategy 3: Partial match
       if (!existingClient) {
         const nameLower = companyName.toLowerCase();
         existingClient = existingClients.find(c => {
@@ -159,7 +156,6 @@ Deno.serve(async (req) => {
       }
       
       const updateData = {};
-      // Update all available fields from Syncro
       if (syncClient.phone) updateData.phone = syncClient.phone;
       if (syncClient.mobile) updateData.mobile = syncClient.mobile;
       if (syncClient.email) updateData.email = syncClient.email;
@@ -173,7 +169,6 @@ Deno.serve(async (req) => {
       if (syncClient.notes) updateData.notes = syncClient.notes;
       
       if (existingClient) {
-        // Update with available data
         if (Object.keys(updateData).length > 0) {
           await base44.asServiceRole.entities.Client.update(existingClient.id, updateData);
           updated++;
@@ -181,7 +176,7 @@ Deno.serve(async (req) => {
           skipped++;
         }
       } else {
-        const newClientData = {
+        toCreate.push({
           company_name: companyName,
           email: email || '',
           phone: syncClient.phone || '',
@@ -193,16 +188,20 @@ Deno.serve(async (req) => {
           country: 'UK',
           status: 'Active',
           client_type: 'Prospect',
-        };
+          first_name: syncClient.firstname || '',
+          last_name: syncClient.lastname || '',
+        });
         
-        if (syncClient.firstname) newClientData.first_name = syncClient.firstname;
-        if (syncClient.lastname) newClientData.last_name = syncClient.lastname;
-        
-        await base44.asServiceRole.entities.Client.create(newClientData);
-        created++;
+        // Batch create every BATCH_SIZE
+        if (toCreate.length >= BATCH_SIZE) {
+          await base44.asServiceRole.entities.Client.bulkCreate(toCreate);
+          created += toCreate.length;
+          toCreate.length = 0;
+          await sleep(200);
+        }
       }
       
-      // Save checkpoint only every CHECKPOINT_INTERVAL records to avoid rate limiting
+      // Save checkpoint only every CHECKPOINT_INTERVAL records
       if ((idx + 1) % CHECKPOINT_INTERVAL === 0) {
         const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
         if (cpSettings.length > 0) {
@@ -210,11 +209,16 @@ Deno.serve(async (req) => {
         } else {
           await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_checkpoint', value: String(idx + 1), category: 'Syncro' });
         }
-        console.log(`[syncroImportPhoneNumbers] Checkpoint: ${idx + 1}/${total}`);
+        console.log(`[syncroImportPhoneNumbers] Checkpoint: ${idx + 1}/${total} - Updated: ${updated}, Created: ${created}`);
       }
       
-      // Delay between records to prevent rate limiting
-      await sleep(100);
+      await sleep(50);
+    }
+    
+    // Create remaining batch
+    if (toCreate.length > 0) {
+      await base44.asServiceRole.entities.Client.bulkCreate(toCreate);
+      created += toCreate.length;
     }
     
     const processed = updated + created;
