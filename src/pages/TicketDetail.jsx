@@ -11,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2,
-  Hash, Calendar, Package, ExternalLink, Monitor
+  Hash, Calendar, Package, ExternalLink, Monitor, Plus
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import PartsSection from "@/components/tickets/PartsSection";
@@ -955,7 +955,15 @@ export default function TicketDetail() {
             defaultOpen={true}
             badge={(ticket.parts?.length || 0) > 0 ? `${ticket.parts.length} item${ticket.parts.length !== 1 ? "s" : ""}` : "No items"}
           >
-            <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
+            <div className="space-y-3">
+              <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
+              <Link
+                to={`/parts-orders?ticket_id=${ticket.id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 text-xs font-medium transition-colors"
+              >
+                <Plus className="h-3.5 w-3.5" /> Create Parts Order
+              </Link>
+            </div>
           </CollapsibleSection>
 
           {/* ── Intake Form (Workshop Repair only) ── */}
