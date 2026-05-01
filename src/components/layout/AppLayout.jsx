@@ -9,9 +9,10 @@ import {
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import NotificationBell from "@/components/layout/NotificationBell.jsx";
-import TicketWindowManager from "@/components/tickets/TicketWindowManager.jsx";
-import CLIPopup from "@/components/layout/CLIPopup.jsx";
+import { lazy, Suspense } from "react";
+const NotificationBell = lazy(() => import("@/components/layout/NotificationBell"));
+const TicketWindowManager = lazy(() => import("@/components/tickets/TicketWindowManager"));
+const CLIPopup = lazy(() => import("@/components/layout/CLIPopup"));
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
 const defaultNavItems = [
@@ -301,7 +302,9 @@ export default function AppLayout() {
             <Button variant="ghost" size="icon" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
-            <NotificationBell userEmail={currentUser?.email} />
+            <Suspense fallback={null}>
+              <NotificationBell userEmail={currentUser?.email} />
+            </Suspense>
             <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => ticketWindowStore.open(null)}>
               <Plus className="h-4 w-4" />
               New Ticket
@@ -312,8 +315,12 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
-      <TicketWindowManager clients={clients} onRefresh={() => {}} />
-      <CLIPopup clients={clients} />
+      <Suspense fallback={null}>
+        <TicketWindowManager clients={clients} onRefresh={() => {}} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <CLIPopup clients={clients} />
+      </Suspense>
     </div>
   );
 }
