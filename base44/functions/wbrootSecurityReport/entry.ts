@@ -1,48 +1,67 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+async function getWebrootToken() {
+  const username = Deno.env.get('WEBROOT_USERNAME');
+  const password = Deno.env.get('WEBROOT_PASSWORD');
+  const clientId = Deno.env.get('WEBROOT_API_KEY');
+  const clientSecret = Deno.env.get('WEBROOT_PARTNER_ID');
+
+  const tokenResponse = await fetch('https://unityapi.webrootcloudav.com/auth/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'password',
+      username,
+      password,
+      client_id: clientId,
+      client_secret: clientSecret,
+      scope: 'Console.GSM',
+    }),
+  });
+
+  if (!tokenResponse.ok) {
+    const err = await tokenResponse.text();
+    throw new Error(`Webroot auth failed: ${tokenResponse.status} - ${err}`);
+  }
+
+  const { access_token } = await tokenResponse.json();
+  return access_token;
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
-  const { action, device_id, client_id } = body;
+  const { action, client_id } = body;
 
-  const apiKey = Deno.env.get('WEBROOT_API_KEY');
-  const apiEndpoint = Deno.env.get('WEBROOT_API_ENDPOINT');
-  const partnerId = Deno.env.get('WEBROOT_PARTNER_ID');
-
-  if (!apiKey || !apiEndpoint) {
-    return Response.json({ error: 'Webroot API not configured' }, { status: 500 });
-  }
-
-  const webrootHeaders = {
-    'Authorization': `Bearer ${apiKey}`,
-    'Content-Type': 'application/json',
-    ...(partnerId ? { 'X-Partner-Id': partnerId } : {}),
-  };
+  const apiEndpoint = 'https://unityapi.webrootcloudav.com/service/api/console/gsm/';
 
   try {
+    const access_token = await getWebrootToken();
+
+    const webrootHeaders = {
+      'Authorization': `Bearer ${access_token}`,
+      'Content-Type': 'application/json',
+    };
+
     // Fetch threat & vulnerability data from Webroot
     if (action === 'fetchSecurityData') {
-      const res = await fetch(`${apiEndpoint}threats`, {
-        headers: webrootHeaders,
-      });
+      const res = await fetch(`${apiEndpoint}threats`, { headers: webrootHeaders });
 
       if (!res.ok) {
         console.error(`[wbrootSecurityReport] Webroot API error: ${res.status}`);
-        return Response.json({ error: 'Failed to fetch Webroot data' }, { status: res.status });
+        return Response.json({ error: 'Failed to fetch Webroot data', status: res.status }, { status: res.status });
       }
 
       const threats = await res.json();
-      
-      // Parse & summarize threat data
       const summary = {
         total_threats: threats?.count || 0,
-        critical: threats?.data?.filter((t: any) => t.severity === 'critical')?.length || 0,
-        high: threats?.data?.filter((t: any) => t.severity === 'high')?.length || 0,
-        medium: threats?.data?.filter((t: any) => t.severity === 'medium')?.length || 0,
-        low: threats?.data?.filter((t: any) => t.severity === 'low')?.length || 0,
+        critical: threats?.data?.filter(t => t.severity === 'critical')?.length || 0,
+        high: threats?.data?.filter(t => t.severity === 'high')?.length || 0,
+        medium: threats?.data?.filter(t => t.severity === 'medium')?.length || 0,
+        low: threats?.data?.filter(t => t.severity === 'low')?.length || 0,
         vulnerabilities: threats?.vulnerabilities || [],
         patches_required: threats?.pending_patches || 0,
         last_scan: threats?.last_scan_date || new Date().toISOString(),
@@ -51,16 +70,12 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, data: summary });
     }
 
-    // Generate & send report
+    // Generate report for a specific client
     if (action === 'generateReport') {
       const client = await base44.asServiceRole.entities.Client.get(client_id);
       if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
 
-      // Fetch fresh security data
-      const dataRes = await fetch(`${apiEndpoint}threats`, {
-        headers: webrootHeaders,
-      });
-
+      const dataRes = await fetch(`${apiEndpoint}threats`, { headers: webrootHeaders });
       const threats = await dataRes.json();
       const securityScore = Math.max(0, 100 - (threats?.count || 0) * 5);
 
@@ -69,10 +84,10 @@ Deno.serve(async (req) => {
         report_date: new Date().toLocaleDateString('en-GB'),
         security_score: securityScore,
         total_threats: threats?.count || 0,
-        critical: threats?.data?.filter((t: any) => t.severity === 'critical')?.length || 0,
-        high: threats?.data?.filter((t: any) => t.severity === 'high')?.length || 0,
-        medium: threats?.data?.filter((t: any) => t.severity === 'medium')?.length || 0,
-        low: threats?.data?.filter((t: any) => t.severity === 'low')?.length || 0,
+        critical: threats?.data?.filter(t => t.severity === 'critical')?.length || 0,
+        high: threats?.data?.filter(t => t.severity === 'high')?.length || 0,
+        medium: threats?.data?.filter(t => t.severity === 'medium')?.length || 0,
+        low: threats?.data?.filter(t => t.severity === 'low')?.length || 0,
         patches_required: threats?.pending_patches || 0,
         recommendation: securityScore > 80 ? 'Good posture' : securityScore > 60 ? 'Needs attention' : 'Urgent action required',
       };
