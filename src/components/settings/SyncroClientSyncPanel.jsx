@@ -68,7 +68,7 @@ export default function SyncroClientSyncPanel() {
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 border-2 border-slate-200 border-t-blue-600 rounded-full animate-spin" />
-            <p className="text-xs text-muted-foreground">Processing clients... this may take a few minutes for large syncs</p>
+            <p className="text-xs text-muted-foreground">Processing clients from Syncro... this may take a few minutes for large syncs</p>
           </div>
         </div>
       )}
@@ -82,7 +82,7 @@ export default function SyncroClientSyncPanel() {
               <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
                 <div className="bg-white/50 rounded p-2">
                   <p className="text-green-600 font-semibold">{result.synced_from_syncro}</p>
-                  <p className="text-green-700/70">Syncro Records</p>
+                  <p className="text-green-700/70">Records from Syncro</p>
                 </div>
                 <div className="bg-white/50 rounded p-2">
                   <p className="text-green-600 font-semibold">{result.updated}</p>
@@ -93,8 +93,8 @@ export default function SyncroClientSyncPanel() {
                   <p className="text-green-700/70">Created</p>
                 </div>
                 <div className="bg-white/50 rounded p-2">
-                  <p className="text-green-600 font-semibold">{result.with_phone_data || 0}</p>
-                  <p className="text-green-700/70">With Phone Data</p>
+                  <p className="text-green-600 font-semibold">{result.updated + result.created}</p>
+                  <p className="text-green-700/70">Total Processed</p>
                 </div>
               </div>
             </div>
