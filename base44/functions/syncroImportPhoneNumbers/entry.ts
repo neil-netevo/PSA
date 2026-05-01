@@ -197,13 +197,14 @@ Deno.serve(async (req) => {
           await base44.asServiceRole.entities.Client.bulkCreate(toCreate);
           created += toCreate.length;
           toCreate.length = 0;
-          await sleep(200);
+          await sleep(1000);
         }
       }
       
       // Save checkpoint only every CHECKPOINT_INTERVAL records
       if ((idx + 1) % CHECKPOINT_INTERVAL === 0) {
         try {
+          await sleep(500);
           const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
           if (cpSettings.length > 0) {
             await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: String(idx + 1) });
@@ -216,7 +217,7 @@ Deno.serve(async (req) => {
         }
       }
       
-      await sleep(50);
+      await sleep(300);
     }
     
     // Create remaining batch
