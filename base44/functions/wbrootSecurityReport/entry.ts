@@ -10,19 +10,23 @@ Deno.serve(async (req) => {
 
   const apiKey = Deno.env.get('WEBROOT_API_KEY');
   const apiEndpoint = Deno.env.get('WEBROOT_API_ENDPOINT');
+  const partnerId = Deno.env.get('WEBROOT_PARTNER_ID');
 
   if (!apiKey || !apiEndpoint) {
     return Response.json({ error: 'Webroot API not configured' }, { status: 500 });
   }
 
+  const webrootHeaders = {
+    'Authorization': `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+    ...(partnerId ? { 'X-Partner-Id': partnerId } : {}),
+  };
+
   try {
     // Fetch threat & vulnerability data from Webroot
     if (action === 'fetchSecurityData') {
       const res = await fetch(`${apiEndpoint}threats`, {
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
+        headers: webrootHeaders,
       });
 
       if (!res.ok) {
@@ -54,10 +58,7 @@ Deno.serve(async (req) => {
 
       // Fetch fresh security data
       const dataRes = await fetch(`${apiEndpoint}threats`, {
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
+        headers: webrootHeaders,
       });
 
       const threats = await dataRes.json();
