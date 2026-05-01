@@ -1,12 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import {
   FileText, Loader2, Send, ChevronDown, ChevronRight, Shield,
   Server, Receipt, Ticket, Cpu, AlertCircle, CheckCircle2, RefreshCw,
-  Building2, Wifi, WifiOff, AlertTriangle
+  Building2, Wifi, WifiOff, AlertTriangle, Pencil, Download, X, Check
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { generateManagedReportPdf } from "@/utils/managedReportPdf";
 
 const PRIORITY_COLOR = {
   Critical: "text-red-600 bg-red-50 border-red-200",
@@ -49,9 +50,11 @@ function MetricGrid({ metrics }) {
   );
 }
 
-function DeviceCard({ device, aiReview }) {
+function DeviceCard({ device, aiReview, devIdx, editedOverview, editedRecs, onOverviewChange, onRecChange }) {
   const [expanded, setExpanded] = useState(false);
   const usageColor = (v) => v == null ? "" : v >= 90 ? "text-red-600" : v >= 75 ? "text-amber-600" : "text-green-600";
+  const overview = editedOverview ?? aiReview?.overview;
+  const recs = editedRecs ?? aiReview?.recommendations;
 
   return (
     <div className="border border-border rounded-lg overflow-hidden">
@@ -98,13 +101,16 @@ function DeviceCard({ device, aiReview }) {
 
           {aiReview && (
             <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
-              <p className="text-xs font-semibold text-blue-800 mb-1 flex items-center gap-1"><Cpu className="h-3 w-3" /> AI Analysis</p>
-              <p className="text-xs text-blue-700 mb-2">{aiReview.overview}</p>
-              {aiReview.recommendations?.length > 0 && (
+              <p className="text-xs font-semibold text-blue-800 mb-1 flex items-center gap-1.5"><Cpu className="h-3 w-3" /> AI Analysis <span className="text-blue-400 font-normal">(hover to edit)</span></p>
+              <div className="mb-2">
+                <EditableText value={overview} onChange={onOverviewChange} multiline className="text-xs text-blue-700" />
+              </div>
+              {recs?.length > 0 && (
                 <ul className="space-y-1">
-                  {aiReview.recommendations.map((r, i) => (
+                  {recs.map((r, i) => (
                     <li key={i} className="text-xs text-blue-800 flex items-start gap-1.5">
-                      <span className="text-blue-400 mt-0.5">•</span> {r}
+                      <span className="text-blue-400 mt-0.5 flex-shrink-0">•</span>
+                      <EditableText value={r} onChange={val => onRecChange(i, val)} className="text-xs text-blue-800" />
                     </li>
                   ))}
                 </ul>
@@ -117,11 +123,46 @@ function DeviceCard({ device, aiReview }) {
   );
 }
 
+// Inline editable text field
+function EditableText({ value, onChange, multiline = false, className = "" }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+
+  const save = () => { onChange(draft); setEditing(false); };
+  const cancel = () => { setDraft(value); setEditing(false); };
+
+  if (editing) {
+    return (
+      <div className="space-y-1">
+        {multiline
+          ? <textarea className={`w-full text-sm border border-blue-300 rounded-lg px-3 py-2 bg-white resize-none focus:outline-none focus:ring-2 focus:ring-blue-400 ${className}`} rows={4} value={draft} onChange={e => setDraft(e.target.value)} autoFocus />
+          : <input className={`w-full text-sm border border-blue-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 ${className}`} value={draft} onChange={e => setDraft(e.target.value)} autoFocus />
+        }
+        <div className="flex gap-1.5">
+          <button onClick={save} className="flex items-center gap-1 text-xs bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700"><Check className="h-3 w-3" /> Save</button>
+          <button onClick={cancel} className="flex items-center gap-1 text-xs bg-muted text-muted-foreground px-2 py-1 rounded hover:bg-accent"><X className="h-3 w-3" /> Cancel</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="group relative">
+      <span className={className}>{value}</span>
+      <button onClick={() => { setDraft(value); setEditing(true); }} className="ml-1.5 opacity-0 group-hover:opacity-100 transition-opacity text-blue-400 hover:text-blue-600">
+        <Pencil className="h-3 w-3 inline" />
+      </button>
+    </div>
+  );
+}
+
 export default function ManagedClientReport() {
   const [selectedClient, setSelectedClient] = useState(null);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [report, setReport] = useState(null);
+  // edits: { executive_summary, device_overviews: [], device_recommendations: [[]] }
+  const [edits, setEdits] = useState({});
 
   const selectedClientId = selectedClient?.id;
 
@@ -129,6 +170,7 @@ export default function ManagedClientReport() {
     if (!selectedClientId) return;
     sendEmail ? setSending(true) : setLoading(true);
     setReport(null);
+    setEdits({});
     try {
       const res = await base44.functions.invoke('generateManagedReport', {
         client_id: selectedClientId,
@@ -141,6 +183,17 @@ export default function ManagedClientReport() {
     }
     sendEmail ? setSending(false) : setLoading(false);
   };
+
+  const updateDeviceOverview = (idx, val) => setEdits(e => ({ ...e, device_overviews: { ...(e.device_overviews || {}), [idx]: val } }));
+  const updateDeviceRec = (devIdx, recIdx, val) => setEdits(e => {
+    const recs = { ...(e.device_recommendations || {}) };
+    const base = recs[devIdx] ?? report.ai_review?.device_reviews?.[devIdx]?.recommendations ?? [];
+    recs[devIdx] = base.map((r, i) => i === recIdx ? val : r);
+    return { ...e, device_recommendations: recs };
+  });
+  const updateSummary = (val) => setEdits(e => ({ ...e, executive_summary: val }));
+
+  const downloadPdf = () => generateManagedReportPdf(report, edits);
 
 
 
@@ -175,6 +228,11 @@ export default function ManagedClientReport() {
               {sending ? "Sending..." : "Email to Client"}
             </Button>
           )}
+          {report && (
+            <Button onClick={downloadPdf} variant="outline" className="gap-2">
+              <Download className="h-4 w-4" /> Download PDF
+            </Button>
+          )}
         </div>
         {report && !selectedClient?.email && <p className="text-xs text-amber-600 mt-2 flex items-center gap-1"><AlertCircle className="h-3 w-3" /> Client has no email address on file</p>}
       </div>
@@ -203,8 +261,15 @@ export default function ManagedClientReport() {
           {/* Executive Summary */}
           {report.ai_review?.executive_summary && (
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-5">
-              <p className="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2">AI Executive Summary</p>
-              <p className="text-sm text-blue-800 leading-relaxed">{report.ai_review.executive_summary}</p>
+              <p className="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                AI Executive Summary <span className="text-blue-400 font-normal normal-case">(hover to edit)</span>
+              </p>
+              <EditableText
+                value={edits.executive_summary ?? report.ai_review.executive_summary}
+                onChange={updateSummary}
+                multiline
+                className="text-sm text-blue-800 leading-relaxed"
+              />
             </div>
           )}
 
@@ -323,7 +388,21 @@ export default function ManagedClientReport() {
                   const aiReview = report.ai_review?.device_reviews?.find(r =>
                     r.device_name?.toLowerCase() === (device.name || "").toLowerCase()
                   );
-                  return <DeviceCard key={device.id || i} device={device} aiReview={aiReview} />;
+                  const devIdx = report.ai_review?.device_reviews?.findIndex(r =>
+                    r.device_name?.toLowerCase() === (device.name || "").toLowerCase()
+                  );
+                  return (
+                    <DeviceCard
+                      key={device.id || i}
+                      device={device}
+                      aiReview={aiReview}
+                      devIdx={devIdx}
+                      editedOverview={edits.device_overviews?.[devIdx]}
+                      editedRecs={edits.device_recommendations?.[devIdx]}
+                      onOverviewChange={val => updateDeviceOverview(devIdx, val)}
+                      onRecChange={(recIdx, val) => updateDeviceRec(devIdx, recIdx, val)}
+                    />
+                  );
                 })}
               </div>
             </Section>
