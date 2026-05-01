@@ -48,9 +48,13 @@ export default function CLIPopup({ clients = [] }) {
     if (!from || seenIds.current.has(id)) return;
     seenIds.current.add(id);
 
-    console.log("[CLIPopup] Incoming call from:", from);
+    // Normalize incoming number to strip spaces/formatting before matching
+    const normalizedFrom = normalizePhone(from);
+    if (!normalizedFrom) return;
 
-    const client = matchClient(clientsCache, from);
+    console.log("[CLIPopup] Incoming call from:", from, "normalized:", normalizedFrom);
+
+    const client = matchClient(clientsCache, normalizedFrom);
     const callEntry = { id, from, received_at: new Date().toISOString(), client, tickets: [] };
 
     setCalls(prev => [...prev, callEntry]);
