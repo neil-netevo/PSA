@@ -73,97 +73,87 @@ Deno.serve(async (req) => {
     let updated = 0;
     let created = 0;
     let skipped = 0;
-    const batchSize = 5; // Smaller batches to avoid rate limits
     
-    // Process in batches to avoid resource exhaustion
-    for (let i = 0; i < syncroClients.length; i += batchSize) {
-      const batch = syncroClients.slice(i, i + batchSize);
+    // Process sequentially with delays to avoid rate limits
+    for (const syncClient of syncroClients) {
+      // Syncro sends business_and_full_name, fullname, business_name, or individual names
+      const companyName = syncClient.business_and_full_name || syncClient.business_name || syncClient.fullname || syncClient.name || '';
+      const email = syncClient.email || '';
       
-      await Promise.all(batch.map(async (syncClient) => {
-        // Syncro sends business_and_full_name, fullname, business_name, or individual names
-        const companyName = syncClient.business_and_full_name || syncClient.business_name || syncClient.fullname || syncClient.name || '';
-        const email = syncClient.email || '';
-        
-        if (!companyName) return;
-        
-        // Multi-strategy duplicate detection
-        let existingClient = null;
-        
-        // Strategy 1: Exact company name match
+      if (!companyName) continue;
+      
+      // Multi-strategy duplicate detection
+      let existingClient = null;
+      
+      // Strategy 1: Exact company name match
+      existingClient = existingClients.find(c => 
+        c.company_name?.toLowerCase() === companyName.toLowerCase()
+      );
+      
+      // Strategy 2: Email match
+      if (!existingClient && email) {
         existingClient = existingClients.find(c => 
-          c.company_name?.toLowerCase() === companyName.toLowerCase()
+          c.email?.toLowerCase() === email.toLowerCase()
         );
-        
-        // Strategy 2: Email match
-        if (!existingClient && email) {
-          existingClient = existingClients.find(c => 
-            c.email?.toLowerCase() === email.toLowerCase()
-          );
-        }
-        
-        // Strategy 3: Partial match
-        if (!existingClient) {
-          const nameLower = companyName.toLowerCase();
-          existingClient = existingClients.find(c => {
-            const cNameLower = c.company_name?.toLowerCase() || '';
-            return cNameLower === nameLower || 
-                   cNameLower.includes(nameLower) || 
-                   nameLower.includes(cNameLower);
-          });
-        }
-        
-        const updateData = {};
-        // Update all available fields from Syncro
-        if (syncClient.phone) updateData.phone = syncClient.phone;
-        if (syncClient.mobile) updateData.mobile = syncClient.mobile;
-        if (syncClient.email) updateData.email = syncClient.email;
-        if (syncClient.firstname) updateData.first_name = syncClient.firstname;
-        if (syncClient.lastname) updateData.last_name = syncClient.lastname;
-        if (syncClient.address) updateData.address_line1 = syncClient.address;
-        if (syncClient.address_2) updateData.address_line2 = syncClient.address_2;
-        if (syncClient.city) updateData.city = syncClient.city;
-        if (syncClient.state) updateData.county = syncClient.state;
-        if (syncClient.zip) updateData.postcode = syncClient.zip;
-        if (syncClient.notes) updateData.notes = syncClient.notes;
-        
-        if (existingClient) {
-          // Update with available data
-          if (Object.keys(updateData).length > 0) {
-            await base44.asServiceRole.entities.Client.update(existingClient.id, updateData);
-            updated++;
-          } else {
-            skipped++;
-          }
-        } else {
-          const newClientData = {
-            company_name: companyName,
-            email: email || '',
-            phone: syncClient.phone || '',
-            mobile: syncClient.mobile || '',
-            address_line1: syncClient.address || '',
-            city: syncClient.city || '',
-            county: syncClient.state || '',
-            postcode: syncClient.zip || '',
-            country: 'UK',
-            status: 'Active',
-            client_type: 'Prospect',
-          };
-          
-          if (syncClient.firstname) newClientData.first_name = syncClient.firstname;
-          if (syncClient.lastname) newClientData.last_name = syncClient.lastname;
-          
-          await base44.asServiceRole.entities.Client.create(newClientData);
-          created++;
-        }
-        
-        // Add per-record delay to avoid rate limits
-        await sleep(150);
-      }));
-      
-      // Delay between batches to avoid rate limits and resource spikes
-      if (i + batchSize < syncroClients.length) {
-        await sleep(500);
       }
+      
+      // Strategy 3: Partial match
+      if (!existingClient) {
+        const nameLower = companyName.toLowerCase();
+        existingClient = existingClients.find(c => {
+          const cNameLower = c.company_name?.toLowerCase() || '';
+          return cNameLower === nameLower || 
+                 cNameLower.includes(nameLower) || 
+                 nameLower.includes(cNameLower);
+        });
+      }
+      
+      const updateData = {};
+      // Update all available fields from Syncro
+      if (syncClient.phone) updateData.phone = syncClient.phone;
+      if (syncClient.mobile) updateData.mobile = syncClient.mobile;
+      if (syncClient.email) updateData.email = syncClient.email;
+      if (syncClient.firstname) updateData.first_name = syncClient.firstname;
+      if (syncClient.lastname) updateData.last_name = syncClient.lastname;
+      if (syncClient.address) updateData.address_line1 = syncClient.address;
+      if (syncClient.address_2) updateData.address_line2 = syncClient.address_2;
+      if (syncClient.city) updateData.city = syncClient.city;
+      if (syncClient.state) updateData.county = syncClient.state;
+      if (syncClient.zip) updateData.postcode = syncClient.zip;
+      if (syncClient.notes) updateData.notes = syncClient.notes;
+      
+      if (existingClient) {
+        // Update with available data
+        if (Object.keys(updateData).length > 0) {
+          await base44.asServiceRole.entities.Client.update(existingClient.id, updateData);
+          updated++;
+        } else {
+          skipped++;
+        }
+      } else {
+        const newClientData = {
+          company_name: companyName,
+          email: email || '',
+          phone: syncClient.phone || '',
+          mobile: syncClient.mobile || '',
+          address_line1: syncClient.address || '',
+          city: syncClient.city || '',
+          county: syncClient.state || '',
+          postcode: syncClient.zip || '',
+          country: 'UK',
+          status: 'Active',
+          client_type: 'Prospect',
+        };
+        
+        if (syncClient.firstname) newClientData.first_name = syncClient.firstname;
+        if (syncClient.lastname) newClientData.last_name = syncClient.lastname;
+        
+        await base44.asServiceRole.entities.Client.create(newClientData);
+        created++;
+      }
+      
+      // Add delay after each record to avoid rate limits
+      await sleep(300);
     }
     
     console.log(`[syncroImportPhoneNumbers] Summary: ${withPhoneData} Syncro records have phone data, ${updated} updated, ${created} created, ${skipped} skipped (matched but no phones)`);
