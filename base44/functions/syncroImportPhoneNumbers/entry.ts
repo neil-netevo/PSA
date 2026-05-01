@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
     let created = 0;
     let skipped = 0;
     
-    // Process sequentially with delays to avoid rate limits
+    // Process with minimal delay per record to complete within timeout
     for (const syncClient of syncroClients) {
       // Syncro sends business_and_full_name, fullname, business_name, or individual names
       const companyName = syncClient.business_and_full_name || syncClient.business_name || syncClient.fullname || syncClient.name || '';
@@ -183,11 +183,11 @@ Deno.serve(async (req) => {
         created++;
       }
       
-      // Add delay after each record to avoid rate limits
-      await sleep(300);
+      // Minimal delay to prevent rate limiting
+      await sleep(100);
     }
     
-    console.log(`[syncroImportPhoneNumbers] Summary: ${withPhoneData} Syncro records have phone data, ${updated} updated, ${created} created, ${skipped} skipped (matched but no phones)`);
+    console.log(`[syncroImportPhoneNumbers] Summary: ${withPhoneData} Syncro records have phone data, ${updated} updated, ${created} created, ${skipped} skipped`);
     
     // Update last sync time
     const now = new Date().toISOString();
