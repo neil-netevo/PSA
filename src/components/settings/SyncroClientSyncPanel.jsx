@@ -9,6 +9,7 @@ export default function SyncroClientSyncPanel() {
   const [error, setError] = useState(null);
   const [progress, setProgress] = useState(0);
   const [startTime, setStartTime] = useState(null);
+  const [forceFullSync, setForceFullSync] = useState(false);
 
   const handleSync = async () => {
     setSyncing(true);
@@ -23,10 +24,11 @@ export default function SyncroClientSyncPanel() {
     }, 800);
 
     try {
-      const response = await base44.functions.invoke('syncroImportPhoneNumbers', {});
+      const response = await base44.functions.invoke('syncroImportPhoneNumbers', { force_full_sync: forceFullSync });
       clearInterval(progressInterval);
       setProgress(100);
       setResult(response.data);
+      setForceFullSync(false);
     } catch (err) {
       clearInterval(progressInterval);
       setError(err.message || 'Sync failed');
@@ -44,14 +46,30 @@ export default function SyncroClientSyncPanel() {
         </div>
       </div>
 
-      <Button 
-        onClick={handleSync} 
-        disabled={syncing}
-        className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
-      >
-        <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
-        {syncing ? 'Syncing...' : 'Start Full Sync'}
-      </Button>
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <input 
+            type="checkbox" 
+            id="forceSync"
+            checked={forceFullSync} 
+            onChange={(e) => setForceFullSync(e.target.checked)}
+            disabled={syncing}
+            className="w-4 h-4 rounded border-border"
+          />
+          <label htmlFor="forceSync" className="text-xs text-muted-foreground cursor-pointer">
+            Force full sync (re-check all clients)
+          </label>
+        </div>
+
+        <Button 
+          onClick={handleSync} 
+          disabled={syncing}
+          className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
+        >
+          <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+          {syncing ? 'Syncing...' : 'Start Full Sync'}
+        </Button>
+      </div>
 
       {syncing && (
         <div className="mt-4 space-y-2">

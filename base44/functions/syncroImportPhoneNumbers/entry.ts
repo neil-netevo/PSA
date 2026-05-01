@@ -61,15 +61,22 @@ Deno.serve(async (req) => {
   }
   
   try {
+    const body = await req.json().catch(() => ({}));
+    const forceFullSync = body.force_full_sync === true;
+    
     // Get last sync time from app settings
     let lastSyncSetting = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' });
     let sinceDate = null;
     
-    if (lastSyncSetting.length > 0) {
+    if (!forceFullSync && lastSyncSetting.length > 0) {
       sinceDate = lastSyncSetting[0].value;
       console.log(`[syncroImportPhoneNumbers] Fetching clients updated since ${sinceDate}...`);
     } else {
-      console.log('[syncroImportPhoneNumbers] First sync - fetching all clients...');
+      if (forceFullSync) {
+        console.log('[syncroImportPhoneNumbers] Force full sync - fetching all clients...');
+      } else {
+        console.log('[syncroImportPhoneNumbers] First sync - fetching all clients...');
+      }
     }
     
     const syncroClients = await getSyncroClients(apiKey, subdomain, sinceDate);
