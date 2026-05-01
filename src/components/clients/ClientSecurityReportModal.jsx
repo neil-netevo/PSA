@@ -130,7 +130,7 @@ export default function ClientSecurityReportModal({ clientId, clientName, onClos
         date_to: to,
         period_label: selectedPeriod.days !== null ? selectedPeriod.label : `${from} to ${to}`,
       });
-      setReport(res.data);
+      setReport(res.data.data);
     } catch (error) {
       console.error('Report generation failed:', error);
       alert('Failed to generate report. Check API configuration.');
