@@ -17,20 +17,13 @@ export default function SyncroClientSyncPanel() {
     setResult(null);
     setProgress(0);
     setStartTime(Date.now());
-    
-    // Simulate progress while syncing
-    const progressInterval = setInterval(() => {
-      setProgress(prev => Math.min(prev + Math.random() * 15, 90));
-    }, 800);
 
     try {
       const response = await base44.functions.invoke('syncroImportPhoneNumbers', { force_full_sync: forceFullSync });
-      clearInterval(progressInterval);
       setProgress(100);
       setResult(response.data);
       setForceFullSync(false);
     } catch (err) {
-      clearInterval(progressInterval);
       setError(err.message || 'Sync failed');
     } finally {
       setSyncing(false);
@@ -73,13 +66,10 @@ export default function SyncroClientSyncPanel() {
 
       {syncing && (
         <div className="mt-4 space-y-2">
-          <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-            <div 
-              className="bg-blue-600 h-full transition-all duration-300"
-              style={{ width: `${progress}%` }}
-            />
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 border-2 border-slate-200 border-t-blue-600 rounded-full animate-spin" />
+            <p className="text-xs text-muted-foreground">Processing clients... this may take a few minutes for large syncs</p>
           </div>
-          <p className="text-xs text-muted-foreground">{Math.round(progress)}% Complete</p>
         </div>
       )}
 
