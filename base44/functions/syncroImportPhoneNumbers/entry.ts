@@ -114,10 +114,6 @@ Deno.serve(async (req) => {
       }
     }
     
-    // Fetch all existing clients from DB (paginated to avoid memory issues)
-    const existingClients = await base44.asServiceRole.entities.Client.list('-created_date', 5000);
-    console.log(`[syncroImportPhoneNumbers] Found ${existingClients.length} existing clients in DB`);
-    
     let updated = 0;
     let created = 0;
     let skipped = 0;
@@ -132,27 +128,21 @@ Deno.serve(async (req) => {
       
       if (!companyName) continue;
       
-      // Multi-strategy duplicate detection
+      // Look up existing client with minimal queries
       let existingClient = null;
       
-      existingClient = existingClients.find(c => 
-        c.company_name?.toLowerCase() === companyName.toLowerCase()
-      );
-      
-      if (!existingClient && email) {
-        existingClient = existingClients.find(c => 
-          c.email?.toLowerCase() === email.toLowerCase()
-        );
+      // Try exact name match
+      const nameMatches = await base44.asServiceRole.entities.Client.filter({ company_name: companyName }, '', 1);
+      if (nameMatches.length > 0) {
+        existingClient = nameMatches[0];
       }
       
-      if (!existingClient) {
-        const nameLower = companyName.toLowerCase();
-        existingClient = existingClients.find(c => {
-          const cNameLower = c.company_name?.toLowerCase() || '';
-          return cNameLower === nameLower || 
-                 cNameLower.includes(nameLower) || 
-                 nameLower.includes(cNameLower);
-        });
+      // Try email match
+      if (!existingClient && email) {
+        const emailMatches = await base44.asServiceRole.entities.Client.filter({ email }, '', 1);
+        if (emailMatches.length > 0) {
+          existingClient = emailMatches[0];
+        }
       }
       
       const updateData = {};
@@ -217,13 +207,14 @@ Deno.serve(async (req) => {
         }
       }
       
-      await sleep(50);
+      await sleep(100);
     }
     
     // Create remaining batch
     if (toCreate.length > 0) {
       await base44.asServiceRole.entities.Client.bulkCreate(toCreate);
       created += toCreate.length;
+      await sleep(200);
     }
     
     const processed = updated + created;
