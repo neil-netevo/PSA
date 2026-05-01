@@ -31,21 +31,9 @@ async function getWebrootToken() {
   return access_token;
 }
 
-// Fetch the GSM keycode from the API (it's different from WEBROOT_PARTNER_ID)
-async function getGsmKey(headers) {
-  // Fetch GSM consoles from the API to get the keycode
-  const res = await fetch(`${GSM_API}`, { headers });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Failed to fetch GSM consoles: ${res.status} - ${err}`);
-  }
-  const data = await res.json();
-  const consoles = data?.Consoles || data?.consoles || data?.data || [];
-  if (!consoles.length) throw new Error('No GSM consoles found for this account');
-  // Return the keycode of the first console
-  const key = consoles[0]?.GsmKey || consoles[0]?.gsmKey || consoles[0]?.keycode || consoles[0]?.Keycode;
-  if (!key) throw new Error(`Could not extract GSM keycode from console data: ${JSON.stringify(consoles[0])}`);
-  console.log(`[wbrootSecurityReport] Using GSM key from API: ${key}`);
+function getGsmKey() {
+  const key = Deno.env.get('WEBROOT_GSM_KEY');
+  if (!key) throw new Error('WEBROOT_GSM_KEY secret is not set');
   return key;
 }
 
@@ -102,7 +90,7 @@ Deno.serve(async (req) => {
       'Content-Type': 'application/json',
     };
 
-    const gsmKey = await getGsmKey(webrootHeaders);
+    const gsmKey = getGsmKey();
 
     if (action === 'generateReport') {
       const client = await base44.asServiceRole.entities.Client.get(client_id);
