@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
-  const { client_id, send_email, is_automated } = body;
+  const { client_id, send_email, is_automated, date_from, date_to } = body;
 
   if (!client_id) return Response.json({ error: 'client_id is required' }, { status: 400 });
 
@@ -133,9 +133,10 @@ Deno.serve(async (req) => {
   if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
 
   const now = new Date();
-  const fromDate = new Date(now); fromDate.setDate(now.getDate() - 30);
-  const fromStr = fromDate.toISOString().split('T')[0];
-  const toStr = now.toISOString().split('T')[0];
+  const toStr = date_to || now.toISOString().split('T')[0];
+  const defaultFrom = new Date(now); defaultFrom.setDate(now.getDate() - 30);
+  const fromStr = date_from || defaultFrom.toISOString().split('T')[0];
+  const fromDate = new Date(fromStr);
 
   // 2. Parallel: load contracts, invoices, tickets, assets, RMM nodes
   const [contracts, invoices, tickets, assets, rmmNodes] = await Promise.all([

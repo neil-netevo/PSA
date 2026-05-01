@@ -9,6 +9,39 @@ import { Button } from "@/components/ui/button";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { generateManagedReportPdf } from "@/utils/managedReportPdf";
 
+const REPORT_PERIODS = [
+  { label: "1 Day",        value: "1d" },
+  { label: "1 Week",       value: "1w" },
+  { label: "1 Month",      value: "1m" },
+  { label: "This Quarter", value: "quarter" },
+  { label: "6 Months",     value: "6m" },
+  { label: "1 Year",       value: "1y" },
+  { label: "Last Year",    value: "lastyear" },
+  { label: "Custom",       value: "custom" },
+];
+
+function toDateStr(d) { return d.toISOString().split("T")[0]; }
+
+function getPeriodDates(value) {
+  const now = new Date();
+  const start = new Date();
+  switch (value) {
+    case "1d":       start.setDate(now.getDate() - 1); break;
+    case "1w":       start.setDate(now.getDate() - 7); break;
+    case "1m":       start.setMonth(now.getMonth() - 1); break;
+    case "quarter":  start.setMonth(Math.floor(now.getMonth() / 3) * 3); start.setDate(1); start.setHours(0,0,0,0); break;
+    case "6m":       start.setMonth(now.getMonth() - 6); break;
+    case "1y":       start.setFullYear(now.getFullYear() - 1); break;
+    case "lastyear":
+      return {
+        from: toDateStr(new Date(now.getFullYear() - 1, 0, 1)),
+        to:   toDateStr(new Date(now.getFullYear() - 1, 11, 31)),
+      };
+    default:         start.setMonth(now.getMonth() - 1);
+  }
+  return { from: toDateStr(start), to: toDateStr(now) };
+}
+
 const PRIORITY_COLOR = {
   Critical: "text-red-600 bg-red-50 border-red-200",
   High: "text-orange-600 bg-orange-50 border-orange-200",
@@ -161,20 +194,35 @@ export default function ManagedClientReport() {
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [report, setReport] = useState(null);
-  // edits: { executive_summary, device_overviews: [], device_recommendations: [[]] }
   const [edits, setEdits] = useState({});
+  const [activePeriod, setActivePeriod] = useState("1m");
+  const [customFrom, setCustomFrom] = useState(() => toDateStr(new Date(Date.now() - 30 * 86400000)));
+  const [customTo, setCustomTo] = useState(() => toDateStr(new Date()));
 
   const selectedClientId = selectedClient?.id;
+
+  const getDateRange = () => {
+    if (activePeriod === "custom") return { from: customFrom, to: customTo };
+    return getPeriodDates(activePeriod);
+  };
+
+  const getPeriodLabel = () => {
+    if (activePeriod === "custom") return `${customFrom} to ${customTo}`;
+    return REPORT_PERIODS.find(p => p.value === activePeriod)?.label || activePeriod;
+  };
 
   const generate = async (sendEmail = false) => {
     if (!selectedClientId) return;
     sendEmail ? setSending(true) : setLoading(true);
     setReport(null);
     setEdits({});
+    const { from, to } = getDateRange();
     try {
       const res = await base44.functions.invoke('generateManagedReport', {
         client_id: selectedClientId,
         send_email: sendEmail,
+        date_from: from,
+        date_to: to,
       });
       setReport(res.data.data);
       if (sendEmail) alert('Report emailed to client successfully');
@@ -209,7 +257,7 @@ export default function ManagedClientReport() {
           </div>
         </div>
 
-        <div className="flex gap-3 flex-wrap items-end">
+        <div className="space-y-3">
           <div className="flex-1 min-w-64">
             <label className="text-xs font-medium text-muted-foreground block mb-1">Select Client</label>
             <ClientSearchPicker
@@ -218,6 +266,43 @@ export default function ManagedClientReport() {
               placeholder="Search clients by name, email or phone..."
             />
           </div>
+
+          {/* Period selector */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground block mb-1.5">Report Period</label>
+            <div className="flex flex-wrap gap-1.5">
+              {REPORT_PERIODS.map(p => (
+                <button
+                  key={p.value}
+                  onClick={() => setActivePeriod(p.value)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
+                    activePeriod === p.value
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "bg-muted text-muted-foreground border-border hover:bg-accent hover:text-foreground"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            {activePeriod === "custom" && (
+              <div className="flex gap-3 mt-2">
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">From</label>
+                  <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)}
+                    className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background" />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">To</label>
+                  <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)}
+                    className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background" />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex gap-3 flex-wrap items-center mt-3">
           <Button onClick={() => generate(false)} disabled={!selectedClientId || loading || sending} className="gap-2 bg-blue-600 hover:bg-blue-700">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             {loading ? "Generating..." : report ? "Regenerate" : "Generate Report"}
@@ -235,6 +320,9 @@ export default function ManagedClientReport() {
           )}
         </div>
         {report && !selectedClient?.email && <p className="text-xs text-amber-600 mt-2 flex items-center gap-1"><AlertCircle className="h-3 w-3" /> Client has no email address on file</p>}
+        {!report && activePeriod !== "custom" && selectedClientId && (
+          <p className="text-xs text-muted-foreground mt-2">Period: {(() => { const { from, to } = getPeriodDates(activePeriod); return `${from} → ${to}`; })()}</p>
+        )}
       </div>
 
       {/* Report Output */}
