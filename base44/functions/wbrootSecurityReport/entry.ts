@@ -37,7 +37,6 @@ function getGsmKey() {
   return key;
 }
 
-// Fetch all sites for the GSM keycode and find matching site by name
 async function findSiteForClient(gsmKey, clientName, headers) {
   const res = await fetch(`${GSM_API}/${gsmKey}/sites`, { headers });
   if (!res.ok) {
@@ -45,31 +44,25 @@ async function findSiteForClient(gsmKey, clientName, headers) {
     throw new Error(`Failed to list Webroot sites: ${res.status} - ${err}`);
   }
   const data = await res.json();
-  const sites = data?.Sites || data?.sites || data?.data || [];
+  const sites = data?.Sites || [];
 
-  if (!sites.length) {
-    console.warn('[wbrootSecurityReport] No sites returned from GSM');
-    return null;
-  }
-
-  // Try exact match first, then case-insensitive partial match
   const nameLower = clientName.toLowerCase().trim();
-  const exact = sites.find(s => (s.SiteName || s.siteName || s.name || '').toLowerCase().trim() === nameLower);
+  const exact = sites.find(s => (s.SiteName || '').toLowerCase().trim() === nameLower);
   if (exact) return exact;
 
-  const partial = sites.find(s => (s.SiteName || s.siteName || s.name || '').toLowerCase().includes(nameLower) ||
-    nameLower.includes((s.SiteName || s.siteName || s.name || '').toLowerCase()));
+  const partial = sites.find(s =>
+    (s.SiteName || '').toLowerCase().includes(nameLower) ||
+    nameLower.includes((s.SiteName || '').toLowerCase())
+  );
   return partial || null;
 }
 
-// Fetch threat history for a site — Webroot limits to max 90 days per request
-// If range > 90 days, chunk into multiple requests
-async function getSiteThreatHistory(gsmKey, siteId, startDate, endDate, headers) {
+// Fetch threat history per endpoint — max 89 days per request, chunked if needed
+async function getSiteThreats(gsmKey, siteId, endpoints, startDate, endDate, headers) {
   const start = new Date(startDate);
   const end = new Date(endDate);
   const diffDays = (end - start) / (1000 * 60 * 60 * 24);
 
-  // Chunk into 89-day windows if needed
   const chunks = [];
   if (diffDays > 89) {
     let cursor = new Date(start);
@@ -83,23 +76,48 @@ async function getSiteThreatHistory(gsmKey, siteId, startDate, endDate, headers)
   }
 
   const allRecords = [];
+
+  // Try site-level threathistory first
   for (const chunk of chunks) {
     let pageNr = 1;
     while (true) {
       const url = `${GSM_API}/${gsmKey}/sites/${siteId}/threathistory?startDate=${chunk.from}&endDate=${chunk.to}&pageSize=1000&pageNr=${pageNr}`;
       const res = await fetch(url, { headers });
-      if (!res.ok) {
-        const err = await res.text();
-        console.error(`[wbrootSecurityReport] Threat history error: ${res.status} - ${err}`);
-        break;
-      }
+      if (!res.ok) break;
       const data = await res.json();
-      const records = data?.ThreatRecords || data?.threatRecords || data?.data || [];
+      const records = data?.ThreatRecords || [];
       allRecords.push(...records);
       if (!data?.MoreAvailable) break;
       pageNr++;
     }
   }
+
+  if (allRecords.length > 0) {
+    console.log(`[wbrootSecurityReport] Site-level threats: ${allRecords.length}`);
+    return allRecords;
+  }
+
+  // Per-endpoint fallback
+  for (const ep of endpoints) {
+    const epId = ep.EndpointId;
+    if (!epId) continue;
+    for (const chunk of chunks) {
+      let pageNr = 1;
+      while (true) {
+        const url = `${GSM_API}/${gsmKey}/sites/${siteId}/endpoints/${epId}/threathistory?startDate=${chunk.from}&endDate=${chunk.to}&pageSize=1000&pageNr=${pageNr}`;
+        const res = await fetch(url, { headers });
+        if (!res.ok) break;
+        const data = await res.json();
+        const records = data?.ThreatRecords || [];
+        if (records.length) console.log(`[wbrootSecurityReport] Endpoint ${ep.HostName}: ${records.length} threats`);
+        allRecords.push(...records);
+        if (!data?.MoreAvailable) break;
+        pageNr++;
+      }
+    }
+  }
+
+  console.log(`[wbrootSecurityReport] Total threats from all sources: ${allRecords.length}`);
   return allRecords;
 }
 
@@ -113,58 +131,64 @@ Deno.serve(async (req) => {
 
   try {
     const access_token = await getWebrootToken();
-
     const webrootHeaders = {
       'Authorization': `Bearer ${access_token}`,
       'Content-Type': 'application/json',
     };
-
     const gsmKey = getGsmKey();
 
     if (action === 'generateReport') {
       const client = await base44.asServiceRole.entities.Client.get(client_id);
       if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
 
-      // Default to last 30 days if no dates supplied
       const toDate = date_to || new Date().toISOString().split('T')[0];
       const fromDate = date_from || new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
 
-      // Find the matching Webroot site for this client
       const site = await findSiteForClient(gsmKey, client.company_name, webrootHeaders);
       if (!site) {
-        console.warn(`[wbrootSecurityReport] No Webroot site found matching: ${client.company_name}`);
         return Response.json({
           success: true,
           data: {
             client_name: client.company_name,
             report_date: new Date().toLocaleDateString('en-GB'),
             period_label: period_label || `${fromDate} to ${toDate}`,
-            date_from: fromDate,
-            date_to: toDate,
             security_score: null,
             total_threats: 0,
-            critical: 0,
-            high: 0,
-            medium: 0,
-            low: 0,
+            critical: 0, high: 0, medium: 0, low: 0,
             patches_required: 0,
-            recommendation: 'No matching Webroot site found for this client. Please ensure the client name matches their Webroot site name.',
+            recommendation: 'No matching Webroot site found for this client.',
             no_site_found: true,
           }
         });
       }
 
-      const siteId = site.SiteId || site.siteId || site.id;
-      console.log(`[wbrootSecurityReport] Found site: ${site.SiteName || site.siteName || site.name} (ID: ${siteId})`);
+      const siteId = site.SiteId;
+      const pcsInfected24 = site.PCsInfected24 || 0;
+      const siteInfected = site.Infect || false;
+      const totalEndpoints = site.TotalEndpoints || 0;
+      console.log(`[wbrootSecurityReport] Site: ${site.SiteName}, PCsInfected24: ${pcsInfected24}, Infect: ${siteInfected}`);
 
-      const threats = await getSiteThreatHistory(gsmKey, siteId, fromDate, toDate, webrootHeaders);
-      console.log(`[wbrootSecurityReport] Total threat records found: ${threats.length}`);
+      // Get endpoints list
+      const epRes = await fetch(`${GSM_API}/${gsmKey}/sites/${siteId}/endpoints?pageSize=500&pageNr=1`, { headers: webrootHeaders });
+      const epData = epRes.ok ? await epRes.json() : {};
+      const endpoints = epData?.Endpoints || [];
 
-      // Derive severity from MalwareGroup name (Webroot doesn't return a severity field)
+      // Get threat history (API may return limited data — see note)
+      const threats = await getSiteThreats(gsmKey, siteId, endpoints, fromDate, toDate, webrootHeaders);
+      console.log(`[wbrootSecurityReport] Threat history records: ${threats.length}`);
+
+      // Count active infections from endpoint data
+      const infectedEndpoints = endpoints.filter(ep => ep.InfectedNow === true).length;
+      const recentlyInfected = endpoints.filter(ep => {
+        if (!ep.LastInfected || ep.LastInfected.startsWith('2000')) return false;
+        const last = new Date(ep.LastInfected);
+        return last >= new Date(fromDate);
+      }).length;
+
+      // Classify threats from threathistory if available
       const counts = { critical: 0, high: 0, medium: 0, low: 0 };
       for (const t of threats) {
-        const group = (t.MalwareGroup || t.malwareGroup || '').toLowerCase();
-        // Known high-severity indicators
+        const group = (t.MalwareGroup || '').toLowerCase();
         if (group.includes('ransom') || group.includes('trojan') || group.includes('rootkit') || group.includes('backdoor') || group.includes('exploit')) {
           counts.critical++;
         } else if (group.includes('virus') || group.includes('worm') || group.includes('spyware') || group.includes('keylogger')) {
@@ -172,31 +196,48 @@ Deno.serve(async (req) => {
         } else if (group.includes('adware') || group.includes('hijack') || group.includes('downloader')) {
           counts.medium++;
         } else {
-          // PUA, generic, etc.
           counts.low++;
         }
       }
-      const total = threats.length;
-      const securityScore = Math.max(0, Math.min(100, 100 - (counts.critical * 15) - (counts.high * 8) - (counts.medium * 3) - (counts.low * 1)));
 
-      const reportData = {
-        client_name: client.company_name,
-        webroot_site_name: site.SiteName || site.siteName || site.name,
-        report_date: new Date().toLocaleDateString('en-GB'),
-        period_label: period_label || `${fromDate} to ${toDate}`,
-        date_from: fromDate,
-        date_to: toDate,
-        security_score: securityScore,
-        total_threats: total,
-        critical: counts.critical,
-        high: counts.high,
-        medium: counts.medium,
-        low: counts.low,
-        patches_required: 0,
-        recommendation: securityScore > 80 ? 'Good security posture. Continue regular scans and patching.' : securityScore > 60 ? 'Security needs attention. Review and remediate high-priority threats.' : 'Urgent action required. Critical threats detected — immediate remediation recommended.',
-      };
+      // If threathistory is empty but site signals infection, use PCsInfected24 as threat count
+      // Note: Webroot Unity API doesn't expose real-time blocked detections via threathistory.
+      // PCsInfected24 and Infect flags reflect active persistent infections.
+      if (threats.length === 0 && (pcsInfected24 > 0 || siteInfected)) {
+        counts.critical = pcsInfected24 || 1;
+      }
 
-      return Response.json({ success: true, data: reportData });
+      const total = threats.length > 0 ? threats.length : (counts.critical + counts.high + counts.medium + counts.low);
+      const securityScore = Math.max(0, Math.min(100,
+        100 - (counts.critical * 15) - (counts.high * 8) - (counts.medium * 3) - (counts.low * 1)
+      ));
+
+      return Response.json({
+        success: true,
+        data: {
+          client_name: client.company_name,
+          webroot_site_name: site.SiteName,
+          report_date: new Date().toLocaleDateString('en-GB'),
+          period_label: period_label || `${fromDate} to ${toDate}`,
+          date_from: fromDate,
+          date_to: toDate,
+          security_score: securityScore,
+          total_threats: total,
+          critical: counts.critical,
+          high: counts.high,
+          medium: counts.medium,
+          low: counts.low,
+          patches_required: 0,
+          infected_endpoints: infectedEndpoints,
+          pcs_infected_24h: pcsInfected24,
+          total_endpoints: totalEndpoints,
+          recommendation: securityScore > 80
+            ? 'Good security posture. Continue regular scans and patching.'
+            : securityScore > 60
+              ? 'Security needs attention. Review and remediate high-priority threats.'
+              : 'Urgent action required. Critical threats detected — immediate remediation recommended.',
+        }
+      });
     }
 
   } catch (error) {
