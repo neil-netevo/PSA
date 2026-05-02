@@ -243,8 +243,8 @@ export default function Reports() {
            { label: "Total Expenses", value: `£${totalExpenses.toFixed(0)}`, icon: DollarSign, color: "red" },
            { label: "Net Profit", value: `£${netProfit.toFixed(0)}`, icon: LineChart, color: netProfit >= 0 ? "green" : "red" },
            { label: "Profit Margin", value: `${profitMargin}%`, icon: BarChart2, color: profitMargin >= 20 ? "green" : "yellow" },
-           { label: "MRR", value: `£${mrr.toFixed(0)}`, icon: ShoppingCart, color: "blue" },
-           { label: "ARR", value: `£${arr.toFixed(0)}`, icon: Ticket, color: "purple" },
+           { label: "Outstanding", value: `£${openInvoices.toFixed(0)}`, icon: AlertCircle, color: openInvoices > 0 ? "red" : "green" },
+           { label: "Tickets (Open)", value: filteredTickets.filter(t => !t.resolved_date).length, icon: Ticket, color: "blue" },
          ].map(({ label, value, icon: Icon, color }) => (
            <div key={label} className="bg-card border border-border rounded-xl p-3">
              <div className="flex flex-col">
