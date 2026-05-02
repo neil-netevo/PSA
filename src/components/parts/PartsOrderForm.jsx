@@ -240,7 +240,14 @@ export default function PartsOrderForm({ orderId, onClose, onSave }) {
         {/* Actions */}
         <div className="flex gap-2 justify-end">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={onSave} className="bg-blue-600 hover:bg-blue-700">Save Order</Button>
+          <Button onClick={async () => {
+            // Persist totals to the order before calling onSave
+            await base44.entities.PartsOrder.update(orderId, {
+              total_cost: totalCost,
+              total_sell_price: totalSellPrice,
+            });
+            onSave();
+          }} className="bg-blue-600 hover:bg-blue-700">Save Order</Button>
         </div>
       </Card>
     </div>

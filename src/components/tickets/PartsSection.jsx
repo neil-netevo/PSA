@@ -26,7 +26,6 @@ export default function PartsSection({ parts, onChange, ticketId }) {
     if (newParts.length > 0) {
       onChange([...parts, ...newParts]);
     }
-    setPartsOrderId(null);
   };
   const searchRef = useRef(null);
 
@@ -94,7 +93,11 @@ export default function PartsSection({ parts, onChange, ticketId }) {
       <PartsOrderForm
         orderId={partsOrderId}
         onClose={() => setPartsOrderId(null)}
-        onSave={() => handlePartsOrderSave(partsOrderId)}
+        onSave={() => {
+          const id = partsOrderId;
+          setPartsOrderId(null);
+          handlePartsOrderSave(id);
+        }}
       />
     )}
     <div className="space-y-3">
