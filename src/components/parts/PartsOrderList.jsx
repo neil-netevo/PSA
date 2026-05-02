@@ -19,7 +19,7 @@ export default function PartsOrderList() {
 
   const loadOrders = async () => {
     try {
-      const data = await base44.asServiceRole.entities.PartsOrder.list('-created_date', 100);
+      const data = await base44.entities.PartsOrder.list('-created_date', 100);
       setOrders(data);
       setLoading(false);
     } catch (error) {
@@ -31,7 +31,7 @@ export default function PartsOrderList() {
   const createNewOrder = async () => {
     try {
       const orderNum = `PO-${Date.now()}`;
-      const newOrder = await base44.asServiceRole.entities.PartsOrder.create({
+      const newOrder = await base44.entities.PartsOrder.create({
         order_number: orderNum,
         status: 'draft'
       });
@@ -44,7 +44,7 @@ export default function PartsOrderList() {
 
   const updateOrderStatus = async (orderId, newStatus) => {
     try {
-      await base44.asServiceRole.entities.PartsOrder.update(orderId, { status: newStatus });
+      await base44.entities.PartsOrder.update(orderId, { status: newStatus });
       await loadOrders();
     } catch (error) {
       console.error('Update order error:', error);
