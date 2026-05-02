@@ -723,10 +723,18 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     return d.toISOString().slice(0, 16);
   };
 
-  const [form, setForm] = useState(ticket || {
-    title: "", description: "", ticket_type: "Workshop Repair", status: "New",
-    priority: "Normal", client_id: "", assigned_to: "", workflow_step: "",
-    due_date: getDefault3WorkingDays(), notify_client_on_status_change: false
+  const [form, setForm] = useState(() => {
+    if (ticket) {
+      return {
+        ...ticket,
+        notify_client_on_status_change: ticket.notify_client_on_status_change ?? false
+      };
+    }
+    return {
+      title: "", description: "", ticket_type: "Workshop Repair", status: "New",
+      priority: "Normal", client_id: "", assigned_to: "", workflow_step: "",
+      due_date: getDefault3WorkingDays(), notify_client_on_status_change: false
+    };
   });
   const [saving, setSaving] = useState(false);
   const [autoSaving, setAutoSaving] = useState(false);
