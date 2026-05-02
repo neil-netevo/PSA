@@ -111,18 +111,30 @@ export default function Clients() {
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
-  const filtered = clients
-    .filter(c => showArchived ? c.archived : !c.archived)
-    .filter(c => {
-      const q = search.toLowerCase();
-      const contact = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase();
-      return (c.company_name?.toLowerCase().includes(q) || contact.includes(q) || c.email?.toLowerCase().includes(q) || c.phone?.includes(q));
-    })
-    .filter(c => filterType === "All" || c.client_type === filterType)
-    .sort((a, b) => {
-      const av = a[sortField] || ""; const bv = b[sortField] || "";
-      return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    });
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase();
+    return clients
+      .filter(c => showArchived ? c.archived : !c.archived)
+      .filter(c => {
+        if (!q) return true;
+        const contact = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase();
+        return (c.company_name?.toLowerCase().includes(q) || contact.includes(q) || c.email?.toLowerCase().includes(q) || c.phone?.includes(q));
+      })
+      .filter(c => filterType === "All" || c.client_type === filterType)
+      .sort((a, b) => {
+        const av = a[sortField] || ""; const bv = b[sortField] || "";
+        return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+      });
+  }, [clients, search, filterType, showArchived, sortField, sortDir]);
+
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 100;
+
+  // Reset to first page when search/filter changes
+  useEffect(() => { setPage(0); }, [search, filterType, showArchived, sortField, sortDir]);
+
+  const paginatedClients = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(c => c.id));
@@ -391,7 +403,7 @@ export default function Clients() {
               <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
               <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No clients found</td></tr>
-            ) : filtered.map(c => {
+            ) : paginatedClients.map(c => {
               const hasProblem = problemMap[c.id];
               const parentName = c.parent_client_id ? getParentName(c.parent_client_id) : null;
               return (
@@ -473,6 +485,26 @@ export default function Clients() {
           </tbody>
         </table>
       </div>
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-card">
+          <span className="text-xs text-muted-foreground">
+            Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
+          </span>
+          <div className="flex gap-1">
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(0)}>«</Button>
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹</Button>
+            {Array.from({ length: Math.min(totalPages, 10) }, (_, i) => {
+              const p = totalPages <= 10 ? i : Math.max(0, Math.min(page - 4, totalPages - 10)) + i;
+              return (
+                <Button key={p} variant={p === page ? "default" : "outline"} size="sm" onClick={() => setPage(p)}
+                  className={p === page ? "bg-blue-600 text-white" : ""}>{p + 1}</Button>
+              );
+            })}
+            <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>›</Button>
+            <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>»</Button>
+          </div>
+        </div>
+      )}
       </div>
       {showMerge && (
         <MergeClientsModal clients={clients} onClose={() => setShowMerge(false)} onSave={() => { setShowMerge(false); load(); }} />
