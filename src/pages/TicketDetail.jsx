@@ -950,7 +950,7 @@ export default function TicketDetail() {
            {(() => {
              const parts = ticket.parts || [];
              const hasParts = parts.length > 0;
-             const totalCost = parts.reduce((sum, p) => sum + ((p.sell_price || 0) * (p.quantity || 1)), 0);
+             const totalCost = parts.reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0);
              const badgeText = hasParts ? `${parts.length} part${parts.length !== 1 ? "s" : ""} · £${totalCost.toFixed(2)}` : "No items";
              return (
                <CollapsibleSection
