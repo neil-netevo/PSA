@@ -6,7 +6,7 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { quoteId } = await req.json();
+    const { quoteId, extraEmails } = await req.json();
     if (!quoteId) return Response.json({ error: 'quoteId required' }, { status: 400 });
 
     const quotes = await base44.asServiceRole.entities.Quote.filter({ id: quoteId });
@@ -18,8 +18,10 @@ Deno.serve(async (req) => {
     const client = clients[0];
     if (!client) return Response.json({ error: 'Client not found.' }, { status: 404 });
 
-    const contactEmail = client.quote_contact_email || client.email;
-    if (!contactEmail) return Response.json({ error: 'No customer email on the client record.' }, { status: 400 });
+    const primaryEmail = client.quote_contact_email || client.email;
+    if (!primaryEmail) return Response.json({ error: 'No customer email on the client record.' }, { status: 400 });
+    // Merge primary email with any extra emails, deduplicating
+    const toEmails = [...new Set([primaryEmail, ...(Array.isArray(extraEmails) ? extraEmails : [])])].filter(Boolean);
 
     const contactName = client.quote_contact_name || [client.first_name, client.last_name].filter(Boolean).join(' ') || client.company_name || 'Valued Customer';
     const companyName = client.company_name || [client.first_name, client.last_name].filter(Boolean).join(' ') || 'N/A';
@@ -33,7 +35,7 @@ Deno.serve(async (req) => {
       headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL') || 'sales@email.clickitservice.co.uk'}>`,
-        to: [contactEmail],
+        to: toEmails,
         subject: `Your Quotation is Ready – ${quote.quote_number}`,
         text: `Dear ${contactName},
 
@@ -61,7 +63,7 @@ The Click IT Group Team`.trim(),
     }
 
     await base44.asServiceRole.entities.Quote.update(quoteId, { status: 'sent' });
-    return Response.json({ success: true, sentTo: contactEmail });
+    return Response.json({ success: true, sentTo: toEmails.join(', ') });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

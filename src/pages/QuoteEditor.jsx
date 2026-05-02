@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -20,6 +20,9 @@ export default function QuoteEditor() {
   const [showClone, setShowClone] = useState(false);
   const [editingValidUntil, setEditingValidUntil] = useState(false);
   const [validUntilDraft, setValidUntilDraft] = useState("");
+  const [showSendDialog, setShowSendDialog] = useState(false);
+  const [extraEmails, setExtraEmails] = useState("");
+  const extraEmailRef = useRef(null);
 
   const { data: quote, isLoading } = useQuery({
     queryKey: ["quote", id],
@@ -62,15 +65,27 @@ export default function QuoteEditor() {
   });
 
   const sendMutation = useMutation({
-    mutationFn: async () => {
-      return base44.functions.invoke("sendQuoteToCustomer", { quoteId: id });
+    mutationFn: async (extras) => {
+      return base44.functions.invoke("sendQuoteToCustomer", { quoteId: id, extraEmails: extras || [] });
     },
     onSuccess: (res) => {
       queryClient.invalidateQueries(["quote", id]);
       toast.success(`Sent to ${res?.data?.sentTo || "customer"}`);
+      setShowSendDialog(false);
+      setExtraEmails("");
     },
     onError: (err) => toast.error(err.message || "Failed to send"),
   });
+
+  const handleSendClick = () => {
+    setExtraEmails("");
+    setShowSendDialog(true);
+  };
+
+  const handleSendConfirm = () => {
+    const extras = extraEmails.split(/[,;\s]+/).map(e => e.trim()).filter(e => e.includes('@'));
+    sendMutation.mutate(extras);
+  };
 
   const handleRegenerate = async () => {
     if (!quote) return;
@@ -143,7 +158,7 @@ export default function QuoteEditor() {
                   <Eye className="w-3.5 h-3.5" /> Preview
                 </Button>
               </a>
-              <Button size="sm" className="gap-2 bg-blue-600 hover:bg-blue-700" onClick={() => sendMutation.mutate()} disabled={sendMutation.isPending}>
+              <Button size="sm" className="gap-2 bg-blue-600 hover:bg-blue-700" onClick={handleSendClick} disabled={sendMutation.isPending}>
                 {sendMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                 Send Quotation
               </Button>
@@ -228,6 +243,37 @@ export default function QuoteEditor() {
       </div>
 
       {showClone && <CloneQuoteDialog quote={quote} open={showClone} onClose={() => setShowClone(false)} />}
+
+      {/* Send dialog */}
+      {showSendDialog && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl">
+            <h3 className="text-lg font-semibold mb-1">Send Quotation</h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              Will be sent to <span className="font-medium text-foreground">{client?.quote_contact_email || client?.email || "client email"}</span>
+            </p>
+            <div className="mb-4">
+              <label className="text-xs font-medium text-muted-foreground block mb-1">Additional recipients (optional)</label>
+              <Input
+                ref={extraEmailRef}
+                placeholder="e.g. manager@company.com, accounts@company.com"
+                value={extraEmails}
+                onChange={e => setExtraEmails(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && handleSendConfirm()}
+                className="text-sm"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Separate multiple addresses with commas or spaces.</p>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" onClick={() => setShowSendDialog(false)} disabled={sendMutation.isPending}>Cancel</Button>
+              <Button className="bg-blue-600 hover:bg-blue-700 gap-2" onClick={handleSendConfirm} disabled={sendMutation.isPending}>
+                {sendMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                Send
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
