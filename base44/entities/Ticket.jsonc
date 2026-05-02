@@ -88,6 +88,12 @@
       "format": "date-time",
       "title": "Resolved Date"
     },
+    "notify_client_on_status_change": {
+      "type": "boolean",
+      "title": "Send SMS Status Updates",
+      "default": false,
+      "description": "Automatically send client SMS notifications when ticket status changes"
+    },
     "custom_fields": {
       "type": "object",
       "title": "Custom Fields"

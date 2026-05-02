@@ -726,7 +726,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [form, setForm] = useState(ticket || {
     title: "", description: "", ticket_type: "Workshop Repair", status: "New",
     priority: "Normal", client_id: "", assigned_to: "", workflow_step: "",
-    due_date: getDefault3WorkingDays()
+    due_date: getDefault3WorkingDays(), notify_client_on_status_change: false
   });
   const [saving, setSaving] = useState(false);
   const [autoSaving, setAutoSaving] = useState(false);
@@ -867,52 +867,62 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
        data.resolved_date = new Date().toISOString();
      }
 
-    // Calculate stock adjustments
-    const oldParts = ticket?.parts || [];
-    const newParts = form.parts || [];
+     // Check if status changed and SMS notification is enabled
+     const statusChanged = ticket && ticket.status !== data.status;
+     const shouldSendSMS = statusChanged && data.notify_client_on_status_change && client?.mobile;
 
-    // Build qty maps by product_id
-    const oldQtyMap = {};
-    oldParts.forEach(p => { if (p.product_id) oldQtyMap[p.product_id] = (oldQtyMap[p.product_id] || 0) + (parseFloat(p.qty) || 0); });
-    const newQtyMap = {};
-    newParts.forEach(p => { if (p.product_id) newQtyMap[p.product_id] = (newQtyMap[p.product_id] || 0) + (parseFloat(p.qty) || 0); });
+     // Calculate stock adjustments
+     const oldParts = ticket?.parts || [];
+     const newParts = form.parts || [];
 
-    // Collect all affected product IDs
-    const allProductIds = new Set([...Object.keys(oldQtyMap), ...Object.keys(newQtyMap)]);
+     // Build qty maps by product_id
+     const oldQtyMap = {};
+     oldParts.forEach(p => { if (p.product_id) oldQtyMap[p.product_id] = (oldQtyMap[p.product_id] || 0) + (parseFloat(p.qty) || 0); });
+     const newQtyMap = {};
+     newParts.forEach(p => { if (p.product_id) newQtyMap[p.product_id] = (newQtyMap[p.product_id] || 0) + (parseFloat(p.qty) || 0); });
 
-    // Create new asset if provided
-    if (newAssetData?.name && data.client_id) {
-      const createdAsset = await base44.entities.Asset.create({
-        ...newAssetData,
-        client_id: data.client_id,
-        status: "Active",
-      });
-      data.asset_id = createdAsset.id;
-      setNewAssetData(null);
-    }
+     // Collect all affected product IDs
+     const allProductIds = new Set([...Object.keys(oldQtyMap), ...Object.keys(newQtyMap)]);
 
-    const existingId = ticket?.id || savedTicketIdRef.current;
-    if (existingId) await base44.entities.Ticket.update(existingId, data);
-    else await base44.entities.Ticket.create(data);
+     // Create new asset if provided
+     if (newAssetData?.name && data.client_id) {
+       const createdAsset = await base44.entities.Asset.create({
+         ...newAssetData,
+         client_id: data.client_id,
+         status: "Active",
+       });
+       data.asset_id = createdAsset.id;
+       setNewAssetData(null);
+     }
 
-    // Adjust stock for each affected product
-    for (const productId of allProductIds) {
-      const oldQty = oldQtyMap[productId] || 0;
-      const newQty = newQtyMap[productId] || 0;
-      const diff = newQty - oldQty; // positive = more used, negative = returned
-      if (diff !== 0) {
-        const products = await base44.entities.Product.filter({ id: productId });
-        if (products[0] && products[0].maintain_stock !== false) {
-          const currentStock = parseFloat(products[0].stock_quantity) || 0;
-          await base44.entities.Product.update(productId, { stock_quantity: Math.max(0, currentStock - diff) });
-        }
-      }
-    }
+     const existingId = ticket?.id || savedTicketIdRef.current;
+     if (existingId) await base44.entities.Ticket.update(existingId, data);
+     else await base44.entities.Ticket.create(data);
 
-    setSaving(false);
-    if (onDirtyChange) onDirtyChange(false);
-    onSave();
-  };
+     // Send SMS notification if status changed
+     if (shouldSendSMS) {
+       const message = `Hi ${client?.first_name || client?.company_name}, your ticket #${data.ticket_number} status is now: ${data.status}`;
+       base44.functions.invoke("sendTicketSMS", { to: client.mobile, message, ticket_id: existingId || data.id }).catch(() => {});
+     }
+
+     // Adjust stock for each affected product
+     for (const productId of allProductIds) {
+       const oldQty = oldQtyMap[productId] || 0;
+       const newQty = newQtyMap[productId] || 0;
+       const diff = newQty - oldQty; // positive = more used, negative = returned
+       if (diff !== 0) {
+         const products = await base44.entities.Product.filter({ id: productId });
+         if (products[0] && products[0].maintain_stock !== false) {
+           const currentStock = parseFloat(products[0].stock_quantity) || 0;
+           await base44.entities.Product.update(productId, { stock_quantity: Math.max(0, currentStock - diff) });
+         }
+       }
+     }
+
+     setSaving(false);
+     if (onDirtyChange) onDirtyChange(false);
+     onSave();
+   };
 
   const createInvoice = async () => {
     if (!form.client_id) { alert("Please select a client first."); return; }
@@ -965,6 +975,10 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const actionBar = (
     <div className="flex items-center gap-2 flex-wrap">
       {autoSaving && <span className="text-xs text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />Auto-saving…</span>}
+      <label className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
+        <input type="checkbox" checked={form.notify_client_on_status_change || false} onChange={e => set("notify_client_on_status_change", e.target.checked)} className="h-3.5 w-3.5 rounded border border-input" />
+        <span>SMS Updates</span>
+      </label>
       {!embedded && onNewTicket && (
         <Button onClick={onNewTicket} size="sm" variant="outline" className="gap-1.5">
           <Plus className="h-3.5 w-3.5" /> New Ticket
