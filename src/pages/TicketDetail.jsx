@@ -962,7 +962,7 @@ export default function TicketDetail() {
                  badgeGreen={hasParts}
                >
                  <div className="space-y-3">
-                   <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
+                   <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} />
                    <Link
                      to={`/parts-orders?ticket_id=${ticket.id}`}
                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 text-xs font-medium transition-colors"

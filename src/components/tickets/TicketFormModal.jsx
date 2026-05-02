@@ -1163,6 +1163,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                     parts={form.parts || []}
                     onChange={parts => set("parts", parts)}
                     ticketId={ticket?.id || savedTicketIdRef.current}
+                    ticket={form}
                     onAutoSave={async (newParts) => {
                       const data = { ...form, parts: newParts };
                       const existingId = ticket?.id || savedTicketIdRef.current;

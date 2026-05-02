@@ -1,17 +1,20 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Search, X, ShoppingCart, Loader2 } from "lucide-react";
+import { Plus, Trash2, Search, X, ShoppingCart, Loader2, CheckCircle, AlertCircle, Send } from "lucide-react";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import { Button } from "@/components/ui/button";
 import PartsOrderForm from "@/components/parts/PartsOrderForm";
 
-export default function PartsSection({ parts, onChange, ticketId, onAutoSave }) {
+export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ticket }) {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [productPopup, setProductPopup] = useState(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [partsOrderId, setPartsOrderId] = useState(null);
+  const [approvingParts, setApprovingParts] = useState(false);
+  const [checkingApproval, setCheckingApproval] = useState(false);
+  const [approvalStatus, setApprovalStatus] = useState(null);
 
   const handlePartsOrderSave = async (orderId) => {
      // Fetch the saved order lines and replace ticket parts with them
@@ -88,6 +91,20 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave }) 
 
   const update = (i, field, value) => onChange(parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
   const remove = (i) => onChange(parts.filter((_, idx) => idx !== i));
+
+  const requestApproval = async () => {
+    setApprovingParts(true);
+    const res = await base44.functions.invoke("requestPartsApproval", { ticketId }).catch(() => ({ data: {} }));
+    setApprovalStatus(res.data);
+    setApprovingParts(false);
+  };
+
+  const checkApproval = async () => {
+    setCheckingApproval(true);
+    const res = await base44.functions.invoke("checkPartsApprovalReply", { ticketId }).catch(() => ({ data: {} }));
+    setApprovalStatus(res.data);
+    setCheckingApproval(false);
+  };
 
   const subtotal = Math.round(parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0), 0) * 100) / 100;
   const vatTotal = Math.round(parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0) * ((parseFloat(r.vat_rate) || 0) / 100), 0) * 100) / 100;
@@ -202,11 +219,30 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave }) 
         </div>
       )}
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7">
           <Plus className="h-3.5 w-3.5" /> Add Line Manually
         </Button>
-        <Button size="sm" variant="outline" onClick={createPartsOrder} disabled={creatingOrder} className="gap-1 text-xs h-7 border-orange-300 text-orange-600 hover:bg-orange-50">
+        {ticket?.parts_approval_requested ? (
+          <>
+            {ticket?.parts_approval_received ? (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-green-300 bg-green-50 dark:bg-green-900/20 text-xs text-green-700 dark:text-green-400">
+                <CheckCircle className="h-3.5 w-3.5" /> Approved
+              </div>
+            ) : (
+              <Button size="sm" variant="outline" onClick={checkApproval} disabled={checkingApproval} className="gap-1 text-xs h-7 border-amber-300 text-amber-600 hover:bg-amber-50">
+                {checkingApproval ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertCircle className="h-3.5 w-3.5" />}
+                {checkingApproval ? "Checking..." : "Check Approval"}
+              </Button>
+            )}
+          </>
+        ) : (
+          <Button size="sm" variant="outline" onClick={requestApproval} disabled={approvingParts} className="gap-1 text-xs h-7 border-blue-300 text-blue-600 hover:bg-blue-50">
+            {approvingParts ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            {approvingParts ? "Requesting..." : "Request Approval"}
+          </Button>
+        )}
+        <Button size="sm" variant="outline" onClick={createPartsOrder} disabled={creatingOrder || (ticket?.parts_approval_requested && !ticket?.parts_approval_received)} className="gap-1 text-xs h-7 border-orange-300 text-orange-600 hover:bg-orange-50">
           {creatingOrder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShoppingCart className="h-3.5 w-3.5" />}
           {creatingOrder ? "Creating..." : "New Parts Order"}
         </Button>

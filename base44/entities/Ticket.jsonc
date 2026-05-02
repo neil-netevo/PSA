@@ -94,6 +94,23 @@
       "default": false,
       "description": "Automatically send client SMS notifications when ticket status changes"
     },
+    "parts_approval_requested": {
+      "type": "boolean",
+      "title": "Parts Approval Requested",
+      "default": false,
+      "description": "Has approval been requested for parts"
+    },
+    "parts_approval_received": {
+      "type": "boolean",
+      "title": "Parts Approval Received",
+      "default": false,
+      "description": "Has client approved parts with APPROVED keyword"
+    },
+    "parts_approval_requested_date": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Parts Approval Requested Date"
+    },
     "custom_fields": {
       "type": "object",
       "title": "Custom Fields"
