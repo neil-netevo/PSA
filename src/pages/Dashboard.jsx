@@ -30,7 +30,7 @@ export default function Dashboard() {
       base44.entities.RMMAlert.filter({ status: "Open" }, "-created_date"),
       base44.entities.RMMNode.list("-updated_date"),
       base44.entities.Client.list(),
-      base44.entities.CRMTask.filter({ status: "Pending" }, "-due_date"),
+      base44.entities.CRMTask.list("-due_date"),
       base44.entities.Invoice.list("-due_date"),
       base44.entities.Asset.filter({ is_monitored: true }),
       base44.entities.DeviceMetricHistory.list("-recorded_at", 100),
@@ -74,17 +74,34 @@ export default function Dashboard() {
       .filter(p => !["received"].includes(p.status))
       .reduce((sum, p) => sum + (p.total_cost || 0), 0);
 
-    const overdueTasks = crmTasks.filter(t => t.due_date && t.due_date < today);
-    const dueTodayTasks = crmTasks.filter(t => t.due_date === today);
-    const highPriTasks = crmTasks.filter(t => t.priority === "High");
+    // Match CRM page logic: tasks that need action (not completed/cancelled AND within working days or overdue)
+    const isOverdue = (dateStr) => dateStr && new Date(dateStr) < new Date(new Date().setHours(0, 0, 0, 0));
+    const isWithinWorkingDays = (dateStr, days = 5) => {
+      if (!dateStr) return false;
+      const target = new Date(dateStr);
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      let added = 0, checkDate = new Date(d);
+      while (added < days) {
+        checkDate.setDate(checkDate.getDate() + 1);
+        const dow = checkDate.getDay();
+        if (dow !== 0 && dow !== 6) added++;
+      }
+      return target >= d && target <= checkDate;
+    };
+    
+    const actionRequiredTasks = crmTasks.filter(t => t.status !== "Completed" && t.status !== "Cancelled" && (isWithinWorkingDays(t.due_date) || isOverdue(t.due_date)));
+    const overdueTasks = crmTasks.filter(t => t.due_date && t.due_date < today && t.status !== "Completed" && t.status !== "Cancelled");
+    const dueTodayTasks = crmTasks.filter(t => t.due_date === today && t.status !== "Completed" && t.status !== "Cancelled");
+    const highPriTasks = crmTasks.filter(t => t.priority === "High" && t.status !== "Completed" && t.status !== "Cancelled");
 
     return {
       openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets,
-      overdueTasks, dueTodayTasks, highPriTasks, partsOnOrder, totalPartsCost
+      actionRequiredTasks, overdueTasks, dueTodayTasks, highPriTasks, partsOnOrder, totalPartsCost
     };
   }, [tickets, alerts, nodes, crmTasks, partsOrders, today]);
 
-  const { openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets, overdueTasks, dueTodayTasks, highPriTasks, partsOnOrder, totalPartsCost } = stats;
+  const { openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets, actionRequiredTasks, overdueTasks, dueTodayTasks, highPriTasks, partsOnOrder, totalPartsCost } = stats;
 
   // Asset health metrics derived from latest metric history per device
   const assetHealthStats = useMemo(() => {
@@ -342,16 +359,16 @@ export default function Dashboard() {
         </div>
         <div className={`grid gap-3 mb-4 ${isCompactView ? 'grid-cols-3' : 'grid-cols-2 md:grid-cols-3'}`}>
           <Link to="/crm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-red-500/10 border border-red-500/20 hover:border-red-500 transition-colors text-center`}>
-            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-red-500`}>{overdueTasks.length}</p>
-            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Overdue</p>
+            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-red-500`}>{actionRequiredTasks.length}</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Action Required</p>
           </Link>
           <Link to="/crm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-orange-500/10 border border-orange-500/20 hover:border-orange-500 transition-colors text-center`}>
             <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-orange-500`}>{dueTodayTasks.length}</p>
-            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Today</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Due Today</p>
           </Link>
           <Link to="/crm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-purple-500/10 border border-purple-500/20 hover:border-purple-500 transition-colors text-center`}>
             <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-purple-500`}>{highPriTasks.length}</p>
-            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>High Pri</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>High Priority</p>
           </Link>
         </div>
         {recentCrmTasks.length > 0 ? (
