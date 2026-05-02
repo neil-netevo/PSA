@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from "recharts";
 import { Button } from "@/components/ui/button";
 
@@ -15,6 +15,7 @@ export default function Dashboard() {
   const [invoices, setInvoices] = useState([]);
   const [assets, setAssets] = useState([]);
   const [metricHistory, setMetricHistory] = useState([]);
+  const [partsOrders, setPartsOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCompactView, setIsCompactView] = useState(() => localStorage.getItem('dashboardCompactView') === 'true');
   const [expandedSections, setExpandedSections] = useState(() => {
@@ -33,13 +34,14 @@ export default function Dashboard() {
       base44.entities.Invoice.list("-due_date"),
       base44.entities.Asset.filter({ is_monitored: true }),
       base44.entities.DeviceMetricHistory.list("-recorded_at", 100),
-    ]).then(([t, a, n, c, crm, inv, ast, mh]) => {
+      base44.entities.PartsOrder.list("-created_date"),
+    ]).then(([t, a, n, c, crm, inv, ast, mh, po]) => {
       const overdueInvoices = inv.filter(i =>
         i.status === "Overdue" ||
         (i.due_date && i.due_date < today && !["Paid", "Cancelled"].includes(i.status) && (i.total || 0) > (i.amount_paid || 0))
       );
       setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(crm); setInvoices(overdueInvoices);
-      setAssets(ast); setMetricHistory(mh);
+      setAssets(ast); setMetricHistory(mh); setPartsOrders(po);
       setLoading(false);
     });
 
@@ -65,6 +67,11 @@ export default function Dashboard() {
     const slaBreached = tickets.filter(t => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed"].includes(t.status)).length;
     const urgentTickets = tickets.filter(t => t.priority === "Critical" && !["Resolved", "Closed"].includes(t.status)).slice(0, 5);
 
+    const partsOnOrder = partsOrders.filter(p => !["received"].includes(p.status)).length;
+    const totalPartsCost = partsOrders
+      .filter(p => !["received"].includes(p.status))
+      .reduce((sum, p) => sum + (p.total_cost || 0), 0);
+
     const today = new Date().toISOString().split("T")[0];
     const overdueTasks = crmTasks.filter(t => t.due_date && t.due_date < today);
     const dueTodayTasks = crmTasks.filter(t => t.due_date === today);
@@ -72,11 +79,11 @@ export default function Dashboard() {
 
     return {
       openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets,
-      overdueTasks, dueTodayTasks, highPriTasks, today
+      overdueTasks, dueTodayTasks, highPriTasks, today, partsOnOrder, totalPartsCost
     };
-  }, [tickets, alerts, nodes, crmTasks]);
+  }, [tickets, alerts, nodes, crmTasks, partsOrders]);
 
-  const { openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets, overdueTasks, dueTodayTasks, highPriTasks, today } = stats;
+  const { openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets, overdueTasks, dueTodayTasks, highPriTasks, today, partsOnOrder, totalPartsCost } = stats;
 
   // Asset health metrics derived from latest metric history per device
   const assetHealthStats = useMemo(() => {
@@ -162,23 +169,25 @@ export default function Dashboard() {
 
       {/* KPI Cards with Quick Stats */}
       <div className="space-y-4">
-        <div className={`grid gap-4 ${isCompactView ? 'grid-cols-2 lg:grid-cols-6' : 'grid-cols-2 lg:grid-cols-4'}`}>
+        <div className={`grid gap-4 ${isCompactView ? 'grid-cols-2 lg:grid-cols-6' : 'grid-cols-2 lg:grid-cols-5'}`}>
           {[
             { label: "Open Tickets", value: openTickets, icon: Ticket, color: "blue", link: "/tickets", gradient: "from-blue-500/10 to-blue-500/5" },
             { label: "Critical Alerts", value: criticalAlerts, icon: AlertTriangle, color: "red", link: "/rmm", gradient: "from-red-500/10 to-red-500/5" },
             { label: "SLA Breached", value: slaBreached, icon: Clock, color: "orange", link: "/tickets", gradient: "from-orange-500/10 to-orange-500/5" },
             { label: "Nodes Online", value: `${onlineNodes}/${nodes.length}`, icon: Monitor, color: "green", link: "/rmm", gradient: "from-green-500/10 to-green-500/5" },
-          ].map(({ label, value, icon: Icon, color, link, gradient }) => (
+            { label: "Parts on Order", value: partsOnOrder, subtitle: `£${totalPartsCost.toFixed(2)}`, icon: Package, color: "purple", link: "/parts-orders", gradient: "from-purple-500/10 to-purple-500/5" },
+          ].map(({ label, value, subtitle, icon: Icon, color, link, gradient }) => (
             <Link key={label} to={link}
               className={`bg-gradient-to-br ${gradient} border border-border rounded-xl ${isCompactView ? 'p-2' : 'p-4'} hover:border-${color}-500 transition-colors`}>
               <div className={`flex ${isCompactView ? 'flex-col items-center' : 'items-center justify-between'}`}>
                 <div className={isCompactView ? 'text-center' : ''}>
                   <p className={`text-muted-foreground ${isCompactView ? 'text-xs' : 'text-xs'}`}>{label}</p>
-                  <p className={`${isCompactView ? 'text-xl' : 'text-3xl'} font-bold mt-1 text-${color === "orange" ? "orange" : color}-500`}>{value}</p>
+                  <p className={`${isCompactView ? 'text-xl' : 'text-3xl'} font-bold mt-1 text-${color === "orange" ? "orange" : color === "purple" ? "purple" : color}-500`}>{value}</p>
+                  {subtitle && <p className={`text-xs text-muted-foreground mt-0.5`}>{subtitle}</p>}
                 </div>
                 {!isCompactView && (
-                  <div className={`w-10 h-10 rounded-lg bg-${color === "orange" ? "orange" : color}-500/20 flex items-center justify-center`}>
-                    <Icon className={`h-5 w-5 text-${color === "orange" ? "orange" : color}-500`} />
+                  <div className={`w-10 h-10 rounded-lg bg-${color === "orange" ? "orange" : color === "purple" ? "purple" : color}-500/20 flex items-center justify-center`}>
+                    <Icon className={`h-5 w-5 text-${color === "orange" ? "orange" : color === "purple" ? "purple" : color}-500`} />
                   </div>
                 )}
               </div>
