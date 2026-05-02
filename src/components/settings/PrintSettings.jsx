@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Printer, Save, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import TillModeSettings from "./TillModeSettings";
 
 const PRINT_JOBS = [
   { key: "labels", label: "Device / Repair Labels", description: "Printed on check-in or from ticket" },
@@ -26,9 +27,13 @@ export default function PrintSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [isTill, setIsTill] = useState(false);
 
   useEffect(() => {
-    base44.entities.AppSetting.filter({ category: "print_defaults" }).then(rows => {
+    Promise.all([
+      base44.entities.AppSetting.filter({ category: "print_defaults" }),
+      base44.entities.AppSetting.filter({ key: "till_mode", category: "printer_config" })
+    ]).then(([rows, tillRows]) => {
       const printerRow = rows.find(r => r.key === "__printer_list");
       if (printerRow) {
         setPrintersSettingId(printerRow.id);
@@ -39,6 +44,7 @@ export default function PrintSettings() {
         try { map[r.key] = JSON.parse(r.value); } catch (_) { map[r.key] = {}; }
       });
       setSettings(map);
+      setIsTill(tillRows.length > 0 && tillRows[0].value === "true");
       setLoading(false);
     });
   }, []);
@@ -85,6 +91,7 @@ export default function PrintSettings() {
 
   return (
     <div className="space-y-6">
+      <TillModeSettings />
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold text-foreground">Default Print Settings</h2>
@@ -136,7 +143,21 @@ export default function PrintSettings() {
       {/* Per-document settings */}
       <div className="space-y-3">
         {PRINT_JOBS.map(job => {
-          const cfg = settings[job.key] || {};
+          // Hide receipts and labels if Till Mode is disabled
+          if (!isTill && (job.key === "receipts" || job.key === "labels")) return null;
+          
+          let cfg = settings[job.key] || {};
+          
+          // Set defaults for till printers when Till Mode is enabled
+          if (isTill) {
+            if (job.key === "receipts" && !cfg.printer_name) {
+              cfg = { ...cfg, printer_name: "Epson TM-88V Receipt", paper_size: "80mm Receipt", orientation: "Portrait", copies: 1 };
+            }
+            if (job.key === "labels" && !cfg.printer_name) {
+              cfg = { ...cfg, printer_name: "DYMO LabelWriter 450", paper_size: "62mm Label", orientation: "Portrait", copies: 1 };
+            }
+          }
+          
           return (
             <div key={job.key} className="bg-card border border-border rounded-xl p-4">
               <div className="flex items-start gap-3 mb-3">

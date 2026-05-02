@@ -22,6 +22,7 @@ import SyncroClientSyncPanel from "@/components/settings/SyncroClientSyncPanel.j
 import CLISettings from "@/components/settings/CLISettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
+import TillModeSettings from "@/components/settings/TillModeSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -95,6 +96,7 @@ export default function Settings() {
     { key: "categories", label: "Categories", icon: Tag },
     { key: "permissions", label: "Permissions", icon: Shield },
     { key: "security", label: "Security", icon: Lock },
+    { key: "till_mode", label: "Till Mode", icon: Printer },
     { key: "printing", label: "Printing", icon: Printer },
     { key: "holidays", label: "Holidays", icon: Calendar },
     { key: "device_db", label: "Device Database", icon: Server },
@@ -246,6 +248,10 @@ export default function Settings() {
 
         {tab === "payment_methods" && (
           <PaymentMethodsSettings />
+        )}
+
+        {tab === "till_mode" && (
+          <TillModeSettings />
         )}
 
         {tab === "printing" && (
