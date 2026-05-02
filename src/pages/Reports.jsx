@@ -178,7 +178,7 @@ export default function Reports() {
 
 
 
-  const totalRevenue = filteredInvoices.filter(i => i.status === "Paid").reduce((s, i) => s + (i.total || 0), 0);
+  const totalRevenue = filteredInvoices.filter(i => ["Paid", "Sent", "Partial"].includes(i.status)).reduce((s, i) => s + (i.total || 0), 0);
   const totalSales = filteredSales.reduce((s, sale) => s + (sale.total || 0), 0);
   const openInvoices = invoices.filter(i => ["Sent", "Overdue", "Partial"].includes(i.status)).reduce((s, i) => s + ((i.total || 0) - (i.amount_paid || 0)), 0);
   const resolvedTickets = filteredTickets.filter(t => t.resolved_date).length;
