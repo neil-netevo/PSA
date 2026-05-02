@@ -183,7 +183,7 @@ export default function Products() {
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     });
 
-    const browserFiltered = products
+  const browserFiltered = products
     .filter(p => !p.disabled)
     .filter(p => !inStockOnly || (p.stock_quantity > 0))
     .filter(p => {
