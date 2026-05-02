@@ -9,6 +9,7 @@ const TYPE_CONFIG = {
   ticket_assigned: { icon: Ticket, color: "text-blue-500", bg: "bg-blue-500/10" },
   sla_breach:      { icon: AlertTriangle, color: "text-red-500", bg: "bg-red-500/10" },
   system_alert:    { icon: AlertTriangle, color: "text-orange-500", bg: "bg-orange-500/10" },
+  inbound_sms:     { icon: MessageSquare, color: "text-amber-500", bg: "bg-amber-500/10" },
   client_chat:     { icon: MessageSquare, color: "text-green-500", bg: "bg-green-500/10" },
   rmm_alert:       { icon: Monitor, color: "text-purple-500", bg: "bg-purple-500/10" },
   general:         { icon: Info, color: "text-muted-foreground", bg: "bg-muted" },

@@ -83,6 +83,28 @@ Deno.serve(async (req) => {
     console.warn("Failed to log inbound SMS comms:", e.message);
   }
 
+  // Create notification for all users
+  try {
+    const users = await base44.asServiceRole.entities.User.list();
+    const ticket = tickets[0] || {};
+    const ticketInfo = ticket.ticket_number ? `#${ticket.ticket_number}` : `ID: ${matchedNote.ticket_id}`;
+    const title = `New SMS from ${from}`;
+    const message = body.substring(0, 100) + (body.length > 100 ? "..." : "");
+    
+    await Promise.all(users.map(user => 
+      base44.asServiceRole.entities.Notification.create({
+        user_email: user.email,
+        type: "inbound_sms",
+        title: title,
+        message: message,
+        link: `/tickets/${matchedNote.ticket_id}`,
+        is_read: false,
+      })
+    )).catch(() => {});
+  } catch (e) {
+    console.warn("Failed to create notifications:", e.message);
+  }
+
   console.log(`Inbound SMS from ${from} logged on ticket ${matchedNote.ticket_id}`);
 
   return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
