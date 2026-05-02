@@ -143,9 +143,13 @@ export default function PartsOrderList() {
 
   const deleteOrder = async (orderId) => {
     setDeleting(orderId);
-    const lines = await base44.entities.PartsOrderLine.filter({ order_id: orderId });
-    await Promise.all(lines.map(l => base44.entities.PartsOrderLine.delete(l.id)));
-    await base44.entities.PartsOrder.delete(orderId);
+    try {
+      const lines = await base44.entities.PartsOrderLine.filter({ order_id: orderId });
+      await Promise.all(lines.map(l => base44.entities.PartsOrderLine.delete(l.id)));
+      await base44.entities.PartsOrder.delete(orderId);
+    } catch (error) {
+      console.error('Error deleting order:', error);
+    }
     setConfirmDelete(null);
     setDeleting(null);
   };
