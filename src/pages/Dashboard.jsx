@@ -35,12 +35,53 @@ export default function Dashboard() {
       base44.entities.Asset.filter({ is_monitored: true }),
       base44.entities.DeviceMetricHistory.list("-recorded_at", 100),
       base44.entities.PartsOrder.list("-created_date"),
-    ]).then(([t, a, n, c, crm, inv, ast, mh, po]) => {
+      base44.entities.Contract.list("-end_date"),
+    ]).then(([t, a, n, c, crm, inv, ast, mh, po, contracts]) => {
       const overdueInvoices = inv.filter(i =>
         i.status === "Overdue" ||
         (i.due_date && i.due_date < today && !["Paid", "Cancelled"].includes(i.status) && (i.total || 0) > (i.amount_paid || 0))
       );
-      setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(crm); setInvoices(overdueInvoices);
+      
+      // Generate auto-triggered contract renewal tasks (match CRM page logic)
+      const addWorkingDays = (date, days) => {
+        const d = new Date(date);
+        let added = 0;
+        while (added < days) {
+          d.setDate(d.getDate() + 1);
+          const dow = d.getDay();
+          if (dow !== 0 && dow !== 6) added++;
+        }
+        return d;
+      };
+      const isWithinWorkingDaysHelper = (dateStr, days = 5) => {
+        if (!dateStr) return false;
+        const target = new Date(dateStr);
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        const limit = addWorkingDays(d, days);
+        return target >= d && target <= limit;
+      };
+      const isOverdueHelper = (dateStr) => {
+        if (!dateStr) return false;
+        return new Date(dateStr) < new Date(new Date().setHours(0, 0, 0, 0));
+      };
+      const autoTriggered = contracts.filter(con => {
+        if (!con.end_date || con.status === "Cancelled" || con.status === "Expired") return false;
+        return isWithinWorkingDaysHelper(con.end_date, 5) || isOverdueHelper(con.end_date);
+      }).map(con => ({
+        _auto: true,
+        id: `auto_${con.id}`,
+        contract_id: con.id,
+        client_id: con.client_id,
+        title: `Contract Ending: ${con.title}`,
+        task_type: "Contract Renewal",
+        due_date: con.end_date,
+        status: "Pending",
+        priority: isOverdueHelper(con.end_date) ? "High" : "Medium",
+      }));
+      const allCrmTasks = [...autoTriggered.filter(a => !crm.some(t => t.related_entity_id === a.contract_id && t.task_type === "Contract Renewal")), ...crm];
+      
+      setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(allCrmTasks); setInvoices(overdueInvoices);
       setAssets(ast); setMetricHistory(mh); setPartsOrders(po);
       setLoading(false);
     });
