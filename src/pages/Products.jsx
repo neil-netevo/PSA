@@ -13,7 +13,7 @@ import ResizableTh from "@/components/shared/ResizableTh";
 import { useAuth } from "@/lib/AuthContext";
 import { useListViews } from "@/hooks/useListViews";
 import ListViewManager from "@/components/shared/ListViewManager";
-import CategoryTierSelector from "@/components/products/CategoryTierSelector";
+
 import VendorPopup from "@/components/vendors/VendorPopup";
 
 const DEFAULT_PRODUCT_COLUMNS = [
@@ -56,7 +56,7 @@ export default function Products() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
-  const [catFilter, setCatFilter] = useState(null); // null = all, [] = none, [...ids] = specific
+  const [catFilter, setCatFilter] = useState("All"); // "All" or category ID
   const [typeFilter, setTypeFilter] = useState("All");
   const [sortField, setSortField] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
@@ -139,13 +139,42 @@ export default function Products() {
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "-";
 
+  // Get category hierarchy
+  const l1Categories = categories.filter(c => !c.parent_id);
+  const l2Categories = activeL1 ? categories.filter(c => c.parent_id === activeL1) : [];
+  const l3Categories = activeL2 ? categories.filter(c => c.parent_id === activeL2) : [];
+
+  // Get descendant IDs for category filtering
+  const getDescendantIds = (id) => {
+    const result = [id];
+    const queue = [id];
+    const childMap = {};
+    categories.forEach(c => {
+      if (c.parent_id) {
+        if (!childMap[c.parent_id]) childMap[c.parent_id] = [];
+        childMap[c.parent_id].push(c.id);
+      }
+    });
+    while (queue.length > 0) {
+      const current = queue.shift();
+      const children = childMap[current] || [];
+      children.forEach(childId => { result.push(childId); queue.push(childId); });
+    }
+    return result;
+  };
+
   const filtered = products
     .filter(p => showDisabled ? p.disabled : !p.disabled)
     .filter(p => {
       const q = search.toLowerCase();
       return p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
     })
-    .filter(p => catFilter === null || catFilter.includes(p.category_id))
+    .filter(p => {
+      if (catFilter === "All") return true;
+      if (!p.category_id) return false;
+      const descendantIds = getDescendantIds(catFilter).map(String);
+      return descendantIds.includes(String(p.category_id));
+    })
     .filter(p => typeFilter === "All" || p.product_type === typeFilter)
     .filter(p => !inStockOnly || (p.stock_quantity > 0))
     .sort((a, b) => {
@@ -326,7 +355,47 @@ export default function Products() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9" />
         </div>
-        <CategoryTierSelector categories={categories} value={catFilter} onChange={setCatFilter} />
+        {/* Category buttons */}
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          <button onClick={() => { setCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
+            className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+            All
+          </button>
+          {l1Categories.map(cat => (
+            <button key={cat.id} onClick={() => { setActiveL1(cat.id); setActiveL2(null); setCatFilter(cat.id); }}
+              className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+              {cat.name}
+            </button>
+          ))}
+        </div>
+        {activeL1 && l2Categories.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
+            <button onClick={() => { setCatFilter(activeL1); setActiveL2(null); }}
+              className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL1 && !activeL2 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+              All in category
+            </button>
+            {l2Categories.map(cat => (
+              <button key={cat.id} onClick={() => { setActiveL2(cat.id); setCatFilter(cat.id); }}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {activeL2 && l3Categories.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-1 pl-4">
+            <button onClick={() => setCatFilter(activeL2)}
+              className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL2 ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+              All in subcategory
+            </button>
+            {l3Categories.map(cat => (
+              <button key={cat.id} onClick={() => setCatFilter(cat.id)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === cat.id ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        )}
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           {["All", "Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
         </select>
