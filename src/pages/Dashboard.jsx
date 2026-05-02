@@ -58,6 +58,8 @@ export default function Dashboard() {
     return () => unsubTickets();
   }, []);
 
+  const today = new Date().toISOString().split("T")[0];
+
   const stats = useMemo(() => {
     const openTickets = tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length;
     const criticalAlerts = alerts.filter(a => a.severity === "Critical").length;
@@ -72,18 +74,17 @@ export default function Dashboard() {
       .filter(p => !["received"].includes(p.status))
       .reduce((sum, p) => sum + (p.total_cost || 0), 0);
 
-    const today = new Date().toISOString().split("T")[0];
     const overdueTasks = crmTasks.filter(t => t.due_date && t.due_date < today);
     const dueTodayTasks = crmTasks.filter(t => t.due_date === today);
     const highPriTasks = crmTasks.filter(t => t.priority === "High");
 
     return {
       openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets,
-      overdueTasks, dueTodayTasks, highPriTasks, today, partsOnOrder, totalPartsCost
+      overdueTasks, dueTodayTasks, highPriTasks, partsOnOrder, totalPartsCost
     };
-  }, [tickets, alerts, nodes, crmTasks, partsOrders]);
+  }, [tickets, alerts, nodes, crmTasks, partsOrders, today]);
 
-  const { openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets, overdueTasks, dueTodayTasks, highPriTasks, today, partsOnOrder, totalPartsCost } = stats;
+  const { openTickets, criticalAlerts, onlineNodes, offlineNodes, warningNodes, slaBreached, urgentTickets, overdueTasks, dueTodayTasks, highPriTasks, partsOnOrder, totalPartsCost } = stats;
 
   // Asset health metrics derived from latest metric history per device
   const assetHealthStats = useMemo(() => {
