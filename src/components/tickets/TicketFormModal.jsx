@@ -1121,7 +1121,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 onToggle={() => setExpandedSections(s => ({ ...s, parts: !s.parts }))} />
               {expandedSections.parts && (
                 <div className="pb-3">
-                  <PartsSection parts={form.parts || []} onChange={parts => set("parts", parts)} />
+                  <PartsSection parts={form.parts || []} onChange={parts => set("parts", parts)} ticketId={ticket?.id || savedTicketIdRef.current} />
                 </div>
               )}
             </div>

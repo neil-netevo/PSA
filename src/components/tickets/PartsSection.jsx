@@ -1,14 +1,17 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Search, X } from "lucide-react";
+import { Plus, Trash2, Search, X, ShoppingCart, Loader2 } from "lucide-react";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import { Button } from "@/components/ui/button";
+import PartsOrderForm from "@/components/parts/PartsOrderForm";
 
-export default function PartsSection({ parts, onChange }) {
+export default function PartsSection({ parts, onChange, ticketId }) {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [productPopup, setProductPopup] = useState(null);
+  const [creatingOrder, setCreatingOrder] = useState(false);
+  const [partsOrderId, setPartsOrderId] = useState(null);
   const searchRef = useRef(null);
 
   useEffect(() => {
@@ -36,6 +39,32 @@ export default function PartsSection({ parts, onChange }) {
 
   const addManual = () => onChange([...parts, { name: "", qty: 1, unit_price: 0, vat_rate: 20 }]);
 
+  const createPartsOrder = async () => {
+    setCreatingOrder(true);
+    const nextRes = await base44.functions.invoke("getNextReceiptNumber", {}).catch(() => ({ data: {} }));
+    const orderNumber = `PO-${Date.now().toString().slice(-6)}`;
+    const order = await base44.entities.PartsOrder.create({
+      order_number: orderNumber,
+      status: "draft",
+      notes: ticketId ? `Created from ticket` : "",
+    });
+    // Pre-populate lines from current parts
+    if (parts.length > 0) {
+      await Promise.all(parts.map(p => base44.entities.PartsOrderLine.create({
+        order_id: order.id,
+        product_name: p.name || "Unnamed",
+        quantity: parseFloat(p.qty) || 1,
+        sell_price: parseFloat(p.unit_price) || 0,
+        cost_price: 0,
+        linked_tickets: ticketId ? [ticketId] : [],
+        received: false,
+        invoiced: false,
+      })));
+    }
+    setPartsOrderId(order.id);
+    setCreatingOrder(false);
+  };
+
   const update = (i, field, value) => onChange(parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
   const remove = (i) => onChange(parts.filter((_, idx) => idx !== i));
 
@@ -45,6 +74,13 @@ export default function PartsSection({ parts, onChange }) {
   return (
     <>
     {productPopup && <ProductDetailPopup productId={productPopup.id} productName={productPopup.name} onClose={() => setProductPopup(null)} />}
+    {partsOrderId && (
+      <PartsOrderForm
+        orderId={partsOrderId}
+        onClose={() => setPartsOrderId(null)}
+        onSave={() => setPartsOrderId(null)}
+      />
+    )}
     <div className="space-y-3">
       {/* Product search */}
       <div className="relative" ref={searchRef}>
@@ -141,9 +177,15 @@ export default function PartsSection({ parts, onChange }) {
         </div>
       )}
 
-      <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7">
-        <Plus className="h-3.5 w-3.5" /> Add Line Manually
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7">
+          <Plus className="h-3.5 w-3.5" /> Add Line Manually
+        </Button>
+        <Button size="sm" variant="outline" onClick={createPartsOrder} disabled={creatingOrder} className="gap-1 text-xs h-7 border-orange-300 text-orange-600 hover:bg-orange-50">
+          {creatingOrder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShoppingCart className="h-3.5 w-3.5" />}
+          {creatingOrder ? "Creating..." : "New Parts Order"}
+        </Button>
+      </div>
 
       {parts.length > 0 && (
         <div className="flex justify-end gap-6 text-sm border-t border-border pt-3">
