@@ -72,7 +72,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
       >
         <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
         <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
-        {!open && badge && (
+        {badge && (
           <span className={`text-xs px-2 py-0.5 rounded-full mr-1 ${badgeGreen ? "text-green-600 bg-green-50 dark:bg-green-950/20 font-medium" : "text-muted-foreground bg-muted"}`}>{badge}</span>
         )}
         {open
