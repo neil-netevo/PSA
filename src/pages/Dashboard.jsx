@@ -194,22 +194,6 @@ export default function Dashboard() {
             </Link>
           ))}
         </div>
-        
-        {/* Quick stats pills in header section */}
-        <div className="flex flex-wrap gap-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full border border-border text-xs">
-            <span className="text-muted-foreground">SLA Breached:</span>
-            <span className="font-semibold text-red-500">{slaBreached}</span>
-          </div>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full border border-border text-xs">
-            <span className="text-muted-foreground">Offline:</span>
-            <span className="font-semibold text-red-500">{offlineNodes}</span>
-          </div>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full border border-border text-xs">
-            <span className="text-muted-foreground">Overdue Invoices:</span>
-            <span className="font-semibold text-orange-500">{invoices.length}</span>
-          </div>
-        </div>
       </div>
 
       {/* Managed Assets Health & Performance */}
