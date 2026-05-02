@@ -37,6 +37,18 @@ export default function GroupedTicketList({
 
   const toggleGroup = (key) => { setCollapsed(c => ({ ...c, [key]: !c[key] })); setPage(0); };
 
+  const calculateGroupParts = (tickets) => {
+    let totalParts = 0;
+    let totalPartsCost = 0;
+    tickets.forEach(t => {
+      if (t.parts && Array.isArray(t.parts)) {
+        totalParts += t.parts.length;
+        totalPartsCost += t.parts.reduce((sum, p) => sum + ((p.sell_price || 0) * (p.quantity || 1)), 0);
+      }
+    });
+    return { totalParts, totalPartsCost };
+  };
+
   const SortIcon = ({ field }) => sortField === field
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
@@ -130,6 +142,17 @@ export default function GroupedTicketList({
                           {group.key || "Unassigned"}
                         </span>
                         <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
+                        {(() => {
+                          const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
+                          if (totalParts > 0) {
+                            return (
+                              <span className="text-xs text-green-600 font-medium ml-2 px-2 py-0.5 bg-green-50 dark:bg-green-950/20 rounded-full border border-green-200 dark:border-green-800">
+                                {totalParts} part{totalParts !== 1 ? "s" : ""} · £{totalPartsCost.toFixed(2)}
+                              </span>
+                            );
+                          }
+                          return null;
+                        })()}
                       </button>
                       {onToggleHideGroup && (
                         <button onClick={() => onToggleHideGroup(group.key)} title="Hide group" className="text-muted-foreground hover:text-foreground transition-colors pr-2">
