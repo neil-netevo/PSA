@@ -43,7 +43,7 @@ const TYPE_CONFIG = {
   email:   { label: "Email",        icon: MailIcon,      color: "text-purple-500",bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
 };
 
-function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpanded, onToggle }) {
+function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpanded, onToggle, badge, badgeGreen }) {
   return (
     <button
       onClick={onToggle}
@@ -51,6 +51,11 @@ function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpand
     >
       <Icon className={`h-4 w-4 ${color}`} />
       <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
+      {badge && (
+        <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${badgeGreen ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : 'bg-muted text-muted-foreground'}`}>
+          {badge}
+        </span>
+      )}
       <ChevronDown className={`h-4 w-4 transition-transform flex-shrink-0 ${isExpanded ? '' : '-rotate-90'}`} />
     </button>
   );
@@ -1115,10 +1120,21 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
             </div>
 
             {/* Parts & Services */}
-            <div className="border-b border-border px-5 bg-background">
-              <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500"
-                isExpanded={expandedSections.parts}
-                onToggle={() => setExpandedSections(s => ({ ...s, parts: !s.parts }))} />
+             <div className="border-b border-border px-5 bg-background">
+               {(() => {
+                 const parts = form.parts || [];
+                 const hasParts = parts.length > 0;
+                 const totalCost = parts.reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0);
+                 const badgeText = hasParts ? `${parts.length} part${parts.length !== 1 ? "s" : ""} · £${totalCost.toFixed(2)}` : "No items";
+                 return (
+                   <SectionHeading icon={Package} title="Parts & Services" color="text-orange-500"
+                     isExpanded={expandedSections.parts}
+                     onToggle={() => setExpandedSections(s => ({ ...s, parts: !s.parts }))}
+                     badge={badgeText}
+                     badgeGreen={hasParts}
+                   />
+                 );
+               })()}
               {expandedSections.parts && (
                 <div className="pb-3">
                   <PartsSection
@@ -1133,7 +1149,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                   />
                 </div>
               )}
-            </div>
+              </div>
 
             {/* Comms */}
             <div className="border-b border-border px-5 bg-background">
