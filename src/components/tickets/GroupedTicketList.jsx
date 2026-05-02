@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff } from "lucide-react";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
@@ -30,8 +30,12 @@ export default function GroupedTicketList({
   hiddenGroups, onToggleHideGroup
 }) {
   const [collapsed, setCollapsed] = useState({});
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 100;
 
-  const toggleGroup = (key) => setCollapsed(c => ({ ...c, [key]: !c[key] }));
+  useEffect(() => { setPage(0); }, [filteredCount, groupBy]);
+
+  const toggleGroup = (key) => { setCollapsed(c => ({ ...c, [key]: !c[key] })); setPage(0); };
 
   const SortIcon = ({ field }) => sortField === field
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
@@ -39,6 +43,15 @@ export default function GroupedTicketList({
 
   const visibleGroups = groupedData.filter(g => !hiddenGroups?.includes(g.key));
   const allTickets = visibleGroups.flatMap(g => g.tickets);
+
+  // Paginate when not grouped (flat list); when grouped, each group is shown fully (groups themselves tend to be small)
+  const isFlat = groupBy === "none";
+  const totalPages = isFlat ? Math.ceil(allTickets.length / PAGE_SIZE) : 1;
+  const paginatedGroups = useMemo(() => {
+    if (!isFlat) return visibleGroups;
+    const slice = allTickets.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+    return [{ key: "__all__", tickets: slice }];
+  }, [visibleGroups, allTickets, isFlat, page]);
 
   const renderCell = (t, col) => {
     const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
@@ -67,83 +80,105 @@ export default function GroupedTicketList({
   };
 
   return (
-    <table className="w-full text-sm">
-      <thead className="sticky top-0 z-10 bg-card">
-        <tr className="border-b border-border bg-muted">
-          <th className="px-4 py-3 w-10">
-            <input type="checkbox" checked={allTickets.length > 0 && selected.length === filteredCount} onChange={toggleAll} className="rounded" />
-          </th>
-          {visibleColumns.map(col => (
-            <ResizableTh key={col.key} width={col.width} onWidthChange={w => setWidth(col.key, w)} onClick={() => handleSort(col.key)} className="cursor-pointer hover:text-foreground">
-              <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span>
-            </ResizableTh>
-          ))}
-          <th className="px-4 py-3 w-16" />
-        </tr>
-      </thead>
-      <tbody>
-        {loading ? (
-          <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
-        ) : allTickets.length === 0 ? (
-          <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
-        ) : visibleGroups.map(group => (
-          <>
-            {groupBy !== "none" && (
-              <tr key={`group-${group.key}`} className="border-b border-border bg-muted/30">
-                <td className="px-4 py-1.5 w-10" onClick={e => e.stopPropagation()}>
-                  <input
-                    type="checkbox"
-                    className="rounded"
-                    checked={group.tickets.length > 0 && group.tickets.every(t => selected.includes(t.id))}
-                    onChange={() => {
-                      const allSelected = group.tickets.every(t => selected.includes(t.id));
-                      const ids = group.tickets.map(t => t.id);
-                      if (allSelected) {
-                        ids.forEach(id => selected.includes(id) && toggleSelect(id));
-                      } else {
-                        ids.forEach(id => !selected.includes(id) && toggleSelect(id));
-                      }
-                    }}
-                  />
-                </td>
-                <td colSpan={visibleColumns.length + 1} className="px-1 py-1.5">
-                  <div className="flex items-center gap-2 w-full">
-                    <button onClick={() => toggleGroup(group.key)} className="flex items-center gap-2 text-left flex-1">
-                      {collapsed[group.key]
-                        ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-                        : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
-                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${GROUP_COLORS[group.key] || "text-muted-foreground bg-muted border-border"}`}>
-                        {group.key || "Unassigned"}
-                      </span>
-                      <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
-                    </button>
-                    {onToggleHideGroup && (
-                      <button onClick={() => onToggleHideGroup(group.key)} title="Hide group" className="text-muted-foreground hover:text-foreground transition-colors pr-2">
-                        <EyeOff className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            )}
-            {!collapsed[group.key] && group.tickets.map(t => (
-              <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
-                className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
-                <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
-                  <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
-                </td>
-                {visibleColumns.map(col => renderCell(t, col))}
-                <td className={`px-4 ${py} w-16`}>
-                  <div className="flex gap-1 items-center">
-                    <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => ticketWindowStore.open(t)}>Open</Button>
-                    <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
-                  </div>
-                </td>
-              </tr>
+    <>
+      <table className="w-full text-sm">
+        <thead className="sticky top-0 z-10 bg-card">
+          <tr className="border-b border-border bg-muted">
+            <th className="px-4 py-3 w-10">
+              <input type="checkbox" checked={allTickets.length > 0 && selected.length === filteredCount} onChange={toggleAll} className="rounded" />
+            </th>
+            {visibleColumns.map(col => (
+              <ResizableTh key={col.key} width={col.width} onWidthChange={w => setWidth(col.key, w)} onClick={() => handleSort(col.key)} className="cursor-pointer hover:text-foreground">
+                <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span>
+              </ResizableTh>
             ))}
-          </>
-        ))}
-      </tbody>
-    </table>
+            <th className="px-4 py-3 w-16" />
+          </tr>
+        </thead>
+        <tbody>
+          {loading ? (
+            <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+          ) : allTickets.length === 0 ? (
+            <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No tickets found</td></tr>
+          ) : paginatedGroups.map(group => (
+            <>
+              {groupBy !== "none" && (
+                <tr key={`group-${group.key}`} className="border-b border-border bg-muted/30">
+                  <td className="px-4 py-1.5 w-10" onClick={e => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      className="rounded"
+                      checked={group.tickets.length > 0 && group.tickets.every(t => selected.includes(t.id))}
+                      onChange={() => {
+                        const allSelected = group.tickets.every(t => selected.includes(t.id));
+                        const ids = group.tickets.map(t => t.id);
+                        if (allSelected) {
+                          ids.forEach(id => selected.includes(id) && toggleSelect(id));
+                        } else {
+                          ids.forEach(id => !selected.includes(id) && toggleSelect(id));
+                        }
+                      }}
+                    />
+                  </td>
+                  <td colSpan={visibleColumns.length + 1} className="px-1 py-1.5">
+                    <div className="flex items-center gap-2 w-full">
+                      <button onClick={() => toggleGroup(group.key)} className="flex items-center gap-2 text-left flex-1">
+                        {collapsed[group.key]
+                          ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                          : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${GROUP_COLORS[group.key] || "text-muted-foreground bg-muted border-border"}`}>
+                          {group.key || "Unassigned"}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
+                      </button>
+                      {onToggleHideGroup && (
+                        <button onClick={() => onToggleHideGroup(group.key)} title="Hide group" className="text-muted-foreground hover:text-foreground transition-colors pr-2">
+                          <EyeOff className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+              {!collapsed[group.key] && group.tickets.map(t => (
+                <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
+                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
+                  <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
+                    <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
+                  </td>
+                  {visibleColumns.map(col => renderCell(t, col))}
+                  <td className={`px-4 ${py} w-16`}>
+                    <div className="flex gap-1 items-center">
+                      <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => ticketWindowStore.open(t)}>Open</Button>
+                      <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </>
+          ))}
+        </tbody>
+      </table>
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-card">
+          <span className="text-xs text-muted-foreground">
+            Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, allTickets.length)} of {allTickets.length}
+          </span>
+          <div className="flex gap-1">
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(0)}>«</Button>
+            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹</Button>
+            {Array.from({ length: Math.min(totalPages, 10) }, (_, i) => {
+              const p = totalPages <= 10 ? i : Math.max(0, Math.min(page - 4, totalPages - 10)) + i;
+              return (
+                <Button key={p} variant={p === page ? "default" : "outline"} size="sm" onClick={() => setPage(p)}
+                  className={p === page ? "bg-blue-600 text-white" : ""}>{p + 1}</Button>
+              );
+            })}
+            <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>›</Button>
+            <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>»</Button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
