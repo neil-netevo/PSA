@@ -258,7 +258,7 @@ export default function AppLayout() {
             </Button>
           )}
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-slate-400 hover:text-white"
-            onClick={() => base44.auth.logout()}>
+            onClick={() => base44.auth.logout('/')}>
             <LogOut className="h-4 w-4 text-muted-foreground" />
             {!collapsed && "Logout"}
           </Button>
