@@ -43,7 +43,11 @@ export default function GroupedTicketList({
     tickets.forEach(t => {
       if (t.parts && Array.isArray(t.parts)) {
         totalParts += t.parts.length;
-        totalPartsCost += t.parts.reduce((sum, p) => sum + ((p.sell_price || 0) * (p.quantity || 1)), 0);
+        totalPartsCost += t.parts.reduce((sum, p) => {
+          const lineTotal = (parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1);
+          const vatPercent = parseFloat(p.vat_percent) || 0;
+          return sum + (lineTotal * (1 + vatPercent / 100));
+        }, 0);
       }
     });
     return { totalParts, totalPartsCost };
