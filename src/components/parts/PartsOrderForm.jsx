@@ -143,9 +143,18 @@ export default function PartsOrderForm({ orderId, onClose, onSave }) {
       <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold">Parts Order {order?.order_number}</h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <Button onClick={async () => {
+              await base44.entities.PartsOrder.update(orderId, {
+                total_cost: totalCost,
+                total_sell_price: totalSellPrice,
+              });
+              onSave();
+            }} className="bg-blue-600 hover:bg-blue-700">Save Order</Button>
+            <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {/* Lines List */}
@@ -264,14 +273,7 @@ export default function PartsOrderForm({ orderId, onClose, onSave }) {
 
         {/* Actions */}
         <div className="flex gap-2 justify-end">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={async () => {
-            await base44.entities.PartsOrder.update(orderId, {
-              total_cost: totalCost,
-              total_sell_price: totalSellPrice,
-            });
-            onSave();
-          }} className="bg-blue-600 hover:bg-blue-700">Save Order</Button>
+          <Button variant="outline" onClick={onClose}>Close</Button>
         </div>
       </Card>
     </div>
