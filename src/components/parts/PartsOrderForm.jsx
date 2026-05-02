@@ -158,50 +158,70 @@ export default function PartsOrderForm({ orderId, onClose, onSave }) {
         <div className="border border-border rounded-lg p-4 space-y-3">
           <h3 className="font-medium">Add Part</h3>
           <div className="grid grid-cols-2 gap-3">
-            <Input
-              placeholder="Product Name"
-              value={newLine.product_name}
-              onChange={(e) => handleNewLineChange('product_name', e.target.value)}
-            />
-            <Input
-              placeholder="Description"
-              value={newLine.description}
-              onChange={(e) => handleNewLineChange('description', e.target.value)}
-            />
-            <Input
-              type="number"
-              placeholder="Cost Price (£)"
-              value={newLine.cost_price}
-              onChange={(e) => handleNewLineChange('cost_price', e.target.value)}
-              step="0.01"
-            />
-            <Input
-              type="number"
-              placeholder="Sell Price (£)"
-              value={newLine.sell_price}
-              onChange={(e) => handleNewLineChange('sell_price', e.target.value)}
-              step="0.01"
-            />
-            <Input
-              type="number"
-              placeholder="Margin %"
-              value={newLine.margin_percent}
-              onChange={(e) => handleNewLineChange('margin_percent', e.target.value)}
-              step="0.01"
-            />
-            <Input
-              type="number"
-              placeholder="Qty"
-              value={newLine.quantity}
-              onChange={(e) => handleNewLineChange('quantity', e.target.value)}
-              min="1"
-            />
-            <Input
-              placeholder="Photo URL"
-              value={newLine.photo_url}
-              onChange={(e) => handleNewLineChange('photo_url', e.target.value)}
-              className="col-span-2"
-            />
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Product Name</label>
+              <Input
+                placeholder="e.g. SSD 500GB"
+                value={newLine.product_name}
+                onChange={(e) => handleNewLineChange('product_name', e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Description</label>
+              <Input
+                placeholder="Optional details"
+                value={newLine.description}
+                onChange={(e) => handleNewLineChange('description', e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Cost Price (£)</label>
+              <Input
+                type="number"
+                placeholder="0.00"
+                value={newLine.cost_price}
+                onChange={(e) => handleNewLineChange('cost_price', e.target.value)}
+                step="0.01"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Sell Price (£)</label>
+              <Input
+                type="number"
+                placeholder="0.00"
+                value={newLine.sell_price}
+                onChange={(e) => handleNewLineChange('sell_price', e.target.value)}
+                step="0.01"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Margin %</label>
+              <Input
+                type="number"
+                placeholder="0.00"
+                value={newLine.margin_percent}
+                onChange={(e) => handleNewLineChange('margin_percent', e.target.value)}
+                step="0.01"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Quantity</label>
+              <Input
+                type="number"
+                placeholder="1"
+                value={newLine.quantity}
+                onChange={(e) => handleNewLineChange('quantity', e.target.value)}
+                min="1"
+              />
+            </div>
+            <div className="space-y-1 col-span-2">
+              <label className="text-xs font-medium text-muted-foreground">Photo URL</label>
+              <Input
+                placeholder="https://..."
+                value={newLine.photo_url}
+                onChange={(e) => handleNewLineChange('photo_url', e.target.value)}
+              />
+            </div>
           </div>
           <Button onClick={addLine} className="w-full gap-2">
             <Plus className="h-4 w-4" /> Add Line Item
