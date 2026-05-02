@@ -3,7 +3,8 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Plus, Edit2, CheckCircle2, Trash2, ChevronDown, ChevronUp, ExternalLink, Loader2, Package } from 'lucide-react';
+import { Plus, Edit2, CheckCircle2, Trash2, ChevronDown, ChevronUp, ExternalLink, Loader2, Package, Ticket } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import PartsOrderForm from './PartsOrderForm';
 
 const STATUS_COLORS = {
@@ -80,6 +81,7 @@ function OrderMetaEditor({ order, onSaved, onCancel }) {
 export default function PartsOrderList() {
   const [orders, setOrders] = useState([]);
   const [orderLines, setOrderLines] = useState({}); // { orderId: [lines] }
+  const [tickets, setTickets] = useState({}); // { ticketId: ticket }
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -100,6 +102,14 @@ export default function PartsOrderList() {
       grouped[l.order_id].push(l);
     });
     setOrderLines(grouped);
+    // Collect all unique linked ticket IDs and fetch them
+    const ticketIds = [...new Set(allLines.flatMap(l => l.linked_tickets || []))];
+    if (ticketIds.length > 0) {
+      const ticketList = await base44.entities.Ticket.list('-created_date', 1000);
+      const ticketMap = {};
+      ticketList.forEach(t => { ticketMap[t.id] = t; });
+      setTickets(ticketMap);
+    }
   }, []);
 
   useEffect(() => {
@@ -263,6 +273,32 @@ export default function PartsOrderList() {
                       {line.received && <span className="text-[10px] text-green-600 font-medium flex-shrink-0">✓ Rcvd</span>}
                     </div>
                   ))}
+                  {/* Linked tickets summary row */}
+                  {(() => {
+                    const allTicketIds = [...new Set((orderLines[order.id] || []).flatMap(l => l.linked_tickets || []))];
+                    if (allTicketIds.length === 0) return null;
+                    return (
+                      <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/20 flex-wrap">
+                        <Ticket className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
+                        <span className="text-xs text-muted-foreground">Linked tickets:</span>
+                        {allTicketIds.map(tid => {
+                          const t = tickets[tid];
+                          return t ? (
+                            <Link key={tid} to={`/tickets/${tid}`}
+                              className="text-xs font-medium text-blue-600 hover:underline bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 rounded">
+                              #{t.ticket_number || tid.slice(-6)}
+                              {t.title && <span className="text-blue-500 font-normal"> – {t.title.slice(0, 30)}{t.title.length > 30 ? '…' : ''}</span>}
+                            </Link>
+                          ) : (
+                            <Link key={tid} to={`/tickets/${tid}`}
+                              className="text-xs font-medium text-blue-600 hover:underline bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 rounded">
+                              #{tid.slice(-6)}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
