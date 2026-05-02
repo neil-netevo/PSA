@@ -780,7 +780,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     }
   }, []);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
-  const [client, setClient] = useState(() => clients?.find(c => c.id === ticket?.client_id) || null);
+  const [client, setClient] = useState(() => (clients || []).find(c => c.id === ticket?.client_id) || null);
   const [contracts, setContracts] = useState([]);
   const [assets, setAssets] = useState([]);
   const [slaPolicy, setSlaPolicy] = useState(null);
@@ -811,13 +811,19 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   useEffect(() => {
     const clientId = form.client_id;
     if (!clientId) { setClient(null); setContracts([]); setAssets([]); setSlaPolicy(null); return; }
-    const c = clients.find(cl => cl.id === clientId) || client;
-    setClient(c || null);
-    if (c) {
-      Promise.all([
-        base44.entities.Contract.filter({ client_id: c.id }),
-        base44.entities.Asset.filter({ client_id: c.id }),
-      ]).then(async ([conts, ass]) => {
+
+    const resolveClient = async () => {
+      // Try to find in passed clients list first, then fetch directly by ID
+      let c = (clients || []).find(cl => cl.id === clientId);
+      if (!c) {
+        c = await base44.entities.Client.get(clientId).catch(() => null);
+      }
+      setClient(c || null);
+      if (c) {
+        const [conts, ass] = await Promise.all([
+          base44.entities.Contract.filter({ client_id: c.id }),
+          base44.entities.Asset.filter({ client_id: c.id }),
+        ]);
         const active = conts.filter(x => x.status === "Active");
         setContracts(active);
         setAssets(ass);
@@ -826,8 +832,10 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
           const policies = await base44.entities.SLAPolicy.filter({ id: withSLA.sla_policy_id });
           if (policies[0]) setSlaPolicy(policies[0]);
         }
-      });
-    }
+      }
+    };
+
+    resolveClient();
   }, [form.client_id]);
 
   // Sync status when ticket type changes (new tickets stay "New", existing tickets reset only if invalid)
