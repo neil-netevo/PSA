@@ -183,12 +183,7 @@ export default function Products() {
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     });
 
-  // Browser view: category hierarchy
-  const l1Categories = categories.filter(c => !c.parent_id);
-  const l2Categories = activeL1 ? categories.filter(c => c.parent_id === activeL1) : [];
-  const l3Categories = activeL2 ? categories.filter(c => c.parent_id === activeL2) : [];
-
-  const browserFiltered = products
+    const browserFiltered = products
     .filter(p => !p.disabled)
     .filter(p => !inStockOnly || (p.stock_quantity > 0))
     .filter(p => {
