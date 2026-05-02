@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff } from "lucide-react";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import { Button } from "@/components/ui/button";
+import { base44 } from "@/api/base44Client";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import ResizableTh from "@/components/shared/ResizableTh";
 import { ChevronUp } from "lucide-react";
@@ -31,26 +32,55 @@ export default function GroupedTicketList({
 }) {
   const [collapsed, setCollapsed] = useState({});
   const [page, setPage] = useState(0);
+  const [partsOrders, setPartsOrders] = useState([]);
   const PAGE_SIZE = 100;
+
+  useEffect(() => {
+    base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders);
+    const unsub = base44.entities.PartsOrder.subscribe(() => {
+      base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders);
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => { setPage(0); }, [filteredCount, groupBy]);
 
   const toggleGroup = (key) => { setCollapsed(c => ({ ...c, [key]: !c[key] })); setPage(0); };
 
   const calculateGroupParts = (tickets) => {
-    let totalParts = 0;
-    let totalPartsCost = 0;
-    tickets.forEach(t => {
-      if (t.parts && Array.isArray(t.parts)) {
-        totalParts += t.parts.length;
-        totalPartsCost += t.parts.reduce((sum, p) => {
-          const lineTotal = (parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1);
-          const vatPercent = parseFloat(p.vat_percent) || 0;
-          return sum + (lineTotal * (1 + vatPercent / 100));
-        }, 0);
-      }
+     let totalParts = 0;
+     let totalPartsCost = 0;
+     tickets.forEach(t => {
+       if (t.parts && Array.isArray(t.parts)) {
+         totalParts += t.parts.length;
+         totalPartsCost += t.parts.reduce((sum, p) => {
+           const lineTotal = (parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1);
+           const vatPercent = parseFloat(p.vat_percent) || 0;
+           return sum + (lineTotal * (1 + vatPercent / 100));
+         }, 0);
+       }
+     });
+     return { totalParts, totalPartsCost };
+   };
+
+  const getTicketPartsOrderStatus = (ticketId) => {
+    const ordersForTicket = partsOrders.filter(po => {
+      const lineItems = po.linked_tickets || [];
+      return lineItems.includes(ticketId);
     });
-    return { totalParts, totalPartsCost };
+    if (ordersForTicket.length === 0) return null;
+
+    // Return highest priority status
+    if (ordersForTicket.some(o => o.status === "received")) return "received";
+    if (ordersForTicket.some(o => o.status === "ordered")) return "ordered";
+    if (ordersForTicket.some(o => o.status === "approved")) return "approved";
+    return ordersForTicket[0].status;
+  };
+
+  const partsOrderStatusColors = {
+    approved: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-blue-300 dark:border-blue-700",
+    ordered: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300 border-yellow-300 dark:border-yellow-700",
+    received: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 border-green-300 dark:border-green-700",
   };
 
   const SortIcon = ({ field }) => sortField === field
@@ -167,21 +197,29 @@ export default function GroupedTicketList({
                   </td>
                 </tr>
               )}
-              {!collapsed[group.key] && group.tickets.map(t => (
+              {!collapsed[group.key] && group.tickets.map(t => {
+                const partsOrderStatus = getTicketPartsOrderStatus(t.id);
+                return (
                 <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
-                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
+                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : partsOrderStatus ? (partsOrderStatus === "received" ? "bg-green-50 dark:bg-green-900/10" : partsOrderStatus === "ordered" ? "bg-yellow-50 dark:bg-yellow-900/10" : "bg-blue-50 dark:bg-blue-900/10") : ""}`}>
                   <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
                     <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
                   </td>
                   {visibleColumns.map(col => renderCell(t, col))}
                   <td className={`px-4 ${py} w-16`}>
                     <div className="flex gap-1 items-center">
+                      {partsOrderStatus && (
+                        <span className={`text-xs px-2 py-0.5 rounded border font-medium ${partsOrderStatusColors[partsOrderStatus] || ""}`}>
+                          {partsOrderStatus.charAt(0).toUpperCase() + partsOrderStatus.slice(1)}
+                        </span>
+                      )}
                       <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => ticketWindowStore.open(t)}>Open</Button>
                       <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
                     </div>
                   </td>
-                </tr>
-              ))}
+                  </tr>
+                  );
+                  })}
             </>
           ))}
         </tbody>
