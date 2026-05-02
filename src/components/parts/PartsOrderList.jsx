@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Plus, Edit2, CheckCircle2, Trash2, ChevronDown, ChevronUp, ExternalLink, Loader2, Package, Ticket } from 'lucide-react';
+import { Plus, Edit2, CheckCircle2, Trash2, ChevronDown, ChevronUp, ExternalLink, Loader2, Package, TicketIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PartsOrderForm from './PartsOrderForm';
 
@@ -279,7 +279,7 @@ export default function PartsOrderList() {
                     if (allTicketIds.length === 0) return null;
                     return (
                       <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/20 flex-wrap">
-                        <Ticket className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
+                        <TicketIcon className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
                         <span className="text-xs text-muted-foreground">Linked tickets:</span>
                         {allTicketIds.map(tid => {
                           const t = tickets[tid];
