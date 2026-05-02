@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Plus, Edit2, CheckCircle2, Trash2, ChevronDown, ChevronUp, ExternalLink, Loader2 } from 'lucide-react';
+import { Plus, Edit2, CheckCircle2, Trash2, ChevronDown, ChevronUp, ExternalLink, Loader2, Package } from 'lucide-react';
 import PartsOrderForm from './PartsOrderForm';
 
 const STATUS_COLORS = {
@@ -14,7 +14,7 @@ const STATUS_COLORS = {
 };
 const STATUS_STEPS = ['draft', 'approved', 'ordered', 'received'];
 
-function OrderMetaEditor({ order, onSaved }) {
+function OrderMetaEditor({ order, onSaved, onCancel }) {
   const [form, setForm] = useState({
     supplier_url: order.supplier_url || '',
     ordered_date: order.ordered_date || '',
@@ -23,11 +23,21 @@ function OrderMetaEditor({ order, onSaved }) {
   });
   const [saving, setSaving] = useState(false);
 
+  // Re-sync form if parent order changes (e.g. after reload)
+  useEffect(() => {
+    setForm({
+      supplier_url: order.supplier_url || '',
+      ordered_date: order.ordered_date || '',
+      received_date: order.received_date || '',
+      notes: order.notes || '',
+    });
+  }, [order.id, order.supplier_url, order.ordered_date, order.received_date, order.notes]);
+
   const save = async () => {
     setSaving(true);
     await base44.entities.PartsOrder.update(order.id, form);
     setSaving(false);
-    onSaved();
+    onSaved(form);
   };
 
   return (
@@ -56,9 +66,10 @@ function OrderMetaEditor({ order, onSaved }) {
           />
         </div>
       </div>
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
         <Button size="sm" onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700 gap-1.5">
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+          {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {saving ? 'Saving...' : 'Save Details'}
         </Button>
       </div>
@@ -68,6 +79,7 @@ function OrderMetaEditor({ order, onSaved }) {
 
 export default function PartsOrderList() {
   const [orders, setOrders] = useState([]);
+  const [orderLines, setOrderLines] = useState({}); // { orderId: [lines] }
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -76,20 +88,28 @@ export default function PartsOrderList() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
-  useEffect(() => {
-    loadOrders();
-    const unsub = base44.entities.PartsOrder.subscribe(() => loadOrders());
-    return unsub;
-  }, []);
-
-  const loadOrders = async () => {
+  const loadOrders = useCallback(async () => {
     const data = await base44.entities.PartsOrder.list('-created_date', 200);
     setOrders(data);
     setLoading(false);
-  };
+    // Load lines for all orders to show product names
+    const allLines = await base44.entities.PartsOrderLine.list('-created_date', 500);
+    const grouped = {};
+    allLines.forEach(l => {
+      if (!grouped[l.order_id]) grouped[l.order_id] = [];
+      grouped[l.order_id].push(l);
+    });
+    setOrderLines(grouped);
+  }, []);
+
+  useEffect(() => {
+    loadOrders();
+    const unsub1 = base44.entities.PartsOrder.subscribe(() => loadOrders());
+    const unsub2 = base44.entities.PartsOrderLine.subscribe(() => loadOrders());
+    return () => { unsub1(); unsub2(); };
+  }, [loadOrders]);
 
   const getNextPoNumber = (existingOrders) => {
-    // Find highest PO number like PO-0001, PO-0002, etc.
     let max = 0;
     existingOrders.forEach(o => {
       const m = o.order_number?.match(/^PO-(\d+)$/);
@@ -113,12 +133,16 @@ export default function PartsOrderList() {
 
   const deleteOrder = async (orderId) => {
     setDeleting(orderId);
-    // Delete all lines first
     const lines = await base44.entities.PartsOrderLine.filter({ order_id: orderId });
     await Promise.all(lines.map(l => base44.entities.PartsOrderLine.delete(l.id)));
     await base44.entities.PartsOrder.delete(orderId);
     setConfirmDelete(null);
     setDeleting(null);
+  };
+
+  // Update a single order in state without full reload (for meta edits)
+  const patchOrder = (orderId, patch) => {
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, ...patch } : o));
   };
 
   if (loading) return (
@@ -151,21 +175,23 @@ export default function PartsOrderList() {
           const currentStatusIdx = STATUS_STEPS.indexOf(order.status);
           const isMetaExpanded = expandedMeta[order.id];
           const margin = (order.total_sell_price || 0) - (order.total_cost || 0);
+          const lines = orderLines[order.id] || [];
 
           return (
             <Card key={order.id} className="p-4">
+              {/* Header */}
               <div className="flex justify-between items-start mb-3">
                 <div>
                   <h3 className="font-semibold text-lg">{order.order_number}</h3>
                   <p className="text-xs text-muted-foreground">
                     Created {new Date(order.created_date).toLocaleDateString('en-GB')}
-                    {order.ordered_date && ` · Ordered ${new Date(order.ordered_date).toLocaleDateString('en-GB')}`}
-                    {order.received_date && ` · Received ${new Date(order.received_date).toLocaleDateString('en-GB')}`}
+                    {order.ordered_date && ` · Ordered ${new Date(order.ordered_date + 'T00:00:00').toLocaleDateString('en-GB')}`}
+                    {order.received_date && ` · Received ${new Date(order.received_date + 'T00:00:00').toLocaleDateString('en-GB')}`}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`px-2 py-1 rounded text-xs font-medium ${STATUS_COLORS[order.status]}`}>
-                    {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                  <span className={`px-2 py-1 rounded text-xs font-medium ${STATUS_COLORS[order.status] || STATUS_COLORS.draft}`}>
+                    {(order.status || 'draft').charAt(0).toUpperCase() + (order.status || 'draft').slice(1)}
                   </span>
                   {confirmDelete === order.id ? (
                     <div className="flex items-center gap-1">
@@ -187,14 +213,16 @@ export default function PartsOrderList() {
               </div>
 
               {/* Status stepper */}
-              <div className="flex items-center gap-1 mb-4">
+              <div className="flex items-center gap-1 mb-1">
                 {STATUS_STEPS.map((step, idx) => (
                   <div key={step} className="flex items-center flex-1">
                     <button
                       onClick={() => updateOrderStatus(order.id, step)}
                       title={step.charAt(0).toUpperCase() + step.slice(1)}
                       className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
-                        idx <= currentStatusIdx ? 'bg-blue-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-300'
+                        idx <= currentStatusIdx
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-300'
                       }`}
                     >
                       {idx < currentStatusIdx ? <CheckCircle2 className="h-4 w-4" /> : idx + 1}
@@ -205,9 +233,38 @@ export default function PartsOrderList() {
                   </div>
                 ))}
               </div>
-              <div className="flex gap-2 text-[10px] text-muted-foreground mb-3 -mt-2">
+              <div className="flex gap-2 text-[10px] text-muted-foreground mb-3">
                 {STATUS_STEPS.map(s => <div key={s} className="flex-1 text-center capitalize">{s}</div>)}
               </div>
+
+              {/* Product lines summary */}
+              {lines.length > 0 && (
+                <div className="mb-3 border border-border rounded-lg divide-y divide-border overflow-hidden">
+                  {lines.map(line => (
+                    <div key={line.id} className="flex items-center gap-3 px-3 py-2 bg-muted/20">
+                      {line.photo_url
+                        ? <img src={line.photo_url} alt="" className="h-8 w-8 object-cover rounded flex-shrink-0" onError={e => e.target.style.display='none'} />
+                        : <Package className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                      }
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{line.product_name}</p>
+                        {line.description && <p className="text-xs text-muted-foreground truncate">{line.description.split('\n')[0]}</p>}
+                      </div>
+                      <div className="text-right flex-shrink-0 text-xs text-muted-foreground space-y-0.5">
+                        <p>Qty: {line.quantity || 1}</p>
+                        <p>£{((line.sell_price || 0) * (line.quantity || 1)).toFixed(2)}</p>
+                      </div>
+                      {line.product_url && (
+                        <a href={line.product_url} target="_blank" rel="noopener noreferrer"
+                          className="text-blue-500 hover:text-blue-700 flex-shrink-0 ml-1">
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                      {line.received && <span className="text-[10px] text-green-600 font-medium flex-shrink-0">✓ Rcvd</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Financials */}
               <div className="grid grid-cols-3 gap-3 text-sm mb-3 p-3 bg-muted/40 rounded-lg">
@@ -226,14 +283,16 @@ export default function PartsOrderList() {
               </div>
 
               {order.supplier_url && (
-                <a href={order.supplier_url} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:underline mb-3">
-                  <ExternalLink className="h-3.5 w-3.5" /> View Supplier Order
-                </a>
+                <div className="mb-3">
+                  <a href={order.supplier_url} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:underline">
+                    <ExternalLink className="h-3.5 w-3.5" /> View Supplier Order
+                  </a>
+                </div>
               )}
 
               {order.notes && (
-                <p className="text-sm text-muted-foreground bg-muted rounded px-3 py-2 mb-3">{order.notes}</p>
+                <p className="text-sm text-muted-foreground bg-muted rounded px-3 py-2 mb-3 whitespace-pre-line">{order.notes}</p>
               )}
 
               {/* Actions */}
@@ -250,7 +309,14 @@ export default function PartsOrderList() {
               </div>
 
               {isMetaExpanded && (
-                <OrderMetaEditor order={order} onSaved={() => setExpandedMeta(m => ({ ...m, [order.id]: false }))} />
+                <OrderMetaEditor
+                  order={order}
+                  onSaved={(patch) => {
+                    patchOrder(order.id, patch);
+                    setExpandedMeta(m => ({ ...m, [order.id]: false }));
+                  }}
+                  onCancel={() => setExpandedMeta(m => ({ ...m, [order.id]: false }))}
+                />
               )}
             </Card>
           );

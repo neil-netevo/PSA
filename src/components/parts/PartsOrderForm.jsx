@@ -27,8 +27,7 @@ export default function PartsOrderForm({ orderId, onClose, onSave }) {
     const loadOrder = async () => {
       try {
         if (orderId) {
-          const o = await base44.entities.PartsOrder.list('-created_date', 100);
-          const found = o.find(x => x.id === orderId);
+          const found = await base44.entities.PartsOrder.get(orderId);
           setOrder(found);
           const l = await base44.entities.PartsOrderLine.filter({ order_id: orderId });
           setLines(l);
