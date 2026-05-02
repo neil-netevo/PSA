@@ -200,7 +200,7 @@ export default function GroupedTicketList({
               {!collapsed[group.key] && group.tickets.map(t => {
                 const partsOrderStatus = getTicketPartsOrderStatus(t.id);
                 return (
-                <tr key={t.id} onDoubleClick={() => { setEditTicket(t); setShowModal(true); }}
+                <tr key={t.id}
                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : partsOrderStatus ? (partsOrderStatus === "received" ? "bg-green-50 dark:bg-green-900/10" : partsOrderStatus === "ordered" ? "bg-yellow-50 dark:bg-yellow-900/10" : "bg-blue-50 dark:bg-blue-900/10") : ""}`}>
                   <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
                     <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
