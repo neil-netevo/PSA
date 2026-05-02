@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
 import { Search, Building2, CheckCircle2, X, UserPlus, Loader2 } from "lucide-react";
@@ -21,6 +21,7 @@ export function getClientDisplayName(client) {
 export default function ClientSearchPicker({ selectedClient, onSelect, placeholder = "Search clients by name, email or phone..." }) {
   const [clients, setClients] = useState([]);
   const [clientSearch, setClientSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showAddClient, setShowAddClient] = useState(false);
@@ -29,10 +30,16 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
 
   useEffect(() => {
     setLoading(true);
-    base44.entities.Client.list("company_name", 5000)
+    base44.entities.Client.list("company_name", 2000)
       .then(setClients)
       .finally(() => setLoading(false));
   }, []);
+
+  // Debounce search to avoid filtering on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(clientSearch), 150);
+    return () => clearTimeout(timer);
+  }, [clientSearch]);
 
   useEffect(() => {
     const handler = (e) => {
@@ -47,19 +54,22 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const filtered = clients.filter(c => {
-    if (c.archived) return false;
-    const q = clientSearch.toLowerCase();
-    return (
-      (c.company_name || "").toLowerCase().includes(q) ||
-      (c.first_name || "").toLowerCase().includes(q) ||
-      (c.last_name || "").toLowerCase().includes(q) ||
-      (`${c.first_name || ""} ${c.last_name || ""}`).toLowerCase().includes(q) ||
-      (c.email || "").toLowerCase().includes(q) ||
-      (c.phone || "").toLowerCase().includes(q) ||
-      (c.mobile || "").toLowerCase().includes(q)
-    );
-  }).slice(0, 10);
+  const filtered = useMemo(() => {
+    if (!debouncedSearch) return [];
+    const q = debouncedSearch.toLowerCase();
+    return clients.filter(c => {
+      if (c.archived) return false;
+      return (
+        (c.company_name || "").toLowerCase().includes(q) ||
+        (c.first_name || "").toLowerCase().includes(q) ||
+        (c.last_name || "").toLowerCase().includes(q) ||
+        (`${c.first_name || ""} ${c.last_name || ""}`).toLowerCase().includes(q) ||
+        (c.email || "").toLowerCase().includes(q) ||
+        (c.phone || "").toLowerCase().includes(q) ||
+        (c.mobile || "").toLowerCase().includes(q)
+      );
+    }).slice(0, 10);
+  }, [debouncedSearch, clients]);
 
   const handleSelect = (client) => {
     setClientSearch(getClientDisplayName(client));
@@ -114,9 +124,8 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
           onFocus={() => setShowDropdown(true)}
           placeholder={loading ? "Loading clients..." : placeholder}
           className="h-11 pl-9"
-          disabled={loading}
         />
-        {showDropdown && clientSearch.length > 0 && (
+        {showDropdown && debouncedSearch.length > 0 && (
           <div ref={dropdownRef} className="absolute z-50 top-full mt-1 left-0 right-0 bg-card border border-border rounded-xl shadow-xl overflow-hidden max-h-72 overflow-y-auto">
             {loading ? (
               <div className="px-4 py-3 text-sm text-muted-foreground flex items-center gap-2">
