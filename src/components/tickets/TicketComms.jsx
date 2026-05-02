@@ -10,13 +10,13 @@ const TYPE_CONFIG = {
   email:   { label: "Email",        icon: Mail, color: "text-purple-400", bg: "bg-purple-900/20 border-purple-700/30", badge: "bg-purple-600/30 text-purple-300" },
 };
 
-export default function TicketComms({ ticketId, ticket, client }) {
+export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
   const [noteType, setNoteType] = useState("private");
   const [recipient, setRecipient] = useState({ name: "", address: "" });
   const [contacts, setContacts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(ticketId ? true : false);
   const [saving, setSaving] = useState(false);
   const [user, setUser] = useState(null);
   const [typeOpen, setTypeOpen] = useState(false);
@@ -47,11 +47,11 @@ export default function TicketComms({ ticketId, ticket, client }) {
   }, [noteType, client]);
 
   const send = async () => {
-    if (!content.trim() || !ticketId) return;
+    if (!content.trim()) return;
     setSaving(true);
 
     const noteData = {
-      ticket_id: ticketId,
+      ticket_id: ticketId || "pending",
       content: content.trim(),
       note_type: noteType,
       is_public: noteType === "public" || noteType === "sms" || noteType === "email",
@@ -61,17 +61,26 @@ export default function TicketComms({ ticketId, ticket, client }) {
       send_status: "pending",
     };
 
-    const note = await base44.entities.TicketNote.create(noteData);
+    let note;
+    if (ticketId) {
+      note = await base44.entities.TicketNote.create(noteData);
+    } else {
+      // Create note object temporarily without saving to DB
+      note = { ...noteData, id: "temp_" + Date.now() };
+      if (onSendNote) {
+        onSendNote(note);
+      }
+    }
 
     // Send via backend if SMS or Email
     let sendResult = null;
     if (noteType === "sms" && recipient.address) {
       sendResult = await base44.functions.invoke("sendTicketSMS", {
-        to: recipient.address, message: content.trim(), ticket_id: ticketId, note_id: note.id
+        to: recipient.address, message: content.trim(), ticket_id: ticketId || null, note_id: note.id
       });
     } else if (noteType === "email" && recipient.address) {
       sendResult = await base44.functions.invoke("sendTicketEmail", {
-        to: recipient.address, subject: emailSubject, body: content.trim(), ticket_id: ticketId, note_id: note.id
+        to: recipient.address, subject: emailSubject, body: content.trim(), ticket_id: ticketId || null, note_id: note.id
       });
     }
 
@@ -81,13 +90,13 @@ export default function TicketComms({ ticketId, ticket, client }) {
       updateData.send_status = "failed";
       updateData.send_error = sendResult.data.error;
     }
-    if (noteType === "sms" || noteType === "email") {
+    if ((noteType === "sms" || noteType === "email") && ticketId) {
       await base44.entities.TicketNote.update(note.id, updateData);
       note.send_status = updateData.send_status;
       note.send_error = updateData.send_error;
     }
 
-    setNotes(prev => [note, ...prev]);
+    setNotes(prev => [{ ...note, ...updateData }, ...prev]);
     setContent("");
     setSaving(false);
   };
@@ -97,9 +106,7 @@ export default function TicketComms({ ticketId, ticket, client }) {
     setNotes(prev => prev.filter(n => n.id !== id));
   };
 
-  if (!ticketId) return (
-    <p className="text-sm text-slate-400 bg-slate-800 rounded-lg p-3">Save the ticket first before adding communications.</p>
-  );
+
 
   const cfg = TYPE_CONFIG[noteType];
   const TypeIcon = cfg.icon;

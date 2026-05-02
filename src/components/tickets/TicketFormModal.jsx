@@ -15,6 +15,7 @@ import ReactMarkdown from "react-markdown";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
+import TicketComms from "@/components/tickets/TicketComms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -1181,7 +1182,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 onToggle={() => setExpandedSections(s => ({ ...s, comms: !s.comms }))} />
               {expandedSections.comms && (
                 <div className="pb-3">
-                  <CommsSection ticketId={ticket?.id} ticket={form} client={client} />
+                  <TicketComms ticketId={ticket?.id || savedTicketIdRef.current} ticket={form} client={client} />
                 </div>
               )}
             </div>
