@@ -62,7 +62,7 @@ const TYPE_CONFIG = {
 };
 
 /* ── Collapsible Section ── */
-function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, children }) {
+function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="border-b border-border bg-background">
@@ -73,7 +73,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
         <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
         <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
         {!open && badge && (
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full mr-1">{badge}</span>
+          <span className={`text-xs px-2 py-0.5 rounded-full mr-1 ${badgeGreen ? "text-green-600 bg-green-50 dark:bg-green-950/20 font-medium" : "text-muted-foreground bg-muted"}`}>{badge}</span>
         )}
         {open
           ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
@@ -947,28 +947,32 @@ export default function TicketDetail() {
           </div>
 
           {/* ── Parts & Services ── */}
-           <CollapsibleSection
-             icon={Package}
-             title="Parts & Services"
-             color="text-orange-500"
-             defaultOpen={true}
-             badge={(() => {
-               const parts = ticket.parts || [];
-               if (parts.length === 0) return "No items";
-               const totalCost = parts.reduce((sum, p) => sum + ((p.sell_price || 0) * (p.quantity || 1)), 0);
-               return `${parts.length} item${parts.length !== 1 ? "s" : ""} · £${totalCost.toFixed(2)}`;
-             })()}
-           >
-            <div className="space-y-3">
-              <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
-              <Link
-                to={`/parts-orders?ticket_id=${ticket.id}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 text-xs font-medium transition-colors"
-              >
-                <Plus className="h-3.5 w-3.5" /> Create Parts Order
-              </Link>
-            </div>
-          </CollapsibleSection>
+           {(() => {
+             const parts = ticket.parts || [];
+             const hasParts = parts.length > 0;
+             const totalCost = parts.reduce((sum, p) => sum + ((p.sell_price || 0) * (p.quantity || 1)), 0);
+             const badgeText = hasParts ? `${parts.length} part${parts.length !== 1 ? "s" : ""} · £${totalCost.toFixed(2)}` : "No items";
+             return (
+               <CollapsibleSection
+                 icon={Package}
+                 title="Parts & Services"
+                 color="text-orange-500"
+                 defaultOpen={true}
+                 badge={badgeText}
+                 badgeGreen={hasParts}
+               >
+                 <div className="space-y-3">
+                   <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
+                   <Link
+                     to={`/parts-orders?ticket_id=${ticket.id}`}
+                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 text-xs font-medium transition-colors"
+                   >
+                     <Plus className="h-3.5 w-3.5" /> Create Parts Order
+                   </Link>
+                 </div>
+               </CollapsibleSection>
+               );
+               })()}
 
           {/* ── Intake Form (Workshop Repair only) ── */}
           {ticket.ticket_type === "Workshop Repair" && (
