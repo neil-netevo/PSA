@@ -30,13 +30,23 @@ Deno.serve(async (req) => {
     );
 
     if (approvalNote) {
-      // Mark as approved
+      // Mark ticket as approved
       await base44.entities.Ticket.update(ticketId, {
         parts_approval_received: true
       });
+
+      // Find and update any draft parts orders linked to this ticket
+      const partsOrders = await base44.entities.PartsOrder.filter({ status: 'draft' });
+      for (const order of partsOrders) {
+        const lines = await base44.entities.PartsOrderLine.filter({ order_id: order.id });
+        if (lines.some(line => line.linked_tickets?.includes(ticketId))) {
+          await base44.entities.PartsOrder.update(order.id, { status: 'approved' });
+        }
+      }
+
       return Response.json({ 
         approved: true, 
-        message: 'Approval received',
+        message: 'Approval received and parts order updated',
         approved_at: approvalNote.created_date,
         approved_by: approvalNote.recipient_name
       });
