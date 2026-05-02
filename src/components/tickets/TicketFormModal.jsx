@@ -1121,7 +1121,16 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 onToggle={() => setExpandedSections(s => ({ ...s, parts: !s.parts }))} />
               {expandedSections.parts && (
                 <div className="pb-3">
-                  <PartsSection parts={form.parts || []} onChange={parts => set("parts", parts)} ticketId={ticket?.id || savedTicketIdRef.current} />
+                  <PartsSection
+                    parts={form.parts || []}
+                    onChange={parts => set("parts", parts)}
+                    ticketId={ticket?.id || savedTicketIdRef.current}
+                    onAutoSave={async (newParts) => {
+                      const data = { ...form, parts: newParts };
+                      const existingId = ticket?.id || savedTicketIdRef.current;
+                      if (existingId) await base44.entities.Ticket.update(existingId, data);
+                    }}
+                  />
                 </div>
               )}
             </div>

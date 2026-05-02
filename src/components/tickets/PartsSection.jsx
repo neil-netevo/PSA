@@ -5,7 +5,7 @@ import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import { Button } from "@/components/ui/button";
 import PartsOrderForm from "@/components/parts/PartsOrderForm";
 
-export default function PartsSection({ parts, onChange, ticketId }) {
+export default function PartsSection({ parts, onChange, ticketId, onAutoSave }) {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
@@ -23,9 +23,16 @@ export default function PartsSection({ parts, onChange, ticketId }) {
       vat_rate: 20,
       product_id: l.product_id || "",
     }));
-    if (newParts.length > 0) {
-      onChange([...parts, ...newParts]);
+    const merged = newParts.length > 0 ? [...parts, ...newParts] : parts;
+    onChange(merged);
+    // Also link the order lines to this ticket
+    if (ticketId && lines.length > 0) {
+      await Promise.all(lines.map(l =>
+        base44.entities.PartsOrderLine.update(l.id, { linked_tickets: [ticketId] })
+      )).catch(() => {});
     }
+    // Auto-save the ticket so parts are persisted immediately
+    if (onAutoSave) onAutoSave(merged);
   };
   const searchRef = useRef(null);
 
