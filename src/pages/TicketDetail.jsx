@@ -668,13 +668,13 @@ export default function TicketDetail() {
   useEffect(() => {
     Promise.all([
       base44.entities.Ticket.filter({ id }),
-      base44.entities.Client.list()
+      base44.entities.Client.list('company_name', 2000)
     ]).then(async ([tickets, clients]) => {
       setAllClients(clients);
       const t = tickets[0];
       setTicket(t);
       if (t?.client_id) {
-        const c = clients.find(cl => cl.id === t.client_id);
+        const c = clients.find(cl => cl.id === t.client_id) || await base44.entities.Client.filter({ id: t.client_id }).then(r => r[0]).catch(() => null);
         setClient(c || null);
         if (c) {
           const [conts, ass] = await Promise.all([
