@@ -947,13 +947,18 @@ export default function TicketDetail() {
           </div>
 
           {/* ── Parts & Services ── */}
-          <CollapsibleSection
-            icon={Package}
-            title="Parts & Services"
-            color="text-orange-500"
-            defaultOpen={true}
-            badge={(ticket.parts?.length || 0) > 0 ? `${ticket.parts.length} item${ticket.parts.length !== 1 ? "s" : ""}` : "No items"}
-          >
+           <CollapsibleSection
+             icon={Package}
+             title="Parts & Services"
+             color="text-orange-500"
+             defaultOpen={true}
+             badge={(() => {
+               const parts = ticket.parts || [];
+               if (parts.length === 0) return "No items";
+               const totalCost = parts.reduce((sum, p) => sum + ((p.sell_price || 0) * (p.quantity || 1)), 0);
+               return `${parts.length} item${parts.length !== 1 ? "s" : ""} · £${totalCost.toFixed(2)}`;
+             })()}
+           >
             <div className="space-y-3">
               <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} />
               <Link
