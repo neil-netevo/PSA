@@ -43,7 +43,17 @@ export default function AppLayout() {
   const [hasWindows, setHasWindows] = useState(false);
   const [navItems, setNavItems] = useState(() => {
     const saved = localStorage.getItem("navItemsOrder");
-    return saved ? JSON.parse(saved) : defaultNavItems;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        // Restore icon functions from defaultNavItems by matching path
+        return parsed.map(item => {
+          const def = defaultNavItems.find(d => d.path === item.path);
+          return def || item;
+        }).filter(item => defaultNavItems.find(d => d.path === item.path));
+      } catch { return defaultNavItems; }
+    }
+    return defaultNavItems;
   });
   const [editingOrder, setEditingOrder] = useState(false);
   useEffect(() => {
@@ -66,12 +76,12 @@ export default function AppLayout() {
     items.splice(destination.index, 0, reordered);
     
     setNavItems(items);
-    localStorage.setItem("navItemsOrder", JSON.stringify(items));
+    localStorage.setItem("navItemsOrder", JSON.stringify(items.map(i => ({ path: i.path }))));
   };
 
   const resetMenuOrder = () => {
     setNavItems(defaultNavItems);
-    localStorage.setItem("navItemsOrder", JSON.stringify(defaultNavItems));
+    localStorage.removeItem("navItemsOrder");
   };
 
   useEffect(() => {
