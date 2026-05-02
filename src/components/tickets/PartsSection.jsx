@@ -14,26 +14,25 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave }) 
   const [partsOrderId, setPartsOrderId] = useState(null);
 
   const handlePartsOrderSave = async (orderId) => {
-    // Fetch the saved order lines and merge them back into the ticket parts list
-    const lines = await base44.entities.PartsOrderLine.filter({ order_id: orderId });
-    const newParts = lines.map(l => ({
-      name: l.product_name,
-      qty: l.quantity || 1,
-      unit_price: l.sell_price || 0,
-      vat_rate: 20,
-      product_id: l.product_id || "",
-    }));
-    const merged = newParts.length > 0 ? [...parts, ...newParts] : parts;
-    onChange(merged);
-    // Also link the order lines to this ticket
-    if (ticketId && lines.length > 0) {
-      await Promise.all(lines.map(l =>
-        base44.entities.PartsOrderLine.update(l.id, { linked_tickets: [ticketId] })
-      )).catch(() => {});
-    }
-    // Auto-save the ticket so parts are persisted immediately
-    if (onAutoSave) onAutoSave(merged);
-  };
+     // Fetch the saved order lines and replace ticket parts with them
+     const lines = await base44.entities.PartsOrderLine.filter({ order_id: orderId });
+     const newParts = lines.map(l => ({
+       name: l.product_name,
+       qty: l.quantity || 1,
+       unit_price: l.sell_price || 0,
+       vat_rate: 20,
+       product_id: l.product_id || "",
+     }));
+     onChange(newParts);
+     // Also link the order lines to this ticket
+     if (ticketId && lines.length > 0) {
+       await Promise.all(lines.map(l =>
+         base44.entities.PartsOrderLine.update(l.id, { linked_tickets: [ticketId] })
+       )).catch(() => {});
+     }
+     // Auto-save the ticket so parts are persisted immediately
+     if (onAutoSave) onAutoSave(newParts);
+   };
   const searchRef = useRef(null);
 
   useEffect(() => {
