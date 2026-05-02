@@ -13,6 +13,8 @@ export default function PartsOrderList() {
 
   useEffect(() => {
     loadOrders();
+    const unsub = base44.entities.PartsOrder.subscribe(() => loadOrders());
+    return unsub;
   }, []);
 
   const loadOrders = async () => {
