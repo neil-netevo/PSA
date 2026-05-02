@@ -122,10 +122,10 @@ function TicketWindow({ win, clients, onRefresh }) {
         onMouseDown={() => ticketWindowStore.bringToFront(win.id)}
       >
         {/* Custom window chrome header */}
-        <div
-          onMouseDown={onMouseDown}
-          className="flex items-center justify-between px-4 py-2 border-b border-border bg-card flex-shrink-0 cursor-grab active:cursor-grabbing select-none"
-        >
+         <div
+           onMouseDown={onMouseDown}
+           className="flex items-center justify-between px-4 py-2 border-b border-border bg-card flex-shrink-0 cursor-grab active:cursor-grabbing select-none hover:bg-muted/50 transition-colors"
+         >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground min-w-0">
             <Ticket className="h-4 w-4 text-blue-500 flex-shrink-0" />
             <span className="truncate">
