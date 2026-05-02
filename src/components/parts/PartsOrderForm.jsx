@@ -93,38 +93,40 @@ export default function PartsOrderForm({ orderId, onClose, onSave }) {
     setImporting(false);
   };
 
+  const saveTotals = async (updatedLines) => {
+    const cost = updatedLines.reduce((sum, l) => sum + ((l.cost_price || 0) * (l.quantity || 1)), 0);
+    const sell = updatedLines.reduce((sum, l) => sum + ((l.sell_price || 0) * (l.quantity || 1)), 0);
+    await base44.entities.PartsOrder.update(orderId, { total_cost: cost, total_sell_price: sell });
+  };
+
   const addLine = async () => {
     if (!newLine.product_name) return;
-    try {
-      const lineData = {
-        order_id: orderId,
-        product_name: newLine.product_name,
-        description: newLine.description,
-        cost_price: parseFloat(newLine.cost_price) || 0,
-        sell_price: parseFloat(newLine.sell_price) || 0,
-        margin_percent: parseFloat(newLine.margin_percent) || 0,
-        quantity: parseInt(newLine.quantity) || 1,
-        photo_url: newLine.photo_url,
-        product_url: newLine.product_url,
-        linked_tickets: [],
-        received: false,
-        invoiced: false,
-      };
-      const created = await base44.entities.PartsOrderLine.create(lineData);
-      setLines([...lines, created]);
-      setNewLine({ product_name: '', description: '', cost_price: 0, sell_price: 0, quantity: 1, photo_url: '', product_url: '', margin_percent: 0 });
-    } catch (error) {
-      console.error('Add line error:', error);
-    }
+    const lineData = {
+      order_id: orderId,
+      product_name: newLine.product_name,
+      description: newLine.description,
+      cost_price: parseFloat(newLine.cost_price) || 0,
+      sell_price: parseFloat(newLine.sell_price) || 0,
+      margin_percent: parseFloat(newLine.margin_percent) || 0,
+      quantity: parseInt(newLine.quantity) || 1,
+      photo_url: newLine.photo_url,
+      product_url: newLine.product_url,
+      linked_tickets: [],
+      received: false,
+      invoiced: false,
+    };
+    const created = await base44.entities.PartsOrderLine.create(lineData);
+    const updatedLines = [...lines, created];
+    setLines(updatedLines);
+    setNewLine({ product_name: '', description: '', cost_price: 0, sell_price: 0, quantity: 1, photo_url: '', product_url: '', margin_percent: 0 });
+    await saveTotals(updatedLines);
   };
 
   const deleteLine = async (lineId) => {
-    try {
-      await base44.entities.PartsOrderLine.delete(lineId);
-      setLines(lines.filter(l => l.id !== lineId));
-    } catch (error) {
-      console.error('Delete line error:', error);
-    }
+    await base44.entities.PartsOrderLine.delete(lineId);
+    const updatedLines = lines.filter(l => l.id !== lineId);
+    setLines(updatedLines);
+    await saveTotals(updatedLines);
   };
 
   if (loading) return (
