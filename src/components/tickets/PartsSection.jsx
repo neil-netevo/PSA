@@ -12,6 +12,22 @@ export default function PartsSection({ parts, onChange, ticketId }) {
   const [productPopup, setProductPopup] = useState(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [partsOrderId, setPartsOrderId] = useState(null);
+
+  const handlePartsOrderSave = async (orderId) => {
+    // Fetch the saved order lines and merge them back into the ticket parts list
+    const lines = await base44.entities.PartsOrderLine.filter({ order_id: orderId });
+    const newParts = lines.map(l => ({
+      name: l.product_name,
+      qty: l.quantity || 1,
+      unit_price: l.sell_price || 0,
+      vat_rate: 20,
+      product_id: l.product_id || "",
+    }));
+    if (newParts.length > 0) {
+      onChange([...parts, ...newParts]);
+    }
+    setPartsOrderId(null);
+  };
   const searchRef = useRef(null);
 
   useEffect(() => {
@@ -78,7 +94,7 @@ export default function PartsSection({ parts, onChange, ticketId }) {
       <PartsOrderForm
         orderId={partsOrderId}
         onClose={() => setPartsOrderId(null)}
-        onSave={() => setPartsOrderId(null)}
+        onSave={() => handlePartsOrderSave(partsOrderId)}
       />
     )}
     <div className="space-y-3">
