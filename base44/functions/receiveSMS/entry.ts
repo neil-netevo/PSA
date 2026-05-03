@@ -61,16 +61,29 @@ Deno.serve(async (req) => {
     send_status: "received",
   });
 
+  // Fetch the ticket for further processing
+  const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: matchedNote.ticket_id });
+  const ticket = tickets[0] || null;
+
+  // Check if SMS body contains APPROVED (case-insensitive) and update ticket status
+  const isApproval = body.trim().toUpperCase().includes("APPROVED");
+  if (isApproval && ticket) {
+    await base44.asServiceRole.entities.Ticket.update(ticket.id, {
+      status: "Approved",
+      parts_approval_received: true,
+    });
+    console.log(`Ticket ${ticket.id} approved via inbound SMS from ${from}`);
+  }
+
   // Auto-log to ClientCommsLog
   try {
-    const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: matchedNote.ticket_id });
-    const cid = tickets[0]?.client_id;
+    const cid = ticket?.client_id;
     if (cid) {
       await base44.asServiceRole.entities.ClientCommsLog.create({
         client_id: cid,
         channel: "SMS",
         direction: "Inbound",
-        subject: `Inbound SMS from ${from}`,
+        subject: isApproval ? `APPROVAL received via SMS from ${from}` : `Inbound SMS from ${from}`,
         body: body,
         sent_at: new Date().toISOString(),
         related_entity_type: "Ticket",
@@ -86,12 +99,13 @@ Deno.serve(async (req) => {
   // Create notification for all users
   try {
     const users = await base44.asServiceRole.entities.User.list();
-    const ticket = tickets[0] || {};
-    const ticketInfo = ticket.ticket_number ? `#${ticket.ticket_number}` : `ID: ${matchedNote.ticket_id}`;
-    const title = `New SMS from ${from}`;
+    const ticketInfo = ticket?.ticket_number ? `#${ticket.ticket_number}` : "";
+    const title = isApproval
+      ? `✅ Parts APPROVED ${ticketInfo} from ${from}`
+      : `New SMS ${ticketInfo} from ${from}`;
     const message = body.substring(0, 100) + (body.length > 100 ? "..." : "");
-    
-    await Promise.all(users.map(user => 
+
+    await Promise.all(users.map(user =>
       base44.asServiceRole.entities.Notification.create({
         user_email: user.email,
         type: "inbound_sms",
@@ -105,7 +119,7 @@ Deno.serve(async (req) => {
     console.warn("Failed to create notifications:", e.message);
   }
 
-  console.log(`Inbound SMS from ${from} logged on ticket ${matchedNote.ticket_id}`);
+  console.log(`Inbound SMS from ${from} logged on ticket ${matchedNote.ticket_id}${isApproval ? " — APPROVED" : ""}`);
 
   return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
     headers: { "Content-Type": "text/xml" }
