@@ -927,7 +927,28 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
 
      // Send SMS notification if status changed
      if (shouldSendSMS) {
-       const message = `Hi ${client?.first_name || client?.company_name}, your ticket #${data.ticket_number} status is now: ${data.status}`;
+       // Try to find a matching ticket_status SMS template, otherwise use default
+       const allSmsTemplates = await base44.entities.SMSTemplate.filter({ template_type: "ticket_status", is_active: true }).catch(() => []);
+       const matchedTemplate = allSmsTemplates.find(t => t.trigger_status === data.status);
+       let assetName = "";
+       if (data.asset_id) {
+         const assets = await base44.entities.Asset.filter({ id: data.asset_id }).catch(() => []);
+         assetName = assets[0]?.name || "";
+       }
+       const substituteVars = (text) => (text || "")
+         .replace(/\{\{ticket_number\}\}/g, data.ticket_number || "")
+         .replace(/\{\{ticket_ref\}\}/g, data.ticket_number ? `#${data.ticket_number} - ${data.title || ""}` : data.title || "")
+         .replace(/\{\{ticket_title\}\}/g, data.title || "")
+         .replace(/\{\{ticket_status\}\}/g, data.status || "")
+         .replace(/\{\{ticket_priority\}\}/g, data.priority || "")
+         .replace(/\{\{due_date\}\}/g, data.due_date ? new Date(data.due_date).toLocaleDateString("en-GB") : "")
+         .replace(/\{\{asset_name\}\}/g, assetName)
+         .replace(/\{\{client_name\}\}/g, client?.company_name || "")
+         .replace(/\{\{contact_name\}\}/g, client?.first_name ? `${client.first_name} ${client.last_name || ""}`.trim() : client?.company_name || "")
+         .replace(/\{\{assigned_to\}\}/g, data.assigned_to || "");
+       const message = matchedTemplate
+         ? substituteVars(matchedTemplate.body)
+         : `Hi ${client?.first_name || client?.company_name}, your ticket #${data.ticket_number} status is now: ${data.status}`;
        base44.functions.invoke("sendTicketSMS", { to: client.mobile, message, ticket_id: existingId || data.id }).catch(() => {});
      }
 
