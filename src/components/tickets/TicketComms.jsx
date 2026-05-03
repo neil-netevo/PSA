@@ -4,10 +4,10 @@ import { Lock, Globe, MessageSquare, Mail, Send, Trash2, CheckCircle, AlertCircl
 import { Button } from "@/components/ui/button";
 
 const TYPE_CONFIG = {
-  private: { label: "Private Note", icon: Lock, color: "text-slate-400", bg: "bg-slate-800 border-slate-700", badge: "bg-slate-700 text-slate-300" },
-  public:  { label: "Public Note",  icon: Globe, color: "text-blue-400",  bg: "bg-blue-900/20 border-blue-700/30", badge: "bg-blue-600/30 text-blue-300" },
-  sms:     { label: "SMS",          icon: MessageSquare, color: "text-amber-400", bg: "bg-amber-900/20 border-amber-700/30", badge: "bg-amber-600/30 text-amber-300" },
-  email:   { label: "Email",        icon: Mail, color: "text-purple-400", bg: "bg-purple-900/20 border-purple-700/30", badge: "bg-purple-600/30 text-purple-300" },
+  private: { label: "Private Note", icon: Lock,          color: "text-slate-600",  bg: "bg-slate-100 border-slate-300",   badge: "bg-slate-200 text-slate-700",   text: "text-slate-900" },
+  public:  { label: "Public Note",  icon: Globe,         color: "text-blue-600",   bg: "bg-blue-50 border-blue-300",      badge: "bg-blue-100 text-blue-800",     text: "text-blue-900" },
+  sms:     { label: "SMS",          icon: MessageSquare, color: "text-amber-600",  bg: "bg-amber-50 border-amber-300",    badge: "bg-amber-100 text-amber-800",   text: "text-amber-900" },
+  email:   { label: "Email",        icon: Mail,          color: "text-purple-600", bg: "bg-purple-50 border-purple-300",  badge: "bg-purple-100 text-purple-800", text: "text-purple-900" },
 };
 
 export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
@@ -126,15 +126,15 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
   return (
     <div className="space-y-4">
       {/* Composer */}
-      <div className="bg-slate-800 border border-slate-700 rounded-lg overflow-hidden">
+      <div className="bg-white border border-border rounded-lg overflow-hidden shadow-sm">
         {/* Type selector bar */}
-        <div className="flex items-center gap-0 border-b border-slate-700 bg-slate-900/50">
+        <div className="flex items-center gap-0 border-b border-border bg-muted/50">
           {Object.entries(TYPE_CONFIG).map(([k, v]) => {
             const Icon = v.icon;
             return (
               <button key={k} onClick={() => setNoteType(k)}
                 className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors ${
-                  noteType === k ? `border-current ${v.color}` : "border-transparent text-slate-500 hover:text-slate-300"
+                  noteType === k ? `border-current ${v.color}` : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}>
                 <Icon className="h-3.5 w-3.5" /> {v.label}
               </button>
@@ -149,14 +149,14 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
               value={emailSubject}
               onChange={e => setEmailSubject(e.target.value)}
               placeholder="Subject..."
-              className="w-full bg-slate-900 border border-slate-600 text-white text-sm rounded-md px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
             />
           )}
 
           {/* Recipient selector for SMS / Email */}
           {(noteType === "sms" || noteType === "email") && (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400 whitespace-nowrap">To:</span>
+              <span className="text-xs text-muted-foreground whitespace-nowrap">To:</span>
               {recipientOptions.length > 0 ? (
                 <select
                   value={recipient.address}
@@ -164,7 +164,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
                     const opt = recipientOptions.find(o => o.address === e.target.value);
                     if (opt) setRecipient({ name: opt.label.split(" (")[0], address: opt.address });
                   }}
-                  className="flex-1 bg-slate-900 border border-slate-600 text-white text-xs rounded px-2 py-1.5">
+                  className="flex-1 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
                   <option value="">-- Select recipient --</option>
                   {recipientOptions.map((o, i) => <option key={i} value={o.address}>{o.label}</option>)}
                 </select>
@@ -173,14 +173,14 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
                   value={recipient.address}
                   onChange={e => setRecipient(r => ({ ...r, address: e.target.value }))}
                   placeholder={noteType === "sms" ? "Phone number..." : "Email address..."}
-                  className="flex-1 bg-slate-900 border border-slate-600 text-white text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="flex-1 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               )}
               {recipient.address && (
                 <input
                   value={recipient.address}
                   onChange={e => setRecipient(r => ({ ...r, address: e.target.value }))}
-                  className="w-40 bg-slate-900 border border-slate-600 text-white text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-40 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               )}
             </div>
@@ -191,7 +191,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
             onChange={e => setContent(e.target.value)}
             placeholder={noteType === "sms" ? "Type SMS message..." : noteType === "email" ? "Type email body..." : "Add a note..."}
             rows={4}
-            className="w-full bg-slate-900 border border-slate-600 text-white text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
           />
 
           <div className="flex items-center justify-end">
@@ -211,9 +211,9 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
 
       {/* Comms log */}
       {loading ? (
-        <div className="text-center text-slate-400 text-sm py-6">Loading...</div>
+        <div className="text-center text-muted-foreground text-sm py-6">Loading...</div>
       ) : notes.length === 0 ? (
-        <div className="text-center text-slate-500 text-sm py-6">No communications yet.</div>
+        <div className="text-center text-muted-foreground text-sm py-6">No communications yet.</div>
       ) : (
         <div className="space-y-2">
           {notes.map(note => {
@@ -228,23 +228,23 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
                       <Icon className="h-3 w-3" /> {c.label}
                     </span>
                     {(note.recipient_name || note.recipient_address) && (
-                      <span className="text-xs text-slate-400">→ {note.recipient_name || note.recipient_address}{note.recipient_address && note.recipient_name ? ` (${note.recipient_address})` : ""}</span>
+                      <span className="text-xs text-muted-foreground">→ {note.recipient_name || note.recipient_address}{note.recipient_address && note.recipient_name ? ` (${note.recipient_address})` : ""}</span>
                     )}
-                    <span className="text-xs text-slate-400">{note.author_name}</span>
-                    <span className="text-xs text-slate-500">·</span>
-                    <span className="text-xs text-slate-500">{new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-                    {note.send_status === "sent" && <CheckCircle className="h-3.5 w-3.5 text-green-400" />}
+                    <span className="text-xs font-medium text-foreground">{note.author_name}</span>
+                    <span className="text-xs text-muted-foreground">·</span>
+                    <span className="text-xs text-muted-foreground">{new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                    {note.send_status === "sent" && <CheckCircle className="h-3.5 w-3.5 text-green-600" />}
                     {note.send_status === "failed" && (
-                      <span className="flex items-center gap-1 text-xs text-red-400">
+                      <span className="flex items-center gap-1 text-xs text-red-600">
                         <AlertCircle className="h-3.5 w-3.5" /> {note.send_error || "Failed"}
                       </span>
                     )}
                   </div>
-                  <button onClick={() => deleteNote(note.id)} className="text-slate-600 hover:text-red-400 flex-shrink-0">
+                  <button onClick={() => deleteNote(note.id)} className="text-muted-foreground hover:text-red-500 flex-shrink-0">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <p className="text-sm text-slate-200 whitespace-pre-wrap">{note.content}</p>
+                <p className={`text-sm whitespace-pre-wrap font-medium ${c.text}`}>{note.content}</p>
               </div>
             );
           })}
