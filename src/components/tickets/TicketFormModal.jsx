@@ -1019,7 +1019,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
         {saving ? "Saving..." : "Save Ticket"}
       </Button>
-      {!embedded && <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>}
+      <Button variant="ghost" size="icon" onClick={onClose} title="Close"><X className="h-4 w-4" /></Button>
     </div>
   );
 
