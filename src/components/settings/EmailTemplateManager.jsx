@@ -37,6 +37,14 @@ const GENERAL_VARIABLES = [
   { var: "{{client_name}}", desc: "Client company name" },
   { var: "{{contact_name}}", desc: "Contact name" },
   { var: "{{company_name}}", desc: "Your company name" },
+  { var: "{{ticket_number}}", desc: "Ticket number" },
+  { var: "{{ticket_ref}}", desc: "Ticket reference / title" },
+  { var: "{{ticket_title}}", desc: "Ticket subject" },
+  { var: "{{ticket_status}}", desc: "Current status" },
+  { var: "{{ticket_priority}}", desc: "Ticket priority" },
+  { var: "{{due_date}}", desc: "Ticket due date" },
+  { var: "{{asset_name}}", desc: "Device / asset name" },
+  { var: "{{assigned_to}}", desc: "Assigned technician" },
 ];
 
 function getVariables(type) {
