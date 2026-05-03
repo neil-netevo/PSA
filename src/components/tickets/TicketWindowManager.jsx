@@ -226,6 +226,16 @@ function FixedTicketPanel({ win, clients, onRefresh }) {
 
   return (
     <div className="fixed inset-0 z-[150] flex flex-col bg-background">
+      <div className="flex items-center justify-between px-4 py-1.5 border-b border-border bg-card flex-shrink-0">
+        <span className="text-xs text-muted-foreground font-medium">Fixed Panel</span>
+        <button
+          onClick={handleClose}
+          title="Close"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border text-xs text-muted-foreground hover:text-red-600 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+        >
+          <X className="h-3.5 w-3.5" /> Close
+        </button>
+      </div>
       <TicketFormModal
         ticket={win.ticket}
         clients={clients}
