@@ -44,7 +44,7 @@ const TYPE_CONFIG = {
   email:   { label: "Email",        icon: MailIcon,      color: "text-purple-500",bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
 };
 
-function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpanded, onToggle, badge, badgeGreen }) {
+function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpanded, onToggle, badge, badgeGreen, hasContent }) {
   return (
     <button
       onClick={onToggle}
@@ -56,6 +56,9 @@ function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpand
         <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${badgeGreen ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : 'bg-muted text-muted-foreground'}`}>
           {badge}
         </span>
+      )}
+      {!badge && hasContent && (
+        <span className="h-2 w-2 rounded-full bg-blue-500 flex-shrink-0" title="Has content" />
       )}
       <ChevronDown className={`h-4 w-4 transition-transform flex-shrink-0 ${isExpanded ? '' : '-rotate-90'}`} />
     </button>
@@ -807,6 +810,15 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [expandedSections, setExpandedSections] = useState(ticket ? { comms: true } : {}); // on new ticket, all collapsed; on edit, comms expanded
   const [sidebarEditAsset, setSidebarEditAsset] = useState(null);
   const [sidebarEditInvoice, setSidebarEditInvoice] = useState(null);
+  const [commsNoteCount, setCommsNoteCount] = useState(0);
+
+  // Load note count for comms badge
+  useEffect(() => {
+    const id = ticket?.id || savedTicketIdRef.current;
+    if (id) {
+      base44.entities.TicketNote.filter({ ticket_id: id }).then(n => setCommsNoteCount(n.length)).catch(() => {});
+    }
+  }, [ticket?.id]);
 
   const handleAssetChange = (assetId, newAsset) => {
     set("asset_id", assetId || "");
@@ -1086,8 +1098,9 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
              {(form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
               <div className="border-b border-border px-5 bg-background">
                 <SectionHeading icon={KeyRound} title="Device Passwords" color="text-blue-500"
-                  isExpanded={expandedSections.passwords}
-                  onToggle={() => setExpandedSections(s => ({ ...s, passwords: !s.passwords }))} />
+                 isExpanded={expandedSections.passwords}
+                 hasContent={!!form.asset_id}
+                 onToggle={() => setExpandedSections(s => ({ ...s, passwords: !s.passwords }))} />
                 {expandedSections.passwords && (
                   <div className="pb-3">
                     <DevicePasswordsSection
@@ -1110,6 +1123,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
               <div className="border-b border-border px-5 bg-background">
                 <SectionHeading icon={Briefcase} title="Items Left with Device" color="text-amber-500"
                   isExpanded={expandedSections.accessories}
+                  hasContent={!!(form.custom_fields?.accessories_info?.bags?.length || form.custom_fields?.accessories_info?.accessories?.length || form.custom_fields?.accessories_info?.notes)}
                   onToggle={() => setExpandedSections(s => ({ ...s, accessories: !s.accessories }))} />
                 {expandedSections.accessories && (
                   <div className="pb-3">
@@ -1126,6 +1140,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
             <div className="border-b border-border px-5 bg-background">
               <SectionHeading icon={ClipboardList} title="Workflow" color="text-blue-500"
                 isExpanded={expandedSections.workflow}
+                hasContent={!!form.workflow_step}
                 onToggle={() => setExpandedSections(s => ({ ...s, workflow: !s.workflow }))} />
               {expandedSections.workflow && (
                 <div className="pb-3">
@@ -1139,6 +1154,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
             <div className="border-b border-border px-5 bg-background">
               <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500"
                 isExpanded={expandedSections.ai}
+                hasContent={false}
                 onToggle={() => setExpandedSections(s => ({ ...s, ai: !s.ai }))} />
               {expandedSections.ai && (
                 <div className="pb-3">
@@ -1184,6 +1200,8 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
             <div className="border-b border-border px-5 bg-background">
               <SectionHeading icon={MessageSquare} title="Communications & Notes" color="text-green-500"
                 isExpanded={expandedSections.comms}
+                badge={commsNoteCount > 0 ? `${commsNoteCount} note${commsNoteCount !== 1 ? "s" : ""}` : undefined}
+                badgeGreen={commsNoteCount > 0}
                 onToggle={() => setExpandedSections(s => ({ ...s, comms: !s.comms }))} />
               {expandedSections.comms && (
                 <div className="pb-3">
