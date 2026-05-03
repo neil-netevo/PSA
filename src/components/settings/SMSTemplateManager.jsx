@@ -12,6 +12,7 @@ const TEMPLATE_TYPES = [
 
 const TICKET_VARIABLES = [
   { var: "{{ticket_number}}", desc: "Ticket number" },
+  { var: "{{ticket_ref}}", desc: "Ticket reference / title" },
   { var: "{{ticket_title}}", desc: "Ticket subject" },
   { var: "{{ticket_status}}", desc: "Current status" },
   { var: "{{client_name}}", desc: "Client company name" },
