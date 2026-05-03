@@ -807,7 +807,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [assets, setAssets] = useState([]);
   const [slaPolicy, setSlaPolicy] = useState(null);
   const [newAssetData, setNewAssetData] = useState(null); // pending new asset to create on save
-  const [expandedSections, setExpandedSections] = useState(ticket ? { comms: true } : {}); // on new ticket, all collapsed; on edit, comms expanded
+  const [expandedSections, setExpandedSections] = useState(ticket ? { comms: true, passwords: true, accessories: true } : {}); // on new ticket, all collapsed; on edit, key sections expanded
   const [sidebarEditAsset, setSidebarEditAsset] = useState(null);
   const [sidebarEditInvoice, setSidebarEditInvoice] = useState(null);
   const [commsNoteCount, setCommsNoteCount] = useState(0);
