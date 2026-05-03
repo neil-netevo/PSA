@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 
 const TICKET_TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects", "Onboarding"];
 
@@ -59,6 +60,15 @@ export default function WorkflowManager() {
     const steps = workflow.steps.filter((_, i) => i !== idx).map((s, i) => ({ ...s, order: i + 1 }));
     await base44.entities.WorkflowTemplate.update(workflow.id, { steps });
     setWorkflows(prev => prev.map(w => w.id === workflow.id ? { ...w, steps } : w));
+  };
+
+  const reorderSteps = async (workflow, sourceIdx, destIdx) => {
+    const steps = Array.from(workflow.steps);
+    const [moved] = steps.splice(sourceIdx, 1);
+    steps.splice(destIdx, 0, moved);
+    const reordered = steps.map((s, i) => ({ ...s, order: i + 1 }));
+    await base44.entities.WorkflowTemplate.update(workflow.id, { steps: reordered });
+    setWorkflows(prev => prev.map(w => w.id === workflow.id ? { ...w, steps: reordered } : w));
   };
 
   const saveStepEdit = async (workflow, idx) => {
@@ -152,29 +162,52 @@ export default function WorkflowManager() {
 
               {expanded === workflow.id && (
                 <div className="border-t border-border p-3 bg-muted/20 space-y-2">
-                  {(workflow.steps || []).map((step, idx) => (
-                    <div key={idx} className="flex items-center gap-2 bg-card rounded-lg px-3 py-2 border border-border">
-                      <span className="h-5 w-5 rounded-full bg-blue-500/20 text-blue-600 text-xs flex items-center justify-center flex-shrink-0 font-medium">{idx + 1}</span>
-                      {editingStep === `${workflow.id}-${idx}` ? (
-                        <>
-                          <Input value={editValue} onChange={e => setEditValue(e.target.value)} className="h-7 text-xs flex-1" autoFocus
-                            onKeyDown={e => { if (e.key === "Enter") saveStepEdit(workflow, idx); if (e.key === "Escape") setEditingStep(null); }} />
-                          <button onClick={() => saveStepEdit(workflow, idx)} className="text-green-500 hover:text-green-600"><Check className="h-3.5 w-3.5" /></button>
-                          <button onClick={() => setEditingStep(null)} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-                        </>
-                      ) : (
-                        <>
-                          <span className="text-sm flex-1 text-foreground">{step.name}</span>
-                          <button onClick={() => { setEditingStep(`${workflow.id}-${idx}`); setEditValue(step.name); }} className="text-muted-foreground hover:text-foreground">
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </button>
-                          <button onClick={() => removeStep(workflow, idx)} className="text-muted-foreground hover:text-red-500">
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </>
+                  <DragDropContext onDragEnd={({ source, destination }) => {
+                    if (!destination || source.index === destination.index) return;
+                    reorderSteps(workflow, source.index, destination.index);
+                  }}>
+                    <Droppable droppableId={`steps-${workflow.id}`}>
+                      {(provided) => (
+                        <div ref={provided.innerRef} {...provided.droppableProps} className="space-y-2">
+                          {(workflow.steps || []).map((step, idx) => (
+                            <Draggable key={`${workflow.id}-${idx}`} draggableId={`${workflow.id}-${idx}`} index={idx}>
+                              {(provided, snapshot) => (
+                                <div
+                                  ref={provided.innerRef}
+                                  {...provided.draggableProps}
+                                  className={`flex items-center gap-2 bg-card rounded-lg px-3 py-2 border border-border ${snapshot.isDragging ? "shadow-lg opacity-90" : ""}`}
+                                >
+                                  <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground flex-shrink-0">
+                                    <GripVertical className="h-4 w-4" />
+                                  </div>
+                                  <span className="h-5 w-5 rounded-full bg-blue-500/20 text-blue-600 text-xs flex items-center justify-center flex-shrink-0 font-medium">{idx + 1}</span>
+                                  {editingStep === `${workflow.id}-${idx}` ? (
+                                    <>
+                                      <Input value={editValue} onChange={e => setEditValue(e.target.value)} className="h-7 text-xs flex-1" autoFocus
+                                        onKeyDown={e => { if (e.key === "Enter") saveStepEdit(workflow, idx); if (e.key === "Escape") setEditingStep(null); }} />
+                                      <button onClick={() => saveStepEdit(workflow, idx)} className="text-green-500 hover:text-green-600"><Check className="h-3.5 w-3.5" /></button>
+                                      <button onClick={() => setEditingStep(null)} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span className="text-sm flex-1 text-foreground">{step.name}</span>
+                                      <button onClick={() => { setEditingStep(`${workflow.id}-${idx}`); setEditValue(step.name); }} className="text-muted-foreground hover:text-foreground">
+                                        <Edit2 className="h-3.5 w-3.5" />
+                                      </button>
+                                      <button onClick={() => removeStep(workflow, idx)} className="text-muted-foreground hover:text-red-500">
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+                            </Draggable>
+                          ))}
+                          {provided.placeholder}
+                        </div>
                       )}
-                    </div>
-                  ))}
+                    </Droppable>
+                  </DragDropContext>
 
                   <div className="flex gap-2 mt-2">
                     <input
@@ -190,6 +223,7 @@ export default function WorkflowManager() {
                   </div>
                 </div>
               )}
+
             </div>
           ));
         })}
