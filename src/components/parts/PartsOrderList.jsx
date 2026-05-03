@@ -119,18 +119,15 @@ export default function PartsOrderList() {
     return () => { unsub1(); unsub2(); };
   }, [loadOrders]);
 
-  const getNextPoNumber = (existingOrders) => {
+  const createNewOrder = async () => {
+    setCreating(true);
+    const allOrders = await base44.entities.PartsOrder.list('-created_date', 5000);
     let max = 0;
-    existingOrders.forEach(o => {
+    allOrders.forEach(o => {
       const m = o.order_number?.match(/^PO-(\d+)$/);
       if (m) max = Math.max(max, parseInt(m[1], 10));
     });
-    return `PO-${String(max + 1).padStart(4, '0')}`;
-  };
-
-  const createNewOrder = async () => {
-    setCreating(true);
-    const orderNum = getNextPoNumber(orders);
+    const orderNum = `PO-${String(max + 1).padStart(6, '0')}`;
     const newOrder = await base44.entities.PartsOrder.create({ order_number: orderNum, status: 'draft' });
     setSelectedOrderId(newOrder.id);
     setShowForm(true);
