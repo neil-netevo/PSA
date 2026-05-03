@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
@@ -99,30 +99,33 @@ export default function AppLayout() {
     }).catch(() => {});
   }, []);
 
-  const performSearch = async (query) => {
-    if (!query.trim()) {
+  const searchTimerRef = useRef(null);
+
+  const performSearch = useCallback(async (query) => {
+    if (!query.trim() || query.trim().length < 2) {
       setSearchResults([]);
       setShowSearchResults(false);
       return;
     }
     setSearchLoading(true);
+    setShowSearchResults(true);
     const q = query.toLowerCase();
     try {
       const [tickets, assets, products, invoices] = await Promise.all([
-        base44.entities.Ticket.list(),
-        base44.entities.Asset.list(),
-        base44.entities.Product.list(),
-        base44.entities.Invoice.list(),
+        base44.entities.Ticket.list('-updated_date', 500),
+        base44.entities.Asset.list('name', 500),
+        base44.entities.Product.list('name', 500),
+        base44.entities.Invoice.list('-updated_date', 200),
       ]);
       const results = [
         ...tickets.filter(t => t.title?.toLowerCase().includes(q) || t.ticket_number?.toLowerCase().includes(q)).map(t => ({
           type: "Ticket", id: t.id, title: t.title, number: t.ticket_number, path: `/tickets/${t.id}`
         })),
         ...clients.filter(c => {
-            const fullName = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase().trim();
-            return c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || fullName.includes(q) || c.first_name?.toLowerCase().includes(q) || c.last_name?.toLowerCase().includes(q);
-          }).map(c => ({
-          type: "Client", id: c.id, title: c.company_name, email: c.email, path: `/clients/${c.id}`
+          const fullName = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase().trim();
+          return c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || fullName.includes(q) || c.first_name?.toLowerCase().includes(q) || c.last_name?.toLowerCase().includes(q);
+        }).map(c => ({
+          type: "Client", id: c.id, title: c.company_name || `${c.first_name} ${c.last_name}`, email: c.email, path: `/clients/${c.id}`
         })),
         ...assets.filter(a => (a.name?.toLowerCase().includes(q) || a.asset_tag?.toLowerCase().includes(q)) && a.status !== "Retired").map(a => ({
           type: "Asset", id: a.id, title: a.name, tag: a.asset_tag, path: `/assets?asset_id=${a.id}`
@@ -140,6 +143,20 @@ export default function AppLayout() {
       console.error("Search error:", error);
     }
     setSearchLoading(false);
+  }, [clients]);
+
+  const handleSearchChange = (e) => {
+    const val = e.target.value;
+    setSearchQuery(val);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    if (!val.trim() || val.trim().length < 2) {
+      setSearchResults([]);
+      setShowSearchResults(false);
+      return;
+    }
+    setSearchLoading(true);
+    setShowSearchResults(true);
+    searchTimerRef.current = setTimeout(() => performSearch(val), 400);
   };
 
   useEffect(() => {
@@ -281,7 +298,7 @@ export default function AppLayout() {
                 placeholder="Search tickets, clients, assets, products, invoices..." 
                 className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1"
                 value={searchQuery}
-                onChange={(e) => { setSearchQuery(e.target.value); performSearch(e.target.value); }}
+                onChange={handleSearchChange}
                 onFocus={() => searchQuery.trim() && setShowSearchResults(true)}
               />
             </div>
