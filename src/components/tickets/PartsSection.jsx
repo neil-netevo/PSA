@@ -219,33 +219,75 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
         </div>
       )}
 
-      <div className="flex items-center gap-2 flex-wrap">
-        <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7">
+      <div className="flex items-start gap-3 flex-wrap">
+        <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7 self-center">
           <Plus className="h-3.5 w-3.5" /> Add Line Manually
         </Button>
-        {ticket?.parts_approval_requested ? (
-          <>
+
+        {/* Workflow steps */}
+        <div className="flex items-start gap-1 ml-auto">
+          {/* Step 1 */}
+          <div className="flex flex-col items-center gap-1">
+            <button
+              onClick={!ticket?.parts_approval_requested ? requestApproval : undefined}
+              disabled={approvingParts || !!ticket?.parts_approval_requested}
+              className={`flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border-2 transition-colors
+                ${ticket?.parts_approval_requested
+                  ? "bg-blue-500 border-blue-500 text-white"
+                  : "border-blue-400 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20"}`}
+            >
+              {approvingParts ? <Loader2 className="h-3 w-3 animate-spin" /> : "1"}
+            </button>
+            <span className="text-[10px] text-muted-foreground text-center leading-tight w-16">Request Approval</span>
+          </div>
+
+          {/* Connector line */}
+          <div className="w-6 h-px bg-border mt-3.5 flex-shrink-0" />
+
+          {/* Step 2 */}
+          <div className="flex flex-col items-center gap-1">
             {ticket?.parts_approval_received ? (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-green-300 bg-green-50 dark:bg-green-900/20 text-xs text-green-700 dark:text-green-400">
-                <CheckCircle className="h-3.5 w-3.5" /> Approved
-              </div>
+              <>
+                <div className="flex items-center justify-center w-7 h-7 rounded-full bg-green-500 border-2 border-green-500 text-white">
+                  <CheckCircle className="h-3.5 w-3.5" />
+                </div>
+                <span className="text-[10px] text-green-600 dark:text-green-400 text-center leading-tight w-16">Approved!</span>
+              </>
             ) : (
-              <Button size="sm" variant="outline" onClick={checkApproval} disabled={checkingApproval} className="gap-1 text-xs h-7 border-amber-300 text-amber-600 hover:bg-amber-50">
-                {checkingApproval ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertCircle className="h-3.5 w-3.5" />}
-                {checkingApproval ? "Checking..." : "Check Approval"}
-              </Button>
+              <>
+                <button
+                  onClick={ticket?.parts_approval_requested ? checkApproval : undefined}
+                  disabled={checkingApproval || !ticket?.parts_approval_requested}
+                  className={`flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border-2 transition-colors
+                    ${ticket?.parts_approval_requested
+                      ? "border-amber-400 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20"
+                      : "border-border text-muted-foreground opacity-40 cursor-not-allowed"}`}
+                >
+                  {checkingApproval ? <Loader2 className="h-3 w-3 animate-spin" /> : "2"}
+                </button>
+                <span className="text-[10px] text-muted-foreground text-center leading-tight w-16">Check Approval</span>
+              </>
             )}
-          </>
-        ) : (
-          <Button size="sm" variant="outline" onClick={requestApproval} disabled={approvingParts} className="gap-1 text-xs h-7 border-blue-300 text-blue-600 hover:bg-blue-50">
-            {approvingParts ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-            {approvingParts ? "Requesting..." : "Request Approval"}
-          </Button>
-        )}
-        <Button size="sm" variant="outline" onClick={createPartsOrder} disabled={creatingOrder || (ticket?.parts_approval_requested && !ticket?.parts_approval_received)} className="gap-1 text-xs h-7 border-orange-300 text-orange-600 hover:bg-orange-50">
-          {creatingOrder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShoppingCart className="h-3.5 w-3.5" />}
-          {creatingOrder ? "Creating..." : "New Parts Order"}
-        </Button>
+          </div>
+
+          {/* Connector line */}
+          <div className="w-6 h-px bg-border mt-3.5 flex-shrink-0" />
+
+          {/* Step 3 */}
+          <div className="flex flex-col items-center gap-1">
+            <button
+              onClick={!(creatingOrder || (ticket?.parts_approval_requested && !ticket?.parts_approval_received)) ? createPartsOrder : undefined}
+              disabled={creatingOrder || (ticket?.parts_approval_requested && !ticket?.parts_approval_received)}
+              className={`flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border-2 transition-colors
+                ${(ticket?.parts_approval_requested && !ticket?.parts_approval_received)
+                  ? "border-border text-muted-foreground opacity-40 cursor-not-allowed"
+                  : "border-orange-400 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20"}`}
+            >
+              {creatingOrder ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3 w-3" />}
+            </button>
+            <span className="text-[10px] text-muted-foreground text-center leading-tight w-16">New Parts Order</span>
+          </div>
+        </div>
       </div>
 
       {parts.length > 0 && (
