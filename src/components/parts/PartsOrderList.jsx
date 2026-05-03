@@ -227,28 +227,28 @@ export default function PartsOrderList() {
               </div>
 
               {/* Status stepper */}
-              <div className="flex items-center gap-1 mb-1">
+              <div className="flex items-start mb-3">
                 {STATUS_STEPS.map((step, idx) => (
-                  <div key={step} className="flex items-center flex-1">
-                    <button
-                      onClick={() => updateOrderStatus(order.id, step)}
-                      title={step.charAt(0).toUpperCase() + step.slice(1)}
-                      className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
-                        idx <= currentStatusIdx
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-300'
-                      }`}
-                    >
-                      {idx < currentStatusIdx ? <CheckCircle2 className="h-4 w-4" /> : idx + 1}
-                    </button>
+                  <div key={step} className="flex items-start flex-1">
+                    <div className="flex flex-col items-center gap-1">
+                      <button
+                        onClick={() => updateOrderStatus(order.id, step)}
+                        title={step.charAt(0).toUpperCase() + step.slice(1)}
+                        className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
+                          idx <= currentStatusIdx
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-300'
+                        }`}
+                      >
+                        {idx < currentStatusIdx ? <CheckCircle2 className="h-4 w-4" /> : idx + 1}
+                      </button>
+                      <span className="text-[10px] text-muted-foreground capitalize">{step}</span>
+                    </div>
                     {idx < STATUS_STEPS.length - 1 && (
-                      <div className={`flex-1 h-1 mx-1 rounded ${idx < currentStatusIdx ? 'bg-blue-600' : 'bg-slate-200 dark:bg-slate-700'}`} />
+                      <div className={`flex-1 h-1 mx-1 mt-4 rounded ${idx < currentStatusIdx ? 'bg-blue-600' : 'bg-slate-200 dark:bg-slate-700'}`} />
                     )}
                   </div>
                 ))}
-              </div>
-              <div className="flex gap-2 text-[10px] text-muted-foreground mb-3">
-                {STATUS_STEPS.map(s => <div key={s} className="flex-1 text-center capitalize">{s}</div>)}
               </div>
 
               {/* Product lines summary */}
