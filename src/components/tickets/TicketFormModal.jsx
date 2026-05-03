@@ -745,7 +745,12 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const autoSave = useCallback(async (currentForm) => {
     if (!currentForm.title?.trim()) return;
     setAutoSaving(true);
-    const data = { ...currentForm };
+    const data = {
+      ticket_type: "Workshop Repair",
+      status: "New",
+      priority: "Normal",
+      ...currentForm,
+    };
     if (!data.ticket_number) {
       const res = await base44.functions.invoke("getNextTicketNumber", {});
       data.ticket_number = res.data?.ticket_number || "24001";
