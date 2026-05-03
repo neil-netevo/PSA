@@ -261,10 +261,11 @@ function FixedTicketPanel({ win, clients, onRefresh }) {
 const TASKBAR_MAX = 6;
 
 // The global manager — renders all windows + the taskbar
-export default function TicketWindowManager({ clients, onRefresh }) {
+export default function TicketWindowManager({ clients, onRefresh, userId }) {
   const [windows, setWindows] = useState([]);
   const [showAll, setShowAll] = useState(false);
-  const [windowMode, setWindowMode] = useState(() => localStorage.getItem("ticketWindowMode") || "floating");
+  const modeKey = userId ? `${userId}:ticketWindowMode` : "ticketWindowMode";
+  const [windowMode, setWindowMode] = useState(() => localStorage.getItem(modeKey) || "floating");
 
   useEffect(() => {
     return ticketWindowStore.subscribe(setWindows);
@@ -273,7 +274,7 @@ export default function TicketWindowManager({ clients, onRefresh }) {
   const toggleMode = () => {
     const next = windowMode === "floating" ? "fixed" : "floating";
     setWindowMode(next);
-    localStorage.setItem("ticketWindowMode", next);
+    localStorage.setItem(modeKey, next);
   };
 
   const openWindows = windows.filter(w => !w.minimised);

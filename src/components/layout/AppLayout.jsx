@@ -342,7 +342,7 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
-      <TicketWindowManager clients={clients} onRefresh={() => {}} />
+      <TicketWindowManager clients={clients} onRefresh={() => {}} userId={currentUser?.id} />
       <CLIPopup clients={clients} />
     </div>
   );
