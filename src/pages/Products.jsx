@@ -94,6 +94,12 @@ export default function Products() {
     setSelected([]); load();
   };
 
+  const bulkSetType = async (type) => {
+    if (!type) return;
+    await Promise.all(selected.map(id => base44.entities.Product.update(id, { product_type: type })));
+    setSelected([]); load();
+  };
+
   // Apply default view on mount
   useEffect(() => {
     const def = getDefaultView();
@@ -339,6 +345,11 @@ export default function Products() {
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Deactivate</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-orange-600 border-orange-300 hover:bg-orange-50" onClick={bulkDisable}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Disable</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-purple-600 border-purple-300 hover:bg-purple-50" onClick={() => setShowBulkCategory(true)}><Tag className="h-3.5 w-3.5 mr-1" /> Set Category</Button>
+          <select onChange={e => { bulkSetType(e.target.value); e.target.value = ""; }} defaultValue=""
+            className="h-7 text-xs bg-background border border-input rounded-md px-2 text-foreground cursor-pointer">
+            <option value="" disabled>Set Type…</option>
+            {["Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
           <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
           <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
         </div>
