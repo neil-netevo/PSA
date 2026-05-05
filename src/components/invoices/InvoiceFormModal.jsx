@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Plus, Trash2, Package, CreditCard, Mail, Download } from "lucide-react";
+import { X, Plus, Trash2, Package, CreditCard, Mail, Download, RefreshCw } from "lucide-react";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
+import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -32,6 +33,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [saving, setSaving] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
+  const [showRecurring, setShowRecurring] = useState(false);
   const [productPopup, setProductPopup] = useState(null);
 
   useEffect(() => {
@@ -197,6 +199,18 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
         <RecordPaymentModal invoice={form} clients={clients} onClose={() => setShowPayment(false)}
           onSave={() => { setShowPayment(false); onSave(); }} />
       )}
+      {showRecurring && invoice?.id && (
+        <RecurringScheduleFormModal
+          schedule={{
+            client_id: form.client_id,
+            reference_entity_type: "Invoice",
+            reference_entity_id: invoice.id,
+            name: `Recurring - ${form.invoice_number || "Invoice"}`,
+          }}
+          onClose={() => setShowRecurring(false)}
+          onSave={() => setShowRecurring(false)}
+        />
+      )}
       <div className="bg-white border border-slate-200 rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0">
           <h2 className="text-lg font-semibold text-slate-900">{invoice ? "Edit Invoice" : "New Invoice"}</h2>
@@ -214,6 +228,11 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             {invoice?.id && !isPaid && form.status === "Draft" && (
               <Button variant="outline" onClick={sendEmail} disabled={saving} className="border-blue-600 text-blue-600 hover:bg-blue-50">
                 <Mail className="h-4 w-4 mr-1" /> Send & Mark Sent
+              </Button>
+            )}
+            {invoice?.id && (
+              <Button variant="outline" onClick={() => setShowRecurring(true)} className="border-orange-500 text-orange-600 hover:bg-orange-50">
+                <RefreshCw className="h-4 w-4 mr-1" /> Make Recurring
               </Button>
             )}
             <Button variant="outline" onClick={onClose}>Close</Button>
