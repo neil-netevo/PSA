@@ -37,21 +37,44 @@ export default function SyncroClientSyncPanel() {
     setCurrentPosition(0);
     setStartTime(Date.now());
 
+    let totalUpdated = 0, totalCreated = 0, totalSkipped = 0, grandTotal = 0, withPhone = 0;
+    let isForce = forceFullSync;
+
     try {
-      const response = await base44.functions.invoke('syncroImportPhoneNumbers', { force_full_sync: forceFullSync });
+      while (true) {
+        const response = await base44.functions.invoke('syncroImportPhoneNumbers', { force_full_sync: isForce });
+        const data = response.data;
+        isForce = false; // only force on first call
+
+        totalUpdated += data.updated || 0;
+        totalCreated += data.created || 0;
+        totalSkipped += data.skipped || 0;
+        grandTotal = data.total || grandTotal;
+        withPhone = data.with_phone_data || withPhone;
+
+        setCurrentPosition(data.nextIndex || data.processed || 0);
+        if (grandTotal > 0) {
+          setProgress(Math.round(((data.nextIndex || grandTotal) / grandTotal) * 100));
+        }
+
+        if (!data.hasMore) break;
+      }
+
       setProgress(100);
-      setResult(response.data);
+      setResult({
+        synced_from_syncro: grandTotal,
+        with_phone_data: withPhone,
+        updated: totalUpdated,
+        created: totalCreated,
+        skipped: totalSkipped,
+        processed: totalUpdated + totalCreated + totalSkipped,
+        total: grandTotal,
+        message: `Completed: ${grandTotal} processed, ${totalUpdated} updated, ${totalCreated} created`,
+      });
       setForceFullSync(false);
       setCurrentPosition(0);
     } catch (err) {
-      // Fetch final checkpoint position on error
-      try {
-        const status = await base44.functions.invoke('syncroImportStatus', {});
-        setCurrentPosition(status.data.current_position);
-        setError(`Sync failed at record ${status.data.current_position}. ${err.message || 'Unknown error'}`);
-      } catch {
-        setError(err.message || 'Sync failed');
-      }
+      setError(err.message || 'Sync failed');
     } finally {
       setSyncing(false);
     }
@@ -99,9 +122,11 @@ export default function SyncroClientSyncPanel() {
           </div>
           {currentPosition > 0 && (
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-              <p className="text-xs font-medium text-foreground mb-2">Current Progress</p>
-              <p className="text-sm font-semibold text-blue-600">Record #{currentPosition}</p>
-              <p className="text-xs text-muted-foreground mt-1">Position: {currentPosition} clients processed</p>
+              <p className="text-xs font-medium text-foreground mb-1">Progress</p>
+              <div className="w-full bg-slate-200 rounded-full h-2 mb-1">
+                <div className="bg-blue-600 h-2 rounded-full transition-all" style={{ width: `${progress}%` }} />
+              </div>
+              <p className="text-xs text-muted-foreground">{currentPosition} clients processed ({progress}%)</p>
             </div>
           )}
         </div>

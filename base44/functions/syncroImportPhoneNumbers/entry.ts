@@ -44,8 +44,9 @@ async function getSyncroClients(apiKey, subdomain, sinceDate) {
 }
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const BATCH_SIZE = 30;
-const CHECKPOINT_INTERVAL = 50; // Save checkpoint every N records
+const BATCH_SIZE = 30;      // bulk-create batch size
+const PAGE_SIZE = 150;      // clients to process per single HTTP call (keeps well under 504 timeout)
+const CHECKPOINT_INTERVAL = 50;
 
 async function safeApiCall(fn, retries = 4) {
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -135,9 +136,11 @@ Deno.serve(async (req) => {
     let skipped = 0;
     const total = syncroClients.length;
     const toCreate = [];
+
+    // Only process PAGE_SIZE clients per call to avoid 504 timeouts
+    const endIndex = Math.min(lastProcessedIndex + PAGE_SIZE, syncroClients.length);
     
-    // Process and batch updates
-    for (let idx = lastProcessedIndex; idx < syncroClients.length; idx++) {
+    for (let idx = lastProcessedIndex; idx < endIndex; idx++) {
       const syncClient = syncroClients[idx];
       const companyName = syncClient.business_and_full_name || syncClient.business_name || syncClient.fullname || syncClient.name || '';
       const email = syncClient.email || '';
@@ -235,29 +238,45 @@ Deno.serve(async (req) => {
       await sleep(500);
     }
     
-    const processed = updated + created;
-    console.log(`[syncroImportPhoneNumbers] Summary: Processed ${processed}/${total}, ${updated} updated, ${created} created, ${skipped} skipped`);
-    
-    // Clear checkpoint and update last sync time on successful completion
-    const now = new Date().toISOString();
+    const processed = updated + created + skipped;
+    const hasMore = endIndex < total;
+    const nextIndex = endIndex;
+
+    // Save checkpoint
     try {
-      const cpSettings = await safeApiCall(() => base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' }));
+      const cpSettings = await safeApiCall(() =>
+        base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' })
+      );
+      const cpValue = hasMore ? String(nextIndex) : '0';
       if (cpSettings.length > 0) {
-        await safeApiCall(() => base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: '0' }));
-      }
-      
-      const existingSetting = await safeApiCall(() => base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' }));
-      if (existingSetting.length > 0) {
-        await safeApiCall(() => base44.asServiceRole.entities.AppSetting.update(existingSetting[0].id, { value: now }));
+        await safeApiCall(() => base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: cpValue }));
       } else {
-        await safeApiCall(() => base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_lastSync', value: now, category: 'Syncro' }));
+        await safeApiCall(() => base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_checkpoint', value: cpValue, category: 'Syncro' }));
       }
-    } catch (finalErr) {
-      console.log(`[syncroImportPhoneNumbers] Final checkpoint/sync time save failed, but sync data was created`);
+    } catch (_) {}
+
+    // If fully done, update last sync time
+    if (!hasMore) {
+      const now = new Date().toISOString();
+      try {
+        const existingSetting = await safeApiCall(() =>
+          base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' })
+        );
+        if (existingSetting.length > 0) {
+          await safeApiCall(() => base44.asServiceRole.entities.AppSetting.update(existingSetting[0].id, { value: now }));
+        } else {
+          await safeApiCall(() => base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_lastSync', value: now, category: 'Syncro' }));
+        }
+      } catch (_) {}
+      console.log(`[syncroImportPhoneNumbers] Fully complete: ${total} total`);
+    } else {
+      console.log(`[syncroImportPhoneNumbers] Batch done: ${nextIndex}/${total} - continuing...`);
     }
-    
+
     return Response.json({
       success: true,
+      hasMore,
+      nextIndex,
       synced_from_syncro: syncroClients.length,
       with_phone_data: withPhoneData,
       updated,
@@ -265,7 +284,9 @@ Deno.serve(async (req) => {
       skipped,
       processed,
       total,
-      message: `Completed: ${processed}/${total} processed, ${updated} updated, ${created} created`
+      message: hasMore
+        ? `Processing: ${nextIndex}/${total} done (${updated} updated, ${created} created)`
+        : `Completed: ${total} processed, ${updated} updated, ${created} created`
     });
     
   } catch (error) {
