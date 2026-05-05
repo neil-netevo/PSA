@@ -44,6 +44,7 @@ async function getSyncroClients(apiKey, subdomain, sinceDate) {
 }
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const stripSpaces = (v) => v ? String(v).replace(/\s/g, "") : v;
 const BATCH_SIZE = 50;      // bulk-create batch size
 const PAGE_SIZE = 80;       // keep batches small — updates are throttled so 80 × 80ms = ~6s safely within timeout
 const CHECKPOINT_INTERVAL = 80;
@@ -165,8 +166,8 @@ Deno.serve(async (req) => {
         null;
       
       const updateData = {};
-      if (syncClient.phone) updateData.phone = syncClient.phone;
-      if (syncClient.mobile) updateData.mobile = syncClient.mobile;
+      if (syncClient.phone) updateData.phone = stripSpaces(syncClient.phone);
+      if (syncClient.mobile) updateData.mobile = stripSpaces(syncClient.mobile);
       if (syncClient.email) updateData.email = syncClient.email;
       if (syncClient.firstname) updateData.first_name = syncClient.firstname;
       if (syncClient.lastname) updateData.last_name = syncClient.lastname;
@@ -187,8 +188,8 @@ Deno.serve(async (req) => {
         toCreate.push({
           company_name: companyName,
           email: email || '',
-          phone: syncClient.phone || '',
-          mobile: syncClient.mobile || '',
+          phone: stripSpaces(syncClient.phone || ''),
+          mobile: stripSpaces(syncClient.mobile || ''),
           address_line1: syncClient.address || '',
           city: syncClient.city || '',
           county: syncClient.state || '',
