@@ -391,17 +391,24 @@ export default function ClientDetail() {
           <div className="text-sm text-red-700 space-y-0.5">
             {openCriticalTickets.length > 0 && <p>{openCriticalTickets.length} open High/Critical priority {openCriticalTickets.length === 1 ? "ticket" : "tickets"}</p>}
             {overdueInvoices.length > 0 && (
-              <p>
-                {overdueInvoices.length} overdue {overdueInvoices.length === 1 ? "invoice" : "invoices"}
-                {(() => {
-                  const totalReminders = overdueInvoices.reduce((sum, i) => sum + (i.custom_fields?.reminders_sent || 0), 0);
-                  return totalReminders > 0 ? (
-                    <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-200 text-red-800 text-xs font-semibold">
-                      ✉ {totalReminders} reminder{totalReminders !== 1 ? "s" : ""} sent
-                    </span>
-                  ) : null;
-                })()}
-              </p>
+              <div>
+                <p className="mb-1">{overdueInvoices.length} overdue {overdueInvoices.length === 1 ? "invoice" : "invoices"}:</p>
+                <div className="flex flex-wrap gap-1.5 mt-1">
+                  {overdueInvoices.map(inv => (
+                    <button
+                      key={inv.id}
+                      onDoubleClick={() => { setTab("invoices"); setEditInvoice(inv); }}
+                      title="Double-click to open invoice"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-red-200 hover:bg-red-300 text-red-900 text-xs font-semibold transition-colors cursor-pointer select-none"
+                    >
+                      {inv.invoice_number || "Invoice"} — £{Math.max(0, (inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}
+                      {(inv.custom_fields?.reminders_sent || 0) > 0 && (
+                        <span className="ml-1">✉ {inv.custom_fields.reminders_sent}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -602,7 +609,7 @@ export default function ClientDetail() {
                       {invoices.length === 0
                         ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
                         : visible.map((inv) => (
-                        <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onClick={() => setEditInvoice(inv)}>
+                        <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onClick={() => setEditInvoice(inv)} onDoubleClick={() => setEditInvoice(inv)}>
                           <td className="px-4 py-2.5 font-mono text-xs font-medium">{inv.invoice_number}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date || "-"}</td>
