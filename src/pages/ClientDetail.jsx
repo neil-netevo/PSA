@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import {
   ArrowLeft, Edit, Archive, RefreshCw, AlertTriangle, Building2,
   User, MapPin, Link2, Monitor, FileText, ReceiptText, ClipboardList,
-  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2, Wallet, Printer, Mail, Loader2
+  Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2, Wallet, Printer, Mail, Loader2,
+  ChevronUp
 } from "lucide-react";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import ClientFormModal from "@/components/clients/ClientFormModal";
@@ -65,6 +66,10 @@ export default function ClientDetail() {
   const [showAllQuotes, setShowAllQuotes] = useState(false);
   const [showAllContracts, setShowAllContracts] = useState(false);
   const [showAllAssets, setShowAllAssets] = useState(false);
+  // Sort state for tickets tab
+  const [ticketSort, setTicketSort] = useState({ field: "created_date", dir: "desc" });
+  // Sort state for invoices tab
+  const [invoiceSort, setInvoiceSort] = useState({ field: "invoice_date", dir: "desc" });
   const [showSecurityReport, setShowSecurityReport] = useState(false);
   const PAGE_SIZE = 8;
 
@@ -171,6 +176,31 @@ export default function ClientDetail() {
 
   const parentClient = allClients.find(c => c.id === client.parent_client_id);
   const childClients = allClients.filter(c => c.parent_client_id === id && !c.archived);
+
+  const handleTicketSort = (field) => {
+    setTicketSort(s => s.field === field ? { field, dir: s.dir === "asc" ? "desc" : "asc" } : { field, dir: ["created_date", "due_date"].includes(field) ? "desc" : "asc" });
+    setShowAllTickets(false);
+  };
+  const handleInvoiceSort = (field) => {
+    setInvoiceSort(s => s.field === field ? { field, dir: s.dir === "asc" ? "desc" : "asc" } : { field, dir: ["invoice_date", "due_date"].includes(field) ? "desc" : "asc" });
+    setShowAllInvoices(false);
+  };
+  const SortIcon = ({ sort, field }) => sort.field === field
+    ? (sort.dir === "asc" ? <ChevronUp className="h-3 w-3 inline ml-0.5" /> : <ChevronDown className="h-3 w-3 inline ml-0.5" />)
+    : <ChevronUp className="h-3 w-3 inline ml-0.5 opacity-20" />;
+
+  const sortData = (arr, sort) => {
+    return [...arr].sort((a, b) => {
+      const av = a[sort.field] ?? ""; const bv = b[sort.field] ?? "";
+      const numFields = ["total", "subtotal", "amount_paid", "vat_amount", "value"];
+      if (numFields.includes(sort.field)) {
+        const diff = (parseFloat(av) || 0) - (parseFloat(bv) || 0);
+        return sort.dir === "asc" ? diff : -diff;
+      }
+      const cmp = String(av).localeCompare(String(bv));
+      return sort.dir === "asc" ? cmp : -cmp;
+    });
+  };
 
   const getRmmNode = (assetId) => {
     const asset = assets.find(a => a.id === assetId);
@@ -506,26 +536,20 @@ export default function ClientDetail() {
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-border bg-muted/50">
-              {["Ticket #", "Title", "Type", "Status", "Priority", "Due"].map(h => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+              {[["ticket_number","Ticket #"],["title","Title"],["ticket_type","Type"],["status","Status"],["priority","Priority"],["due_date","Due"],["created_date","Created"]].map(([f, h]) => (
+                <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleTicketSort(f)}>
+                  {h}<SortIcon sort={ticketSort} field={f} />
+                </th>
               ))}
             </tr></thead>
             <tbody>
               {(() => {
-                const sorted = [...tickets].sort((a, b) => {
-                  const PRIORITY_ORDER = { Critical: 0, High: 1, Normal: 2, Medium: 3, Low: 4 };
-                  const pa = PRIORITY_ORDER[a.priority] ?? 5;
-                  const pb = PRIORITY_ORDER[b.priority] ?? 5;
-                  if (pa !== pb) return pa - pb;
-                  const da = a.due_date ? new Date(a.due_date).getTime() : Infinity;
-                  const db = b.due_date ? new Date(b.due_date).getTime() : Infinity;
-                  return da - db;
-                });
+                const sorted = sortData(tickets, ticketSort);
                 const visible = showAllTickets ? sorted : sorted.slice(0, PAGE_SIZE);
                 const hidden = sorted.length - PAGE_SIZE;
                 return (
                   <>
-                    {sorted.length === 0 ? <tr><td colSpan={6} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : visible.map(t => (
+                    {sorted.length === 0 ? <tr><td colSpan={7} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : visible.map(t => (
                       <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => ticketWindowStore.open(t)}>
                         <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
                         <td className="px-4 py-2.5 font-medium">{t.title}</td>
@@ -535,10 +559,11 @@ export default function ClientDetail() {
                           <span className={`px-2 py-0.5 rounded text-xs ${t.priority === "Critical" ? "bg-red-500/20 text-red-600" : t.priority === "High" ? "bg-orange-500/20 text-orange-600" : "bg-muted text-muted-foreground"}`}>{t.priority}</span>
                         </td>
                         <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.created_date ? new Date(t.created_date).toLocaleDateString("en-GB") : "-"}</td>
                       </tr>
                     ))}
                     {!showAllTickets && hidden > 0 && (
-                      <tr><td colSpan={6} className="px-4 py-2">
+                      <tr><td colSpan={7} className="px-4 py-2">
                         <button onClick={() => setShowAllTickets(true)} className="text-xs text-blue-500 hover:underline font-medium">+{hidden} more</button>
                       </td></tr>
                     )}
@@ -559,19 +584,24 @@ export default function ClientDetail() {
           <div className="bg-card border border-border rounded-xl overflow-hidden">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-border bg-muted/50">
-                {["Invoice #", "Date", "Due Date", "Status", "Total", "Paid", "Balance", ""].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+                {[["invoice_number","Invoice #"],["invoice_date","Date"],["due_date","Due Date"],["status","Status"],["total","Total"],["amount_paid","Paid"]].map(([f,h]) => (
+                  <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleInvoiceSort(f)}>
+                    {h}<SortIcon sort={invoiceSort} field={f} />
+                  </th>
                 ))}
+                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Balance</th>
+                <th className="px-4 py-3" />
               </tr></thead>
               <tbody>
                 {(() => {
-                  const visible = showAllInvoices ? invoices : invoices.slice(0, PAGE_SIZE);
+                  const sortedInvoices = sortData(invoices, invoiceSort);
+                  const visible = showAllInvoices ? sortedInvoices : sortedInvoices.slice(0, PAGE_SIZE);
                   const hidden = invoices.length - PAGE_SIZE;
                   return (
                     <>
                       {invoices.length === 0
                         ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
-                        : visible.map(inv => (
+                        : visible.map((inv) => (
                         <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onClick={() => setEditInvoice(inv)}>
                           <td className="px-4 py-2.5 font-mono text-xs font-medium">{inv.invoice_number}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
