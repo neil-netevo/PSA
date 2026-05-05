@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { useDraggable } from "@/hooks/useDraggable";
 import { X, Shield, Database, RefreshCw, Eye, Cpu } from "lucide-react";
 import RMMDevicePicker from "@/components/assets/RMMDevicePicker";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -17,6 +18,7 @@ const SERVICE_FLAGS = [
 ];
 
 export default function AssetFormModal({ asset, clients, products = [], onClose, onSave }) {
+  const { dragHandleProps, modalStyle } = useDraggable();
   const getClientNetlockId = (clientId) => clients.find(c => c.id === clientId)?.netlock_tenant_id || null;
   const [form, setForm] = useState(asset || {
     name: "", asset_type: "Desktop", status: "Active", client_id: "", contact_id: "",
@@ -78,9 +80,9 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
-          <h2 className="text-lg font-semibold text-foreground">{asset ? "Edit Asset" : "Add Asset"}</h2>
+      <div data-draggable-modal className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col" style={modalStyle}>
+        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0" {...dragHandleProps}>
+          <h2 className="text-lg font-semibold text-foreground select-none">{asset ? "Edit Asset" : "Add Asset"}</h2>
           <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
 

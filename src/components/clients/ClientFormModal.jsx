@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { useDraggable } from "@/hooks/useDraggable";
 import { X, Plus, Trash2, User, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
 export default function ClientFormModal({ client, allClients = [], onClose, onSave }) {
+  const { dragHandleProps, modalStyle } = useDraggable();
   const [tab, setTab] = useState("details");
   const [form, setForm] = useState(client || {
     company_name: "", first_name: "", last_name: "", email: "", phone: "", home_phone: "", mobile: "",
@@ -91,9 +93,9 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
-          <h2 className="text-lg font-semibold text-foreground">{client ? "Edit Client" : "Add Client"}</h2>
+      <div data-draggable-modal className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col" style={modalStyle}>
+        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0" {...dragHandleProps}>
+          <h2 className="text-lg font-semibold text-foreground select-none">{client ? "Edit Client" : "Add Client"}</h2>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useDraggable } from "@/hooks/useDraggable";
 import { X, CreditCard, Wallet, CheckCircle2, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +8,7 @@ import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 
 export default function RecordPaymentModal({ invoice, clients, onClose, onSave }) {
   const paymentMethods = usePaymentMethods();
+  const { dragHandleProps, modalStyle } = useDraggable();
   const [form, setForm] = useState({
     payment_type: "Cash",
     amount: Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0)),
@@ -146,9 +148,9 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-md">
-        <div className="flex items-center justify-between p-4 border-b border-slate-800">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+      <div data-draggable-modal className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-md" style={modalStyle}>
+        <div className="flex items-center justify-between p-4 border-b border-slate-800" {...dragHandleProps}>
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2 select-none">
             <CreditCard className="h-5 w-5 text-green-400" /> Record Payment
           </h2>
           <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>

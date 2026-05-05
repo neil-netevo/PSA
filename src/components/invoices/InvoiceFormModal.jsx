@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useDraggable } from "@/hooks/useDraggable";
 import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, Package, CreditCard, Mail, Download, RefreshCw } from "lucide-react";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
@@ -11,6 +12,7 @@ import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
 
 export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId }) {
+  const { dragHandleProps, modalStyle } = useDraggable();
   const [clients] = useState(initialClients || []);
   const [selectedClient, setSelectedClient] = useState(() => {
     if (!invoice?.client_id && invoice?.client_name) {
@@ -211,9 +213,9 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
           onSave={() => setShowRecurring(false)}
         />
       )}
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-slate-900">{invoice ? "Edit Invoice" : "New Invoice"}</h2>
+      <div data-draggable-modal className="bg-white border border-slate-200 rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col" style={modalStyle}>
+        <div className="flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0" {...dragHandleProps}>
+          <h2 className="text-lg font-semibold text-slate-900 select-none">{invoice ? "Edit Invoice" : "New Invoice"}</h2>
           <div className="flex items-center gap-2">
             {invoice?.id && !isPaid && (
               <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-600 hover:bg-green-50">

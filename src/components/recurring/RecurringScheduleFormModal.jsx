@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useDraggable } from "@/hooks/useDraggable";
 import { base44 } from "@/api/base44Client";
 import { X, RefreshCw, Plus, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ function calcNextRunDate(startDate, frequency, interval, dayOfMonth) {
 }
 
 export default function RecurringScheduleFormModal({ schedule, onClose, onSave }) {
+  const { dragHandleProps, modalStyle } = useDraggable();
   const [invoices, setInvoices] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
@@ -125,9 +127,9 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-xl flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between p-4 border-b border-border">
-          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+      <div data-draggable-modal className="bg-card border border-border rounded-xl w-full max-w-lg shadow-xl flex flex-col max-h-[90vh]" style={modalStyle}>
+        <div className="flex items-center justify-between p-4 border-b border-border" {...dragHandleProps}>
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2 select-none">
             <RefreshCw className="h-5 w-5 text-blue-500" />
             {schedule ? "Edit Schedule" : "New Recurring Schedule"}
           </h2>
