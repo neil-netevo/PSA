@@ -44,9 +44,9 @@ async function getSyncroClients(apiKey, subdomain, sinceDate) {
 }
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const BATCH_SIZE = 30;      // bulk-create batch size
-const PAGE_SIZE = 150;      // clients to process per single HTTP call (keeps well under 504 timeout)
-const CHECKPOINT_INTERVAL = 50;
+const BATCH_SIZE = 50;      // bulk-create batch size
+const PAGE_SIZE = 500;      // clients to process per single HTTP call — fast now we do in-memory matching
+const CHECKPOINT_INTERVAL = 100;
 
 async function safeApiCall(fn, retries = 4) {
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -131,13 +131,21 @@ Deno.serve(async (req) => {
       }
     }
     
+    // Bulk-fetch ALL existing clients once — avoids per-client DB lookups
+    console.log('[syncroImportPhoneNumbers] Loading existing clients into memory...');
+    const allExisting = await safeApiCall(() => base44.asServiceRole.entities.Client.list('company_name', 5000));
+    const byName = new Map(allExisting.map(c => [c.company_name?.toLowerCase().trim(), c]));
+    const byEmail = new Map(allExisting.filter(c => c.email).map(c => [c.email.toLowerCase().trim(), c]));
+    console.log(`[syncroImportPhoneNumbers] Loaded ${allExisting.length} existing clients`);
+
     let updated = 0;
     let created = 0;
     let skipped = 0;
     const total = syncroClients.length;
     const toCreate = [];
+    const toUpdate = []; // collect updates, apply in bulk
 
-    // Only process PAGE_SIZE clients per call to avoid 504 timeouts
+    // Only process PAGE_SIZE clients per call
     const endIndex = Math.min(lastProcessedIndex + PAGE_SIZE, syncroClients.length);
     
     for (let idx = lastProcessedIndex; idx < endIndex; idx++) {
@@ -147,22 +155,11 @@ Deno.serve(async (req) => {
       
       if (!companyName) continue;
       
-      // Look up existing client — try name first, only try email if no name match
-      let existingClient = null;
-      
-      const nameMatches = await safeApiCall(() =>
-        base44.asServiceRole.entities.Client.filter({ company_name: companyName }, '', 1)
-      );
-      if (nameMatches.length > 0) {
-        existingClient = nameMatches[0];
-      } else if (email) {
-        const emailMatches = await safeApiCall(() =>
-          base44.asServiceRole.entities.Client.filter({ email }, '', 1)
-        );
-        if (emailMatches.length > 0) {
-          existingClient = emailMatches[0];
-        }
-      }
+      // In-memory lookup — no DB calls per client
+      const existingClient =
+        byName.get(companyName.toLowerCase().trim()) ||
+        (email ? byEmail.get(email.toLowerCase().trim()) : null) ||
+        null;
       
       const updateData = {};
       if (syncClient.phone) updateData.phone = syncClient.phone;
@@ -179,8 +176,7 @@ Deno.serve(async (req) => {
       
       if (existingClient) {
         if (Object.keys(updateData).length > 0) {
-          await safeApiCall(() => base44.asServiceRole.entities.Client.update(existingClient.id, updateData));
-          updated++;
+          toUpdate.push({ id: existingClient.id, data: updateData });
         } else {
           skipped++;
         }
@@ -200,43 +196,23 @@ Deno.serve(async (req) => {
           first_name: syncClient.firstname || '',
           last_name: syncClient.lastname || '',
         });
-        
-        // Batch create every BATCH_SIZE
-        if (toCreate.length >= BATCH_SIZE) {
-          await safeApiCall(() => base44.asServiceRole.entities.Client.bulkCreate(toCreate));
-          created += toCreate.length;
-          toCreate.length = 0;
-          await sleep(500);
-        }
       }
-      
-      // Save checkpoint only every CHECKPOINT_INTERVAL records
-      if ((idx + 1) % CHECKPOINT_INTERVAL === 0) {
-        try {
-          const cpSettings = await safeApiCall(() =>
-            base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' })
-          );
-          if (cpSettings.length > 0) {
-            await safeApiCall(() => base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: String(idx + 1) }));
-          } else {
-            await safeApiCall(() => base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_checkpoint', value: String(idx + 1), category: 'Syncro' }));
-          }
-          console.log(`[syncroImportPhoneNumbers] Checkpoint: ${idx + 1}/${total} - Updated: ${updated}, Created: ${created}`);
-          await sleep(300);
-        } catch (cpErr) {
-          console.log(`[syncroImportPhoneNumbers] Checkpoint save skipped at ${idx + 1}: continuing sync`);
-        }
-      }
-      
-      await sleep(250); // Increased from 100ms to avoid rate limiting
     }
-    
-    // Create remaining batch
-    if (toCreate.length > 0) {
-      await safeApiCall(() => base44.asServiceRole.entities.Client.bulkCreate(toCreate));
-      created += toCreate.length;
-      await sleep(500);
+
+    // Apply all creates in batches
+    for (let i = 0; i < toCreate.length; i += BATCH_SIZE) {
+      const batch = toCreate.slice(i, i + BATCH_SIZE);
+      await safeApiCall(() => base44.asServiceRole.entities.Client.bulkCreate(batch));
+      created += batch.length;
+      await sleep(300);
     }
+
+    // Apply all updates sequentially (no bulk update API available)
+    for (const { id, data } of toUpdate) {
+      await safeApiCall(() => base44.asServiceRole.entities.Client.update(id, data));
+      updated++;
+    }
+    await sleep(200);
     
     const processed = updated + created + skipped;
     const hasMore = endIndex < total;
