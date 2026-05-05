@@ -65,21 +65,20 @@ export default function CLIPopup({ clients = [] }) {
 
     console.log("[CLIPopup] Incoming call from:", from, "normalized:", normalizedFrom);
 
-    // Debug: log what the first few clients' normalized numbers look like
-    if (clientsCache.length > 0) {
-      const sample = clientsCache.slice(0, 3).map(c => ({
-        name: c.company_name,
-        phone: c.phone,
-        phone_norm: normalizePhone(c.phone),
-        mobile: c.mobile,
-        mobile_norm: normalizePhone(c.mobile),
-        caller_id: c.caller_id,
-        caller_id_norm: normalizePhone(c.caller_id),
-      }));
-      console.log("[CLIPopup] Sample client phone data:", JSON.stringify(sample));
+    // Always fetch fresh clients at match time — avoids stale/empty cache race condition
+    let freshClients = clientsCache;
+    if (freshClients.length === 0) {
+      try {
+        freshClients = await base44.entities.Client.list('company_name', 2000);
+        setClientsCache(freshClients);
+      } catch (err) {
+        console.error("[CLIPopup] Failed to fetch clients:", err);
+      }
     }
 
-    const client = matchClient(clientsCache, normalizedFrom);
+    console.log("[CLIPopup] Matching against", freshClients.length, "clients");
+
+    const client = matchClient(freshClients, normalizedFrom);
     const callEntry = { id, from, received_at: new Date().toISOString(), client, tickets: [] };
 
     setCalls(prev => [...prev, callEntry]);

@@ -86,16 +86,9 @@ export default function AppLayout() {
 
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
-    // Clear stale cache on each full page load so CLI matching stays current
-    sessionStorage.removeItem("_clients_cache");
-    const cached = sessionStorage.getItem("_clients_cache");
-    if (cached) {
-      try { setClients(JSON.parse(cached)); } catch {}
-    }
-    // Fetch ALL clients (no limit) for CLI matching
+    // Fetch ALL clients for search and CLI matching
     base44.entities.Client.list('company_name', 2000).then(cl => {
       setClients(cl);
-      sessionStorage.setItem("_clients_cache", JSON.stringify(cl));
     }).catch(() => {});
   }, []);
 
