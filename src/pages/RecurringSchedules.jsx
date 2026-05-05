@@ -20,6 +20,7 @@ export default function RecurringSchedules() {
   const [editSchedule, setEditSchedule] = useState(null);
   const [generatingInvoice, setGeneratingInvoice] = useState(null); // schedule being used to generate invoice
   const [newInvoice, setNewInvoice] = useState(null); // newly created invoice to edit
+  const [editingTemplate, setEditingTemplate] = useState(null); // template invoice being edited
 
   const load = async () => {
     setLoading(true);
@@ -45,6 +46,14 @@ export default function RecurringSchedules() {
     if (!confirm("Delete this recurring schedule?")) return;
     await base44.entities.RecurringSchedule.delete(id);
     load();
+  };
+
+  const editTemplateInvoice = async (s) => {
+    if (s.reference_entity_type !== "Invoice") return;
+    const templates = await base44.entities.Invoice.filter({ id: s.reference_entity_id });
+    const template = templates[0];
+    if (!template) { alert("Template invoice not found."); return; }
+    setEditingTemplate(template);
   };
 
   const generateInvoiceFromSchedule = async (s) => {
@@ -152,13 +161,21 @@ export default function RecurringSchedules() {
                     <Button variant="ghost" size="sm" className="h-7 text-xs"
                       onClick={() => { setEditSchedule(s); setShowModal(true); }}>Edit</Button>
                     {s.reference_entity_type === "Invoice" && (
-                      <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700"
-                        disabled={generatingInvoice === s.id}
-                        onClick={() => generateInvoiceFromSchedule(s)}
-                        title="Generate invoice from this template">
-                        <FileText className="h-3.5 w-3.5 mr-1" />
-                        {generatingInvoice === s.id ? "..." : "Invoice"}
-                      </Button>
+                      <>
+                        <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600 hover:text-blue-700"
+                          onClick={() => editTemplateInvoice(s)}
+                          title="Edit the template invoice items">
+                          <FileText className="h-3.5 w-3.5 mr-1" />
+                          Template
+                        </Button>
+                        <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700"
+                          disabled={generatingInvoice === s.id}
+                          onClick={() => generateInvoiceFromSchedule(s)}
+                          title="Generate invoice from this template">
+                          <FileText className="h-3.5 w-3.5 mr-1" />
+                          {generatingInvoice === s.id ? "..." : "Invoice"}
+                        </Button>
+                      </>
                     )}
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleActive(s)}>
                       {s.is_active
@@ -190,6 +207,14 @@ export default function RecurringSchedules() {
           clients={clients}
           onClose={() => setNewInvoice(null)}
           onSave={() => { setNewInvoice(null); load(); }}
+        />
+      )}
+      {editingTemplate && (
+        <InvoiceFormModal
+          invoice={editingTemplate}
+          clients={clients}
+          onClose={() => setEditingTemplate(null)}
+          onSave={() => { setEditingTemplate(null); load(); }}
         />
       )}
     </div>
