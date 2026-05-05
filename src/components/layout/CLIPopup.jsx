@@ -6,8 +6,10 @@ import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
 function normalizePhone(num) {
   if (!num) return "";
+  // Strip ALL non-digit characters (spaces, dashes, plus, brackets, etc.)
   let n = String(num).replace(/\D/g, "");
-  if (n.startsWith("44") && n.length === 12) n = "0" + n.slice(2);
+  // Convert 44xxxxxxxxxx (12 digits) or 447xxxxxxxxx (11 digits with 44 prefix) to 0x format
+  if (n.startsWith("44") && (n.length === 12 || n.length === 13)) n = "0" + n.slice(2);
   return n;
 }
 
@@ -62,6 +64,20 @@ export default function CLIPopup({ clients = [] }) {
     if (!normalizedFrom) return;
 
     console.log("[CLIPopup] Incoming call from:", from, "normalized:", normalizedFrom);
+
+    // Debug: log what the first few clients' normalized numbers look like
+    if (clientsCache.length > 0) {
+      const sample = clientsCache.slice(0, 3).map(c => ({
+        name: c.company_name,
+        phone: c.phone,
+        phone_norm: normalizePhone(c.phone),
+        mobile: c.mobile,
+        mobile_norm: normalizePhone(c.mobile),
+        caller_id: c.caller_id,
+        caller_id_norm: normalizePhone(c.caller_id),
+      }));
+      console.log("[CLIPopup] Sample client phone data:", JSON.stringify(sample));
+    }
 
     const client = matchClient(clientsCache, normalizedFrom);
     const callEntry = { id, from, received_at: new Date().toISOString(), client, tickets: [] };

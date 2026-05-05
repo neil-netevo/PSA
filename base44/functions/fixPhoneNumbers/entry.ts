@@ -2,10 +2,15 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-const needsFix = (num) => {
-  if (!num || typeof num !== 'string') return false;
-  const t = num.trim();
-  return t.length > 0 && !t.startsWith('0') && !t.startsWith('+') && /^\d+$/.test(t);
+// Fix a phone number: strip spaces, fix missing leading 0
+const fixPhone = (num) => {
+  if (!num || typeof num !== 'string') return null;
+  let t = num.replace(/\s/g, ''); // strip all spaces
+  // If it was purely digits without leading 0 or +, add 0
+  if (t.length > 0 && !t.startsWith('0') && !t.startsWith('+') && /^\d+$/.test(t)) {
+    t = '0' + t;
+  }
+  return t !== num ? t : null; // return fixed value only if changed
 };
 
 Deno.serve(async (req) => {
@@ -20,9 +25,14 @@ Deno.serve(async (req) => {
     let updated = 0;
     for (const client of all) {
       const changes = {};
-      if (needsFix(client.mobile)) changes.mobile = '0' + client.mobile.trim();
-      if (needsFix(client.phone)) changes.phone = '0' + client.phone.trim();
-      if (needsFix(client.home_phone)) changes.home_phone = '0' + client.home_phone.trim();
+      const fixedPhone = fixPhone(client.phone);
+      const fixedMobile = fixPhone(client.mobile);
+      const fixedHome = fixPhone(client.home_phone);
+      const fixedCaller = fixPhone(client.caller_id);
+      if (fixedPhone !== null) changes.phone = fixedPhone;
+      if (fixedMobile !== null) changes.mobile = fixedMobile;
+      if (fixedHome !== null) changes.home_phone = fixedHome;
+      if (fixedCaller !== null) changes.caller_id = fixedCaller;
 
       if (Object.keys(changes).length > 0) {
         await base44.asServiceRole.entities.Client.update(client.id, changes);
