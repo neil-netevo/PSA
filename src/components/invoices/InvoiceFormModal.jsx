@@ -219,23 +219,23 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             {isTemplate ? "Edit Recurring Template" : invoice ? "Edit Invoice" : "New Invoice"}
             {isTemplate && <span className="ml-2 text-xs font-normal text-orange-600 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded">Template — changes apply to future generated invoices</span>}
           </h2>
-          <div className="flex items-center gap-2">
-            {invoice?.id && !isPaid && (
+          <div className="flex items-center gap-2 flex-wrap">
+            {!isTemplate && invoice?.id && !isPaid && (
               <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-600 hover:bg-green-50">
                 <CreditCard className="h-4 w-4 mr-1" /> Record Payment
               </Button>
             )}
-            {invoice?.id && (
+            {!isTemplate && invoice?.id && (
               <Button variant="outline" onClick={downloadPDF} disabled={saving} className="border-purple-600 text-purple-600 hover:bg-purple-50">
                 <Download className="h-4 w-4 mr-1" /> Download PDF
               </Button>
             )}
-            {invoice?.id && !isPaid && form.status === "Draft" && (
+            {!isTemplate && invoice?.id && !isPaid && form.status === "Draft" && (
               <Button variant="outline" onClick={sendEmail} disabled={saving} className="border-blue-600 text-blue-600 hover:bg-blue-50">
                 <Mail className="h-4 w-4 mr-1" /> Send & Mark Sent
               </Button>
             )}
-            {invoice?.id && (
+            {!isTemplate && invoice?.id && (
               <Button variant="outline" onClick={() => setShowRecurring(true)} className="border-orange-500 text-orange-600 hover:bg-orange-50">
                 <RefreshCw className="h-4 w-4 mr-1" /> Make Recurring
               </Button>
@@ -243,7 +243,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             <Button variant="outline" onClick={onClose}>Close</Button>
             {!isPaid && (
               <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-                {saving ? "Saving..." : "Save Invoice"}
+                {saving ? "Saving..." : isTemplate ? "Save Template" : "Save Invoice"}
               </Button>
             )}
             <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
