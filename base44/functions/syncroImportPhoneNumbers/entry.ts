@@ -45,7 +45,23 @@ async function getSyncroClients(apiKey, subdomain, sinceDate) {
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const BATCH_SIZE = 30;
-const CHECKPOINT_INTERVAL = 100; // Save checkpoint every N records
+const CHECKPOINT_INTERVAL = 50; // Save checkpoint every N records
+
+async function safeApiCall(fn, retries = 4) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e.status === 429 && attempt < retries) {
+        const delay = 1000 * Math.pow(2, attempt); // 1s, 2s, 4s, 8s
+        console.log(`[syncroImportPhoneNumbers] Rate limited, waiting ${delay}ms before retry ${attempt + 1}/${retries}`);
+        await sleep(delay);
+      } else {
+        throw e;
+      }
+    }
+  }
+}
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -128,18 +144,18 @@ Deno.serve(async (req) => {
       
       if (!companyName) continue;
       
-      // Look up existing client with minimal queries
+      // Look up existing client — try name first, only try email if no name match
       let existingClient = null;
       
-      // Try exact name match
-      const nameMatches = await base44.asServiceRole.entities.Client.filter({ company_name: companyName }, '', 1);
+      const nameMatches = await safeApiCall(() =>
+        base44.asServiceRole.entities.Client.filter({ company_name: companyName }, '', 1)
+      );
       if (nameMatches.length > 0) {
         existingClient = nameMatches[0];
-      }
-      
-      // Try email match
-      if (!existingClient && email) {
-        const emailMatches = await base44.asServiceRole.entities.Client.filter({ email }, '', 1);
+      } else if (email) {
+        const emailMatches = await safeApiCall(() =>
+          base44.asServiceRole.entities.Client.filter({ email }, '', 1)
+        );
         if (emailMatches.length > 0) {
           existingClient = emailMatches[0];
         }
@@ -160,7 +176,7 @@ Deno.serve(async (req) => {
       
       if (existingClient) {
         if (Object.keys(updateData).length > 0) {
-          await base44.asServiceRole.entities.Client.update(existingClient.id, updateData);
+          await safeApiCall(() => base44.asServiceRole.entities.Client.update(existingClient.id, updateData));
           updated++;
         } else {
           skipped++;
@@ -184,37 +200,39 @@ Deno.serve(async (req) => {
         
         // Batch create every BATCH_SIZE
         if (toCreate.length >= BATCH_SIZE) {
-          await base44.asServiceRole.entities.Client.bulkCreate(toCreate);
+          await safeApiCall(() => base44.asServiceRole.entities.Client.bulkCreate(toCreate));
           created += toCreate.length;
           toCreate.length = 0;
-          await sleep(300);
+          await sleep(500);
         }
       }
       
       // Save checkpoint only every CHECKPOINT_INTERVAL records
       if ((idx + 1) % CHECKPOINT_INTERVAL === 0) {
         try {
-          const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
+          const cpSettings = await safeApiCall(() =>
+            base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' })
+          );
           if (cpSettings.length > 0) {
-            await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: String(idx + 1) });
+            await safeApiCall(() => base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: String(idx + 1) }));
           } else {
-            await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_checkpoint', value: String(idx + 1), category: 'Syncro' });
+            await safeApiCall(() => base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_checkpoint', value: String(idx + 1), category: 'Syncro' }));
           }
           console.log(`[syncroImportPhoneNumbers] Checkpoint: ${idx + 1}/${total} - Updated: ${updated}, Created: ${created}`);
-          await sleep(200);
+          await sleep(300);
         } catch (cpErr) {
-          console.log(`[syncroImportPhoneNumbers] Checkpoint save skipped at ${idx + 1} (rate limit): continuing sync`);
+          console.log(`[syncroImportPhoneNumbers] Checkpoint save skipped at ${idx + 1}: continuing sync`);
         }
       }
       
-      await sleep(100);
+      await sleep(250); // Increased from 100ms to avoid rate limiting
     }
     
     // Create remaining batch
     if (toCreate.length > 0) {
-      await base44.asServiceRole.entities.Client.bulkCreate(toCreate);
+      await safeApiCall(() => base44.asServiceRole.entities.Client.bulkCreate(toCreate));
       created += toCreate.length;
-      await sleep(200);
+      await sleep(500);
     }
     
     const processed = updated + created;
@@ -223,16 +241,16 @@ Deno.serve(async (req) => {
     // Clear checkpoint and update last sync time on successful completion
     const now = new Date().toISOString();
     try {
-      const cpSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' });
+      const cpSettings = await safeApiCall(() => base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_checkpoint' }));
       if (cpSettings.length > 0) {
-        await base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: '0' });
+        await safeApiCall(() => base44.asServiceRole.entities.AppSetting.update(cpSettings[0].id, { value: '0' }));
       }
       
-      const existingSetting = await base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' });
+      const existingSetting = await safeApiCall(() => base44.asServiceRole.entities.AppSetting.filter({ key: 'syncroImportPhoneNumbers_lastSync' }));
       if (existingSetting.length > 0) {
-        await base44.asServiceRole.entities.AppSetting.update(existingSetting[0].id, { value: now });
+        await safeApiCall(() => base44.asServiceRole.entities.AppSetting.update(existingSetting[0].id, { value: now }));
       } else {
-        await base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_lastSync', value: now, category: 'Syncro' });
+        await safeApiCall(() => base44.asServiceRole.entities.AppSetting.create({ key: 'syncroImportPhoneNumbers_lastSync', value: now, category: 'Syncro' }));
       }
     } catch (finalErr) {
       console.log(`[syncroImportPhoneNumbers] Final checkpoint/sync time save failed, but sync data was created`);
