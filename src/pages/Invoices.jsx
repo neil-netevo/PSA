@@ -24,7 +24,7 @@ export default function Invoices() {
   const [products, setProducts] = useState([]);
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortField, setSortField] = useState("invoice_date");
-  const [sortDir, setSortDir] = useState("desc");
+  const [sortDir, setSortDir] = useState("desc"); // default: newest first
   const [showModal, setShowModal] = useState(false);
   const [editInvoice, setEditInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -135,8 +135,14 @@ export default function Invoices() {
   };
 
   const handleSort = (f) => {
-    if (sortField === f) setSortDir(d => d === "asc" ? "desc" : "asc");
-    else { setSortField(f); setSortDir("asc"); }
+    if (sortField === f) {
+      setSortDir(d => d === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(f);
+      // Date fields default to newest first; others default to ascending
+      const dateFields = ["invoice_date", "due_date"];
+      setSortDir(dateFields.includes(f) ? "desc" : "asc");
+    }
   };
 
   const getPeriodRange = (period) => {
@@ -223,8 +229,12 @@ export default function Invoices() {
       return true;
     })
     .sort((a, b) => {
-      const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
       const numFields = ["total", "subtotal", "vat_amount", "amount_paid", "invoice_number"];
+      if (sortField === "client_id") {
+        const av = getClientName(a.client_id); const bv = getClientName(b.client_id);
+        return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
+      }
+      const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
       if (numFields.includes(sortField)) {
         return sortDir === "asc" ? (parseFloat(av) || 0) - (parseFloat(bv) || 0) : (parseFloat(bv) || 0) - (parseFloat(av) || 0);
       }
