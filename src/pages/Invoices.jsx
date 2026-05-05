@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy } from "lucide-react";
+import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw } from "lucide-react";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import TakePaymentModal from "@/components/invoices/TakePaymentModal";
@@ -12,6 +12,7 @@ import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
+import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
@@ -32,6 +33,7 @@ export default function Invoices() {
   const [selected, setSelected] = useState([]);
   const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [managePaymentsInvoice, setManagePaymentsInvoice] = useState(null);
+  const [recurringInvoice, setRecurringInvoice] = useState(null); // invoice to create recurring schedule from
   const [showTakePayment, setShowTakePayment] = useState(false);
   const [selectedPaymentInvoiceId, setSelectedPaymentInvoiceId] = useState(null);
   const [showImport, setShowImport] = useState(false);
@@ -574,6 +576,7 @@ export default function Invoices() {
                             <DropdownMenuItem onClick={() => { setEditInvoice(inv); setShowModal(true); }} className="text-foreground opacity-100">Edit</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} className="text-green-600 opacity-100">Record Payment</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-blue-500 opacity-100">Manage Payments</DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setRecurringInvoice(inv); }} className="text-purple-600 opacity-100">Make Recurring</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); if (confirm(`Delete invoice ${inv.invoice_number}?`)) base44.entities.Invoice.delete(inv.id).then(load); }} className="text-red-500 opacity-100">Delete</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -650,6 +653,18 @@ export default function Invoices() {
       {paymentInvoice && <RecordPaymentModal invoice={paymentInvoice} clients={clients} onClose={() => setPaymentInvoice(null)} onSave={() => { setPaymentInvoice(null); load(); }} />}
       {managePaymentsInvoice && <ManagePaymentsModal invoice={managePaymentsInvoice} clients={clients} onClose={() => setManagePaymentsInvoice(null)} onSave={() => { setManagePaymentsInvoice(null); load(); }} />}
       {showTakePayment && <TakePaymentModal clients={clients} onClose={() => setShowTakePayment(false)} onSave={() => setShowTakePayment(false)} />}
+      {recurringInvoice && (
+        <RecurringScheduleFormModal
+          schedule={{
+            client_id: recurringInvoice.client_id,
+            reference_entity_type: "Invoice",
+            reference_entity_id: recurringInvoice.id,
+            name: `Recurring - ${recurringInvoice.invoice_number || "Invoice"}`,
+          }}
+          onClose={() => setRecurringInvoice(null)}
+          onSave={() => { setRecurringInvoice(null); }}
+        />
+      )}
     </div>
   );
 }

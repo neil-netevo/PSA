@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar } from "lucide-react";
+import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
+import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 
 const FREQ_COLORS = {
   Daily: "bg-purple-100 text-purple-700",
@@ -17,6 +18,8 @@ export default function RecurringSchedules() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editSchedule, setEditSchedule] = useState(null);
+  const [generatingInvoice, setGeneratingInvoice] = useState(null); // schedule being used to generate invoice
+  const [newInvoice, setNewInvoice] = useState(null); // newly created invoice to edit
 
   const load = async () => {
     setLoading(true);
@@ -42,6 +45,42 @@ export default function RecurringSchedules() {
     if (!confirm("Delete this recurring schedule?")) return;
     await base44.entities.RecurringSchedule.delete(id);
     load();
+  };
+
+  const generateInvoiceFromSchedule = async (s) => {
+    if (s.reference_entity_type !== "Invoice") {
+      alert("Only Invoice-type schedules can generate invoices here.");
+      return;
+    }
+    setGeneratingInvoice(s.id);
+    try {
+      // Load the template invoice
+      const templates = await base44.entities.Invoice.filter({ id: s.reference_entity_id });
+      const template = templates[0];
+      if (!template) { alert("Template invoice not found."); setGeneratingInvoice(null); return; }
+      // Get next invoice number
+      const res = await base44.functions.invoke("getNextInvoiceNumber", {});
+      const invoiceNumber = res.data?.invoice_number || `INV-${Date.now().toString().slice(-6)}`;
+      const today = new Date().toISOString().split("T")[0];
+      // Build new invoice from template (strip id, dates, status)
+      const created = await base44.entities.Invoice.create({
+        ...template,
+        id: undefined,
+        invoice_number: invoiceNumber,
+        invoice_date: today,
+        due_date: "",
+        status: "Draft",
+        amount_paid: 0,
+        payments: [],
+        payment_audit_log: [],
+        source_type: "Recurring",
+        recurring_schedule_id: s.id,
+        is_recurring: true,
+      });
+      setNewInvoice(created);
+    } finally {
+      setGeneratingInvoice(null);
+    }
   };
 
   return (
@@ -112,6 +151,15 @@ export default function RecurringSchedules() {
                   <div className="flex items-center gap-1">
                     <Button variant="ghost" size="sm" className="h-7 text-xs"
                       onClick={() => { setEditSchedule(s); setShowModal(true); }}>Edit</Button>
+                    {s.reference_entity_type === "Invoice" && (
+                      <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700"
+                        disabled={generatingInvoice === s.id}
+                        onClick={() => generateInvoiceFromSchedule(s)}
+                        title="Generate invoice from this template">
+                        <FileText className="h-3.5 w-3.5 mr-1" />
+                        {generatingInvoice === s.id ? "..." : "Invoice"}
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleActive(s)}>
                       {s.is_active
                         ? <ToggleRight className="h-4 w-4 text-green-500" />
@@ -134,6 +182,14 @@ export default function RecurringSchedules() {
           schedule={editSchedule}
           onClose={() => setShowModal(false)}
           onSave={() => { setShowModal(false); load(); }}
+        />
+      )}
+      {newInvoice && (
+        <InvoiceFormModal
+          invoice={newInvoice}
+          clients={clients}
+          onClose={() => setNewInvoice(null)}
+          onSave={() => { setNewInvoice(null); load(); }}
         />
       )}
     </div>
