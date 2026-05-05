@@ -51,9 +51,35 @@ export default function RecurringSchedules() {
   const editTemplateInvoice = async (s) => {
     if (s.reference_entity_type !== "Invoice") return;
     const templates = await base44.entities.Invoice.filter({ id: s.reference_entity_id });
-    const template = templates[0];
-    if (!template) { alert("Template invoice not found."); return; }
-    setEditingTemplate(template);
+    const original = templates[0];
+    if (!original) { alert("Template invoice not found."); return; }
+
+    // If the original has been paid or has payments, create a clean copy to use as the template
+    const needsCopy = original.status === "Paid" || original.status === "Partial" ||
+      (original.payments && original.payments.length > 0) || (original.amount_paid && original.amount_paid > 0);
+
+    if (needsCopy) {
+      const res = await base44.functions.invoke("getNextInvoiceNumber", {});
+      const invoiceNumber = res.data?.invoice_number || `TMPL-${Date.now().toString().slice(-6)}`;
+      const copy = await base44.entities.Invoice.create({
+        ...original,
+        id: undefined,
+        invoice_number: invoiceNumber,
+        status: "Draft",
+        amount_paid: 0,
+        payments: [],
+        payment_audit_log: [],
+        is_recurring: true,
+        recurring_schedule_id: s.id,
+        source_type: "Recurring",
+      });
+      // Update the schedule to point to the new clean template
+      await base44.entities.RecurringSchedule.update(s.id, { reference_entity_id: copy.id });
+      await load();
+      setEditingTemplate(copy);
+    } else {
+      setEditingTemplate(original);
+    }
   };
 
   const generateInvoiceFromSchedule = async (s) => {
