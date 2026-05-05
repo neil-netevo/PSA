@@ -409,53 +409,84 @@ export default function EPOS() {
               <History className="h-4 w-4 mr-1" /> Recent
             </Button>
           </div>
-          {/* L1 Categories */}
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            <button onClick={() => { setCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
-              className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
-                catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
-              }`}>All</button>
-            <button onClick={() => { setCatFilter("TopSellers"); setActiveL1(null); setActiveL2(null); }}
-              className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 flex items-center gap-1.5 ${
-                catFilter === "TopSellers" ? "bg-amber-500 border-amber-500 text-white shadow-md" : "bg-card border-border text-foreground hover:border-amber-400 hover:bg-muted"
-              }`}>
-              <TrendingUp className="h-3.5 w-3.5" /> Top Sellers
-            </button>
-            {l1Categories.map(cat => (
-              <button key={cat.id} onClick={() => { setActiveL1(cat.id); setActiveL2(null); setCatFilter(cat.id); }}
+          {/* Category Tiers — shows one tier at a time, drilling down progressively */}
+          {!activeL1 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              <button onClick={() => { setCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
                 className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
-                  activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
-                }`}>{cat.name}</button>
-            ))}
-          </div>
-          {/* L2 Sub-categories */}
-          {activeL1 && l2Categories.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
-              <button onClick={() => { setCatFilter(activeL1); setActiveL2(null); }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-                  catFilter === activeL1 && !activeL2 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"
-                }`}>All in category</button>
-              {l2Categories.map(cat => (
-                <button key={cat.id} onClick={() => { setActiveL2(cat.id); setCatFilter(cat.id); }}
-                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-                    activeL2 === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"
-                  }`}>{cat.name}</button>
+                  catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
+                }`}>All</button>
+              <button onClick={() => { setCatFilter("TopSellers"); setActiveL1(null); setActiveL2(null); }}
+                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 flex items-center gap-1.5 ${
+                  catFilter === "TopSellers" ? "bg-amber-500 border-amber-500 text-white shadow-md" : "bg-card border-border text-foreground hover:border-amber-400 hover:bg-muted"
+                }`}>
+                <TrendingUp className="h-3.5 w-3.5" /> Top Sellers
+              </button>
+              {l1Categories.map(cat => (
+                <button key={cat.id} onClick={() => {
+                  const hasChildren = categories.some(c => c.parent_id === cat.id);
+                  setActiveL1(cat.id);
+                  setActiveL2(null);
+                  setCatFilter(cat.id);
+                }}
+                  className="flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted">
+                  {cat.name}
+                </button>
               ))}
             </div>
           )}
-          {/* L3 Sub-sub-categories */}
-          {activeL2 && l3Categories.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto pb-1 pl-4">
+
+          {/* L2 Sub-categories — shown after L1 selected */}
+          {activeL1 && !activeL2 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              <button onClick={() => { setCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
+                className="flex-shrink-0 px-3 py-2 rounded-xl text-sm font-semibold border-2 bg-card border-border text-muted-foreground hover:bg-muted flex items-center gap-1.5">
+                ← All
+              </button>
+              <button onClick={() => setCatFilter(activeL1)}
+                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
+                  catFilter === activeL1 ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
+                }`}>
+                All {getCatName(activeL1)}
+              </button>
+              {l2Categories.map(cat => (
+                <button key={cat.id} onClick={() => {
+                  const hasChildren = categories.some(c => c.parent_id === cat.id);
+                  setActiveL2(cat.id);
+                  setCatFilter(cat.id);
+                }}
+                  className="flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted">
+                  {cat.name}
+                </button>
+              ))}
+              {l2Categories.length === 0 && (
+                <span className="text-xs text-muted-foreground self-center italic">No subcategories</span>
+              )}
+            </div>
+          )}
+
+          {/* L3 Sub-sub-categories — shown after L2 selected */}
+          {activeL1 && activeL2 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              <button onClick={() => { setActiveL2(null); setCatFilter(activeL1); }}
+                className="flex-shrink-0 px-3 py-2 rounded-xl text-sm font-semibold border-2 bg-card border-border text-muted-foreground hover:bg-muted flex items-center gap-1.5">
+                ← {getCatName(activeL1)}
+              </button>
               <button onClick={() => setCatFilter(activeL2)}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-                  catFilter === activeL2 ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"
-                }`}>All in subcategory</button>
+                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
+                  catFilter === activeL2 ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
+                }`}>
+                All {getCatName(activeL2)}
+              </button>
               {l3Categories.map(cat => (
                 <button key={cat.id} onClick={() => setCatFilter(cat.id)}
-                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
-                    catFilter === cat.id ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"
+                  className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
+                    catFilter === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
                   }`}>{cat.name}</button>
               ))}
+              {l3Categories.length === 0 && (
+                <span className="text-xs text-muted-foreground self-center italic">No subcategories</span>
+              )}
             </div>
           )}
         </div>
