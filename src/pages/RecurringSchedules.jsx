@@ -213,6 +213,7 @@ export default function RecurringSchedules() {
         <InvoiceFormModal
           invoice={editingTemplate}
           clients={clients}
+          isTemplate={true}
           onClose={() => setEditingTemplate(null)}
           onSave={() => { setEditingTemplate(null); load(); }}
         />

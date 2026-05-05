@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
 
-export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId, embedded = false }) {
+export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId, embedded = false, isTemplate = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const [clients] = useState(initialClients || []);
   const [selectedClient, setSelectedClient] = useState(() => {
@@ -21,7 +21,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     }
     return (initialClients || []).find(c => c.id === invoice?.client_id) || null;
   });
-  const isPaid = invoice?.status === "Paid";
+  const isPaid = isTemplate ? false : invoice?.status === "Paid";
   const today = new Date().toISOString().split("T")[0];
   const normaliseItems = (items) => (items || []).map(it => ({
     ...it,
@@ -215,7 +215,10 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       )}
       <div className={embedded ? "flex flex-col h-full" : "bg-white border border-slate-200 rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col"} style={embedded ? {} : modalStyle} data-draggable-modal={!embedded || undefined}>
         <div className={`flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0${embedded ? "" : " cursor-grab"}`} {...(embedded ? {} : dragHandleProps)}>
-          <h2 className="text-lg font-semibold text-slate-900 select-none">{invoice ? "Edit Invoice" : "New Invoice"}</h2>
+          <h2 className="text-lg font-semibold text-slate-900 select-none">
+            {isTemplate ? "Edit Recurring Template" : invoice ? "Edit Invoice" : "New Invoice"}
+            {isTemplate && <span className="ml-2 text-xs font-normal text-orange-600 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded">Template — changes apply to future generated invoices</span>}
+          </h2>
           <div className="flex items-center gap-2">
             {invoice?.id && !isPaid && (
               <Button variant="outline" onClick={() => setShowPayment(true)} className="border-green-600 text-green-600 hover:bg-green-50">
