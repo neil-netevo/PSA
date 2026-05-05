@@ -64,7 +64,9 @@ export default function RecurringSchedules() {
       const copy = await base44.entities.Invoice.create({
         ...original,
         id: undefined,
-        invoice_number: invoiceNumber,
+        invoice_number: "",
+        invoice_date: "",
+        due_date: "",
         status: "Draft",
         amount_paid: 0,
         payments: [],
@@ -78,7 +80,7 @@ export default function RecurringSchedules() {
       await load();
       setEditingTemplate(copy);
     } else {
-      setEditingTemplate(original);
+      setEditingTemplate({ ...original, invoice_number: "", invoice_date: "", due_date: "" });
     }
   };
 
