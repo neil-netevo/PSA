@@ -82,6 +82,7 @@ Deno.serve(async (req) => {
     const { client_id, phone, contact_name } = body;
     if (!client_id || !phone) return Response.json({ error: "Missing params" }, { status: 400 });
 
+    // Log the outbound call
     await base44.asServiceRole.entities.ClientCommsLog.create({
       client_id,
       channel: "Phone Call",
@@ -94,6 +95,17 @@ Deno.serve(async (req) => {
       related_entity_type: "None",
       source: "Auto - Phone",
     });
+
+    // Suppress any CLI popup for this number — acknowledge pending CLIQueue entries
+    // (phone systems sometimes fire an incoming webhook for outbound dials too)
+    try {
+      const normalised = String(phone).replace(/[\s\-]/g, "");
+      const pending = await base44.asServiceRole.entities.CLIQueue.filter({ status: "pending" });
+      const matches = pending.filter(q => String(q.from).replace(/[\s\-]/g, "") === normalised);
+      await Promise.all(matches.map(q =>
+        base44.asServiceRole.entities.CLIQueue.update(q.id, { status: "acknowledged" })
+      ));
+    } catch (_) {}
 
     return Response.json({ ok: true });
   }
