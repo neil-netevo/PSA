@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { useDraggable } from "@/hooks/useDraggable";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
-export default function ContractFormModal({ contract, clients: initialClients, templates, onClose, onSave }) {
+export default function ContractFormModal({ contract, clients: initialClients, templates, onClose, onSave, embedded = false }) {
+  const { dragHandleProps, modalStyle } = useDraggable();
   const [clients] = useState(initialClients || []);
   const [selectedClient, setSelectedClient] = useState(() => (initialClients || []).find(c => c.id === contract?.client_id) || null);
   const [form, setForm] = useState(contract || {
@@ -97,11 +99,10 @@ export default function ContractFormModal({ contract, clients: initialClients, t
     onSave();
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-slate-900">{contract ? "Edit Contract" : "New Contract"}</h2>
+  const content = (
+      <div className={embedded ? "flex flex-col h-full bg-white" : "bg-white border border-slate-200 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col"} data-draggable-modal={!embedded || undefined} style={embedded ? {} : modalStyle}>
+        <div className="flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0" {...(embedded ? {} : dragHandleProps)}>
+          <h2 className="text-lg font-semibold text-slate-900 select-none">{contract ? "Edit Contract" : "New Contract"}</h2>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
             <Button onClick={save} disabled={saving || !form.title} className="bg-blue-600 hover:bg-blue-700">
@@ -206,6 +207,13 @@ export default function ContractFormModal({ contract, clients: initialClients, t
         </div>
 
       </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      {content}
     </div>
   );
 }

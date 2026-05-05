@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
-export default function ClientFormModal({ client, allClients = [], onClose, onSave }) {
+export default function ClientFormModal({ client, allClients = [], onClose, onSave, embedded = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const [tab, setTab] = useState("details");
   const [form, setForm] = useState(client || {
@@ -91,10 +91,9 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
 
   const TABS = [["details", "Details"], ["address", "Address"], ["financial", "Financial"], ["marketing", "Marketing"], ["contacts", "Contacts"]];
 
-  return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div data-draggable-modal className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col" style={modalStyle}>
-        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0" {...dragHandleProps}>
+  const content = (
+      <div className={embedded ? "flex flex-col h-full bg-card" : "bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col"} data-draggable-modal={!embedded || undefined} style={embedded ? {} : modalStyle}>
+        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0" {...(embedded ? {} : dragHandleProps)}>
           <h2 className="text-lg font-semibold text-foreground select-none">{client ? "Edit Client" : "Add Client"}</h2>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -317,6 +316,13 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
 
 
       </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      {content}
     </div>
   );
 }

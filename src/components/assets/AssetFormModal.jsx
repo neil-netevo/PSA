@@ -17,7 +17,7 @@ const SERVICE_FLAGS = [
   { key: "managed_policies", label: "Managed Policies", desc: "Policies & compliance enforced", color: "cyan" },
 ];
 
-export default function AssetFormModal({ asset, clients, products = [], onClose, onSave }) {
+export default function AssetFormModal({ asset, clients, products = [], onClose, onSave, embedded = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const getClientNetlockId = (clientId) => clients.find(c => c.id === clientId)?.netlock_tenant_id || null;
   const [form, setForm] = useState(asset || {
@@ -78,10 +78,9 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
 
   const TABS = [["details", "Details"], ["rmm", "RMM & Services"], ["more", "More Info"], ["credentials", "Passwords"]];
 
-  return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div data-draggable-modal className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col" style={modalStyle}>
-        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0" {...dragHandleProps}>
+  const content = (
+      <div className={embedded ? "flex flex-col h-full bg-card" : "bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col"} data-draggable-modal={!embedded || undefined} style={embedded ? {} : modalStyle}>
+        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0" {...(embedded ? {} : dragHandleProps)}>
           <h2 className="text-lg font-semibold text-foreground select-none">{asset ? "Edit Asset" : "Add Asset"}</h2>
           <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
@@ -215,6 +214,13 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
           </Button>
         </div>
       </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      {content}
     </div>
   );
 }

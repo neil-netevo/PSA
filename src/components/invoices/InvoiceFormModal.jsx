@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
 
-export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId }) {
+export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId, embedded = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const [clients] = useState(initialClients || []);
   const [selectedClient, setSelectedClient] = useState(() => {
@@ -193,8 +193,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     alert("Invoice email sent with PDF!");
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+  const inner = (
+    <>
       {showPicker && !isPaid && <ProductPickerModal onSelect={addProductAsItem} onClose={() => setShowPicker(false)} />}
       {productPopup && <ProductDetailPopup productId={productPopup.id} productName={productPopup.name} onClose={() => setProductPopup(null)} />}
       {showPayment && invoice?.id && !isPaid && (
@@ -213,8 +213,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
           onSave={() => setShowRecurring(false)}
         />
       )}
-      <div data-draggable-modal className="bg-white border border-slate-200 rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col" style={modalStyle}>
-        <div className="flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0" {...dragHandleProps}>
+      <div className={embedded ? "flex flex-col h-full" : "bg-white border border-slate-200 rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col"} style={embedded ? {} : modalStyle} data-draggable-modal={!embedded || undefined}>
+        <div className={`flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0${embedded ? "" : " cursor-grab"}`} {...(embedded ? {} : dragHandleProps)}>
           <h2 className="text-lg font-semibold text-slate-900 select-none">{invoice ? "Edit Invoice" : "New Invoice"}</h2>
           <div className="flex items-center gap-2">
             {invoice?.id && !isPaid && (
@@ -339,6 +339,14 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
         </div>
 
       </div>
+    </>
+  );
+
+  if (embedded) return inner;
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      {inner}
     </div>
   );
 }

@@ -451,6 +451,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
     </Dialog>
 
     {showTargetPicker && (
+
       <TargetProductPicker
         margin={form.margin_percent || 0}
         onClose={() => setShowTargetPicker(false)}
