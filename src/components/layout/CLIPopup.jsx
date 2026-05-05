@@ -46,6 +46,15 @@ export default function CLIPopup({ clients = [] }) {
 
     // Deduplicate by record ID — add to set immediately before any async work
     if (!from || seenIds.current.has(id)) return;
+
+    // Ignore internal extension numbers (5 digits or fewer) — these are outbound call echoes
+    const digits = String(from).replace(/\D/g, "");
+    if (digits.length <= 5) {
+      // Silently acknowledge so it doesn't keep re-appearing
+      try { await base44.entities.CLIQueue.update(id, { status: "acknowledged" }); } catch {}
+      return;
+    }
+
     seenIds.current.add(id);
 
     // Normalize incoming number to strip spaces/formatting before matching
