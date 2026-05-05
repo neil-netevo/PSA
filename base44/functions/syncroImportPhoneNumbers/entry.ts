@@ -45,8 +45,8 @@ async function getSyncroClients(apiKey, subdomain, sinceDate) {
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const BATCH_SIZE = 50;      // bulk-create batch size
-const PAGE_SIZE = 500;      // clients to process per single HTTP call — fast now we do in-memory matching
-const CHECKPOINT_INTERVAL = 100;
+const PAGE_SIZE = 80;       // keep batches small — updates are throttled so 80 × 80ms = ~6s safely within timeout
+const CHECKPOINT_INTERVAL = 80;
 
 async function safeApiCall(fn, retries = 5) {
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -123,9 +123,12 @@ Deno.serve(async (req) => {
     let lastProcessedIndex = 0;
     if (checkpointSettings.length > 0 && !forceFullSync) {
       lastProcessedIndex = parseInt(checkpointSettings[0].value, 10) || 0;
-      console.log(`[syncroImportPhoneNumbers] Resuming from index ${lastProcessedIndex}...`);
+      if (lastProcessedIndex > 0) {
+        console.log(`[syncroImportPhoneNumbers] Resuming from index ${lastProcessedIndex}...`);
+      }
     } else if (forceFullSync) {
-      // Clear checkpoint on force full sync
+      // Clear checkpoint on force full sync — reset to 0
+      lastProcessedIndex = 0;
       if (checkpointSettings.length > 0) {
         await base44.asServiceRole.entities.AppSetting.update(checkpointSettings[0].id, { value: '0' });
       }
@@ -212,13 +215,7 @@ Deno.serve(async (req) => {
       const { id, data } = toUpdate[i];
       await safeApiCall(() => base44.asServiceRole.entities.Client.update(id, data));
       updated++;
-      // Throttle: small delay every update, bigger pause every 50
-      if ((i + 1) % 50 === 0) {
-        console.log(`[syncroImportPhoneNumbers] Updates: ${updated}/${toUpdate.length}`);
-        await sleep(1000);
-      } else {
-        await sleep(80);
-      }
+      await sleep(100);
     }
     
     const processed = updated + created + skipped;
