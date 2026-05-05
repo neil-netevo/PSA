@@ -48,13 +48,13 @@ const BATCH_SIZE = 50;      // bulk-create batch size
 const PAGE_SIZE = 500;      // clients to process per single HTTP call — fast now we do in-memory matching
 const CHECKPOINT_INTERVAL = 100;
 
-async function safeApiCall(fn, retries = 4) {
+async function safeApiCall(fn, retries = 5) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       return await fn();
     } catch (e) {
       if (e.status === 429 && attempt < retries) {
-        const delay = 1000 * Math.pow(2, attempt); // 1s, 2s, 4s, 8s
+        const delay = 2000 * Math.pow(2, attempt); // 2s, 4s, 8s, 16s, 32s
         console.log(`[syncroImportPhoneNumbers] Rate limited, waiting ${delay}ms before retry ${attempt + 1}/${retries}`);
         await sleep(delay);
       } else {
@@ -207,12 +207,19 @@ Deno.serve(async (req) => {
       await sleep(300);
     }
 
-    // Apply all updates sequentially (no bulk update API available)
-    for (const { id, data } of toUpdate) {
+    // Apply all updates sequentially with throttle to avoid rate limiting
+    for (let i = 0; i < toUpdate.length; i++) {
+      const { id, data } = toUpdate[i];
       await safeApiCall(() => base44.asServiceRole.entities.Client.update(id, data));
       updated++;
+      // Throttle: small delay every update, bigger pause every 50
+      if ((i + 1) % 50 === 0) {
+        console.log(`[syncroImportPhoneNumbers] Updates: ${updated}/${toUpdate.length}`);
+        await sleep(1000);
+      } else {
+        await sleep(80);
+      }
     }
-    await sleep(200);
     
     const processed = updated + created + skipped;
     const hasMore = endIndex < total;
