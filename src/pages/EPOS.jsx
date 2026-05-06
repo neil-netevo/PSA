@@ -78,13 +78,16 @@ export default function EPOS() {
   const l3Categories = categories.filter(c => c.parent_id === activeL2);
 
   // Build a category ID map once for faster lookup
-  const categoryChildMap = {};
-  categories.forEach(c => {
-    if (c.parent_id) {
-      if (!categoryChildMap[c.parent_id]) categoryChildMap[c.parent_id] = [];
-      categoryChildMap[c.parent_id].push(c.id);
-    }
-  });
+  const categoryChildMap = useMemo(() => {
+    const map = {};
+    categories.forEach(c => {
+      if (c.parent_id) {
+        if (!map[c.parent_id]) map[c.parent_id] = [];
+        map[c.parent_id].push(c.id);
+      }
+    });
+    return map;
+  }, [categories]);
 
   // Get all descendant IDs recursively using the map
   const getDescendantIds = (id) => {
@@ -98,25 +101,28 @@ export default function EPOS() {
     return result;
   };
 
-  const filteredProducts = products
-    .filter(p => {
-      const q = search.toLowerCase();
-      return p.name?.toLowerCase().includes(q) || p.barcode?.includes(q) || p.sku?.toLowerCase().includes(q);
-    })
-    .filter(p => {
-      if (catFilter === "All") return true;
-      if (catFilter === "TopSellers") return topSellerIds.includes(p.id);
-      if (!p.category_id) return false;
-      const descendantIds = getDescendantIds(catFilter).map(String);
-      return descendantIds.includes(String(p.category_id));
-    })
-    .filter(p => !inStockOnly || p.product_type === "Service" || (p.stock_quantity > 0))
-    .sort((a, b) => {
-      if (catFilter === "TopSellers") {
-        return topSellerIds.indexOf(a.id) - topSellerIds.indexOf(b.id);
-      }
-      return 0;
-    });
+  const filteredProducts = useMemo(() => {
+    const q = search.toLowerCase();
+    return products
+      .filter(p => {
+        if (q) return p.name?.toLowerCase().includes(q) || p.barcode?.includes(q) || p.sku?.toLowerCase().includes(q);
+        return true;
+      })
+      .filter(p => {
+        if (catFilter === "All") return true;
+        if (catFilter === "TopSellers") return topSellerIds.includes(p.id);
+        if (!p.category_id) return false;
+        const descendantIds = getDescendantIds(catFilter).map(String);
+        return descendantIds.includes(String(p.category_id));
+      })
+      .filter(p => !inStockOnly || p.product_type === "Service" || (p.stock_quantity > 0))
+      .sort((a, b) => {
+        if (catFilter === "TopSellers") {
+          return topSellerIds.indexOf(a.id) - topSellerIds.indexOf(b.id);
+        }
+        return 0;
+      });
+  }, [products, search, catFilter, inStockOnly, topSellerIds]);
 
   const addToCart = (product, qty = 1) => {
     setCart(prev => {
