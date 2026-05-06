@@ -157,28 +157,21 @@ export default function EPOS() {
   const remaining = total - totalPaid;
   const change = Math.max(0, totalPaid - total);
 
-  // Auto-add on exact barcode match as you type (no Enter needed for scanners)
-  useEffect(() => {
-    if (!search) return;
-    const prod = products.find(p => p.barcode === search);
-    if (prod) {
-      addToCart(prod);
-      setSearch("");
-      setBarcodeNotFound(null);
-    }
-  }, [search, products]);
-
   const handleBarcodeScan = (e) => {
     if (e.key === "Enter") {
       const trimmed = search.trim();
       if (!trimmed) return;
-      const prod = products.find(p => p.barcode === trimmed);
+      // Match by barcode OR SKU
+      const prod = products.find(p =>
+        (p.barcode && p.barcode.trim() === trimmed) ||
+        (p.sku && p.sku.trim() === trimmed)
+      );
       if (prod) {
         addToCart(prod);
         setSearch("");
         setBarcodeNotFound(null);
-      } else if (trimmed.length >= 6) {
-        // Looks like a barcode scan — show not found prompt
+      } else {
+        // Always show not found for any unmatched scan/search via Enter
         setBarcodeNotFound(trimmed);
       }
     }
