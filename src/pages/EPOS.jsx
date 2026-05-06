@@ -173,16 +173,19 @@ export default function EPOS() {
       });
   }, [products, search, catFilter, inStockOnly, topSellerIds, hiddenCategoryIds, categoryL1Map, showVatInclusive]);
 
+  const getVatRate = (p) => {
+    if (p.taxable === false) return 0;
+    return (p.vat_rate != null && p.vat_rate >= 0) ? p.vat_rate : 20;
+  };
+
   const addToCart = (product, qty = 1) => {
     setCart(prev => {
       const existing = prev.find(i => i.product_id === product.id);
-      // If showing VAT-inclusive prices, store the inc-VAT price and vat_rate=0
-      // so the cart totals match what the user sees on the product tiles.
-      const isTaxable = product.taxable !== false;
-      const vatRate = isTaxable ? (product.vat_rate > 0 ? product.vat_rate : 20) : 0;
-      const price = showVatInclusive ? product.sell_price * (1 + vatRate / 100) : product.sell_price;
-      const cartVatRate = showVatInclusive ? 0 : vatRate;
       if (existing) return prev.map(i => i.product_id === product.id ? { ...i, qty: i.qty + qty } : i);
+      const vatRate = getVatRate(product);
+      // When Inc. VAT is on, store price inclusive of VAT with vat_rate=0 so cart totals match displayed prices
+      const price = showVatInclusive ? product.sell_price * (1 + vatRate / 100) : (product.sell_price || 0);
+      const cartVatRate = showVatInclusive ? 0 : vatRate;
       return [...prev, { product_id: product.id, name: product.name, price, vat_rate: cartVatRate, qty }];
     });
   };
@@ -471,15 +474,10 @@ export default function EPOS() {
     }
   };
 
-  // sell_price is stored as ex-VAT (net). 
-  // When showVatInclusive=true, display sell_price + VAT.
-  // When showVatInclusive=false, display sell_price as-is (net).
   const displayPrice = (p) => {
     const base = p.sell_price || 0;
     if (!showVatInclusive) return base;
-    const isTaxable = p.taxable !== false;
-    const rate = isTaxable ? (p.vat_rate > 0 ? p.vat_rate : 20) : 0;
-    return base * (1 + rate / 100);
+    return base * (1 + getVatRate(p) / 100);
   };
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
@@ -508,7 +506,7 @@ export default function EPOS() {
               In Stock
             </label>
             <label className="flex items-center gap-1.5 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
-              <input type="checkbox" checked={showVatInclusive} onChange={toggleVatInclusive} className="rounded" />
+              <input type="checkbox" checked={showVatInclusive} onChange={() => toggleVatInclusive()} className="rounded" />
               Inc. VAT
             </label>
             <Button variant="outline" size="sm" onClick={() => setShowManual(true)} className="flex-shrink-0">
