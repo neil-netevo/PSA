@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
-import { X, Minus, Plus, Ticket, LayoutPanelLeft, Move } from "lucide-react";
+import { X, Minus, Plus, Ticket, LayoutPanelLeft, Move, Maximize2, Minimize2 } from "lucide-react";
 
 // Taskbar button for a minimised (or open) window
 function TaskbarItem({ win, clients, onRestore, onClose }) {
@@ -43,6 +43,7 @@ function TicketWindow({ win, clients, onRefresh }) {
   const resizeRef = useRef(null);
   const [pos, setPos] = useState(win.pos);
   const [size, setSize] = useState({ width: null, height: null }); // null = use CSS defaults
+  const [maximised, setMaximised] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
@@ -104,6 +105,10 @@ function TicketWindow({ win, clients, onRefresh }) {
     ? { width: size.width, height: size.height, maxWidth: "none" }
     : {};
 
+  const maximisedStyle = maximised
+    ? { position: "fixed", left: 0, top: 0, width: "100vw", height: "100vh", maxWidth: "none", transform: "none", zIndex: win.zIndex }
+    : null;
+
   const modalStyle = pos
     ? { position: "fixed", left: pos.x, top: pos.y, transform: "none", zIndex: win.zIndex }
     : { position: "fixed", left: `calc(50% + ${cascadeStep}px)`, top: `calc(10% + ${cascadeStep}px)`, transform: "translateX(-50%)", zIndex: win.zIndex };
@@ -117,8 +122,8 @@ function TicketWindow({ win, clients, onRefresh }) {
     >
       <div
         ref={dragRef}
-        style={{ ...modalStyle, ...sizeStyle, pointerEvents: "all" }}
-        className="bg-background border border-border rounded-xl w-[96vw] max-w-6xl h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+        style={{ ...(maximisedStyle ?? { ...modalStyle, ...sizeStyle }), pointerEvents: "all" }}
+        className={`bg-background border border-border flex flex-col overflow-hidden shadow-2xl ${maximised ? "rounded-none" : "rounded-xl w-[96vw] max-w-6xl h-[90vh]"}`}
         onMouseDown={() => ticketWindowStore.bringToFront(win.id)}
       >
         {/* Custom window chrome header */}
@@ -141,6 +146,13 @@ function TicketWindow({ win, clients, onRefresh }) {
               className="h-6 w-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
             >
               <Minus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => setMaximised(m => !m)}
+              title={maximised ? "Restore" : "Maximise"}
+              className="h-6 w-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {maximised ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
             <button
               onClick={() => ticketWindowStore.open(null)}
