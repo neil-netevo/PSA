@@ -145,6 +145,7 @@ export default function CLIPopup({ clients = [] }) {
               <PhoneIncoming className="h-4 w-4 animate-pulse" />
               <span className="text-sm font-semibold">Incoming Call</span>
               <span className="text-xs opacity-80">{formatPhone(call.from)}</span>
+              <span className="text-xs opacity-60">{new Date(call.received_at).toLocaleString("en-GB", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" })}</span>
             </div>
             <button onClick={() => dismiss(call.id)} className="text-white/70 hover:text-white">
               <X className="h-4 w-4" />
