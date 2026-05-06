@@ -13,7 +13,7 @@ export default function Contracts() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortField, setSortField] = useState("start_date");
-  const [sortDir, setSortDir] = useState("desc");
+  const [sortDir, setSortDir] = useState("desc"); // newest/latest first by default
   const [showModal, setShowModal] = useState(false);
   const [editContract, setEditContract] = useState(null);
   const [loading, setLoading] = useState(true);

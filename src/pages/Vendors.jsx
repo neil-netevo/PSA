@@ -39,14 +39,16 @@ export default function Vendors() {
   const VENDOR_TAB_TYPES = ["Vendor", "Manufacturer", "Distributor", "Service Provider", "Other"];
   const SUPPLIER_TAB_TYPES = ["Supplier"];
 
-  const filtered = vendors.filter(v => {
-    const q = search.toLowerCase();
-    const matchSearch = !q || v.name?.toLowerCase().includes(q) || v.account_number?.toLowerCase().includes(q) || v.website?.toLowerCase().includes(q);
-    const matchType = filterType === "All" || v.vendor_type === filterType;
-    const tabTypes = tab === "vendors" ? VENDOR_TAB_TYPES : SUPPLIER_TAB_TYPES;
-    const matchTab = tabTypes.includes(v.vendor_type) || (!v.vendor_type && tab === "vendors");
-    return matchSearch && matchType && matchTab;
-  });
+  const filtered = vendors
+    .filter(v => {
+      const q = search.toLowerCase();
+      const matchSearch = !q || v.name?.toLowerCase().includes(q) || v.account_number?.toLowerCase().includes(q) || v.website?.toLowerCase().includes(q);
+      const matchType = filterType === "All" || v.vendor_type === filterType;
+      const tabTypes = tab === "vendors" ? VENDOR_TAB_TYPES : SUPPLIER_TAB_TYPES;
+      const matchTab = tabTypes.includes(v.vendor_type) || (!v.vendor_type && tab === "vendors");
+      return matchSearch && matchType && matchTab;
+    })
+    .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 
   const toggleExpand = (id) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
 
