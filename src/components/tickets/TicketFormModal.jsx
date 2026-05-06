@@ -1157,16 +1157,16 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
               </div>
             )}
 
-            {/* Workflow */}
+            {/* Comms */}
             <div className="border-b border-border px-5 bg-background">
-              <SectionHeading icon={ClipboardList} title="Workflow" color="text-blue-500"
-                isExpanded={expandedSections.workflow}
-                hasContent={!!form.workflow_step}
-                onToggle={() => setExpandedSections(s => ({ ...s, workflow: !s.workflow }))} />
-              {expandedSections.workflow && (
+              <SectionHeading icon={MessageSquare} title="Communications & Notes" color="text-green-500"
+                isExpanded={expandedSections.comms}
+                badge={commsNoteCount > 0 ? `${commsNoteCount} note${commsNoteCount !== 1 ? "s" : ""}` : undefined}
+                badgeGreen={commsNoteCount > 0}
+                onToggle={() => setExpandedSections(s => ({ ...s, comms: !s.comms }))} />
+              {expandedSections.comms && (
                 <div className="pb-3">
-                  <WorkflowSection ticketType={form.ticket_type} currentStep={form.workflow_step}
-                    onStepChange={step => { set("workflow_step", step); set("status", step); }} />
+                  <TicketComms ticketId={ticket?.id || savedTicketIdRef.current} ticket={form} client={client} />
                 </div>
               )}
             </div>
@@ -1216,20 +1216,6 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 </div>
               )}
               </div>
-
-            {/* Comms */}
-            <div className="border-b border-border px-5 bg-background">
-              <SectionHeading icon={MessageSquare} title="Communications & Notes" color="text-green-500"
-                isExpanded={expandedSections.comms}
-                badge={commsNoteCount > 0 ? `${commsNoteCount} note${commsNoteCount !== 1 ? "s" : ""}` : undefined}
-                badgeGreen={commsNoteCount > 0}
-                onToggle={() => setExpandedSections(s => ({ ...s, comms: !s.comms }))} />
-              {expandedSections.comms && (
-                <div className="pb-3">
-                  <TicketComms ticketId={ticket?.id || savedTicketIdRef.current} ticket={form} client={client} />
-                </div>
-              )}
-            </div>
 
       </div>
       {/* Scroll overflow indicator */}
