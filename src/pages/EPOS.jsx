@@ -41,6 +41,7 @@ export default function EPOS() {
   const [selectedProductDetail, setSelectedProductDetail] = useState(null);
   const paymentMethods = usePaymentMethods();
   const barcodeRef = useRef();
+  const clickTimeoutRef = useRef(null);
 
   useEffect(() => {
     barcodeRef.current?.focus();
@@ -628,8 +629,15 @@ export default function EPOS() {
           {loading ? <div className="col-span-4 text-center text-muted-foreground py-12">Loading...</div>
             : filteredProducts.map(p => viewMode === "tiles" ? (
               <button key={p.id} 
-                onClick={() => addToCart(p)}
-                onDoubleClick={(e) => { if (e.ctrlKey) setSelectedProductDetail(p); }}
+                onClick={() => {
+                  if (clickTimeoutRef.current) clearTimeout(clickTimeoutRef.current);
+                  clickTimeoutRef.current = setTimeout(() => { addToCart(p); }, 300);
+                }}
+                onDoubleClick={(e) => {
+                  e.preventDefault();
+                  if (clickTimeoutRef.current) clearTimeout(clickTimeoutRef.current);
+                  if (e.ctrlKey) setSelectedProductDetail(p);
+                }}
                 className="bg-card border border-border rounded-xl p-3 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95">
                 {p.photo_url && <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />}
                 <p className="text-sm font-medium text-foreground leading-snug">{p.name}</p>
@@ -894,9 +902,9 @@ export default function EPOS() {
           </div>
         </div>
       )}
-      {selectedProductDetail && (
+      {selectedProductDetail && products.find(p => p.id === selectedProductDetail.id) && (
         <ProductDetailPopup
-          product={selectedProductDetail}
+          product={products.find(p => p.id === selectedProductDetail.id)}
           onClose={() => setSelectedProductDetail(null)}
         />
       )}
