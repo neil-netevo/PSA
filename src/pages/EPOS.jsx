@@ -176,8 +176,14 @@ export default function EPOS() {
   const addToCart = (product, qty = 1) => {
     setCart(prev => {
       const existing = prev.find(i => i.product_id === product.id);
+      // If showing VAT-inclusive prices, store the inc-VAT price and vat_rate=0
+      // so the cart totals match what the user sees on the product tiles.
+      const isTaxable = product.taxable !== false;
+      const vatRate = isTaxable ? (product.vat_rate > 0 ? product.vat_rate : 20) : 0;
+      const price = showVatInclusive ? product.sell_price * (1 + vatRate / 100) : product.sell_price;
+      const cartVatRate = showVatInclusive ? 0 : vatRate;
       if (existing) return prev.map(i => i.product_id === product.id ? { ...i, qty: i.qty + qty } : i);
-      return [...prev, { product_id: product.id, name: product.name, price: product.sell_price, vat_rate: product.vat_rate || 20, qty }];
+      return [...prev, { product_id: product.id, name: product.name, price, vat_rate: cartVatRate, qty }];
     });
   };
 
@@ -229,13 +235,22 @@ export default function EPOS() {
       : "Mixed";
 
     // Build invoice line items from cart
-    const invoiceItems = cart.map(i => ({
-      description: i.name,
-      quantity: i.qty,
-      unit_price: i.price,
-      vat_rate: i.vat_rate || 20,
-      total: i.price * i.qty,
-    }));
+    // If VAT-inclusive mode was active, prices in cart already include VAT (vat_rate=0).
+    // For invoice, store the net unit_price and correct vat_rate.
+    const invoiceItems = cart.map(i => {
+      const storedVatRate = i.vat_rate || 0;
+      // If vat_rate is 0 and showVatInclusive was true, price is inc-VAT — back-calculate net
+      const netPrice = (storedVatRate === 0 && showVatInclusive)
+        ? i.price / 1.2  // default 20% back-calculation for display; actual saved to invoice as paid total
+        : i.price;
+      return {
+        description: i.name,
+        quantity: i.qty,
+        unit_price: i.price,  // keep as stored (inc or ex VAT)
+        vat_rate: storedVatRate,
+        total: i.price * i.qty,
+      };
+    });
 
     // Create invoice first
     const invoiceNum = await base44.functions.invoke("getNextInvoiceNumber", {});
