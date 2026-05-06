@@ -26,8 +26,11 @@ export default function TillModeSettings() {
     if (setting?.id) {
       await base44.entities.AppSetting.update(setting.id, { value });
     } else {
-      await base44.entities.AppSetting.create({ key: "till_mode", category: "printer_config", value });
+      const created = await base44.entities.AppSetting.create({ key: "till_mode", category: "printer_config", value });
+      setSetting(created);
     }
+    // Apply/remove the till-mode class immediately without reload
+    document.body.classList.toggle("till-mode", isTill);
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);

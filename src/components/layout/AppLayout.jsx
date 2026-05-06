@@ -13,6 +13,7 @@ import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import NotificationBell from "@/components/layout/NotificationBell";
 import TicketWindowManager from "@/components/tickets/TicketWindowManager";
 import CLIPopup from "@/components/layout/CLIPopup";
+import { useTillMode } from "@/hooks/useTillMode";
 
 const defaultNavItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard" },
@@ -36,6 +37,7 @@ const defaultNavItems = [
 ];
 
 export default function AppLayout() {
+  useTillMode(); // Applies till-mode CSS class to body when enabled
   const [collapsed, setCollapsed] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const [currentUser, setCurrentUser] = useState(null);

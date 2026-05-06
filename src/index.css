@@ -76,6 +76,37 @@
 .ql-editor { min-height: 140px; }
 
 @layer base {
+  .till-mode input[type="text"],
+  .till-mode input[type="number"],
+  .till-mode input[type="email"],
+  .till-mode input[type="password"],
+  .till-mode input[type="search"],
+  .till-mode select,
+  .till-mode textarea,
+  .till-mode .till-touch-lg {
+    font-size: 16px !important;
+    padding-top: 0.75rem !important;
+    padding-bottom: 0.75rem !important;
+    height: auto !important;
+    min-height: 48px !important;
+  }
+  
+  .till-mode button, 
+  .till-mode .btn {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  .till-mode .text-xs {
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+  }
+  
+  .till-mode .text-sm {
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+  }
+
   ::-webkit-scrollbar { width: 12px; height: 12px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
