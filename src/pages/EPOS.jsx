@@ -171,11 +171,14 @@ export default function EPOS() {
         }
         return (a.name || "").localeCompare(b.name || "");
       });
-  }, [products, search, catFilter, inStockOnly, topSellerIds, hiddenCategoryIds, categoryL1Map, showVatInclusive]);
+  }, [products, search, catFilter, inStockOnly, topSellerIds, hiddenCategoryIds, categoryL1Map]);
 
   const getVatRate = (p) => {
     if (p.taxable === false) return 0;
-    return (p.vat_rate != null && p.vat_rate >= 0) ? p.vat_rate : 20;
+    // If vat_rate is explicitly 0 AND taxable is not false, treat as 0% VAT
+    // If vat_rate is null/undefined, default to 20%
+    if (p.vat_rate === null || p.vat_rate === undefined) return 20;
+    return Number(p.vat_rate);
   };
 
   const addToCart = (product, qty = 1) => {
@@ -474,11 +477,14 @@ export default function EPOS() {
   };
 
   // On tiles: show ex-VAT or inc-VAT price depending on checkbox
-  const displayPrice = (p) => {
+  // Defined as a closure that captures current showVatInclusive value
+  const displayPrice = useMemo(() => (p) => {
     const base = p.sell_price || 0;
     if (!showVatInclusive) return base;
-    return +(base * (1 + getVatRate(p) / 100)).toFixed(2);
-  };
+    const rate = getVatRate(p);
+    return +(base * (1 + rate / 100)).toFixed(2);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showVatInclusive]);
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
 
