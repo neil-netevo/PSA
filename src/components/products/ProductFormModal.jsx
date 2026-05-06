@@ -11,13 +11,14 @@ const sel = "w-full rounded-md bg-background border border-input text-foreground
 const ta = "w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none";
 
 export default function ProductFormModal({ product, categories, onClose, onSave, onVendorClick }) {
-  const [form, setForm] = useState(product || {
+  const defaults = {
     name: "", sku: "", barcode: "", product_id: "", description: "", long_description: "",
     product_type: "Physical", condition: "New", cost_price: 0, margin_percent: 0, sell_price: 0, discount_percent: 0,
     vat_rate: 20, taxable: true, maintain_stock: true, stock_quantity: 0, min_stock_level: 0,
     reorder_at: 0, desired_stock_level: 0, location: "", warranty: "", vendor: "", supplier: "",
     pdf: "", is_active: true, disabled: false, can_be_asset: false, can_be_rmm: false
-  });
+  };
+  const [form, setForm] = useState({ ...defaults, ...(product || {}) });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [newSerial, setNewSerial] = useState("");
