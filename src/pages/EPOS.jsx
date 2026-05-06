@@ -46,14 +46,18 @@ export default function EPOS() {
       base44.entities.ProductCategory.list('name', 200),
       base44.entities.Client.filter({ status: "Active" }, 'company_name', 1000),
       base44.entities.Sale.list("-created_date", 200),
-      base44.entities.AppSetting.filter({ key: "epos_hidden_categories" }),
-    ]).then(async ([p, c, cl, s, settings]) => {
+      base44.entities.AppSetting.list('key', 500),
+    ]).then(async ([p, c, cl, s, allSettings]) => {
       setProducts(p);
       setCategories(c);
       setClients(cl);
       setSales(s);
-      if (settings[0]?.value) {
-        try { setHiddenCategoryIds(new Set(JSON.parse(settings[0].value).map(String))); } catch {}
+      const hiddenSetting = allSettings.find(s => s.key === "epos_hidden_categories");
+      if (hiddenSetting?.value) {
+        try {
+          const ids = JSON.parse(hiddenSetting.value).map(String);
+          setHiddenCategoryIds(new Set(ids));
+        } catch {}
       }
       // Find or create the Till1 Register client
       let till = cl.find(x => x.company_name === TILL_CLIENT_NAME);
