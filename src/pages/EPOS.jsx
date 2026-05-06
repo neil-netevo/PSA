@@ -38,17 +38,23 @@ export default function EPOS() {
   const paymentMethods = usePaymentMethods();
   const barcodeRef = useRef();
 
+  const [hiddenCategoryIds, setHiddenCategoryIds] = useState(new Set());
+
   useEffect(() => {
     Promise.all([
       base44.entities.Product.list(),
       base44.entities.ProductCategory.list(),
       base44.entities.Client.filter({ status: "Active" }),
       base44.entities.Sale.list("-created_date"),
-    ]).then(async ([p, c, cl, s]) => {
+      base44.entities.AppSetting.filter({ key: "epos_hidden_categories" }),
+    ]).then(async ([p, c, cl, s, settings]) => {
       setProducts(p);
       setCategories(c);
       setClients(cl);
       setSales(s);
+      if (settings[0]?.value) {
+        try { setHiddenCategoryIds(new Set(JSON.parse(settings[0].value))); } catch {}
+      }
       // Find or create the Till1 Register client
       let till = cl.find(x => x.company_name === TILL_CLIENT_NAME);
       if (!till) {
@@ -74,7 +80,7 @@ export default function EPOS() {
       .map(([id]) => id);
   }, [sales]);
 
-  const l1Categories = categories.filter(c => !c.parent_id);
+  const l1Categories = categories.filter(c => !c.parent_id && !hiddenCategoryIds.has(c.id));
   const l2Categories = categories.filter(c => c.parent_id === activeL1);
   const l3Categories = categories.filter(c => c.parent_id === activeL2);
 

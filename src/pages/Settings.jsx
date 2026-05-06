@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart } from "lucide-react";
 // Note: Plus/Trash2 still used for holidays/SLA
 import { useRowHeight, saveRowHeight, ROW_HEIGHT_OPTIONS } from "@/hooks/useRowHeight";
 
@@ -23,6 +23,7 @@ import CLISettings from "@/components/settings/CLISettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
 import TillModeSettings from "@/components/settings/TillModeSettings";
+import EPOSCategorySettings from "@/components/settings/EPOSCategorySettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -97,6 +98,7 @@ export default function Settings() {
     { key: "permissions", label: "Permissions", icon: Shield },
     { key: "security", label: "Security", icon: Lock },
     { key: "till_mode", label: "Till Mode", icon: Printer },
+    { key: "epos_categories", label: "EPOS Categories", icon: ShoppingCart },
     { key: "printing", label: "Printing", icon: Printer },
     { key: "holidays", label: "Holidays", icon: Calendar },
     { key: "device_db", label: "Device Database", icon: Server },
@@ -252,6 +254,10 @@ export default function Settings() {
 
         {tab === "till_mode" && (
           <TillModeSettings />
+        )}
+
+        {tab === "epos_categories" && (
+          <EPOSCategorySettings />
         )}
 
         {tab === "printing" && (
