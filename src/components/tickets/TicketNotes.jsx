@@ -4,10 +4,12 @@ import { Lock, Globe, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactQuill from "react-quill";
 
-export default function TicketNotes({ ticketId }) {
+export default function TicketNotes({ ticketId, ticket }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
   const [isPublic, setIsPublic] = useState(true);
+  const [workflowStatus, setWorkflowStatus] = useState("");
+  const [sendNotification, setSendNotification] = useState("both");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [user, setUser] = useState(null);
@@ -28,14 +30,33 @@ export default function TicketNotes({ ticketId }) {
     const stripped = content.replace(/<[^>]*>/g, "").trim();
     if (!stripped || !ticketId) return;
     setSaving(true);
-    const note = await base44.entities.TicketNote.create({
+    
+    const noteData = {
       ticket_id: ticketId,
       content: content,
       is_public: isPublic,
-      author_name: user?.full_name || user?.email || "Unknown"
-    });
+      author_name: user?.full_name || user?.email || "Unknown",
+      workflow_status: workflowStatus || null,
+      send_notification: sendNotification
+    };
+    
+    const note = await base44.entities.TicketNote.create(noteData);
+    
+    // Trigger notification if needed
+    if (sendNotification !== "none" && ticket) {
+      await base44.functions.invoke("sendTicketStatusNotification", {
+        ticket_id: ticketId,
+        note_id: note.id,
+        workflow_status: workflowStatus,
+        send_notification: sendNotification,
+        content: stripped
+      }).catch(err => console.error("Notification failed:", err));
+    }
+    
     setNotes(prev => [note, ...prev]);
     setContent("");
+    setWorkflowStatus("");
+    setSendNotification("both");
     setSaving(false);
   };
 
@@ -67,22 +88,53 @@ export default function TicketNotes({ ticketId }) {
             }}
           />
         </div>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setIsPublic(false)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${!isPublic ? "bg-slate-600 text-white" : "text-slate-400 hover:text-white"}`}>
-              <Lock className="h-3 w-3" /> Private
-            </button>
-            <button
-              onClick={() => setIsPublic(true)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${isPublic ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}>
-              <Globe className="h-3 w-3" /> Public
-            </button>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs text-slate-400 mb-1 block">Workflow Status</label>
+              <select
+                value={workflowStatus}
+                onChange={e => setWorkflowStatus(e.target.value)}
+                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-2 py-1.5 text-xs text-white">
+                <option value="">Select status...</option>
+                <option value="booked_in">Booked In</option>
+                <option value="diagnosis">Diagnosis</option>
+                <option value="awaiting_parts">Awaiting Parts</option>
+                <option value="repair_in_progress">Repair In Progress</option>
+                <option value="ready_for_collection">Ready for Collection</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-slate-400 mb-1 block">Notify Client</label>
+              <select
+                value={sendNotification}
+                onChange={e => setSendNotification(e.target.value)}
+                className="w-full bg-slate-700 border border-slate-600 rounded-lg px-2 py-1.5 text-xs text-white">
+                <option value="none">No Notification</option>
+                <option value="sms">SMS Only</option>
+                <option value="email">Email Only</option>
+                <option value="both">SMS & Email</option>
+              </select>
+            </div>
           </div>
-          <Button size="sm" onClick={addNote} disabled={saving} className="bg-blue-600 hover:bg-blue-700 h-7 text-xs gap-1">
-            <Plus className="h-3 w-3" /> {saving ? "Adding..." : "Add Note"}
-          </Button>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setIsPublic(false)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${!isPublic ? "bg-slate-600 text-white" : "text-slate-400 hover:text-white"}`}>
+                <Lock className="h-3 w-3" /> Private
+              </button>
+              <button
+                onClick={() => setIsPublic(true)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${isPublic ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}>
+                <Globe className="h-3 w-3" /> Public
+              </button>
+            </div>
+            <Button size="sm" onClick={addNote} disabled={saving} className="bg-blue-600 hover:bg-blue-700 h-7 text-xs gap-1">
+              <Plus className="h-3 w-3" /> {saving ? "Adding..." : "Add Note"}
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -96,11 +148,21 @@ export default function TicketNotes({ ticketId }) {
           {notes.map(note => (
             <div key={note.id} className={`rounded-lg border p-3 space-y-1.5 ${note.is_public ? "bg-blue-900/20 border-blue-700/40" : "bg-slate-800 border-slate-700"}`}>
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${note.is_public ? "bg-blue-500/20 text-blue-400" : "bg-slate-600/50 text-slate-400"}`}>
                     {note.is_public ? <Globe className="h-2.5 w-2.5" /> : <Lock className="h-2.5 w-2.5" />}
                     {note.is_public ? "Public" : "Private"}
                   </span>
+                  {note.workflow_status && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400">
+                      {note.workflow_status.replace(/_/g, " ").toUpperCase()}
+                    </span>
+                  )}
+                  {note.send_notification && note.send_notification !== "none" && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/20 text-green-400">
+                      {note.send_notification === "both" ? "📱📧" : note.send_notification === "sms" ? "📱" : "📧"}
+                    </span>
+                  )}
                   <span className="text-xs text-slate-400">{note.author_name}</span>
                   <span className="text-xs text-slate-500">·</span>
                   <span className="text-xs text-slate-500">{new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>

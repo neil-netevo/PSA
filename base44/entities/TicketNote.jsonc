@@ -26,6 +26,32 @@
       "title": "Public Note",
       "default": false
     },
+    "workflow_status": {
+      "type": "string",
+      "title": "Workflow Status",
+      "enum": [
+        "booked_in",
+        "diagnosis",
+        "awaiting_parts",
+        "repair_in_progress",
+        "ready_for_collection",
+        "completed",
+        "other"
+      ],
+      "description": "Track workflow progress through ticket lifecycle"
+    },
+    "send_notification": {
+      "type": "string",
+      "title": "Send Notification",
+      "enum": [
+        "none",
+        "sms",
+        "email",
+        "both"
+      ],
+      "default": "both",
+      "description": "Whether and how to notify the client"
+    },
     "author_name": {
       "type": "string",
       "title": "Author"
@@ -40,7 +66,13 @@
     },
     "send_status": {
       "type": "string",
-      "title": "Send Status"
+      "title": "Send Status",
+      "enum": [
+        "pending",
+        "sent",
+        "failed"
+      ],
+      "description": "Status of notification delivery"
     },
     "send_error": {
       "type": "string",
