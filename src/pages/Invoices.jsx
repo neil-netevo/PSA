@@ -547,13 +547,13 @@ export default function Invoices() {
             {loading ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
               : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No invoices found</td></tr>
                 : filtered.map(inv => (
-                  <tr key={inv.id} onDoubleClick={() => { setEditInvoice(inv); setShowModal(true); }}
-                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(inv.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
-                    <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
-                      <input type="checkbox" checked={selected.includes(inv.id)} onChange={() => toggleSelect(inv.id)} className="rounded" />
-                    </td>
-                    <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{inv.invoice_number}</td>
-                    <td className={`px-4 ${py} text-foreground`}>{getClientName(inv.client_id)}</td>
+                  <tr key={inv.id}
+                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(inv.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
+                     <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
+                       <input type="checkbox" checked={selected.includes(inv.id)} onChange={() => toggleSelect(inv.id)} className="rounded" />
+                     </td>
+                     <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`} onDoubleClick={() => { setEditInvoice(inv); setShowModal(true); }}>{inv.invoice_number}</td>
+                     <td className={`px-4 ${py} text-foreground`} onDoubleClick={() => navigate(`/clients/${inv.client_id}`)}>{getClientName(inv.client_id)}</td>
                     <td className={`px-4 ${py} text-muted-foreground`}>{inv.invoice_date}</td>
                     <td className={`px-4 ${py} text-muted-foreground`}>{inv.due_date || "-"}</td>
                     <td className={`px-4 ${py} font-medium text-foreground`}>£{(inv.total || 0).toFixed(2)}</td>
