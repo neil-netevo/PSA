@@ -146,6 +146,16 @@ export default function EPOS() {
   const remaining = total - totalPaid;
   const change = Math.max(0, totalPaid - total);
 
+  // Auto-add on exact barcode match as you type (no Enter needed for scanners)
+  useEffect(() => {
+    if (!search) return;
+    const prod = products.find(p => p.barcode === search);
+    if (prod) {
+      addToCart(prod);
+      setSearch("");
+    }
+  }, [search, products]);
+
   const handleBarcodeScan = (e) => {
     if (e.key === "Enter") {
       const prod = products.find(p => p.barcode === search);
