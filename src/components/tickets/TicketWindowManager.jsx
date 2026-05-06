@@ -176,7 +176,7 @@ function TicketWindow({ win, clients, onRefresh }) {
           ticket={win.ticket}
           clients={clients}
           onClose={() => ticketWindowStore.close(win.id)}
-          onSave={() => { setIsDirty(false); ticketWindowStore.close(win.id); onRefresh(); }}
+          onSave={(opts) => { setIsDirty(false); if (!opts?.noClose) ticketWindowStore.close(win.id); onRefresh(); }}
           onNewTicket={() => ticketWindowStore.open(null)}
           onAutoSave={(savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }}
           onDirtyChange={setIsDirty}
@@ -242,7 +242,7 @@ function FixedTicketPanel({ win, clients, onRefresh }) {
         ticket={win.ticket}
         clients={clients}
         onClose={handleClose}
-        onSave={() => { setIsDirty(false); ticketWindowStore.close(win.id); onRefresh(); }}
+        onSave={(opts) => { setIsDirty(false); if (!opts?.noClose) ticketWindowStore.close(win.id); onRefresh(); }}
         onNewTicket={() => ticketWindowStore.open(null)}
         onAutoSave={(savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }}
         onDirtyChange={setIsDirty}

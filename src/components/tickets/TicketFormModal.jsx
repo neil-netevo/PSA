@@ -968,7 +968,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
 
      setSaving(false);
      if (onDirtyChange) onDirtyChange(false);
-     onSave();
+     onSave({ noClose: true });
    };
 
   const createInvoice = async () => {
@@ -1010,7 +1010,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     });
     setCreatingInvoice(false);
     alert("Invoice created as Draft — view it in the Invoices section.");
-    onSave();
+    onSave({ noClose: false });
   };
 
   const offset = stackIndex * 28;
