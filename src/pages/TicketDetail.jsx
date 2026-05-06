@@ -994,16 +994,14 @@ export default function TicketDetail() {
             </CollapsibleSection>
           )}
 
-          {/* ── Workflow ── */}
+          {/* ── Communications & Notes ── */}
           <CollapsibleSection
-            icon={ClipboardList}
-            title="Workflow"
-            color="text-blue-500"
-            defaultOpen={false}
-            badge={ticket.workflow_step || "Not started"}
+            icon={MessageSquare}
+            title="Communications & Notes"
+            color="text-green-500"
+            defaultOpen={true}
           >
-            <WorkflowSection ticketType={ticket.ticket_type} currentStep={ticket.workflow_step}
-              onStepChange={step => set("workflow_step", step)} />
+            <CommsSection ticketId={ticket.id} ticket={ticket} client={client} />
           </CollapsibleSection>
 
           {/* ── AI Recommendations ── */}
@@ -1015,16 +1013,6 @@ export default function TicketDetail() {
             badge="Click to expand"
           >
             <AISection ticket={ticket} />
-          </CollapsibleSection>
-
-          {/* ── Comms & Logs ── */}
-          <CollapsibleSection
-            icon={MessageSquare}
-            title="Communications & Notes"
-            color="text-green-500"
-            defaultOpen={true}
-          >
-            <CommsSection ticketId={ticket.id} ticket={ticket} client={client} />
           </CollapsibleSection>
 
         </div>
