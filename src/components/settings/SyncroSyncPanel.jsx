@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, CheckCircle2, AlertCircle, Loader2, RotateCcw, Calendar, Link2 } from "lucide-react";
+import { RefreshCw, CheckCircle2, AlertCircle, Loader2, RotateCcw, Calendar, Link2, Barcode } from "lucide-react";
 
 function SyncProgress({ progress }) {
   const percent = progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
@@ -22,7 +22,8 @@ function SyncProgress({ progress }) {
 }
 
 export default function SyncroSyncPanel() {
-  const [status, setStatus] = useState(null); // null | 'running' | 'fixing' | 'linking' | 'done' | 'fixed' | 'linked' | 'error'
+  const [barcodeResult, setBarcodeResult] = useState(null);
+  const [status, setStatus] = useState(null); // null | 'running' | 'fixing' | 'linking' | 'syncing_barcodes' | 'done' | 'fixed' | 'linked' | 'barcodes_done' | 'error'
   const [progress, setProgress] = useState({ current: 0, total: 0, created: 0, updated: 0, notes: 0, errors: [] });
   const [savedProgress, setSavedProgress] = useState(null); // { lastCompletedPage, totalPages }
   const [fixResult, setFixResult] = useState(null);
@@ -216,6 +217,58 @@ export default function SyncroSyncPanel() {
               ? `Processed ${linkResult.processed} of ${linkResult.total} · ${linkResult.linked} linked so far...`
               : `Done: ${linkResult.linked} invoices linked to tickets · ${linkResult.skipped} skipped`}
             {linkResult.errors?.length > 0 && <span className="text-red-500 ml-2">({linkResult.errors.length} errors)</span>}
+          </div>
+        )}
+      </div>
+
+      {/* Sync Barcodes from Syncro UPC */}
+      <div className="border-t border-border pt-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-foreground">Sync Product Barcodes</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Populate product barcodes from Syncro's UPC code field. Matches by part number or name.
+            </p>
+          </div>
+          <Button
+            onClick={async () => {
+              setStatus('syncing_barcodes');
+              setBarcodeResult(null);
+              let page = 1;
+              let totalPages = 1;
+              let totalUpdated = 0;
+              let totalNotFound = 0;
+              let allErrors = [];
+              do {
+                const res = await base44.functions.invoke('syncroImportBarcodes', { page });
+                const d = res.data;
+                totalUpdated += d.updated || 0;
+                totalNotFound += d.notFound || 0;
+                allErrors = allErrors.concat(d.errors || []);
+                totalPages = d.totalPages || 1;
+                setBarcodeResult({ updated: totalUpdated, notFound: totalNotFound, page, totalPages, errors: allErrors });
+                if (!d.hasMore) break;
+                page++;
+                await new Promise(r => setTimeout(r, 300));
+              } while (page <= totalPages);
+              setStatus('barcodes_done');
+            }}
+            disabled={['running', 'fixing', 'linking', 'syncing_barcodes'].includes(status)}
+            variant="outline"
+            size="sm"
+            className="gap-1.5 flex-shrink-0"
+          >
+            {status === 'syncing_barcodes'
+              ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Syncing...</>
+              : <><Barcode className="h-3.5 w-3.5" /> Sync Barcodes</>}
+          </Button>
+        </div>
+        {barcodeResult && (
+          <div className="mt-2 text-xs text-muted-foreground">
+            {status === 'syncing_barcodes'
+              ? `Page ${barcodeResult.page} of ${barcodeResult.totalPages} · ${barcodeResult.updated} updated so far...`
+              : `Done: ${barcodeResult.updated} barcodes updated · ${barcodeResult.notFound} products not matched`}
+            {barcodeResult.errors?.length > 0 && <span className="text-red-500 ml-2">({barcodeResult.errors.length} errors)</span>}
           </div>
         )}
       </div>
