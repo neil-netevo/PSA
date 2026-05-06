@@ -4,6 +4,7 @@ import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, B
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 
 const TILL_CLIENT_NAME = "Till1 Register";
@@ -37,6 +38,7 @@ export default function EPOS() {
   const [barcodeNotFound, setBarcodeNotFound] = useState(null); // scanned barcode that had no match
   const [showVatInclusive, setShowVatInclusive] = useState(false);
   const [vatInclusiveSettingId, setVatInclusiveSettingId] = useState(null);
+  const [selectedProductDetail, setSelectedProductDetail] = useState(null);
   const paymentMethods = usePaymentMethods();
   const barcodeRef = useRef();
 
@@ -625,7 +627,9 @@ export default function EPOS() {
         <div className={`flex-1 overflow-y-auto p-4 content-start ${viewMode === "tiles" ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" : "flex flex-col gap-2"}`}>
           {loading ? <div className="col-span-4 text-center text-muted-foreground py-12">Loading...</div>
             : filteredProducts.map(p => viewMode === "tiles" ? (
-              <button key={p.id} onClick={() => addToCart(p)}
+              <button key={p.id} 
+                onClick={() => addToCart(p)}
+                onDoubleClick={(e) => { if (e.ctrlKey) setSelectedProductDetail(p); }}
                 className="bg-card border border-border rounded-xl p-3 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95">
                 {p.photo_url && <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />}
                 <p className="text-sm font-medium text-foreground leading-snug">{p.name}</p>
@@ -889,6 +893,12 @@ export default function EPOS() {
             </Button>
           </div>
         </div>
+      )}
+      {selectedProductDetail && (
+        <ProductDetailPopup
+          product={selectedProductDetail}
+          onClose={() => setSelectedProductDetail(null)}
+        />
       )}
     </div>
   );
