@@ -153,6 +153,18 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
               </button>
             );
           })}
+          <select
+            value={workflowStatus}
+            onChange={e => setWorkflowStatus(e.target.value)}
+            className="mx-2 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
+            <option value="">Status...</option>
+            <option value="booked_in">Booked In</option>
+            <option value="diagnosis">Diagnosis</option>
+            <option value="awaiting_parts">Awaiting Parts</option>
+            <option value="repair_in_progress">Repair In Progress</option>
+            <option value="ready_for_collection">Ready for Collection</option>
+            <option value="completed">Completed</option>
+          </select>
           <div className="ml-auto flex items-center gap-2 px-3 py-2.5 border-l border-border">
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
               <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); }} className="h-3.5 w-3.5 rounded border border-input" />
@@ -166,22 +178,6 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
         </div>
 
         <div className="p-3 space-y-2">
-          {/* Workflow Status */}
-          <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Workflow Status</label>
-            <select
-              value={workflowStatus}
-              onChange={e => setWorkflowStatus(e.target.value)}
-              className="w-full bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
-              <option value="">Select status...</option>
-              <option value="booked_in">Booked In</option>
-              <option value="diagnosis">Diagnosis</option>
-              <option value="awaiting_parts">Awaiting Parts</option>
-              <option value="repair_in_progress">Repair In Progress</option>
-              <option value="ready_for_collection">Ready for Collection</option>
-              <option value="completed">Completed</option>
-            </select>
-          </div>
 
           {/* Email subject */}
           {sendAsEmail && (
