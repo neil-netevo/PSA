@@ -171,7 +171,7 @@ export default function EPOS() {
         }
         return (a.name || "").localeCompare(b.name || "");
       });
-  }, [products, search, catFilter, inStockOnly, topSellerIds, hiddenCategoryIds, categoryL1Map]);
+  }, [products, search, catFilter, inStockOnly, topSellerIds, hiddenCategoryIds, categoryL1Map, showVatInclusive]);
 
   const addToCart = (product, qty = 1) => {
     setCart(prev => {
@@ -445,20 +445,23 @@ export default function EPOS() {
     }
   };
 
-  const toggleVatInclusive = async (checked) => {
-    setShowVatInclusive(checked);
+  const toggleVatInclusive = async () => {
+    const newVal = !showVatInclusive;
+    setShowVatInclusive(newVal);
     if (vatInclusiveSettingId) {
-      await base44.entities.AppSetting.update(vatInclusiveSettingId, { value: String(checked) });
+      await base44.entities.AppSetting.update(vatInclusiveSettingId, { value: String(newVal) });
     } else {
-      const created = await base44.entities.AppSetting.create({ key: "epos_vat_inclusive", value: String(checked), category: "epos" });
+      const created = await base44.entities.AppSetting.create({ key: "epos_vat_inclusive", value: String(newVal), category: "epos" });
       setVatInclusiveSettingId(created.id);
     }
   };
 
+  // sell_price is stored as ex-VAT (net). 
+  // When showVatInclusive=true, display sell_price + VAT.
+  // When showVatInclusive=false, display sell_price as-is (net).
   const displayPrice = (p) => {
     const base = p.sell_price || 0;
     if (!showVatInclusive) return base;
-    // taxable defaults to true; vat_rate defaults to 20 if not set or 0
     const isTaxable = p.taxable !== false;
     const rate = isTaxable ? (p.vat_rate > 0 ? p.vat_rate : 20) : 0;
     return base * (1 + rate / 100);
@@ -490,7 +493,7 @@ export default function EPOS() {
               In Stock
             </label>
             <label className="flex items-center gap-1.5 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
-              <input type="checkbox" checked={showVatInclusive} onChange={e => toggleVatInclusive(e.target.checked)} className="rounded" />
+              <input type="checkbox" checked={showVatInclusive} onChange={toggleVatInclusive} className="rounded" />
               Inc. VAT
             </label>
             <Button variant="outline" size="sm" onClick={() => setShowManual(true)} className="flex-shrink-0">
