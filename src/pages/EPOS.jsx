@@ -35,6 +35,8 @@ export default function EPOS() {
   const [tillClient, setTillClient] = useState(null);
   const [showRecentSales, setShowRecentSales] = useState(false);
   const [barcodeNotFound, setBarcodeNotFound] = useState(null); // scanned barcode that had no match
+  const [showVatInclusive, setShowVatInclusive] = useState(false);
+  const [vatInclusiveSettingId, setVatInclusiveSettingId] = useState(null);
   const paymentMethods = usePaymentMethods();
   const barcodeRef = useRef();
 
@@ -62,6 +64,11 @@ export default function EPOS() {
           const ids = JSON.parse(hiddenSetting.value).map(String);
           setHiddenCategoryIds(new Set(ids));
         } catch {}
+      }
+      const vatSetting = allSettings.find(s => s.key === "epos_vat_inclusive");
+      if (vatSetting) {
+        setVatInclusiveSettingId(vatSetting.id);
+        setShowVatInclusive(vatSetting.value === "true");
       }
       // Find or create the Till1 Register client
       let till = cl.find(x => x.company_name === TILL_CLIENT_NAME);
@@ -438,6 +445,23 @@ export default function EPOS() {
     }
   };
 
+  const toggleVatInclusive = async (checked) => {
+    setShowVatInclusive(checked);
+    if (vatInclusiveSettingId) {
+      await base44.entities.AppSetting.update(vatInclusiveSettingId, { value: String(checked) });
+    } else {
+      const created = await base44.entities.AppSetting.create({ key: "epos_vat_inclusive", value: String(checked), category: "epos" });
+      setVatInclusiveSettingId(created.id);
+    }
+  };
+
+  const displayPrice = (p) => {
+    const base = p.sell_price || 0;
+    if (!showVatInclusive) return base;
+    const rate = p.taxable === false ? 0 : (p.vat_rate ?? 20);
+    return base * (1 + rate / 100);
+  };
+
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
 
   return (
@@ -462,6 +486,10 @@ export default function EPOS() {
             <label className="flex items-center gap-1.5 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
               <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
               In Stock
+            </label>
+            <label className="flex items-center gap-1.5 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
+              <input type="checkbox" checked={showVatInclusive} onChange={e => toggleVatInclusive(e.target.checked)} className="rounded" />
+              Inc. VAT
             </label>
             <Button variant="outline" size="sm" onClick={() => setShowManual(true)} className="flex-shrink-0">
               <Plus className="h-4 w-4 mr-1" /> Manual
@@ -578,7 +606,7 @@ export default function EPOS() {
                 {p.photo_url && <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />}
                 <p className="text-sm font-medium text-foreground leading-snug">{p.name}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{p.sku}</p>
-                <p className="text-green-600 font-bold mt-1">£{(p.sell_price || 0).toFixed(2)}</p>
+                <p className="text-green-600 font-bold mt-1">£{displayPrice(p).toFixed(2)}{showVatInclusive && <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span>}</p>
                 {p.stock_quantity !== undefined && p.product_type !== "Service" && (
                   <p className={`text-xs mt-0.5 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>
                     Stock: {p.stock_quantity}
@@ -598,7 +626,7 @@ export default function EPOS() {
                     Stock: {p.stock_quantity}
                   </p>
                 )}
-                <p className="text-green-600 font-bold text-sm flex-shrink-0">£{(p.sell_price || 0).toFixed(2)}</p>
+                <p className="text-green-600 font-bold text-sm flex-shrink-0">£{displayPrice(p).toFixed(2)}{showVatInclusive && <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span>}</p>
               </button>
             ))}
         </div>
