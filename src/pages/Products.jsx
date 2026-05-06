@@ -100,6 +100,14 @@ export default function Products() {
     setSelected([]); load();
   };
 
+  const fixAllTaxable = async () => {
+    const untaxed = products.filter(p => p.taxable !== true);
+    if (untaxed.length === 0) { alert("All products already have Taxable ticked."); return; }
+    if (!confirm(`Set Taxable = true on ${untaxed.length} product(s)?`)) return;
+    await Promise.all(untaxed.map(p => base44.entities.Product.update(p.id, { taxable: true })));
+    load();
+  };
+
   // Apply default view on mount
   useEffect(() => {
     const def = getDefaultView();
@@ -322,6 +330,9 @@ export default function Products() {
             onSetDefault={setDefault}
             defaultViewId={defaultViewId}
           />
+          <Button size="sm" variant="outline" onClick={fixAllTaxable} title="Set taxable=true on all products that are missing it">
+            Fix Taxable
+          </Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditProduct(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Product
           </Button>
