@@ -138,6 +138,18 @@ export default function Products() {
   };
   useEffect(load, []);
 
+  // Auto-open new product modal from URL params (e.g. from EPOS "barcode not found" banner)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("new") === "true") {
+      const barcode = params.get("barcode") || "";
+      setEditProduct(barcode ? { barcode } : null);
+      setShowModal(true);
+      // Clean up URL without reloading
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
+
   const handleSort = (field) => {
     if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
     else { setSortField(field); setSortDir("asc"); }
