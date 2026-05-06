@@ -14,6 +14,8 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
   const [noteType, setNoteType] = useState("private");
+  const [workflowStatus, setWorkflowStatus] = useState("");
+  const [sendNotification, setSendNotification] = useState("both");
   const [recipient, setRecipient] = useState({ name: "", address: "" });
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(ticketId ? true : false);
@@ -59,6 +61,8 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
       recipient_name: (noteType === "sms" || noteType === "email") ? recipient.name : "",
       recipient_address: (noteType === "sms" || noteType === "email") ? recipient.address : "",
       send_status: "pending",
+      workflow_status: workflowStatus || null,
+      send_notification: sendNotification
     };
 
     let note;
@@ -70,6 +74,17 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
       if (onSendNote) {
         onSendNote(note);
       }
+    }
+
+    // Trigger notification if needed
+    if (sendNotification !== "none" && ticketId) {
+      await base44.functions.invoke("sendTicketStatusNotification", {
+        ticket_id: ticketId,
+        note_id: note.id,
+        workflow_status: workflowStatus,
+        send_notification: sendNotification,
+        content: content.trim()
+      }).catch(err => console.error("Notification failed:", err));
     }
 
     // Send via backend if SMS or Email
@@ -98,6 +113,8 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
 
     setNotes(prev => [{ ...note, ...updateData }, ...prev]);
     setContent("");
+    setWorkflowStatus("");
+    setSendNotification("both");
     setSaving(false);
   };
 
@@ -143,6 +160,37 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
         </div>
 
         <div className="p-3 space-y-2">
+          {/* Workflow Status & Notification */}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Workflow Status</label>
+              <select
+                value={workflowStatus}
+                onChange={e => setWorkflowStatus(e.target.value)}
+                className="w-full bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
+                <option value="">Select status...</option>
+                <option value="booked_in">Booked In</option>
+                <option value="diagnosis">Diagnosis</option>
+                <option value="awaiting_parts">Awaiting Parts</option>
+                <option value="repair_in_progress">Repair In Progress</option>
+                <option value="ready_for_collection">Ready for Collection</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Notify Client</label>
+              <select
+                value={sendNotification}
+                onChange={e => setSendNotification(e.target.value)}
+                className="w-full bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
+                <option value="none">No Notification</option>
+                <option value="sms">SMS Only</option>
+                <option value="email">Email Only</option>
+                <option value="both">SMS & Email</option>
+              </select>
+            </div>
+          </div>
+
           {/* Email subject */}
           {noteType === "email" && (
             <input
@@ -227,6 +275,16 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${c.badge}`}>
                       <Icon className="h-3 w-3" /> {c.label}
                     </span>
+                    {note.workflow_status && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
+                        {note.workflow_status.replace(/_/g, " ").toUpperCase()}
+                      </span>
+                    )}
+                    {note.send_notification && note.send_notification !== "none" && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800">
+                        {note.send_notification === "both" ? "📱📧" : note.send_notification === "sms" ? "📱" : "📧"}
+                      </span>
+                    )}
                     {(note.recipient_name || note.recipient_address) && (
                       <span className="text-xs text-muted-foreground">→ {note.recipient_name || note.recipient_address}{note.recipient_address && note.recipient_name ? ` (${note.recipient_address})` : ""}</span>
                     )}
