@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package, LayoutGrid, List, TrendingUp, History } from "lucide-react";
+import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package, LayoutGrid, List, TrendingUp, History, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -34,6 +34,7 @@ export default function EPOS() {
   const [sales, setSales] = useState([]);
   const [tillClient, setTillClient] = useState(null);
   const [showRecentSales, setShowRecentSales] = useState(false);
+  const [barcodeNotFound, setBarcodeNotFound] = useState(null); // scanned barcode that had no match
   const paymentMethods = usePaymentMethods();
   const barcodeRef = useRef();
 
@@ -153,13 +154,23 @@ export default function EPOS() {
     if (prod) {
       addToCart(prod);
       setSearch("");
+      setBarcodeNotFound(null);
     }
   }, [search, products]);
 
   const handleBarcodeScan = (e) => {
     if (e.key === "Enter") {
-      const prod = products.find(p => p.barcode === search);
-      if (prod) { addToCart(prod); setSearch(""); }
+      const trimmed = search.trim();
+      if (!trimmed) return;
+      const prod = products.find(p => p.barcode === trimmed);
+      if (prod) {
+        addToCart(prod);
+        setSearch("");
+        setBarcodeNotFound(null);
+      } else if (trimmed.length >= 6) {
+        // Looks like a barcode scan — show not found prompt
+        setBarcodeNotFound(trimmed);
+      }
     }
   };
 
@@ -425,6 +436,25 @@ export default function EPOS() {
               <History className="h-4 w-4 mr-1" /> Recent
             </Button>
           </div>
+          {/* Barcode not found banner */}
+          {barcodeNotFound && (
+            <div className="flex items-center justify-between gap-3 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2">
+              <div className="flex items-center gap-2 text-amber-700 text-sm">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                <span>Barcode <span className="font-mono font-semibold">{barcodeNotFound}</span> not found in database.</span>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <Button size="sm" className="h-7 text-xs bg-amber-500 hover:bg-amber-600 text-white"
+                  onClick={() => { window.location.href = `/products?new=true&barcode=${encodeURIComponent(barcodeNotFound)}`; }}>
+                  <Plus className="h-3 w-3 mr-1" /> Create Product
+                </Button>
+                <button onClick={() => { setBarcodeNotFound(null); setSearch(""); }} className="text-amber-500 hover:text-amber-700">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Category Tiers — shows one tier at a time, drilling down progressively */}
           {!activeL1 && (
             <div className="flex gap-2 overflow-x-auto pb-1">
