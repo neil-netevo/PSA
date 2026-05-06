@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming, Plus } from "lucide-react";
+import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming, Plus, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
@@ -30,9 +30,22 @@ function formatPhone(raw) {
   return raw;
 }
 
+function matchVendor(vendors, rawNumber) {
+  const norm = normalizePhone(rawNumber);
+  if (!norm) return null;
+  return vendors.find(v => {
+    if (v.phone && normalizePhone(v.phone) === norm) return true;
+    return (v.contacts || []).some(c =>
+      (c.phone && normalizePhone(c.phone) === norm) ||
+      (c.mobile && normalizePhone(c.mobile) === norm)
+    );
+  }) || null;
+}
+
 export default function CLIPopup({ clients = [] }) {
   const [calls, setCalls] = useState([]);
   const [clientsCache, setClientsCache] = useState(clients);
+  const [vendorsCache, setVendorsCache] = useState([]);
   const seenIds = useRef(new Set());
   const callsRef = useRef(calls);
 
@@ -78,8 +91,20 @@ export default function CLIPopup({ clients = [] }) {
 
     console.log("[CLIPopup] Matching against", freshClients.length, "clients");
 
+    // Also fetch vendors if not cached
+    let freshVendors = vendorsCache;
+    if (freshVendors.length === 0) {
+      try {
+        freshVendors = await base44.entities.Vendor.list('name', 500);
+        setVendorsCache(freshVendors);
+      } catch (err) {
+        console.error("[CLIPopup] Failed to fetch vendors:", err);
+      }
+    }
+
     const client = matchClient(freshClients, normalizedFrom);
-    const callEntry = { id, from, received_at: new Date().toISOString(), client, tickets: [] };
+    const vendor = !client ? matchVendor(freshVendors, normalizedFrom) : null;
+    const callEntry = { id, from, received_at: new Date().toISOString(), client, vendor, tickets: [] };
 
     setCalls(prev => [...prev, callEntry]);
 
@@ -140,7 +165,7 @@ export default function CLIPopup({ clients = [] }) {
       {calls.map((call, idx) => (
         <div key={call.id} className="pointer-events-auto bg-card border border-border rounded-xl shadow-2xl overflow-hidden animate-in slide-in-from-right-4 duration-300 absolute max-w-sm w-96" style={{ top: `${idx * 24}px`, right: `${idx * 20}px` }}>
           {/* Header */}
-          <div className={`flex items-center justify-between px-4 py-3 ${call.client ? "bg-green-600" : "bg-amber-500"}`}>
+          <div className={`flex items-center justify-between px-4 py-3 ${call.client ? "bg-green-600" : call.vendor ? "bg-purple-600" : "bg-amber-500"}`}>
             <div className="flex items-center gap-2 text-white">
               <PhoneIncoming className="h-4 w-4 animate-pulse" />
               <span className="text-sm font-semibold">Incoming Call</span>
@@ -207,6 +232,24 @@ export default function CLIPopup({ clients = [] }) {
                   <Ticket className="h-3 w-3" /> New Ticket for {call.client.company_name}
                 </Button>
               </>
+            ) : call.vendor ? (
+              <>
+                <div className="flex items-start gap-3">
+                  <div className="h-9 w-9 rounded-full bg-purple-500/10 flex items-center justify-center flex-shrink-0">
+                    <Building2 className="h-4 w-4 text-purple-500" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-foreground text-sm truncate">{call.vendor.name}</p>
+                    {call.vendor.vendor_type && <p className="text-xs text-muted-foreground">{call.vendor.vendor_type}</p>}
+                    {call.vendor.phone && <p className="text-xs text-muted-foreground">{call.vendor.phone}</p>}
+                    <span className="text-xs px-1.5 py-0.5 rounded-full inline-block mt-0.5 bg-purple-500/10 text-purple-600">Vendor</span>
+                  </div>
+                  <Button size="sm" variant="outline" className="h-7 text-xs flex-shrink-0 gap-1"
+                    onClick={() => { window.location.href = `/vendors`; dismiss(call.id); }}>
+                    <ExternalLink className="h-3 w-3" /> Open
+                  </Button>
+                </div>
+              </>
             ) : (
               <>
                 <div className="flex items-start gap-3">
@@ -216,7 +259,7 @@ export default function CLIPopup({ clients = [] }) {
                   <div>
                     <p className="text-sm font-medium text-foreground">Unknown Caller</p>
                     <p className="text-xs text-muted-foreground">{formatPhone(call.from)}</p>
-                    <p className="text-xs text-muted-foreground mt-1">Number not found in client database.</p>
+                    <p className="text-xs text-muted-foreground mt-1">Number not found in client or vendor database.</p>
                   </div>
                 </div>
 
