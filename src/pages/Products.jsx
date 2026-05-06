@@ -104,10 +104,11 @@ export default function Products() {
     const untaxed = products.filter(p => p.taxable !== true);
     if (untaxed.length === 0) { alert("All products already have Taxable ticked."); return; }
     if (!confirm(`Set Taxable = true on ${untaxed.length} product(s)?`)) return;
-    // Batch updates in groups of 20 to avoid network overload
-    for (let i = 0; i < untaxed.length; i += 20) {
-      const batch = untaxed.slice(i, i + 20);
+    // Batch updates in groups of 5 with delay between batches to respect rate limits
+    for (let i = 0; i < untaxed.length; i += 5) {
+      const batch = untaxed.slice(i, i + 5);
       await Promise.all(batch.map(p => base44.entities.Product.update(p.id, { taxable: true })));
+      if (i + 5 < untaxed.length) await new Promise(r => setTimeout(r, 100)); // 100ms delay between batches
     }
     load();
   };
