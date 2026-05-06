@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
 import { X, Plus, Trash2, User, Link2 } from "lucide-react";
+import EmailDomainInput from "@/components/shared/EmailDomainInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
@@ -133,12 +134,16 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                   <p className="text-sm text-red-400">{saveError}</p>
                 </div>
               )}
-              {[["first_name", "First Name"], ["last_name", "Last Name"], ["email", "Email"], ["mobile", "Mobile"], ["home_phone", "Home No."], ["phone", "Business No."], ["website", "Website"]].map(([k, l]) => (
+              {[["first_name", "First Name"], ["last_name", "Last Name"], ["mobile", "Mobile"], ["home_phone", "Home No."], ["phone", "Business No."], ["website", "Website"]].map(([k, l]) => (
                 <div key={k}>
                   <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
                   <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
                 </div>
               ))}
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Email</label>
+                <EmailDomainInput value={form.email || ""} onChange={v => set("email", v)} />
+              </div>
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Client Type</label>
                 <select value={form.client_type || ""} onChange={e => set("client_type", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">

@@ -24,6 +24,7 @@ import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
 import TillModeSettings from "@/components/settings/TillModeSettings";
 import EPOSCategorySettings from "@/components/settings/EPOSCategorySettings";
+import EmailDomainSettings from "@/components/settings/EmailDomainSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -107,6 +108,7 @@ export default function Settings() {
     { key: "cli", label: "CLI / Caller ID", icon: Phone },
     { key: "email_templates", label: "Email Templates", icon: Mail },
     { key: "sms_templates", label: "SMS Templates", icon: MessageSquare },
+    { key: "email_domains", label: "Email Domains", icon: Mail },
   ];
 
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
@@ -304,6 +306,13 @@ export default function Settings() {
 
         {tab === "sms_templates" && (
           <SMSTemplateManager statuses={statuses} />
+        )}
+
+        {tab === "email_domains" && (
+          <div className="max-w-xl">
+            <h2 className="text-lg font-semibold text-foreground mb-4">Email Domains</h2>
+            <EmailDomainSettings />
+          </div>
         )}
 
         {tab === "syncro" && (
