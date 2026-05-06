@@ -198,7 +198,8 @@ export default function EPOS() {
   const updatePrice = (idx, price) => setCart(prev => prev.map((i, n) => n === idx ? { ...i, price: parseFloat(price) || 0 } : i));
 
   const subtotal = cart.reduce((s, i) => s + (i.price * i.qty), 0);
-  const vatAmount = cart.reduce((s, i) => s + (i.price * i.qty * (i.vat_rate / 100)), 0);
+  // vat_rate is already 0 on cart items when showVatInclusive is on (price includes VAT)
+  const vatAmount = cart.reduce((s, i) => s + (i.price * i.qty * ((i.vat_rate || 0) / 100)), 0);
   const total = subtotal + vatAmount;
   const totalPaid = paymentSplits.reduce((s, p) => s + parseFloat(p.amount || 0), 0);
   const remaining = total - totalPaid;
@@ -476,8 +477,8 @@ export default function EPOS() {
 
   const displayPrice = (p) => {
     const base = p.sell_price || 0;
-    if (!showVatInclusive) return base;
-    return base * (1 + getVatRate(p) / 100);
+    const vatRate = getVatRate(p);
+    return showVatInclusive ? +(base * (1 + vatRate / 100)).toFixed(2) : base;
   };
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
