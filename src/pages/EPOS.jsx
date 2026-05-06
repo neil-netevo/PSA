@@ -53,7 +53,7 @@ export default function EPOS() {
       setClients(cl);
       setSales(s);
       if (settings[0]?.value) {
-        try { setHiddenCategoryIds(new Set(JSON.parse(settings[0].value))); } catch {}
+        try { setHiddenCategoryIds(new Set(JSON.parse(settings[0].value).map(String))); } catch {}
       }
       // Find or create the Till1 Register client
       let till = cl.find(x => x.company_name === TILL_CLIENT_NAME);
@@ -80,7 +80,7 @@ export default function EPOS() {
       .map(([id]) => id);
   }, [sales]);
 
-  const l1Categories = categories.filter(c => !c.parent_id && !hiddenCategoryIds.has(c.id));
+  const l1Categories = categories.filter(c => !c.parent_id && !hiddenCategoryIds.has(String(c.id)));
   const l2Categories = categories.filter(c => c.parent_id === activeL1);
   const l3Categories = categories.filter(c => c.parent_id === activeL2);
 
