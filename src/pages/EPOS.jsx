@@ -116,11 +116,38 @@ export default function EPOS() {
     return result;
   };
 
+  // Build a map from any category ID to its top-level L1 ancestor
+  const categoryL1Map = useMemo(() => {
+    const map = {};
+    categories.forEach(c => {
+      if (!c.parent_id) {
+        map[c.id] = c.id; // L1 maps to itself
+      }
+    });
+    // Two passes to handle L2 and L3
+    for (let pass = 0; pass < 2; pass++) {
+      categories.forEach(c => {
+        if (c.parent_id && !map[c.id] && map[c.parent_id]) {
+          map[c.id] = map[c.parent_id];
+        }
+      });
+    }
+    return map;
+  }, [categories]);
+
   const filteredProducts = useMemo(() => {
     const q = search.toLowerCase();
     return products
       .filter(p => {
         if (q) return p.name?.toLowerCase().includes(q) || p.barcode?.includes(q) || p.sku?.toLowerCase().includes(q);
+        return true;
+      })
+      .filter(p => {
+        // Always hide products whose top-level category is hidden
+        if (p.category_id) {
+          const l1Id = String(categoryL1Map[p.category_id] || p.category_id);
+          if (hiddenCategoryIds.has(l1Id)) return false;
+        }
         return true;
       })
       .filter(p => {
@@ -137,7 +164,7 @@ export default function EPOS() {
         }
         return (a.name || "").localeCompare(b.name || "");
       });
-  }, [products, search, catFilter, inStockOnly, topSellerIds]);
+  }, [products, search, catFilter, inStockOnly, topSellerIds, hiddenCategoryIds, categoryL1Map]);
 
   const addToCart = (product, qty = 1) => {
     setCart(prev => {
