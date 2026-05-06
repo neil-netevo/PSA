@@ -44,63 +44,57 @@ function matchVendor(vendors, rawNumber) {
 
 export default function CLIPopup({ clients = [] }) {
   const [calls, setCalls] = useState([]);
-  const [clientsCache, setClientsCache] = useState(clients);
-  const [vendorsCache, setVendorsCache] = useState([]);
   const seenIds = useRef(new Set());
-  const callsRef = useRef(calls);
+  // Use refs for caches so handleNewCall always reads latest without stale closures
+  const clientsCacheRef = useRef([]);
+  const vendorsCacheRef = useRef([]);
 
-  // Update clients cache when they arrive
+  // Seed client cache from prop when available
   useEffect(() => {
     if (clients.length > 0) {
-      setClientsCache(clients);
+      clientsCacheRef.current = clients;
     }
   }, [clients]);
 
   const handleNewCall = useCallback(async (record) => {
     const { id, from } = record;
 
-    // Deduplicate by record ID — add to set immediately before any async work
     if (!from || seenIds.current.has(id)) return;
 
-    // Ignore internal extension numbers (5 digits or fewer) — these are outbound call echoes
+    // Ignore internal extension numbers (5 digits or fewer)
     const digits = String(from).replace(/\D/g, "");
     if (digits.length <= 5) {
-      // Silently acknowledge so it doesn't keep re-appearing
       try { await base44.entities.CLIQueue.update(id, { status: "acknowledged" }); } catch {}
       return;
     }
 
     seenIds.current.add(id);
 
-    // Normalize incoming number to strip spaces/formatting before matching
     const normalizedFrom = normalizePhone(from);
     if (!normalizedFrom) return;
 
     console.log("[CLIPopup] Incoming call from:", from, "normalized:", normalizedFrom);
 
-    // Always fetch fresh clients at match time — avoids stale/empty cache race condition
-    let freshClients = clientsCache;
-    if (freshClients.length === 0) {
-      try {
-        freshClients = await base44.entities.Client.list('company_name', 2000);
-        setClientsCache(freshClients);
-      } catch (err) {
-        console.error("[CLIPopup] Failed to fetch clients:", err);
-      }
+    // Always fetch fresh clients — never rely on potentially-stale cache
+    try {
+      const fresh = await base44.entities.Client.list('company_name', 2000);
+      clientsCacheRef.current = fresh;
+    } catch (err) {
+      console.error("[CLIPopup] Failed to fetch clients:", err);
     }
+
+    // Always fetch fresh vendors too
+    try {
+      const fresh = await base44.entities.Vendor.list('name', 500);
+      vendorsCacheRef.current = fresh;
+    } catch (err) {
+      console.error("[CLIPopup] Failed to fetch vendors:", err);
+    }
+
+    const freshClients = clientsCacheRef.current;
+    const freshVendors = vendorsCacheRef.current;
 
     console.log("[CLIPopup] Matching against", freshClients.length, "clients");
-
-    // Also fetch vendors if not cached
-    let freshVendors = vendorsCache;
-    if (freshVendors.length === 0) {
-      try {
-        freshVendors = await base44.entities.Vendor.list('name', 500);
-        setVendorsCache(freshVendors);
-      } catch (err) {
-        console.error("[CLIPopup] Failed to fetch vendors:", err);
-      }
-    }
 
     const client = matchClient(freshClients, normalizedFrom);
     const vendor = !client ? matchVendor(freshVendors, normalizedFrom) : null;
@@ -108,7 +102,6 @@ export default function CLIPopup({ clients = [] }) {
 
     setCalls(prev => [...prev, callEntry]);
 
-    // Fetch open tickets if client matched
     if (client) {
       try {
         const allTickets = await base44.entities.Ticket.filter({ client_id: client.id });
@@ -121,13 +114,7 @@ export default function CLIPopup({ clients = [] }) {
         console.error("[CLIPopup] Ticket fetch error:", err);
       }
     }
-
-
-  }, [clientsCache]);
-
-  useEffect(() => {
-    callsRef.current = calls;
-  }, [calls]);
+  }, []);
 
   useEffect(() => {
     const poll = async () => {
