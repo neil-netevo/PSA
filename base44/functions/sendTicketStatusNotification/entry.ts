@@ -33,6 +33,9 @@ Deno.serve(async (req) => {
     // Build message with workflow status details
     const statusLabel = workflow_status ? workflow_status.replace(/_/g, ' ').toUpperCase() : '';
     
+    // Only include items/details on first message (booked_in status)
+    const isFirstMessage = workflow_status === 'booked_in';
+    
     const messageBody = `
 Ticket #${ticket.ticket_number || ticket_id}
 
@@ -40,8 +43,8 @@ Status: ${statusLabel}
 
 ${content || ''}
 
-${ticket.parts && ticket.parts.length > 0 ? `
-Items with device:
+${isFirstMessage && ticket.parts && ticket.parts.length > 0 ? `
+Items left with device:
 ${ticket.parts.map(p => `• ${p.product_name || p.description}`).join('\n')}
 ` : ''}
 `.trim();
