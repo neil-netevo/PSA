@@ -182,11 +182,10 @@ export default function EPOS() {
     setCart(prev => {
       const existing = prev.find(i => i.product_id === product.id);
       if (existing) return prev.map(i => i.product_id === product.id ? { ...i, qty: i.qty + qty } : i);
+      // Always store the net (ex-VAT) price and the vat_rate — VAT is always shown separately in the cart
       const vatRate = getVatRate(product);
-      // When Inc. VAT is on, store price inclusive of VAT with vat_rate=0 so cart totals match displayed prices
-      const price = showVatInclusive ? product.sell_price * (1 + vatRate / 100) : (product.sell_price || 0);
-      const cartVatRate = showVatInclusive ? 0 : vatRate;
-      return [...prev, { product_id: product.id, name: product.name, price, vat_rate: cartVatRate, qty }];
+      const price = product.sell_price || 0;
+      return [...prev, { product_id: product.id, name: product.name, price, vat_rate: vatRate, qty }];
     });
   };
 
@@ -198,7 +197,6 @@ export default function EPOS() {
   const updatePrice = (idx, price) => setCart(prev => prev.map((i, n) => n === idx ? { ...i, price: parseFloat(price) || 0 } : i));
 
   const subtotal = cart.reduce((s, i) => s + (i.price * i.qty), 0);
-  // vat_rate is already 0 on cart items when showVatInclusive is on (price includes VAT)
   const vatAmount = cart.reduce((s, i) => s + (i.price * i.qty * ((i.vat_rate || 0) / 100)), 0);
   const total = subtotal + vatAmount;
   const totalPaid = paymentSplits.reduce((s, p) => s + parseFloat(p.amount || 0), 0);
@@ -475,10 +473,11 @@ export default function EPOS() {
     }
   };
 
+  // On tiles: show ex-VAT or inc-VAT price depending on checkbox
   const displayPrice = (p) => {
     const base = p.sell_price || 0;
-    const vatRate = getVatRate(p);
-    return showVatInclusive ? +(base * (1 + vatRate / 100)).toFixed(2) : base;
+    if (!showVatInclusive) return base;
+    return +(base * (1 + getVatRate(p) / 100)).toFixed(2);
   };
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
@@ -625,7 +624,7 @@ export default function EPOS() {
                 {p.photo_url && <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />}
                 <p className="text-sm font-medium text-foreground leading-snug">{p.name}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{p.sku}</p>
-                <p className="text-green-600 font-bold mt-1">£{displayPrice(p).toFixed(2)}{showVatInclusive && <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span>}</p>
+                <p className="text-green-600 font-bold mt-1">£{displayPrice(p).toFixed(2)}{showVatInclusive ? <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span> : <span className="text-xs font-normal text-muted-foreground ml-1">ex. VAT</span>}</p>
                 {p.stock_quantity !== undefined && p.product_type !== "Service" && (
                   <p className={`text-xs mt-0.5 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>
                     Stock: {p.stock_quantity}
@@ -645,7 +644,7 @@ export default function EPOS() {
                     Stock: {p.stock_quantity}
                   </p>
                 )}
-                <p className="text-green-600 font-bold text-sm flex-shrink-0">£{displayPrice(p).toFixed(2)}{showVatInclusive && <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span>}</p>
+                <p className="text-green-600 font-bold text-sm flex-shrink-0">£{displayPrice(p).toFixed(2)}{showVatInclusive ? <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span> : <span className="text-xs font-normal text-muted-foreground ml-1">ex. VAT</span>}</p>
               </button>
             ))}
         </div>
@@ -691,7 +690,7 @@ export default function EPOS() {
         </div>
 
         <div className="border-t border-border p-3 space-y-1 flex-shrink-0 bg-card">
-          <div className="flex justify-between text-sm text-muted-foreground"><span>Subtotal</span><span>£{subtotal.toFixed(2)}</span></div>
+          <div className="flex justify-between text-sm text-muted-foreground"><span>Subtotal (ex. VAT)</span><span>£{subtotal.toFixed(2)}</span></div>
           <div className="flex justify-between text-sm text-muted-foreground"><span>VAT</span><span>£{vatAmount.toFixed(2)}</span></div>
           <div className="flex justify-between text-lg font-bold text-foreground"><span>Total</span><span>£{total.toFixed(2)}</span></div>
           <div className="flex gap-2 pt-2">
