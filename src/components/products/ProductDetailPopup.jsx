@@ -4,22 +4,31 @@ import { base44 } from "@/api/base44Client";
 import { X, Package, Globe, ExternalLink, Phone, Mail, User, FileText, Building2, Tag, MapPin } from "lucide-react";
 import VendorPopup from "@/components/vendors/VendorPopup";
 
-export default function ProductDetailPopup({ productId, productName, onClose }) {
-  const [product, setProduct] = useState(null);
+export default function ProductDetailPopup({ product: initialProduct, productId, productName, onClose }) {
+  const [product, setProduct] = useState(initialProduct || null);
   const [vendors, setVendors] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialProduct);
   const [vendorPopup, setVendorPopup] = useState(null);
 
   useEffect(() => {
-    Promise.all([
-      productId ? base44.entities.Product.filter({ id: productId }).then(r => r[0] || null) : Promise.resolve(null),
-      base44.entities.Vendor.list()
-    ]).then(([prod, vs]) => {
-      setProduct(prod);
-      setVendors(vs);
-      setLoading(false);
-    }).catch(() => setLoading(false));
-  }, [productId]);
+    if (initialProduct) {
+      // If product passed directly, just load vendors
+      base44.entities.Vendor.list().then(vs => {
+        setVendors(vs);
+        setLoading(false);
+      }).catch(() => setLoading(false));
+    } else {
+      // Otherwise fetch by ID or name
+      Promise.all([
+        productId ? base44.entities.Product.filter({ id: productId }).then(r => r[0] || null) : Promise.resolve(null),
+        base44.entities.Vendor.list()
+      ]).then(([prod, vs]) => {
+        setProduct(prod);
+        setVendors(vs);
+        setLoading(false);
+      }).catch(() => setLoading(false));
+    }
+  }, [productId, initialProduct]);
 
   const findVendor = (name) => vendors.find(v => v.name === name);
 
