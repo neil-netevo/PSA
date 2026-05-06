@@ -82,15 +82,17 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
     onSelect(null);
   };
 
-  const handleNewClientSaved = async () => {
-    // Reload list and auto-select the newest client
+  const handleNewClientSaved = async (createdClient) => {
+    if (createdClient) {
+      // New client was just created, select it immediately
+      handleSelect(createdClient);
+      setShowAddClient(false);
+      return;
+    }
+    // Fallback: reload list (for edit or if client not passed)
     setLoading(true);
     const updated = await base44.entities.Client.list("company_name", 1000).finally(() => setLoading(false));
     setClients(updated);
-    const newest = [...updated].sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0];
-    if (newest) {
-      handleSelect(newest);
-    }
     setShowAddClient(false);
   };
 
