@@ -166,35 +166,21 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
         </div>
 
         <div className="p-3 space-y-2">
-          {/* Workflow Status & Notification */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Workflow Status</label>
-              <select
-                value={workflowStatus}
-                onChange={e => setWorkflowStatus(e.target.value)}
-                className="w-full bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
-                <option value="">Select status...</option>
-                <option value="booked_in">Booked In</option>
-                <option value="diagnosis">Diagnosis</option>
-                <option value="awaiting_parts">Awaiting Parts</option>
-                <option value="repair_in_progress">Repair In Progress</option>
-                <option value="ready_for_collection">Ready for Collection</option>
-                <option value="completed">Completed</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Notify Client</label>
-              <select
-                value={sendNotification}
-                onChange={e => setSendNotification(e.target.value)}
-                className="w-full bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
-                <option value="none">No Notification</option>
-                <option value="sms">SMS Only</option>
-                <option value="email">Email Only</option>
-                <option value="both">SMS & Email</option>
-              </select>
-            </div>
+          {/* Workflow Status */}
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Workflow Status</label>
+            <select
+              value={workflowStatus}
+              onChange={e => setWorkflowStatus(e.target.value)}
+              className="w-full bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
+              <option value="">Select status...</option>
+              <option value="booked_in">Booked In</option>
+              <option value="diagnosis">Diagnosis</option>
+              <option value="awaiting_parts">Awaiting Parts</option>
+              <option value="repair_in_progress">Repair In Progress</option>
+              <option value="ready_for_collection">Ready for Collection</option>
+              <option value="completed">Completed</option>
+            </select>
           </div>
 
           {/* Email subject */}
