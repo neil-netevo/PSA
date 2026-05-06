@@ -42,10 +42,10 @@ export default function EPOS() {
 
   useEffect(() => {
     Promise.all([
-      base44.entities.Product.list(),
-      base44.entities.ProductCategory.list(),
-      base44.entities.Client.filter({ status: "Active" }),
-      base44.entities.Sale.list("-created_date"),
+      base44.entities.Product.list('name', 2000),
+      base44.entities.ProductCategory.list('name', 200),
+      base44.entities.Client.filter({ status: "Active" }, 'company_name', 1000),
+      base44.entities.Sale.list("-created_date", 200),
       base44.entities.AppSetting.filter({ key: "epos_hidden_categories" }),
     ]).then(async ([p, c, cl, s, settings]) => {
       setProducts(p);
