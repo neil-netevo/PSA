@@ -458,7 +458,9 @@ export default function EPOS() {
   const displayPrice = (p) => {
     const base = p.sell_price || 0;
     if (!showVatInclusive) return base;
-    const rate = p.taxable === false ? 0 : (p.vat_rate ?? 20);
+    // taxable defaults to true; vat_rate defaults to 20 if not set or 0
+    const isTaxable = p.taxable !== false;
+    const rate = isTaxable ? (p.vat_rate > 0 ? p.vat_rate : 20) : 0;
     return base * (1 + rate / 100);
   };
 
