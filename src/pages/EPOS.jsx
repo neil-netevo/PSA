@@ -127,7 +127,7 @@ export default function EPOS() {
         if (catFilter === "TopSellers") {
           return topSellerIds.indexOf(a.id) - topSellerIds.indexOf(b.id);
         }
-        return 0;
+        return (a.name || "").localeCompare(b.name || "");
       });
   }, [products, search, catFilter, inStockOnly, topSellerIds]);
 
