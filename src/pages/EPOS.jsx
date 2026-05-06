@@ -38,6 +38,10 @@ export default function EPOS() {
   const paymentMethods = usePaymentMethods();
   const barcodeRef = useRef();
 
+  useEffect(() => {
+    barcodeRef.current?.focus();
+  }, []);
+
   const [hiddenCategoryIds, setHiddenCategoryIds] = useState(new Set());
 
   useEffect(() => {
