@@ -104,10 +104,10 @@ export default function Products() {
     const untaxed = products.filter(p => p.taxable !== true);
     if (untaxed.length === 0) { alert("All products already have Taxable ticked."); return; }
     if (!confirm(`Set Taxable = true on ${untaxed.length} product(s)?`)) return;
-    // Update sequentially with delay to respect rate limits
+    // Update sequentially with longer delay to respect rate limits
     for (const product of untaxed) {
       await base44.entities.Product.update(product.id, { taxable: true });
-      await new Promise(r => setTimeout(r, 50)); // 50ms delay between updates
+      await new Promise(r => setTimeout(r, 1000)); // 1 second delay between updates
     }
     load();
   };
