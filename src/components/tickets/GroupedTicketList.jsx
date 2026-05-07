@@ -101,7 +101,7 @@ export default function GroupedTicketList({
 
   const renderCell = (t, col) => {
     const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
-    if (col.key === "ticket_number") return <td key={col.key} style={style} className={`px-4 ${py} font-mono text-xs text-muted-foreground truncate`}>#{t.ticket_number || t.id?.slice(0, 6)}</td>;
+    if (col.key === "ticket_number") return <td key={col.key} style={style} className={`px-4 ${py} text-xs font-bold text-foreground truncate`}>#{t.ticket_number || t.id?.slice(0, 6)}</td>;
     if (col.key === "title") return (
       <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
         <div className="flex items-center gap-2">
