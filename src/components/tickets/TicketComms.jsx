@@ -155,7 +155,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
           {Object.entries(TYPE_CONFIG).map(([k, v]) => {
             const Icon = v.icon;
             return (
-              <button key={k} onClick={() => setNoteType(k)}
+              <button key={k} onClick={() => { setNoteType(k); if (k === "private") { setSendAsSMS(false); setSendAsEmail(false); } }}
                 className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium border-b-2 transition-colors ${
                   noteType === k ? `border-current ${v.color}` : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}>
@@ -175,12 +175,12 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
             </select>
           )}
           <div className="ml-auto flex items-center gap-2 px-3 py-2.5 border-l border-border">
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
-              <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); }} className="h-3.5 w-3.5 rounded border border-input" />
+            <label className={`flex items-center gap-1.5 text-xs cursor-pointer ${noteType === "private" ? "opacity-40 pointer-events-none" : "text-muted-foreground hover:text-foreground"}`}>
+              <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); }} disabled={noteType === "private"} className="h-3.5 w-3.5 rounded border border-input" />
               <MessageSquare className="h-3.5 w-3.5" /> SMS
             </label>
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
-              <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.email || "" }); setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`); } }} className="h-3.5 w-3.5 rounded border border-input" />
+            <label className={`flex items-center gap-1.5 text-xs cursor-pointer ${noteType === "private" ? "opacity-40 pointer-events-none" : "text-muted-foreground hover:text-foreground"}`}>
+              <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.email || "" }); setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`); } }} disabled={noteType === "private"} className="h-3.5 w-3.5 rounded border border-input" />
               <Mail className="h-3.5 w-3.5" /> Email
             </label>
           </div>
