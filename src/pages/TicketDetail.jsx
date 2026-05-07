@@ -741,7 +741,18 @@ export default function TicketDetail() {
     });
     setLinkedInvoices(prev => [...prev, inv]);
     setCreatingInvoice(false);
-    setEditInvoice(inv);
+    
+    // Navigate to invoices page with the new invoice modal open
+    navigate(`/invoices?highlight=${inv.id}`);
+    
+    // Check if invoice is paid in full and prompt to close ticket
+    if (inv.status === "Paid" || (inv.amount_paid || 0) >= (inv.total || 0)) {
+      const shouldClose = window.confirm("This invoice is paid in full. Would you like to close this ticket?");
+      if (shouldClose) {
+        setTicket(t => ({ ...t, status: "Closed" }));
+        await base44.entities.Ticket.update(ticket.id, { status: "Closed" });
+      }
+    }
   };
 
   const set = (k, v) => setTicket(t => ({ ...t, [k]: v }));
