@@ -84,8 +84,8 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
       }
     }
 
-    // Trigger notification if needed
-    if (sendNotification !== "none" && ticketId) {
+    // Trigger notification if needed (never for private notes)
+    if (noteType !== "private" && sendNotification !== "none" && ticketId) {
       await base44.functions.invoke("sendTicketStatusNotification", {
         ticket_id: ticketId,
         note_id: note.id,
@@ -95,13 +95,13 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
       }).catch(err => console.error("Notification failed:", err));
     }
 
-    // Send via backend if SMS or Email
+    // Send via backend if SMS or Email (never for private notes)
     let sendResult = null;
-    if (sendAsSMS && recipient.address) {
+    if (noteType !== "private" && sendAsSMS && recipient.address) {
       sendResult = await base44.functions.invoke("sendTicketSMS", {
         to: recipient.address, message: content.trim(), ticket_id: ticketId || null, note_id: note.id
       });
-    } else if (sendAsEmail && recipient.address) {
+    } else if (noteType !== "private" && sendAsEmail && recipient.address) {
       sendResult = await base44.functions.invoke("sendTicketEmail", {
         to: recipient.address, subject: emailSubject, body: content.trim(), ticket_id: ticketId || null, note_id: note.id
       });
@@ -210,16 +210,18 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
               ))}
             </select>
           )}
-          <div className="ml-auto flex items-center gap-2 px-3 py-2.5 border-l border-border">
-            <label className={`flex items-center gap-1.5 text-xs cursor-pointer ${noteType === "private" ? "opacity-40 pointer-events-none" : "text-muted-foreground hover:text-foreground"}`}>
-              <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); applyTemplateForStatus(workflowStatus, true, false); } }} disabled={noteType === "private"} className="h-3.5 w-3.5 rounded border border-input" />
-              <MessageSquare className="h-3.5 w-3.5" /> SMS
-            </label>
-            <label className={`flex items-center gap-1.5 text-xs cursor-pointer ${noteType === "private" ? "opacity-40 pointer-events-none" : "text-muted-foreground hover:text-foreground"}`}>
-              <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.email || "" }); setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`); applyTemplateForStatus(workflowStatus, false, true); } }} disabled={noteType === "private"} className="h-3.5 w-3.5 rounded border border-input" />
-              <Mail className="h-3.5 w-3.5" /> Email
-            </label>
-          </div>
+          {noteType !== "private" && (
+            <div className="ml-auto flex items-center gap-2 px-3 py-2.5 border-l border-border">
+              <label className="flex items-center gap-1.5 text-xs cursor-pointer text-muted-foreground hover:text-foreground">
+                <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); applyTemplateForStatus(workflowStatus, true, false); } }} className="h-3.5 w-3.5 rounded border border-input" />
+                <MessageSquare className="h-3.5 w-3.5" /> SMS
+              </label>
+              <label className="flex items-center gap-1.5 text-xs cursor-pointer text-muted-foreground hover:text-foreground">
+                <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.email || "" }); setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`); applyTemplateForStatus(workflowStatus, false, true); } }} className="h-3.5 w-3.5 rounded border border-input" />
+                <Mail className="h-3.5 w-3.5" /> Email
+              </label>
+            </div>
+          )}
         </div>
 
         <div className="p-3 space-y-2">
