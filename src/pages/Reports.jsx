@@ -59,6 +59,7 @@ export default function Reports() {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [invoiceProductFilter, setInvoiceProductFilter] = useState("");
   const [salesProductFilter, setSalesProductFilter] = useState("");
+  const [showYoYComparison, setShowYoYComparison] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -77,11 +78,28 @@ export default function Reports() {
 
   const range = getPeriodRange(period);
 
+  // Get previous year range for comparison
+  const getPreviousYearRange = (currentRange) => {
+    const prevStart = new Date(currentRange.start);
+    prevStart.setFullYear(prevStart.getFullYear() - 1);
+    const prevEnd = new Date(currentRange.end);
+    prevEnd.setFullYear(prevEnd.getFullYear() - 1);
+    return { start: prevStart, end: prevEnd };
+  };
+
+  const prevYearRange = showYoYComparison ? getPreviousYearRange(range) : null;
+
   // Apply period filter
   const filteredSales = sales.filter(s => inPeriod(s.created_date, range));
   const filteredInvoices = invoices.filter(i => inPeriod(i.invoice_date, range));
   const filteredTickets = tickets.filter(t => inPeriod(t.created_date, range));
   const filteredExpenses = expenses.filter(e => inPeriod(e.expense_date, range));
+
+  // Previous year data for comparison
+  const prevYearInvoices = showYoYComparison && prevYearRange ? invoices.filter(i => inPeriod(i.invoice_date, prevYearRange)) : [];
+  const prevYearPayments = showYoYComparison && prevYearRange ? 
+    invoices.flatMap(inv => (inv.payments || []).map(p => ({ ...p, invoice_id: inv.id })))
+      .filter(p => inPeriod(p.payment_date, prevYearRange)) : [];
 
   // Build chart buckets based on period
   const buildTimeSeries = (items, dateField, valueField) => {
@@ -179,9 +197,14 @@ export default function Reports() {
 
 
   const totalRevenue = filteredInvoices.filter(i => ["Paid", "Sent", "Partial"].includes(i.status)).reduce((s, i) => s + (i.total || 0), 0);
+  const prevYearTotalRevenue = prevYearInvoices.filter(i => ["Paid", "Sent", "Partial"].includes(i.status)).reduce((s, i) => s + (i.total || 0), 0);
   const totalSales = filteredSales.reduce((s, sale) => s + (sale.total || 0), 0);
   const openInvoices = invoices.filter(i => ["Sent", "Overdue", "Partial"].includes(i.status)).reduce((s, i) => s + ((i.total || 0) - (i.amount_paid || 0)), 0);
   const resolvedTickets = filteredTickets.filter(t => t.resolved_date).length;
+
+  // YoY comparison metrics
+  const revenueChange = prevYearTotalRevenue > 0 ? ((totalRevenue - prevYearTotalRevenue) / prevYearTotalRevenue * 100) : 0;
+  const revenueChangeFormatted = revenueChange >= 0 ? `+${revenueChange.toFixed(1)}%` : `${revenueChange.toFixed(1)}%`;
 
   // Financial & Reporting Metrics
   const totalExpenses = filteredExpenses.reduce((s, e) => s + (e.amount || 0), 0);
@@ -227,29 +250,42 @@ export default function Reports() {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-blue-500" /> Reports</h1>
-        <div className="flex gap-1 flex-wrap">
-          {PERIODS.map(p => (
-            <button key={p.value} onClick={() => setPeriod(p.value)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${period === p.value ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
-              {p.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-3 flex-wrap">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+            <input type="checkbox" checked={showYoYComparison} onChange={e => setShowYoYComparison(e.target.checked)} className="rounded" />
+            <span>Compare to Last Year</span>
+          </label>
+          <div className="flex gap-1 flex-wrap">
+            {PERIODS.map(p => (
+              <button key={p.value} onClick={() => setPeriod(p.value)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${period === p.value ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
          {[
-           { label: "Total Revenue", value: `£${totalRevenue.toFixed(0)}`, icon: TrendingUp, color: "green" },
+           { 
+             label: "Total Revenue", 
+             value: `£${totalRevenue.toFixed(0)}`, 
+             subValue: showYoYComparison ? `£${prevYearTotalRevenue.toFixed(0)} (${revenueChangeFormatted})` : null,
+             icon: TrendingUp, 
+             color: revenueChange >= 0 ? "green" : "red" 
+           },
            { label: "Total Expenses", value: `£${totalExpenses.toFixed(0)}`, icon: DollarSign, color: "red" },
            { label: "Net Profit", value: `£${netProfit.toFixed(0)}`, icon: LineChart, color: netProfit >= 0 ? "green" : "red" },
            { label: "Profit Margin", value: `${profitMargin}%`, icon: BarChart2, color: profitMargin >= 20 ? "green" : "yellow" },
            { label: "Outstanding", value: `£${openInvoices.toFixed(0)}`, icon: AlertCircle, color: openInvoices > 0 ? "red" : "green" },
            { label: "Tickets (Open)", value: filteredTickets.filter(t => !t.resolved_date).length, icon: Ticket, color: "blue" },
-         ].map(({ label, value, icon: Icon, color }) => (
+         ].map(({ label, value, subValue, icon: Icon, color }) => (
            <div key={label} className="bg-card border border-border rounded-xl p-3">
              <div className="flex flex-col">
                <p className="text-muted-foreground text-xs">{label}</p>
                <p className={`text-lg font-bold mt-1 text-${color}-500`}>{value}</p>
+               {subValue && <p className={`text-xs mt-0.5 ${subValue.includes('+') ? 'text-green-600' : 'text-red-600'}`}>{subValue}</p>}
              </div>
            </div>
          ))}
@@ -345,6 +381,13 @@ export default function Reports() {
            "amount_paid"
          );
 
+         // Previous year sales data for comparison
+         const prevYearSalesChartData = showYoYComparison ? buildTimeSeries(
+           prevYearInvoices.filter(i => i.amount_paid > 0),
+           "invoice_date",
+           "amount_paid"
+         ) : null;
+
          return (
          <div className="space-y-4">
            <div className="flex items-center gap-3">
@@ -359,13 +402,19 @@ export default function Reports() {
            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
              <div className="bg-card border border-border rounded-xl p-4">
                <h3 className="text-sm font-semibold text-foreground mb-1">Payments Received</h3>
-               <p className="text-xs text-muted-foreground mb-4">Based on invoice payments · {PERIODS.find(p => p.value === period)?.label}</p>
+               <p className="text-xs text-muted-foreground mb-4">
+                 Based on invoice payments · {PERIODS.find(p => p.value === period)?.label}
+                 {showYoYComparison && <span className="ml-2 text-blue-600 font-medium">Comparing to same period last year</span>}
+               </p>
                <ResponsiveContainer width="100%" height={200}>
                  <BarChart data={filteredSalesChartData}>
                    <XAxis dataKey="date" tick={tickStyle} />
                    <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
                    <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, "Received"]} />
-                   <Bar dataKey="total" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                   <Bar dataKey="total" fill="#3b82f6" radius={[4, 4, 0, 0]} name={new Date().getFullYear()} />
+                   {prevYearSalesChartData && (
+                     <Bar dataKey="total" data={prevYearSalesChartData} fill="#93c5fd" radius={[4, 4, 0, 0]} name={`${new Date().getFullYear() - 1}`} />
+                   )}
                  </BarChart>
                </ResponsiveContainer>
              </div>
