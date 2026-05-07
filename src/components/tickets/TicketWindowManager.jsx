@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
-import { X, Minus, Plus, Ticket, LayoutPanelLeft, Move, Maximize2, Minimize2 } from "lucide-react";
+import { X, Minus, Plus, Ticket, LayoutPanelLeft, Move, Maximize2, Minimize2, CalendarDays, Clock, MapPin } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { Link } from "react-router-dom";
 
 // Taskbar button for a minimised (or open) window
 function TaskbarItem({ win, clients, onRestore, onClose }) {
@@ -297,6 +299,91 @@ function FixedTicketPanel({ win, clients, onRefresh }) {
 
 const TASKBAR_MAX = 6;
 
+const TYPE_DOT = { Residential: "bg-green-500", Business: "bg-blue-500", Remote: "bg-purple-500" };
+
+function AppointmentBadge() {
+  const [todayAppts, setTodayAppts] = useState([]);
+  const [showPopup, setShowPopup] = useState(false);
+
+  useEffect(() => {
+    const load = () => {
+      const today = new Date();
+      base44.entities.Appointment.filter({ status: { $nin: ["Cancelled", "Completed"] } })
+        .then(appts => {
+          const todays = appts.filter(a => {
+            if (!a.start_time) return false;
+            const d = new Date(a.start_time);
+            return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
+          }).sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+          setTodayAppts(todays);
+        }).catch(() => {});
+    };
+    load();
+    const interval = setInterval(load, 60000);
+    return () => clearInterval(interval);
+  }, []);
+
+  if (todayAppts.length === 0) return null;
+
+  // Check if any appointment starts within the next 30 mins
+  const now = new Date();
+  const upcoming = todayAppts.some(a => {
+    const start = new Date(a.start_time);
+    const diff = (start - now) / 60000;
+    return diff > 0 && diff <= 30;
+  });
+
+  return (
+    <div className="relative flex-shrink-0">
+      <button
+        onClick={() => setShowPopup(p => !p)}
+        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+          upcoming
+            ? "bg-orange-100 border-orange-400 text-orange-700 dark:bg-orange-900/30 dark:border-orange-500 dark:text-orange-300 animate-pulse"
+            : "bg-blue-50 border-blue-300 text-blue-700 dark:bg-blue-900/20 dark:border-blue-600 dark:text-blue-300"
+        }`}
+      >
+        <CalendarDays className="h-3.5 w-3.5" />
+        <span>{todayAppts.length} today</span>
+        {upcoming && <Clock className="h-3 w-3" />}
+      </button>
+
+      {showPopup && (
+        <div className="absolute bottom-full mb-2 left-0 w-72 bg-card border border-border rounded-xl shadow-2xl z-[300] overflow-hidden">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-muted/50">
+            <span className="text-xs font-semibold text-foreground">Today's Appointments</span>
+            <Link to="/calendar" onClick={() => setShowPopup(false)} className="text-xs text-blue-500 hover:underline">View all</Link>
+          </div>
+          <div className="max-h-64 overflow-y-auto">
+            {todayAppts.map(a => {
+              const start = new Date(a.start_time);
+              const minsUntil = (start - now) / 60000;
+              const isImminent = minsUntil > 0 && minsUntil <= 30;
+              const isPast = minsUntil < 0;
+              return (
+                <Link key={a.id} to="/calendar" onClick={() => setShowPopup(false)}
+                  className={`flex items-start gap-2.5 px-3 py-2.5 hover:bg-muted transition-colors border-b border-border last:border-0 ${isImminent ? "bg-orange-50 dark:bg-orange-900/20" : ""}`}>
+                  <div className={`h-2 w-2 rounded-full mt-1.5 flex-shrink-0 ${TYPE_DOT[a.appointment_type] || "bg-slate-400"} ${isPast ? "opacity-40" : ""}`} />
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-xs font-medium text-foreground truncate ${isPast ? "opacity-50 line-through" : ""}`}>{a.title}</p>
+                    <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                      <Clock className="h-2.5 w-2.5" />
+                      {start.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                      {a.appointment_type && <span className="ml-1">· {a.appointment_type}</span>}
+                      {isImminent && <span className="text-orange-600 font-semibold ml-1">Soon!</span>}
+                    </p>
+                    {a.address && <p className="text-[10px] text-muted-foreground truncate flex items-center gap-0.5"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{a.address}</p>}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // The global manager — renders all windows + the taskbar
 export default function TicketWindowManager({ clients, onRefresh, userId }) {
   const [windows, setWindows] = useState([]);
@@ -342,6 +429,7 @@ export default function TicketWindowManager({ clients, onRefresh, userId }) {
               +{hiddenCount} more
             </button>
           )}
+          <AppointmentBadge />
           <div className="ml-auto flex-shrink-0">
             <button onClick={toggleMode} title="Switch to floating windows"
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-700 text-blue-600 dark:text-blue-400 text-xs font-medium hover:bg-blue-100 dark:hover:bg-blue-800/30 transition-colors">
@@ -380,6 +468,7 @@ export default function TicketWindowManager({ clients, onRefresh, userId }) {
             Show less
           </button>
         )}
+        <AppointmentBadge />
         <div className="ml-auto flex-shrink-0">
           <button onClick={toggleMode} title="Switch to fixed view"
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-muted text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">

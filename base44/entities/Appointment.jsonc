@@ -1,0 +1,77 @@
+{
+  "name": "Appointment",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
+    "appointment_type": {
+      "type": "string",
+      "title": "Type",
+      "enum": [
+        "Residential",
+        "Business",
+        "Remote"
+      ]
+    },
+    "start_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start Time"
+    },
+    "end_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End Time"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description / Notes"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "ticket_id": {
+      "type": "string",
+      "title": "Linked Ticket"
+    },
+    "assigned_to": {
+      "type": "string",
+      "title": "Assigned Engineer"
+    },
+    "address": {
+      "type": "string",
+      "title": "Address"
+    },
+    "reminder_sent": {
+      "type": "boolean",
+      "title": "Reminder Sent",
+      "default": false
+    },
+    "client_morning_note_sent": {
+      "type": "boolean",
+      "title": "Client Morning Note Sent",
+      "default": false
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Scheduled",
+        "Confirmed",
+        "In Progress",
+        "Completed",
+        "Cancelled"
+      ],
+      "default": "Scheduled"
+    }
+  },
+  "required": [
+    "title",
+    "start_time",
+    "end_time",
+    "appointment_type"
+  ]
+}

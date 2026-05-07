@@ -1,0 +1,220 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { X, Save, Loader2, MapPin, Calendar, Clock, User, Ticket } from "lucide-react";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+
+const TYPE_COLORS = {
+  Residential: "bg-green-100 text-green-800 border-green-300",
+  Business: "bg-blue-100 text-blue-800 border-blue-300",
+  Remote: "bg-purple-100 text-purple-800 border-purple-300",
+};
+
+export default function AppointmentModal({ appointment, onClose, onSave, defaultStart }) {
+  const toLocal = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const offset = d.getTimezoneOffset();
+    const local = new Date(d.getTime() - offset * 60000);
+    return local.toISOString().slice(0, 16);
+  };
+
+  const getDefaultEnd = (start) => {
+    if (!start) return "";
+    const d = new Date(start);
+    d.setHours(d.getHours() + 1);
+    return d.toISOString().slice(0, 16);
+  };
+
+  const defaultStartLocal = defaultStart ? toLocal(defaultStart) : toLocal(new Date().toISOString());
+
+  const [form, setForm] = useState(() => appointment ? {
+    ...appointment,
+    start_time: toLocal(appointment.start_time),
+    end_time: toLocal(appointment.end_time),
+  } : {
+    title: "",
+    appointment_type: "Business",
+    start_time: defaultStartLocal,
+    end_time: getDefaultEnd(defaultStartLocal),
+    description: "",
+    client_id: "",
+    ticket_id: "",
+    assigned_to: "",
+    address: "",
+    status: "Scheduled",
+  });
+
+  const [saving, setSaving] = useState(false);
+  const [client, setClient] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [linkedTickets, setLinkedTickets] = useState([]);
+
+  useEffect(() => {
+    base44.auth.me().then(me => {
+      if (me && !appointment) setForm(f => ({ ...f, assigned_to: f.assigned_to || me.full_name || me.email || "" }));
+    }).catch(() => {});
+    base44.entities.User.list().then(setUsers).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (form.client_id) {
+      base44.entities.Client.filter({ id: form.client_id }).then(r => setClient(r[0] || null)).catch(() => {});
+      base44.entities.Ticket.filter({ client_id: form.client_id }).then(r => setLinkedTickets(r.filter(t => t.status !== "Resolved"))).catch(() => {});
+    } else {
+      setClient(null);
+      setLinkedTickets([]);
+    }
+  }, [form.client_id]);
+
+  // Auto-fill address from client when type is Residential or Business
+  useEffect(() => {
+    if (client && !appointment && (form.appointment_type === "Residential" || form.appointment_type === "Business")) {
+      const addr = [client.address_line1, client.address_line2, client.city, client.postcode].filter(Boolean).join(", ");
+      if (addr) setForm(f => ({ ...f, address: f.address || addr }));
+    }
+  }, [client, form.appointment_type]);
+
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const save = async () => {
+    if (!form.title || !form.start_time || !form.end_time) return;
+    setSaving(true);
+    const data = {
+      ...form,
+      start_time: new Date(form.start_time).toISOString(),
+      end_time: new Date(form.end_time).toISOString(),
+    };
+    if (appointment?.id) {
+      await base44.entities.Appointment.update(appointment.id, data);
+    } else {
+      await base44.entities.Appointment.create(data);
+    }
+    setSaving(false);
+    onSave();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border flex-shrink-0">
+          <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-blue-500" />
+            {appointment ? "Edit Appointment" : "New Appointment"}
+          </h2>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto flex-1 px-5 py-4 space-y-4">
+          {/* Type pills */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Type</label>
+            <div className="flex gap-2">
+              {["Residential", "Business", "Remote"].map(t => (
+                <button key={t} onClick={() => set("appointment_type", t)}
+                  className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${form.appointment_type === t ? TYPE_COLORS[t] : "bg-background border-border text-muted-foreground hover:text-foreground"}`}>
+                  {t === "Residential" ? "🏠" : t === "Business" ? "🏢" : "💻"} {t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Title */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Title *</label>
+            <Input value={form.title} onChange={e => set("title", e.target.value)} placeholder="Appointment title" className="bg-background" />
+          </div>
+
+          {/* Start / End */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1"><Clock className="h-3 w-3" /> Start *</label>
+              <Input type="datetime-local" value={form.start_time} onChange={e => {
+                set("start_time", e.target.value);
+                if (!form.end_time || new Date(form.end_time) <= new Date(e.target.value)) {
+                  const d = new Date(e.target.value);
+                  d.setHours(d.getHours() + 1);
+                  set("end_time", d.toISOString().slice(0, 16));
+                }
+              }} className="bg-background text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1"><Clock className="h-3 w-3" /> End *</label>
+              <Input type="datetime-local" value={form.end_time} onChange={e => set("end_time", e.target.value)} className="bg-background text-sm" />
+            </div>
+          </div>
+
+          {/* Client */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
+            <ClientSearchPicker selectedClient={client} onSelect={c => { set("client_id", c?.id || ""); }} />
+          </div>
+
+          {/* Linked Ticket */}
+          {linkedTickets.length > 0 && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><Ticket className="h-3 w-3" /> Linked Ticket</label>
+              <select value={form.ticket_id} onChange={e => set("ticket_id", e.target.value)}
+                className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5">
+                <option value="">— None —</option>
+                {linkedTickets.map(t => (
+                  <option key={t.id} value={t.id}>#{t.ticket_number} — {t.title}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Assigned To */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><User className="h-3 w-3" /> Assigned Engineer</label>
+            <select value={form.assigned_to} onChange={e => set("assigned_to", e.target.value)}
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5">
+              <option value="">— Unassigned —</option>
+              {users.map(u => <option key={u.id} value={u.full_name || u.email}>{u.full_name || u.email}</option>)}
+            </select>
+          </div>
+
+          {/* Address (not shown for Remote) */}
+          {form.appointment_type !== "Remote" && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><MapPin className="h-3 w-3" /> Address</label>
+              <Input value={form.address} onChange={e => set("address", e.target.value)} placeholder="Visit address" className="bg-background" />
+            </div>
+          )}
+
+          {/* Status */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
+            <select value={form.status} onChange={e => set("status", e.target.value)}
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5">
+              {["Scheduled", "Confirmed", "In Progress", "Completed", "Cancelled"].map(s => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Notes</label>
+            <textarea value={form.description || ""} onChange={e => set("description", e.target.value)}
+              rows={3} placeholder="Additional notes..."
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex justify-end gap-2 px-5 py-3.5 border-t border-border flex-shrink-0">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={save} disabled={saving || !form.title || !form.start_time || !form.end_time}
+            className="bg-blue-600 hover:bg-blue-700 gap-1.5">
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {saving ? "Saving..." : appointment ? "Update" : "Create"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

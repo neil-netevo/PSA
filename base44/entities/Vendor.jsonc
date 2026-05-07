@@ -10,6 +10,7 @@
       "type": "string",
       "title": "Type",
       "enum": [
+        "Vendor",
         "Supplier",
         "Manufacturer",
         "Distributor",

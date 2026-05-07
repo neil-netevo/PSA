@@ -22,6 +22,10 @@
       "type": "string",
       "title": "Photo URL"
     },
+    "product_url": {
+      "type": "string",
+      "title": "Product / Order URL"
+    },
     "quantity": {
       "type": "number",
       "title": "Quantity",
