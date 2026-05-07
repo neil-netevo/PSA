@@ -4,28 +4,27 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    if (!user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const sr = base44.asServiceRole;
+    const settings = await sr.entities.AppSetting.filter({ key: 'ticket_counter' });
+    let currentNum = 0;
+
+    if (settings.length > 0) {
+      currentNum = parseInt(settings[0].value) || 0;
+      await sr.entities.AppSetting.update(settings[0].id, { value: String(currentNum + 1) });
+    } else {
+      // Bootstrap from existing tickets
+      const tickets = await sr.entities.Ticket.list();
+      const numbers = tickets
+        .map(t => { const m = t.ticket_number?.match(/\d+$/); return m ? parseInt(m[0]) : 0; })
+        .filter(n => n > 0);
+      currentNum = numbers.length > 0 ? Math.max(...numbers) : 24000;
+      await sr.entities.AppSetting.create({ key: 'ticket_counter', value: String(currentNum + 1), category: 'ticketing' });
     }
 
-    // Get all tickets sorted by ticket_number
-    const tickets = await base44.entities.Ticket.list();
-    
-    // Extract numeric part from ticket numbers (e.g., "24001" -> 24001)
-    const numbers = tickets
-      .map(ticket => {
-        const match = ticket.ticket_number?.match(/\d+$/);
-        return match ? parseInt(match[0]) : 0;
-      })
-      .filter(n => n > 0)
-      .sort((a, b) => b - a);
-    
-    // Get next number, start at 24001 if no tickets exist
-    const nextNum = Math.max(numbers[0] || 24000, 24000) + 1;
-    const nextTicketNumber = String(nextNum);
-
-    return Response.json({ ticket_number: nextTicketNumber });
+    const ticket_number = String(currentNum + 1);
+    return Response.json({ ticket_number });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

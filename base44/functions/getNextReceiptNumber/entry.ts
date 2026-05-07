@@ -3,27 +3,27 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    
-    // Get the last EPOS sale to determine next number
-    const lastSale = await base44.asServiceRole.entities.Sale.list(
-      '-created_date',
-      1
-    );
-    
-    let nextNum = 1;
-    if (lastSale && lastSale.length > 0) {
-      const lastSaleNum = lastSale[0].sale_number || '';
-      const match = lastSaleNum.match(/EPOS(\d+)$/);
-      if (match) {
-        nextNum = parseInt(match[1], 10) + 1;
-      }
+    const sr = base44.asServiceRole;
+
+    const settings = await sr.entities.AppSetting.filter({ key: 'receipt_counter' });
+    let currentNum = 0;
+
+    if (settings.length > 0) {
+      currentNum = parseInt(settings[0].value) || 0;
+      await sr.entities.AppSetting.update(settings[0].id, { value: String(currentNum + 1) });
+    } else {
+      // Bootstrap from existing sales
+      const sales = await sr.entities.Sale.list();
+      const numbers = sales
+        .map(s => { const m = s.sale_number?.match(/\d+$/); return m ? parseInt(m[0]) : 0; })
+        .filter(n => n > 0);
+      currentNum = numbers.length > 0 ? Math.max(...numbers) : 0;
+      await sr.entities.AppSetting.create({ key: 'receipt_counter', value: String(currentNum + 1), category: 'epos' });
     }
-    
-    const saleNumber = `EPOS${String(nextNum).padStart(6, '0')}`;
-    
-    return Response.json({ sale_number: saleNumber });
+
+    const sale_number = `EPOS${String(currentNum + 1).padStart(6, '0')}`;
+    return Response.json({ sale_number });
   } catch (error) {
-    console.error('Error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });
