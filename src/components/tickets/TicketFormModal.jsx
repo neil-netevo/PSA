@@ -1022,10 +1022,6 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const actionBar = (
     <div className="flex items-center gap-2 flex-wrap">
       {autoSaving && <span className="text-xs text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />Auto-saving…</span>}
-      <label className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
-        <input type="checkbox" checked={form.notify_client_on_status_change || false} onChange={e => set("notify_client_on_status_change", e.target.checked)} className="h-3.5 w-3.5 rounded border border-input" />
-        <span>SMS Updates</span>
-      </label>
       {!embedded && onNewTicket && (
         <Button onClick={onNewTicket} size="sm" variant="outline" className="gap-1.5">
           <Plus className="h-3.5 w-3.5" /> New Ticket
