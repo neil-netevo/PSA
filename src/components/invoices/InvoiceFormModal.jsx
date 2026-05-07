@@ -243,7 +243,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             <Button variant="outline" onClick={onClose}>Close</Button>
             {!isPaid && (
               <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-                {saving ? "Saving..." : isTemplate ? "Save Template" : "Save Invoice"}
+                {saving ? "Saving..." : isTemplate ? "Save Template" : "Save"}
               </Button>
             )}
             <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
