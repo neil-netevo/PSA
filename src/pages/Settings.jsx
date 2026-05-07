@@ -26,6 +26,7 @@ import TillModeSettings from "@/components/settings/TillModeSettings";
 import EPOSCategorySettings from "@/components/settings/EPOSCategorySettings";
 import EmailDomainSettings from "@/components/settings/EmailDomainSettings";
 import ManufacturerSettings from "@/components/settings/ManufacturerSettings";
+import SLAPolicyManager from "@/components/settings/SLAPolicyManager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -201,35 +202,7 @@ export default function Settings() {
         )}
 
         {tab === "sla" && (
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-foreground">SLA Policies</h2>
-              <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={async () => {
-                const name = prompt("Policy name?");
-                if (!name) return;
-                const p = await base44.entities.SLAPolicy.create({ name, response_time_critical: 1, response_time_high: 4, response_time_medium: 8, response_time_low: 24, business_hours_only: true });
-                setSLAPolicies(prev => [...prev, p]);
-              }}><Plus className="h-4 w-4 mr-1" /> Add Policy</Button>
-            </div>
-            {slaPolices.map(policy => (
-              <div key={policy.id} className="bg-card border border-border rounded-xl p-4 mb-3">
-                <h3 className="font-medium text-foreground mb-3">{policy.name}</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                  {["critical", "high", "medium", "low"].map(p => (
-                    <div key={p} className="bg-muted rounded-lg p-2">
-                      <p className="text-xs text-muted-foreground capitalize mb-1">{p} Response</p>
-                      <p className="text-foreground font-medium">{policy[`response_time_${p}`] || "-"}h</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <span className={`px-2 py-0.5 rounded text-xs ${policy.business_hours_only ? "bg-blue-500/20 text-blue-600" : "bg-muted text-muted-foreground"}`}>
-                    {policy.business_hours_only ? "Business Hours Only" : "24/7"}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+          <SLAPolicyManager policies={slaPolices} setPolicies={setSLAPolicies} />
         )}
 
         {tab === "workflows" && (
