@@ -67,6 +67,13 @@ export default function NotificationBell({ userEmail }) {
     setNotifications(prev => prev.filter(x => x.id !== n.id));
   };
 
+  const clearAll = async () => {
+    // List all notifications (no user filter) and delete them all
+    const all = await base44.entities.Notification.list();
+    await Promise.all(all.map(n => base44.entities.Notification.delete(n.id)));
+    setNotifications([]);
+  };
+
   return (
     <div className="relative" ref={panelRef}>
       <Button variant="ghost" size="icon" className="relative" onClick={() => setOpen(o => !o)}>
@@ -89,11 +96,18 @@ export default function NotificationBell({ userEmail }) {
                 <span className="bg-red-500 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">{unreadCount}</span>
               )}
             </div>
-            {unreadCount > 0 && (
-              <button onClick={markAllRead} className="flex items-center gap-1 text-xs text-primary hover:underline">
-                <CheckCheck className="h-3 w-3" /> Mark all read
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {unreadCount > 0 && (
+                <button onClick={markAllRead} className="flex items-center gap-1 text-xs text-primary hover:underline">
+                  <CheckCheck className="h-3 w-3" /> Mark all read
+                </button>
+              )}
+              {notifications.length > 0 && (
+                <button onClick={clearAll} className="flex items-center gap-1 text-xs text-red-500 hover:underline">
+                  <X className="h-3 w-3" /> Clear all
+                </button>
+              )}
+            </div>
           </div>
 
           {/* List */}
