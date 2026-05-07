@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { ChevronDown, ChevronUp, Lock, RotateCcw, CheckSquare, Square, Pencil, Check, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Lock, RotateCcw, CheckSquare, Square, Pencil, Check, X, UserCog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MODULES, ROLES, ROLE_DEFAULTS } from "./RolePermissionsMatrix";
@@ -18,15 +18,29 @@ const ROLE_ICONS = {
 export default function UserCard({ user, permission, onRefresh, currentUserEmail }) {
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [editingUsername, setEditingUsername] = useState(false);
-  const [usernameVal, setUsernameVal] = useState(user.username || "");
+  const [editingInfo, setEditingInfo] = useState(false);
+  const [infoVals, setInfoVals] = useState({
+    full_name: user.full_name || "",
+    username: user.username || "",
+  });
 
-  const saveUsername = async () => {
+  const saveInfo = async () => {
     setSaving(true);
-    await base44.entities.User.update(user.id, { username: usernameVal.trim() });
-    setEditingUsername(false);
+    const updates = {};
+    if (infoVals.full_name.trim()) updates.full_name = infoVals.full_name.trim();
+    if (infoVals.username.trim()) updates.username = infoVals.username.trim();
+    if (Object.keys(updates).length > 0) {
+      await base44.entities.User.update(user.id, updates);
+      Object.assign(user, updates);
+    }
+    setEditingInfo(false);
     await onRefresh();
     setSaving(false);
+  };
+
+  const cancelInfo = () => {
+    setInfoVals({ full_name: user.full_name || "", username: user.username || "" });
+    setEditingInfo(false);
   };
 
   const role = permission?.role || user.role || "Technician";
@@ -72,47 +86,58 @@ export default function UserCard({ user, permission, onRefresh, currentUserEmail
 
   const avatarColors = ["bg-blue-500", "bg-purple-500", "bg-green-500", "bg-orange-500", "bg-pink-500", "bg-cyan-500"];
   const avatarColor = avatarColors[user.email?.charCodeAt(0) % avatarColors.length] || "bg-blue-500";
-  const initials = (user.full_name || user.email || "?").slice(0, 2).toUpperCase();
+  const displayName = user.full_name || user.username || user.email || "?";
+  const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
     <div className={`bg-card border rounded-2xl overflow-hidden transition-all ${saving ? "opacity-60 pointer-events-none" : ""} ${expanded ? "border-blue-500/30 shadow-md shadow-blue-500/5" : "border-border"}`}>
       {/* Header row */}
       <div className="flex items-center gap-4 p-4">
-        <div className={`h-10 w-10 rounded-xl ${avatarColor}/20 flex items-center justify-center text-sm font-bold flex-shrink-0`}
-          style={{ color: `var(--tw-ring-color)` }}>
-          <span className={`${avatarColor} bg-opacity-0 text-white w-full h-full flex items-center justify-center rounded-xl ${avatarColor.replace('bg-', 'bg-')}`}
-            style={{ background: 'transparent' }}>
-            <span className={`font-semibold text-sm ${avatarColor.replace('bg-', 'text-')}`}>{initials}</span>
-          </span>
+        <div className={`h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 ${avatarColor}`}>
+          <span className="font-semibold text-sm text-white">{initials}</span>
         </div>
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="font-semibold text-foreground text-sm truncate">{user.full_name || "Unnamed User"}</p>
-            {isSelf && <span className="text-xs bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded font-medium">You</span>}
-          </div>
-          <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-          <div className="flex items-center gap-1 mt-0.5">
-            {editingUsername ? (
-              <>
+          {editingInfo ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5">
                 <Input
-                  value={usernameVal}
-                  onChange={e => setUsernameVal(e.target.value)}
-                  onKeyDown={e => { if (e.key === "Enter") saveUsername(); if (e.key === "Escape") setEditingUsername(false); }}
-                  placeholder="Display name (e.g. Neil)"
-                  className="h-6 text-xs px-2 w-32"
+                  value={infoVals.full_name}
+                  onChange={e => setInfoVals(v => ({ ...v, full_name: e.target.value }))}
+                  placeholder="Full name"
+                  className="h-7 text-xs px-2 w-36"
                   autoFocus
                 />
-                <button onClick={saveUsername} className="text-green-500 hover:text-green-600"><Check className="h-3.5 w-3.5" /></button>
-                <button onClick={() => { setEditingUsername(false); setUsernameVal(user.username || ""); }} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-              </>
-            ) : (
-              <button onClick={() => setEditingUsername(true)} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors">
-                <Pencil className="h-3 w-3" />
-                <span>{user.username ? `"${user.username}"` : "Set display name"}</span>
-              </button>
-            )}
-          </div>
+                <Input
+                  value={infoVals.username}
+                  onChange={e => setInfoVals(v => ({ ...v, username: e.target.value }))}
+                  placeholder="Display name (e.g. Charlie)"
+                  className="h-7 text-xs px-2 w-36"
+                  onKeyDown={e => { if (e.key === "Enter") saveInfo(); if (e.key === "Escape") cancelInfo(); }}
+                />
+                <button onClick={saveInfo} className="text-green-500 hover:text-green-600 flex-shrink-0"><Check className="h-4 w-4" /></button>
+                <button onClick={cancelInfo} className="text-muted-foreground hover:text-foreground flex-shrink-0"><X className="h-4 w-4" /></button>
+              </div>
+              <p className="text-xs text-muted-foreground">{user.email}</p>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2">
+                <p className="font-semibold text-foreground text-sm truncate">{user.full_name || <span className="text-muted-foreground italic">No name set</span>}</p>
+                {isSelf && <span className="text-xs bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded font-medium">You</span>}
+              </div>
+              <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+              <div className="flex items-center gap-1 mt-0.5">
+                <button
+                  onClick={() => setEditingInfo(true)}
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <Pencil className="h-3 w-3" />
+                  <span>{user.username ? `"${user.username}"` : "Set display name"}</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">

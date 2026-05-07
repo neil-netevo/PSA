@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { Mail, Loader2, CheckCircle2, XCircle, UserPlus, Info } from "lucide-react";
+import { Mail, Loader2, CheckCircle2, XCircle, UserPlus, Info, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ROLES, ROLE_DEFAULTS } from "./RolePermissionsMatrix";
@@ -28,6 +28,7 @@ export { ROLE_COLORS };
 export default function InviteUserPanel({ onInvited }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("Technician");
+  const [passwordPolicy, setPasswordPolicy] = useState("must_change"); // "must_change" | "fixed"
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState(null);
   const [msg, setMsg] = useState("");
@@ -42,11 +43,13 @@ export default function InviteUserPanel({ onInvited }) {
         user_email: email,
         role,
         permissions: ROLE_DEFAULTS[role] || {},
+        password_policy: passwordPolicy,
       });
       setStatus("success");
-      setMsg(`Invitation sent to ${email}`);
+      setMsg(`Invitation sent to ${email}${passwordPolicy === "must_change" ? " — they will be asked to set their own password" : ""}`);
       setEmail("");
       setRole("Technician");
+      setPasswordPolicy("must_change");
       onInvited?.();
     } catch (err) {
       setStatus("error");
@@ -87,10 +90,43 @@ export default function InviteUserPanel({ onInvited }) {
         </Button>
       </div>
 
-      {/* Role description hint */}
-      <div className="flex items-start gap-2 bg-muted/40 rounded-lg px-3 py-2.5">
-        <Info className="h-3.5 w-3.5 text-muted-foreground mt-0.5 flex-shrink-0" />
-        <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{role}:</span> {ROLE_DESCRIPTIONS[role]}</p>
+      {/* Password policy + role hint row */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        {/* Password policy */}
+        <div className="flex items-center gap-2 bg-muted/40 rounded-lg px-3 py-2.5 flex-1">
+          <KeyRound className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+          <span className="text-xs text-muted-foreground font-medium mr-1">Password:</span>
+          <div className="flex gap-2">
+            <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+              <input
+                type="radio"
+                name="passwordPolicy"
+                value="must_change"
+                checked={passwordPolicy === "must_change"}
+                onChange={() => setPasswordPolicy("must_change")}
+                className="accent-blue-500"
+              />
+              <span className={passwordPolicy === "must_change" ? "text-foreground font-medium" : "text-muted-foreground"}>User sets own password</span>
+            </label>
+            <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+              <input
+                type="radio"
+                name="passwordPolicy"
+                value="fixed"
+                checked={passwordPolicy === "fixed"}
+                onChange={() => setPasswordPolicy("fixed")}
+                className="accent-blue-500"
+              />
+              <span className={passwordPolicy === "fixed" ? "text-foreground font-medium" : "text-muted-foreground"}>Fixed (admin-set)</span>
+            </label>
+          </div>
+        </div>
+
+        {/* Role description hint */}
+        <div className="flex items-start gap-2 bg-muted/40 rounded-lg px-3 py-2.5 flex-1">
+          <Info className="h-3.5 w-3.5 text-muted-foreground mt-0.5 flex-shrink-0" />
+          <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{role}:</span> {ROLE_DESCRIPTIONS[role]}</p>
+        </div>
       </div>
 
       {status && (

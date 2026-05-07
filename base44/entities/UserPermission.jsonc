@@ -32,6 +32,16 @@
     "working_hours_only": {
       "type": "boolean",
       "title": "Working Hours Only Access"
+    },
+    "password_policy": {
+      "type": "string",
+      "title": "Password Policy",
+      "enum": [
+        "must_change",
+        "fixed"
+      ],
+      "default": "must_change",
+      "description": "Whether the user must set their own password or use a fixed admin-set password"
     }
   },
   "required": [

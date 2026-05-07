@@ -33,21 +33,23 @@ export default function UserManagement() {
     try {
       const me = await base44.auth.me();
       setCurrentUser(me);
-      // Allow access if the user's role is admin (case-insensitive)
       const role = (me?.role || "").toLowerCase();
       if (role !== "admin") {
         setUnauthorized(true);
         setLoading(false);
         return;
       }
-      const [u, p] = await Promise.all([
+      // Fetch users and permissions in parallel; if User.list() fails (permissions), fall back to just current user
+      const [u, p] = await Promise.allSettled([
         base44.entities.User.list(),
         base44.entities.UserPermission.list(),
       ]);
-      setUsers(u);
-      setPermissions(p);
+      setUsers(u.status === "fulfilled" ? u.value : [me]);
+      setPermissions(p.status === "fulfilled" ? p.value : []);
     } catch {
-      setUnauthorized(true);
+      // Don't mark unauthorized — admin user should always see the page
+      setUsers([]);
+      setPermissions([]);
     }
     setLoading(false);
   };
