@@ -1030,18 +1030,18 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     }
   };
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (pendingCommsRef.current?.content) {
       setPendingCommsDialog({ action: "close" });
     } else {
       onClose();
     }
-  };
+  }, [onClose]);
 
   // Expose handleClose to parent (e.g. TicketWindowManager chrome)
   useEffect(() => {
     if (closeRef) closeRef.current = handleClose;
-  });
+  }, [closeRef, handleClose]);
 
   const offset = stackIndex * 28;
   const modalStyle = pos

@@ -59,6 +59,11 @@ function TicketWindow({ win, clients, onRefresh }) {
     }
   };
 
+  const onCloseStable = useCallback(() => ticketWindowStore.close(win.id), [win.id]);
+  const onSaveStable = useCallback((opts) => { setIsDirty(false); if (!opts?.noClose) ticketWindowStore.close(win.id); onRefresh(); }, [win.id, onRefresh]);
+  const onNewTicketStable = useCallback(() => ticketWindowStore.open(null), []);
+  const onAutoSaveStable = useCallback((savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }, [win.id]);
+
   // Snapshot cascade offset once on mount so bringToFront doesn't shift position
   const cascadeStep = useRef(((win.zIndex - 100) % 8) * 24).current;
 
@@ -182,10 +187,10 @@ function TicketWindow({ win, clients, onRefresh }) {
         <TicketFormModal
           ticket={win.ticket}
           clients={clients}
-          onClose={() => ticketWindowStore.close(win.id)}
-          onSave={(opts) => { setIsDirty(false); if (!opts?.noClose) ticketWindowStore.close(win.id); onRefresh(); }}
-          onNewTicket={() => ticketWindowStore.open(null)}
-          onAutoSave={(savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }}
+          onClose={onCloseStable}
+          onSave={onSaveStable}
+          onNewTicket={onNewTicketStable}
+          onAutoSave={onAutoSaveStable}
           onDirtyChange={setIsDirty}
           embedded={true}
           closeRef={modalCloseRef}
@@ -248,6 +253,11 @@ function FixedTicketPanel({ win, clients, onRefresh }) {
     }
   };
 
+  const onCloseStable = useCallback(() => ticketWindowStore.close(win.id), [win.id]);
+  const onSaveStable = useCallback((opts) => { setIsDirty(false); if (!opts?.noClose) ticketWindowStore.close(win.id); onRefresh(); }, [win.id, onRefresh]);
+  const onNewTicketStable = useCallback(() => ticketWindowStore.open(null), []);
+  const onAutoSaveStable = useCallback((savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }, [win.id]);
+
   if (win.minimised) return null;
 
   return (
@@ -255,10 +265,10 @@ function FixedTicketPanel({ win, clients, onRefresh }) {
       <TicketFormModal
         ticket={win.ticket}
         clients={clients}
-        onClose={() => ticketWindowStore.close(win.id)}
-        onSave={(opts) => { setIsDirty(false); if (!opts?.noClose) ticketWindowStore.close(win.id); onRefresh(); }}
-        onNewTicket={() => ticketWindowStore.open(null)}
-        onAutoSave={(savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }}
+        onClose={onCloseStable}
+        onSave={onSaveStable}
+        onNewTicket={onNewTicketStable}
+        onAutoSave={onAutoSaveStable}
         onDirtyChange={setIsDirty}
         embedded={true}
         closeRef={modalCloseRef}
