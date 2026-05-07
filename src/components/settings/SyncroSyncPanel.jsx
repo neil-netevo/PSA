@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, CheckCircle2, AlertCircle, Loader2, RotateCcw, Calendar, Link2, Barcode } from "lucide-react";
+import { RefreshCw, CheckCircle2, AlertCircle, Loader2, RotateCcw, Calendar, Link2, Barcode, FileText } from "lucide-react";
 
 function SyncProgress({ progress }) {
   const percent = progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
@@ -23,7 +23,8 @@ function SyncProgress({ progress }) {
 
 export default function SyncroSyncPanel() {
   const [barcodeResult, setBarcodeResult] = useState(null);
-  const [status, setStatus] = useState(null); // null | 'running' | 'fixing' | 'linking' | 'syncing_barcodes' | 'done' | 'fixed' | 'linked' | 'barcodes_done' | 'error'
+  const [estimateResult, setEstimateResult] = useState(null);
+  const [status, setStatus] = useState(null); // null | 'running' | 'fixing' | 'linking' | 'syncing_barcodes' | 'syncing_estimates' | 'done' | 'fixed' | 'linked' | 'barcodes_done' | 'estimates_done' | 'error'
   const [progress, setProgress] = useState({ current: 0, total: 0, created: 0, updated: 0, notes: 0, errors: [] });
   const [savedProgress, setSavedProgress] = useState(null); // { lastCompletedPage, totalPages }
   const [fixResult, setFixResult] = useState(null);
@@ -269,6 +270,63 @@ export default function SyncroSyncPanel() {
               ? `Page ${barcodeResult.page} of ${barcodeResult.totalPages} · ${barcodeResult.updated} updated so far...`
               : `Done: ${barcodeResult.updated} barcodes updated · ${barcodeResult.notFound} products not matched`}
             {barcodeResult.errors?.length > 0 && <span className="text-red-500 ml-2">({barcodeResult.errors.length} errors)</span>}
+          </div>
+        )}
+      </div>
+
+      {/* Sync Estimates / Quotes from Syncro */}
+      <div className="border-t border-border pt-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-foreground">Sync Estimates (Quotes)</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Import all Syncro estimates as Quotes, including line items, status, approval info and ticket links.
+            </p>
+          </div>
+          <Button
+            onClick={async () => {
+              setStatus('syncing_estimates');
+              setEstimateResult(null);
+              let page = 1;
+              let totalPages = 1;
+              let totalCreated = 0;
+              let totalUpdated = 0;
+              let allErrors = [];
+              do {
+                try {
+                  const res = await base44.functions.invoke('syncroImportEstimates', { page });
+                  const d = res.data;
+                  totalCreated += d.created || 0;
+                  totalUpdated += d.updated || 0;
+                  allErrors = allErrors.concat(d.errors || []);
+                  totalPages = d.totalPages || 1;
+                  setEstimateResult({ created: totalCreated, updated: totalUpdated, page, totalPages, errors: allErrors });
+                  if (!d.hasMore) break;
+                  page++;
+                  await new Promise(r => setTimeout(r, 400));
+                } catch (e) {
+                  allErrors.push(e.message);
+                  break;
+                }
+              } while (page <= totalPages);
+              setStatus('estimates_done');
+            }}
+            disabled={['running', 'fixing', 'linking', 'syncing_barcodes', 'syncing_estimates'].includes(status)}
+            variant="outline"
+            size="sm"
+            className="gap-1.5 flex-shrink-0"
+          >
+            {status === 'syncing_estimates'
+              ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Syncing...</>
+              : <><FileText className="h-3.5 w-3.5" /> Sync Estimates</>}
+          </Button>
+        </div>
+        {estimateResult && (
+          <div className="mt-2 text-xs text-muted-foreground">
+            {status === 'syncing_estimates'
+              ? `Page ${estimateResult.page} of ${estimateResult.totalPages} · ${estimateResult.created} created · ${estimateResult.updated} updated...`
+              : `Done: ${estimateResult.created} quotes created · ${estimateResult.updated} updated`}
+            {estimateResult.errors?.length > 0 && <span className="text-red-500 ml-2">({estimateResult.errors.length} errors)</span>}
           </div>
         )}
       </div>
