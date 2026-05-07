@@ -8,7 +8,7 @@ const TYPE_CONFIG = {
   public:  { label: "Public Note",  icon: Globe, color: "text-blue-600",   bg: "bg-blue-50 border-blue-300",      badge: "bg-blue-100 text-blue-800",     text: "text-blue-900" },
 };
 
-export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
+export default function TicketComms({ ticketId, ticket, client, onSendNote, onPendingChange }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
   const [noteType, setNoteType] = useState("private");
@@ -127,6 +127,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
     setSendAsEmail(false);
     setEmailSubject("");
     setSaving(false);
+    if (onPendingChange) onPendingChange(false, "", false, false, { name: "", address: "" });
   };
 
   const deleteNote = async (id) => {
@@ -261,7 +262,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
 
           <textarea
             value={content}
-            onChange={e => setContent(e.target.value)}
+            onChange={e => { setContent(e.target.value); if (onPendingChange) onPendingChange(!!e.target.value.trim(), e.target.value.trim(), sendAsSMS, sendAsEmail, recipient); }}
             placeholder={noteType === "sms" ? "Type SMS message..." : noteType === "email" ? "Type email body..." : "Add a note..."}
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring"

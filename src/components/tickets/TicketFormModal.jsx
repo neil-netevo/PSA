@@ -811,6 +811,9 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [sidebarEditAsset, setSidebarEditAsset] = useState(null);
   const [sidebarEditInvoice, setSidebarEditInvoice] = useState(null);
   const [commsNoteCount, setCommsNoteCount] = useState(0);
+  const [pendingComms, setPendingComms] = useState(null); // { content, sendAsSMS, sendAsEmail, recipient }
+  const [pendingCommsDialog, setPendingCommsDialog] = useState(null); // { action: "save"|"close" }
+  const pendingCommsRef = useRef(null);
 
   // Load note count for comms badge
   useEffect(() => {
@@ -1013,6 +1016,28 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     onSave({ noClose: false });
   };
 
+  const handlePendingChange = (hasPending, content, sendAsSMS, sendAsEmail, recipient) => {
+    const data = hasPending ? { content, sendAsSMS, sendAsEmail, recipient } : null;
+    pendingCommsRef.current = data;
+    setPendingComms(data);
+  };
+
+  const handleSave = () => {
+    if (pendingCommsRef.current?.content) {
+      setPendingCommsDialog({ action: "save" });
+    } else {
+      save();
+    }
+  };
+
+  const handleClose = () => {
+    if (pendingCommsRef.current?.content) {
+      setPendingCommsDialog({ action: "close" });
+    } else {
+      onClose();
+    }
+  };
+
   const offset = stackIndex * 28;
   const modalStyle = pos
     ? { position: "fixed", left: pos.x, top: pos.y, transform: "none", zIndex: 50 + stackIndex }
@@ -1032,11 +1057,11 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         {creatingInvoice ? "Creating..." : "Create Invoice"}
       </Button>
       <TicketPrintMenu ticket={form} clients={client ? [client] : []} />
-      <Button onClick={save} disabled={saving || !form.title} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5">
+      <Button onClick={handleSave} disabled={saving || !form.title} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5">
         {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
         {saving ? "Saving..." : "Save Ticket"}
       </Button>
-      <Button variant="ghost" size="icon" onClick={onClose} title="Close"><X className="h-4 w-4" /></Button>
+      <Button variant="ghost" size="icon" onClick={handleClose} title="Close"><X className="h-4 w-4" /></Button>
     </div>
   );
 
@@ -1162,7 +1187,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 onToggle={() => setExpandedSections(s => ({ ...s, comms: !s.comms }))} />
               {expandedSections.comms && (
                 <div className="pb-3">
-                  <TicketComms ticketId={ticket?.id || savedTicketIdRef.current} ticket={form} client={client} />
+                  <TicketComms ticketId={ticket?.id || savedTicketIdRef.current} ticket={form} client={client} onPendingChange={handlePendingChange} />
                 </div>
               )}
             </div>
@@ -1250,6 +1275,46 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     </>
   );
 
+  const pendingCommsDialogEl = pendingCommsDialog && (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[200] p-4">
+      <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-2xl">
+        <div className="p-5 border-b border-border">
+          <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <MessageSquare className="h-4 w-4 text-amber-500" /> Unsent Message
+          </h3>
+        </div>
+        <div className="p-5 space-y-3">
+          <p className="text-sm text-foreground">
+            You have a message typed that hasn't been sent yet:
+          </p>
+          <div className="bg-muted rounded-lg p-3 text-sm text-foreground border border-border max-h-32 overflow-y-auto">
+            {pendingCommsRef.current?.content}
+          </div>
+          {(pendingCommsRef.current?.sendAsSMS || pendingCommsRef.current?.sendAsEmail) && (
+            <p className="text-xs text-muted-foreground">
+              To: {pendingCommsRef.current?.recipient?.address || "recipient not set"} ({pendingCommsRef.current?.sendAsSMS ? "SMS" : "Email"})
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">Do you want to discard it or go back and send it?</p>
+        </div>
+        <div className="flex justify-end gap-2 p-4 border-t border-border">
+          <Button variant="outline" onClick={() => setPendingCommsDialog(null)}>
+            Go Back &amp; Send
+          </Button>
+          <Button variant="destructive" onClick={() => {
+            setPendingCommsDialog(null);
+            setPendingComms(null);
+            pendingCommsRef.current = null;
+            if (pendingCommsDialog.action === "save") save();
+            else onClose();
+          }}>
+            Discard &amp; {pendingCommsDialog.action === "save" ? "Save" : "Close"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+
   // Embedded mode: just the content (window chrome provided by TicketWindowManager)
   if (embedded) {
     return (
@@ -1260,6 +1325,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         </div>
         {mainContent}
         {sidebarModals}
+        {pendingCommsDialogEl}
       </div>
     );
   }
@@ -1282,6 +1348,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         {mainContent}
       </div>
       {sidebarModals}
+      {pendingCommsDialogEl}
     </div>
   );
 }
