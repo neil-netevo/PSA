@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 
 const TEMPLATE_TYPES = [
   { value: "general", label: "General", description: "Free-form SMS templates for manual use" },
-  { value: "ticket_status", label: "Ticket Status", description: "Auto-sent when a ticket changes to a specific status" },
+  { value: "ticket_status", label: "Ticket Workflow Status", description: "Auto-sent when a ticket moves to a specific workflow step" },
   { value: "invoice", label: "Invoice", description: "SMS templates for invoice reminders and notifications" },
 ];
 
@@ -55,8 +55,8 @@ const MAX_SMS_LENGTH = 160;
 const BLANK = { name: "", template_type: "general", trigger_status: "", body: "", is_active: true };
 
 export default function SMSTemplateManager({ statuses = [] }) {
-  const ticketStatuses = statuses.filter(s => s.category === "Workshop" || s.category === "RMM/Service");
   const invoiceStatuses = statuses.filter(s => s.category === "Invoice");
+  const [workflowSteps, setWorkflowSteps] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
@@ -67,6 +67,14 @@ export default function SMSTemplateManager({ statuses = [] }) {
 
   const load = () => {
     base44.entities.SMSTemplate.list().then(t => { setTemplates(t); setLoading(false); });
+    base44.entities.WorkflowTemplate.list().then(workflows => {
+      const steps = workflows
+        .filter(w => w.is_active)
+        .flatMap(w => (w.steps || []).map(s => ({ name: s.name, workflow: w.name })));
+      // Deduplicate by name
+      const unique = [...new Map(steps.map(s => [s.name, s])).values()];
+      setWorkflowSteps(unique);
+    }).catch(() => {});
   };
 
   const startNew = () => setEditing({ ...BLANK, template_type: activeType });
@@ -133,8 +141,10 @@ export default function SMSTemplateManager({ statuses = [] }) {
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Trigger Status</label>
               <select value={editing.trigger_status} onChange={e => setEditing(v => ({ ...v, trigger_status: e.target.value }))}
                 className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-                <option value="">— Select a status —</option>
-                {(editing.template_type === "invoice" ? invoiceStatuses : ticketStatuses).map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+                <option value="">— Select a workflow step —</option>
+                {(editing.template_type === "invoice" ? invoiceStatuses.map(s => ({ name: s.name, workflow: "" })) : workflowSteps).map((s, i) => (
+                  <option key={i} value={s.name}>{s.name}{s.workflow ? ` (${s.workflow})` : ""}</option>
+                ))}
               </select>
               <p className="text-xs text-muted-foreground mt-1">This SMS will be sent automatically when the status changes to this value.</p>
             </div>
