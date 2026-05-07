@@ -9,7 +9,7 @@ import {
   ClipboardList, Zap, MessageSquare, CheckCircle, ChevronRight, Circle,
   Info, AlertCircle, Clock, Send, Trash2, Lock, Mail as MailIcon,
   CheckCircle2, AlertTriangle, Package, FileText, Briefcase,
-  Eye, EyeOff, Plus, Copy, KeyRound, ChevronDown
+  Eye, EyeOff, Plus, Copy, KeyRound, ChevronDown, CalendarDays
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
@@ -23,6 +23,7 @@ import AssetPickerField from "@/components/tickets/AssetPickerField";
 import AccessoriesField from "@/components/tickets/AccessoriesField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
+import AppointmentModal from "@/components/appointments/AppointmentModal";
 
 const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -814,12 +815,16 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [pendingComms, setPendingComms] = useState(null); // { content, sendAsSMS, sendAsEmail, recipient }
   const [pendingCommsDialog, setPendingCommsDialog] = useState(null); // { action: "save"|"close" }
   const pendingCommsRef = useRef(null);
+  const [appointments, setAppointments] = useState([]);
+  const [showAppointmentModal, setShowAppointmentModal] = useState(false);
+  const [editingAppointment, setEditingAppointment] = useState(null);
 
   // Load note count for comms badge
   useEffect(() => {
     const id = ticket?.id || savedTicketIdRef.current;
     if (id) {
       base44.entities.TicketNote.filter({ ticket_id: id }).then(n => setCommsNoteCount(n.length)).catch(() => {});
+      base44.entities.Appointment.filter({ ticket_id: id }).then(setAppointments).catch(() => {});
     }
   }, [ticket?.id]);
 
@@ -1210,6 +1215,61 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
               )}
             </div>
 
+            {/* Appointments */}
+            <div className="border-b border-border px-5 bg-background">
+              {(() => {
+                const badge = appointments.length > 0 ? `${appointments.length} appointment${appointments.length !== 1 ? "s" : ""}` : undefined;
+                return (
+                  <SectionHeading icon={CalendarDays} title="Appointments" color="text-blue-500"
+                    isExpanded={expandedSections.appointments}
+                    onToggle={() => setExpandedSections(s => ({ ...s, appointments: !s.appointments }))}
+                    badge={badge} badgeGreen={appointments.length > 0}
+                  />
+                );
+              })()}
+              {expandedSections.appointments && (
+                <div className="pb-3 space-y-2">
+                  {appointments.length === 0 ? (
+                    <p className="text-xs text-muted-foreground py-2">No appointments linked to this ticket.</p>
+                  ) : (
+                    appointments.map(a => {
+                      const start = new Date(a.start_time);
+                      const end = new Date(a.end_time);
+                      const statusColors = { Scheduled: "bg-blue-100 text-blue-700", Confirmed: "bg-green-100 text-green-700", "In Progress": "bg-orange-100 text-orange-700", Completed: "bg-slate-100 text-slate-600", Cancelled: "bg-red-100 text-red-600" };
+                      return (
+                        <div key={a.id} className="flex items-start gap-3 bg-muted border border-border rounded-lg px-3 py-2.5">
+                          <CalendarDays className="h-4 w-4 text-blue-400 mt-0.5 flex-shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-foreground">{a.title}</p>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                              {start.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })} · {start.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} – {end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                              {a.appointment_type && <span className="ml-1">· {a.appointment_type}</span>}
+                              {a.assigned_to && <span className="ml-1">· {a.assigned_to}</span>}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${statusColors[a.status] || "bg-muted text-muted-foreground"}`}>{a.status}</span>
+                            <button onClick={() => { setEditingAppointment(a); setShowAppointmentModal(true); }}
+                              className="text-muted-foreground hover:text-foreground transition-colors">
+                              <Wrench className="h-3.5 w-3.5" />
+                            </button>
+                            <button onClick={async () => { await base44.entities.Appointment.delete(a.id); setAppointments(prev => prev.filter(x => x.id !== a.id)); }}
+                              className="text-muted-foreground hover:text-red-500 transition-colors">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                  <Button size="sm" variant="outline" className="gap-1.5 text-xs h-7 mt-1"
+                    onClick={() => { setEditingAppointment(null); setShowAppointmentModal(true); }}>
+                    <Plus className="h-3 w-3" /> Add Appointment
+                  </Button>
+                </div>
+              )}
+            </div>
+
             {/* Parts & Services */}
              <div className="border-b border-border px-5 bg-background">
                {(() => {
@@ -1256,6 +1316,29 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         </div>
       )}
     </div>
+  );
+
+  const appointmentModalEl = showAppointmentModal && (
+    <AppointmentModal
+      appointment={editingAppointment ? {
+        ...editingAppointment,
+      } : {
+        title: form.title || "",
+        appointment_type: form.ticket_type === "Break/Fix Onsite" ? "Business" : form.ticket_type === "Workshop Repair" ? "Residential" : "Remote",
+        client_id: form.client_id || "",
+        ticket_id: ticket?.id || savedTicketIdRef.current || "",
+        assigned_to: form.assigned_to || "",
+        address: client ? [client.address_line1, client.city, client.postcode].filter(Boolean).join(", ") : "",
+        status: "Scheduled",
+      }}
+      onClose={() => { setShowAppointmentModal(false); setEditingAppointment(null); }}
+      onSave={() => {
+        setShowAppointmentModal(false);
+        setEditingAppointment(null);
+        const id = ticket?.id || savedTicketIdRef.current;
+        if (id) base44.entities.Appointment.filter({ ticket_id: id }).then(setAppointments).catch(() => {});
+      }}
+    />
   );
 
   const sidebarModals = (
@@ -1330,6 +1413,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         </div>
         {mainContent}
         {sidebarModals}
+        {appointmentModalEl}
         {pendingCommsDialogEl}
       </div>
     );
@@ -1353,6 +1437,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         {mainContent}
       </div>
       {sidebarModals}
+      {appointmentModalEl}
       {pendingCommsDialogEl}
     </div>
   );
