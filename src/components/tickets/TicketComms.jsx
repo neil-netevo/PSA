@@ -308,12 +308,12 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
                         {note.workflow_status}
                       </span>
                     )}
-                    {note.send_notification && note.send_notification !== "none" && (
+                    {note.note_type !== "private" && note.send_notification && note.send_notification !== "none" && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800">
                         {note.send_notification === "both" ? "📱📧" : note.send_notification === "sms" ? "📱" : "📧"}
                       </span>
                     )}
-                    {note.recipient_address && (
+                    {note.note_type !== "private" && note.recipient_address && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800">
                         {note.recipient_address.includes("@") ? "📧 Email" : "📱 SMS"}
                       </span>
