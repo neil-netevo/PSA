@@ -19,6 +19,7 @@ import TicketComms from "@/components/tickets/TicketComms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { logOutboundCall } from "@/lib/logOutboundCall";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
 import AccessoriesField from "@/components/tickets/AccessoriesField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
@@ -66,7 +67,7 @@ function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpand
   );
 }
 
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onNavigateToClient, onOpenInvoice, onOpenAsset }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onNavigateToClient, onOpenInvoice, onOpenAsset, ticketId }) {
   const priorityKey = { Critical: "resolution_time_critical", High: "resolution_time_high", Medium: "resolution_time_medium", Low: "resolution_time_low" };
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority]];
@@ -113,12 +114,14 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
             </div>
           )}
           {client.phone && (
-            <a href={`tel:${client.phone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500">
+            <a href={`tel:${client.phone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500"
+              onClick={() => logOutboundCall(client.id, client.phone, client.company_name, ticketId)}>
               <Phone className="h-3 w-3 text-muted-foreground" />{client.phone}
             </a>
           )}
           {client.mobile && (
-            <a href={`tel:${client.mobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500">
+            <a href={`tel:${client.mobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500"
+              onClick={() => logOutboundCall(client.id, client.mobile, client.company_name, ticketId)}>
               <Phone className="h-3 w-3 text-muted-foreground" />{client.mobile} <span className="text-muted-foreground">(mob)</span>
             </a>
           )}
@@ -1081,6 +1084,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       <div className="w-56 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
         <ClientSidebar
           client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={form.priority}
+          ticketId={ticket?.id || savedTicketIdRef.current}
           onNavigateToClient={(clientId) => {
             ticketWindowStore.getWindows().forEach(w => { if (!w.minimised) ticketWindowStore.minimize(w.id); });
             navigate(`/clients/${clientId}`);

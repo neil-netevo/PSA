@@ -133,7 +133,7 @@ function ClientPicker({ onSelect }) {
 }
 
 /* ── Left sidebar ── */
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId }) {
   const [changing, setChanging] = useState(false);
   const priorityKey = { Critical: "resolution_time_critical", High: "resolution_time_high", Medium: "resolution_time_medium", Low: "resolution_time_low" };
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
@@ -159,12 +159,12 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
               </div>
             )}
             {client.phone && (
-              <a href={`tel:${client.phone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.phone)}>
+              <a href={`tel:${client.phone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.phone, client.company_name, ticketId)}>
                 <Phone className="h-3 w-3 text-muted-foreground" />{client.phone}
               </a>
             )}
             {client.mobile && (
-              <a href={`tel:${client.mobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.mobile)}>
+              <a href={`tel:${client.mobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.mobile, client.company_name, ticketId)}>
                 <Phone className="h-3 w-3 text-muted-foreground" />{client.mobile} <span className="text-muted-foreground">(mob)</span>
               </a>
             )}
@@ -776,6 +776,7 @@ export default function TicketDetail() {
       {/* ── Left Sidebar ── */}
       <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
         <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority}
+          ticketId={id}
           linkedInvoices={linkedInvoices}
           onOpenInvoice={(inv) => setEditInvoice(inv)}
           onOpenAsset={(a) => { setSidebarAsset(a); setShowAssetModal(true); }}
