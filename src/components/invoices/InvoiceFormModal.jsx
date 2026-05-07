@@ -240,7 +240,6 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                 <RefreshCw className="h-4 w-4 mr-1" /> Make Recurring
               </Button>
             )}
-            <Button variant="outline" onClick={onClose}>Close</Button>
             {!isPaid && (
               <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
                 {saving ? "Saving..." : isTemplate ? "Save Template" : "Save"}
