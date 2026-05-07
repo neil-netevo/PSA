@@ -24,6 +24,8 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
   const [user, setUser] = useState(null);
   const [typeOpen, setTypeOpen] = useState(false);
   const [emailSubject, setEmailSubject] = useState("");
+  const [smsTemplates, setSmsTemplates] = useState([]);
+  const [emailTemplates, setEmailTemplates] = useState([]);
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -33,6 +35,9 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
     } else {
       setLoading(false);
     }
+    // Load templates
+    base44.entities.SMSTemplate.filter({ template_type: "ticket_status", is_active: true }).then(setSmsTemplates).catch(() => {});
+    base44.entities.EmailTemplate.filter({ template_type: "ticket_status", is_active: true }).then(setEmailTemplates).catch(() => {});
   }, [ticketId]);
 
   useEffect(() => {
@@ -129,6 +134,32 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
     setNotes(prev => prev.filter(n => n.id !== id));
   };
 
+  const substituteVars = (text) => (text || "")
+    .replace(/\{\{ticket_number\}\}/g, ticket?.ticket_number || "")
+    .replace(/\{\{ticket_ref\}\}/g, ticket?.ticket_number ? `#${ticket.ticket_number} - ${ticket.title || ""}` : ticket?.title || "")
+    .replace(/\{\{ticket_title\}\}/g, ticket?.title || "")
+    .replace(/\{\{ticket_status\}\}/g, workflowStatus || ticket?.status || "")
+    .replace(/\{\{ticket_priority\}\}/g, ticket?.priority || "")
+    .replace(/\{\{due_date\}\}/g, ticket?.due_date ? new Date(ticket.due_date).toLocaleDateString("en-GB") : "")
+    .replace(/\{\{client_name\}\}/g, client?.company_name || "")
+    .replace(/\{\{contact_name\}\}/g, client?.first_name ? `${client.first_name} ${client.last_name || ""}`.trim() : client?.company_name || "")
+    .replace(/\{\{assigned_to\}\}/g, ticket?.assigned_to || "");
+
+  const applyTemplateForStatus = (status, isSMS, isEmail) => {
+    if (!status) return;
+    if (isSMS) {
+      const tpl = smsTemplates.find(t => t.trigger_status === status);
+      if (tpl) setContent(substituteVars(tpl.body));
+    }
+    if (isEmail) {
+      const tpl = emailTemplates.find(t => t.trigger_status === status);
+      if (tpl) {
+        setContent(substituteVars(tpl.body));
+        if (tpl.subject) setEmailSubject(substituteVars(tpl.subject));
+      }
+    }
+  };
+
 
 
   const cfg = TYPE_CONFIG[noteType];
@@ -166,7 +197,11 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
           {workflowSteps.length > 0 && (
             <select
               value={workflowStatus}
-              onChange={e => setWorkflowStatus(e.target.value)}
+              onChange={e => {
+                const status = e.target.value;
+                setWorkflowStatus(status);
+                applyTemplateForStatus(status, sendAsSMS, sendAsEmail);
+              }}
               className="mx-2 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
               <option value="">Status...</option>
               {workflowSteps.map(step => (
@@ -176,11 +211,11 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
           )}
           <div className="ml-auto flex items-center gap-2 px-3 py-2.5 border-l border-border">
             <label className={`flex items-center gap-1.5 text-xs cursor-pointer ${noteType === "private" ? "opacity-40 pointer-events-none" : "text-muted-foreground hover:text-foreground"}`}>
-              <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); }} disabled={noteType === "private"} className="h-3.5 w-3.5 rounded border border-input" />
+              <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); applyTemplateForStatus(workflowStatus, true, false); } }} disabled={noteType === "private"} className="h-3.5 w-3.5 rounded border border-input" />
               <MessageSquare className="h-3.5 w-3.5" /> SMS
             </label>
             <label className={`flex items-center gap-1.5 text-xs cursor-pointer ${noteType === "private" ? "opacity-40 pointer-events-none" : "text-muted-foreground hover:text-foreground"}`}>
-              <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.email || "" }); setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`); } }} disabled={noteType === "private"} className="h-3.5 w-3.5 rounded border border-input" />
+              <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.email || "" }); setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`); applyTemplateForStatus(workflowStatus, false, true); } }} disabled={noteType === "private"} className="h-3.5 w-3.5 rounded border border-input" />
               <Mail className="h-3.5 w-3.5" /> Email
             </label>
           </div>
