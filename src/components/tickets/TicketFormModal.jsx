@@ -713,7 +713,7 @@ function useScrollOverflow(ref) {
   return hasMore;
 }
 
-export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false, onAutoSave, onDirtyChange }) {
+export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false, onAutoSave, onDirtyChange, closeRef }) {
   const navigate = useNavigate();
   const getDefault3WorkingDays = () => {
     const d = new Date();
@@ -1037,6 +1037,11 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       onClose();
     }
   };
+
+  // Expose handleClose to parent (e.g. TicketWindowManager chrome)
+  useEffect(() => {
+    if (closeRef) closeRef.current = handleClose;
+  });
 
   const offset = stackIndex * 28;
   const modalStyle = pos

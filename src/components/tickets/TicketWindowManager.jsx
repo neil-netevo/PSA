@@ -41,6 +41,7 @@ function TicketWindow({ win, clients, onRefresh }) {
   const dragRef = useRef(null);
   const posRef = useRef(null);
   const resizeRef = useRef(null);
+  const modalCloseRef = useRef(null); // ref to TicketFormModal's handleClose
   const [pos, setPos] = useState(win.pos);
   const [size, setSize] = useState({ width: null, height: null }); // null = use CSS defaults
   const [maximised, setMaximised] = useState(false);
@@ -48,8 +49,14 @@ function TicketWindow({ win, clients, onRefresh }) {
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
   const handleClose = () => {
-    if (isDirty) setShowCloseConfirm(true);
-    else ticketWindowStore.close(win.id);
+    // Delegate to TicketFormModal's handleClose so pending comms are checked first
+    if (modalCloseRef.current) {
+      modalCloseRef.current();
+    } else if (isDirty) {
+      setShowCloseConfirm(true);
+    } else {
+      ticketWindowStore.close(win.id);
+    }
   };
 
   // Snapshot cascade offset once on mount so bringToFront doesn't shift position
@@ -181,6 +188,7 @@ function TicketWindow({ win, clients, onRefresh }) {
           onAutoSave={(savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }}
           onDirtyChange={setIsDirty}
           embedded={true}
+          closeRef={modalCloseRef}
         />
 
         {/* Unsaved changes confirm dialog */}
