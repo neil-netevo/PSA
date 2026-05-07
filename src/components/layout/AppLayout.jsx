@@ -328,6 +328,11 @@ export default function AppLayout() {
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
             <NotificationBell userEmail={currentUser?.email} />
+            {currentUser && (
+              <span className="text-sm text-muted-foreground hidden sm:inline">
+                {currentUser.full_name || currentUser.email?.split("@")[0] || ""}
+              </span>
+            )}
             <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => ticketWindowStore.open(null)}>
               <Plus className="h-4 w-4" />
               New Ticket

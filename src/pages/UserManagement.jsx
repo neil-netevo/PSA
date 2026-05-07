@@ -31,14 +31,21 @@ export default function UserManagement() {
   const load = async () => {
     setLoading(true);
     try {
-      const [u, p, me] = await Promise.all([
+      const me = await base44.auth.me();
+      setCurrentUser(me);
+      // Allow access if the user's role is admin (case-insensitive)
+      const role = (me?.role || "").toLowerCase();
+      if (role !== "admin") {
+        setUnauthorized(true);
+        setLoading(false);
+        return;
+      }
+      const [u, p] = await Promise.all([
         base44.entities.User.list(),
         base44.entities.UserPermission.list(),
-        base44.auth.me(),
       ]);
       setUsers(u);
       setPermissions(p);
-      setCurrentUser(me);
     } catch {
       setUnauthorized(true);
     }
