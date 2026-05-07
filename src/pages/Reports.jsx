@@ -333,16 +333,21 @@ export default function Reports() {
        {tab === "builder" && <ReportGenerator />}
 
       {tab === "sales" && (() => {
-         // Build product options for sales filter
+         // Build product options for sales filter (use type field like throughout app)
          const salesProductOptions = [];
          const seenSalesProdKeys = new Set();
          filteredInvoices.forEach(inv => {
            (inv.items || []).forEach(item => {
+             const prod = products.find(p => p.id === item.product_id);
              const key = item.product_id || item.name || item.description;
+             const typeVal = prod?.product_type || item.type || "";
              if (!key || seenSalesProdKeys.has(key)) return;
              seenSalesProdKeys.add(key);
-             const prod = products.find(p => p.id === item.product_id);
-             salesProductOptions.push({ key, label: prod?.name || item.name || item.description || key });
+             salesProductOptions.push({ 
+               key, 
+               label: prod?.name || item.name || item.description || key,
+               type: typeVal
+             });
            });
          });
          salesProductOptions.sort((a, b) => a.label.localeCompare(b.label));
@@ -395,7 +400,11 @@ export default function Reports() {
              <select value={salesProductFilter} onChange={e => setSalesProductFilter(e.target.value)}
                className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-8 flex-1 max-w-xs">
                <option value="">All Products</option>
-               {salesProductOptions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+               {salesProductOptions.map(p => (
+                 <option key={p.key} value={p.key}>
+                   {p.label} {p.type ? `(${p.type})` : ""}
+                 </option>
+               ))}
              </select>
              {salesProductFilter && <button onClick={() => setSalesProductFilter("")} className="text-xs text-muted-foreground hover:text-foreground underline">Clear</button>}
            </div>
@@ -440,16 +449,21 @@ export default function Reports() {
        })()}
 
       {tab === "invoices" && (() => {
-         // Build unique product list from all invoices for the filter dropdown
+         // Build unique product list from all invoices for the filter dropdown (use type field like throughout app)
          const invoiceProductOptions = [];
          const seenProductKeys = new Set();
          filteredInvoices.forEach(inv => {
            (inv.items || []).forEach(item => {
+             const prod = products.find(p => p.id === item.product_id);
              const key = item.product_id || item.name || item.description;
+             const typeVal = prod?.product_type || item.type || "";
              if (!key || seenProductKeys.has(key)) return;
              seenProductKeys.add(key);
-             const prod = products.find(p => p.id === item.product_id);
-             invoiceProductOptions.push({ key, label: prod?.name || item.name || item.description || key });
+             invoiceProductOptions.push({ 
+               key, 
+               label: prod?.name || item.name || item.description || key,
+               type: typeVal
+             });
            });
          });
          invoiceProductOptions.sort((a, b) => a.label.localeCompare(b.label));
@@ -482,7 +496,11 @@ export default function Reports() {
              <select value={invoiceProductFilter} onChange={e => setInvoiceProductFilter(e.target.value)}
                className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-8 flex-1 max-w-xs">
                <option value="">All Products</option>
-               {invoiceProductOptions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+               {invoiceProductOptions.map(p => (
+                 <option key={p.key} value={p.key}>
+                   {p.label} {p.type ? `(${p.type})` : ""}
+                 </option>
+               ))}
              </select>
              {invoiceProductFilter && <button onClick={() => setInvoiceProductFilter("")} className="text-xs text-muted-foreground hover:text-foreground underline">Clear</button>}
            </div>
