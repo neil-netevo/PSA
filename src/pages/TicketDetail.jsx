@@ -741,7 +741,7 @@ export default function TicketDetail() {
     });
     setLinkedInvoices(prev => [...prev, inv]);
     setCreatingInvoice(false);
-    navigate(`/invoices?highlight=${inv.id}`);
+    setEditInvoice(inv);
   };
 
   const set = (k, v) => setTicket(t => ({ ...t, [k]: v }));
