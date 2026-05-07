@@ -91,28 +91,64 @@ export default function QuoteEditor() {
     if (!quote) return;
     setRegenerating(true);
     try {
+      const companyName = client ? getClientDisplayName(client) : quote.quote_number;
+      // Build a compact representation of existing sections/items so AI can match them
+      const existingStructure = (quote.sections || []).map(s => ({
+        id: s.id,
+        title: s.title,
+        description: s.description,
+        items: (s.items || []).map(i => ({ id: i.id, name: i.name })),
+      }));
+
       const aiResult = await base44.integrations.Core.InvokeLLM({
-        prompt: `Regenerate a professional IT quotation for "${client ? getClientDisplayName(client) : quote.quote_number}" in British English. Staff brief: "${quote.staff_prompt}". Set ALL pricing to 0 — staff enters prices. Write detailed intro_text (4-5 paragraphs) and compelling why_needed for each item. Return same JSON structure.`,
-        response_json_schema: { type: "object", properties: { intro_text: { type: "string" }, sections: { type: "array" }, notes: { type: "string" } } },
+        prompt: `You are a professional IT solutions consultant at Click IT Group LTD, UK. Regenerate the written content of an IT quotation for "${companyName}" in British English.
+
+Staff brief: "${quote.staff_prompt || "No brief provided — use the existing section and item names as context."}"
+
+Existing quote structure (keep the SAME sections and items in the SAME order — only rewrite text):
+${JSON.stringify(existingStructure, null, 2)}
+
+Rules:
+- Return EXACTLY the same number of sections and items in the same order.
+- Use the same section id and item id values.
+- Rewrite intro_text (4-5 paragraphs), section descriptions, item descriptions, why_needed, and notes.
+- Set ALL pricing fields to 0.
+- Write in British English.`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            intro_text: { type: "string" },
+            sections: { type: "array" },
+            notes: { type: "string" },
+          }
+        },
         model: "gemini_3_flash",
         add_context_from_internet: false,
       });
-      // Merge text content, preserve existing pricing
-      const newSections = (aiResult.sections || []).map((newSec, i) => {
-        const existingSec = (quote.sections || [])[i];
-        if (!existingSec) return newSec;
-        return { ...newSec, section_total: existingSec.section_total, section_total_inc_vat: existingSec.section_total_inc_vat,
-          items: (newSec.items || []).map((newItem, j) => {
-            const ex = (existingSec.items || [])[j];
-            if (!ex) return newItem;
-            return { ...newItem, cost_price_ex_vat: ex.cost_price_ex_vat, unit_price: ex.unit_price, unit_price_inc_vat: ex.unit_price_inc_vat,
-              total_price: ex.total_price, total_price_inc_vat: ex.total_price_inc_vat, margin_percent: ex.margin_percent, quantity: ex.quantity,
-              ...(ex.supplier_url ? { supplier_url: ex.supplier_url } : {}), ...(ex.image_url ? { image_url: ex.image_url } : {}),
-              ...(ex.tech_specs ? { tech_specs: ex.tech_specs } : {}), ...(ex.why_needed ? { why_needed: ex.why_needed } : {}),
+
+      // Merge text content, preserve existing pricing and IDs
+      const newSections = (quote.sections || []).map((existingSec) => {
+        const newSec = (aiResult.sections || []).find(s => s.id === existingSec.id) ||
+                       (aiResult.sections || [])[quote.sections.indexOf(existingSec)];
+        if (!newSec) return existingSec;
+        return {
+          ...existingSec,
+          title: newSec.title || existingSec.title,
+          description: newSec.description || existingSec.description,
+          items: (existingSec.items || []).map((ex) => {
+            const newItem = (newSec.items || []).find(i => i.id === ex.id) ||
+                            (newSec.items || [])[(existingSec.items || []).indexOf(ex)];
+            if (!newItem) return ex;
+            return {
+              ...ex,
+              description: newItem.description || ex.description,
+              why_needed: newItem.why_needed || ex.why_needed,
+              tech_specs: newItem.tech_specs || ex.tech_specs,
             };
           }),
         };
       });
+
       await updateMutation.mutateAsync({ intro_text: aiResult.intro_text, sections: newSections, notes: aiResult.notes });
     } finally { setRegenerating(false); }
   };
