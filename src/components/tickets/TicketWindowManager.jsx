@@ -234,12 +234,18 @@ function TicketWindow({ win, clients, onRefresh }) {
 
 // Fixed full-screen panel (like a drawer/modal) for a single ticket at a time
 function FixedTicketPanel({ win, clients, onRefresh }) {
+  const modalCloseRef = useRef(null);
   const [isDirty, setIsDirty] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
   const handleClose = () => {
-    if (isDirty) setShowCloseConfirm(true);
-    else ticketWindowStore.close(win.id);
+    if (modalCloseRef.current) {
+      modalCloseRef.current();
+    } else if (isDirty) {
+      setShowCloseConfirm(true);
+    } else {
+      ticketWindowStore.close(win.id);
+    }
   };
 
   if (win.minimised) return null;
@@ -249,12 +255,13 @@ function FixedTicketPanel({ win, clients, onRefresh }) {
       <TicketFormModal
         ticket={win.ticket}
         clients={clients}
-        onClose={handleClose}
+        onClose={() => ticketWindowStore.close(win.id)}
         onSave={(opts) => { setIsDirty(false); if (!opts?.noClose) ticketWindowStore.close(win.id); onRefresh(); }}
         onNewTicket={() => ticketWindowStore.open(null)}
         onAutoSave={(savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }}
         onDirtyChange={setIsDirty}
         embedded={true}
+        closeRef={modalCloseRef}
       />
       {showCloseConfirm && (
         <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-50">
