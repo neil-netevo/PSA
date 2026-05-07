@@ -20,17 +20,34 @@ export default function NotificationBell({ userEmail }) {
   const [open, setOpen] = useState(false);
   const panelRef = useRef(null);
   const navigate = useNavigate();
+  const loadTimeoutRef = useRef(null);
 
   const load = async () => {
     if (!userEmail) return;
-    const data = await base44.entities.Notification.filter({ user_email: userEmail }, "-created_date", 50);
-    setNotifications(data);
+    try {
+      const data = await base44.entities.Notification.filter({ user_email: userEmail }, "-created_date", 50);
+      setNotifications(data);
+    } catch (error) {
+      if (error.message?.includes('Rate limit')) {
+        console.warn('Rate limited, skipping notification load');
+      }
+    }
+  };
+
+  const debouncedLoad = () => {
+    if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+    loadTimeoutRef.current = setTimeout(() => {
+      load();
+    }, 1000);
   };
 
   useEffect(() => {
     load();
-    const unsub = base44.entities.Notification.subscribe(() => load());
-    return unsub;
+    const unsub = base44.entities.Notification.subscribe(debouncedLoad);
+    return () => {
+      unsub();
+      if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+    };
   }, [userEmail]);
 
   // Close on outside click
@@ -46,14 +63,26 @@ export default function NotificationBell({ userEmail }) {
 
   const markRead = async (n, e) => {
     e?.stopPropagation();
-    await base44.entities.Notification.update(n.id, { is_read: true });
-    setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, is_read: true } : x));
+    try {
+      await base44.entities.Notification.update(n.id, { is_read: true });
+      setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, is_read: true } : x));
+    } catch (error) {
+      if (error.message?.includes('Rate limit')) {
+        setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, is_read: true } : x));
+      }
+    }
   };
 
   const markAllRead = async () => {
     const unread = notifications.filter(n => !n.is_read);
-    await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
-    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    try {
+      await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    } catch (error) {
+      if (error.message?.includes('Rate limit')) {
+        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      }
+    }
   };
 
   const handleClick = async (n) => {
@@ -63,15 +92,26 @@ export default function NotificationBell({ userEmail }) {
 
   const dismiss = async (n, e) => {
     e.stopPropagation();
-    await base44.entities.Notification.delete(n.id);
-    setNotifications(prev => prev.filter(x => x.id !== n.id));
+    try {
+      await base44.entities.Notification.delete(n.id);
+      setNotifications(prev => prev.filter(x => x.id !== n.id));
+    } catch (error) {
+      if (error.message?.includes('Rate limit')) {
+        setNotifications(prev => prev.filter(x => x.id !== n.id));
+      }
+    }
   };
 
   const clearAll = async () => {
-    // List all notifications (no user filter) and delete them all
-    const all = await base44.entities.Notification.list();
-    await Promise.all(all.map(n => base44.entities.Notification.delete(n.id)));
-    setNotifications([]);
+    try {
+      const all = await base44.entities.Notification.list();
+      await Promise.all(all.map(n => base44.entities.Notification.delete(n.id)));
+      setNotifications([]);
+    } catch (error) {
+      if (!error.message?.includes('Rate limit')) {
+        throw error;
+      }
+    }
   };
 
   return (
