@@ -13,6 +13,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
   const [content, setContent] = useState("");
   const [noteType, setNoteType] = useState("private");
   const [workflowStatus, setWorkflowStatus] = useState("");
+  const [workflowSteps, setWorkflowSteps] = useState([]);
   const [sendNotification, setSendNotification] = useState("both");
   const [sendAsSMS, setSendAsSMS] = useState(false);
   const [sendAsEmail, setSendAsEmail] = useState(false);
@@ -33,6 +34,15 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
       setLoading(false);
     }
   }, [ticketId]);
+
+  useEffect(() => {
+    if (!ticket?.ticket_type) return;
+    base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
+      .then(workflows => {
+        const steps = (workflows[0]?.steps || []).map(s => s.name).filter(Boolean);
+        setWorkflowSteps(steps);
+      }).catch(() => {});
+  }, [ticket?.ticket_type]);
 
   useEffect(() => {
     if (client?.id) {
@@ -153,18 +163,17 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
               </button>
             );
           })}
-          <select
-            value={workflowStatus}
-            onChange={e => setWorkflowStatus(e.target.value)}
-            className="mx-2 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
-            <option value="">Status...</option>
-            <option value="booked_in">Booked In</option>
-            <option value="diagnosis">Diagnosis</option>
-            <option value="awaiting_parts">Awaiting Parts</option>
-            <option value="repair_in_progress">Repair In Progress</option>
-            <option value="ready_for_collection">Ready for Collection</option>
-            <option value="completed">Completed</option>
-          </select>
+          {workflowSteps.length > 0 && (
+            <select
+              value={workflowStatus}
+              onChange={e => setWorkflowStatus(e.target.value)}
+              className="mx-2 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
+              <option value="">Status...</option>
+              {workflowSteps.map(step => (
+                <option key={step} value={step}>{step}</option>
+              ))}
+            </select>
+          )}
           <div className="ml-auto flex items-center gap-2 px-3 py-2.5 border-l border-border">
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
               <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); }} className="h-3.5 w-3.5 rounded border border-input" />
@@ -258,7 +267,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote }) {
                     </span>
                     {note.workflow_status && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
-                        {note.workflow_status.replace(/_/g, " ").toUpperCase()}
+                        {note.workflow_status}
                       </span>
                     )}
                     {note.send_notification && note.send_notification !== "none" && (
