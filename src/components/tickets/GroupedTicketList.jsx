@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff } from "lucide-react";
+import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff, GripVertical } from "lucide-react";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
@@ -8,6 +8,7 @@ import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import ResizableTh from "@/components/shared/ResizableTh";
 import { ChevronUp } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 
 const GROUP_COLORS = {
   // Priority
@@ -33,6 +34,12 @@ export default function GroupedTicketList({
   const [collapsed, setCollapsed] = useState({});
   const [page, setPage] = useState(0);
   const [partsOrders, setPartsOrders] = useState([]);
+  const [groupOrder, setGroupOrder] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(`tickets_groupOrder_${groupBy}`) || "[]"); } catch { return []; }
+  });
+  const [groupSort, setGroupSort] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(`tickets_groupSort_${groupBy}`) || "{}"); } catch { return {}; }
+  });
   const PAGE_SIZE = 100;
 
   useEffect(() => {
@@ -44,8 +51,29 @@ export default function GroupedTicketList({
   }, []);
 
   useEffect(() => { setPage(0); }, [filteredCount, groupBy]);
+  
+  useEffect(() => {
+    try { localStorage.setItem(`tickets_groupOrder_${groupBy}`, JSON.stringify(groupOrder)); } catch {}
+  }, [groupOrder, groupBy]);
+  
+  useEffect(() => {
+    try { localStorage.setItem(`tickets_groupSort_${groupBy}`, JSON.stringify(groupSort)); } catch {}
+  }, [groupSort, groupBy]);
 
   const toggleGroup = (key) => { setCollapsed(c => ({ ...c, [key]: !c[key] })); setPage(0); };
+  
+  const onGroupDragEnd = (result) => {
+    if (!result.destination) return;
+    const next = [...visibleGroups.map(g => g.key)];
+    const [moved] = next.splice(result.source.index, 1);
+    next.splice(result.destination.index, 0, moved);
+    setGroupOrder(next);
+  };
+  
+  const handleGroupSort = (groupKey, field) => {
+    const currentDir = groupSort[groupKey]?.field === field && groupSort[groupKey]?.dir === "desc" ? "asc" : "desc";
+    setGroupSort(s => ({ ...s, [groupKey]: { field, dir: currentDir } }));
+  };
 
   const calculateGroupParts = (tickets) => {
      let totalParts = 0;
@@ -87,7 +115,42 @@ export default function GroupedTicketList({
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
-  const visibleGroups = groupedData.filter(g => !hiddenGroups?.includes(g.key));
+  let visibleGroups = groupedData.filter(g => !hiddenGroups?.includes(g.key));
+  
+  // Apply custom group order if exists
+  if (groupOrder.length > 0 && groupBy !== "none") {
+    const ordered = [];
+    const remaining = [...visibleGroups];
+    for (const key of groupOrder) {
+      const idx = remaining.findIndex(g => g.key === key);
+      if (idx !== -1) {
+        ordered.push(remaining[idx]);
+        remaining.splice(idx, 1);
+      }
+    }
+    visibleGroups = [...ordered, ...remaining];
+  }
+  
+  // Apply per-group sorting
+  if (groupBy !== "none") {
+    visibleGroups = visibleGroups.map(g => {
+      const sortedTickets = [...g.tickets];
+      const gs = groupSort[g.key];
+      if (gs?.field) {
+        sortedTickets.sort((a, b) => {
+          let av = a[gs.field] || "";
+          let bv = b[gs.field] || "";
+          if (gs.field === "created_date") {
+            av = a.custom_fields?.syncro_created_at || a.created_date || "";
+            bv = b.custom_fields?.syncro_created_at || b.created_date || "";
+          }
+          return gs.dir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+        });
+      }
+      return { ...g, tickets: sortedTickets };
+    });
+  }
+  
   const allTickets = visibleGroups.flatMap(g => g.tickets);
 
   // Paginate when not grouped (flat list); when grouped, each group is shown fully (groups themselves tend to be small)
@@ -125,6 +188,139 @@ export default function GroupedTicketList({
     return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(t[col.key] ?? "-")}</td>;
   };
 
+  if (groupBy !== "none" && !loading && visibleGroups.length > 0) {
+    return (
+      <DragDropContext onDragEnd={onGroupDragEnd}>
+        <Droppable droppableId="groups">
+          {(provided) => (
+            <table className="w-full text-sm" ref={provided.innerRef} {...provided.droppableProps}>
+              <thead className="sticky top-0 z-10 bg-card">
+                <tr className="border-b border-border bg-muted">
+                  <th className="px-4 py-3 w-10">
+                    <input type="checkbox" checked={allTickets.length > 0 && selected.length === filteredCount} onChange={toggleAll} className="rounded" />
+                  </th>
+                  {visibleColumns.map(col => (
+                    <ResizableTh key={col.key} width={col.width} onWidthChange={w => setWidth(col.key, w)} onClick={() => handleSort(col.key)} className="cursor-pointer hover:text-foreground">
+                      <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span>
+                    </ResizableTh>
+                  ))}
+                  <th className="px-4 py-3 w-16" />
+                </tr>
+              </thead>
+              <tbody>
+                {visibleGroups.map((group, index) => (
+                  <Draggable key={group.key} draggableId={group.key} index={index}>
+                    {(drag, snapshot) => (
+                      <>
+                        <tr key={`group-${group.key}`} className={`border-b border-border bg-muted/30 ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-400/50" : ""}`} ref={drag.innerRef} {...drag.draggableProps}>
+                          <td className="px-4 py-1.5 w-10" onClick={e => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              className="rounded"
+                              checked={group.tickets.length > 0 && group.tickets.every(t => selected.includes(t.id))}
+                              onChange={() => {
+                                const allSelected = group.tickets.every(t => selected.includes(t.id));
+                                const ids = group.tickets.map(t => t.id);
+                                if (allSelected) {
+                                  ids.forEach(id => selected.includes(id) && toggleSelect(id));
+                                } else {
+                                  ids.forEach(id => !selected.includes(id) && toggleSelect(id));
+                                }
+                              }}
+                            />
+                          </td>
+                          <td colSpan={visibleColumns.length + 1} className="px-1 py-1.5">
+                            <div className="flex items-center gap-2 w-full">
+                              <div {...drag.dragHandleProps} className="cursor-grab text-muted-foreground hover:text-foreground flex-shrink-0">
+                                <GripVertical className="h-3.5 w-3.5" />
+                              </div>
+                              <button onClick={() => toggleGroup(group.key)} className="flex items-center gap-2 text-left flex-1">
+                                {collapsed[group.key]
+                                  ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                                  : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${GROUP_COLORS[group.key] || "text-muted-foreground bg-muted border-border"}`}>
+                                  {group.key || "Unassigned"}
+                                </span>
+                                <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
+                                {(() => {
+                                  const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
+                                  if (totalParts > 0) {
+                                    return (
+                                      <span className="text-xs text-green-600 font-medium ml-2 px-2 py-0.5 bg-green-50 dark:bg-green-950/20 rounded-full border border-green-200 dark:border-green-800">
+                                        {totalParts} part{totalParts !== 1 ? "s" : ""} · £{totalPartsCost.toFixed(2)}
+                                      </span>
+                                    );
+                                  }
+                                  return null;
+                                })()}
+                              </button>
+                              <div className="flex items-center gap-2 ml-auto">
+                                <select
+                                  value={groupSort[group.key]?.field || ""}
+                                  onChange={(e) => handleGroupSort(group.key, e.target.value)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-xs bg-background border border-input rounded px-2 py-0.5"
+                                >
+                                  <option value="">Sort by...</option>
+                                  <option value="created_date">Created</option>
+                                  <option value="priority">Priority</option>
+                                  <option value="status">Status</option>
+                                  <option value="title">Title</option>
+                                </select>
+                                {groupSort[group.key]?.field && (
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); handleGroupSort(group.key, groupSort[group.key].field); }}
+                                    className="text-muted-foreground hover:text-foreground"
+                                  >
+                                    {groupSort[group.key].dir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                                  </button>
+                                )}
+                              </div>
+                              {onToggleHideGroup && (
+                                <button onClick={() => onToggleHideGroup(group.key)} title="Hide group" className="text-muted-foreground hover:text-foreground transition-colors pr-2">
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {!collapsed[group.key] && group.tickets.map(t => {
+                          const partsOrderStatus = getTicketPartsOrderStatus(t.id);
+                          return (
+                            <tr key={t.id}
+                              className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : partsOrderStatus ? (partsOrderStatus === "received" ? "bg-green-50 dark:bg-green-900/10" : partsOrderStatus === "ordered" ? "bg-yellow-50 dark:bg-yellow-900/10" : "bg-blue-50 dark:bg-blue-900/10") : ""}`}>
+                              <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
+                                <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
+                              </td>
+                              {visibleColumns.map(col => renderCell(t, col))}
+                              <td className={`px-4 ${py} w-16`}>
+                                <div className="flex gap-1 items-center">
+                                  {partsOrderStatus && (
+                                    <span className={`text-xs px-2 py-0.5 rounded border font-medium ${partsOrderStatusColors[partsOrderStatus] || ""}`}>
+                                      {partsOrderStatus.charAt(0).toUpperCase() + partsOrderStatus.slice(1)}
+                                    </span>
+                                  )}
+                                  <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => ticketWindowStore.open(t)}>Open</Button>
+                                  <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </>
+                    )}
+                  </Draggable>
+                ))}
+                {provided.placeholder}
+              </tbody>
+            </table>
+          )}
+        </Droppable>
+      </DragDropContext>
+    );
+  }
+  
+  // Flat list (no grouping) - original rendering
   return (
     <>
       <table className="w-full text-sm">
