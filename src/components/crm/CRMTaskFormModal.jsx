@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 export default function CRMTaskFormModal({ task, clients: initialClients, onClose, onSave }) {
   const [clients] = useState(initialClients || []);
+  const [users, setUsers] = useState([]);
   const [selectedClient, setSelectedClient] = useState(
     task?.client_id ? (initialClients || []).find(c => c.id === task.client_id) || null : null
   );
@@ -19,6 +20,10 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
   const [customType, setCustomType] = useState(!TASK_TYPES.includes(task?.task_type) && task?.task_type ? task.task_type : "");
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  useEffect(() => {
+    base44.entities.User.list().then(setUsers).catch(() => {});
+  }, []);
 
   const save = async () => {
     setSaving(true);
@@ -101,7 +106,13 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Assigned To</label>
-            <Input value={form.assigned_to || ""} onChange={e => set("assigned_to", e.target.value)} placeholder="Team member..." className="text-sm" />
+            <select value={form.assigned_to || ""} onChange={e => set("assigned_to", e.target.value)}
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+              <option value="">-- Unassigned --</option>
+              {users.map(u => (
+                <option key={u.id} value={u.full_name || u.email}>{u.full_name || u.email}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Related To</label>

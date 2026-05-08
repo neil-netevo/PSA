@@ -3,12 +3,12 @@ import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import {
   Phone, Mail, MessageSquare, Video, Users, Plus, CheckCircle2,
-  Clock, AlertTriangle, Calendar, RefreshCw, Filter, Building2,
-  ChevronRight, Bell, Repeat
+  Clock, AlertTriangle, Calendar, Building2, Bell, FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CRMTaskFormModal from "@/components/crm/CRMTaskFormModal";
 import CallLogSidebar from "@/components/crm/CallLogSidebar";
+import ContractFormModal from "@/components/contracts/ContractFormModal";
 
 const WORKING_DAYS_AHEAD = 5;
 
@@ -59,25 +59,29 @@ export default function CRM() {
   const [tasks, setTasks] = useState([]);
   const [clients, setClients] = useState([]);
   const [contracts, setContracts] = useState([]);
+  const [contractTemplates, setContractTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editTask, setEditTask] = useState(null);
   const [activeTab, setActiveTab] = useState("upcoming");
   const [filterType, setFilterType] = useState("");
   const [autoTriggered, setAutoTriggered] = useState([]);
+  const [editContract, setEditContract] = useState(null);
 
   useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
     setLoading(true);
-    const [t, c, co] = await Promise.all([
+    const [t, c, co, ct] = await Promise.all([
       base44.entities.CRMTask.list("-due_date"),
       base44.entities.Client.filter({ archived: false }),
-      base44.entities.Contract.list("-end_date")
+      base44.entities.Contract.list("-end_date"),
+      base44.entities.ContractTemplate.list(),
     ]);
     setTasks(t);
     setClients(c);
     setContracts(co);
+    setContractTemplates(ct);
     // Generate auto-alerts from contracts ending within 5 working days
     const today = new Date(); today.setHours(0,0,0,0);
     const triggered = co.filter(con => {
@@ -101,6 +105,7 @@ export default function CRM() {
   };
 
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
+  const contractMap = Object.fromEntries(contracts.map(c => [c.id, c]));
 
   const allTasks = [...autoTriggered.filter(a => !tasks.some(t => t.related_entity_id === a.contract_id && t.task_type === "Contract Renewal")), ...tasks];
 
@@ -188,41 +193,72 @@ export default function CRM() {
           {currentList.map(task => {
             const client = clientMap[task.client_id];
             const overdue = isOverdue(task.due_date);
+            const linkedContract = task.contract_id ? contractMap[task.contract_id] : (task.related_entity_type === "Contract" && task.related_entity_id ? contractMap[task.related_entity_id] : null);
             return (
-              <div key={task.id} className={`bg-card border rounded-xl p-4 flex items-start gap-4 hover:border-primary/50 transition-colors ${overdue && task.status !== "Completed" ? "border-red-500/40" : "border-border"}`}>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    {task._auto && <span className="text-xs bg-orange-100 text-orange-700 border border-orange-200 rounded px-1.5 py-0.5 flex items-center gap-1"><Bell className="h-3 w-3" /> Auto</span>}
-                    <span className={`text-xs rounded px-2 py-0.5 ${typeColor[task.task_type] || typeColor["Custom"]}`}>{task.task_type}</span>
-                    <span className={`text-xs border rounded px-2 py-0.5 ${priorityColor[task.priority] || priorityColor["Medium"]}`}>{task.priority}</span>
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">{methodIcon(task.contact_method)} {task.contact_method}</span>
-                  </div>
-                  <p className="text-sm font-medium text-foreground">{task.title}</p>
-                  {client && (
-                    <Link to={`/clients/${client.id}`} className="text-xs text-blue-600 hover:underline flex items-center gap-1 mt-0.5">
-                      <Building2 className="h-3 w-3" /> {client.company_name}
-                    </Link>
-                  )}
-                  {task.notes && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{task.notes}</p>}
-                  {task.outcome && <p className="text-xs text-green-700 mt-1 italic">✓ {task.outcome}</p>}
-                </div>
-                <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                  <span className={`text-xs font-medium ${overdue && task.status !== "Completed" ? "text-red-600" : "text-muted-foreground"}`}>
-                    {overdue && task.status !== "Completed" ? "⚠ " : ""}{task.due_date}
-                  </span>
-                  {task.assigned_to && <span className="text-xs text-muted-foreground">{task.assigned_to}</span>}
-                  {task.status !== "Completed" && task.status !== "Cancelled" && (
-                    <div className="flex gap-1.5">
-                      <Button size="sm" variant="outline" className="h-7 text-xs border-slate-600"
-                        onClick={() => { setEditTask(task._auto ? { ...task, _auto: undefined, id: undefined, related_entity_type: "Contract", related_entity_id: task.contract_id } : task); setShowModal(true); }}>
-                        Edit
-                      </Button>
-                      <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700" onClick={() => handleComplete(task)}>
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                      </Button>
+              <div key={task.id} className={`bg-card border rounded-xl p-4 hover:border-primary/50 transition-colors ${overdue && task.status !== "Completed" ? "border-red-500/40" : "border-border"}`}>
+                <div className="flex items-start gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      {task._auto && <span className="text-xs bg-orange-100 text-orange-700 border border-orange-200 rounded px-1.5 py-0.5 flex items-center gap-1"><Bell className="h-3 w-3" /> Auto</span>}
+                      <span className={`text-xs rounded px-2 py-0.5 ${typeColor[task.task_type] || typeColor["Custom"]}`}>{task.task_type}</span>
+                      <span className={`text-xs border rounded px-2 py-0.5 ${priorityColor[task.priority] || priorityColor["Medium"]}`}>{task.priority}</span>
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">{methodIcon(task.contact_method)} {task.contact_method}</span>
                     </div>
-                  )}
+                    <p className="text-sm font-medium text-foreground">{task.title}</p>
+                    {client && (
+                      <Link to={`/clients/${client.id}`} className="text-xs text-blue-600 hover:underline flex items-center gap-1 mt-0.5">
+                        <Building2 className="h-3 w-3" /> {client.company_name}
+                      </Link>
+                    )}
+                    {task.notes && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{task.notes}</p>}
+                    {task.outcome && <p className="text-xs text-green-700 mt-1 italic">✓ {task.outcome}</p>}
+                  </div>
+                  <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                    <span className={`text-xs font-medium ${overdue && task.status !== "Completed" ? "text-red-600" : "text-muted-foreground"}`}>
+                      {overdue && task.status !== "Completed" ? "⚠ " : ""}{task.due_date}
+                    </span>
+                    {task.assigned_to && <span className="text-xs text-muted-foreground">👤 {task.assigned_to}</span>}
+                    {task.status !== "Completed" && task.status !== "Cancelled" && (
+                      <div className="flex gap-1.5">
+                        <Button size="sm" variant="outline" className="h-7 text-xs"
+                          onClick={() => { setEditTask(task._auto ? { ...task, _auto: undefined, id: undefined, related_entity_type: "Contract", related_entity_id: task.contract_id } : task); setShowModal(true); }}>
+                          Edit
+                        </Button>
+                        <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700" onClick={() => handleComplete(task)}>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </div>
+
+                {/* Client quick-actions + Contract button */}
+                {(client || linkedContract) && (
+                  <div className="mt-3 pt-3 border-t border-border flex items-center gap-2 flex-wrap">
+                    {client?.phone && (
+                      <a href={`tel:${client.phone}`} className="inline-flex items-center gap-1.5 text-xs bg-green-50 text-green-700 border border-green-200 rounded-md px-2.5 py-1 hover:bg-green-100 transition-colors">
+                        <Phone className="h-3 w-3" /> {client.phone}
+                      </a>
+                    )}
+                    {client?.mobile && client.mobile !== client.phone && (
+                      <a href={`tel:${client.mobile}`} className="inline-flex items-center gap-1.5 text-xs bg-green-50 text-green-700 border border-green-200 rounded-md px-2.5 py-1 hover:bg-green-100 transition-colors">
+                        <Phone className="h-3 w-3" /> {client.mobile}
+                      </a>
+                    )}
+                    {client?.email && (
+                      <a href={`mailto:${client.email}`} className="inline-flex items-center gap-1.5 text-xs bg-blue-50 text-blue-700 border border-blue-200 rounded-md px-2.5 py-1 hover:bg-blue-100 transition-colors">
+                        <Mail className="h-3 w-3" /> {client.email}
+                      </a>
+                    )}
+                    {linkedContract && (
+                      <button
+                        onClick={() => setEditContract(linkedContract)}
+                        className="inline-flex items-center gap-1.5 text-xs bg-purple-50 text-purple-700 border border-purple-200 rounded-md px-2.5 py-1 hover:bg-purple-100 transition-colors ml-auto">
+                        <FileText className="h-3 w-3" /> {linkedContract.title || `Contract #${linkedContract.contract_number}`} · {linkedContract.status}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -236,6 +272,15 @@ export default function CRM() {
           clients={clients}
           onClose={() => { setShowModal(false); setEditTask(null); }}
           onSave={() => { setShowModal(false); setEditTask(null); loadData(); }}
+        />
+      )}
+      {editContract && (
+        <ContractFormModal
+          contract={editContract}
+          clients={clients}
+          templates={contractTemplates}
+          onClose={() => setEditContract(null)}
+          onSave={() => { setEditContract(null); loadData(); }}
         />
       )}
       </div>
