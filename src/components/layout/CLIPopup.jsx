@@ -6,9 +6,7 @@ import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
 function normalizePhone(num) {
   if (!num) return "";
-  // Strip ALL non-digit characters (spaces, dashes, plus, brackets, etc.)
   let n = String(num).replace(/\D/g, "");
-  // Convert 44xxxxxxxxxx to 0x format (UK numbers: 44 + 10 or 11 digits)
   if (n.startsWith("44") && n.length >= 12) n = "0" + n.slice(2);
   return n;
 }
@@ -45,23 +43,30 @@ function matchVendor(vendors, rawNumber) {
 export default function CLIPopup({ clients = [] }) {
   const [calls, setCalls] = useState([]);
   const seenIds = useRef(new Set());
-  // Use refs for caches so handleNewCall always reads latest without stale closures
   const clientsCacheRef = useRef([]);
   const vendorsCacheRef = useRef([]);
+  // Use a ref for dismiss so setTimeout always gets the latest version
+  const dismissRef = useRef(null);
 
-  // Seed client cache from prop when available
   useEffect(() => {
     if (clients.length > 0) {
       clientsCacheRef.current = clients;
     }
   }, [clients]);
 
+  const dismiss = useCallback(async (id) => {
+    setCalls(prev => prev.filter(c => c.id !== id));
+    try { await base44.entities.CLIQueue.update(id, { status: "acknowledged" }); } catch {}
+  }, []);
+
+  // Keep ref in sync so stale closures (setTimeout) always call latest dismiss
+  dismissRef.current = dismiss;
+
   const handleNewCall = useCallback(async (record) => {
     const { id, from } = record;
 
     if (!from || seenIds.current.has(id)) return;
 
-    // Ignore internal extension numbers (5 digits or fewer)
     const digits = String(from).replace(/\D/g, "");
     if (digits.length <= 5) {
       try { await base44.entities.CLIQueue.update(id, { status: "acknowledged" }); } catch {}
@@ -75,7 +80,6 @@ export default function CLIPopup({ clients = [] }) {
 
     console.log("[CLIPopup] Incoming call from:", from, "normalized:", normalizedFrom);
 
-    // Always fetch fresh clients — never rely on potentially-stale cache
     try {
       const fresh = await base44.entities.Client.list('company_name', 2000);
       clientsCacheRef.current = fresh;
@@ -83,7 +87,6 @@ export default function CLIPopup({ clients = [] }) {
       console.error("[CLIPopup] Failed to fetch clients:", err);
     }
 
-    // Always fetch fresh vendors too
     try {
       const fresh = await base44.entities.Vendor.list('name', 500);
       vendorsCacheRef.current = fresh;
@@ -95,7 +98,6 @@ export default function CLIPopup({ clients = [] }) {
     const freshVendors = vendorsCacheRef.current;
 
     console.log("[CLIPopup] Matching against", freshClients.length, "clients, normalized number:", normalizedFrom);
-    // Debug: log any clients whose phone fields partially match
     freshClients.forEach(c => {
       const fields = [c.phone, c.mobile, c.home_phone, c.caller_id].filter(Boolean);
       if (fields.some(f => normalizePhone(f).includes(normalizedFrom.slice(-6)) || normalizedFrom.includes(normalizePhone(f).slice(-6)))) {
@@ -109,8 +111,8 @@ export default function CLIPopup({ clients = [] }) {
 
     setCalls(prev => [...prev, callEntry]);
 
-    // Auto-dismiss after 30 seconds
-    setTimeout(() => dismiss(id), 30000);
+    // Auto-dismiss after 30 seconds using ref to avoid stale closure
+    setTimeout(() => dismissRef.current(id), 30000);
 
     if (client) {
       try {
@@ -136,24 +138,21 @@ export default function CLIPopup({ clients = [] }) {
       }
     };
 
-    poll(); // immediate check on mount
+    poll();
     const interval = setInterval(poll, 5000);
 
-    // Real-time subscription to catch calls instantly when app is open
     const unsubscribe = base44.entities.CLIQueue.subscribe((event) => {
       if (event.type === "create" && event.data?.status === "pending") {
         handleNewCall({ id: event.id, from: event.data.from, received_at: event.data.received_at });
+      }
+      // Cross-tab: if another tab acknowledges this call, remove it from all tabs
+      if (event.type === "update" && event.data?.status === "acknowledged") {
+        setCalls(prev => prev.filter(c => c.id !== event.id));
       }
     });
 
     return () => { clearInterval(interval); unsubscribe(); };
   }, [handleNewCall]);
-
-  const dismiss = async (id) => {
-    setCalls(prev => prev.filter(c => c.id !== id));
-    // Mark call as acknowledged so it doesn't show again
-    try { await base44.entities.CLIQueue.update(id, { status: "acknowledged" }); } catch {}
-  };
 
   if (calls.length === 0) return null;
 
@@ -161,7 +160,6 @@ export default function CLIPopup({ clients = [] }) {
     <div className="fixed top-4 right-4 z-[200] pointer-events-none">
       {calls.map((call, idx) => (
         <div key={call.id} className="pointer-events-auto bg-card border border-border rounded-xl shadow-2xl overflow-hidden animate-in slide-in-from-right-4 duration-300 absolute max-w-sm w-96" style={{ top: `${idx * 24}px`, right: `${idx * 20}px` }}>
-          {/* Header */}
           <div className={`flex items-center justify-between px-4 py-3 ${call.client ? "bg-green-600" : call.vendor ? "bg-purple-600" : "bg-amber-500"}`}>
             <div className="flex items-center gap-2 text-white">
               <PhoneIncoming className="h-4 w-4 animate-pulse" />
