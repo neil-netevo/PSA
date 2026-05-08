@@ -40,10 +40,12 @@ Deno.serve(async (req) => {
 
     console.log(`[outgoingCall] completed: remote=${remote} local=${local} ext=${ext} date=${date} time=${time} dir=${dir} dur=${dur} ref=${ref}`);
 
-    // Build recording filename using _ delimiters
+    // Build recording filename: DATE_TIME_EXT_REMOTE_LOCAL_DIR_DUR_REF.wav
+    // local is empty for outgoing calls → produces double underscore naturally
     const filename = [date, time, ext, remote, local, dir, dur, ref]
-      .map(v => String(v).replace(/[\s\/\\:]/g, ""))
+      .map(v => String(v || "").replace(/[\s\/\\:]/g, ""))
       .join("_") + ".wav";
+    console.log("[outgoingCall] filename parts: " + [date, time, ext, remote, local, dir, dur, ref].join(" | "));
 
     const recording_url = `https://4reports.4com.im/CallRecordings/${filename}`;
     console.log(`[outgoingCall] recording_url=${recording_url}`);

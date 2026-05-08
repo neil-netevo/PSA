@@ -68,9 +68,11 @@ Deno.serve(async (req) => {
 
     // Build the recording filename: DATE_TIME_EXT_REMOTE_LOCAL_DIR_DUR_REF.wav
     // HiHi passes date as YYYYMMDD and time as HHMMSS
+    // local is empty for outgoing calls → produces double underscore naturally
     const filename = [date, time, ext, remote, local, dir, dur, ref]
-      .map(v => String(v).replace(/[\s\/\\:]/g, ""))
+      .map(v => String(v || "").replace(/[\s\/\\:]/g, ""))
       .join("_") + ".wav";
+    console.log(`[incomingCall] filename parts: date=${date} time=${time} ext=${ext} remote=${remote} local=${local} dir=${dir} dur=${dur} ref=${ref}`);
 
     const recording_url = `https://4reports.4com.im/CallRecordings/${filename}`;
     console.log(`[incomingCall] recording_url=${recording_url}`);
