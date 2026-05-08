@@ -429,14 +429,21 @@ export default function Products() {
                 {l1Categories.map((cat, idx) => (
                   <Draggable key={cat.id} draggableId={cat.id} index={idx}>
                     {(provided, snapshot) => (
-                      <button
+                      <div
                         ref={provided.innerRef}
                         {...provided.draggableProps}
-                        {...provided.dragHandleProps}
-                        onClick={() => { setActiveL1(cat.id); setActiveL2(null); setCatFilter(cat.id); }}
-                        className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${snapshot.isDragging ? "opacity-80 shadow-lg scale-105" : ""} ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
-                        {cat.name}
-                      </button>
+                        className={`flex-shrink-0 flex items-center rounded-xl border-2 text-sm font-semibold transition-all ${snapshot.isDragging ? "opacity-80 shadow-lg scale-105" : ""} ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+                        <span
+                          {...provided.dragHandleProps}
+                          className="px-1.5 py-2 cursor-grab active:cursor-grabbing text-current opacity-40 hover:opacity-70 select-none"
+                          title="Drag to reorder"
+                        >⠿</span>
+                        <button
+                          onClick={() => { setActiveL1(cat.id); setActiveL2(null); setCatFilter(cat.id); }}
+                          className="pr-4 py-2 leading-none">
+                          {cat.name}
+                        </button>
+                      </div>
                     )}
                   </Draggable>
                 ))}
