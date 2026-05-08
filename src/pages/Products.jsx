@@ -69,6 +69,7 @@ export default function Products() {
   const [showBulkCategory, setShowBulkCategory] = useState(false);
   const [showDisabled, setShowDisabled] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [showVatInc, setShowVatInc] = useState(false);
   const [importStatus, setImportStatus] = useState(null); // { total, done, errors, errorLog }
   const [vendorPopup, setVendorPopup] = useState(null);
   const fileRef = useRef();
@@ -491,6 +492,10 @@ export default function Products() {
           <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
           In Stock Only
         </label>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
+          <input type="checkbox" checked={showVatInc} onChange={e => setShowVatInc(e.target.checked)} className="rounded" />
+          VAT Inc.
+        </label>
       </div>
       )}
       </div>
@@ -533,7 +538,17 @@ export default function Products() {
                   if (col.key === "barcode") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground font-mono text-xs truncate`}>{p.barcode}</td>;
                   if (col.key === "category_id") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{getCatName(p.category_id)}</td>;
                   if (col.key === "product_type") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{p.product_type}</span></td>;
-                  if (col.key === "sell_price") return <td key={col.key} style={style} className={`px-4 ${py} text-green-600 font-medium truncate`}>£{(p.sell_price || 0).toFixed(2)}</td>;
+                  if (col.key === "sell_price") {
+                    const vatRate = p.vat_rate ?? 20;
+                    const basePrice = p.sell_price || 0;
+                    const vatIncPrice = showVatInc ? basePrice * (1 + vatRate / 100) : basePrice;
+                    return (
+                      <td key={col.key} style={style} className={`px-4 ${py} text-green-600 font-medium truncate`}>
+                        £{vatIncPrice.toFixed(2)}
+                        {showVatInc && <span className="text-xs text-muted-foreground ml-1">inc VAT</span>}
+                      </td>
+                    );
+                  }
                   if (col.key === "cost_price") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>£{(p.cost_price || 0).toFixed(2)}</td>;
                   if (col.key === "stock_quantity") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className={`font-medium ${p.stock_quantity <= (p.min_stock_level || 0) ? "text-red-500" : "text-foreground"}`}>{p.stock_quantity || 0}</span></td>;
                   if (col.key === "vendor") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.vendor || "-"}</td>;
