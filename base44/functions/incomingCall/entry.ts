@@ -62,15 +62,49 @@ Deno.serve(async (req) => {
     const from = String(callerRaw).replace(/[\s\-]/g, "");
     console.log(`[incomingCall] from=${from} action=${action}`);
 
-    // Create record once — CLIPopup component will handle UI display
-    await base44.asServiceRole.entities.CLIQueue.create({
-      from,
-      received_at: new Date().toISOString(),
-    });
-
+    // Create CLIQueue record — CLIPopup component will handle UI display
+    const received_at = new Date().toISOString();
+    await base44.asServiceRole.entities.CLIQueue.create({ from, received_at });
     console.log(`[incomingCall] CLIQueue record created for ${from}`);
 
-    // Return success response (no HTML popup, CLIPopup handles all display)
+    // Log to ClientCommsLog server-side using service role (no auth dependency)
+    try {
+      function normalizePhone(num) {
+        let n = String(num).replace(/\D/g, "");
+        if (n.startsWith("44") && n.length >= 12) n = "0" + n.slice(2);
+        return n;
+      }
+      const normFrom = normalizePhone(from);
+      const clients = await base44.asServiceRole.entities.Client.list('company_name', 2000);
+      const matched = clients.find(c =>
+        [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normFrom)
+      );
+      if (matched) {
+        await base44.asServiceRole.entities.ClientCommsLog.create({
+          client_id: matched.id,
+          channel: "Phone Call",
+          direction: "Inbound",
+          subject: `Inbound call from ${from}`,
+          body: `Inbound call received from ${from}`,
+          sent_at: received_at,
+          contact_name: matched.company_name,
+          source: "Auto - Phone",
+        });
+      } else {
+        await base44.asServiceRole.entities.ClientCommsLog.create({
+          channel: "Phone Call",
+          direction: "Inbound",
+          subject: `Inbound call from unknown number: ${from}`,
+          body: `Inbound call received from unrecognised number ${from}. No matching client found.`,
+          sent_at: received_at,
+          contact_name: "Unknown Caller",
+          source: "Auto - Phone",
+        });
+      }
+    } catch (e) {
+      console.error("[incomingCall] ClientCommsLog error:", e.message);
+    }
+
     return Response.json({ ok: true });
   }
 
@@ -107,6 +141,11 @@ Deno.serve(async (req) => {
       ));
     } catch (_) {}
 
+    return Response.json({ ok: true });
+  }
+
+  // Twilio sends status callbacks (CallStatus=completed, etc.) — just acknowledge them
+  if (body.CallStatus || body.CallSid || url.searchParams.get("CallSid")) {
     return Response.json({ ok: true });
   }
 
