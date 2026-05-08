@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CRMTaskFormModal from "@/components/crm/CRMTaskFormModal";
+import CallLogSidebar from "@/components/crm/CallLogSidebar";
 
 const WORKING_DAYS_AHEAD = 5;
 
@@ -128,7 +129,8 @@ export default function CRM() {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex h-full overflow-hidden">
+    <div className="flex flex-col flex-1 overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <div>
@@ -236,6 +238,13 @@ export default function CRM() {
           onSave={() => { setShowModal(false); setEditTask(null); loadData(); }}
         />
       )}
+    </div>
+    </div>
+
+    {/* Call Log Sidebar */}
+    <div className="w-72 flex-shrink-0 overflow-hidden">
+      <CallLogSidebar />
+    </div>
     </div>
   );
 }

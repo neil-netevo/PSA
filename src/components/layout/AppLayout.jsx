@@ -28,7 +28,6 @@ const defaultNavItems = [
   { path: "/contracts", icon: FileText, label: "Contracts" },
   { path: "/parts-orders", icon: Package, label: "Parts Orders" },
   { path: "/crm", icon: PhoneCall, label: "CRM" },
-  { path: "/missed-calls", icon: PhoneIncoming, label: "Call Log" },
   { path: "/recurring", icon: RefreshCw, label: "Recurring" },
   { path: "/reports", icon: BarChart2, label: "Reports" },
   { path: "/calendar", icon: CalendarDays, label: "Calendar" },
