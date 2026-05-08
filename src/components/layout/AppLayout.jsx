@@ -96,6 +96,10 @@ export default function AppLayout() {
   }, []);
 
   const searchTimerRef = useRef(null);
+  const clientsRef = useRef([]);
+
+  // Keep ref in sync so search always has latest clients without stale closure
+  useEffect(() => { clientsRef.current = clients; }, [clients]);
 
   const performSearch = useCallback(async (query) => {
     if (!query.trim() || query.trim().length < 2) {
@@ -113,11 +117,12 @@ export default function AppLayout() {
         base44.entities.Product.list('name', 500),
         base44.entities.Invoice.list('-updated_date', 200),
       ]);
+      const currentClients = clientsRef.current;
       const results = [
         ...tickets.filter(t => t.title?.toLowerCase().includes(q) || t.ticket_number?.toLowerCase().includes(q)).map(t => ({
           type: "Ticket", id: t.id, title: t.title, number: t.ticket_number, path: `/tickets/${t.id}`
         })),
-        ...clients.filter(c => {
+        ...currentClients.filter(c => {
           const fullName = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase().trim();
           return c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || fullName.includes(q) || c.first_name?.toLowerCase().includes(q) || c.last_name?.toLowerCase().includes(q);
         }).map(c => ({
@@ -139,7 +144,7 @@ export default function AppLayout() {
       console.error("Search error:", error);
     }
     setSearchLoading(false);
-  }, [clients]);
+  }, []);
 
   const handleSearchChange = (e) => {
     const val = e.target.value;
