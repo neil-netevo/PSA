@@ -8,8 +8,8 @@ function normalizePhone(num) {
   if (!num) return "";
   // Strip ALL non-digit characters (spaces, dashes, plus, brackets, etc.)
   let n = String(num).replace(/\D/g, "");
-  // Convert 44xxxxxxxxxx (12 digits) or 447xxxxxxxxx (11 digits with 44 prefix) to 0x format
-  if (n.startsWith("44") && (n.length === 12 || n.length === 13)) n = "0" + n.slice(2);
+  // Convert 44xxxxxxxxxx to 0x format (UK numbers: 44 + 10 or 11 digits)
+  if (n.startsWith("44") && n.length >= 12) n = "0" + n.slice(2);
   return n;
 }
 
@@ -94,7 +94,14 @@ export default function CLIPopup({ clients = [] }) {
     const freshClients = clientsCacheRef.current;
     const freshVendors = vendorsCacheRef.current;
 
-    console.log("[CLIPopup] Matching against", freshClients.length, "clients");
+    console.log("[CLIPopup] Matching against", freshClients.length, "clients, normalized number:", normalizedFrom);
+    // Debug: log any clients whose phone fields partially match
+    freshClients.forEach(c => {
+      const fields = [c.phone, c.mobile, c.home_phone, c.caller_id].filter(Boolean);
+      if (fields.some(f => normalizePhone(f).includes(normalizedFrom.slice(-6)) || normalizedFrom.includes(normalizePhone(f).slice(-6)))) {
+        console.log("[CLIPopup] Potential match:", c.company_name, fields.map(f => `${f} → ${normalizePhone(f)}`));
+      }
+    });
 
     const client = matchClient(freshClients, normalizedFrom);
     const vendor = !client ? matchVendor(freshVendors, normalizedFrom) : null;
