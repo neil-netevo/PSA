@@ -112,6 +112,20 @@ export default function CLIPopup({ clients = [] }) {
     // Auto-dismiss after 30 seconds
     setTimeout(() => dismiss(id), 30000);
 
+    // Log to ClientCommsLog if client matched
+    if (client) {
+      base44.entities.ClientCommsLog.create({
+        client_id: client.id,
+        channel: "Phone Call",
+        direction: "Inbound",
+        subject: `Inbound call from ${formatPhone(from)}`,
+        body: `Inbound call received from ${formatPhone(from)} (${from})`,
+        sent_at: new Date().toISOString(),
+        contact_name: client.company_name,
+        source: "Auto - Phone",
+      }).catch(() => {});
+    }
+
     if (client) {
       try {
         const allTickets = await base44.entities.Ticket.filter({ client_id: client.id });
