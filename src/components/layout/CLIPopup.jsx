@@ -109,6 +109,9 @@ export default function CLIPopup({ clients = [] }) {
 
     setCalls(prev => [...prev, callEntry]);
 
+    // Auto-dismiss after 30 seconds
+    setTimeout(() => dismiss(id), 30000);
+
     if (client) {
       try {
         const allTickets = await base44.entities.Ticket.filter({ client_id: client.id });
