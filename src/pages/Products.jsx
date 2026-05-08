@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2 } from "lucide-react";
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
@@ -176,8 +177,29 @@ export default function Products() {
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "-";
 
+  // Category order (drag-and-drop, persisted to localStorage)
+  const [catOrder, setCatOrder] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("products_cat_order") || "null") || null; } catch { return null; }
+  });
+
+  const onDragEndCats = (result) => {
+    if (!result.destination) return;
+    const base = catOrder || l1CatsRaw.map(c => c.id);
+    const reordered = [...base];
+    const [moved] = reordered.splice(result.source.index, 1);
+    reordered.splice(result.destination.index, 0, moved);
+    setCatOrder(reordered);
+    localStorage.setItem("products_cat_order", JSON.stringify(reordered));
+  };
+
   // Get category hierarchy
-  const l1Categories = categories.filter(c => !c.parent_id);
+  const l1CatsRaw = categories.filter(c => !c.parent_id);
+  const l1Categories = catOrder
+    ? [...l1CatsRaw].sort((a, b) => {
+        const ai = catOrder.indexOf(a.id); const bi = catOrder.indexOf(b.id);
+        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+      })
+    : l1CatsRaw;
   const l2Categories = activeL1 ? categories.filter(c => c.parent_id === activeL1) : [];
   const l3Categories = activeL2 ? categories.filter(c => c.parent_id === activeL2) : [];
 
@@ -396,18 +418,33 @@ export default function Products() {
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9" />
         </div>
         {/* Category buttons */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <button onClick={() => { setCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
-            className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
-            All
-          </button>
-          {l1Categories.map(cat => (
-            <button key={cat.id} onClick={() => { setActiveL1(cat.id); setActiveL2(null); setCatFilter(cat.id); }}
-              className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
-              {cat.name}
-            </button>
-          ))}
-        </div>
+        <DragDropContext onDragEnd={onDragEndCats}>
+          <Droppable droppableId="cat-buttons" direction="horizontal">
+            {(provided) => (
+              <div className="flex gap-2 overflow-x-auto pb-1" ref={provided.innerRef} {...provided.droppableProps}>
+                <button onClick={() => { setCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
+                  className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+                  All
+                </button>
+                {l1Categories.map((cat, idx) => (
+                  <Draggable key={cat.id} draggableId={cat.id} index={idx}>
+                    {(provided, snapshot) => (
+                      <button
+                        ref={provided.innerRef}
+                        {...provided.draggableProps}
+                        {...provided.dragHandleProps}
+                        onClick={() => { setActiveL1(cat.id); setActiveL2(null); setCatFilter(cat.id); }}
+                        className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${snapshot.isDragging ? "opacity-80 shadow-lg scale-105" : ""} ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+                        {cat.name}
+                      </button>
+                    )}
+                  </Draggable>
+                ))}
+                {provided.placeholder}
+              </div>
+            )}
+          </Droppable>
+        </DragDropContext>
         {activeL1 && l2Categories.length > 0 && (
           <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
             <button onClick={() => { setCatFilter(activeL1); setActiveL2(null); }}
