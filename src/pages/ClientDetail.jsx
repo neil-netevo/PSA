@@ -67,7 +67,7 @@ export default function ClientDetail() {
   const [showAllContracts, setShowAllContracts] = useState(false);
   const [showAllAssets, setShowAllAssets] = useState(false);
   // Sort state for tickets tab
-  const [ticketSort, setTicketSort] = useState({ field: "created_date", dir: "desc" });
+  const [ticketSort, setTicketSort] = useState({ field: "updated_date", dir: "desc" });
   // Sort state for invoices tab
   const [invoiceSort, setInvoiceSort] = useState({ field: "invoice_date", dir: "desc" });
   const [showSecurityReport, setShowSecurityReport] = useState(false);
@@ -543,7 +543,7 @@ export default function ClientDetail() {
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-border bg-muted/50">
-              {[["ticket_number","Ticket #"],["title","Title"],["ticket_type","Type"],["status","Status"],["priority","Priority"],["due_date","Due"],["created_date","Created"]].map(([f, h]) => (
+              {[["ticket_number","Ticket #"],["title","Title"],["ticket_type","Type"],["status","Status"],["priority","Priority"],["due_date","Due"],["created_date","Created"],["updated_date","Updated"]].map(([f, h]) => (
                 <th key={f} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleTicketSort(f)}>
                   {h}<SortIcon sort={ticketSort} field={f} />
                 </th>
@@ -556,7 +556,7 @@ export default function ClientDetail() {
                 const hidden = sorted.length - PAGE_SIZE;
                 return (
                   <>
-                    {sorted.length === 0 ? <tr><td colSpan={7} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : visible.map(t => (
+                    {sorted.length === 0 ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No tickets</td></tr> : visible.map(t => (
                       <tr key={t.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => ticketWindowStore.open(t)}>
                         <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{t.ticket_number}</td>
                         <td className="px-4 py-2.5 font-medium">{t.title}</td>
@@ -567,10 +567,11 @@ export default function ClientDetail() {
                         </td>
                         <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>
                         <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.created_date ? new Date(t.created_date).toLocaleDateString("en-GB") : "-"}</td>
+                        <td className="px-4 py-2.5 text-xs text-muted-foreground">{t.updated_date ? new Date(t.updated_date).toLocaleDateString("en-GB") : "-"}</td>
                       </tr>
                     ))}
                     {!showAllTickets && hidden > 0 && (
-                      <tr><td colSpan={7} className="px-4 py-2">
+                      <tr><td colSpan={8} className="px-4 py-2">
                         <button onClick={() => setShowAllTickets(true)} className="text-xs text-blue-500 hover:underline font-medium">+{hidden} more</button>
                       </td></tr>
                     )}
