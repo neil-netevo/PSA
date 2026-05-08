@@ -75,35 +75,41 @@ export default function CLIPopup({ clients = [] }) {
 
     console.log("[CLIPopup] Incoming call from:", from, "normalized:", normalizedFrom);
 
-    // Always fetch fresh clients — never rely on potentially-stale cache
+    // Fetch fresh clients, contacts, and vendors in parallel
+    let freshClients = clientsCacheRef.current;
+    let freshVendors = vendorsCacheRef.current;
+    let contacts = [];
+
     try {
-      const fresh = await base44.entities.Client.list('company_name', 2000);
-      clientsCacheRef.current = fresh;
+      const [clientsRes, vendorsRes, contactsRes] = await Promise.all([
+        base44.entities.Client.list('company_name', 2000),
+        base44.entities.Vendor.list('name', 500),
+        base44.entities.ClientContact.list('created_date', 2000),
+      ]);
+      clientsCacheRef.current = clientsRes;
+      vendorsCacheRef.current = vendorsRes;
+      freshClients = clientsRes;
+      freshVendors = vendorsRes;
+      contacts = contactsRes;
     } catch (err) {
-      console.error("[CLIPopup] Failed to fetch clients:", err);
+      console.error("[CLIPopup] Failed to fetch data:", err);
     }
 
-    // Always fetch fresh vendors too
-    try {
-      const fresh = await base44.entities.Vendor.list('name', 500);
-      vendorsCacheRef.current = fresh;
-    } catch (err) {
-      console.error("[CLIPopup] Failed to fetch vendors:", err);
-    }
+    console.log("[CLIPopup] Matching against", freshClients.length, "clients,", contacts.length, "contacts,", freshVendors.length, "vendors for:", normalizedFrom);
 
-    const freshClients = clientsCacheRef.current;
-    const freshVendors = vendorsCacheRef.current;
+    // Match against client's own phone fields
+    let client = matchClient(freshClients, normalizedFrom);
 
-    console.log("[CLIPopup] Matching against", freshClients.length, "clients, normalized number:", normalizedFrom);
-    // Debug: log any clients whose phone fields partially match
-    freshClients.forEach(c => {
-      const fields = [c.phone, c.mobile, c.home_phone, c.caller_id].filter(Boolean);
-      if (fields.some(f => normalizePhone(f).includes(normalizedFrom.slice(-6)) || normalizedFrom.includes(normalizePhone(f).slice(-6)))) {
-        console.log("[CLIPopup] Potential match:", c.company_name, fields.map(f => `${f} → ${normalizePhone(f)}`));
+    // If no direct client match, check ClientContact records
+    if (!client) {
+      const matchedContact = contacts.find(c =>
+        [c.phone, c.mobile].some(f => f && normalizePhone(f) === normalizedFrom)
+      );
+      if (matchedContact) {
+        client = freshClients.find(c => c.id === matchedContact.client_id) || null;
       }
-    });
+    }
 
-    const client = matchClient(freshClients, normalizedFrom);
     const vendor = !client ? matchVendor(freshVendors, normalizedFrom) : null;
     const callEntry = { id, from, received_at: new Date().toISOString(), client, vendor, tickets: [] };
 
