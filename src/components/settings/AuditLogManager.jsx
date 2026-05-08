@@ -250,6 +250,16 @@ function SystemAuditLog() {
   const actionColor = { create: "text-green-600", update: "text-blue-600", delete: "text-red-600" };
   const actionBg = { create: "bg-green-500/10", update: "bg-blue-500/10", delete: "bg-red-500/10" };
 
+  // Group filtered logs by day
+  const groupedByDay = filtered.reduce((acc, log) => {
+    const day = new Date(log.changed_at).toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+    if (!acc[day]) acc[day] = [];
+    acc[day].push(log);
+    return acc;
+  }, {});
+
+  const dayKeys = Object.keys(groupedByDay);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -300,86 +310,97 @@ function SystemAuditLog() {
         )}
       </div>
 
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="space-y-3 max-h-[650px] overflow-y-auto pr-1">
         {loading ? (
           <div className="text-center py-12 text-muted-foreground">Loading audit logs...</div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">No audit logs found</div>
         ) : (
-          <div className="space-y-1 max-h-[600px] overflow-y-auto">
-            {filtered.map((log, idx) => (
-              <div key={log.id} className="border-b border-border last:border-0">
-                <button
-                  onClick={() => setExpanded(expanded === idx ? null : idx)}
-                  className="w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors flex items-center justify-between gap-2"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`px-2 py-0.5 rounded text-xs font-medium ${actionBg[log.action]} ${actionColor[log.action]}`}>
-                        {log.action.toUpperCase()}
-                      </span>
-                      <span className="font-mono text-xs font-medium text-foreground">{log.entity_type}</span>
-                      <span className="text-xs text-muted-foreground">#{log.entity_id.slice(0, 8)}</span>
-                      <span className="text-xs text-muted-foreground">{log.changed_by}</span>
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      {new Date(log.changed_at).toLocaleString('en-GB')}
-                    </div>
-                    {log.summary && (
-                      <div className="text-xs text-muted-foreground mt-1 italic">{log.summary}</div>
-                    )}
-                  </div>
-                  {expanded === idx ? (
-                    <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                  )}
-                </button>
+          dayKeys.map(day => (
+            <div key={day}>
+              {/* Day header */}
+              <div className="flex items-center gap-3 mb-2 sticky top-0 bg-background py-1 z-10">
+                <div className="text-xs font-semibold text-foreground">{day}</div>
+                <div className="flex-1 h-px bg-border" />
+                <div className="text-xs text-muted-foreground">{groupedByDay[day].length} event{groupedByDay[day].length !== 1 ? "s" : ""}</div>
+              </div>
 
-                {expanded === idx && (
-                  <div className="px-4 py-3 bg-muted/30 border-t border-border space-y-2 text-xs">
-                    {log.changed_fields?.length > 0 && (
-                      <div>
-                        <span className="text-muted-foreground font-medium">Changed Fields:</span>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {log.changed_fields.map(f => (
-                            <span key={f} className="px-2 py-0.5 bg-background rounded text-foreground">{f}</span>
-                          ))}
+              <div className="bg-card border border-border rounded-lg overflow-hidden">
+                {groupedByDay[day].map((log, idx) => (
+                  <div key={log.id} className="border-b border-border last:border-0">
+                    <button
+                      onClick={() => setExpanded(expanded === log.id ? null : log.id)}
+                      className="w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors flex items-center justify-between gap-2"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded text-xs font-medium ${actionBg[log.action]} ${actionColor[log.action]}`}>
+                            {log.action.toUpperCase()}
+                          </span>
+                          <span className="font-mono text-xs font-medium text-foreground">{log.entity_type}</span>
+                          <span className="text-xs text-muted-foreground">#{log.entity_id.slice(0, 8)}</span>
+                          <span className="text-xs text-muted-foreground">{log.changed_by}</span>
+                        </div>
+                        <div className="flex items-center gap-3 mt-1">
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(log.changed_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          </span>
+                          {log.summary && <span className="text-xs text-muted-foreground italic truncate">{log.summary}</span>}
                         </div>
                       </div>
-                    )}
-                    {log.action === "update" && log.old_data && log.new_data && (
-                      <div className="space-y-1 mt-2">
-                        <span className="text-muted-foreground font-medium">Changes:</span>
-                        {log.changed_fields?.map(field => (
-                          <div key={field} className="grid grid-cols-2 gap-2 text-xs">
-                            <div>
-                              <span className="text-muted-foreground">Before:</span>
-                              <div className="font-mono text-foreground break-words">{JSON.stringify(log.old_data[field])}</div>
-                            </div>
-                            <div>
-                              <span className="text-muted-foreground">After:</span>
-                              <div className="font-mono text-foreground break-words">{JSON.stringify(log.new_data[field])}</div>
+                      {expanded === log.id ? (
+                        <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                      )}
+                    </button>
+
+                    {expanded === log.id && (
+                      <div className="px-4 py-3 bg-muted/30 border-t border-border space-y-2 text-xs">
+                        {log.changed_fields?.length > 0 && (
+                          <div>
+                            <span className="text-muted-foreground font-medium">Changed Fields:</span>
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {log.changed_fields.map(f => (
+                                <span key={f} className="px-2 py-0.5 bg-background rounded text-foreground">{f}</span>
+                              ))}
                             </div>
                           </div>
-                        ))}
-                      </div>
-                    )}
-                    {(log.action === "create" || log.action === "delete") && log.new_data && (
-                      <div className="mt-2">
-                        <span className="text-muted-foreground font-medium">
-                          {log.action === "create" ? "Created with:" : "Deleted with:"}
-                        </span>
-                        <pre className="bg-background rounded p-2 mt-1 overflow-x-auto text-foreground">
-                          {JSON.stringify(log.new_data, null, 2)}
-                        </pre>
+                        )}
+                        {log.action === "update" && log.old_data && log.new_data && (
+                          <div className="space-y-1 mt-2">
+                            <span className="text-muted-foreground font-medium">Changes:</span>
+                            {log.changed_fields?.map(field => (
+                              <div key={field} className="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                  <span className="text-muted-foreground">Before:</span>
+                                  <div className="font-mono text-foreground break-words">{JSON.stringify(log.old_data[field])}</div>
+                                </div>
+                                <div>
+                                  <span className="text-muted-foreground">After:</span>
+                                  <div className="font-mono text-foreground break-words">{JSON.stringify(log.new_data[field])}</div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {(log.action === "create" || log.action === "delete") && log.new_data && (
+                          <div className="mt-2">
+                            <span className="text-muted-foreground font-medium">
+                              {log.action === "create" ? "Created with:" : "Deleted with:"}
+                            </span>
+                            <pre className="bg-background rounded p-2 mt-1 overflow-x-auto text-foreground">
+                              {JSON.stringify(log.new_data, null, 2)}
+                            </pre>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                )}
+                ))}
               </div>
-            ))}
-          </div>
+            </div>
+          ))
         )}
       </div>
       <div className="text-xs text-muted-foreground">Showing {filtered.length} of {logs.length} audit logs</div>
