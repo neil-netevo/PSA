@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     const time   = body.time   || url.searchParams.get("time")   || "";
     const dir    = body.dir    || url.searchParams.get("dir")    || "";
     const dur    = body.dur    || url.searchParams.get("dur")    || "0";
-    const ref    = body.ref    || url.searchParams.get("ref")    || "";
+    const ref    = body.ref__  || url.searchParams.get("ref__")  || body.ref || url.searchParams.get("ref") || "";
 
     if (!remote && !local) return Response.json({ ok: true });
 
