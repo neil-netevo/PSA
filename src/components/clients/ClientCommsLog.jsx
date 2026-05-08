@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X } from "lucide-react";
+import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock } from "lucide-react";
 
 const CHANNEL_ICONS = {
   Email: Mail,
@@ -184,6 +184,22 @@ export default function ClientCommsLogTab({ clientId }) {
                     {log.subject && <p className="text-sm font-medium text-foreground mt-1">{log.subject}</p>}
                     {log.body && <p className="text-sm text-muted-foreground mt-0.5 whitespace-pre-wrap line-clamp-3">{log.body}</p>}
                     {log.sent_by && <p className="text-xs text-muted-foreground mt-1">By: {log.sent_by}</p>}
+                    {(log.recording_url || log.call_duration > 0) && (
+                      <div className="flex items-center gap-3 mt-2 pt-2 border-t border-border">
+                        {log.call_duration > 0 && (
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {Math.floor(log.call_duration / 60)}m {log.call_duration % 60}s
+                          </span>
+                        )}
+                        {log.recording_url && (
+                          <a href={log.recording_url} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50 border border-blue-200 rounded-md px-2.5 py-1 hover:bg-blue-100 transition-colors">
+                            <PlayCircle className="h-3.5 w-3.5" /> Play Recording
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

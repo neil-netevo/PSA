@@ -51,6 +51,101 @@ Deno.serve(async (req) => {
 
   const action = body.action || url.searchParams.get("action") || "incoming";
 
+  // ── Call Completed (from HiHi Call Events — includes recording info) ─────────
+  if (action === "completed") {
+    const remote = body.remote || url.searchParams.get("remote") || "";
+    const local  = body.local  || url.searchParams.get("local")  || "";
+    const ext    = body.ext    || url.searchParams.get("ext")    || "";
+    const date   = body.date   || url.searchParams.get("date")   || "";
+    const time   = body.time   || url.searchParams.get("time")   || "";
+    const dir    = body.dir    || url.searchParams.get("dir")    || "";
+    const dur    = body.dur    || url.searchParams.get("dur")    || "0";
+    const ref    = body.ref    || url.searchParams.get("ref")    || "";
+
+    if (!remote && !local) return Response.json({ ok: true });
+
+    console.log(`[incomingCall] completed: remote=${remote} local=${local} ext=${ext} date=${date} time=${time} dir=${dir} dur=${dur} ref=${ref}`);
+
+    // Build the recording filename: DATE_TIME_EXT_REMOTE_LOCAL_DIR_DUR_REF.wav
+    // HiHi passes date as YYYYMMDD and time as HHMMSS
+    const filename = [date, time, ext, remote, local, dir, dur, ref]
+      .map(v => String(v).replace(/[\s\/\\:]/g, ""))
+      .join("_") + ".wav";
+
+    const recording_url = `https://4reports.4com.im/CallRecordings/${filename}`;
+    console.log(`[incomingCall] recording_url=${recording_url}`);
+
+    function normalizePhone(num) {
+      let n = String(num).replace(/\D/g, "");
+      if (n.startsWith("44") && n.length >= 12) n = "0" + n.slice(2);
+      return n;
+    }
+
+    const callerNumber = dir && dir.toLowerCase().includes("out") ? local : remote;
+    const normCaller = normalizePhone(callerNumber || remote);
+    const direction = (dir && dir.toLowerCase().includes("out")) ? "Outbound" : "Inbound";
+    const durationSecs = parseInt(dur, 10) || 0;
+
+    try {
+      const clients = await base44.asServiceRole.entities.Client.list('company_name', 2000);
+      const contacts = await base44.asServiceRole.entities.ClientContact.list('created_date', 2000);
+
+      let matched = clients.find(c =>
+        [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normCaller)
+      );
+      if (!matched) {
+        const matchedContact = contacts.find(c =>
+          [c.phone, c.mobile].some(f => f && normalizePhone(f) === normCaller)
+        );
+        if (matchedContact) matched = clients.find(c => c.id === matchedContact.client_id) || null;
+      }
+
+      const sentAt = (() => {
+        try {
+          if (date && time) {
+            const d = date.replace(/\D/g, "");
+            const t = time.replace(/\D/g, "");
+            return new Date(`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}T${t.slice(0,2)}:${t.slice(2,4)}:${t.slice(4,6)}`).toISOString();
+          }
+        } catch {}
+        return new Date().toISOString();
+      })();
+
+      const mins = Math.floor(durationSecs / 60);
+      const secs = durationSecs % 60;
+      const durStr = `${mins}m ${secs}s`;
+
+      const logData = {
+        channel: "Phone Call",
+        direction,
+        subject: `${direction} call ${direction === "Inbound" ? "from" : "to"} ${remote || local} (${durStr})`,
+        body: `Call duration: ${durStr}. Extension: ${ext}. Ref: ${ref}.`,
+        sent_at: sentAt,
+        contact_name: matched ? matched.company_name : (remote || local),
+        source: "Auto - Phone",
+        recording_url,
+        call_duration: durationSecs,
+        call_ref: ref,
+        extension: ext,
+      };
+
+      if (matched) {
+        logData.client_id = matched.id;
+      } else {
+        // Store without client link — still useful to have the recording
+        logData.client_id = "unknown";
+        logData.contact_name = `Unknown: ${remote || local}`;
+      }
+
+      await base44.asServiceRole.entities.ClientCommsLog.create(logData);
+      console.log(`[incomingCall] ClientCommsLog created with recording for ${normCaller}`);
+    } catch (e) {
+      console.error("[incomingCall] completed log error:", e.message);
+    }
+
+    return Response.json({ ok: true });
+  }
+
   // ── Incoming call (from HiHi or simulate) ──────────────────────────────────
   if (action === "incoming" || action === "simulate") {
     const callerRaw = body.cli || body.from || body.number ||

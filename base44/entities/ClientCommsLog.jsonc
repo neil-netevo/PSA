@@ -71,6 +71,22 @@
         "Auto - SMS",
         "Auto - Phone"
       ]
+    },
+    "recording_url": {
+      "type": "string",
+      "title": "Recording URL"
+    },
+    "call_duration": {
+      "type": "number",
+      "title": "Call Duration (seconds)"
+    },
+    "call_ref": {
+      "type": "string",
+      "title": "Call Reference"
+    },
+    "extension": {
+      "type": "string",
+      "title": "Extension"
     }
   },
   "required": [

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Phone, PhoneIncoming, User, ExternalLink, RefreshCw, Search, X } from "lucide-react";
+import { Phone, PhoneIncoming, User, ExternalLink, RefreshCw, Search, X, PlayCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
 
@@ -37,7 +37,7 @@ export default function CallLogSidebar() {
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
   const filtered = logs
-    .filter(l => tab === "unknown" ? !l.client_id : true)
+    .filter(l => tab === "unknown" ? (!l.client_id || l.client_id === "unknown") : true)
     .filter(l => {
       if (!search) return true;
       const s = search.toLowerCase();
@@ -49,7 +49,7 @@ export default function CallLogSidebar() {
       );
     });
 
-  const unknownCount = logs.filter(l => !l.client_id).length;
+  const unknownCount = logs.filter(l => !l.client_id || l.client_id === "unknown").length;
   const allCount = logs.length;
 
   return (
@@ -133,7 +133,16 @@ export default function CallLogSidebar() {
                         <User className="h-2.5 w-2.5" /> Add as client
                       </Link>
                     )}
-                    <p className="text-[10px] text-muted-foreground mt-0.5">{timeAgo(log.sent_at)}</p>
+                    <div className="flex items-center justify-between mt-0.5">
+                      <p className="text-[10px] text-muted-foreground">{timeAgo(log.sent_at)}</p>
+                      {log.recording_url && (
+                        <a href={log.recording_url} target="_blank" rel="noopener noreferrer"
+                          className="flex items-center gap-0.5 text-[10px] text-blue-600 hover:text-blue-800 font-medium"
+                          title="Play recording">
+                          <PlayCircle className="h-3 w-3" /> Play
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
