@@ -112,7 +112,7 @@ export default function CLIPopup({ clients = [] }) {
     // Auto-dismiss after 30 seconds
     setTimeout(() => dismiss(id), 30000);
 
-    // Log to ClientCommsLog if client matched
+    // Log to ClientCommsLog — matched clients get linked, unmatched logged as unknown
     if (client) {
       base44.entities.ClientCommsLog.create({
         client_id: client.id,
@@ -122,6 +122,17 @@ export default function CLIPopup({ clients = [] }) {
         body: `Inbound call received from ${formatPhone(from)} (${from})`,
         sent_at: new Date().toISOString(),
         contact_name: client.company_name,
+        source: "Auto - Phone",
+      }).catch(() => {});
+    } else {
+      // Unknown caller — log without a client_id for potential new client capture
+      base44.entities.ClientCommsLog.create({
+        channel: "Phone Call",
+        direction: "Inbound",
+        subject: `Inbound call from unknown number: ${formatPhone(from)}`,
+        body: `Inbound call received from unrecognised number ${formatPhone(from)} (${from}). No matching client or vendor found.`,
+        sent_at: new Date().toISOString(),
+        contact_name: "Unknown Caller",
         source: "Auto - Phone",
       }).catch(() => {});
     }
