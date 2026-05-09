@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Lock, Globe, MessageSquare, Mail, Send, Trash2, CheckCircle, AlertCircle, ChevronDown } from "lucide-react";
+import { Lock, Globe, MessageSquare, Mail, Send, Trash2, CheckCircle, AlertCircle, ChevronDown, Phone, PhoneIncoming, PhoneOutgoing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const TYPE_CONFIG = {
-  private: { label: "Private Note", icon: Lock,  color: "text-slate-600",  bg: "bg-slate-100 border-slate-300",   badge: "bg-slate-200 text-slate-700",   text: "text-slate-900" },
-  public:  { label: "Public Note",  icon: Globe, color: "text-blue-600",   bg: "bg-blue-50 border-blue-300",      badge: "bg-blue-100 text-blue-800",     text: "text-blue-900" },
+  private: { label: "Private Note", icon: Lock,          color: "text-slate-600",  bg: "bg-slate-100 border-slate-300",   badge: "bg-slate-200 text-slate-700",   text: "text-slate-900" },
+  public:  { label: "Public Note",  icon: Globe,         color: "text-blue-600",   bg: "bg-blue-50 border-blue-300",      badge: "bg-blue-100 text-blue-800",     text: "text-blue-900" },
+  call:    { label: "Phone Call",   icon: Phone,         color: "text-green-600",  bg: "bg-green-50 border-green-300",    badge: "bg-green-100 text-green-800",   text: "text-green-900" },
 };
 
 export default function TicketComms({ ticketId, ticket, client, onSendNote, onPendingChange }) {
@@ -294,14 +295,17 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
           {notes.map(note => {
             const t = note.note_type || (note.is_public ? "public" : "private");
             const c = TYPE_CONFIG[t] || TYPE_CONFIG.private;
-            const Icon = c.icon;
+            const isCall = t === "call";
+            const isOutbound = isCall && note.content?.toLowerCase().includes("outbound");
+            const CallDirIcon = isCall ? (isOutbound ? PhoneOutgoing : PhoneIncoming) : c.icon;
+            const Icon = isCall ? CallDirIcon : c.icon;
             const isSent = note.send_status === "sent";
             return (
               <div key={note.id} className={`rounded-lg border p-3 space-y-1.5 ${c.bg}`}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${c.badge}`}>
-                      <Icon className="h-3 w-3" /> {c.label}
+                      <Icon className="h-3 w-3" /> {isCall ? (isOutbound ? "Outbound Call" : "Inbound Call") : c.label}
                     </span>
                     {note.workflow_status && (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">

@@ -26,11 +26,13 @@ export async function logOutboundCall(clientId, phone, contactName, ticketId) {
       const user = await base44.auth.me().catch(() => null);
       await base44.entities.TicketNote.create({
         ticket_id: ticketId,
-        content: `📞 Outbound call to ${contactName || phone} (${phone})`,
-        note_type: "private",
+        content: `Outbound call to ${contactName || phone} (${phone})`,
+        note_type: "call",
         is_public: false,
         author_name: user?.full_name || user?.email || "Unknown",
         send_status: "sent",
+        recipient_name: contactName || phone,
+        recipient_address: phone,
       });
     }
   } catch (e) {

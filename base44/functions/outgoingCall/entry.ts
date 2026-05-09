@@ -100,6 +100,32 @@ Deno.serve(async (req) => {
 
       await base44.asServiceRole.entities.ClientCommsLog.create(logData);
       console.log(`[outgoingCall] ClientCommsLog created for ${normRemote}`);
+
+      // Also log a call note against the client's most recent open ticket
+      if (matched && matched.id !== "unknown") {
+        try {
+          const allTickets = await base44.asServiceRole.entities.Ticket.filter({ client_id: matched.id });
+          const openTickets = allTickets
+            .filter(t => !["Resolved", "Closed", "Cancelled"].includes(t.status))
+            .sort((a, b) => (b.updated_date || "").localeCompare(a.updated_date || ""));
+          if (openTickets.length > 0) {
+            const ticket = openTickets[0];
+            await base44.asServiceRole.entities.TicketNote.create({
+              ticket_id: ticket.id,
+              content: `Outbound call to ${remote} (${durStr})${ext ? ` · Ext: ${ext}` : ""}`,
+              note_type: "call",
+              is_public: false,
+              author_name: "Phone System",
+              send_status: "sent",
+              recipient_name: matched.company_name,
+              recipient_address: remote,
+            });
+            console.log(`[outgoingCall] TicketNote added to ticket ${ticket.id}`);
+          }
+        } catch (e2) {
+          console.warn("[outgoingCall] TicketNote log error:", e2.message);
+        }
+      }
     } catch (e) {
       console.error("[outgoingCall] log error:", e.message);
     }
