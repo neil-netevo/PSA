@@ -5,7 +5,7 @@ import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import { Button } from "@/components/ui/button";
 import PartsOrderForm from "@/components/parts/PartsOrderForm";
 
-export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ticket }) {
+export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ticket, onSaveTicket }) {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
@@ -94,6 +94,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
 
   const requestApproval = async () => {
     setApprovingParts(true);
+    if (onSaveTicket) await onSaveTicket().catch(() => {});
     const res = await base44.functions.invoke("requestPartsApproval", { ticketId }).catch(() => ({ data: {} }));
     setApprovalStatus(res.data);
     setApprovingParts(false);

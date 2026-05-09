@@ -1303,6 +1303,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                       const existingId = ticket?.id || savedTicketIdRef.current;
                       if (existingId) await base44.entities.Ticket.update(existingId, data);
                     }}
+                    onSaveTicket={() => save()}
                   />
                 </div>
               )}
