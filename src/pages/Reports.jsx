@@ -270,15 +270,15 @@ export default function Reports() {
          {[
            { 
              label: "Total Revenue", 
-             value: `£${totalRevenue.toFixed(0)}`, 
-             subValue: showYoYComparison ? `£${prevYearTotalRevenue.toFixed(0)} (${revenueChangeFormatted})` : null,
+             value: `£${totalRevenue.toFixed(2)}`, 
+             subValue: showYoYComparison ? `£${prevYearTotalRevenue.toFixed(2)} (${revenueChangeFormatted})` : null,
              icon: TrendingUp, 
              color: revenueChange >= 0 ? "green" : "red" 
            },
-           { label: "Total Expenses", value: `£${totalExpenses.toFixed(0)}`, icon: DollarSign, color: "red" },
-           { label: "Net Profit", value: `£${netProfit.toFixed(0)}`, icon: LineChart, color: netProfit >= 0 ? "green" : "red" },
+           { label: "Total Expenses", value: `£${totalExpenses.toFixed(2)}`, icon: DollarSign, color: "red" },
+           { label: "Net Profit", value: `£${netProfit.toFixed(2)}`, icon: LineChart, color: netProfit >= 0 ? "green" : "red" },
            { label: "Profit Margin", value: `${profitMargin}%`, icon: BarChart2, color: profitMargin >= 20 ? "green" : "yellow" },
-           { label: "Outstanding", value: `£${openInvoices.toFixed(0)}`, icon: AlertCircle, color: openInvoices > 0 ? "red" : "green" },
+           { label: "Outstanding", value: `£${openInvoices.toFixed(2)}`, icon: AlertCircle, color: openInvoices > 0 ? "red" : "green" },
            { label: "Tickets (Open)", value: filteredTickets.filter(t => !t.resolved_date).length, icon: Ticket, color: "blue" },
          ].map(({ label, value, subValue, icon: Icon, color }) => (
            <div key={label} className="bg-card border border-border rounded-xl p-3">
@@ -320,10 +320,10 @@ export default function Reports() {
            <div className="bg-card border border-border rounded-xl p-4">
              <h3 className="text-sm font-semibold text-foreground mb-4">Key Metrics</h3>
              <div className="space-y-2 text-sm">
-               <div className="flex justify-between"><span className="text-muted-foreground">Total Revenue:</span><span className="font-semibold">£{totalRevenue.toFixed(0)}</span></div>
-               <div className="flex justify-between"><span className="text-muted-foreground">Net Profit:</span><span className="font-semibold">£{netProfit.toFixed(0)}</span></div>
+               <div className="flex justify-between"><span className="text-muted-foreground">Total Revenue:</span><span className="font-semibold">£{totalRevenue.toFixed(2)}</span></div>
+               <div className="flex justify-between"><span className="text-muted-foreground">Net Profit:</span><span className="font-semibold">£{netProfit.toFixed(2)}</span></div>
                <div className="flex justify-between"><span className="text-muted-foreground">Open Tickets:</span><span className="font-semibold">{tickets.filter(t => !t.resolved_date).length}</span></div>
-               <div className="flex justify-between"><span className="text-muted-foreground">Outstanding Invoices:</span><span className="font-semibold">£{openInvoices.toFixed(0)}</span></div>
+               <div className="flex justify-between"><span className="text-muted-foreground">Outstanding Invoices:</span><span className="font-semibold">£{openInvoices.toFixed(2)}</span></div>
              </div>
            </div>
          </div>
@@ -591,7 +591,7 @@ export default function Reports() {
                <BarChart data={profitByClient} layout="vertical">
                  <XAxis type="number" tick={tickStyle} />
                  <YAxis dataKey="name" type="category" tick={tickStyle} width={100} />
-                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(0)}`, ""]} />
+                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, ""]} />
                  <Bar dataKey="profit" fill="#10b981" radius={[0, 4, 4, 0]} />
                </BarChart>
              </ResponsiveContainer>
@@ -602,7 +602,7 @@ export default function Reports() {
                <BarChart data={[{ name: "Total", revenue: totalRevenue, expenses: totalExpenses }]}>
                  <XAxis dataKey="name" tick={tickStyle} />
                  <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
-                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(0)}`, ""]} />
+                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, ""]} />
                  <Bar dataKey="revenue" fill="#10b981" radius={[4, 4, 0, 0]} />
                  <Bar dataKey="expenses" fill="#ef4444" radius={[4, 4, 0, 0]} />
                </BarChart>
@@ -641,7 +641,7 @@ export default function Reports() {
                        <p className="text-sm font-medium text-foreground">{c.title}</p>
                        <p className="text-xs text-muted-foreground">{daysUntil > 0 ? `${daysUntil} days left` : "Expired"}</p>
                      </div>
-                     <span className={`text-sm font-bold ${daysUntil < 30 ? "text-red-500" : "text-green-500"}`}>£${(c.value || 0).toFixed(0)}</span>
+                     <span className={`text-sm font-bold ${daysUntil < 30 ? "text-red-500" : "text-green-500"}`}>£{(c.value || 0).toFixed(2)}</span>
                    </div>
                  );
                })}
@@ -661,13 +661,13 @@ export default function Reports() {
              ].map(f => (
                <div key={f.days} className="bg-muted p-3 rounded-lg">
                  <p className="text-xs text-muted-foreground">{f.label}</p>
-                 <p className="text-lg font-bold text-blue-500 mt-1">£{forecastRevenue(f.days).toFixed(0)}</p>
+                 <p className="text-lg font-bold text-blue-500 mt-1">£{forecastRevenue(f.days).toFixed(2)}</p>
                </div>
              ))}
            </div>
            <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-900/50 rounded-lg p-3 flex gap-2">
              <AlertCircle className="h-4 w-4 text-yellow-600 flex-shrink-0 mt-0.5" />
-             <p className="text-xs text-yellow-700 dark:text-yellow-600">Forecast based on current MRR (£{mrr.toFixed(0)}) and average monthly sales</p>
+             <p className="text-xs text-yellow-700 dark:text-yellow-600">Forecast based on current MRR (£{mrr.toFixed(2)}) and average monthly sales</p>
            </div>
          </div>
        )}
