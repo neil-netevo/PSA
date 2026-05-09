@@ -263,7 +263,10 @@ export default function Tickets() {
   const filtered = useMemo(() => tickets
     .filter(t => {
       const q = search.toLowerCase();
-      return t.title?.toLowerCase().includes(q) || t.ticket_number?.includes(q);
+      if (!q) return true;
+      return t.title?.toLowerCase().includes(q) ||
+             t.ticket_number?.includes(q) ||
+             getClientName(t.client_id).toLowerCase().includes(q);
     })
     .filter(t => typeFilter === "All" || t.ticket_type === typeFilter)
     .filter(t => statusFilter === "All" || t.status === statusFilter)
@@ -288,7 +291,7 @@ export default function Tickets() {
         bv = b.custom_fields?.syncro_created_at || b.created_date || "";
       }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    }), [tickets, search, typeFilter, statusFilter, priorityFilter, assigneeFilter, userProfile, user, sortField, sortDir]);
+    }), [tickets, clients, search, typeFilter, statusFilter, priorityFilter, assigneeFilter, userProfile, user, sortField, sortDir]);
 
   const groupedData = useMemo(() => {
     if (groupBy === "none") return [{ key: "__all__", tickets: filtered }];
