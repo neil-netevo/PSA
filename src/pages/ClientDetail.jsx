@@ -20,6 +20,7 @@ import ClientCredentials from "@/components/clients/ClientCredentials";
 import ClientContactFormModal from "@/components/clients/ClientContactFormModal";
 import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
 import ClientSecurityReportModal from "@/components/clients/ClientSecurityReportModal";
+import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 import AddressLabelModal from "@/components/shared/AddressLabelModal";
 
@@ -63,6 +64,7 @@ export default function ClientDetail() {
   const [editTicket, setEditTicket] = useState(null);
   const [contacts, setContacts] = useState([]);
   const [editContact, setEditContact] = useState(null);
+  const [editRecurring, setEditRecurring] = useState(null);
   const [showAllTickets, setShowAllTickets] = useState(false);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [showAllQuotes, setShowAllQuotes] = useState(false);
@@ -703,7 +705,7 @@ export default function ClientDetail() {
                 return (
                   <>
                     {quotes.length === 0 ? <tr><td colSpan={5} className="text-center py-10 text-muted-foreground">No quotes</td></tr> : visible.map(q => (
-                      <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/quote/${q.id}`)}>
+                      <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => setEditQuote(q)}>
                         <td className="px-4 py-2.5 font-mono text-xs">{q.quote_number}</td>
                         <td className="px-4 py-2.5 font-medium">{q.title}</td>
                         <td className="px-4 py-2.5 text-xs text-muted-foreground">{q.quote_date}</td>
@@ -832,7 +834,7 @@ export default function ClientDetail() {
                 <tr><td colSpan={5} className="text-center py-10 text-muted-foreground">No recurring schedules</td></tr>
               ) : (
                 recurring.map(r => (
-                  <tr key={r.id} className="border-b border-border hover:bg-muted/50 cursor-pointer">
+                  <tr key={r.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => setEditRecurring(r)}>
                     <td className="px-4 py-2.5 font-medium">{r.name || r.description || "-"}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{r.type || "-"}</td>
                     <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{r.frequency || "-"}</span></td>
@@ -919,6 +921,21 @@ export default function ClientDetail() {
           onClose={() => setEditContact(null)}
           onSave={() => { setEditContact(null); load(); }}
         />
+      )}
+      {editRecurring && (
+        <RecurringScheduleFormModal
+          schedule={editRecurring}
+          onClose={() => setEditRecurring(null)}
+          onSave={() => { setEditRecurring(null); load(); }}
+        />
+      )}
+      {editQuote && (
+        <div onClick={() => setEditQuote(null)} className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div onClick={e => e.stopPropagation()} className="bg-card border border-border rounded-xl max-w-4xl w-full max-h-[90vh] overflow-auto">
+            <button onClick={() => setEditQuote(null)} className="absolute top-4 right-4 text-muted-foreground hover:text-foreground">✕</button>
+            <iframe src={`/quote/${editQuote.id}`} className="w-full h-[600px] border-none" />
+          </div>
+        </div>
       )}
       {showSecurityReport && (
         <ClientSecurityReportModal
