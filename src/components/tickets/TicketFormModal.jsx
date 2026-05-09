@@ -53,7 +53,8 @@ function SectionHeading({ icon: Icon, title, color = "text-foreground", isExpand
       className="w-full flex items-center gap-2 border-b border-border hover:bg-muted/30 py-2"
     >
       <Icon className={`h-4 w-4 ${color}`} />
-      <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <span className="flex-1" />
       {badge && (
         <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${badgeGreen ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : 'bg-muted text-muted-foreground'}`}>
           {badge}
