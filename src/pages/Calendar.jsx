@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil, MessageSquare, Mail, Send, Loader2 } from "lucide-react";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 
 const TYPE_STYLES = {
@@ -51,6 +51,11 @@ export default function Calendar() {
   const [selectedAppt, setSelectedAppt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState("All");
+  const [dragAppt, setDragAppt] = useState(null);
+  const [dragOverDay, setDragOverDay] = useState(null);
+  const [notifyModal, setNotifyModal] = useState(null); // { appt }
+  const [notifyChannel, setNotifyChannel] = useState("both");
+  const [notifySending, setNotifySending] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -105,6 +110,54 @@ export default function Calendar() {
 
   const goToday = () => setCurrent({ year: today.getFullYear(), month: today.getMonth(), day: today.getDate() });
 
+  const handleDragStart = (appt, e) => {
+    e.stopPropagation();
+    setDragAppt(appt);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDragOver = (day, e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDragOverDay(day);
+  };
+
+  const handleDrop = async (day, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverDay(null);
+    if (!dragAppt) return;
+    const oldStart = new Date(dragAppt.start_time);
+    const oldEnd = new Date(dragAppt.end_time);
+    const durationMs = oldEnd - oldStart;
+    const newStart = new Date(current.year, current.month, day, oldStart.getHours(), oldStart.getMinutes());
+    const newEnd = new Date(newStart.getTime() + durationMs);
+    // No-op if same day
+    if (newStart.getDate() === oldStart.getDate() && newStart.getMonth() === oldStart.getMonth() && newStart.getFullYear() === oldStart.getFullYear()) {
+      setDragAppt(null);
+      return;
+    }
+    const updated = { ...dragAppt, start_time: newStart.toISOString(), end_time: newEnd.toISOString() };
+    await base44.entities.Appointment.update(dragAppt.id, { start_time: updated.start_time, end_time: updated.end_time });
+    setAppointments(prev => prev.map(a => a.id === dragAppt.id ? { ...a, start_time: updated.start_time, end_time: updated.end_time } : a));
+    setDragAppt(null);
+    setNotifyModal({ appt: updated });
+    setNotifyChannel("both");
+  };
+
+  const handleDragEnd = () => {
+    setDragAppt(null);
+    setDragOverDay(null);
+  };
+
+  const sendNotification = async () => {
+    if (!notifyModal) return;
+    setNotifySending(true);
+    await base44.functions.invoke("sendAppointmentNotification", { appointment_id: notifyModal.appt.id, channel: notifyChannel });
+    setNotifySending(false);
+    setNotifyModal(null);
+  };
+
   const handleDayClick = (day) => {
     const d = new Date(current.year, current.month, day, 9, 0);
     setDefaultStart(d.toISOString());
@@ -153,14 +206,18 @@ export default function Calendar() {
     };
   };
 
-  const AppointmentPill = ({ appt, compact = false }) => {
+  const AppointmentPill = ({ appt, compact = false, draggable = false, onDragStart, onDragEnd }) => {
     const s = TYPE_STYLES[appt.appointment_type] || TYPE_STYLES.Business;
     const Icon = s.icon;
     const isSelected = selectedAppt?.id === appt.id;
+    const isDragging = dragAppt?.id === appt.id;
     return (
       <div
+        draggable={draggable}
+        onDragStart={draggable && onDragStart ? e => onDragStart(appt, e) : undefined}
+        onDragEnd={draggable && onDragEnd ? onDragEnd : undefined}
         onClick={e => handleApptClick(appt, e)}
-        className={`rounded border-l-2 px-1.5 py-0.5 cursor-pointer transition-all hover:opacity-90 ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-blue-500" : ""}`}
+        className={`rounded border-l-2 px-1.5 py-0.5 cursor-grab transition-all hover:opacity-90 ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-blue-500" : ""} ${isDragging ? "opacity-40" : ""}`}
       >
         <div className={`flex items-center gap-1 ${s.text}`}>
           <Icon className="h-2.5 w-2.5 flex-shrink-0" />
@@ -261,16 +318,20 @@ export default function Calendar() {
               {/* Day cells */}
               {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
                 const isToday = day === today.getDate() && current.month === today.getMonth() && current.year === today.getFullYear();
+                const isDragOver = dragOverDay === day && dragAppt;
                 const dayAppts = apptsByDay[day] || [];
                 return (
                   <div key={day}
-                    className={`border-r border-b border-border p-1 min-h-[90px] cursor-pointer hover:bg-muted/40 transition-colors ${isToday ? "bg-blue-50 dark:bg-blue-900/20" : ""}`}
-                    onClick={() => handleDayClick(day)}>
+                    className={`border-r border-b border-border p-1 min-h-[90px] cursor-pointer hover:bg-muted/40 transition-colors ${isToday ? "bg-blue-50 dark:bg-blue-900/20" : ""} ${isDragOver ? "bg-blue-100 dark:bg-blue-800/40 ring-2 ring-inset ring-blue-400" : ""}`}
+                    onClick={() => handleDayClick(day)}
+                    onDragOver={e => handleDragOver(day, e)}
+                    onDragLeave={() => setDragOverDay(null)}
+                    onDrop={e => handleDrop(day, e)}>
                     <div className={`text-xs font-medium mb-1 w-6 h-6 flex items-center justify-center rounded-full ${isToday ? "bg-blue-600 text-white" : "text-foreground"}`}>
                       {day}
                     </div>
                     <div className="space-y-0.5">
-                      {dayAppts.slice(0, 3).map(a => <AppointmentPill key={a.id} appt={a} compact />)}
+                      {dayAppts.slice(0, 3).map(a => <AppointmentPill key={a.id} appt={a} compact draggable onDragStart={handleDragStart} onDragEnd={handleDragEnd} />)}
                       {dayAppts.length > 3 && (
                         <p className="text-[10px] text-muted-foreground pl-1">+{dayAppts.length - 3} more</p>
                       )}
@@ -447,6 +508,45 @@ export default function Calendar() {
           </div>
         );
       })()}
+
+      {/* Notify customer after drag-drop reschedule */}
+      {notifyModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4">
+          <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-border">
+              <h3 className="font-semibold text-foreground flex items-center gap-2">
+                <Send className="h-4 w-4 text-blue-500" /> Notify Customer?
+              </h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                Appointment rescheduled. Would you like to notify the customer of the new time?
+              </p>
+            </div>
+            <div className="px-5 py-4 space-y-3">
+              <p className="text-xs font-medium text-muted-foreground">Send via:</p>
+              <div className="flex gap-2">
+                {[
+                  { key: "sms", label: "SMS", icon: MessageSquare },
+                  { key: "email", label: "Email", icon: Mail },
+                  { key: "both", label: "Both", icon: Send },
+                ].map(({ key, label, icon: Icon }) => (
+                  <button key={key} onClick={() => setNotifyChannel(key)}
+                    className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-lg border text-xs font-medium transition-colors ${notifyChannel === key ? "bg-blue-600 text-white border-blue-600" : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
+                    <Icon className="h-4 w-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-2 px-5 py-3.5 border-t border-border">
+              <Button variant="outline" className="flex-1" onClick={() => setNotifyModal(null)}>Skip</Button>
+              <Button className="flex-1 bg-blue-600 hover:bg-blue-700 gap-1.5" onClick={sendNotification} disabled={notifySending}>
+                {notifySending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                {notifySending ? "Sending..." : "Send"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <AppointmentModal
