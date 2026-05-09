@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Search, X, ShoppingCart, Loader2, CheckCircle, AlertCircle, Send } from "lucide-react";
+import { Plus, Trash2, Search, X, ShoppingCart, Loader2, CheckCircle, AlertCircle, Send, ExternalLink, Package } from "lucide-react";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import { Button } from "@/components/ui/button";
 import PartsOrderForm from "@/components/parts/PartsOrderForm";
@@ -12,35 +12,58 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
   const [productPopup, setProductPopup] = useState(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [partsOrderId, setPartsOrderId] = useState(null);
+  const [linkedOrders, setLinkedOrders] = useState([]);
   const [approvingParts, setApprovingParts] = useState(false);
   const [checkingApproval, setCheckingApproval] = useState(false);
   const [approvalStatus, setApprovalStatus] = useState(null);
 
   const handlePartsOrderSave = async (orderId) => {
-     // Fetch the saved order lines and replace ticket parts with them
-     const lines = await base44.entities.PartsOrderLine.filter({ order_id: orderId });
-     const newParts = lines.map(l => ({
-       name: l.product_name,
-       qty: l.quantity || 1,
-       unit_price: l.sell_price || 0,
-       vat_rate: 20,
-       product_id: l.product_id || "",
-     }));
-     onChange(newParts);
-     // Also link the order lines to this ticket
-     if (ticketId && lines.length > 0) {
-       await Promise.all(lines.map(l =>
-         base44.entities.PartsOrderLine.update(l.id, { linked_tickets: [ticketId] })
-       )).catch(() => {});
-     }
-     // Auto-save the ticket so parts are persisted immediately
-     if (onAutoSave) onAutoSave(newParts);
-   };
+    // Fetch all lines from all linked orders and merge into ticket parts
+    const lines = await base44.entities.PartsOrderLine.filter({ order_id: orderId });
+    // Link lines to this ticket
+    if (ticketId && lines.length > 0) {
+      await Promise.all(lines.map(l =>
+        base44.entities.PartsOrderLine.update(l.id, { linked_tickets: [ticketId] })
+      )).catch(() => {});
+    }
+    // Reload all linked orders
+    if (ticketId) {
+      const allLines = await base44.entities.PartsOrderLine.filter({ linked_tickets: ticketId }).catch(() => []);
+      const orderIds = [...new Set(allLines.map(l => l.order_id).filter(Boolean))];
+      if (orderIds.length > 0) {
+        const orders = await Promise.all(orderIds.map(id => base44.entities.PartsOrder.get(id).catch(() => null)));
+        setLinkedOrders(orders.filter(Boolean));
+      }
+      // Merge all lines into ticket parts (deduped by order)
+      const newParts = allLines.map(l => ({
+        name: l.product_name,
+        qty: l.quantity || 1,
+        unit_price: l.sell_price || 0,
+        vat_rate: 20,
+        product_id: l.product_id || "",
+      }));
+      onChange(newParts);
+      if (onAutoSave) onAutoSave(newParts);
+    }
+  };
   const searchRef = useRef(null);
 
   useEffect(() => {
     base44.entities.Product.list("-updated_date", 5000).then(setProducts).catch(() => {});
   }, []);
+
+  // Load linked parts orders for this ticket
+  useEffect(() => {
+    if (!ticketId) return;
+    base44.entities.PartsOrderLine.filter({ linked_tickets: ticketId })
+      .then(lines => {
+        const orderIds = [...new Set(lines.map(l => l.order_id).filter(Boolean))];
+        if (orderIds.length === 0) { setLinkedOrders([]); return; }
+        Promise.all(orderIds.map(id => base44.entities.PartsOrder.get(id).catch(() => null)))
+          .then(orders => setLinkedOrders(orders.filter(Boolean)));
+      })
+      .catch(() => {});
+  }, [ticketId]);
 
   const filtered = search.trim()
     ? products.filter(p =>
@@ -87,6 +110,8 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
     }
     setPartsOrderId(order.id);
     setCreatingOrder(false);
+    // Add to linked orders list immediately
+    setLinkedOrders(prev => [...prev, order]);
   };
 
   const update = (i, field, value) => onChange(parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
@@ -116,6 +141,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
     {partsOrderId && (
       <PartsOrderForm
         orderId={partsOrderId}
+        ticketId={ticketId}
         onClose={() => setPartsOrderId(null)}
         onSave={() => {
           const id = partsOrderId;
@@ -220,6 +246,36 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
         </div>
       )}
 
+      {/* Linked Parts Orders */}
+      {linkedOrders.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground">Linked Parts Orders</p>
+          {linkedOrders.map(order => (
+            <button
+              key={order.id}
+              onClick={() => setPartsOrderId(order.id)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-700/30 rounded-lg hover:opacity-80 transition-opacity text-left"
+            >
+              <div className="flex items-center gap-2">
+                <Package className="h-3.5 w-3.5 text-orange-500 flex-shrink-0" />
+                <span className="text-xs font-medium text-foreground">{order.order_number}</span>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                  order.status === "received" ? "bg-green-100 text-green-700" :
+                  order.status === "ordered" ? "bg-blue-100 text-blue-700" :
+                  order.status === "approved" ? "bg-purple-100 text-purple-700" :
+                  "bg-muted text-muted-foreground"
+                }`}>{order.status}</span>
+              </div>
+              <div className="flex items-center gap-3 text-xs text-muted-foreground flex-shrink-0">
+                {order.total_cost > 0 && <span>Cost: £{(order.total_cost).toFixed(2)}</span>}
+                {order.total_sell_price > 0 && <span>Sell: £{(order.total_sell_price).toFixed(2)}</span>}
+                <ExternalLink className="h-3 w-3 text-orange-400" />
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="flex items-start gap-3 flex-wrap">
         <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7 self-center">
           <Plus className="h-3.5 w-3.5" /> Add Line Manually
@@ -277,16 +333,13 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
           {/* Step 3 */}
           <div className="flex flex-col items-center gap-1">
             <button
-              onClick={!(creatingOrder || (ticket?.parts_approval_requested && !ticket?.parts_approval_received)) ? createPartsOrder : undefined}
-              disabled={creatingOrder || (ticket?.parts_approval_requested && !ticket?.parts_approval_received)}
-              className={`flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border-2 transition-colors
-                ${(ticket?.parts_approval_requested && !ticket?.parts_approval_received)
-                  ? "border-border text-muted-foreground opacity-40 cursor-not-allowed"
-                  : "border-orange-400 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20"}`}
+              onClick={!creatingOrder ? createPartsOrder : undefined}
+              disabled={creatingOrder}
+              className="flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border-2 transition-colors border-orange-400 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20"
             >
               {creatingOrder ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3 w-3" />}
             </button>
-            <span className="text-[10px] text-muted-foreground text-center leading-tight w-16">New Parts Order</span>
+            <span className="text-[10px] text-muted-foreground text-center leading-tight w-16">{linkedOrders.length > 0 ? "Add Parts Order" : "New Parts Order"}</span>
           </div>
         </div>
       </div>

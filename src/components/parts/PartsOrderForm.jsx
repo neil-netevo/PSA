@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Plus, Trash2, X, Link, Loader2, ExternalLink } from 'lucide-react';
 
-export default function PartsOrderForm({ orderId, onClose, onSave }) {
+export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
   const [order, setOrder] = useState(null);
   const [lines, setLines] = useState([]);
   const [newLine, setNewLine] = useState({
@@ -111,7 +111,7 @@ export default function PartsOrderForm({ orderId, onClose, onSave }) {
       quantity: parseInt(newLine.quantity) || 1,
       photo_url: newLine.photo_url,
       product_url: newLine.product_url,
-      linked_tickets: [],
+      linked_tickets: ticketId ? [ticketId] : [],
       received: false,
       invoiced: false,
     };
