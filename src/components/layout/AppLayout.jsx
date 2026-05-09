@@ -58,10 +58,12 @@ export default function AppLayout() {
     }
     return defaultNavItems;
   });
+  const location = useLocation();
+  const navigate = useNavigate();
   const [editingOrder, setEditingOrder] = useState(false);
 
   // Page history tracking
-  const [historyStack, setHistoryStack] = useState([location.pathname + location.search]);
+  const [historyStack, setHistoryStack] = useState(() => [location.pathname + location.search]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const isNavigatingRef = useRef(false);
 
@@ -110,8 +112,6 @@ export default function AppLayout() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
   const searchRef = useRef(null);
-  const location = useLocation();
-  const navigate = useNavigate();
 
   const handleDragEnd = (result) => {
     const { source, destination } = result;
