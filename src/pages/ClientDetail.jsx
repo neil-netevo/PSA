@@ -46,6 +46,7 @@ export default function ClientDetail() {
   const [assets, setAssets] = useState([]);
   const [rmmNodes, setRmmNodes] = useState([]);
   const [credentials, setCredentials] = useState([]);
+  const [recurring, setRecurring] = useState([]);
   const [availableCredit, setAvailableCredit] = useState(0);
   const [tab, setTab] = useState("overview");
   const [loading, setLoading] = useState(true);
@@ -77,7 +78,7 @@ export default function ClientDetail() {
 
   const load = async () => {
     setLoading(true);
-    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList] = await Promise.all([
+    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = await Promise.all([
       base44.entities.Client.list(),
       base44.entities.Ticket.filter({ client_id: id }),
       base44.entities.Invoice.filter({ client_id: id }),
@@ -89,6 +90,7 @@ export default function ClientDetail() {
       base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
       base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
       base44.entities.ClientContact.filter({ client_id: id }),
+      base44.entities.RecurringSchedule.filter({ client_id: id }),
     ]);
     const foundClient = allC.find(c => c.id === id) || null;
     // If client location is blank, set it to "-"
@@ -106,6 +108,7 @@ export default function ClientDetail() {
     setRmmNodes(nodes);
     setCredentials(creds);
     setContacts(contactsList);
+    setRecurring(rec);
     const totalCredit = [...credAv, ...credPa].reduce((sum, c) => sum + ((c.amount || 0) - (c.amount_used || 0)), 0);
     setAvailableCredit(totalCredit);
     setLoading(false);
@@ -302,6 +305,7 @@ export default function ClientDetail() {
     { key: "quotes", label: `Quotes (${quotes.length})`, icon: FileText },
     { key: "contracts", label: `Contracts (${contracts.length})`, icon: Shield },
     { key: "assets", label: `Assets (${assets.length})`, icon: Monitor },
+    { key: "recurring", label: `Recurring (${recurring.length})`, icon: RefreshCw },
     { key: "credentials", label: `Credentials (${credentials.length})`, icon: Lock },
     { key: "comms", label: "Comms", icon: Mail },
   ];
@@ -809,6 +813,34 @@ export default function ClientDetail() {
                   </>
                 );
               })()}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Recurring */}
+      {tab === "recurring" && (
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-muted/50">
+              {["Name", "Type", "Frequency", "Next Date", "Amount"].map(h => (
+                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {recurring.length === 0 ? (
+                <tr><td colSpan={5} className="text-center py-10 text-muted-foreground">No recurring schedules</td></tr>
+              ) : (
+                recurring.map(r => (
+                  <tr key={r.id} className="border-b border-border hover:bg-muted/50 cursor-pointer">
+                    <td className="px-4 py-2.5 font-medium">{r.name || r.description || "-"}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{r.type || "-"}</td>
+                    <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-muted text-xs">{r.frequency || "-"}</span></td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{r.next_run_date ? new Date(r.next_run_date).toLocaleDateString("en-GB") : "-"}</td>
+                    <td className="px-4 py-2.5 font-medium">{r.amount ? `£${Number(r.amount).toFixed(2)}` : "-"}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
