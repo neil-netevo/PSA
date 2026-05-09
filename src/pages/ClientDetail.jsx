@@ -21,6 +21,7 @@ import ClientContactFormModal from "@/components/clients/ClientContactFormModal"
 import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
 import ClientSecurityReportModal from "@/components/clients/ClientSecurityReportModal";
 import { logOutboundCall } from "@/lib/logOutboundCall";
+import AddressLabelModal from "@/components/shared/AddressLabelModal";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -71,6 +72,7 @@ export default function ClientDetail() {
   // Sort state for invoices tab
   const [invoiceSort, setInvoiceSort] = useState({ field: "invoice_date", dir: "desc" });
   const [showSecurityReport, setShowSecurityReport] = useState(false);
+  const [showAddressLabel, setShowAddressLabel] = useState(false);
   const PAGE_SIZE = 8;
 
   const load = async () => {
@@ -368,6 +370,9 @@ export default function ClientDetail() {
           </Button>
           <Button variant="outline" size="sm" className="gap-1" onClick={() => setShowSecurityReport(true)}>
             <Lock className="h-3.5 w-3.5" /> Security Report
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1" onClick={() => setShowAddressLabel(true)}>
+            <Printer className="h-3.5 w-3.5" /> Label
           </Button>
           <Button variant="outline" size="sm" className="gap-1" onClick={() => setShowEdit(true)}>
             <Edit className="h-3.5 w-3.5" /> Edit
@@ -888,6 +893,14 @@ export default function ClientDetail() {
           clientId={id}
           clientName={client.company_name}
           onClose={() => setShowSecurityReport(false)}
+        />
+      )}
+      {showAddressLabel && (
+        <AddressLabelModal
+          entity={client}
+          entityType="client"
+          contacts={contacts}
+          onClose={() => setShowAddressLabel(false)}
         />
       )}
       </div>

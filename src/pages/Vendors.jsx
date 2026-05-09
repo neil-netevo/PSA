@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Pencil, Trash2, Globe, ChevronDown, ChevronRight, Phone, Mail, User } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Globe, ChevronDown, ChevronRight, Phone, Mail, User, Printer } from "lucide-react";
+import AddressLabelModal from "@/components/shared/AddressLabelModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import VendorFormModal from "@/components/vendors/VendorFormModal";
@@ -14,6 +15,7 @@ export default function Vendors() {
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [expanded, setExpanded] = useState({});
+  const [labelVendor, setLabelVendor] = useState(null);
 
   const VENDOR_TYPES = ["All", "Vendor", "Manufacturer", "Distributor", "Service Provider", "Other"];
   const SUPPLIER_TYPES = ["All", "Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
@@ -150,6 +152,11 @@ export default function Vendors() {
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
                 <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                  title="Print Address Label"
+                  onClick={() => setLabelVendor(vendor)}>
+                  <Printer className="h-3.5 w-3.5" />
+                </Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-blue-600"
                   onClick={() => { setEditing(vendor); setShowModal(true); }}>
                   <Pencil className="h-3.5 w-3.5" />
                 </Button>
@@ -215,6 +222,14 @@ export default function Vendors() {
           vendor={editing}
           onClose={() => setShowModal(false)}
           onSave={() => { setShowModal(false); load(); }}
+        />
+      )}
+      {labelVendor && (
+        <AddressLabelModal
+          entity={labelVendor}
+          entityType="vendor"
+          contacts={labelVendor.contacts || []}
+          onClose={() => setLabelVendor(null)}
         />
       )}
     </div>

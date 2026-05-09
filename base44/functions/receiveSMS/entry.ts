@@ -15,7 +15,6 @@ Deno.serve(async (req) => {
     from = formData.get("From");
     body = formData.get("Body");
   } else {
-    // JSON fallback (for testing)
     const json = await req.json();
     from = json.From;
     body = json.Body;
@@ -27,27 +26,51 @@ Deno.serve(async (req) => {
     });
   }
 
-  const normalizePhone = (p) => p ? p.replace(/\s+/g, "").replace(/^0/, "+44") : "";
-  const fromNormalized = normalizePhone(from);
+  // Normalise to bare digits without leading 0 or 44
+  const normalizePhone = (p) => {
+    if (!p) return "";
+    let digits = String(p).replace(/\D/g, "");
+    if (digits.startsWith("44") && digits.length >= 12) digits = digits.slice(2);
+    if (digits.startsWith("0") && digits.length === 11) digits = digits.slice(1);
+    return digits;
+  };
 
-  // Find the most recent outbound SMS note sent to this phone number
-  const recentNotes = await base44.asServiceRole.entities.TicketNote.filter(
-    { note_type: "sms" },
-    "-created_date",
-    100
+  const fromNormalized = normalizePhone(from);
+  console.log(`[receiveSMS] from=${from} normalized=${fromNormalized} body="${body}"`);
+
+  // Build all possible stored formats for this number and query each
+  const possibleFormats = [
+    `0${fromNormalized}`,     // 07484838679
+    `+44${fromNormalized}`,   // +447484838679
+    `44${fromNormalized}`,    // 447484838679
+    fromNormalized,            // 7484838679
+  ];
+
+  const noteResults = await Promise.all(
+    possibleFormats.map(fmt =>
+      base44.asServiceRole.entities.TicketNote.filter({ recipient_address: fmt }, "-created_date", 50).catch(() => [])
+    )
   );
 
-  const matchedNote = recentNotes.find(n => {
-    const addr = normalizePhone(n.recipient_address);
-    return addr && addr === fromNormalized && n.send_status !== "received";
+  const seen = new Set();
+  const recentNotes = noteResults.flat().filter(n => {
+    if (seen.has(n.id)) return false;
+    seen.add(n.id);
+    return true;
   });
 
+  console.log(`[receiveSMS] found ${recentNotes.length} notes for this number`);
+
+  const matchedNote = recentNotes.find(n => n.send_status !== "received");
+
   if (!matchedNote) {
-    console.log(`Incoming SMS from ${from} could not be matched to a ticket.`);
+    console.log(`[receiveSMS] No outbound note found for ${from} — cannot match to a ticket.`);
     return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
       headers: { "Content-Type": "text/xml" }
     });
   }
+
+  console.log(`[receiveSMS] Matched to ticket ${matchedNote.ticket_id} via note ${matchedNote.id}`);
 
   // Create inbound SMS note on the matched ticket
   await base44.asServiceRole.entities.TicketNote.create({
@@ -61,18 +84,16 @@ Deno.serve(async (req) => {
     send_status: "received",
   });
 
-  // Fetch the ticket for further processing
-  const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: matchedNote.ticket_id });
-  const ticket = tickets[0] || null;
+  // Fetch the ticket
+  const ticket = await base44.asServiceRole.entities.Ticket.get(matchedNote.ticket_id).catch(() => null);
 
-  // Check if SMS body contains APPROVED (case-insensitive) and update ticket status
+  // Check for APPROVED keyword
   const isApproval = body.trim().toUpperCase().includes("APPROVED");
   if (isApproval && ticket) {
     await base44.asServiceRole.entities.Ticket.update(ticket.id, {
-      status: "Approved",
       parts_approval_received: true,
     });
-    console.log(`Ticket ${ticket.id} approved via inbound SMS from ${from}`);
+    console.log(`[receiveSMS] Ticket ${ticket.id} parts approved via SMS from ${from}`);
   }
 
   // Auto-log to ClientCommsLog
@@ -93,10 +114,10 @@ Deno.serve(async (req) => {
       });
     }
   } catch (e) {
-    console.warn("Failed to log inbound SMS comms:", e.message);
+    console.warn("[receiveSMS] Failed to log inbound SMS comms:", e.message);
   }
 
-  // Create notification for all users
+  // Create notifications for all users
   try {
     const users = await base44.asServiceRole.entities.User.list();
     const ticketInfo = ticket?.ticket_number ? `#${ticket.ticket_number}` : "";
@@ -105,21 +126,21 @@ Deno.serve(async (req) => {
       : `New SMS ${ticketInfo} from ${from}`;
     const message = body.substring(0, 100) + (body.length > 100 ? "..." : "");
 
-    await Promise.all(users.map(user =>
+    await Promise.all(users.map(u =>
       base44.asServiceRole.entities.Notification.create({
-        user_email: user.email,
+        user_email: u.email,
         type: "inbound_sms",
-        title: title,
-        message: message,
+        title,
+        message,
         link: `/tickets/${matchedNote.ticket_id}`,
         is_read: false,
       })
     )).catch(() => {});
   } catch (e) {
-    console.warn("Failed to create notifications:", e.message);
+    console.warn("[receiveSMS] Failed to create notifications:", e.message);
   }
 
-  console.log(`Inbound SMS from ${from} logged on ticket ${matchedNote.ticket_id}${isApproval ? " — APPROVED" : ""}`);
+  console.log(`[receiveSMS] Inbound SMS from ${from} logged on ticket ${matchedNote.ticket_id}${isApproval ? " — APPROVED" : ""}`);
 
   return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
     headers: { "Content-Type": "text/xml" }
