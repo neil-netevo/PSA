@@ -62,17 +62,17 @@ export default function AddressLabelModal({ entity, entityType = "client", conta
       line-height: 1.5;
     }
     .addressee {
-      font-size: 13pt;
+      font-size: 16pt;
       font-weight: bold;
       margin-bottom: 4px;
     }
     .company {
-      font-size: ${addresseeLine ? "11pt" : "13pt"};
+      font-size: ${addresseeLine ? "14pt" : "16pt"};
       font-weight: ${addresseeLine ? "normal" : "bold"};
       margin-bottom: 2px;
     }
     .address-line {
-      font-size: 11pt;
+      font-size: 14pt;
     }
   </style>
 </head>
