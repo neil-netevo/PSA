@@ -3,7 +3,7 @@ import { Link, useLocation, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
-  ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, Plus,
+  ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, ArrowRight, Plus,
   Loader2, Truck, GripVertical, CalendarDays, PhoneIncoming
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -59,6 +59,49 @@ export default function AppLayout() {
     return defaultNavItems;
   });
   const [editingOrder, setEditingOrder] = useState(false);
+
+  // Page history tracking
+  const [historyStack, setHistoryStack] = useState([location.pathname + location.search]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+  const isNavigatingRef = useRef(false);
+
+  useEffect(() => {
+    if (isNavigatingRef.current) {
+      isNavigatingRef.current = false;
+      return;
+    }
+    const fullPath = location.pathname + location.search;
+    setHistoryStack(prev => {
+      const newStack = prev.slice(0, historyIndex + 1);
+      if (newStack[newStack.length - 1] === fullPath) return prev;
+      return [...newStack, fullPath];
+    });
+    setHistoryIndex(prev => {
+      const newStack = historyStack.slice(0, prev + 1);
+      if (newStack[newStack.length - 1] === fullPath) return prev;
+      return prev + 1;
+    });
+  }, [location.pathname, location.search]);
+
+  const canGoBack = historyIndex > 0;
+  const canGoForward = historyIndex < historyStack.length - 1;
+
+  const goBack = () => {
+    if (!canGoBack) return;
+    isNavigatingRef.current = true;
+    const newIndex = historyIndex - 1;
+    setHistoryIndex(newIndex);
+    navigate(historyStack[newIndex]);
+  };
+
+  const goForward = () => {
+    if (!canGoForward) return;
+    isNavigatingRef.current = true;
+    const newIndex = historyIndex + 1;
+    setHistoryIndex(newIndex);
+    navigate(historyStack[newIndex]);
+  };
+
   useEffect(() => {
     return ticketWindowStore.subscribe(wins => setHasWindows(wins.length > 0));
   }, []);
@@ -173,12 +216,12 @@ export default function AppLayout() {
   // Handle mouse back/forward buttons (button 3 = back, button 4 = forward)
   useEffect(() => {
     const handleMouseButton = (e) => {
-      if (e.button === 3) { e.preventDefault(); navigate(-1); }
-      else if (e.button === 4) { e.preventDefault(); navigate(1); }
+      if (e.button === 3) { e.preventDefault(); goBack(); }
+      else if (e.button === 4) { e.preventDefault(); goForward(); }
     };
     window.addEventListener("mouseup", handleMouseButton);
     return () => window.removeEventListener("mouseup", handleMouseButton);
-  }, [navigate]);
+  }, [goBack, goForward]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -289,8 +332,11 @@ export default function AppLayout() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="bg-card border-b border-border px-4 py-2 flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => navigate(-1)} title="Go back">
+          <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={goBack} disabled={!canGoBack} title="Go back">
             <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={goForward} disabled={!canGoForward} title="Go forward">
+            <ArrowRight className="h-4 w-4" />
           </Button>
           <div ref={searchRef} className="flex-1 flex flex-col gap-0 bg-muted rounded-md px-0 py-0 max-w-md relative">
             <div className="flex items-center gap-2 px-3 py-1.5">
