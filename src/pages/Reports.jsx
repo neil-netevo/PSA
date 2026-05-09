@@ -393,6 +393,17 @@ export default function Reports() {
            "amount_paid"
          ) : null;
 
+         // Merge current + prev year data into single array for side-by-side bars
+         const mergedSalesChartData = prevYearSalesChartData
+           ? filteredSalesChartData.map((item, i) => ({
+               date: item.date,
+               thisYear: item.total,
+               lastYear: prevYearSalesChartData[i]?.total ?? 0,
+             }))
+           : filteredSalesChartData.map(item => ({ date: item.date, thisYear: item.total }));
+
+         const thisYear = new Date().getFullYear();
+
          return (
          <div className="space-y-4">
            <div className="flex items-center gap-3">
@@ -413,17 +424,21 @@ export default function Reports() {
                <h3 className="text-sm font-semibold text-foreground mb-1">Payments Received</h3>
                <p className="text-xs text-muted-foreground mb-4">
                  Based on invoice payments · {PERIODS.find(p => p.value === period)?.label}
-                 {showYoYComparison && <span className="ml-2 text-blue-600 font-medium">Comparing to same period last year</span>}
+                 {showYoYComparison && <span className="ml-2 text-blue-600 font-medium">vs same period last year</span>}
                </p>
+               {showYoYComparison && (
+                 <div className="flex gap-4 mb-3">
+                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-3 h-3 rounded-sm bg-blue-500" />{thisYear}</span>
+                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-3 h-3 rounded-sm bg-blue-200" />{thisYear - 1}</span>
+                 </div>
+               )}
                <ResponsiveContainer width="100%" height={200}>
-                 <BarChart data={filteredSalesChartData}>
+                 <BarChart data={mergedSalesChartData}>
                    <XAxis dataKey="date" tick={tickStyle} />
                    <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
-                   <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, "Received"]} />
-                   <Bar dataKey="total" fill="#3b82f6" radius={[4, 4, 0, 0]} name={new Date().getFullYear()} />
-                   {prevYearSalesChartData && (
-                     <Bar dataKey="total" data={prevYearSalesChartData} fill="#93c5fd" radius={[4, 4, 0, 0]} name={`${new Date().getFullYear() - 1}`} />
-                   )}
+                   <Tooltip contentStyle={tooltipStyle} formatter={(v, name) => [`£${Number(v).toFixed(2)}`, name === "thisYear" ? thisYear : thisYear - 1]} />
+                   <Bar dataKey="thisYear" fill="#3b82f6" radius={[4, 4, 0, 0]} name="thisYear" />
+                   {showYoYComparison && <Bar dataKey="lastYear" fill="#93c5fd" radius={[4, 4, 0, 0]} name="lastYear" />}
                  </BarChart>
                </ResponsiveContainer>
              </div>
