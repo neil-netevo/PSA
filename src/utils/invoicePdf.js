@@ -6,7 +6,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
     <html>
       <head>
         <style>
-          body { font-family: Arial, sans-serif; padding: 10mm 20mm; color: #000; margin: 0; font-size: 20px; }
+          body { font-family: Arial, sans-serif; padding: 15mm; color: #000; margin: 0; font-size: 20px; }
           table { width: 100%; border-collapse: collapse; }
           th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; font-size: 20px; }
           th { background: #f5f5f5; font-weight: bold; }

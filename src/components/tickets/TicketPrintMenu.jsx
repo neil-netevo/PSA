@@ -44,7 +44,7 @@ export async function printTicketDocument(type, ticket, client, asset) {
 
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
     <style>
-      @page { size: A4; margin: 20mm 15mm; }
+      @page { size: A4; margin: 15mm; }
       body { font-family: Arial, sans-serif; font-size: 12px; color: #000; }
       h1 { font-size: 22px; border-bottom: 2px solid #000; padding-bottom: 6px; }
       h2 { font-size: 14px; border-bottom: 1px solid #ccc; margin-top: 16px; }
@@ -106,7 +106,7 @@ export async function printTicketDocument(type, ticket, client, asset) {
   } else if (type === "diagnosis") {
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
     <style>
-      @page { size: A4; margin: 20mm 15mm; }
+      @page { size: A4; margin: 15mm; }
       body { font-family: Arial, sans-serif; font-size: 12px; color: #000; }
       h1 { font-size: 20px; border-bottom: 2px solid #000; padding-bottom: 6px; }
       h2 { font-size: 13px; border-bottom: 1px solid #ccc; margin-top: 14px; }

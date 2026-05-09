@@ -53,7 +53,10 @@ export async function printWithSettings(html, jobKey, overrideConfig) {
   const pageCss = pageSizeCss(cfg);
 
   // Inject @page CSS for paper size + orientation
-  const pageRule = `<style>@page { size: ${pageCss}; margin: 0; }</style>`;
+  // Use 15mm margins for A4/A5/Letter, zero for labels/receipts
+  const isLabelSize = ["4x6 Label", "62mm Label", "80mm Receipt"].includes(cfg.paper_size);
+  const pageMargin = isLabelSize ? "0" : "15mm";
+  const pageRule = `<style>@page { size: ${pageCss}; margin: ${pageMargin}; }</style>`;
   const finalHtml = html.includes("</head>")
     ? html.replace("</head>", `${pageRule}</head>`)
     : pageRule + html;
