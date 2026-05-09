@@ -835,7 +835,7 @@ export default function ClientDetail() {
           ticket={editTicket?.id ? editTicket : { client_id: id }}
           clients={allClients}
           onClose={() => setEditTicket(null)}
-          onSave={() => { setEditTicket(null); load(); }}
+          onSave={(opts) => { load(); if (!opts?.noClose) setEditTicket(null); }}
         />
       )}
       {editInvoice && (
