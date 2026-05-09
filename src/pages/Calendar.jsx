@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil, MessageSquare, Mail, Send, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil, MessageSquare, Mail, Send, Loader2, Ticket } from "lucide-react";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 
 const TYPE_STYLES = {
@@ -40,6 +41,7 @@ function isSameDay(a, b) {
 }
 
 export default function Calendar() {
+  const navigate = useNavigate();
   const today = new Date();
   const [viewMode, setViewMode] = useState("month"); // month | week | day
   const [current, setCurrent] = useState({ year: today.getFullYear(), month: today.getMonth(), day: today.getDate() });
@@ -494,6 +496,13 @@ export default function Calendar() {
                   {selectedAppt.status}
                 </span>
                 <span className="ml-auto flex gap-1">
+                  {selectedAppt.ticket_id && (
+                    <button onClick={() => { setSelectedAppt(null); navigate(`/tickets/${selectedAppt.ticket_id}`); }}
+                      title="Open linked ticket"
+                      className="h-7 w-7 flex items-center justify-center rounded hover:bg-blue-50 text-blue-500 hover:text-blue-700 transition-colors">
+                      <Ticket className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   <button onClick={() => { setEditAppt(selectedAppt); setSelectedAppt(null); setShowModal(true); }}
                     className="h-7 w-7 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
                     <Pencil className="h-3.5 w-3.5" />
