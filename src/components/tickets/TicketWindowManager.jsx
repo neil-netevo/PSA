@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import TicketFormModal from "@/components/tickets/TicketFormModal";
-import { X, Minus, Plus, Ticket, LayoutPanelLeft, Move, Maximize2, Minimize2, CalendarDays, Clock, MapPin } from "lucide-react";
+import { X, Minus, Plus, Ticket, Maximize2, Minimize2, CalendarDays, Clock, MapPin } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 
@@ -239,63 +239,6 @@ function TicketWindow({ win, clients, onRefresh }) {
   );
 }
 
-// Fixed full-screen panel (like a drawer/modal) for a single ticket at a time
-function FixedTicketPanel({ win, clients, onRefresh }) {
-  const modalCloseRef = useRef(null);
-  const [isDirty, setIsDirty] = useState(false);
-  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
-
-  const handleClose = () => {
-    if (modalCloseRef.current) {
-      modalCloseRef.current();
-    } else if (isDirty) {
-      setShowCloseConfirm(true);
-    } else {
-      ticketWindowStore.close(win.id);
-    }
-  };
-
-  const onCloseStable = useCallback(() => ticketWindowStore.close(win.id), [win.id]);
-  const onSaveStable = useCallback((opts) => { setIsDirty(false); if (!opts?.noClose) ticketWindowStore.close(win.id); onRefresh(); }, [win.id, onRefresh]);
-  const onNewTicketStable = useCallback(() => ticketWindowStore.open(null), []);
-  const onAutoSaveStable = useCallback((savedTicket) => { setIsDirty(false); ticketWindowStore.updateTicket(win.id, savedTicket); }, [win.id]);
-
-  if (win.minimised) return null;
-
-  return (
-    <div className="fixed inset-0 z-[150] flex flex-col bg-background">
-      <TicketFormModal
-        ticket={win.ticket}
-        clients={clients}
-        onClose={onCloseStable}
-        onSave={onSaveStable}
-        onNewTicket={onNewTicketStable}
-        onAutoSave={onAutoSaveStable}
-        onDirtyChange={setIsDirty}
-        embedded={true}
-        closeRef={modalCloseRef}
-      />
-      {showCloseConfirm && (
-        <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-xl shadow-xl p-6 max-w-sm w-full mx-4">
-            <h3 className="text-base font-semibold text-foreground mb-2">Unsaved Changes</h3>
-            <p className="text-sm text-muted-foreground mb-5">This ticket has unsaved changes. Do you want to close anyway?</p>
-            <div className="flex gap-2 justify-end">
-              <button onClick={() => { setShowCloseConfirm(false); ticketWindowStore.close(win.id); }}
-                className="px-3 py-1.5 text-sm rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                Discard
-              </button>
-              <button onClick={() => setShowCloseConfirm(false)}
-                className="px-3 py-1.5 text-sm rounded-md bg-blue-600 hover:bg-blue-700 text-white transition-colors">
-                Keep Editing
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 const TASKBAR_MAX = 6;
 
@@ -385,21 +328,13 @@ function AppointmentBadge() {
 }
 
 // The global manager — renders all windows + the taskbar
-export default function TicketWindowManager({ clients, onRefresh, userId }) {
+export default function TicketWindowManager({ clients, onRefresh }) {
   const [windows, setWindows] = useState([]);
   const [showAll, setShowAll] = useState(false);
-  const modeKey = userId ? `${userId}:ticketWindowMode` : "ticketWindowMode";
-  const [windowMode, setWindowMode] = useState(() => localStorage.getItem(modeKey) || "floating");
 
   useEffect(() => {
     return ticketWindowStore.subscribe(setWindows);
   }, []);
-
-  const toggleMode = () => {
-    const next = windowMode === "floating" ? "fixed" : "floating";
-    setWindowMode(next);
-    localStorage.setItem(modeKey, next);
-  };
 
   const openWindows = windows.filter(w => !w.minimised);
   const visibleItems = showAll ? windows : windows.slice(0, TASKBAR_MAX);
@@ -407,41 +342,6 @@ export default function TicketWindowManager({ clients, onRefresh, userId }) {
 
   if (windows.length === 0) return null;
 
-  // Fixed mode: show only the most recently focused ticket as a full-screen panel
-  if (windowMode === "fixed") {
-    const activeWin = openWindows[openWindows.length - 1] || null;
-    return (
-      <>
-        {activeWin && (
-          <FixedTicketPanel key={activeWin.id} win={activeWin} clients={clients} onRefresh={onRefresh} />
-        )}
-        {/* Taskbar */}
-        <div className="fixed bottom-0 left-0 right-0 z-[200] flex items-center gap-2 px-4 py-2 bg-card/95 backdrop-blur border-t border-border shadow-lg flex-wrap">
-          <span className="text-xs text-muted-foreground font-medium mr-1 flex-shrink-0">Open:</span>
-          {visibleItems.map(win => (
-            <TaskbarItem key={win.id} win={win} clients={clients}
-              onRestore={() => ticketWindowStore.restore(win.id)}
-              onClose={() => ticketWindowStore.close(win.id)} />
-          ))}
-          {!showAll && hiddenCount > 0 && (
-            <button onClick={() => setShowAll(true)}
-              className="px-2.5 py-1.5 rounded-lg border border-border bg-muted text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0">
-              +{hiddenCount} more
-            </button>
-          )}
-          <AppointmentBadge />
-          <div className="ml-auto flex-shrink-0">
-            <button onClick={toggleMode} title="Switch to floating windows"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-700 text-blue-600 dark:text-blue-400 text-xs font-medium hover:bg-blue-100 dark:hover:bg-blue-800/30 transition-colors">
-              <Move className="h-3 w-3" /> Floating
-            </button>
-          </div>
-        </div>
-      </>
-    );
-  }
-
-  // Floating mode (default)
   return (
     <>
       {openWindows.map(win => (
@@ -469,12 +369,6 @@ export default function TicketWindowManager({ clients, onRefresh, userId }) {
           </button>
         )}
         <AppointmentBadge />
-        <div className="ml-auto flex-shrink-0">
-          <button onClick={toggleMode} title="Switch to fixed view"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-muted text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">
-            <LayoutPanelLeft className="h-3 w-3" /> Fixed
-          </button>
-        </div>
       </div>
     </>
   );
