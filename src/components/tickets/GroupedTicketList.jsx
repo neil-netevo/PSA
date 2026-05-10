@@ -32,6 +32,7 @@ export default function GroupedTicketList({
   hiddenGroups, onToggleHideGroup
 }) {
   const [collapsed, setCollapsed] = useState({});
+  const [partsFilter, setPartsFilter] = useState({}); // groupKey -> boolean
   const [page, setPage] = useState(0);
   const [partsOrders, setPartsOrders] = useState([]);
   const [groupOrder, setGroupOrder] = useState(() => {
@@ -245,8 +246,12 @@ export default function GroupedTicketList({
                                 {(() => {
                                   const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
                                   if (totalParts > 0) {
+                                    const active = partsFilter[group.key];
                                     return (
-                                      <span className="text-xs text-green-600 font-medium ml-2 px-2 py-0.5 bg-green-50 dark:bg-green-950/20 rounded-full border border-green-200 dark:border-green-800">
+                                      <span
+                                        onClick={e => { e.stopPropagation(); setPartsFilter(f => ({ ...f, [group.key]: !f[group.key] })); }}
+                                        title={active ? "Show all tickets" : "Show only tickets with parts"}
+                                        className={`text-xs font-medium ml-2 px-2 py-0.5 rounded-full border cursor-pointer transition-colors ${active ? "bg-green-600 text-white border-green-700" : "text-green-600 bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800 hover:bg-green-100"}`}>
                                         {totalParts} part{totalParts !== 1 ? "s" : ""} · £{totalPartsCost.toFixed(2)}
                                       </span>
                                     );
@@ -284,7 +289,7 @@ export default function GroupedTicketList({
                             </div>
                           </td>
                         </tr>
-                        {!collapsed[group.key] && group.tickets.map(t => {
+                        {!collapsed[group.key] && group.tickets.filter(t => !partsFilter[group.key] || (t.parts && t.parts.length > 0)).map(t => {
                           const partsOrderStatus = getTicketPartsOrderStatus(t.id);
                           return (
                             <tr key={t.id}
@@ -375,8 +380,12 @@ export default function GroupedTicketList({
                         {(() => {
                           const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
                           if (totalParts > 0) {
+                            const active = partsFilter[group.key];
                             return (
-                              <span className="text-xs text-green-600 font-medium ml-2 px-2 py-0.5 bg-green-50 dark:bg-green-950/20 rounded-full border border-green-200 dark:border-green-800">
+                              <span
+                                onClick={e => { e.stopPropagation(); setPartsFilter(f => ({ ...f, [group.key]: !f[group.key] })); }}
+                                title={active ? "Show all tickets" : "Show only tickets with parts"}
+                                className={`text-xs font-medium ml-2 px-2 py-0.5 rounded-full border cursor-pointer transition-colors ${active ? "bg-green-600 text-white border-green-700" : "text-green-600 bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800 hover:bg-green-100"}`}>
                                 {totalParts} part{totalParts !== 1 ? "s" : ""} · £{totalPartsCost.toFixed(2)}
                               </span>
                             );
@@ -393,7 +402,7 @@ export default function GroupedTicketList({
                   </td>
                 </tr>
               )}
-              {!collapsed[group.key] && group.tickets.map(t => {
+              {!collapsed[group.key] && group.tickets.filter(t => !partsFilter[group.key] || (t.parts && t.parts.length > 0)).map(t => {
                 const partsOrderStatus = getTicketPartsOrderStatus(t.id);
                 return (
                 <tr key={t.id}
