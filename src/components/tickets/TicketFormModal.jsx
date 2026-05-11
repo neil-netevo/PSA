@@ -865,17 +865,21 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       }
       setClient(c || null);
       if (c) {
-        const [conts, ass] = await Promise.all([
-          base44.entities.Contract.filter({ client_id: c.id }),
-          base44.entities.Asset.filter({ client_id: c.id }),
-        ]);
-        const active = conts.filter(x => x.status === "Active");
-        setContracts(active);
-        setAssets(ass);
-        const withSLA = active.find(x => x.sla_policy_id);
-        if (withSLA) {
-          const policies = await base44.entities.SLAPolicy.filter({ id: withSLA.sla_policy_id });
-          if (policies[0]) setSlaPolicy(policies[0]);
+        try {
+          const conts = await base44.entities.Contract.filter({ client_id: c.id });
+          await new Promise(r => setTimeout(r, 100)); // Small delay to avoid rate limit
+          const ass = await base44.entities.Asset.filter({ client_id: c.id });
+          
+          const active = conts.filter(x => x.status === "Active");
+          setContracts(active);
+          setAssets(ass);
+          const withSLA = active.find(x => x.sla_policy_id);
+          if (withSLA) {
+            const policies = await base44.entities.SLAPolicy.filter({ id: withSLA.sla_policy_id });
+            if (policies[0]) setSlaPolicy(policies[0]);
+          }
+        } catch (err) {
+          console.error("Error loading client data:", err);
         }
       }
     };
