@@ -101,10 +101,12 @@ Return JSON:
                         total_price: { type: "number" },
                         total_price_inc_vat: { type: "number" },
                         margin_percent: { type: "number" }
-                      }
+                      },
+                      required: ["name"]
                     }
                   }
-                }
+                },
+                required: ["title", "items"]
               }
             },
             notes: { type: "string" },
@@ -112,7 +114,8 @@ Return JSON:
             vat_rate: { type: "number" },
             vat_amount: { type: "number" },
             total: { type: "number" }
-          }
+          },
+          required: ["intro_text", "sections", "notes"]
         },
         model: "gemini_3_flash",
         add_context_from_internet: true,
