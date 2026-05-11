@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
-import { X, Plus, Trash2, User, Link2 } from "lucide-react";
+import { X, Plus, Trash2, User, Link2, Eye, EyeOff } from "lucide-react";
 import EmailDomainInput from "@/components/shared/EmailDomainInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,7 +94,30 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
     setContacts(prev => prev.filter(c => c.id !== id));
   };
 
-  const TABS = [["details", "Details"], ["address", "Address"], ["financial", "Financial"], ["marketing", "Marketing"], ["contacts", "Contacts"]];
+  const [showPin, setShowPin] = useState(false);
+  const [newPin, setNewPin] = useState("");
+  const [pinSaved, setPinSaved] = useState(false);
+
+  const savePortalPin = async () => {
+    if (!client?.id || newPin.length !== 4 || !/^\d{4}$/.test(newPin)) return;
+    await base44.entities.Client.update(client.id, {
+      custom_fields: { ...(form.custom_fields || {}), portal_pin: newPin, portal_pin_temp: null, portal_pin_temp_expiry: null }
+    });
+    setForm(f => ({ ...f, custom_fields: { ...(f.custom_fields || {}), portal_pin: newPin, portal_pin_temp: null, portal_pin_temp_expiry: null } }));
+    setPinSaved(true);
+    setNewPin("");
+    setTimeout(() => setPinSaved(false), 3000);
+  };
+
+  const clearPortalPin = async () => {
+    if (!client?.id || !confirm("Clear portal PIN? The client will not be able to log in until a new PIN is set.")) return;
+    await base44.entities.Client.update(client.id, {
+      custom_fields: { ...(form.custom_fields || {}), portal_pin: null, portal_pin_temp: null, portal_pin_temp_expiry: null }
+    });
+    setForm(f => ({ ...f, custom_fields: { ...(f.custom_fields || {}), portal_pin: null, portal_pin_temp: null, portal_pin_temp_expiry: null } }));
+  };
+
+  const TABS = [["details", "Details"], ["address", "Address"], ["financial", "Financial"], ["marketing", "Marketing"], ["contacts", "Contacts"], ["portal", "Portal"]];
 
   const content = (
       <div className={embedded ? "flex flex-col h-full bg-card" : "bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col"} data-draggable-modal={!embedded || undefined} style={embedded ? {} : modalStyle}>
@@ -318,6 +341,60 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                     <Plus className="h-4 w-4 mr-1" /> Add Contact
                   </Button>
                 )
+              )}
+            </div>
+          )}
+
+          {tab === "portal" && (
+            <div className="p-4 space-y-5">
+              <p className="text-xs text-muted-foreground">Manage the client's self-service portal access PIN.</p>
+              {!client?.id && (
+                <p className="text-sm text-muted-foreground bg-muted rounded-lg p-3">Save the client first before managing portal access.</p>
+              )}
+              {client?.id && (
+                <>
+                  <div className="bg-muted border border-border rounded-lg p-4 space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Current PIN</p>
+                    {form.custom_fields?.portal_pin ? (
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono text-lg text-foreground tracking-widest">
+                          {showPin ? form.custom_fields.portal_pin : "••••"}
+                        </span>
+                        <button onClick={() => setShowPin(v => !v)} className="text-muted-foreground hover:text-foreground">
+                          {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                        <Button variant="outline" size="sm" className="ml-auto text-red-600 border-red-200 hover:bg-red-50 text-xs h-7" onClick={clearPortalPin}>
+                          Clear PIN
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground italic">No PIN set — portal access disabled.</p>
+                    )}
+                    {form.custom_fields?.portal_pin_temp && (
+                      <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1">
+                        Temporary reset PIN active — expires {form.custom_fields.portal_pin_temp_expiry ? new Date(form.custom_fields.portal_pin_temp_expiry).toLocaleString("en-GB") : "soon"}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide block">Set New PIN</label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={newPin}
+                        onChange={e => { setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4)); setPinSaved(false); }}
+                        placeholder="4-digit PIN"
+                        className="text-sm w-32 font-mono tracking-widest"
+                      />
+                      <Button size="sm" onClick={savePortalPin} disabled={newPin.length !== 4} className="bg-blue-600 hover:bg-blue-700 text-xs">
+                        {pinSaved ? "Saved ✓" : "Set PIN"}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Must be exactly 4 digits.</p>
+                  </div>
+                </>
               )}
             </div>
           )}
