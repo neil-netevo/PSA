@@ -198,6 +198,10 @@
     "netlock_location": {
       "type": "string",
       "title": "NetLock Location"
+    },
+    "custom_fields": {
+      "type": "object",
+      "title": "Custom Fields"
     }
   },
   "required": [

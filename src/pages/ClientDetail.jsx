@@ -503,6 +503,18 @@ export default function ClientDetail() {
               {client.custom_notes && <p className="text-sm text-muted-foreground whitespace-pre-wrap border-t border-border pt-2">{client.custom_notes}</p>}
             </div>
           )}
+          {client.custom_fields && Object.keys(client.custom_fields).filter(k => k !== "portal_pin" && k !== "portal_pin_temp" && k !== "portal_pin_temp_expiry" && client.custom_fields[k] !== null && client.custom_fields[k] !== "").length > 0 && (
+            <div className="bg-card border border-border rounded-xl p-4 md:col-span-2 space-y-2">
+              <h3 className="font-semibold text-sm">Custom Fields</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {Object.entries(client.custom_fields)
+                  .filter(([k, v]) => !["portal_pin","portal_pin_temp","portal_pin_temp_expiry"].includes(k) && v !== null && v !== "")
+                  .map(([k, v]) => (
+                    <InfoRow key={k} label={k.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase())} value={String(v)} />
+                  ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
