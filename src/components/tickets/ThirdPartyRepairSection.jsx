@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Loader2, AlertCircle } from "lucide-react";
+import { Plus, Trash2, Loader2, AlertCircle, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function ThirdPartyRepairSection({ ticket }) {
@@ -8,11 +8,24 @@ export default function ThirdPartyRepairSection({ ticket }) {
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({});
+  const [vendors, setVendors] = useState([]);
+  const [vendorsLoading, setVendorsLoading] = useState(true);
+  const [showVendorDropdown, setShowVendorDropdown] = useState(false);
+  const [vendorSearch, setVendorSearch] = useState("");
+  const [showNewVendorForm, setShowNewVendorForm] = useState(false);
+  const [newVendor, setNewVendor] = useState({ name: "", phone: "" });
 
   useEffect(() => {
     if (!ticket?.id) return;
     loadRepairs();
   }, [ticket?.id]);
+
+  useEffect(() => {
+    base44.entities.Vendor.list("name", 500)
+      .then(setVendors)
+      .catch(() => setVendors([]))
+      .finally(() => setVendorsLoading(false));
+  }, []);
 
   const loadRepairs = async () => {
     setLoading(true);
@@ -26,8 +39,12 @@ export default function ThirdPartyRepairSection({ ticket }) {
       ticket_id: ticket.id,
       sent_date: new Date().toISOString().split("T")[0],
       status: "sent",
+      vendor_name: "",
+      vendor_contact: "",
     });
     setEditingId("new");
+    setShowVendorDropdown(false);
+    setVendorSearch("");
   };
 
   const startEdit = (repair) => {
@@ -54,6 +71,29 @@ export default function ThirdPartyRepairSection({ ticket }) {
     setRepairs(prev => prev.filter(r => r.id !== id));
   };
 
+  const selectVendor = (vendor) => {
+    setForm(f => ({
+      ...f,
+      vendor_name: vendor.name,
+      vendor_contact: vendor.phone || "",
+    }));
+    setShowVendorDropdown(false);
+    setVendorSearch("");
+  };
+
+  const createNewVendor = async () => {
+    if (!newVendor.name.trim()) return;
+    const created = await base44.entities.Vendor.create(newVendor);
+    setVendors(prev => [...prev, created]);
+    selectVendor(created);
+    setShowNewVendorForm(false);
+    setNewVendor({ name: "", phone: "" });
+  };
+
+  const filteredVendors = vendors.filter(v =>
+    v.name.toLowerCase().includes(vendorSearch.toLowerCase())
+  );
+
   const totalThirdPartyCost = repairs.reduce((sum, r) => sum + (parseFloat(r.cost) || 0), 0);
 
   if (loading) return <div className="text-xs text-muted-foreground">Loading repairs...</div>;
@@ -66,16 +106,88 @@ export default function ThirdPartyRepairSection({ ticket }) {
             {editingId === "new" ? "Add Third-Party Repair" : "Edit Repair"}
           </h4>
           <div className="grid grid-cols-2 gap-3">
+            {/* Vendor Picker */}
+            <div className="col-span-2 relative">
+              <label className="text-xs text-muted-foreground mb-1 block">Vendor *</label>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowVendorDropdown(!showVendorDropdown)}
+                  className="w-full bg-background border border-input rounded px-2 py-1.5 text-xs text-left text-foreground focus:outline-none focus:ring-1 focus:ring-ring flex items-center justify-between"
+                >
+                  {form.vendor_name || "Select or add vendor..."}
+                  <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                </button>
+                {showVendorDropdown && (
+                  <div className="absolute top-full left-0 right-0 mt-1 bg-background border border-input rounded shadow-lg z-10">
+                    <input
+                      type="text"
+                      placeholder="Search vendors..."
+                      value={vendorSearch}
+                      onChange={e => setVendorSearch(e.target.value)}
+                      className="w-full bg-background border-b border-input px-2 py-1.5 text-xs text-foreground focus:outline-none"
+                      autoFocus
+                    />
+                    <div className="max-h-32 overflow-y-auto">
+                      {filteredVendors.length > 0 ? (
+                        filteredVendors.map(v => (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() => selectVendor(v)}
+                            className="w-full text-left px-2 py-1.5 text-xs text-foreground hover:bg-muted transition-colors border-b border-border last:border-0"
+                          >
+                            <div className="font-medium">{v.name}</div>
+                            {v.phone && <div className="text-muted-foreground text-[10px]">{v.phone}</div>}
+                          </button>
+                        ))
+                      ) : (
+                        <div className="px-2 py-2 text-xs text-muted-foreground">No vendors found</div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setShowVendorDropdown(false); setShowNewVendorForm(true); }}
+                      className="w-full text-left px-2 py-1.5 text-xs text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 border-t border-border flex items-center gap-1"
+                    >
+                      <Plus className="h-3 w-3" /> Add New Vendor
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* New Vendor Form */}
+            {showNewVendorForm && (
+              <div className="col-span-2 bg-muted rounded p-3 space-y-2 border border-border">
+                <h5 className="text-xs font-semibold text-foreground">Create New Vendor</h5>
+                <input
+                  type="text"
+                  placeholder="Vendor Name *"
+                  value={newVendor.name}
+                  onChange={e => setNewVendor(v => ({ ...v, name: e.target.value }))}
+                  className="w-full bg-background border border-input rounded px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <input
+                  type="text"
+                  placeholder="Phone"
+                  value={newVendor.phone}
+                  onChange={e => setNewVendor(v => ({ ...v, phone: e.target.value }))}
+                  className="w-full bg-background border border-input rounded px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setShowNewVendorForm(false)} className="h-6 text-xs flex-1">
+                    Cancel
+                  </Button>
+                  <Button size="sm" onClick={createNewVendor} disabled={!newVendor.name.trim()} className="h-6 text-xs flex-1 bg-blue-600 hover:bg-blue-700">
+                    Create
+                  </Button>
+                </div>
+              </div>
+            )}
             <input
               type="text"
-              placeholder="Vendor Name *"
-              value={form.vendor_name || ""}
-              onChange={e => setForm(f => ({ ...f, vendor_name: e.target.value }))}
-              className="col-span-2 bg-background border border-input rounded px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-            <input
-              type="text"
-              placeholder="Contact Info"
+              placeholder="Contact Info (e.g. phone/email)"
               value={form.vendor_contact || ""}
               onChange={e => setForm(f => ({ ...f, vendor_contact: e.target.value }))}
               className="bg-background border border-input rounded px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
