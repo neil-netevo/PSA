@@ -671,8 +671,9 @@ export default function ClientPortal() {
 
   // Loading data
   if (dataLoading) return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-3">
       <div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
+      <p className="text-slate-400 text-sm">Just gathering all your data…</p>
     </div>
   );
 
