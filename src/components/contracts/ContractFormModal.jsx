@@ -52,6 +52,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
     set("template_id", t.id);
     if (t.default_billing_cycle) set("billing_cycle", t.default_billing_cycle);
     if (t.content) set("content", t.content);
+    if (t.linked_product_ids?.length) set("linked_product_ids", t.linked_product_ids);
   };
 
   const save = async () => {

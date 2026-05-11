@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, Edit2, X, Save, FileText, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ContractProductPicker from "@/components/contracts/ContractProductPicker";
 
 export default function ContractTemplateManager({ templates, setTemplates }) {
   const [editingId, setEditingId] = useState(null);
@@ -77,6 +78,13 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
               </select>
             </div>
             <div className="md:col-span-2">
+              <label className="text-xs text-slate-500 mb-1 block">Linked Products</label>
+              <ContractProductPicker
+                selectedIds={form.linked_product_ids || []}
+                onChange={ids => set("linked_product_ids", ids)}
+              />
+            </div>
+            <div className="md:col-span-2">
               <label className="text-xs text-slate-500 mb-1 block">Contract Content</label>
               <p className="text-xs text-slate-400 mb-2">Use placeholders like {"{{client_name}}"}, {"{{start_date}}"}, {"{{end_date}}"}, {"{{value}}"} — these will be filled in when creating a contract.</p>
               <textarea
@@ -120,6 +128,9 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
                       <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-xs">{t.default_billing_cycle || "Monthly"}</span>
                     </div>
                     {t.description && <p className="text-sm text-slate-500 ml-6">{t.description}</p>}
+                    {t.linked_product_ids?.length > 0 && (
+                      <p className="text-xs text-slate-400 ml-6 mt-1">{t.linked_product_ids.length} linked product{t.linked_product_ids.length > 1 ? "s" : ""}</p>
+                    )}
                     {t.content && (
                       <p className="text-xs text-slate-400 ml-6 mt-1 truncate font-mono">{t.content.slice(0, 100)}...</p>
                     )}

@@ -28,6 +28,13 @@
         "type": "object"
       },
       "title": "Services"
+    },
+    "linked_product_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Linked Products"
     }
   },
   "required": [
