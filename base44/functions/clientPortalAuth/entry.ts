@@ -86,11 +86,10 @@ Deno.serve(async (req) => {
 
     // ── Set new PIN after temp PIN login ──────────────────────────────────────
     if (action === 'set_new_pin') {
-      const user = await base44.auth.me();
-      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
       const { client_id } = body;
-      const clients = await base44.asServiceRole.entities.Client.filter({ email: user.email });
+      if (!client_id || !email) return Response.json({ error: 'Missing client_id or email' }, { status: 400 });
+
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
       const client = clients.find(c => c.id === client_id);
       if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -113,13 +112,10 @@ Deno.serve(async (req) => {
 
     // ── Get portal data ────────────────────────────────────────────────────────
     if (action === 'get_portal_data') {
-      const user = await base44.auth.me();
-      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
       const { client_id } = body;
-      if (!client_id) return Response.json({ error: 'Missing client_id' }, { status: 400 });
+      if (!client_id || !email) return Response.json({ error: 'Missing client_id or email' }, { status: 400 });
 
-      const clients = await base44.asServiceRole.entities.Client.filter({ email: user.email });
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
       const client = clients.find(c => c.id === client_id);
       if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
 

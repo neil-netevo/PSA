@@ -350,9 +350,58 @@ function PinBoxes({ pin, setPin, error, showPin, inputsRef }) {
   );
 }
 
+// ─── Email entry screen ───────────────────────────────────────────────────────
+
+function EmailEntryScreen({ onConfirm }) {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!email.trim() || !email.includes("@")) { setError("Please enter a valid email address."); return; }
+    onConfirm(email.trim().toLowerCase());
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <div className="flex flex-col items-center mb-8">
+          <div className="h-14 w-14 rounded-2xl bg-blue-600 flex items-center justify-center mb-4 shadow-lg shadow-blue-500/20">
+            <Lock className="h-7 w-7 text-white" />
+          </div>
+          <h1 className="text-white text-2xl font-bold">Client Portal</h1>
+          <p className="text-slate-400 text-sm mt-1">Enter your email to continue</p>
+        </div>
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl space-y-4">
+          {error && (
+            <div className="flex items-center gap-2 text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+              <AlertCircle className="h-4 w-4 flex-shrink-0" />{error}
+            </div>
+          )}
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <input
+              type="email"
+              value={email}
+              onChange={e => { setEmail(e.target.value); setError(""); }}
+              placeholder="your@email.com"
+              autoFocus
+              required
+              className="w-full bg-slate-700 border border-slate-600 text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500 transition-colors placeholder:text-slate-500"
+            />
+            <button type="submit" disabled={!email.trim()}
+              className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-xl py-3 transition-colors">
+              Continue
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── PIN login screen ─────────────────────────────────────────────────────────
 
-function PinLoginScreen({ email, onSuccess }) {
+function PinLoginScreen({ email, onSuccess, onBack }) {
   // Screens: "login" | "forgot" | "forgot_sent" | "set_new_pin"
   const [screen, setScreen] = useState("login");
   const [pin, setPin] = useState(["", "", "", ""]);
@@ -413,7 +462,7 @@ function PinLoginScreen({ email, onSuccess }) {
     if (np !== cp) { setError("PINs do not match. Please try again."); setConfirmPin(["", "", "", ""]); confirmInputs.current[0]?.focus(); return; }
     setLoading(true);
     setError("");
-    const res = await base44.functions.invoke("clientPortalAuth", { action: "set_new_pin", client_id: pendingClientId, new_pin: np });
+    const res = await base44.functions.invoke("clientPortalAuth", { action: "set_new_pin", client_id: pendingClientId, new_pin: np, email });
     if (res.data?.success) {
       onSuccess(pendingClientId, pendingClientName);
     } else {
@@ -551,7 +600,11 @@ function PinLoginScreen({ email, onSuccess }) {
               {loading ? "Verifying…" : "Access Portal"}
             </button>
           </form>
-          <div className="mt-4 text-center">
+          <div className="mt-4 flex items-center justify-between">
+            <button onClick={onBack}
+              className="text-xs text-slate-500 hover:text-slate-300 transition-colors">
+              ← Change email
+            </button>
             <button onClick={() => { setScreen("forgot"); setError(""); }}
               className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
               Forgot PIN? Reset via email
@@ -566,8 +619,8 @@ function PinLoginScreen({ email, onSuccess }) {
 // ─── Main Portal ──────────────────────────────────────────────────────────────
 
 export default function ClientPortal() {
-  const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [portalEmail, setPortalEmail] = useState("");
+  const [emailConfirmed, setEmailConfirmed] = useState(false);
   const [pinVerified, setPinVerified] = useState(false);
   const [clientId, setClientId] = useState(null);
   const [clientName, setClientName] = useState("");
@@ -580,20 +633,9 @@ export default function ClientPortal() {
   const [tab, setTab] = useState("overview");
   const [notFound, setNotFound] = useState(false);
 
-  // Check if logged in
-  useEffect(() => {
-    base44.auth.isAuthenticated().then(async (authed) => {
-      if (authed) {
-        const me = await base44.auth.me();
-        setUser(me);
-      }
-      setAuthLoading(false);
-    });
-  }, []);
-
-  const loadData = async (cId) => {
+  const loadData = async (cId, email) => {
     setDataLoading(true);
-    const res = await base44.functions.invoke("clientPortalAuth", { action: "get_portal_data", client_id: cId });
+    const res = await base44.functions.invoke("clientPortalAuth", { action: "get_portal_data", client_id: cId, email });
     if (res.data?.success) {
       setClient(res.data.client);
       setInvoices(res.data.invoices || []);
@@ -609,29 +651,23 @@ export default function ClientPortal() {
     setPinVerified(true);
     setClientId(cId);
     setClientName(cName);
-    loadData(cId);
+    loadData(cId, portalEmail);
   };
 
-  const handleLogout = () => base44.auth.logout("/portal");
+  const handleLogout = () => {
+    setPortalEmail("");
+    setEmailConfirmed(false);
+    setPinVerified(false);
+    setClientId(null);
+    setClientName("");
+    setClient(null);
+  };
 
-  // Not logged in
-  if (authLoading) return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-      <div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
-    </div>
-  );
-
-  if (!user) {
-    base44.auth.redirectToLogin(window.location.href);
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
-      </div>
-    );
-  }
+  // Email entry screen
+  if (!emailConfirmed) return <EmailEntryScreen onConfirm={(em) => { setPortalEmail(em); setEmailConfirmed(true); }} />;
 
   // PIN not yet verified
-  if (!pinVerified) return <PinLoginScreen email={user.email} onSuccess={handlePinSuccess} />;
+  if (!pinVerified) return <PinLoginScreen email={portalEmail} onSuccess={handlePinSuccess} onBack={() => setEmailConfirmed(false)} />;
 
   // Loading data
   if (dataLoading) return (
@@ -645,7 +681,7 @@ export default function ClientPortal() {
       <div className="bg-slate-800 border border-slate-700 rounded-xl p-8 max-w-md text-center">
         <AlertCircle className="h-10 w-10 text-yellow-400 mx-auto mb-3" />
         <h2 className="text-white text-lg font-semibold mb-2">Account Not Found</h2>
-        <p className="text-slate-400 text-sm">No client account is linked to <span className="text-white">{user?.email}</span>. Please contact support.</p>
+        <p className="text-slate-400 text-sm">No client account is linked to <span className="text-white">{portalEmail}</span>. Please contact support.</p>
       </div>
     </div>
   );
