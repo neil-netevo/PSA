@@ -38,6 +38,17 @@ const queryClient = new QueryClient();
 function AuthenticatedApp() {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
 
+  // Public routes — bypass auth entirely
+  const isPublicRoute = window.location.pathname === '/portal' || window.location.pathname.startsWith('/portal');
+  if (isPublicRoute) {
+    return (
+      <Routes>
+        <Route path="/portal" element={<ClientPortal />} />
+        <Route path="/view-quote/:id" element={<CustomerView />} />
+      </Routes>
+    );
+  }
+
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
       <div className="fixed inset-0 flex items-center justify-center">
@@ -88,7 +99,6 @@ function AuthenticatedApp() {
         <Route path="/missed-calls" element={<MissedCalls />} />
       </Route>
       <Route path="/cli-receive" element={<CLIReceive />} />
-      <Route path="/portal" element={<ClientPortal />} />
       <Route path="/view-quote/:id" element={<CustomerView />} />
     </Routes>
   );
