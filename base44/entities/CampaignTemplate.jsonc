@@ -1,0 +1,49 @@
+{
+  "name": "CampaignTemplate",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Template Name"
+    },
+    "campaign_type": {
+      "type": "string",
+      "title": "Campaign Type",
+      "enum": [
+        "New Equipment Follow-up",
+        "Repair Review Request",
+        "Trial Service Reminder",
+        "General Follow-up"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "title": "Email Subject"
+    },
+    "body_html": {
+      "type": "string",
+      "title": "Email Body (HTML)"
+    },
+    "auto_trigger_status": {
+      "type": "string",
+      "title": "Auto-Trigger on Ticket Status",
+      "description": "If set, this template sends automatically when a ticket reaches this status"
+    },
+    "auto_trigger_delay_hours": {
+      "type": "number",
+      "title": "Delay (hours) after trigger",
+      "default": 24
+    },
+    "is_active": {
+      "type": "boolean",
+      "title": "Active",
+      "default": true
+    }
+  },
+  "required": [
+    "name",
+    "campaign_type",
+    "subject",
+    "body_html"
+  ]
+}

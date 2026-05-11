@@ -32,6 +32,7 @@ import Vendors from "@/pages/Vendors";
 import PartsOrders from "@/pages/PartsOrders";
 import Calendar from "@/pages/Calendar";
 import MissedCalls from "@/pages/MissedCalls";
+import Campaigns from "@/pages/Campaigns";
 
 const queryClient = new QueryClient();
 
@@ -97,6 +98,7 @@ function AuthenticatedApp() {
         <Route path="/parts-orders" element={<PartsOrders />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/missed-calls" element={<MissedCalls />} />
+        <Route path="/campaigns" element={<Campaigns />} />
       </Route>
       <Route path="/cli-receive" element={<CLIReceive />} />
       <Route path="/view-quote/:id" element={<CustomerView />} />

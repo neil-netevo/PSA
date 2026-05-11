@@ -1,0 +1,169 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { X, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+const CAMPAIGN_TYPES = [
+  "New Equipment Follow-up",
+  "Repair Review Request",
+  "Trial Service Reminder",
+  "General Follow-up",
+];
+
+const PLACEHOLDERS = [
+  { key: "{{client_name}}", desc: "Client / company name" },
+  { key: "{{first_name}}", desc: "First name" },
+  { key: "{{phone}}", desc: "Your phone number" },
+  { key: "{{review_link}}", desc: "Google review link" },
+  { key: "{{website}}", desc: "Your website URL" },
+];
+
+const DEFAULT_SUBJECTS = {
+  "New Equipment Follow-up": "How is your new equipment settling in? — ClickIT Group",
+  "Repair Review Request": "We'd love your feedback — ClickIT Group",
+  "Trial Service Reminder": "Your 1-month trial — any questions? — ClickIT Group",
+  "General Follow-up": "Checking in from ClickIT Group",
+};
+
+const DEFAULT_BODIES = {
+  "New Equipment Follow-up": `<p>Hi {{first_name}},</p>
+<p>We hope your new equipment is working perfectly! As part of our service, we offer a <strong>1-month support trial</strong> — so if you experience <em>any</em> issues, just give us a call on <strong>{{phone}}</strong> and we'll sort it out straight away.</p>
+<p>We're always here to help — don't hesitate to get in touch.</p>
+<p>Kind regards,<br><strong>The ClickIT Team</strong><br>{{phone}} | <a href="{{website}}">{{website}}</a></p>`,
+
+  "Repair Review Request": `<p>Hi {{first_name}},</p>
+<p>We hope your repaired device is working great! We'd really appreciate it if you could spare a couple of minutes to leave us a review — it helps us enormously.</p>
+<p style="text-align:center;margin:24px 0;"><a href="{{review_link}}" style="background:#4285f4;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;">⭐ Leave a Google Review</a></p>
+<p>Thank you so much for choosing ClickIT Group. We really value your feedback!</p>
+<p>Kind regards,<br><strong>The ClickIT Team</strong><br>{{phone}}</p>`,
+
+  "Trial Service Reminder": `<p>Hi {{first_name}},</p>
+<p>It's been a month since we last saw you — we hope everything is running smoothly!</p>
+<p>As a reminder, your <strong>1-month trial support period</strong> is coming to an end. If you'd like to continue with ongoing managed support, or if you have any questions at all, please don't hesitate to give us a call on <strong>{{phone}}</strong>.</p>
+<p>Kind regards,<br><strong>The ClickIT Team</strong><br>{{phone}} | <a href="{{website}}">{{website}}</a></p>`,
+
+  "General Follow-up": `<p>Hi {{first_name}},</p>
+<p>Just a quick note from the team at ClickIT Group to check in and make sure everything is running smoothly for you.</p>
+<p>If you need any IT support or have any questions, we're always happy to help — just call us on <strong>{{phone}}</strong>.</p>
+<p>Kind regards,<br><strong>The ClickIT Team</strong></p>`,
+};
+
+export default function CampaignTemplateModal({ template, onClose, onSave }) {
+  const [form, setForm] = useState({
+    name: "",
+    campaign_type: "New Equipment Follow-up",
+    subject: DEFAULT_SUBJECTS["New Equipment Follow-up"],
+    body_html: DEFAULT_BODIES["New Equipment Follow-up"],
+    auto_trigger_status: "",
+    auto_trigger_delay_hours: 0,
+    is_active: true,
+    ...template,
+  });
+  const [saving, setSaving] = useState(false);
+
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const handleTypeChange = (type) => {
+    set("campaign_type", type);
+    if (!template?.id) {
+      set("subject", DEFAULT_SUBJECTS[type] || "");
+      set("body_html", DEFAULT_BODIES[type] || "");
+    }
+  };
+
+  const save = async () => {
+    if (!form.name || !form.subject || !form.body_html) return;
+    setSaving(true);
+    if (template?.id) {
+      await base44.entities.CampaignTemplate.update(template.id, form);
+    } else {
+      await base44.entities.CampaignTemplate.create(form);
+    }
+    setSaving(false);
+    onSave();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      <div className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
+          <h2 className="font-semibold text-foreground text-lg">{template?.id ? "Edit Template" : "New Template"}</h2>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose}>Cancel</Button>
+            <Button className="bg-blue-600 hover:bg-blue-700" onClick={save} disabled={saving || !form.name || !form.subject}>
+              {saving ? "Saving…" : "Save Template"}
+            </Button>
+            <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Template Name *</label>
+              <Input value={form.name} onChange={e => set("name", e.target.value)} placeholder="e.g. New PC Follow-up" />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Campaign Type</label>
+              <select value={form.campaign_type} onChange={e => handleTypeChange(e.target.value)}
+                className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                {CAMPAIGN_TYPES.map(t => <option key={t}>{t}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Email Subject *</label>
+            <Input value={form.subject} onChange={e => set("subject", e.target.value)} />
+          </div>
+
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Email Body (HTML)</label>
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {PLACEHOLDERS.map(p => (
+                <button key={p.key} type="button" title={p.desc}
+                  onClick={() => set("body_html", form.body_html + p.key)}
+                  className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-mono">
+                  {p.key}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={form.body_html}
+              onChange={e => set("body_html", e.target.value)}
+              rows={12}
+              className="w-full rounded-md bg-background border border-input text-foreground text-xs px-3 py-2 font-mono resize-y"
+              placeholder="<p>Hi {{first_name}},</p>..."
+            />
+          </div>
+
+          <div className="bg-muted/60 border border-border rounded-xl p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <Zap className="h-4 w-4 text-purple-500" /> Auto-Trigger (optional)
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Send when ticket reaches status</label>
+                <Input value={form.auto_trigger_status} onChange={e => set("auto_trigger_status", e.target.value)}
+                  placeholder="e.g. Resolved, Completed, Closed" />
+                <p className="text-xs text-muted-foreground mt-1">Exact ticket status name — case sensitive</p>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Delay (hours after trigger)</label>
+                <Input type="number" min={0} value={form.auto_trigger_delay_hours}
+                  onChange={e => set("auto_trigger_delay_hours", Number(e.target.value))} />
+                <p className="text-xs text-muted-foreground mt-1">Set to 0 to send immediately</p>
+              </div>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" checked={!!form.is_active} onChange={e => set("is_active", e.target.checked)} className="rounded" />
+            <span className="text-sm text-foreground">Template is active</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}

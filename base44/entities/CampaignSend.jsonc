@@ -1,0 +1,71 @@
+{
+  "name": "CampaignSend",
+  "type": "object",
+  "properties": {
+    "template_id": {
+      "type": "string",
+      "title": "Template"
+    },
+    "template_name": {
+      "type": "string",
+      "title": "Template Name"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "client_name": {
+      "type": "string",
+      "title": "Client Name"
+    },
+    "recipient_email": {
+      "type": "string",
+      "title": "Recipient Email"
+    },
+    "recipient_name": {
+      "type": "string",
+      "title": "Recipient Name"
+    },
+    "subject": {
+      "type": "string",
+      "title": "Subject"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "sent",
+        "failed",
+        "pending"
+      ],
+      "default": "pending"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Sent At"
+    },
+    "error": {
+      "type": "string",
+      "title": "Error"
+    },
+    "trigger_type": {
+      "type": "string",
+      "title": "Trigger",
+      "enum": [
+        "manual",
+        "auto"
+      ],
+      "default": "manual"
+    },
+    "ticket_id": {
+      "type": "string",
+      "title": "Related Ticket"
+    }
+  },
+  "required": [
+    "template_id",
+    "client_id",
+    "recipient_email"
+  ]
+}

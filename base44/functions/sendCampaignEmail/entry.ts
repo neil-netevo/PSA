@@ -1,0 +1,133 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { Resend } from 'npm:resend@4.0.0';
+
+const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
+const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL') || 'noreply@clickitgroup.co.uk';
+const FROM_NAME = 'ClickIT Group';
+
+function replacePlaceholders(text, vars) {
+  return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
+}
+
+Deno.serve(async (req) => {
+  const base44 = createClientFromRequest(req);
+
+  const body = await req.json().catch(() => ({}));
+  const { action, template_id, client_id, ticket_id, trigger_type = 'manual' } = body;
+
+  // ── Send a campaign email ────────────────────────────────────────────────
+  if (action === 'send') {
+    const [templates, clients] = await Promise.all([
+      base44.asServiceRole.entities.CampaignTemplate.filter({ id: template_id }),
+      base44.asServiceRole.entities.Client.filter({ id: client_id }),
+    ]);
+
+    const template = templates[0];
+    const client = clients[0];
+
+    if (!template) return Response.json({ success: false, error: 'Template not found' }, { status: 404 });
+    if (!client) return Response.json({ success: false, error: 'Client not found' }, { status: 404 });
+
+    const email = client.email;
+    if (!email) return Response.json({ success: false, error: 'Client has no email address' });
+
+    const clientName = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim();
+
+    const vars = {
+      client_name: clientName,
+      first_name: client.first_name || clientName,
+      company_name: client.company_name || clientName,
+      phone: '01889 226 228',
+      website: 'https://www.clickitgroup.co.uk',
+      review_link: 'https://g.page/r/clickitgroup/review',
+    };
+
+    const subject = replacePlaceholders(template.subject, vars);
+    const bodyHtml = replacePlaceholders(template.body_html, vars);
+
+    const sendLog = await base44.asServiceRole.entities.CampaignSend.create({
+      template_id,
+      template_name: template.name,
+      client_id,
+      client_name: clientName,
+      recipient_email: email,
+      recipient_name: clientName,
+      subject,
+      status: 'pending',
+      trigger_type,
+      ticket_id: ticket_id || null,
+    });
+
+    try {
+      await resend.emails.send({
+        from: `${FROM_NAME} <${FROM_EMAIL}>`,
+        to: email,
+        subject,
+        html: bodyHtml,
+      });
+
+      await base44.asServiceRole.entities.CampaignSend.update(sendLog.id, {
+        status: 'sent',
+        sent_at: new Date().toISOString(),
+      });
+
+      // Log in comms log
+      base44.asServiceRole.entities.ClientCommsLog.create({
+        client_id,
+        channel: 'Email',
+        direction: 'Outbound',
+        subject,
+        body: bodyHtml.replace(/<[^>]+>/g, ' ').substring(0, 500),
+        sent_at: new Date().toISOString(),
+        sent_by: 'Campaign',
+        source: 'Auto - Email',
+        related_entity_type: 'None',
+      }).catch(() => {});
+
+      return Response.json({ success: true, send_id: sendLog.id });
+    } catch (err) {
+      await base44.asServiceRole.entities.CampaignSend.update(sendLog.id, {
+        status: 'failed',
+        error: err.message,
+      });
+      return Response.json({ success: false, error: err.message });
+    }
+  }
+
+  // ── Auto-trigger: check templates matching a ticket status ───────────────
+  if (action === 'auto_trigger') {
+    const { status, ticket_id: tId } = body;
+    if (!status || !tId) return Response.json({ error: 'Missing status or ticket_id' }, { status: 400 });
+
+    const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: tId });
+    const ticket = tickets[0];
+    if (!ticket) return Response.json({ error: 'Ticket not found' }, { status: 404 });
+
+    const templates = await base44.asServiceRole.entities.CampaignTemplate.filter({
+      auto_trigger_status: status,
+      is_active: true,
+    });
+
+    const results = [];
+    for (const template of templates) {
+      const delayHours = template.auto_trigger_delay_hours || 0;
+      if (delayHours > 0) {
+        // For delayed sends — just log as pending, a scheduled function would pick these up.
+        // For now we send immediately if delay is 0, otherwise skip (user can configure delay=0 for instant).
+        results.push({ template: template.name, skipped: true, reason: `Delay: ${delayHours}h (send manually or set delay to 0)` });
+        continue;
+      }
+      const sendRes = await fetch(req.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': req.headers.get('Authorization') || '' },
+        body: JSON.stringify({ action: 'send', template_id: template.id, client_id: ticket.client_id, ticket_id: tId, trigger_type: 'auto' }),
+      });
+      const data = await sendRes.json();
+      results.push({ template: template.name, ...data });
+    }
+
+    return Response.json({ success: true, results });
+  }
+
+  return Response.json({ error: 'Invalid action' }, { status: 400 });
+});

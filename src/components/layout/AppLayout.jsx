@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
   ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, ArrowRight, Plus,
-  Loader2, Truck, GripVertical, CalendarDays, PhoneIncoming
+  Loader2, Truck, GripVertical, CalendarDays, PhoneIncoming, Mail
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
@@ -32,6 +32,7 @@ const defaultNavItems = [
   { path: "/reports", icon: BarChart2, label: "Reports" },
   { path: "/calendar", icon: CalendarDays, label: "Calendar" },
   { path: "/vendors", icon: Truck, label: "Vendors" },
+  { path: "/campaigns", icon: Mail, label: "Campaigns" },
   { path: "/security", icon: ShieldCheck, label: "Vault" },
   { path: "/users", icon: Users, label: "Users" },
   { path: "/settings", icon: Settings, label: "Settings" },
