@@ -968,22 +968,23 @@ export default function TicketDetail() {
             <DescriptionFromComms ticketId={ticket.id} fallback={ticket.description} />
           </div>
 
-          {/* ── Parts & Services ── */}
+          {/* ── Parts & Services + Third-Party Repairs ── */}
            {(() => {
              const parts = ticket.parts || [];
              const hasParts = parts.length > 0;
              const totalCost = parts.reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0);
-             const badgeText = hasParts ? `${parts.length} part${parts.length !== 1 ? "s" : ""} · £${totalCost.toFixed(2)}` : "No items";
+             const partsText = hasParts ? `${parts.length} part${parts.length !== 1 ? "s" : ""} · £${totalCost.toFixed(2)}` : "No items";
+
              return (
                <CollapsibleSection
                  icon={Package}
                  title="Parts & Services"
                  color="text-orange-500"
                  defaultOpen={true}
-                 badge={badgeText}
+                 badge={partsText}
                  badgeGreen={hasParts}
                >
-                 <div className="space-y-3">
+                 <div className="space-y-4">
                    <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
                    <Link
                      to={`/parts-orders?ticket_id=${ticket.id}`}
@@ -991,21 +992,19 @@ export default function TicketDetail() {
                    >
                      <Plus className="h-3.5 w-3.5" /> Create Parts Order
                    </Link>
+
+                   {/* Third-Party Repairs Rollup */}
+                   <div className="border-t border-border pt-4">
+                     <h4 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
+                       <ExternalLink className="h-3.5 w-3.5 text-purple-500" />
+                       Third-Party Repairs
+                     </h4>
+                     <ThirdPartyRepairSection ticket={ticket} />
+                   </div>
                  </div>
                </CollapsibleSection>
                );
                })()}
-
-          {/* ── Third-Party Repairs ── */}
-          <CollapsibleSection
-            icon={ExternalLink}
-            title="Third-Party Repairs"
-            color="text-purple-500"
-            defaultOpen={false}
-            badge="Track external vendor repairs"
-          >
-            <ThirdPartyRepairSection ticket={ticket} />
-          </CollapsibleSection>
 
           {/* ── Intake Form (Workshop Repair only) ── */}
           {ticket.ticket_type === "Workshop Repair" && (
