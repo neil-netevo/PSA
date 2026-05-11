@@ -983,8 +983,6 @@ export default function TicketDetail() {
                  defaultOpen={true}
                  badge={partsText}
                  badgeGreen={hasParts}
-                 scrollable={true}
-                 maxHeight="max-h-screen"
                >
                  <div className="space-y-4">
                    <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
@@ -994,19 +992,20 @@ export default function TicketDetail() {
                    >
                      <Plus className="h-3.5 w-3.5" /> Create Parts Order
                    </Link>
-
-                   {/* Third-Party Repairs Rollup */}
-                   <div className="border-t border-border pt-4">
-                     <h4 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
-                       <ExternalLink className="h-3.5 w-3.5 text-purple-500" />
-                       Third-Party Repairs
-                     </h4>
-                     <ThirdPartyRepairSection ticket={ticket} />
-                   </div>
                  </div>
                </CollapsibleSection>
                );
                })()}
+
+          {/* ── Third-Party Repairs (standalone) ── */}
+          <CollapsibleSection
+            icon={ExternalLink}
+            title="Third-Party Repairs"
+            color="text-purple-500"
+            defaultOpen={false}
+          >
+            <ThirdPartyRepairSection ticket={ticket} />
+          </CollapsibleSection>
 
           {/* ── Intake Form (Workshop Repair only) ── */}
           {ticket.ticket_type === "Workshop Repair" && (
