@@ -83,6 +83,8 @@ Return JSON:
         add_context_from_internet: true,
       });
 
+      if (!aiResult) throw new Error("Failed to generate quote content");
+
       const sanitizedSections = (aiResult.sections || []).map(section => ({
         id: section.id || `s${Math.random().toString(36).slice(2, 7)}`,
         title: section.title || "",
@@ -121,6 +123,9 @@ Return JSON:
         notes: aiResult.notes || "",
         subtotal: 0, vat_rate: 20, vat_amount: 0, total: 0,
       });
+    } catch (error) {
+      console.error("Quote generation failed:", error);
+      throw error;
     } finally {
       setGenerating(false);
     }
