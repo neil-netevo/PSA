@@ -71,7 +71,42 @@ Return JSON:
           type: "object",
           properties: {
             intro_text: { type: "string" },
-            sections: { type: "array" },
+            sections: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  title: { type: "string" },
+                  description: { type: "string" },
+                  category: { type: "string" },
+                  is_optional: { type: "boolean" },
+                  section_total: { type: "number" },
+                  section_total_inc_vat: { type: "number" },
+                  items: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        name: { type: "string" },
+                        description: { type: "string" },
+                        tech_specs: { type: "string" },
+                        why_needed: { type: "string" },
+                        image_url: { type: "string" },
+                        cost_price_ex_vat: { type: "number" },
+                        unit_price: { type: "number" },
+                        unit_price_inc_vat: { type: "number" },
+                        quantity: { type: "number" },
+                        total_price: { type: "number" },
+                        total_price_inc_vat: { type: "number" },
+                        margin_percent: { type: "number" }
+                      }
+                    }
+                  }
+                }
+              }
+            },
             notes: { type: "string" },
             subtotal: { type: "number" },
             vat_rate: { type: "number" },
