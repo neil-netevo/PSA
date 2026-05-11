@@ -361,6 +361,7 @@ function PinLoginScreen({ email, onSuccess }) {
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resetEmail, setResetEmail] = useState(email || "");
   const [pendingClientId, setPendingClientId] = useState(null);
   const [pendingClientName, setPendingClientName] = useState(null);
   const inputs = useRef([]);
@@ -398,7 +399,7 @@ function PinLoginScreen({ email, onSuccess }) {
     e.preventDefault();
     setLoading(true);
     setError("");
-    await base44.functions.invoke("clientPortalAuth", { action: "request_pin_reset", email });
+    await base44.functions.invoke("clientPortalAuth", { action: "request_pin_reset", email: resetEmail.trim() });
     setLoading(false);
     setScreen("forgot_sent");
   };
@@ -439,10 +440,7 @@ function PinLoginScreen({ email, onSuccess }) {
         <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl space-y-5">
           <div className="text-center">
             <p className="text-white font-semibold">Reset Your PIN</p>
-            <p className="text-slate-400 text-sm mt-1">We'll send a temporary PIN to your registered email address.</p>
-          </div>
-          <div className="bg-slate-700/40 rounded-xl px-4 py-3 text-center">
-            <p className="text-slate-300 text-sm font-medium">{email}</p>
+            <p className="text-slate-400 text-sm mt-1">Enter your registered email address and we'll send you a temporary PIN.</p>
           </div>
           {error && (
             <div className="flex items-center gap-2 text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
@@ -450,7 +448,15 @@ function PinLoginScreen({ email, onSuccess }) {
             </div>
           )}
           <form onSubmit={handleRequestReset} className="space-y-3">
-            <button type="submit" disabled={loading}
+            <input
+              type="email"
+              value={resetEmail}
+              onChange={e => { setResetEmail(e.target.value); setError(""); }}
+              placeholder="your@email.com"
+              required
+              className="w-full bg-slate-700 border border-slate-600 text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500 transition-colors placeholder:text-slate-500"
+            />
+            <button type="submit" disabled={loading || !resetEmail.trim()}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-xl py-3 transition-colors">
               {loading ? "Sending…" : "Send Reset PIN"}
             </button>
@@ -474,7 +480,7 @@ function PinLoginScreen({ email, onSuccess }) {
           </div>
           <div>
             <p className="text-white font-semibold">Check Your Email</p>
-            <p className="text-slate-400 text-sm mt-2">A temporary PIN has been sent to <span className="text-white">{email}</span>. It expires in 15 minutes.</p>
+            <p className="text-slate-400 text-sm mt-2">A temporary PIN has been sent to <span className="text-white">{resetEmail}</span>. It expires in 15 minutes.</p>
           </div>
           <button onClick={() => { setScreen("login"); setPin(["", "", "", ""]); setError(""); }}
             className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl py-3 transition-colors">
