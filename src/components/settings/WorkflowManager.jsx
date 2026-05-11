@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X, BellOff } from "lucide-react";
+import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X, BellOff, Info, ListTodo, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -16,6 +16,116 @@ const DEFAULT_WORKFLOWS = {
   "Onboarding": ["Initial Contact", "Contract Signed", "Discovery Audit", "Install RMM Agent", "Install Security", "Configure Backup", "Configure Monitoring", "Documentation", "Client Handover", "Completed"]
 };
 
+// Hover tooltip for step notes
+function InfoTooltip({ text }) {
+  const [show, setShow] = useState(false);
+  const ref = useRef(null);
+  if (!text) return null;
+  return (
+    <div className="relative flex-shrink-0" ref={ref}
+      onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}>
+      <Info className="h-3.5 w-3.5 text-blue-400 hover:text-blue-500 cursor-default" />
+      {show && (
+        <div className="absolute z-50 left-1/2 -translate-x-1/2 bottom-full mb-2 w-64 bg-popover border border-border rounded-lg shadow-xl p-3 text-xs text-foreground leading-relaxed pointer-events-none">
+          <p className="font-semibold text-blue-500 mb-1 flex items-center gap-1"><Info className="h-3 w-3" /> Step Notes</p>
+          {text}
+          <div className="absolute left-1/2 -translate-x-1/2 top-full w-0 h-0 border-l-4 border-r-4 border-t-4 border-l-transparent border-r-transparent border-t-border" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Inline editor for step notes + sub-steps
+function StepDetailEditor({ step, onSave, onClose }) {
+  const [notes, setNotes] = useState(step.notes || "");
+  const [subSteps, setSubSteps] = useState(step.sub_steps || []);
+  const [newSubStep, setNewSubStep] = useState("");
+
+  const addSubStep = () => {
+    const name = newSubStep.trim();
+    if (!name) return;
+    setSubSteps(prev => [...prev, { name, notes: "" }]);
+    setNewSubStep("");
+  };
+
+  const removeSubStep = (i) => setSubSteps(prev => prev.filter((_, idx) => idx !== i));
+
+  const updateSubStepName = (i, val) => setSubSteps(prev => prev.map((s, idx) => idx === i ? { ...s, name: val } : s));
+  const updateSubStepNotes = (i, val) => setSubSteps(prev => prev.map((s, idx) => idx === i ? { ...s, notes: val } : s));
+
+  return (
+    <div className="mt-2 ml-7 bg-slate-50 dark:bg-slate-800/40 border border-border rounded-lg p-3 space-y-3">
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+        <Lock className="h-3 w-3 text-amber-500" /> Internal only — not visible to clients
+      </div>
+
+      {/* Step Notes */}
+      <div>
+        <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1">
+          <Info className="h-3 w-3 text-blue-400" /> Step Notes (shown as info tooltip)
+        </label>
+        <textarea
+          value={notes}
+          onChange={e => setNotes(e.target.value)}
+          rows={2}
+          placeholder="Add internal notes for this step..."
+          className="w-full rounded-md bg-background border border-input text-foreground text-xs px-2.5 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
+        />
+      </div>
+
+      {/* Sub-steps */}
+      <div>
+        <label className="text-xs font-medium text-muted-foreground mb-2 block flex items-center gap-1">
+          <ListTodo className="h-3 w-3 text-purple-400" /> Sub-steps (internal checklist)
+        </label>
+        <div className="space-y-2">
+          {subSteps.map((sub, i) => (
+            <div key={i} className="flex gap-2 items-start">
+              <div className="flex-1 space-y-1">
+                <input
+                  value={sub.name}
+                  onChange={e => updateSubStepName(i, e.target.value)}
+                  placeholder="Sub-step name..."
+                  className="w-full rounded border border-input bg-background text-xs px-2 py-1 focus:outline-none focus:ring-1 focus:ring-ring text-foreground"
+                />
+                <input
+                  value={sub.notes || ""}
+                  onChange={e => updateSubStepNotes(i, e.target.value)}
+                  placeholder="Notes (optional)..."
+                  className="w-full rounded border border-input bg-background text-xs px-2 py-1 focus:outline-none focus:ring-1 focus:ring-ring text-muted-foreground"
+                />
+              </div>
+              <button onClick={() => removeSubStep(i)} className="text-muted-foreground hover:text-red-500 mt-1 flex-shrink-0">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2 mt-2">
+          <input
+            value={newSubStep}
+            onChange={e => setNewSubStep(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && addSubStep()}
+            placeholder="New sub-step..."
+            className="flex-1 rounded border border-input bg-background text-xs px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring text-foreground"
+          />
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1 flex-shrink-0" onClick={addSubStep}>
+            <Plus className="h-3 w-3" /> Add
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-2 pt-1 border-t border-border">
+        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onClose}>Cancel</Button>
+        <Button size="sm" className="h-7 text-xs bg-blue-600 hover:bg-blue-700" onClick={() => onSave({ notes, sub_steps: subSteps })}>
+          <Check className="h-3 w-3 mr-1" /> Save
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function WorkflowManager() {
   const [workflows, setWorkflows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,6 +133,7 @@ export default function WorkflowManager() {
   const [editingStep, setEditingStep] = useState(null);
   const [editValue, setEditValue] = useState("");
   const [newStep, setNewStep] = useState({});
+  const [expandedDetails, setExpandedDetails] = useState({}); // key: `${workflowId}-${idx}`
 
   const load = () => {
     base44.entities.WorkflowTemplate.list().then(w => {
@@ -76,6 +187,13 @@ export default function WorkflowManager() {
     await base44.entities.WorkflowTemplate.update(workflow.id, { steps });
     setWorkflows(prev => prev.map(w => w.id === workflow.id ? { ...w, steps } : w));
     setEditingStep(null);
+  };
+
+  const saveStepDetails = async (workflow, idx, details) => {
+    const steps = workflow.steps.map((s, i) => i === idx ? { ...s, ...details } : s);
+    await base44.entities.WorkflowTemplate.update(workflow.id, { steps });
+    setWorkflows(prev => prev.map(w => w.id === workflow.id ? { ...w, steps } : w));
+    setExpandedDetails(prev => ({ ...prev, [`${workflow.id}-${idx}`]: false }));
   };
 
   const toggleInternalOnly = async (workflow, idx) => {
@@ -174,52 +292,92 @@ export default function WorkflowManager() {
                   }}>
                     <Droppable droppableId={`steps-${workflow.id}`}>
                       {(provided) => (
-                        <div ref={provided.innerRef} {...provided.droppableProps} className="space-y-2">
-                          {(workflow.steps || []).map((step, idx) => (
-                            <Draggable key={`${workflow.id}-${idx}`} draggableId={`${workflow.id}-${idx}`} index={idx}>
-                              {(provided, snapshot) => (
-                                <div
-                                  ref={provided.innerRef}
-                                  {...provided.draggableProps}
-                                  className={`flex items-center gap-2 bg-card rounded-lg px-3 py-2 border border-border ${snapshot.isDragging ? "shadow-lg opacity-90" : ""}`}
-                                >
-                                  <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground flex-shrink-0">
-                                    <GripVertical className="h-4 w-4" />
-                                  </div>
-                                  <span className="h-5 w-5 rounded-full bg-blue-500/20 text-blue-600 text-xs flex items-center justify-center flex-shrink-0 font-medium">{idx + 1}</span>
-                                  {editingStep === `${workflow.id}-${idx}` ? (
-                                    <>
-                                      <Input value={editValue} onChange={e => setEditValue(e.target.value)} className="h-7 text-xs flex-1" autoFocus
-                                        onKeyDown={e => { if (e.key === "Enter") saveStepEdit(workflow, idx); if (e.key === "Escape") setEditingStep(null); }} />
-                                      <button onClick={() => saveStepEdit(workflow, idx)} className="text-green-500 hover:text-green-600"><Check className="h-3.5 w-3.5" /></button>
-                                      <button onClick={() => setEditingStep(null)} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span className="text-sm flex-1 text-foreground">{step.name}</span>
-                                      {step.internal_only && (
-                                        <span className="flex items-center gap-1 text-xs text-amber-600 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5 flex-shrink-0">
-                                          <BellOff className="h-3 w-3" /> Internal
-                                        </span>
+                        <div ref={provided.innerRef} {...provided.droppableProps} className="space-y-1">
+                          {(workflow.steps || []).map((step, idx) => {
+                            const detailKey = `${workflow.id}-${idx}`;
+                            const isDetailOpen = expandedDetails[detailKey];
+                            const hasNotes = !!step.notes;
+                            const hasSubSteps = step.sub_steps?.length > 0;
+                            return (
+                              <Draggable key={detailKey} draggableId={detailKey} index={idx}>
+                                {(provided, snapshot) => (
+                                  <div
+                                    ref={provided.innerRef}
+                                    {...provided.draggableProps}
+                                    className={snapshot.isDragging ? "shadow-lg opacity-90" : ""}
+                                  >
+                                    {/* Main step row */}
+                                    <div className={`flex items-center gap-2 bg-card rounded-lg px-3 py-2 border border-border ${isDetailOpen ? "rounded-b-none border-b-0" : ""}`}>
+                                      <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground flex-shrink-0">
+                                        <GripVertical className="h-4 w-4" />
+                                      </div>
+                                      <span className="h-5 w-5 rounded-full bg-blue-500/20 text-blue-600 text-xs flex items-center justify-center flex-shrink-0 font-medium">{idx + 1}</span>
+
+                                      {editingStep === detailKey ? (
+                                        <>
+                                          <Input value={editValue} onChange={e => setEditValue(e.target.value)} className="h-7 text-xs flex-1" autoFocus
+                                            onKeyDown={e => { if (e.key === "Enter") saveStepEdit(workflow, idx); if (e.key === "Escape") setEditingStep(null); }} />
+                                          <button onClick={() => saveStepEdit(workflow, idx)} className="text-green-500 hover:text-green-600"><Check className="h-3.5 w-3.5" /></button>
+                                          <button onClick={() => setEditingStep(null)} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <span className="text-sm flex-1 text-foreground">{step.name}</span>
+
+                                          {/* Indicators */}
+                                          {hasSubSteps && (
+                                            <span className="flex items-center gap-1 text-xs text-purple-600 bg-purple-500/10 border border-purple-500/20 rounded px-1.5 py-0.5 flex-shrink-0">
+                                              <ListTodo className="h-3 w-3" /> {step.sub_steps.length}
+                                            </span>
+                                          )}
+                                          {step.internal_only && (
+                                            <span className="flex items-center gap-1 text-xs text-amber-600 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5 flex-shrink-0">
+                                              <BellOff className="h-3 w-3" /> Internal
+                                            </span>
+                                          )}
+
+                                          {/* Info tooltip for notes */}
+                                          <InfoTooltip text={step.notes} />
+
+                                          {/* Add/edit notes & sub-steps */}
+                                          <button
+                                            title={hasNotes || hasSubSteps ? "Edit notes & sub-steps" : "Add notes & sub-steps"}
+                                            onClick={() => setExpandedDetails(prev => ({ ...prev, [detailKey]: !isDetailOpen }))}
+                                            className={`flex-shrink-0 transition-colors ${isDetailOpen || hasNotes || hasSubSteps ? "text-purple-500 hover:text-purple-400" : "text-muted-foreground hover:text-purple-500"}`}>
+                                            <ListTodo className="h-3.5 w-3.5" />
+                                          </button>
+
+                                          {/* Internal only toggle */}
+                                          <button
+                                            title={step.internal_only ? "Internal only — click to enable client notifications" : "Notifies client — click to make internal only"}
+                                            onClick={() => toggleInternalOnly(workflow, idx)}
+                                            className={`flex-shrink-0 transition-colors ${step.internal_only ? "text-amber-500 hover:text-amber-400" : "text-muted-foreground hover:text-amber-500"}`}>
+                                            <BellOff className="h-3.5 w-3.5" />
+                                          </button>
+
+                                          <button onClick={() => { setEditingStep(detailKey); setEditValue(step.name); }} className="text-muted-foreground hover:text-foreground">
+                                            <Edit2 className="h-3.5 w-3.5" />
+                                          </button>
+                                          <button onClick={() => removeStep(workflow, idx)} className="text-muted-foreground hover:text-red-500">
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                          </button>
+                                        </>
                                       )}
-                                      <button
-                                        title={step.internal_only ? "Internal only — click to enable client notifications" : "Notifies client — click to make internal only"}
-                                        onClick={() => toggleInternalOnly(workflow, idx)}
-                                        className={`flex-shrink-0 transition-colors ${step.internal_only ? "text-amber-500 hover:text-amber-400" : "text-muted-foreground hover:text-amber-500"}`}>
-                                        <BellOff className="h-3.5 w-3.5" />
-                                      </button>
-                                      <button onClick={() => { setEditingStep(`${workflow.id}-${idx}`); setEditValue(step.name); }} className="text-muted-foreground hover:text-foreground">
-                                        <Edit2 className="h-3.5 w-3.5" />
-                                      </button>
-                                      <button onClick={() => removeStep(workflow, idx)} className="text-muted-foreground hover:text-red-500">
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
-                              )}
-                            </Draggable>
-                          ))}
+                                    </div>
+
+                                    {/* Expanded detail editor */}
+                                    {isDetailOpen && (
+                                      <StepDetailEditor
+                                        step={step}
+                                        onSave={(details) => saveStepDetails(workflow, idx, details)}
+                                        onClose={() => setExpandedDetails(prev => ({ ...prev, [detailKey]: false }))}
+                                      />
+                                    )}
+                                  </div>
+                                )}
+                              </Draggable>
+                            );
+                          })}
                           {provided.placeholder}
                         </div>
                       )}
