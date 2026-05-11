@@ -616,6 +616,185 @@ function PinLoginScreen({ email, onSuccess, onBack }) {
   );
 }
 
+// ─── Robot Loading Screen ─────────────────────────────────────────────────────
+
+function RobotLoadingScreen() {
+  const messages = [
+    "Fetching your invoices…",
+    "Checking open tickets…",
+    "Loading your assets…",
+    "Crunching the numbers…",
+    "Almost there…",
+    "Just gathering all your data…",
+  ];
+  const [msgIdx, setMsgIdx] = useState(0);
+  const [robotPos, setRobotPos] = useState({ x: 50, y: 50 });
+  const [targetPos, setTargetPos] = useState({ x: 50, y: 50 });
+  const [facing, setFacing] = useState(1); // 1 = right, -1 = left
+  const [dots, setDots] = useState([]);
+  const [collected, setCollected] = useState([]);
+
+  // Cycle messages
+  useEffect(() => {
+    const t = setInterval(() => setMsgIdx(i => (i + 1) % messages.length), 1800);
+    return () => clearInterval(t);
+  }, []);
+
+  // Spawn data dots
+  useEffect(() => {
+    const icons = ["📄", "🎫", "💻", "💰", "🔒", "📊"];
+    const initial = Array.from({ length: 6 }, (_, i) => ({
+      id: i,
+      x: 10 + Math.random() * 80,
+      y: 15 + Math.random() * 70,
+      icon: icons[i % icons.length],
+      collected: false,
+    }));
+    setDots(initial);
+  }, []);
+
+  // Robot moves toward nearest uncollected dot
+  useEffect(() => {
+    const uncollected = dots.filter(d => !d.collected);
+    if (uncollected.length === 0) return;
+    const nearest = uncollected.reduce((best, d) => {
+      const dist = Math.hypot(d.x - robotPos.x, d.y - robotPos.y);
+      return dist < Math.hypot(best.x - robotPos.x, best.y - robotPos.y) ? d : best;
+    });
+    setTargetPos({ x: nearest.x, y: nearest.y });
+    setFacing(nearest.x > robotPos.x ? 1 : -1);
+  }, [dots, robotPos]);
+
+  // Animate robot toward target
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setRobotPos(prev => {
+        const dx = targetPos.x - prev.x;
+        const dy = targetPos.y - prev.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 2) {
+          // Collect dot at this position
+          setDots(d => d.map(dot =>
+            !dot.collected && Math.hypot(dot.x - prev.x, dot.y - prev.y) < 5
+              ? { ...dot, collected: true }
+              : dot
+          ));
+          setCollected(c => [...c, Date.now()]);
+          return prev;
+        }
+        const speed = 0.8;
+        return { x: prev.x + (dx / dist) * speed, y: prev.y + (dy / dist) * speed };
+      });
+    }, 30);
+    return () => clearInterval(interval);
+  }, [targetPos]);
+
+  // Reset dots when all collected
+  useEffect(() => {
+    if (dots.length > 0 && dots.every(d => d.collected)) {
+      setTimeout(() => {
+        const icons = ["📄", "🎫", "💻", "💰", "🔒", "📊"];
+        setDots(Array.from({ length: 6 }, (_, i) => ({
+          id: Date.now() + i,
+          x: 10 + Math.random() * 80,
+          y: 15 + Math.random() * 70,
+          icon: icons[i % icons.length],
+          collected: false,
+        })));
+      }, 400);
+    }
+  }, [dots]);
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center select-none overflow-hidden">
+      {/* Arena */}
+      <div className="relative w-80 h-64 bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden mb-6 shadow-2xl">
+        {/* Grid lines */}
+        <svg className="absolute inset-0 w-full h-full opacity-10" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#3b82f6" strokeWidth="0.5"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#grid)" />
+        </svg>
+
+        {/* Data dots */}
+        {dots.map(dot => !dot.collected && (
+          <div
+            key={dot.id}
+            className="absolute transition-opacity duration-300"
+            style={{ left: `${dot.x}%`, top: `${dot.y}%`, transform: "translate(-50%, -50%)" }}
+          >
+            <div className="text-lg animate-bounce" style={{ animationDelay: `${dot.id * 0.2}s` }}>
+              {dot.icon}
+            </div>
+          </div>
+        ))}
+
+        {/* Collection sparks */}
+        {collected.slice(-3).map(ts => (
+          <div key={ts} className="absolute pointer-events-none"
+            style={{ left: `${robotPos.x}%`, top: `${robotPos.y}%`, transform: "translate(-50%,-50%)" }}>
+            <div className="text-yellow-400 text-xs animate-ping">✨</div>
+          </div>
+        ))}
+
+        {/* Robot */}
+        <div
+          className="absolute transition-none"
+          style={{
+            left: `${robotPos.x}%`,
+            top: `${robotPos.y}%`,
+            transform: `translate(-50%, -50%) scaleX(${facing})`,
+          }}
+        >
+          <div className="flex flex-col items-center">
+            {/* Head */}
+            <div className="w-9 h-8 bg-blue-600 rounded-lg border-2 border-blue-400 flex items-center justify-center relative shadow-lg shadow-blue-500/40">
+              {/* Eyes */}
+              <div className="flex gap-1.5">
+                <div className="w-2 h-2 bg-white rounded-full flex items-center justify-center">
+                  <div className="w-1 h-1 bg-blue-900 rounded-full" />
+                </div>
+                <div className="w-2 h-2 bg-white rounded-full flex items-center justify-center">
+                  <div className="w-1 h-1 bg-blue-900 rounded-full" />
+                </div>
+              </div>
+              {/* Antenna */}
+              <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-0.5 h-2.5 bg-blue-300">
+                <div className="w-1.5 h-1.5 bg-yellow-400 rounded-full absolute -top-1 -left-0.5 animate-pulse" />
+              </div>
+            </div>
+            {/* Body */}
+            <div className="w-8 h-6 bg-blue-700 rounded border border-blue-500 mt-0.5 flex items-center justify-center">
+              <div className="w-3 h-1.5 bg-blue-400 rounded-full animate-pulse" />
+            </div>
+            {/* Legs */}
+            <div className="flex gap-1 mt-0.5">
+              <div className="w-2 h-2 bg-blue-600 rounded-sm" />
+              <div className="w-2 h-2 bg-blue-600 rounded-sm" />
+            </div>
+          </div>
+        </div>
+
+        {/* Trail */}
+        <div
+          className="absolute w-3 h-3 rounded-full bg-blue-500/20 border border-blue-500/30 pointer-events-none"
+          style={{ left: `${robotPos.x}%`, top: `${robotPos.y}%`, transform: "translate(-50%,-50%)" }}
+        />
+      </div>
+
+      {/* Message */}
+      <div className="flex items-center gap-2 text-slate-300 text-sm font-medium">
+        <div className="w-4 h-4 border-2 border-slate-600 border-t-blue-500 rounded-full animate-spin flex-shrink-0" />
+        <span className="transition-all duration-500">{messages[msgIdx]}</span>
+      </div>
+      <p className="text-slate-600 text-xs mt-2">Our robot is fetching your data</p>
+    </div>
+  );
+}
+
 // ─── Main Portal ──────────────────────────────────────────────────────────────
 
 export default function ClientPortal() {
@@ -670,12 +849,8 @@ export default function ClientPortal() {
   if (!pinVerified) return <PinLoginScreen email={portalEmail} onSuccess={handlePinSuccess} onBack={() => setEmailConfirmed(false)} />;
 
   // Loading data
-  if (dataLoading) return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-3">
-      <div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
-      <p className="text-slate-400 text-sm">Just gathering all your data…</p>
-    </div>
-  );
+  if (dataLoading) return <RobotLoadingScreen />;
+
 
   if (notFound) return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
