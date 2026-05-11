@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X, BellOff, Info, ListTodo, Lock } from "lucide-react";
+import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X, BellOff, Info, ListTodo, Lock, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -134,6 +134,8 @@ export default function WorkflowManager() {
   const [editValue, setEditValue] = useState("");
   const [newStep, setNewStep] = useState({});
   const [expandedDetails, setExpandedDetails] = useState({}); // key: `${workflowId}-${idx}`
+  const [editingWorkflowName, setEditingWorkflowName] = useState(null);
+  const [workflowNameValue, setWorkflowNameValue] = useState("");
 
   const load = () => {
     base44.entities.WorkflowTemplate.list().then(w => {
@@ -213,6 +215,25 @@ export default function WorkflowManager() {
     setWorkflows(prev => prev.filter(w => w.id !== id));
   };
 
+  const saveWorkflowName = async (workflow) => {
+    if (!workflowNameValue.trim()) return;
+    await base44.entities.WorkflowTemplate.update(workflow.id, { name: workflowNameValue.trim() });
+    setWorkflows(prev => prev.map(w => w.id === workflow.id ? { ...w, name: workflowNameValue.trim() } : w));
+    setEditingWorkflowName(null);
+  };
+
+  const cloneWorkflow = async (workflow) => {
+    const cloned = await base44.entities.WorkflowTemplate.create({
+      name: `${workflow.name} (Copy)`,
+      ticket_type: workflow.ticket_type,
+      description: workflow.description || "",
+      is_active: false,
+      steps: (workflow.steps || []).map(s => ({ ...s })),
+    });
+    setWorkflows(prev => [...prev, cloned]);
+    setExpanded(cloned.id);
+  };
+
   const createNew = async (type) => {
     const w = await base44.entities.WorkflowTemplate.create({
       name: `${type} Workflow`,
@@ -264,9 +285,29 @@ export default function WorkflowManager() {
               <div className="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/30"
                 onClick={() => setExpanded(expanded === workflow.id ? null : workflow.id)}>
                 {expanded === workflow.id ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-sm text-foreground">{workflow.name}</span>
+                <div className="flex-1 min-w-0" onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {editingWorkflowName === workflow.id ? (
+                      <>
+                        <input
+                          value={workflowNameValue}
+                          onChange={e => setWorkflowNameValue(e.target.value)}
+                          onKeyDown={e => { if (e.key === "Enter") saveWorkflowName(workflow); if (e.key === "Escape") setEditingWorkflowName(null); }}
+                          autoFocus
+                          className="rounded border border-input bg-background text-sm px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-ring text-foreground font-medium"
+                        />
+                        <button onClick={() => saveWorkflowName(workflow)} className="text-green-500 hover:text-green-600"><Check className="h-3.5 w-3.5" /></button>
+                        <button onClick={() => setEditingWorkflowName(null)} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => { setEditingWorkflowName(workflow.id); setWorkflowNameValue(workflow.name); }}
+                        className="font-medium text-sm text-foreground hover:text-blue-500 transition-colors"
+                        title="Click to rename"
+                      >
+                        {workflow.name}
+                      </button>
+                    )}
                     <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{type}</span>
                     <span className={`px-2 py-0.5 rounded text-xs ${workflow.is_active ? "bg-green-500/20 text-green-600" : "bg-muted text-muted-foreground"}`}>
                       {workflow.is_active ? "Active" : "Inactive"}
@@ -277,6 +318,9 @@ export default function WorkflowManager() {
                 <div className="flex gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
                   <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => toggleActive(workflow)}>
                     {workflow.is_active ? "Deactivate" : "Activate"}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground" title="Clone workflow" onClick={() => cloneWorkflow(workflow)}>
+                    <Copy className="h-3.5 w-3.5" />
                   </Button>
                   <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive hover:text-destructive" onClick={() => deleteWorkflow(workflow.id)}>
                     <Trash2 className="h-3.5 w-3.5" />
