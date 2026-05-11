@@ -25,10 +25,10 @@ import AccessoriesField from "@/components/tickets/AccessoriesField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
+import { useTicketTypes } from "@/hooks/useTicketTypes";
 
 const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
-const TICKET_TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects", "Onboarding"];
 
 const SERVICE_ICONS = [
   { key: "is_monitored",     label: "RMM",      icon: Wifi,        color: "text-blue-400" },
@@ -720,6 +720,7 @@ function useScrollOverflow(ref) {
 
 export default function TicketFormModal({ ticket, clients, onClose, onSave, stackIndex = 0, onNewTicket, embedded = false, onAutoSave, onDirtyChange, closeRef }) {
   const navigate = useNavigate();
+  const { ticketTypes } = useTicketTypes();
   const getDefault3WorkingDays = () => {
     const d = new Date();
     let added = 0;
@@ -1116,8 +1117,8 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>
                   <select value={form.ticket_type} onChange={e => set("ticket_type", e.target.value)}
-                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                    {TICKET_TYPES.map(v => <option key={v}>{v}</option>)}
+                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
+                    {ticketTypes.map(v => <option key={v}>{v}</option>)}
                   </select>
                 </div>
                 <div>

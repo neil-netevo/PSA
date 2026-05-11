@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/AuthContext";
 import TicketViewManager, { GROUP_OPTIONS, SORT_FIELDS } from "@/components/tickets/TicketViewManager";
 import GroupedTicketList from "@/components/tickets/GroupedTicketList";
 import { useTicketViews } from "@/hooks/useTicketViews";
+import { useTicketTypes } from "@/hooks/useTicketTypes";
 
 const DEFAULT_TICKET_COLUMNS = [
   { key: "ticket_number", label: "#", width: 80 },
@@ -34,7 +35,6 @@ const DEFAULT_TICKET_COLUMNS = [
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
 const ALL_STATUSES = [...new Set([...WORKSHOP_STATUSES, ...RMM_STATUSES])];
-const TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects"];
 
 export default function Tickets() {
   const { user } = useAuth();
@@ -66,6 +66,7 @@ export default function Tickets() {
   const { columns: ticketCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns, applyColumns } = useColumnConfig("tickets_columns", DEFAULT_TICKET_COLUMNS, user?.id);
   const { py } = useRowHeight();
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useTicketViews(user?.id);
+  const { ticketTypes } = useTicketTypes();
 
   // Fetch own full profile via auth.me() to get custom fields like username
   useEffect(() => {
@@ -522,7 +523,7 @@ export default function Tickets() {
           <select value={bulkType} onChange={e => { if (e.target.value) { bulkUpdate({ ticket_type: e.target.value }); setBulkType(""); } }}
             className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
             <option value="">Set Type...</option>
-            {TYPES.map(t => <option key={t}>{t}</option>)}
+            {ticketTypes.map(t => <option key={t}>{t}</option>)}
           </select>
           <select value={bulkAssignee} onChange={e => { if (e.target.value !== "_") { bulkUpdate({ assigned_to: e.target.value === "" ? "" : e.target.value }); setBulkAssignee(""); } }}
             className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
@@ -548,7 +549,7 @@ export default function Tickets() {
         </div>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           <option value="All">All Types</option>
-          {TYPES.map(t => <option key={t}>{t}</option>)}
+          {ticketTypes.map(t => <option key={t}>{t}</option>)}
         </select>
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           <option value="All">All Statuses</option>
