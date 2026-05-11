@@ -992,20 +992,14 @@ export default function TicketDetail() {
                    >
                      <Plus className="h-3.5 w-3.5" /> Create Parts Order
                    </Link>
+                   <div className="border-t border-border pt-4">
+                     <h4 className="text-xs font-semibold text-foreground mb-3">Third-Party Repairs</h4>
+                     <ThirdPartyRepairSection ticket={ticket} />
+                   </div>
                  </div>
                </CollapsibleSection>
                );
                })()}
-
-          {/* ── Third-Party Repairs (standalone) ── */}
-          <CollapsibleSection
-            icon={ExternalLink}
-            title="Third-Party Repairs"
-            color="text-purple-500"
-            defaultOpen={false}
-          >
-            <ThirdPartyRepairSection ticket={ticket} />
-          </CollapsibleSection>
 
           {/* ── Intake Form (Workshop Repair only) ── */}
           {ticket.ticket_type === "Workshop Repair" && (

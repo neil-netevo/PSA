@@ -1308,13 +1308,12 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                     onSaveTicket={() => save()}
                   />
                   {(ticket?.id || savedTicketIdRef.current) && (
-                    <div className="border-t border-border pt-4">
-                      <h4 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
-                        <Package className="h-3.5 w-3.5 text-purple-500" />
-                        Third-Party Repairs
-                      </h4>
-                      <ThirdPartyRepairSection ticket={form} />
-                    </div>
+                    <>
+                      <div className="border-t border-border pt-4">
+                        <h4 className="text-xs font-semibold text-foreground mb-3">Third-Party Repairs</h4>
+                        <ThirdPartyRepairSection ticket={form} />
+                      </div>
+                    </>
                   )}
                 </div>
               )}
