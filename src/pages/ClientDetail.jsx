@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { batchRequests } from "@/lib/rateLimitHelper";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft, Edit, Archive, RefreshCw, AlertTriangle, Building2,
@@ -80,20 +81,20 @@ export default function ClientDetail() {
 
   const load = async () => {
     setLoading(true);
-    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = await Promise.all([
-      base44.entities.Client.list(),
-      base44.entities.Ticket.filter({ client_id: id }),
-      base44.entities.Invoice.filter({ client_id: id }),
-      base44.entities.Quote.filter({ client_id: id }),
-      base44.entities.Contract.filter({ client_id: id }),
-      base44.entities.Asset.filter({ client_id: id }),
-      base44.entities.RMMNode.list(),
-      base44.entities.SecureCredential.filter({ client_id: id }),
-      base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
-      base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
-      base44.entities.ClientContact.filter({ client_id: id }),
-      base44.entities.RecurringSchedule.filter({ client_id: id }),
-    ]);
+    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = await batchRequests([
+      () => base44.entities.Client.list(),
+      () => base44.entities.Ticket.filter({ client_id: id }),
+      () => base44.entities.Invoice.filter({ client_id: id }),
+      () => base44.entities.Quote.filter({ client_id: id }),
+      () => base44.entities.Contract.filter({ client_id: id }),
+      () => base44.entities.Asset.filter({ client_id: id }),
+      () => base44.entities.RMMNode.list(),
+      () => base44.entities.SecureCredential.filter({ client_id: id }),
+      () => base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
+      () => base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
+      () => base44.entities.ClientContact.filter({ client_id: id }),
+      () => base44.entities.RecurringSchedule.filter({ client_id: id }),
+    ], 3, 100);
     const foundClient = allC.find(c => c.id === id) || null;
     // If client location is blank, set it to "-"
     if (foundClient && !foundClient.location?.trim()) {
