@@ -879,7 +879,7 @@ export default function TicketDetail() {
         </div>
 
         {/* Scrollable body */}
-        <div ref={scrollBodyRef} className="flex-1 overflow-y-auto relative">
+         <div ref={scrollBodyRef} className="flex-1 overflow-y-auto relative pb-96">
 
           {/* ── Ticket Details ── */}
           <div className="border-b border-border bg-card px-5 py-4">
