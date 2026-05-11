@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X } from "lucide-react";
+import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X, BellOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -76,6 +76,12 @@ export default function WorkflowManager() {
     await base44.entities.WorkflowTemplate.update(workflow.id, { steps });
     setWorkflows(prev => prev.map(w => w.id === workflow.id ? { ...w, steps } : w));
     setEditingStep(null);
+  };
+
+  const toggleInternalOnly = async (workflow, idx) => {
+    const steps = workflow.steps.map((s, i) => i === idx ? { ...s, internal_only: !s.internal_only } : s);
+    await base44.entities.WorkflowTemplate.update(workflow.id, { steps });
+    setWorkflows(prev => prev.map(w => w.id === workflow.id ? { ...w, steps } : w));
   };
 
   const toggleActive = async (workflow) => {
@@ -191,6 +197,17 @@ export default function WorkflowManager() {
                                   ) : (
                                     <>
                                       <span className="text-sm flex-1 text-foreground">{step.name}</span>
+                                      {step.internal_only && (
+                                        <span className="flex items-center gap-1 text-xs text-amber-600 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5 flex-shrink-0">
+                                          <BellOff className="h-3 w-3" /> Internal
+                                        </span>
+                                      )}
+                                      <button
+                                        title={step.internal_only ? "Internal only — click to enable client notifications" : "Notifies client — click to make internal only"}
+                                        onClick={() => toggleInternalOnly(workflow, idx)}
+                                        className={`flex-shrink-0 transition-colors ${step.internal_only ? "text-amber-500 hover:text-amber-400" : "text-muted-foreground hover:text-amber-500"}`}>
+                                        <BellOff className="h-3.5 w-3.5" />
+                                      </button>
                                       <button onClick={() => { setEditingStep(`${workflow.id}-${idx}`); setEditValue(step.name); }} className="text-muted-foreground hover:text-foreground">
                                         <Edit2 className="h-3.5 w-3.5" />
                                       </button>
