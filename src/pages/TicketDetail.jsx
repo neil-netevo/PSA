@@ -984,7 +984,7 @@ export default function TicketDetail() {
                  badge={partsText}
                  badgeGreen={hasParts}
                  scrollable={true}
-                 maxHeight="max-h-[60vh]"
+                 maxHeight="max-h-screen"
                >
                  <div className="space-y-4">
                    <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
