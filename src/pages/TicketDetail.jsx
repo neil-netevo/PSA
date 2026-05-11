@@ -63,7 +63,7 @@ const TYPE_CONFIG = {
 };
 
 /* ── Collapsible Section ── */
-function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children }) {
+function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children, scrollable = false, maxHeight = "max-h-96" }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="border-b border-border bg-background">
@@ -80,7 +80,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
           ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
           : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
       </button>
-      {open && <div className="px-5 pb-2 pt-2">{children}</div>}
+      {open && <div className={`px-5 pb-2 pt-2 ${scrollable ? `${maxHeight} overflow-y-auto` : ""}`}>{children}</div>}
     </div>
   );
 }
@@ -983,6 +983,8 @@ export default function TicketDetail() {
                  defaultOpen={true}
                  badge={partsText}
                  badgeGreen={hasParts}
+                 scrollable={true}
+                 maxHeight="max-h-[60vh]"
                >
                  <div className="space-y-4">
                    <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
