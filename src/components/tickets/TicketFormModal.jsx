@@ -1102,7 +1102,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       </div>
 
       {/* Main scrollable content */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto pb-32">
 
             {/* Details */}
             <div className="border-b border-border bg-card px-5 py-4">
