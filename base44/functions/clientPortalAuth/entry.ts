@@ -1,22 +1,24 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClient } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
 const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL') || 'noreply@clickitgroup.co.uk';
+
+// Service-role client — no user auth required (portal is public)
+const base44 = createClient({ appId: Deno.env.get('BASE44_APP_ID') });
 
 function generateTempPin() {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
 Deno.serve(async (req) => {
-  const base44 = createClientFromRequest(req);
   const body = await req.json().catch(() => ({}));
   const { action, pin, email, new_pin, reset_token } = body;
 
   try {
     // ── Verify PIN ────────────────────────────────────────────────────────────
     if (action === 'verify_pin') {
-      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const clients = await base44.entities.Client.filter({ email });
       if (!clients || clients.length === 0) {
         return Response.json({ success: false, error: 'No client account found for this email.' });
       }
@@ -44,7 +46,7 @@ Deno.serve(async (req) => {
 
     // ── Request PIN reset (sends temp PIN by email) ────────────────────────────
     if (action === 'request_pin_reset') {
-      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const clients = await base44.entities.Client.filter({ email });
       if (!clients || clients.length === 0) {
         // Don't reveal if account exists — return generic success
         return Response.json({ success: true });
@@ -53,7 +55,7 @@ Deno.serve(async (req) => {
       const tempPin = generateTempPin();
       const expiry = Date.now() + 15 * 60 * 1000; // 15 min
 
-      await base44.asServiceRole.entities.Client.update(client.id, {
+      await base44.entities.Client.update(client.id, {
         custom_fields: {
           ...(client.custom_fields || {}),
           portal_temp_pin: tempPin,
@@ -89,7 +91,7 @@ Deno.serve(async (req) => {
       const { client_id } = body;
       if (!client_id || !email) return Response.json({ error: 'Missing client_id or email' }, { status: 400 });
 
-      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const clients = await base44.entities.Client.filter({ email });
       const client = clients.find(c => c.id === client_id);
       if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -98,7 +100,7 @@ Deno.serve(async (req) => {
       }
 
       const cf = client.custom_fields || {};
-      await base44.asServiceRole.entities.Client.update(client.id, {
+      await base44.entities.Client.update(client.id, {
         custom_fields: {
           ...cf,
           portal_pin: new_pin,
@@ -115,14 +117,14 @@ Deno.serve(async (req) => {
       const { client_id } = body;
       if (!client_id || !email) return Response.json({ error: 'Missing client_id or email' }, { status: 400 });
 
-      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const clients = await base44.entities.Client.filter({ email });
       const client = clients.find(c => c.id === client_id);
       if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
       const [invoices, tickets, assets] = await Promise.all([
-        base44.asServiceRole.entities.Invoice.filter({ client_id }),
-        base44.asServiceRole.entities.Ticket.filter({ client_id }),
-        base44.asServiceRole.entities.Asset.filter({ client_id }),
+        base44.entities.Invoice.filter({ client_id }),
+        base44.entities.Ticket.filter({ client_id }),
+        base44.entities.Asset.filter({ client_id }),
       ]);
 
       return Response.json({
