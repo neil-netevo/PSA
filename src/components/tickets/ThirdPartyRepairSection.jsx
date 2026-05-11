@@ -59,7 +59,7 @@ export default function ThirdPartyRepairSection({ ticket }) {
   if (loading) return <div className="text-xs text-muted-foreground">Loading repairs...</div>;
 
   return (
-    <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
+    <div className="space-y-3">
       {editingId && (
         <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700/30 rounded-lg p-4 space-y-3">
           <h4 className="text-sm font-semibold text-foreground">
