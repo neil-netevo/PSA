@@ -82,24 +82,42 @@ export default function MergeClientsModal({ clients, onClose, onSave }) {
 
   const handleMerge = async () => {
     if (!client1 || !client2) return;
-    if (!confirm(`Merge "${client2.company_name}" INTO "${client1.company_name}"?\n\nThe primary client will be kept and updated with any missing fields. The secondary client will be deleted.`)) return;
+    if (!confirm(`Merge "${client2.company_name}" INTO "${client1.company_name}"?\n\nThe primary client will be kept. All tickets, invoices, assets, contracts, recurring, and quotes from the secondary will be copied over. The secondary client will then be deleted.`)) return;
     setMerging(true);
 
-    const merged = {};
-    FIELDS.forEach(([f]) => {
-      const v1 = client1[f];
-      const v2 = client2[f];
-      merged[f] = (v1 !== undefined && v1 !== null && v1 !== "") ? v1 : v2;
-    });
+    try {
+      // 1. Copy all related records from secondary to primary
+      const entityTypes = ['Ticket', 'Invoice', 'Asset', 'Contract', 'RecurringSchedule', 'Quote'];
+      
+      for (const entityType of entityTypes) {
+        const records = await base44.entities[entityType].filter({ client_id: client2.id }).catch(() => []);
+        for (const record of records) {
+          await base44.entities[entityType].update(record.id, { client_id: client1.id });
+        }
+      }
 
-    const tags = [...new Set([...(client1.tags || []), ...(client2.tags || [])])];
-    if (tags.length) merged.tags = tags;
+      // 2. Merge client fields
+      const merged = {};
+      FIELDS.forEach(([f]) => {
+        const v1 = client1[f];
+        const v2 = client2[f];
+        merged[f] = (v1 !== undefined && v1 !== null && v1 !== "") ? v1 : v2;
+      });
 
-    await base44.entities.Client.update(client1.id, merged);
-    await base44.entities.Client.delete(client2.id);
+      const tags = [...new Set([...(client1.tags || []), ...(client2.tags || [])])];
+      if (tags.length) merged.tags = tags;
 
-    setMerging(false);
-    onSave();
+      await base44.entities.Client.update(client1.id, merged);
+
+      // 3. Delete secondary client
+      await base44.entities.Client.delete(client2.id);
+
+      setMerging(false);
+      onSave();
+    } catch (e) {
+      alert(`Error during merge: ${e.message}`);
+      setMerging(false);
+    }
   };
 
   return (
