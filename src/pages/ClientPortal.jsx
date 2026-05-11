@@ -318,29 +318,57 @@ function SecurityTab({ client }) {
   );
 }
 
-// ─── PIN login screen ─────────────────────────────────────────────────────────
+// ─── Reusable PIN input boxes ─────────────────────────────────────────────────
 
-function PinLoginScreen({ email, onSuccess }) {
-  const [pin, setPin] = useState(["", "", "", ""]);
-  const [showPin, setShowPin] = useState(false);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const inputs = useRef([]);
-
+function PinBoxes({ pin, setPin, error, showPin, inputsRef }) {
   const handleChange = (i, val) => {
     const cleaned = val.replace(/\D/g, "").slice(-1);
     const next = [...pin];
     next[i] = cleaned;
     setPin(next);
-    setError("");
-    if (cleaned && i < 3) inputs.current[i + 1]?.focus();
+    if (cleaned && i < 3) inputsRef.current[i + 1]?.focus();
   };
-
   const handleKeyDown = (i, e) => {
-    if (e.key === "Backspace" && !pin[i] && i > 0) inputs.current[i - 1]?.focus();
+    if (e.key === "Backspace" && !pin[i] && i > 0) inputsRef.current[i - 1]?.focus();
   };
+  return (
+    <div className="flex justify-center gap-3">
+      {pin.map((digit, i) => (
+        <input
+          key={i}
+          ref={el => inputsRef.current[i] = el}
+          type={showPin ? "text" : "password"}
+          inputMode="numeric"
+          value={digit}
+          onChange={e => handleChange(i, e.target.value)}
+          onKeyDown={e => handleKeyDown(i, e)}
+          maxLength={1}
+          className={`w-14 h-14 text-center text-xl font-bold rounded-xl border-2 bg-slate-700 text-white focus:outline-none transition-colors ${digit ? "border-blue-500" : "border-slate-600"} ${error ? "border-red-500" : ""}`}
+        />
+      ))}
+    </div>
+  );
+}
 
-  const handleSubmit = async (e) => {
+// ─── PIN login screen ─────────────────────────────────────────────────────────
+
+function PinLoginScreen({ email, onSuccess }) {
+  // Screens: "login" | "forgot" | "forgot_sent" | "set_new_pin"
+  const [screen, setScreen] = useState("login");
+  const [pin, setPin] = useState(["", "", "", ""]);
+  const [newPin, setNewPin] = useState(["", "", "", ""]);
+  const [confirmPin, setConfirmPin] = useState(["", "", "", ""]);
+  const [showPin, setShowPin] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [pendingClientId, setPendingClientId] = useState(null);
+  const [pendingClientName, setPendingClientName] = useState(null);
+  const inputs = useRef([]);
+  const newInputs = useRef([]);
+  const confirmInputs = useRef([]);
+
+  // ── Login ──
+  const handleLogin = async (e) => {
     e.preventDefault();
     const code = pin.join("");
     if (code.length < 4) { setError("Please enter your 4-digit PIN."); return; }
@@ -348,7 +376,15 @@ function PinLoginScreen({ email, onSuccess }) {
     setError("");
     const res = await base44.functions.invoke("clientPortalAuth", { action: "verify_pin", pin: code, email });
     if (res.data?.success) {
-      onSuccess(res.data.client_id, res.data.client_name);
+      if (res.data.must_change_pin) {
+        // Temp PIN accepted — ask for new PIN
+        setPendingClientId(res.data.client_id);
+        setPendingClientName(res.data.client_name);
+        setPin(["", "", "", ""]);
+        setScreen("set_new_pin");
+      } else {
+        onSuccess(res.data.client_id, res.data.client_name);
+      }
     } else {
       setError(res.data?.error || "Invalid PIN.");
       setPin(["", "", "", ""]);
@@ -357,58 +393,164 @@ function PinLoginScreen({ email, onSuccess }) {
     setLoading(false);
   };
 
-  return (
+  // ── Request reset email ──
+  const handleRequestReset = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    await base44.functions.invoke("clientPortalAuth", { action: "request_pin_reset", email });
+    setLoading(false);
+    setScreen("forgot_sent");
+  };
+
+  // ── Set new PIN ──
+  const handleSetNewPin = async (e) => {
+    e.preventDefault();
+    const np = newPin.join("");
+    const cp = confirmPin.join("");
+    if (np.length < 4) { setError("Please enter a 4-digit PIN."); return; }
+    if (np !== cp) { setError("PINs do not match. Please try again."); setConfirmPin(["", "", "", ""]); confirmInputs.current[0]?.focus(); return; }
+    setLoading(true);
+    setError("");
+    const res = await base44.functions.invoke("clientPortalAuth", { action: "set_new_pin", client_id: pendingClientId, new_pin: np });
+    if (res.data?.success) {
+      onSuccess(pendingClientId, pendingClientName);
+    } else {
+      setError(res.data?.error || "Failed to set PIN.");
+    }
+    setLoading(false);
+  };
+
+  const Brand = () => (
+    <div className="flex flex-col items-center mb-8">
+      <div className="h-14 w-14 rounded-2xl bg-blue-600 flex items-center justify-center mb-4 shadow-lg shadow-blue-500/20">
+        <Lock className="h-7 w-7 text-white" />
+      </div>
+      <h1 className="text-white text-2xl font-bold">Client Portal</h1>
+      <p className="text-slate-400 text-sm mt-1">{email}</p>
+    </div>
+  );
+
+  // ── Screens ──
+  if (screen === "forgot") return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
-        {/* Logo / brand */}
-        <div className="flex flex-col items-center mb-8">
-          <div className="h-14 w-14 rounded-2xl bg-blue-600 flex items-center justify-center mb-4 shadow-lg shadow-blue-500/20">
-            <Lock className="h-7 w-7 text-white" />
+        <Brand />
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl space-y-5">
+          <div className="text-center">
+            <p className="text-white font-semibold">Reset Your PIN</p>
+            <p className="text-slate-400 text-sm mt-1">We'll send a temporary PIN to your registered email address.</p>
           </div>
-          <h1 className="text-white text-2xl font-bold">Client Portal</h1>
-          <p className="text-slate-400 text-sm mt-1">{email}</p>
-        </div>
-
-        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl">
-          <p className="text-slate-300 text-sm font-medium mb-5 text-center">Enter your 4-digit security PIN</p>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* PIN boxes */}
-            <div className="flex justify-center gap-3">
-              {pin.map((digit, i) => (
-                <div key={i} className="relative">
-                  <input
-                    ref={el => inputs.current[i] = el}
-                    type={showPin ? "text" : "password"}
-                    inputMode="numeric"
-                    value={digit}
-                    onChange={e => handleChange(i, e.target.value)}
-                    onKeyDown={e => handleKeyDown(i, e)}
-                    maxLength={1}
-                    className={`w-14 h-14 text-center text-xl font-bold rounded-xl border-2 bg-slate-700 text-white focus:outline-none transition-colors ${digit ? "border-blue-500" : "border-slate-600"} ${error ? "border-red-500" : ""}`}
-                  />
-                </div>
-              ))}
+          <div className="bg-slate-700/40 rounded-xl px-4 py-3 text-center">
+            <p className="text-slate-300 text-sm font-medium">{email}</p>
+          </div>
+          {error && (
+            <div className="flex items-center gap-2 text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+              <AlertCircle className="h-4 w-4 flex-shrink-0" />{error}
             </div>
+          )}
+          <form onSubmit={handleRequestReset} className="space-y-3">
+            <button type="submit" disabled={loading}
+              className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-xl py-3 transition-colors">
+              {loading ? "Sending…" : "Send Reset PIN"}
+            </button>
+            <button type="button" onClick={() => { setScreen("login"); setError(""); }}
+              className="w-full text-slate-400 hover:text-white text-sm py-2 transition-colors">
+              ← Back to login
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
 
-            {/* Show/hide toggle */}
+  if (screen === "forgot_sent") return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <Brand />
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl space-y-5 text-center">
+          <div className="h-14 w-14 rounded-full bg-green-500/20 border border-green-500/30 flex items-center justify-center mx-auto">
+            <CheckCircle className="h-7 w-7 text-green-400" />
+          </div>
+          <div>
+            <p className="text-white font-semibold">Check Your Email</p>
+            <p className="text-slate-400 text-sm mt-2">A temporary PIN has been sent to <span className="text-white">{email}</span>. It expires in 15 minutes.</p>
+          </div>
+          <button onClick={() => { setScreen("login"); setPin(["", "", "", ""]); setError(""); }}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl py-3 transition-colors">
+            Enter Temporary PIN
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (screen === "set_new_pin") return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <Brand />
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl space-y-5">
+          <div className="text-center">
+            <p className="text-white font-semibold">Set a New PIN</p>
+            <p className="text-slate-400 text-sm mt-1">Choose a new 4-digit PIN for your portal access.</p>
+          </div>
+          <form onSubmit={handleSetNewPin} className="space-y-5">
+            <div className="space-y-2">
+              <p className="text-xs text-slate-400 text-center">New PIN</p>
+              <PinBoxes pin={newPin} setPin={p => { setNewPin(p); setError(""); }} error={!!error} showPin={showPin} inputsRef={newInputs} />
+            </div>
+            <div className="space-y-2">
+              <p className="text-xs text-slate-400 text-center">Confirm PIN</p>
+              <PinBoxes pin={confirmPin} setPin={p => { setConfirmPin(p); setError(""); }} error={!!error} showPin={showPin} inputsRef={confirmInputs} />
+            </div>
             <button type="button" onClick={() => setShowPin(s => !s)} className="w-full flex items-center justify-center gap-1.5 text-xs text-slate-400 hover:text-slate-300 transition-colors">
               {showPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               {showPin ? "Hide PIN" : "Show PIN"}
             </button>
-
             {error && (
               <div className="flex items-center gap-2 text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
-                <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                {error}
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />{error}
               </div>
             )}
+            <button type="submit" disabled={loading || newPin.join("").length < 4 || confirmPin.join("").length < 4}
+              className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-xl py-3 transition-colors">
+              {loading ? "Saving…" : "Save New PIN & Enter Portal"}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
 
+  // Default: login screen
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <Brand />
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl">
+          <p className="text-slate-300 text-sm font-medium mb-5 text-center">Enter your 4-digit security PIN</p>
+          <form onSubmit={handleLogin} className="space-y-5">
+            <PinBoxes pin={pin} setPin={p => { setPin(p); setError(""); }} error={!!error} showPin={showPin} inputsRef={inputs} />
+            <button type="button" onClick={() => setShowPin(s => !s)} className="w-full flex items-center justify-center gap-1.5 text-xs text-slate-400 hover:text-slate-300 transition-colors">
+              {showPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {showPin ? "Hide PIN" : "Show PIN"}
+            </button>
+            {error && (
+              <div className="flex items-center gap-2 text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />{error}
+              </div>
+            )}
             <button type="submit" disabled={loading || pin.join("").length < 4}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-xl py-3 transition-colors">
               {loading ? "Verifying…" : "Access Portal"}
             </button>
           </form>
-          <p className="text-center text-xs text-slate-500 mt-4">Don't know your PIN? Contact our support team.</p>
+          <div className="mt-4 text-center">
+            <button onClick={() => { setScreen("forgot"); setError(""); }}
+              className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+              Forgot PIN? Reset via email
+            </button>
+          </div>
         </div>
       </div>
     </div>
