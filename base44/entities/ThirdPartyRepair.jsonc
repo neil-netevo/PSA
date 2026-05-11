@@ -1,0 +1,64 @@
+{
+  "name": "ThirdPartyRepair",
+  "type": "object",
+  "properties": {
+    "ticket_id": {
+      "type": "string",
+      "title": "Ticket"
+    },
+    "vendor_name": {
+      "type": "string",
+      "title": "Vendor Name"
+    },
+    "vendor_contact": {
+      "type": "string",
+      "title": "Contact Info"
+    },
+    "sent_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date Sent"
+    },
+    "expected_return_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Expected Return"
+    },
+    "equipment_description": {
+      "type": "string",
+      "title": "Equipment Description"
+    },
+    "repair_issue": {
+      "type": "string",
+      "title": "Issue Description"
+    },
+    "cost": {
+      "type": "number",
+      "title": "Repair Cost"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "sent",
+        "in_repair",
+        "returned",
+        "cancelled"
+      ],
+      "default": "sent",
+      "title": "Status"
+    },
+    "tracking_number": {
+      "type": "string",
+      "title": "Tracking Number"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "vendor_name",
+    "sent_date"
+  ]
+}

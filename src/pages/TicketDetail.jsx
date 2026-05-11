@@ -21,6 +21,7 @@ import RichTextEditor from "@/components/tickets/RichTextEditor";
 import IntakeFormViewer from "@/components/tickets/IntakeFormViewer";
 import IntakeFormModal from "@/components/tickets/IntakeFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
+import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
@@ -481,19 +482,28 @@ function CommsSection({ ticketId, ticket, client }) {
   const hasContent = isRichType ? plainContent.length > 0 : content.trim().length > 0;
 
   const send = async () => {
-    if (!hasContent) return;
-    setSaving(true);
-    const noteData = {
-      ticket_id: ticketId, content: isRichType ? content : content.trim(),
-      note_type: noteType,
-      is_public: noteType !== "private",
-      is_rich_text: isRichType,
-      author_name: user?.full_name || user?.email || "Unknown",
-      recipient_name: (noteType === "sms" || noteType === "email") ? recipient.name : "",
-      recipient_address: (noteType === "sms" || noteType === "email") ? recipient.address : "",
-      send_status: "pending",
-    };
-    const note = await base44.entities.TicketNote.create(noteData);
+     if (!hasContent) return;
+     setSaving(true);
+     // Check if any third-party repairs exist to add header to content
+     const repairs = await base44.entities.ThirdPartyRepair.filter({ ticket_id: ticketId }).catch(() => []);
+     let finalContent = content;
+     if (repairs.length > 0 && noteType !== "sms" && noteType !== "email") {
+       const repairSummary = repairs.map(r => `• ${r.vendor_name}: £${(r.cost || 0).toFixed(2)} (${r.status})`).join("\n");
+       finalContent = isRichType ? 
+         `<p><strong>Equipment Sent to Third Party:</strong></p><pre>${repairSummary}</pre>\n${content}` :
+         `Equipment Sent to Third Party:\n${repairSummary}\n\n${content}`;
+     }
+     const noteData = {
+       ticket_id: ticketId, content: isRichType ? finalContent : finalContent.trim(),
+       note_type: noteType,
+       is_public: noteType !== "private",
+       is_rich_text: isRichType,
+       author_name: user?.full_name || user?.email || "Unknown",
+       recipient_name: (noteType === "sms" || noteType === "email") ? recipient.name : "",
+       recipient_address: (noteType === "sms" || noteType === "email") ? recipient.address : "",
+       send_status: "pending",
+     };
+     const note = await base44.entities.TicketNote.create(noteData);
     if (noteType === "sms" && recipient.address) {
       const r = await base44.functions.invoke("sendTicketSMS", { to: recipient.address, message: content.trim(), ticket_id: ticketId });
       await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
@@ -985,6 +995,17 @@ export default function TicketDetail() {
                </CollapsibleSection>
                );
                })()}
+
+          {/* ── Third-Party Repairs ── */}
+          <CollapsibleSection
+            icon={ExternalLink}
+            title="Third-Party Repairs"
+            color="text-purple-500"
+            defaultOpen={false}
+            badge="Track external vendor repairs"
+          >
+            <ThirdPartyRepairSection ticket={ticket} />
+          </CollapsibleSection>
 
           {/* ── Intake Form (Workshop Repair only) ── */}
           {ticket.ticket_type === "Workshop Repair" && (
