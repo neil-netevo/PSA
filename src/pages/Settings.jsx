@@ -26,6 +26,7 @@ import TillModeSettings from "@/components/settings/TillModeSettings";
 import EPOSCategorySettings from "@/components/settings/EPOSCategorySettings";
 import EmailDomainSettings from "@/components/settings/EmailDomainSettings";
 import ManufacturerSettings from "@/components/settings/ManufacturerSettings";
+import TicketTypeManager from "@/components/settings/TicketTypeManager";
 import SLAPolicyManager from "@/components/settings/SLAPolicyManager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -112,6 +113,7 @@ export default function Settings() {
     { key: "sms_templates", label: "SMS Templates", icon: MessageSquare },
     { key: "email_domains", label: "Email Domains", icon: Mail },
     { key: "manufacturers", label: "Manufacturers", icon: Tag },
+    { key: "ticket_types", label: "Ticket Types", icon: Tag },
   ];
 
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
@@ -295,6 +297,10 @@ export default function Settings() {
             <h2 className="text-lg font-semibold text-foreground mb-4">Manufacturers</h2>
             <ManufacturerSettings />
           </div>
+        )}
+
+        {tab === "ticket_types" && (
+          <TicketTypeManager />
         )}
 
         {tab === "syncro" && (
