@@ -1,57 +1,59 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { FileText, Ticket, Download, ChevronDown, ChevronUp, Clock, CheckCircle, AlertCircle, XCircle, Circle, RefreshCw, HardDrive } from "lucide-react";
+import {
+  FileText, Ticket, HardDrive, RefreshCw, AlertCircle, CheckCircle,
+  XCircle, Clock, ChevronDown, ChevronUp, Shield, ShieldCheck, ShieldAlert,
+  ShieldOff, Wifi, AlertTriangle, LogOut, Lock, Eye, EyeOff, Activity,
+  BarChart2, Monitor
+} from "lucide-react";
 
-const STATUS_STYLES = {
-  Paid: "bg-green-500/20 text-green-400 border-green-500/30",
-  Partial: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
-  Overdue: "bg-red-500/20 text-red-400 border-red-500/30",
-  Sent: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-  Draft: "bg-slate-500/20 text-slate-400 border-slate-500/30",
+// ─── Status helpers ───────────────────────────────────────────────────────────
+
+const INV_STATUS = {
+  Paid:      "bg-green-500/20 text-green-400 border-green-500/30",
+  Partial:   "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+  Overdue:   "bg-red-500/20 text-red-400 border-red-500/30",
+  Sent:      "bg-blue-500/20 text-blue-400 border-blue-500/30",
+  Draft:     "bg-slate-500/20 text-slate-400 border-slate-500/30",
   Cancelled: "bg-slate-500/20 text-slate-400 border-slate-500/30",
 };
 
-const TICKET_STATUS_ICON = {
-  Resolved: CheckCircle,
-  Closed: CheckCircle,
-  Cancelled: XCircle,
-  New: Circle,
-  default: Clock,
-};
-
-function StatusBadge({ status, styles }) {
-  return (
-    <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${styles[status] || styles.default || "bg-slate-500/20 text-slate-400 border-slate-500/30"}`}>
-      {status}
-    </span>
-  );
+function Badge({ label, cls }) {
+  return <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${cls}`}>{label}</span>;
 }
+
+// ─── Invoice card ─────────────────────────────────────────────────────────────
 
 function InvoiceCard({ invoice }) {
   const [open, setOpen] = useState(false);
   const balance = Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0));
-
+  const isOverdue = invoice.status === "Overdue" || (
+    invoice.status !== "Paid" && invoice.status !== "Cancelled" &&
+    invoice.due_date && new Date(invoice.due_date) < new Date()
+  );
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
-      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-700/50 transition-colors">
-        <div className="flex items-center gap-4">
-          <FileText className="h-5 w-5 text-blue-400 flex-shrink-0" />
+    <div className={`rounded-xl overflow-hidden border ${isOverdue ? "border-red-500/40 bg-red-500/5" : "border-slate-700 bg-slate-800"}`}>
+      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between p-4 text-left hover:bg-white/5 transition-colors">
+        <div className="flex items-center gap-3">
+          <FileText className={`h-5 w-5 flex-shrink-0 ${isOverdue ? "text-red-400" : "text-blue-400"}`} />
           <div>
             <p className="text-white font-medium">{invoice.invoice_number}</p>
-            <p className="text-slate-400 text-xs mt-0.5">{invoice.invoice_date} {invoice.due_date && `· Due ${invoice.due_date}`}</p>
+            <p className="text-slate-400 text-xs mt-0.5">
+              {invoice.invoice_date}{invoice.due_date && ` · Due ${invoice.due_date}`}
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <div className="text-right">
             <p className="text-white font-semibold">£{(invoice.total || 0).toFixed(2)}</p>
-            {balance > 0 && <p className="text-yellow-400 text-xs">Balance: £{balance.toFixed(2)}</p>}
+            {balance > 0 && <p className="text-red-400 text-xs">Balance: £{balance.toFixed(2)}</p>}
           </div>
-          <StatusBadge status={invoice.status} styles={STATUS_STYLES} />
+          <Badge label={isOverdue && invoice.status !== "Overdue" ? "Overdue" : invoice.status} cls={isOverdue ? "bg-red-500/20 text-red-400 border-red-500/30" : (INV_STATUS[invoice.status] || "bg-slate-500/20 text-slate-400 border-slate-500/30")} />
           {open ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
         </div>
       </button>
       {open && (
-        <div className="border-t border-slate-700 p-4 space-y-3">
+        <div className="border-t border-slate-700/50 p-4 space-y-3">
           {(invoice.items || []).length > 0 && (
             <table className="w-full text-sm">
               <thead>
@@ -62,157 +64,429 @@ function InvoiceCard({ invoice }) {
                   <th className="text-right pb-2">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-700/50">
+              <tbody className="divide-y divide-slate-700/40">
                 {invoice.items.map((item, i) => (
                   <tr key={i}>
-                    <td className="py-2 text-slate-300">
-                      <div>{item.description}</div>
-                      {item.short_description && <div className="text-xs text-slate-500">{item.short_description}</div>}
-                    </td>
+                    <td className="py-2 text-slate-300">{item.description || item.name}</td>
                     <td className="py-2 text-center text-slate-400">{item.quantity || item.qty || 1}</td>
-                    <td className="py-2 text-right text-slate-400">£{(parseFloat(item.unit_price || item.price || 0)).toFixed(2)}</td>
-                    <td className="py-2 text-right text-white">£{(parseFloat(item.total || (item.unit_price || item.price || 0) * (item.quantity || item.qty || 1))).toFixed(2)}</td>
+                    <td className="py-2 text-right text-slate-400">£{parseFloat(item.unit_price || item.price || 0).toFixed(2)}</td>
+                    <td className="py-2 text-right text-white">£{parseFloat(item.total || (item.unit_price || item.price || 0) * (item.quantity || item.qty || 1)).toFixed(2)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          <div className="flex justify-end gap-8 text-sm pt-2 border-t border-slate-700">
+          <div className="flex justify-end text-sm pt-2 border-t border-slate-700/50">
             <div className="space-y-1 text-right">
-              <div className="flex gap-8 text-slate-400"><span>Subtotal</span><span>£{(invoice.subtotal || 0).toFixed(2)}</span></div>
-              <div className="flex gap-8 text-slate-400"><span>VAT</span><span>£{(invoice.vat_amount || 0).toFixed(2)}</span></div>
-              <div className="flex gap-8 text-white font-bold"><span>Total</span><span>£{(invoice.total || 0).toFixed(2)}</span></div>
-              {(invoice.amount_paid || 0) > 0 && (
-                <div className="flex gap-8 text-green-400"><span>Paid</span><span>£{(invoice.amount_paid || 0).toFixed(2)}</span></div>
-              )}
+              <div className="flex gap-6 text-slate-400"><span>Subtotal</span><span>£{(invoice.subtotal || 0).toFixed(2)}</span></div>
+              <div className="flex gap-6 text-slate-400"><span>VAT</span><span>£{(invoice.vat_amount || 0).toFixed(2)}</span></div>
+              <div className="flex gap-6 text-white font-bold"><span>Total</span><span>£{(invoice.total || 0).toFixed(2)}</span></div>
+              {(invoice.amount_paid || 0) > 0 && <div className="flex gap-6 text-green-400"><span>Paid</span><span>£{(invoice.amount_paid || 0).toFixed(2)}</span></div>}
             </div>
           </div>
-          {invoice.notes && (
-            <p className="text-xs text-slate-400 bg-slate-700/50 rounded-lg p-3">{invoice.notes}</p>
-          )}
+          {invoice.notes && <p className="text-xs text-slate-400 bg-slate-700/40 rounded-lg p-3">{invoice.notes}</p>}
         </div>
       )}
     </div>
   );
 }
 
-function AssetCard({ asset, product }) {
-  const [open, setOpen] = useState(false);
-  const isWarrantyExpired = asset.warranty_expiry && new Date(asset.warranty_expiry) < new Date();
+// ─── Ticket card ──────────────────────────────────────────────────────────────
 
+function TicketCard({ ticket }) {
+  const [open, setOpen] = useState(false);
+  const isResolved = ["Resolved", "Closed", "Cancelled"].includes(ticket.status);
+  const Icon = isResolved ? CheckCircle : ["Critical", "High"].includes(ticket.priority) ? AlertTriangle : Clock;
   return (
     <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
-      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-700/50 transition-colors">
-        <div className="flex items-center gap-4">
-          <HardDrive className="h-5 w-5 text-blue-400 flex-shrink-0" />
+      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between p-4 text-left hover:bg-white/5 transition-colors">
+        <div className="flex items-center gap-3">
+          <Icon className={`h-5 w-5 flex-shrink-0 ${isResolved ? "text-green-400" : ticket.priority === "Critical" ? "text-red-400" : "text-blue-400"}`} />
           <div>
-            <p className="text-white font-medium">{asset.name}</p>
-            <p className="text-slate-400 text-xs mt-0.5">{asset.asset_tag || asset.serial_number || "No tag"} · {asset.asset_type}</p>
+            <p className="text-white font-medium">{ticket.title}</p>
+            <p className="text-slate-400 text-xs mt-0.5">#{ticket.ticket_number} · {ticket.ticket_type}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${
-            asset.status === "Active" ? "bg-green-500/20 text-green-400 border-green-500/30" :
-            asset.status === "In Repair" ? "bg-orange-500/20 text-orange-400 border-orange-500/30" :
-            asset.status === "Retired" ? "bg-slate-500/20 text-slate-400 border-slate-500/30" :
-            "bg-yellow-500/20 text-yellow-400 border-yellow-500/30"
-          }`}>{asset.status}</span>
+        <div className="flex items-center gap-2">
+          <Badge label={ticket.priority} cls={ticket.priority === "Critical" ? "bg-red-500/20 text-red-400 border-red-500/30" : ticket.priority === "High" ? "bg-orange-500/20 text-orange-400 border-orange-500/30" : "bg-slate-500/20 text-slate-400 border-slate-500/30"} />
+          <Badge label={ticket.status} cls="bg-blue-500/10 text-blue-300 border-blue-500/20" />
           {open ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
         </div>
       </button>
       {open && (
-        <div className="border-t border-slate-700 p-4 space-y-2">
-          {product && <p className="text-sm text-slate-300"><span className="text-slate-500">Product:</span> {product.name}</p>}
-          {asset.manufacturer && <p className="text-sm text-slate-300"><span className="text-slate-500">Manufacturer:</span> {asset.manufacturer}</p>}
-          {asset.model && <p className="text-sm text-slate-300"><span className="text-slate-500">Model:</span> {asset.model}</p>}
+        <div className="border-t border-slate-700/50 p-4 space-y-2">
+          {ticket.description && <p className="text-sm text-slate-300 whitespace-pre-wrap">{ticket.description}</p>}
+          <div className="flex flex-wrap gap-4 text-xs text-slate-500 pt-1">
+            {ticket.assigned_to && <span>Engineer: <span className="text-slate-300">{ticket.assigned_to}</span></span>}
+            {ticket.due_date && <span>Due: <span className="text-slate-300">{new Date(ticket.due_date).toLocaleDateString("en-GB")}</span></span>}
+            {ticket.created_date && <span>Opened: <span className="text-slate-300">{new Date(ticket.created_date).toLocaleDateString("en-GB")}</span></span>}
+            {ticket.resolved_date && <span>Resolved: <span className="text-slate-300">{new Date(ticket.resolved_date).toLocaleDateString("en-GB")}</span></span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Asset card ───────────────────────────────────────────────────────────────
+
+function AssetCard({ asset }) {
+  const [open, setOpen] = useState(false);
+  const isWarrantyExpired = asset.warranty_expiry && new Date(asset.warranty_expiry) < new Date();
+  return (
+    <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between p-4 text-left hover:bg-white/5 transition-colors">
+        <div className="flex items-center gap-3">
+          <HardDrive className="h-5 w-5 text-cyan-400 flex-shrink-0" />
+          <div>
+            <p className="text-white font-medium">{asset.name}</p>
+            <p className="text-slate-400 text-xs mt-0.5">{[asset.asset_type, asset.manufacturer, asset.model].filter(Boolean).join(" · ")}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge label={asset.status} cls={asset.status === "Active" ? "bg-green-500/20 text-green-400 border-green-500/30" : asset.status === "In Repair" ? "bg-orange-500/20 text-orange-400 border-orange-500/30" : "bg-slate-500/20 text-slate-400 border-slate-500/30"} />
+          {open ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
+        </div>
+      </button>
+      {open && (
+        <div className="border-t border-slate-700/50 p-4 space-y-2 text-sm">
+          {asset.serial_number && <p className="text-slate-300"><span className="text-slate-500">Serial:</span> <span className="font-mono">{asset.serial_number}</span></p>}
+          {asset.asset_tag && <p className="text-slate-300"><span className="text-slate-500">Tag:</span> {asset.asset_tag}</p>}
+          {asset.location && <p className="text-slate-300"><span className="text-slate-500">Location:</span> {asset.location}</p>}
           <div className="flex flex-wrap gap-4 text-xs text-slate-500 pt-1">
             {asset.purchase_date && <span>Purchased: <span className="text-slate-300">{new Date(asset.purchase_date).toLocaleDateString("en-GB")}</span></span>}
             {asset.warranty_expiry && (
               <span className={isWarrantyExpired ? "text-red-400" : ""}>
-                Warranty: <span className={isWarrantyExpired ? "text-red-400" : "text-slate-300"}>{new Date(asset.warranty_expiry).toLocaleDateString("en-GB")}</span>
+                Warranty: <span className={isWarrantyExpired ? "text-red-300 font-semibold" : "text-slate-300"}>{new Date(asset.warranty_expiry).toLocaleDateString("en-GB")}{isWarrantyExpired ? " (Expired)" : ""}</span>
               </span>
             )}
           </div>
+          {/* Managed services badges */}
+          <div className="flex flex-wrap gap-2 pt-1">
+            {asset.is_monitored && <span className="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20">RMM Monitored</span>}
+            {asset.managed_security && <span className="text-xs px-2 py-0.5 rounded bg-red-500/10 text-red-300 border border-red-500/20">Managed Security</span>}
+            {asset.managed_backup && <span className="text-xs px-2 py-0.5 rounded bg-green-500/10 text-green-300 border border-green-500/20">Managed Backup</span>}
+            {asset.auto_patching && <span className="text-xs px-2 py-0.5 rounded bg-orange-500/10 text-orange-300 border border-orange-500/20">Auto Patching</span>}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function TicketCard({ ticket }) {
-   const [open, setOpen] = useState(false);
-   const Icon = TICKET_STATUS_ICON[ticket.status] || TICKET_STATUS_ICON.default;
-   const isResolved = ["Resolved", "Closed", "Cancelled"].includes(ticket.status);
+// ─── Security tab ─────────────────────────────────────────────────────────────
+
+function SecurityTab({ client }) {
+  const [report, setReport] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const loadReport = async () => {
+    setLoading(true);
+    setError(null);
+    const toDate = new Date().toISOString().split("T")[0];
+    const fromDate = new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0];
+    const res = await base44.functions.invoke("wbrootSecurityReport", {
+      action: "generateReport",
+      client_id: client.id,
+      date_from: fromDate,
+      date_to: toDate,
+      period_label: "Last 30 Days",
+    });
+    if (res.data?.success) {
+      setReport(res.data.data);
+    } else {
+      setError(res.data?.error || "Failed to load security report.");
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { loadReport(); }, []);
+
+  const ScoreRing = ({ score }) => {
+    const color = score >= 80 ? "#22c55e" : score >= 60 ? "#f59e0b" : "#ef4444";
+    const r = 44;
+    const circ = 2 * Math.PI * r;
+    const offset = circ - (score / 100) * circ;
+    return (
+      <div className="flex flex-col items-center">
+        <svg width="120" height="120" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r={r} fill="none" stroke="#334155" strokeWidth="10" />
+          <circle cx="60" cy="60" r={r} fill="none" stroke={color} strokeWidth="10"
+            strokeDasharray={circ} strokeDashoffset={offset}
+            strokeLinecap="round" transform="rotate(-90 60 60)" />
+          <text x="60" y="60" textAnchor="middle" dominantBaseline="central" fill="white" fontSize="22" fontWeight="bold">{score}</text>
+          <text x="60" y="78" textAnchor="middle" fill="#94a3b8" fontSize="10">/100</text>
+        </svg>
+        <p className="text-xs text-slate-400 mt-1">Security Score</p>
+      </div>
+    );
+  };
+
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center py-20 gap-3">
+      <div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
+      <p className="text-slate-400 text-sm">Loading security report…</p>
+    </div>
+  );
+
+  if (error) return (
+    <div className="flex flex-col items-center justify-center py-16 gap-3">
+      <ShieldOff className="h-10 w-10 text-slate-500" />
+      <p className="text-slate-400 text-sm">{error}</p>
+      <button onClick={loadReport} className="text-xs text-blue-400 hover:text-blue-300 border border-blue-500/30 rounded-lg px-4 py-1.5">Retry</button>
+    </div>
+  );
+
+  if (!report) return null;
+
+  if (report.no_site_found) return (
+    <div className="flex flex-col items-center justify-center py-16 gap-3">
+      <Shield className="h-10 w-10 text-slate-500" />
+      <p className="text-slate-300 font-medium">No Webroot Site Found</p>
+      <p className="text-slate-400 text-sm text-center max-w-sm">We couldn't find a matching Webroot protection site for your account. Please contact our support team.</p>
+    </div>
+  );
+
+  const score = report.security_score ?? 100;
+  const scoreColor = score >= 80 ? "text-green-400" : score >= 60 ? "text-yellow-400" : "text-red-400";
+  const ScoreIcon = score >= 80 ? ShieldCheck : score >= 60 ? Shield : ShieldAlert;
 
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
-      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-700/50 transition-colors">
-        <div className="flex items-center gap-4">
-          <Icon className={`h-5 w-5 flex-shrink-0 ${isResolved ? "text-green-400" : "text-blue-400"}`} />
+    <div className="space-y-4">
+      {report.active_infection && (
+        <div className="bg-red-500/10 border border-red-500/40 rounded-xl p-4 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-red-400 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-white font-medium">{ticket.title}</p>
-            <p className="text-slate-400 text-xs mt-0.5">{ticket.ticket_number} · {ticket.ticket_type}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${
-            ticket.priority === "Critical" ? "bg-red-500/20 text-red-400 border-red-500/30" :
-            ticket.priority === "High" ? "bg-orange-500/20 text-orange-400 border-orange-500/30" :
-            "bg-slate-500/20 text-slate-400 border-slate-500/30"
-          }`}>{ticket.priority}</span>
-          <span className="text-xs px-2 py-0.5 rounded-full border bg-blue-500/10 text-blue-300 border-blue-500/20">{ticket.status}</span>
-          {open ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
-        </div>
-      </button>
-      {open && (
-        <div className="border-t border-slate-700 p-4 space-y-2">
-          {ticket.description && <p className="text-sm text-slate-300 whitespace-pre-wrap">{ticket.description}</p>}
-          <div className="flex flex-wrap gap-4 text-xs text-slate-500 pt-1">
-            {ticket.assigned_to && <span>Assigned to: <span className="text-slate-300">{ticket.assigned_to}</span></span>}
-            {ticket.due_date && <span>Due: <span className="text-slate-300">{new Date(ticket.due_date).toLocaleDateString("en-GB")}</span></span>}
-            {ticket.created_date && <span>Opened: <span className="text-slate-300">{new Date(ticket.created_date).toLocaleDateString("en-GB")}</span></span>}
+            <p className="text-red-300 font-semibold text-sm">Active Infection Detected</p>
+            <p className="text-red-400/80 text-xs mt-0.5">{report.recommendation}</p>
           </div>
         </div>
       )}
+
+      {/* Score + summary */}
+      <div className="bg-slate-800 border border-slate-700 rounded-xl p-5">
+        <div className="flex flex-col sm:flex-row items-center gap-6">
+          <ScoreRing score={score} />
+          <div className="flex-1 space-y-3 w-full">
+            <div className="flex items-center gap-2">
+              <ScoreIcon className={`h-5 w-5 ${scoreColor}`} />
+              <p className={`font-semibold ${scoreColor}`}>{score >= 80 ? "Good" : score >= 60 ? "Needs Attention" : "Critical"}</p>
+              <span className="text-slate-500 text-xs ml-auto">{report.period_label}</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { label: "Total Threats", value: report.total_threats, color: "text-white" },
+                { label: "Critical", value: report.critical, color: "text-red-400" },
+                { label: "High", value: report.high, color: "text-orange-400" },
+                { label: "Medium / Low", value: (report.medium || 0) + (report.low || 0), color: "text-yellow-400" },
+              ].map(({ label, value, color }) => (
+                <div key={label} className="bg-slate-700/40 rounded-lg p-3 text-center">
+                  <p className={`text-xl font-bold ${color}`}>{value}</p>
+                  <p className="text-slate-400 text-xs mt-0.5">{label}</p>
+                </div>
+              ))}
+            </div>
+            {report.total_endpoints > 0 && (
+              <div className="flex items-center gap-6 text-xs text-slate-400 pt-1">
+                <span className="flex items-center gap-1.5"><Monitor className="h-3.5 w-3.5" />{report.total_endpoints} Endpoints</span>
+                {report.infected_endpoints > 0 && <span className="flex items-center gap-1.5 text-red-400"><AlertTriangle className="h-3.5 w-3.5" />{report.infected_endpoints} Currently Infected</span>}
+                {report.pcs_infected_24h > 0 && <span className="flex items-center gap-1.5 text-orange-400"><Activity className="h-3.5 w-3.5" />{report.pcs_infected_24h} Infected (24h)</span>}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Recommendation */}
+      {!report.active_infection && (
+        <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-4 flex items-start gap-3">
+          <ShieldCheck className="h-5 w-5 text-blue-400 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-slate-300 text-sm font-medium">Recommendation</p>
+            <p className="text-slate-400 text-xs mt-1">{report.recommendation}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-end">
+        <button onClick={loadReport} className="text-xs text-slate-400 hover:text-white flex items-center gap-1.5 border border-slate-700 rounded-lg px-3 py-1.5 transition-colors">
+          <RefreshCw className="h-3.5 w-3.5" /> Refresh Report
+        </button>
+      </div>
     </div>
   );
 }
+
+// ─── PIN login screen ─────────────────────────────────────────────────────────
+
+function PinLoginScreen({ email, onSuccess }) {
+  const [pin, setPin] = useState(["", "", "", ""]);
+  const [showPin, setShowPin] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const inputs = useRef([]);
+
+  const handleChange = (i, val) => {
+    const cleaned = val.replace(/\D/g, "").slice(-1);
+    const next = [...pin];
+    next[i] = cleaned;
+    setPin(next);
+    setError("");
+    if (cleaned && i < 3) inputs.current[i + 1]?.focus();
+  };
+
+  const handleKeyDown = (i, e) => {
+    if (e.key === "Backspace" && !pin[i] && i > 0) inputs.current[i - 1]?.focus();
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const code = pin.join("");
+    if (code.length < 4) { setError("Please enter your 4-digit PIN."); return; }
+    setLoading(true);
+    setError("");
+    const res = await base44.functions.invoke("clientPortalAuth", { action: "verify_pin", pin: code, email });
+    if (res.data?.success) {
+      onSuccess(res.data.client_id, res.data.client_name);
+    } else {
+      setError(res.data?.error || "Invalid PIN.");
+      setPin(["", "", "", ""]);
+      inputs.current[0]?.focus();
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        {/* Logo / brand */}
+        <div className="flex flex-col items-center mb-8">
+          <div className="h-14 w-14 rounded-2xl bg-blue-600 flex items-center justify-center mb-4 shadow-lg shadow-blue-500/20">
+            <Lock className="h-7 w-7 text-white" />
+          </div>
+          <h1 className="text-white text-2xl font-bold">Client Portal</h1>
+          <p className="text-slate-400 text-sm mt-1">{email}</p>
+        </div>
+
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl">
+          <p className="text-slate-300 text-sm font-medium mb-5 text-center">Enter your 4-digit security PIN</p>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* PIN boxes */}
+            <div className="flex justify-center gap-3">
+              {pin.map((digit, i) => (
+                <div key={i} className="relative">
+                  <input
+                    ref={el => inputs.current[i] = el}
+                    type={showPin ? "text" : "password"}
+                    inputMode="numeric"
+                    value={digit}
+                    onChange={e => handleChange(i, e.target.value)}
+                    onKeyDown={e => handleKeyDown(i, e)}
+                    maxLength={1}
+                    className={`w-14 h-14 text-center text-xl font-bold rounded-xl border-2 bg-slate-700 text-white focus:outline-none transition-colors ${digit ? "border-blue-500" : "border-slate-600"} ${error ? "border-red-500" : ""}`}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Show/hide toggle */}
+            <button type="button" onClick={() => setShowPin(s => !s)} className="w-full flex items-center justify-center gap-1.5 text-xs text-slate-400 hover:text-slate-300 transition-colors">
+              {showPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {showPin ? "Hide PIN" : "Show PIN"}
+            </button>
+
+            {error && (
+              <div className="flex items-center gap-2 text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                {error}
+              </div>
+            )}
+
+            <button type="submit" disabled={loading || pin.join("").length < 4}
+              className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-xl py-3 transition-colors">
+              {loading ? "Verifying…" : "Access Portal"}
+            </button>
+          </form>
+          <p className="text-center text-xs text-slate-500 mt-4">Don't know your PIN? Contact our support team.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Portal ──────────────────────────────────────────────────────────────
 
 export default function ClientPortal() {
   const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [pinVerified, setPinVerified] = useState(false);
+  const [clientId, setClientId] = useState(null);
+  const [clientName, setClientName] = useState("");
+
   const [client, setClient] = useState(null);
   const [invoices, setInvoices] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [assets, setAssets] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState("invoices");
+  const [dataLoading, setDataLoading] = useState(false);
+  const [tab, setTab] = useState("overview");
   const [notFound, setNotFound] = useState(false);
 
-  const load = async () => {
-    setLoading(true);
-    const me = await base44.auth.me();
-    setUser(me);
-    const clients = await base44.entities.Client.filter({ email: me.email });
-    if (!clients[0]) { setNotFound(true); setLoading(false); return; }
-    const c = clients[0];
-    setClient(c);
-    const [invs, tix, assets_, prods] = await Promise.all([
-      base44.entities.Invoice.filter({ client_id: c.id }, "-invoice_date"),
-      base44.entities.Ticket.filter({ client_id: c.id }, "-created_date"),
-      base44.entities.Asset.filter({ client_id: c.id }, "-updated_date"),
-      base44.entities.Product.list(),
-    ]);
-    setInvoices(invs.filter(i => i.status !== "Draft" && i.status !== "Cancelled"));
-    setTickets(tix);
-    setAssets(assets_);
-    setProducts(prods);
-    setLoading(false);
+  // Check if logged in
+  useEffect(() => {
+    base44.auth.isAuthenticated().then(async (authed) => {
+      if (authed) {
+        const me = await base44.auth.me();
+        setUser(me);
+      }
+      setAuthLoading(false);
+    });
+  }, []);
+
+  const loadData = async (cId) => {
+    setDataLoading(true);
+    const res = await base44.functions.invoke("clientPortalAuth", { action: "get_portal_data", client_id: cId });
+    if (res.data?.success) {
+      setClient(res.data.client);
+      setInvoices(res.data.invoices || []);
+      setTickets(res.data.tickets || []);
+      setAssets(res.data.assets || []);
+    } else {
+      setNotFound(true);
+    }
+    setDataLoading(false);
   };
 
-  useEffect(() => { load(); }, []);
+  const handlePinSuccess = (cId, cName) => {
+    setPinVerified(true);
+    setClientId(cId);
+    setClientName(cName);
+    loadData(cId);
+  };
 
-  if (loading) return (
+  const handleLogout = () => base44.auth.logout("/portal");
+
+  // Not logged in
+  if (authLoading) return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
+    </div>
+  );
+
+  if (!user) {
+    base44.auth.redirectToLogin(window.location.href);
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  // PIN not yet verified
+  if (!pinVerified) return <PinLoginScreen email={user.email} onSuccess={handlePinSuccess} />;
+
+  // Loading data
+  if (dataLoading) return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center">
       <div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
     </div>
@@ -228,105 +502,163 @@ export default function ClientPortal() {
     </div>
   );
 
+  // Derived stats
   const openTickets = tickets.filter(t => !["Resolved", "Closed", "Cancelled"].includes(t.status));
-  const closedTickets = tickets.filter(t => ["Resolved", "Closed", "Cancelled"].includes(t.status));
-  const unpaidInvoices = invoices.filter(i => ["Sent", "Overdue", "Partial"].includes(i.status));
+  const resolvedTickets = tickets.filter(t => ["Resolved", "Closed", "Cancelled"].includes(t.status));
+  const visibleInvoices = invoices.filter(i => i.status !== "Draft" && i.status !== "Cancelled");
+  const overdueInvoices = visibleInvoices.filter(i => i.status === "Overdue" || (
+    i.status !== "Paid" && i.due_date && new Date(i.due_date) < new Date()
+  ));
+  const totalOutstanding = visibleInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
+  const activeAssets = assets.filter(a => a.status === "Active");
+
+  const TABS = [
+    { key: "overview", label: "Overview", icon: BarChart2 },
+    { key: "invoices", label: `Invoices (${visibleInvoices.length})`, icon: FileText },
+    { key: "tickets", label: `Support (${tickets.length})`, icon: Ticket },
+    { key: "assets", label: `Assets (${assets.length})`, icon: HardDrive },
+    { key: "security", label: "Security", icon: Shield },
+  ];
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       {/* Header */}
-      <div className="bg-slate-900 border-b border-slate-800">
-        <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-lg font-bold text-white">Client Portal</h1>
-            <p className="text-slate-400 text-sm">{client?.company_name}</p>
-          </div>
+      <div className="bg-slate-900 border-b border-slate-800 sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-slate-400 text-sm">{user?.email}</span>
-            <button onClick={load} className="text-slate-400 hover:text-white transition-colors">
+            <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0">
+              <Wifi className="h-4 w-4 text-white" />
+            </div>
+            <div>
+              <p className="text-white font-semibold leading-none">{clientName}</p>
+              <p className="text-slate-400 text-xs mt-0.5">Client Portal</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => loadData(clientId)} className="text-slate-400 hover:text-white transition-colors p-1.5">
               <RefreshCw className="h-4 w-4" />
             </button>
-            <button onClick={() => base44.auth.logout()} className="text-xs text-slate-400 hover:text-white border border-slate-700 rounded-md px-3 py-1.5 transition-colors">
-              Sign Out
+            <button onClick={handleLogout} className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white border border-slate-700 rounded-md px-3 py-1.5 transition-colors">
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
             </button>
           </div>
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-        {/* Summary cards */}
-         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-           {[
-             { label: "Open Tickets", value: openTickets.length, color: "text-blue-400" },
-             { label: "Total Assets", value: assets.length, color: "text-cyan-400" },
-             { label: "Invoices Outstanding", value: unpaidInvoices.length, color: "text-yellow-400" },
-             { label: "Amount Due", value: `£${unpaidInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}`, color: "text-red-400" },
-           ].map(({ label, value, color }) => (
-            <div key={label} className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center">
-              <p className={`text-2xl font-bold ${color}`}>{value}</p>
-              <p className="text-slate-400 text-xs mt-1">{label}</p>
+      <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+        {/* Overdue alert banner */}
+        {overdueInvoices.length > 0 && (
+          <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-start gap-3">
+            <AlertTriangle className="h-5 w-5 text-red-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-red-300 font-semibold text-sm">{overdueInvoices.length} Overdue Invoice{overdueInvoices.length !== 1 ? "s" : ""}</p>
+              <p className="text-red-400/80 text-xs mt-0.5">
+                Total outstanding: <strong>£{totalOutstanding.toFixed(2)}</strong>. Please contact our team to arrange payment.
+              </p>
             </div>
-          ))}
-        </div>
+          </div>
+        )}
 
         {/* Tabs */}
-         <div className="flex border-b border-slate-800 gap-1">
-           {[
-             { key: "invoices", label: `Invoices (${invoices.length})`, icon: FileText },
-             { key: "tickets", label: `Support Tickets (${tickets.length})`, icon: Ticket },
-             { key: "assets", label: `Asset History (${assets.length})`, icon: HardDrive },
-           ].map(({ key, label, icon: Icon }) => (
+        <div className="flex border-b border-slate-800 gap-0 overflow-x-auto">
+          {TABS.map(({ key, label, icon: Icon }) => (
             <button key={key} onClick={() => setTab(key)}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${tab === key ? "border-blue-500 text-white" : "border-transparent text-slate-400 hover:text-white"}`}>
+              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap -mb-px ${tab === key ? "border-blue-500 text-white" : "border-transparent text-slate-400 hover:text-white"}`}>
               <Icon className="h-4 w-4" /> {label}
             </button>
           ))}
         </div>
 
-        {/* Invoices Tab */}
-        {tab === "invoices" && (
-          <div className="space-y-3">
-            {invoices.length === 0 ? (
-              <div className="text-center py-12 text-slate-500">No invoices found.</div>
-            ) : (
-              invoices.map(inv => <InvoiceCard key={inv.id} invoice={inv} />)
+        {/* Overview */}
+        {tab === "overview" && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { label: "Open Tickets", value: openTickets.length, color: "text-blue-400", sub: `${resolvedTickets.length} resolved` },
+                { label: "Active Assets", value: activeAssets.length, color: "text-cyan-400", sub: `${assets.length} total` },
+                { label: "Overdue Invoices", value: overdueInvoices.length, color: overdueInvoices.length > 0 ? "text-red-400" : "text-green-400", sub: overdueInvoices.length > 0 ? "Action required" : "All clear" },
+                { label: "Amount Due", value: `£${totalOutstanding.toFixed(2)}`, color: totalOutstanding > 0 ? "text-orange-400" : "text-green-400", sub: `${visibleInvoices.length} invoices` },
+              ].map(({ label, value, color, sub }) => (
+                <div key={label} className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center">
+                  <p className={`text-2xl font-bold ${color}`}>{value}</p>
+                  <p className="text-slate-400 text-xs mt-1">{label}</p>
+                  <p className="text-slate-500 text-xs mt-0.5">{sub}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Open tickets preview */}
+            {openTickets.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Support Tickets</h3>
+                {openTickets.slice(0, 3).map(t => <TicketCard key={t.id} ticket={t} />)}
+                {openTickets.length > 3 && (
+                  <button onClick={() => setTab("tickets")} className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+                    +{openTickets.length - 3} more → View all tickets
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Overdue invoices preview */}
+            {overdueInvoices.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-red-500/80 uppercase tracking-wider">Overdue Invoices</h3>
+                {overdueInvoices.slice(0, 3).map(inv => <InvoiceCard key={inv.id} invoice={inv} />)}
+                {overdueInvoices.length > 3 && (
+                  <button onClick={() => setTab("invoices")} className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+                    +{overdueInvoices.length - 3} more → View all invoices
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
 
-        {/* Tickets Tab */}
-         {tab === "tickets" && (
-           <div className="space-y-4">
-             {openTickets.length > 0 && (
-               <div className="space-y-2">
-                 <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active ({openTickets.length})</h3>
-                 {openTickets.map(t => <TicketCard key={t.id} ticket={t} />)}
-               </div>
-             )}
-             {closedTickets.length > 0 && (
-               <div className="space-y-2">
-                 <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Resolved / Closed ({closedTickets.length})</h3>
-                 {closedTickets.map(t => <TicketCard key={t.id} ticket={t} />)}
-               </div>
-             )}
-             {tickets.length === 0 && <div className="text-center py-12 text-slate-500">No support tickets found.</div>}
-           </div>
-         )}
+        {/* Invoices */}
+        {tab === "invoices" && (
+          <div className="space-y-3">
+            {visibleInvoices.length === 0
+              ? <div className="text-center py-16 text-slate-500">No invoices found.</div>
+              : visibleInvoices.map(inv => <InvoiceCard key={inv.id} invoice={inv} />)
+            }
+          </div>
+        )}
 
-        {/* Asset History Tab */}
-         {tab === "assets" && (
-           <div className="space-y-3">
-             {assets.length === 0 ? (
-               <div className="text-center py-12 text-slate-500">No assets found.</div>
-             ) : (
-               assets.map(a => {
-                 const prod = products.find(p => p.id === a.product_id);
-                 return <AssetCard key={a.id} asset={a} product={prod} />;
-               })
-             )}
-           </div>
-         )}
-        </div>
-        </div>
-        );
-        }
+        {/* Tickets */}
+        {tab === "tickets" && (
+          <div className="space-y-4">
+            {openTickets.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active ({openTickets.length})</h3>
+                {openTickets.map(t => <TicketCard key={t.id} ticket={t} />)}
+              </div>
+            )}
+            {resolvedTickets.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Resolved / Closed ({resolvedTickets.length})</h3>
+                {resolvedTickets.map(t => <TicketCard key={t.id} ticket={t} />)}
+              </div>
+            )}
+            {tickets.length === 0 && <div className="text-center py-16 text-slate-500">No support tickets found.</div>}
+          </div>
+        )}
+
+        {/* Assets */}
+        {tab === "assets" && (
+          <div className="space-y-3">
+            {assets.length === 0
+              ? <div className="text-center py-16 text-slate-500">No assets found.</div>
+              : assets.map(a => <AssetCard key={a.id} asset={a} />)
+            }
+          </div>
+        )}
+
+        {/* Security */}
+        {tab === "security" && client && <SecurityTab client={client} />}
+      </div>
+
+      <div className="h-8" />
+    </div>
+  );
+}
