@@ -30,6 +30,12 @@ Deno.serve(async (req) => {
 
   const results = [];
   for (const template of templates) {
+    // If template has a ticket type filter, skip if ticket type doesn't match
+    if (template.auto_trigger_ticket_type && template.auto_trigger_ticket_type !== ticket.ticket_type) {
+      results.push({ template: template.name, skipped: true, reason: `Ticket type mismatch (${ticket.ticket_type})` });
+      continue;
+    }
+
     const delayHours = template.auto_trigger_delay_hours || 0;
     if (delayHours > 0) {
       results.push({ template: template.name, skipped: true, reason: `Delay ${delayHours}h — send manually` });

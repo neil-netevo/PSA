@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Send, Mail, Clock, CheckCircle, XCircle, Trash2, Edit, Zap, RefreshCw, ChevronDown, ChevronUp, X } from "lucide-react";
+import { Plus, Send, Mail, Clock, CheckCircle, XCircle, Trash2, Edit, Zap, RefreshCw, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import CampaignTemplateModal from "@/components/campaigns/CampaignTemplateModal";
@@ -29,6 +29,7 @@ export default function Campaigns() {
   const [showSend, setShowSend] = useState(false);
   const [sendTemplate, setSendTemplate] = useState(null);
   const [searchSends, setSearchSends] = useState("");
+  const [previewId, setPreviewId] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -125,37 +126,50 @@ export default function Campaigns() {
             </div>
           ) : (
             templates.map(t => (
-              <div key={t.id} className={`bg-card border border-border rounded-xl p-4 ${!t.is_active ? "opacity-60" : ""}`}>
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div className="flex-1 min-w-0 space-y-1.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-semibold text-foreground">{t.name}</h3>
-                      <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${TYPE_COLORS[t.campaign_type] || TYPE_COLORS["General Follow-up"]}`}>{t.campaign_type}</span>
-                      {!t.is_active && <span className="text-xs px-2 py-0.5 rounded-full border bg-muted text-muted-foreground border-border">Inactive</span>}
-                      {t.auto_trigger_status && (
-                        <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 flex items-center gap-1">
-                          <Zap className="h-2.5 w-2.5" /> Auto: {t.auto_trigger_status}
-                          {t.auto_trigger_delay_hours > 0 && ` +${t.auto_trigger_delay_hours}h`}
-                        </span>
-                      )}
+              <div key={t.id} className={`bg-card border border-border rounded-xl overflow-hidden ${!t.is_active ? "opacity-60" : ""}`}>
+                <div className="p-4">
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-semibold text-foreground">{t.name}</h3>
+                        <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${TYPE_COLORS[t.campaign_type] || TYPE_COLORS["General Follow-up"]}`}>{t.campaign_type}</span>
+                        {!t.is_active && <span className="text-xs px-2 py-0.5 rounded-full border bg-muted text-muted-foreground border-border">Inactive</span>}
+                        {t.auto_trigger_status && (
+                          <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-50 text-purple-700 border-purple-200 flex items-center gap-1">
+                            <Zap className="h-2.5 w-2.5" />
+                            Auto: {t.auto_trigger_status}
+                            {t.auto_trigger_ticket_type && ` · ${t.auto_trigger_ticket_type}`}
+                            {t.auto_trigger_delay_hours > 0 && ` +${t.auto_trigger_delay_hours}h`}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground truncate">Subject: {t.subject}</p>
                     </div>
-                    <p className="text-sm text-muted-foreground truncate">Subject: {t.subject}</p>
-                  </div>
-                  <div className="flex gap-1.5 flex-shrink-0">
-                    <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => { setSendTemplate(t); setShowSend(true); }}>
-                      <Send className="h-3 w-3" /> Send
-                    </Button>
-                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setEditTemplate(t)}>
-                      <Edit className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => toggleActive(t)} title={t.is_active ? "Deactivate" : "Activate"}>
-                      {t.is_active ? <CheckCircle className="h-3.5 w-3.5 text-emerald-500" /> : <XCircle className="h-3.5 w-3.5 text-muted-foreground" />}
-                    </Button>
-                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-red-500 hover:text-red-600" onClick={() => deleteTemplate(t.id)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    <div className="flex gap-1.5 flex-shrink-0">
+                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => { setSendTemplate(t); setShowSend(true); }}>
+                        <Send className="h-3 w-3" /> Send
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Preview" onClick={() => setPreviewId(previewId === t.id ? null : t.id)}>
+                        {previewId === t.id ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setEditTemplate(t)}>
+                        <Edit className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => toggleActive(t)} title={t.is_active ? "Deactivate" : "Activate"}>
+                        {t.is_active ? <CheckCircle className="h-3.5 w-3.5 text-emerald-500" /> : <XCircle className="h-3.5 w-3.5 text-muted-foreground" />}
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-red-500 hover:text-red-600" onClick={() => deleteTemplate(t.id)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
+                {previewId === t.id && (
+                  <div className="border-t border-border bg-white p-4">
+                    <p className="text-xs text-muted-foreground mb-2 font-medium">Preview</p>
+                    <div className="text-sm" dangerouslySetInnerHTML={{ __html: t.body_html }} />
+                  </div>
+                )}
               </div>
             ))
           )}

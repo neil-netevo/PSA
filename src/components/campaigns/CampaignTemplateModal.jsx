@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Zap } from "lucide-react";
+import { X, Zap, Eye, Code } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -9,6 +9,16 @@ const CAMPAIGN_TYPES = [
   "Repair Review Request",
   "Trial Service Reminder",
   "General Follow-up",
+];
+
+const TICKET_TYPES = [
+  "",
+  "Managed Services",
+  "Break/Fix Onsite",
+  "Workshop Repair",
+  "Internal IT",
+  "Projects",
+  "Onboarding",
 ];
 
 const PLACEHOLDERS = [
@@ -56,11 +66,13 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
     subject: DEFAULT_SUBJECTS["New Equipment Follow-up"],
     body_html: DEFAULT_BODIES["New Equipment Follow-up"],
     auto_trigger_status: "",
+    auto_trigger_ticket_type: "",
     auto_trigger_delay_hours: 0,
     is_active: true,
     ...template,
   });
   const [saving, setSaving] = useState(false);
+  const [bodyView, setBodyView] = useState("html"); // "html" | "text" | "preview"
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -70,6 +82,13 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
       set("subject", DEFAULT_SUBJECTS[type] || "");
       set("body_html", DEFAULT_BODIES[type] || "");
     }
+  };
+
+  // Strip HTML to plain text
+  const toPlainText = (html) => {
+    const div = document.createElement("div");
+    div.innerHTML = html;
+    return div.innerText || div.textContent || "";
   };
 
   const save = async () => {
@@ -118,26 +137,61 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
             <Input value={form.subject} onChange={e => set("subject", e.target.value)} />
           </div>
 
+          {/* Body editor with view toggle */}
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Email Body (HTML)</label>
-            <div className="flex flex-wrap gap-1.5 mb-2">
-              {PLACEHOLDERS.map(p => (
-                <button key={p.key} type="button" title={p.desc}
-                  onClick={() => set("body_html", form.body_html + p.key)}
-                  className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-mono">
-                  {p.key}
-                </button>
-              ))}
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs text-muted-foreground block">Email Body</label>
+              <div className="flex gap-1 bg-muted rounded-md p-0.5">
+                {[
+                  { key: "html", label: "HTML", icon: Code },
+                  { key: "text", label: "Plain Text", icon: null },
+                  { key: "preview", label: "Preview", icon: Eye },
+                ].map(({ key, label, icon: Icon }) => (
+                  <button key={key} onClick={() => setBodyView(key)}
+                    className={`flex items-center gap-1 text-xs px-2.5 py-1 rounded transition-colors ${bodyView === key ? "bg-card shadow text-foreground font-medium" : "text-muted-foreground hover:text-foreground"}`}>
+                    {Icon && <Icon className="h-3 w-3" />}{label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <textarea
-              value={form.body_html}
-              onChange={e => set("body_html", e.target.value)}
-              rows={12}
-              className="w-full rounded-md bg-background border border-input text-foreground text-xs px-3 py-2 font-mono resize-y"
-              placeholder="<p>Hi {{first_name}},</p>..."
-            />
+
+            {bodyView === "html" && (
+              <>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {PLACEHOLDERS.map(p => (
+                    <button key={p.key} type="button" title={p.desc}
+                      onClick={() => set("body_html", form.body_html + p.key)}
+                      className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-mono">
+                      {p.key}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  value={form.body_html}
+                  onChange={e => set("body_html", e.target.value)}
+                  rows={12}
+                  className="w-full rounded-md bg-background border border-input text-foreground text-xs px-3 py-2 font-mono resize-y"
+                  placeholder="<p>Hi {{first_name}},</p>..."
+                />
+              </>
+            )}
+
+            {bodyView === "text" && (
+              <textarea
+                value={toPlainText(form.body_html)}
+                readOnly
+                rows={12}
+                className="w-full rounded-md bg-muted border border-input text-foreground text-sm px-3 py-2 resize-y cursor-default"
+              />
+            )}
+
+            {bodyView === "preview" && (
+              <div className="border border-border rounded-md bg-white p-4 min-h-48 text-sm"
+                dangerouslySetInnerHTML={{ __html: form.body_html }} />
+            )}
           </div>
 
+          {/* Auto-trigger */}
           <div className="bg-muted/60 border border-border rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2 text-sm font-medium text-foreground">
               <Zap className="h-4 w-4 text-purple-500" /> Auto-Trigger (optional)
@@ -148,6 +202,15 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
                 <Input value={form.auto_trigger_status} onChange={e => set("auto_trigger_status", e.target.value)}
                   placeholder="e.g. Resolved, Completed, Closed" />
                 <p className="text-xs text-muted-foreground mt-1">Exact ticket status name — case sensitive</p>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Only for ticket type (optional)</label>
+                <select value={form.auto_trigger_ticket_type || ""} onChange={e => set("auto_trigger_ticket_type", e.target.value)}
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                  <option value="">Any ticket type</option>
+                  {TICKET_TYPES.filter(t => t).map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+                <p className="text-xs text-muted-foreground mt-1">Leave blank to trigger for all ticket types</p>
               </div>
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Delay (hours after trigger)</label>
