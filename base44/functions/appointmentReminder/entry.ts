@@ -21,8 +21,24 @@ Deno.serve(async (req) => {
 
     for (const appt of allAppointments) {
       try {
+        // Convert both times to user's local timezone (Europe/London) for comparison
+        const userTz = 'Europe/London';
+        const formatter = new Intl.DateTimeFormat('en-GB', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+          timeZone: userTz
+        });
+        
         const startTime = new Date(appt.start_time);
-        const msUntilStart = startTime - now;
+        const nowLocal = new Date(formatter.format(now).replace(/(\d+)\/(\d+)\/(\d+),\s(\d+):(\d+):(\d+)/, '$3-$2-$1T$4:$5:$6'));
+        const startLocal = new Date(formatter.format(startTime).replace(/(\d+)\/(\d+)\/(\d+),\s(\d+):(\d+):(\d+)/, '$3-$2-$1T$4:$5:$6'));
+        
+        const msUntilStart = startLocal - nowLocal;
         const minutesUntilStart = msUntilStart / 60000;
 
         // --- 1. Engineer reminder: 30 mins before ---
@@ -66,9 +82,9 @@ ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
 
         // --- 2. Client morning note: on the day of appointment, between 08:00 and 09:00 ---
         if (!appt.client_morning_note_sent && appt.client_id) {
-          const apptDate = startTime.toDateString();
-          const todayDate = now.toDateString();
-          const hour = now.getHours();
+          const apptDate = startLocal.toDateString();
+          const todayDate = nowLocal.toDateString();
+          const hour = parseInt(formatter.format(now).split(',')[1].trim().split(':')[0], 10);
 
           if (apptDate === todayDate && hour >= 8 && hour < 9) {
             // Get client details
