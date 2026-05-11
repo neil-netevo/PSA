@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Sliders, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart } from "lucide-react";
-// Note: Plus/Trash2 still used for holidays/SLA
-import { useRowHeight, saveRowHeight, ROW_HEIGHT_OPTIONS } from "@/hooks/useRowHeight";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
 import WorkflowManager from "@/components/settings/WorkflowManager";
@@ -35,7 +33,6 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
 export default function Settings() {
   const [tab, setTab] = useState("profile");
-  const { rowHeight } = useRowHeight();
   const [statuses, setStatuses] = useState([]);
   const [workingHours, setWorkingHours] = useState([]);
   const [holidays, setHolidays] = useState([]);
@@ -92,7 +89,6 @@ export default function Settings() {
   const tabs = [
     { key: "profile", label: "My Profile", icon: UserCircle },
     { key: "syncro", label: "Syncro Sync", icon: RefreshCw },
-    { key: "appearance", label: "Appearance", icon: Sliders },
     { key: "statuses", label: "Statuses", icon: Tag },
     { key: "workflows", label: "Workflows", icon: Tag },
     { key: "payment_methods", label: "Payment Methods", icon: Tag },
@@ -133,29 +129,6 @@ export default function Settings() {
       <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-background">
         {tab === "profile" && (
           <UserProfileSettings />
-        )}
-
-        {tab === "appearance" && (
-          <div className="max-w-lg">
-            <h2 className="text-lg font-semibold text-foreground mb-4">Appearance</h2>
-            <div className="bg-card border border-border rounded-xl p-4">
-              <p className="text-sm font-medium text-foreground mb-1">Table Row Height</p>
-              <p className="text-xs text-muted-foreground mb-3">Controls the vertical padding of rows across all list views.</p>
-              <div className="flex gap-3">
-                {ROW_HEIGHT_OPTIONS.map(opt => (
-                  <button key={opt.value} onClick={() => saveRowHeight(opt.value)}
-                    className={`flex-1 flex flex-col items-center gap-2 px-4 py-3 rounded-xl border-2 transition-colors ${rowHeight === opt.value ? "border-blue-600 bg-blue-50" : "border-border bg-background hover:bg-muted"}`}>
-                    <div className="w-full space-y-1">
-                      {[1, 2, 3].map(i => (
-                        <div key={i} className={`bg-muted-foreground/20 rounded w-full ${opt.value === "compact" ? "h-1" : opt.value === "normal" ? "h-1.5" : "h-2.5"}`} />
-                      ))}
-                    </div>
-                    <span className={`text-xs font-medium ${rowHeight === opt.value ? "text-blue-600" : "text-muted-foreground"}`}>{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
         )}
 
         {tab === "statuses" && (
