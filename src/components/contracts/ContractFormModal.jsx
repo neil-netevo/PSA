@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
+import ContractProductPicker from "@/components/contracts/ContractProductPicker";
 
 export default function ContractFormModal({ contract, clients: initialClients, templates, onClose, onSave, embedded = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
@@ -194,6 +195,13 @@ export default function ContractFormModal({ contract, clients: initialClients, t
                 {!form.start_date && <p className="text-xs text-amber-600">⚠ Please set a start date.</p>}
               </div>
             )}
+          </div>
+          <div className="md:col-span-2">
+            <label className="text-xs text-slate-500 mb-1 block">Linked Products</label>
+            <ContractProductPicker
+              selectedIds={form.linked_product_ids || []}
+              onChange={ids => set("linked_product_ids", ids)}
+            />
           </div>
           <div className="md:col-span-2">
             <label className="text-xs text-slate-500 mb-1 block">Contract Content</label>

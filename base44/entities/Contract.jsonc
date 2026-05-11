@@ -72,6 +72,13 @@
       },
       "title": "Services"
     },
+    "linked_product_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Linked Products"
+    },
     "content": {
       "type": "string",
       "title": "Contract Content"
