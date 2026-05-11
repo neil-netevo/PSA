@@ -25,6 +25,7 @@ import AccessoriesField from "@/components/tickets/AccessoriesField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
+import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 
 const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"];
@@ -1293,7 +1294,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                  );
                })()}
               {expandedSections.parts && (
-                <div className="pb-3">
+                <div className="pb-3 space-y-4">
                   <PartsSection
                     parts={form.parts || []}
                     onChange={parts => set("parts", parts)}
@@ -1306,6 +1307,15 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                     }}
                     onSaveTicket={() => save()}
                   />
+                  {(ticket?.id || savedTicketIdRef.current) && (
+                    <div className="border-t border-border pt-4">
+                      <h4 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
+                        <Package className="h-3.5 w-3.5 text-purple-500" />
+                        Third-Party Repairs
+                      </h4>
+                      <ThirdPartyRepairSection ticket={form} />
+                    </div>
+                  )}
                 </div>
               )}
               </div>
