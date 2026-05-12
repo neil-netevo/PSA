@@ -360,9 +360,13 @@ Rules:
               saveTimerRef.current = null;
             }
 
-            // Save complete sections with all properties preserved
+            // Save complete sections with all properties preserved (including layout and compact_mode)
             const payload = {
-              sections: merged.sections,
+              sections: merged.sections.map(s => ({
+                ...s,
+                layout: s.layout,
+                compact_mode: s.compact_mode
+              })),
               subtotal: merged.subtotal,
               vat_amount: merged.vat_amount,
               total: merged.total,
