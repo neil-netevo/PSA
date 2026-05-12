@@ -83,6 +83,19 @@
           "section_total_inc_vat": {
             "type": "number"
           },
+          "layout": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "title": "Layout (1, 2, 3 cols or 'lines')",
+            "default": 2
+          },
+          "compact_mode": {
+            "type": "boolean",
+            "title": "Compact Mode",
+            "default": false
+          },
           "items": {
             "type": "array",
             "items": {
