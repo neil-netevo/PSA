@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import RichTextEditor from "@/components/quotes/RichTextEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Upload, Loader2, X, Image, Link, RefreshCw } from "lucide-react";
 
@@ -99,7 +100,7 @@ export default function ItemEditModal({ item, onSave, onClose }) {
           </div>
           <div className="space-y-1.5">
             <Label>Description (customer-facing)</Label>
-            <Textarea value={form.description || ""} onChange={e => set("description", e.target.value)} className="min-h-[80px]" />
+            <RichTextEditor value={form.description || ""} onChange={v => set("description", v)} />
           </div>
           <div className="space-y-1.5">
             <Label>Technical Specs <span className="text-muted-foreground text-xs">(separate with |)</span></Label>
