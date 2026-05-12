@@ -206,12 +206,15 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                         { n: 2, icon: LayoutGrid, label: "2 col" },
                         { n: 3, icon: Columns, label: "3 col" },
                         { n: "lines", icon: List, label: "Lines" },
-                      ].map(({ n, icon: Icon, label }) => (
-                        <button key={n} onClick={() => setSectionLayout(section.id, n)} title={label}
-                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${(section.layout ?? 2) === n ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
-                          <Icon className="w-3 h-3" /> {label}
-                        </button>
-                      ))}
+                      ].map(({ n, icon: Icon, label }) => {
+                        const isSelected = String(section.layout ?? 2) === String(n);
+                        return (
+                          <button key={n} onClick={() => setSectionLayout(section.id, n)} title={label}
+                            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${isSelected ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
+                            <Icon className="w-3 h-3" /> {label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
