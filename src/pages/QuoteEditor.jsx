@@ -265,8 +265,13 @@ Rules:
               Regenerate Text
             </Button>
             <Button variant={editing ? "default" : "outline"} size="sm" className="gap-2"
-              onClick={() => { setEditing(!editing); if (editing) toast.success("Changes saved"); }}>
-              {editing ? <><Save className="w-3.5 h-3.5" /> Save & Close</> : <><Pencil className="w-3.5 h-3.5" /> Edit</>}
+              onClick={() => {
+                if (editing && localQuoteOverride) {
+                  updateMutation.mutate(localQuoteOverride);
+                }
+                setEditing(!editing);
+              }}>
+              {editing ? <><Save className="w-3.5 h-3.5" /> {updateMutation.isPending ? "Saving..." : "Save & Close"}</> : <><Pencil className="w-3.5 h-3.5" /> Edit</>}
             </Button>
           </div>
         </div>
@@ -306,7 +311,6 @@ Rules:
         <QuotePreviewSection quote={quote} editing={editing}
           onUpdate={(data) => {
             setLocalQuoteOverride(prev => ({ ...(prev || fetchedQuote), ...data }));
-            updateMutation.mutate(data);
           }} isStaff={true} />
       </div>
 
