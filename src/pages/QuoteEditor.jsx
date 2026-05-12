@@ -25,6 +25,7 @@ export default function QuoteEditor() {
   const extraEmailRef = useRef(null);
 
   const [localQuoteOverride, setLocalQuoteOverride] = useState(null);
+  const editingRef = useRef(false);
 
   const { data: fetchedQuote, isLoading } = useQuery({
     queryKey: ["quote", id],
@@ -66,7 +67,7 @@ export default function QuoteEditor() {
       }
       return base44.entities.Quote.update(id, data);
     },
-    onSuccess: async () => { await queryClient.refetchQueries({ queryKey: ["quote", id] }); setLocalQuoteOverride(null); toast.success("Saved"); },
+    onSuccess: async () => { await queryClient.refetchQueries({ queryKey: ["quote", id] }); if (!editingRef.current) setLocalQuoteOverride(null); },
   });
 
   const sendMutation = useMutation({
@@ -265,13 +266,8 @@ Rules:
               Regenerate Text
             </Button>
             <Button variant={editing ? "default" : "outline"} size="sm" className="gap-2"
-              onClick={() => {
-                if (editing && localQuoteOverride) {
-                  updateMutation.mutate(localQuoteOverride);
-                }
-                setEditing(!editing);
-              }}>
-              {editing ? <><Save className="w-3.5 h-3.5" /> {updateMutation.isPending ? "Saving..." : "Save & Close"}</> : <><Pencil className="w-3.5 h-3.5" /> Edit</>}
+              onClick={() => { editingRef.current = !editing; setEditing(!editing); }}>
+              {editing ? <><Save className="w-3.5 h-3.5" /> Close Editor</> : <><Pencil className="w-3.5 h-3.5" /> Edit</>}
             </Button>
           </div>
         </div>
@@ -310,7 +306,9 @@ Rules:
 
         <QuotePreviewSection quote={quote} editing={editing}
           onUpdate={(data) => {
-            setLocalQuoteOverride(prev => ({ ...(prev || fetchedQuote), ...data }));
+            const merged = { ...(localQuoteOverride || fetchedQuote), ...data };
+            setLocalQuoteOverride(merged);
+            updateMutation.mutate(data);
           }} isStaff={true} />
       </div>
 
