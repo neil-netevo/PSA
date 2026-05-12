@@ -171,12 +171,12 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                   </div>
                 ) : null}
 
-                {editing && isStaff && (
+                {editing && (
                   <div className="mb-3 flex items-center gap-2 flex-wrap">
-                    <Button size="sm" variant="outline" className="gap-2 text-xs"
+                    {isStaff && <Button size="sm" variant="outline" className="gap-2 text-xs"
                       onClick={() => setAddingToSection(section.id)}>
                       <Plus className="w-3.5 h-3.5" /> Add Product
-                    </Button>
+                    </Button>}
                     <div className="flex items-center gap-1 ml-auto">
                       <span className="text-xs text-muted-foreground mr-1">Layout:</span>
                       {[
