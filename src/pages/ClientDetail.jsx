@@ -95,7 +95,22 @@ export default function ClientDetail() {
       () => base44.entities.ClientContact.filter({ client_id: id }),
       () => base44.entities.RecurringSchedule.filter({ client_id: id }),
     ], 3, 100);
-    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = results.map(r => Array.isArray(r) ? r : []);
+    // Safely extract results, filtering out non-array items and using fallback empties
+    const safeResults = [];
+    let idx = 0;
+    safeResults[0] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // allC
+    safeResults[1] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // t
+    safeResults[2] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // inv
+    safeResults[3] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // q
+    safeResults[4] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // con
+    safeResults[5] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // a
+    safeResults[6] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // nodes
+    safeResults[7] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // creds
+    safeResults[8] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // credAv
+    safeResults[9] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // credPa
+    safeResults[10] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // contactsList
+    safeResults[11] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // rec
+    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = safeResults;
     const foundClient = allC.find(c => c.id === id) || null;
     // If client location is blank, set it to "-"
     if (foundClient && !foundClient.location?.trim()) {
