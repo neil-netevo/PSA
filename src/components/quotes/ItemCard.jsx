@@ -35,7 +35,8 @@ export default function ItemCard({ item, isStaff = false }) {
           {qty > 1 && <span className="text-xs text-muted-foreground flex-shrink-0">×{qty}</span>}
         </div>
 
-        <p className="text-xs text-muted-foreground leading-relaxed mb-3">{item.description}</p>
+        <div className="text-xs text-muted-foreground leading-relaxed mb-3 prose prose-xs max-w-none [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_li]:my-0.5"
+          dangerouslySetInnerHTML={{ __html: item.description || "" }} />
 
         <div className="rounded-lg border border-border bg-muted/30 divide-y divide-border text-xs mb-3">
           <div className="flex justify-between px-3 py-1.5">
