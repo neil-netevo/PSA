@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
 import { X, Upload, Plus, Download, Loader2, Info, Search } from "lucide-react";
@@ -537,9 +538,9 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
       />
     )}
 
-    {showDuplicateWarning && (
-      <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[200] p-4" onMouseDown={e => e.stopPropagation()}>
-        <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-2xl p-5" onMouseDown={e => e.stopPropagation()}>
+    {showDuplicateWarning && createPortal(
+      <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[200] p-4">
+        <div className="bg-white border border-border rounded-xl w-full max-w-md shadow-2xl p-5">
           <h3 className="text-lg font-semibold text-foreground mb-1">Similar Product Found</h3>
           <p className="text-sm text-muted-foreground mb-3">
             The following product(s) with a similar name already exist:
@@ -573,13 +574,14 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
           </div>
           <p className="text-sm text-foreground mb-4">Do you still want to save this product?</p>
           <div className="flex gap-2 justify-end">
-            <Button variant="outline" onMouseDown={e => { e.stopPropagation(); setShowDuplicateWarning(false); }}>Cancel</Button>
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white" onMouseDown={e => { e.stopPropagation(); doSave(); }} disabled={saving}>
+            <Button variant="outline" onClick={() => setShowDuplicateWarning(false)}>Cancel</Button>
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={doSave} disabled={saving}>
               {saving ? "Saving..." : "Save Anyway"}
             </Button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body
     )}
   </>
   );
