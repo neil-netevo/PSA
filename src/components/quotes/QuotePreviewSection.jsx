@@ -32,24 +32,21 @@ function recalcTotals(sections, vatRate = 20) {
 export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff = false, approvedSections = [], approvedItems = {}, sectionNotes = {}, onSectionApprovalChange }) {
   const [expanded, setExpanded] = useState({});
   const [editingItem, setEditingItem] = useState(null);
-  const [localQuote, setLocalQuote] = useState(null);
-  const [addingToSection, setAddingToSection] = useState(null); // sectionId
+  const [addingToSection, setAddingToSection] = useState(null);
 
-
-  const q = localQuote || quote;
+  const q = quote;
   const sections = q.sections || [];
 
-  const toggle = (id) => setExpanded(p => ({ ...p, [id]: p[id] === false ? true : p[id] === undefined ? true : !p[id] }));
-
-  const updateLocal = (patch) => {
-    const updated = { ...(localQuote || quote), ...patch };
-    setLocalQuote(updated);
-    onUpdate && onUpdate(patch);
-  };
+  const toggle = (id) => setExpanded(p => ({ ...p, [id]: !p[id] }));
 
   const updateSectionField = (sectionId, field, value) => {
     const newSections = sections.map(s => s.id === sectionId ? { ...s, [field]: value } : s);
-    updateLocal({ sections: newSections });
+    onUpdate && onUpdate({ sections: newSections });
+  };
+
+  const setSectionLayout = (sectionId, layout) => {
+    const newSections = sections.map(s => s.id === sectionId ? { ...s, layout } : s);
+    onUpdate && onUpdate({ sections: newSections });
   };
 
   const handleItemSave = (sectionId, updatedItem) => {
@@ -57,7 +54,6 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
       s.id !== sectionId ? s : { ...s, items: s.items.map(i => i.id === updatedItem.id ? updatedItem : i) }
     );
     const recalc = recalcTotals(newSections, q.vat_rate || 20);
-    setLocalQuote({ ...(localQuote || quote), ...recalc });
     onUpdate && onUpdate(recalc);
     setEditingItem(null);
   };
@@ -67,7 +63,6 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
       s.id !== sectionId ? s : { ...s, items: [...(s.items || []), newItem] }
     );
     const recalc = recalcTotals(newSections, q.vat_rate || 20);
-    setLocalQuote({ ...(localQuote || quote), ...recalc });
     onUpdate && onUpdate(recalc);
   };
 
@@ -76,7 +71,6 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
       s.id !== sectionId ? s : { ...s, items: (s.items || []).filter(i => i.id !== itemId) }
     );
     const recalc = recalcTotals(newSections, q.vat_rate || 20);
-    setLocalQuote({ ...(localQuote || quote), ...recalc });
     onUpdate && onUpdate(recalc);
   };
 
@@ -84,7 +78,6 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     if (!window.confirm("Remove this section and all its items?")) return;
     const newSections = sections.filter(s => s.id !== sectionId);
     const recalc = recalcTotals(newSections, q.vat_rate || 20);
-    setLocalQuote({ ...(localQuote || quote), ...recalc });
     onUpdate && onUpdate(recalc);
   };
 
@@ -100,13 +93,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     };
     const newSections = [...sections, newSection];
     const recalc = recalcTotals(newSections, q.vat_rate || 20);
-    setLocalQuote({ ...(localQuote || quote), ...recalc });
     onUpdate && onUpdate(recalc);
-  };
-
-  const setSectionLayout = (sectionId, layout) => {
-    const newSections = sections.map(s => s.id === sectionId ? { ...s, layout } : s);
-    updateLocal({ sections: newSections });
   };
 
   const getColClass = (layout) => {
@@ -140,7 +127,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
           <h3 className="font-bold text-base">Overview</h3>
         </div>
         {editing ? (
-          <RichTextEditor value={q.intro_text || ""} onChange={v => updateLocal({ intro_text: v })} />
+          <RichTextEditor value={q.intro_text || ""} onChange={v => onUpdate && onUpdate({ intro_text: v })} />
         ) : (
           <div className="text-muted-foreground leading-relaxed text-sm prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: q.intro_text || "" }} />
         )}
@@ -274,25 +261,25 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                     </table>
                   </div>
                 ) : (
-                <div className={`grid ${getColClass(section.layout ?? 2)} gap-4`}>
-                  {(section.items || []).map(item => (
-                    <div key={item.id} className="relative group">
-                      <ItemCard item={item} isStaff={isStaff} />
-                      {editing && (
-                        <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => setEditingItem({ sectionId: section.id, itemId: item.id })}
-                            className="bg-primary text-white rounded-lg px-2 py-1 text-xs flex items-center gap-1 shadow-md">
-                            <Pencil className="w-3 h-3" /> Edit
-                          </button>
-                          <button onClick={() => handleRemoveItem(section.id, item.id)}
-                            className="bg-destructive text-white rounded-lg px-2 py-1 text-xs shadow-md">
-                            ✕
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                  <div className={`grid ${getColClass(section.layout ?? 2)} gap-4`}>
+                    {(section.items || []).map(item => (
+                      <div key={item.id} className="relative group">
+                        <ItemCard item={item} isStaff={isStaff} />
+                        {editing && (
+                          <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onClick={() => setEditingItem({ sectionId: section.id, itemId: item.id })}
+                              className="bg-primary text-white rounded-lg px-2 py-1 text-xs flex items-center gap-1 shadow-md">
+                              <Pencil className="w-3 h-3" /> Edit
+                            </button>
+                            <button onClick={() => handleRemoveItem(section.id, item.id)}
+                              className="bg-destructive text-white rounded-lg px-2 py-1 text-xs shadow-md">
+                              ✕
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
 
                 <div className="mt-4 pt-4 border-t border-border space-y-1">
@@ -360,7 +347,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
           <div className="mt-4 pt-4 border-t border-white/20">
             <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1.5">Notes</p>
             {editing ? (
-              <Textarea value={q.notes || ""} onChange={e => updateLocal({ notes: e.target.value })}
+              <Textarea value={q.notes || ""} onChange={e => onUpdate && onUpdate({ notes: e.target.value })}
                 className="bg-white/10 border-white/20 text-white placeholder:text-white/40 text-sm min-h-[80px]"
                 placeholder="Add notes, warranty info, support terms..." />
             ) : (
