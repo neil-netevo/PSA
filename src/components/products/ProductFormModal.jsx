@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
-import { X, Upload, Plus, Download, Loader2, Info } from "lucide-react";
+import { X, Upload, Plus, Download, Loader2, Info, Search } from "lucide-react";
 import TargetProductPicker from "./TargetProductPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -29,10 +29,13 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
   const [similarProducts, setSimilarProducts] = useState([]);
   const [showDuplicateWarning, setShowDuplicateWarning] = useState(false);
   const [vendors, setVendors] = useState([]);
-
   const [suppliers, setSuppliers] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
+  const [relatedSearch, setRelatedSearch] = useState("");
+  const [showRelatedDropdown, setShowRelatedDropdown] = useState(false);
 
   useEffect(() => {
+    base44.entities.Product.list("name", 500).then(setAllProducts).catch(() => {});
     base44.entities.Vendor.list().then(all => {
       setVendors(all.filter(v => v.vendor_type !== "Supplier"));
       setSuppliers(all.filter(v => v.vendor_type === "Supplier"));
@@ -428,6 +431,80 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
               {checkbox("Disabled", "disabled")}
               {checkbox("Can be Asset", "can_be_asset")}
               {checkbox("Can be RMM Device", "can_be_rmm")}
+            </div>
+          </div>
+
+          {/* Section: Related Products */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Related Products</p>
+            <div className="space-y-2">
+              {/* Search input */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  placeholder="Search products to add..."
+                  value={relatedSearch}
+                  onChange={e => { setRelatedSearch(e.target.value); setShowRelatedDropdown(true); }}
+                  onFocus={() => setShowRelatedDropdown(true)}
+                  onBlur={() => setTimeout(() => setShowRelatedDropdown(false), 150)}
+                  className="text-sm pl-9"
+                />
+                {showRelatedDropdown && relatedSearch.trim() && (
+                  <div className="absolute top-full left-0 right-0 mt-1 bg-background border border-input rounded-md shadow-lg z-20 max-h-48 overflow-y-auto">
+                    {allProducts
+                      .filter(p =>
+                        p.id !== product?.id &&
+                        !(form.related_product_ids || []).includes(p.id) &&
+                        (p.name?.toLowerCase().includes(relatedSearch.toLowerCase()) ||
+                         p.sku?.toLowerCase().includes(relatedSearch.toLowerCase()))
+                      )
+                      .slice(0, 10)
+                      .map(p => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onMouseDown={() => {
+                            set("related_product_ids", [...(form.related_product_ids || []), p.id]);
+                            setRelatedSearch("");
+                            setShowRelatedDropdown(false);
+                          }}
+                          className="w-full text-left px-3 py-2 text-sm hover:bg-muted flex items-center gap-3 border-b border-border last:border-0"
+                        >
+                          {p.photo_url && <img src={p.photo_url} className="w-7 h-7 rounded object-cover flex-shrink-0" alt="" />}
+                          <div className="min-w-0">
+                            <p className="font-medium truncate">{p.name}</p>
+                            <p className="text-xs text-muted-foreground">£{(p.sell_price || 0).toFixed(2)}{p.sku ? ` · ${p.sku}` : ""}</p>
+                          </div>
+                        </button>
+                      ))}
+                    {allProducts.filter(p =>
+                      p.id !== product?.id &&
+                      !(form.related_product_ids || []).includes(p.id) &&
+                      (p.name?.toLowerCase().includes(relatedSearch.toLowerCase()) ||
+                       p.sku?.toLowerCase().includes(relatedSearch.toLowerCase()))
+                    ).length === 0 && (
+                      <div className="px-3 py-2 text-sm text-muted-foreground">No products found</div>
+                    )}
+                  </div>
+                )}
+              </div>
+              {/* Selected related products */}
+              <div className="flex flex-wrap gap-2">
+                {(form.related_product_ids || []).map(pid => {
+                  const p = allProducts.find(x => x.id === pid);
+                  if (!p) return null;
+                  return (
+                    <span key={pid} className="flex items-center gap-1.5 px-2 py-1 bg-muted border border-border rounded-lg text-xs text-foreground">
+                      {p.photo_url && <img src={p.photo_url} className="w-4 h-4 rounded object-cover" alt="" />}
+                      {p.name}
+                      <button type="button" onClick={() => set("related_product_ids", (form.related_product_ids || []).filter(id => id !== pid))}
+                        className="text-muted-foreground hover:text-red-500 ml-0.5">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

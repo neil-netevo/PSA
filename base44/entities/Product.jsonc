@@ -173,6 +173,13 @@
       "type": "string",
       "format": "date",
       "title": "Last Ordered Date"
+    },
+    "related_product_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Related Products"
     }
   },
   "required": [
