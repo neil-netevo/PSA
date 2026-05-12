@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Monitor, TrendingUp, ExternalLink } from "lucide-react";
 
-export default function ItemCard({ item, isStaff = false }) {
+export default function ItemCard({ item, isStaff = false, compact = false }) {
   const [showSpecs, setShowSpecs] = useState(false);
 
   const specs = item.tech_specs
@@ -15,6 +15,31 @@ export default function ItemCard({ item, isStaff = false }) {
   const qty = Number(item.quantity || 1);
   const costExVat = Number(item.cost_price_ex_vat || 0);
   const margin = Number(item.margin_percent || 0);
+
+  if (compact) {
+    return (
+      <div className="border border-border rounded-xl bg-background p-4 hover:shadow-md transition-shadow">
+        <div className="flex items-start justify-between gap-3 mb-2">
+          <div className="flex-1 min-w-0">
+            <h4 className="font-bold text-sm leading-tight">{item.name}</h4>
+            {item.description && (
+              <div className="text-xs text-muted-foreground leading-relaxed mt-1 prose prose-xs max-w-none [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_li]:my-0.5"
+                dangerouslySetInnerHTML={{ __html: item.description }} />
+            )}
+          </div>
+          <div className="flex items-center gap-4 flex-shrink-0 text-xs">
+            {qty > 1 && <span className="text-muted-foreground">×{qty}</span>}
+            <span className="font-bold text-primary whitespace-nowrap">£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+          </div>
+        </div>
+        {item.why_needed && (
+          <p className="text-xs text-blue-600 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 mt-2">
+            💡 {item.why_needed}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="border border-border rounded-xl overflow-hidden bg-background hover:shadow-md transition-shadow">

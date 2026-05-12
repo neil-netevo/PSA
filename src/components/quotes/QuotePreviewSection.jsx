@@ -21,8 +21,8 @@ function recalcTotals(sections, vatRate = 20) {
     ...s,
     section_total: parseFloat((s.items || []).reduce((sum, i) => sum + (Number(i.total_price) || 0), 0).toFixed(2)),
     section_total_inc_vat: parseFloat((s.items || []).reduce((sum, i) => sum + (Number(i.total_price_inc_vat) || 0), 0).toFixed(2)),
-    // Preserve layout field
-    layout: s.layout
+    layout: s.layout,
+    compact_mode: s.compact_mode
   }));
   const subtotal = updated.reduce((sum, s) => sum + (Number(s.section_total) || 0), 0);
   const vat_amount = parseFloat((subtotal * (vatRate / 100)).toFixed(2));
@@ -47,6 +47,12 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
 
   const setSectionLayout = (sectionId, layout) => {
     const newSections = sections.map(s => s.id === sectionId ? { ...s, layout } : s);
+    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    onUpdate && onUpdate(recalc);
+  };
+
+  const toggleCompactMode = (sectionId) => {
+    const newSections = sections.map(s => s.id === sectionId ? { ...s, compact_mode: !s.compact_mode } : s);
     const recalc = recalcTotals(newSections, q.vat_rate || 20);
     onUpdate && onUpdate(recalc);
   };
@@ -194,12 +200,16 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                 ) : null}
 
                 {editing && (
-                  <div className="mb-3 flex items-center gap-2 flex-wrap">
-                    {isStaff && <Button size="sm" variant="outline" className="gap-2 text-xs"
-                      onClick={() => setAddingToSection(section.id)}>
-                      <Plus className="w-3.5 h-3.5" /> Add Product
-                    </Button>}
-                    <div className="flex items-center gap-1 ml-auto">
+                   <div className="mb-3 flex items-center gap-2 flex-wrap">
+                     {isStaff && <Button size="sm" variant="outline" className="gap-2 text-xs"
+                       onClick={() => setAddingToSection(section.id)}>
+                       <Plus className="w-3.5 h-3.5" /> Add Product
+                     </Button>}
+                     <Button size="sm" variant={section.compact_mode ? "default" : "outline"} className="text-xs"
+                       onClick={() => toggleCompactMode(section.id)}>
+                       {section.compact_mode ? "Compact: ON" : "Compact: OFF"}
+                     </Button>
+                     <div className="flex items-center gap-1 ml-auto">
                       <span className="text-xs text-muted-foreground mr-1">Layout:</span>
                       {[
                         { n: 1, icon: Square, label: "1 col" },
@@ -266,10 +276,10 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                     </table>
                   </div>
                 ) : (
-                  <div className={`grid ${getColClass(section.layout ?? 2)} gap-4`}>
-                    {(section.items || []).map(item => (
-                      <div key={item.id} className="relative group">
-                        <ItemCard item={item} isStaff={isStaff} />
+                   <div className={`grid ${getColClass(section.layout ?? 2)} gap-4`}>
+                     {(section.items || []).map(item => (
+                       <div key={item.id} className="relative group">
+                         <ItemCard item={item} isStaff={isStaff} compact={section.compact_mode} />
                         {editing && (
                           <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                             <button onClick={() => setEditingItem({ sectionId: section.id, itemId: item.id })}
