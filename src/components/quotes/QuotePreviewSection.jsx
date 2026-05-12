@@ -17,12 +17,11 @@ const stripHtml = (html) => {
 };
 
 function recalcTotals(sections, vatRate = 20) {
-  const updated = sections.map(s => {
-    const items = s.items || [];
-    const section_total = items.reduce((sum, i) => sum + (Number(i.total_price) || 0), 0);
-    const section_total_inc_vat = items.reduce((sum, i) => sum + (Number(i.total_price_inc_vat) || 0), 0);
-    return { ...s, section_total: parseFloat(section_total.toFixed(2)), section_total_inc_vat: parseFloat(section_total_inc_vat.toFixed(2)) };
-  });
+  const updated = sections.map(s => ({
+    ...s,
+    section_total: parseFloat((s.items || []).reduce((sum, i) => sum + (Number(i.total_price) || 0), 0).toFixed(2)),
+    section_total_inc_vat: parseFloat((s.items || []).reduce((sum, i) => sum + (Number(i.total_price_inc_vat) || 0), 0).toFixed(2))
+  }));
   const subtotal = updated.reduce((sum, s) => sum + (Number(s.section_total) || 0), 0);
   const vat_amount = parseFloat((subtotal * (vatRate / 100)).toFixed(2));
   const total = parseFloat((subtotal + vat_amount).toFixed(2));
@@ -47,7 +46,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   const setSectionLayout = (sectionId, layout) => {
     const newSections = sections.map(s => s.id === sectionId ? { ...s, layout } : s);
     const recalc = recalcTotals(newSections, q.vat_rate || 20);
-    onUpdate && onUpdate({ ...recalc, sections: newSections });
+    onUpdate && onUpdate(recalc);
   };
 
   const handleItemSave = (sectionId, updatedItem) => {
