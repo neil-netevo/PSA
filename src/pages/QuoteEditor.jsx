@@ -24,13 +24,18 @@ export default function QuoteEditor() {
   const [extraEmails, setExtraEmails] = useState("");
   const extraEmailRef = useRef(null);
 
-  const { data: quote, isLoading } = useQuery({
+  const [localQuoteOverride, setLocalQuoteOverride] = useState(null);
+
+  const { data: fetchedQuote, isLoading } = useQuery({
     queryKey: ["quote", id],
     queryFn: async () => {
       const results = await base44.entities.Quote.filter({ id });
       return results[0];
     },
+    onSuccess: () => setLocalQuoteOverride(null),
   });
+
+  const quote = localQuoteOverride || fetchedQuote;
 
   const { data: client } = useQuery({
     queryKey: ["client", quote?.client_id],
@@ -61,7 +66,7 @@ export default function QuoteEditor() {
       }
       return base44.entities.Quote.update(id, data);
     },
-    onSuccess: () => { queryClient.refetchQueries({ queryKey: ["quote", id] }); toast.success("Saved"); },
+    onSuccess: () => { setLocalQuoteOverride(null); queryClient.refetchQueries({ queryKey: ["quote", id] }); toast.success("Saved"); },
   });
 
   const sendMutation = useMutation({
@@ -299,7 +304,10 @@ Rules:
         <ApprovalSummary quote={quote} />
 
         <QuotePreviewSection quote={quote} editing={editing}
-          onUpdate={(data) => updateMutation.mutate(data)} isStaff={true} />
+          onUpdate={(data) => {
+            setLocalQuoteOverride(prev => ({ ...(prev || fetchedQuote), ...data }));
+            updateMutation.mutate(data);
+          }} isStaff={true} />
       </div>
 
       {showClone && <CloneQuoteDialog quote={quote} open={showClone} onClose={() => setShowClone(false)} />}
