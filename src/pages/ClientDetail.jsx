@@ -95,13 +95,14 @@ export default function ClientDetail() {
       () => base44.entities.ClientContact.filter({ client_id: id }),
       () => base44.entities.RecurringSchedule.filter({ client_id: id }),
     ], 3, 100);
-    const foundClient = allC.find(c => c.id === id) || null;
+    const safeAllC = Array.isArray(allC) ? allC : [];
+    const foundClient = safeAllC.find(c => c.id === id) || null;
     // If client location is blank, set it to "-"
     if (foundClient && !foundClient.location?.trim()) {
       await base44.entities.Client.update(id, { location: "-" });
       foundClient.location = "-";
     }
-    setAllClients(allC);
+    setAllClients(safeAllC);
     setClient(foundClient);
     setTickets(t);
     setInvoices(inv);
