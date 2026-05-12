@@ -344,8 +344,26 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                     if (form.cost_price > 0) set("sell_price", parseFloat((form.cost_price * (1 + m / 100)).toFixed(2)));
                   }} className="text-sm" />
               </div>
-              {field("Sell Price (£)", "sell_price", "number")}
-              {field("Discount %", "discount_percent", "number")}
+              <div key="sell_price">
+                <label className="text-xs text-muted-foreground mb-1 block">Sell Price (£)</label>
+                <Input type="number" value={form.sell_price ?? 0}
+                  onChange={e => {
+                    const sp = parseFloat(e.target.value) || 0;
+                    set("sell_price", sp);
+                    if (form.cost_price > 0) set("margin_percent", parseFloat(((sp - form.cost_price) / form.cost_price * 100).toFixed(2)));
+                  }} className="text-sm" />
+              </div>
+              <div key="discount_percent">
+                <label className="text-xs text-muted-foreground mb-1 block">Discount %</label>
+                <Input type="number" value={form.discount_percent ?? 0}
+                  onChange={e => set("discount_percent", parseFloat(e.target.value) || 0)}
+                  className="text-sm" />
+                {(form.discount_percent > 0) && (
+                  <p className="text-xs text-orange-600 mt-1">
+                    Discounted: £{(form.sell_price * (1 - (form.discount_percent / 100))).toFixed(2)}
+                  </p>
+                )}
+              </div>
               {field("VAT Rate %", "vat_rate", "number")}
             </div>
           </div>
