@@ -224,49 +224,148 @@ export default function ClientDetail() {
     const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
     const w = window.open("", "_blank");
     w.document.write(`<html><head><title>Invoice ${inv.invoice_number}</title>
-      <style>body{font-family:Arial,sans-serif;padding:40px;color:#333;position:relative}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}.desc-note{font-size:12px;color:#666;margin-top:4px}.company-info{font-size:12px;color:#666;line-height:1.4}.paid-stamp{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);font-size:120px;font-weight:bold;color:rgba(0,128,0,0.15);z-index:-1;white-space:nowrap;pointer-events:none}</style>
-    </head><body>${inv.status === "Paid" ? '<div class="paid-stamp">PAID</div>' : ''}
-      <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:30px">
-        <div style="flex:1"><img src="${logoUrl}" style="height:60px;margin-bottom:10px"/>
-        <div class="company-info">
-          <strong>ClickIT Group Ltd</strong><br>
-          11 Brook Square<br>
-          Rugeley<br>
-          Staffs WS15 2DU<br>
-          <br>
-          REG No. 13934056<br>
-          VAT No. GB314337722
-        </div></div>
-        <div style="text-align:right"><h1 style="margin:0;color:#2563eb">INVOICE</h1><h2 style="margin:5px 0;color:#2563eb">#${inv.invoice_number}</h2><p style="margin:5px 0">Date: ${inv.invoice_date}</p><p style="margin:5px 0">Due: ${inv.due_date || ""}</p>${inv.client_po_ref ? `<p style="margin:5px 0"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}</div>
+      <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; padding: 40px; color: #333; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; gap: 20px; }
+        .company-left { flex: 1; }
+        .company-logo { height: 50px; margin-bottom: 15px; }
+        .company-info { font-size: 11px; line-height: 1.6; color: #333; }
+        .company-info strong { display: block; margin-bottom: 3px; }
+        .header-right { text-align: right; flex: 1; }
+        .invoice-title { color: #2563eb; font-size: 28px; font-weight: bold; margin: 0; }
+        .invoice-number { color: #2563eb; font-size: 18px; margin: 5px 0 15px 0; }
+        .header-info { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; }
+        .header-info div { font-size: 12px; }
+        .header-label { color: #999; font-weight: bold; font-size: 10px; text-transform: uppercase; margin-bottom: 5px; }
+        .header-value { color: #333; font-weight: bold; font-size: 13px; }
+        .bill-to { margin-bottom: 25px; font-size: 11px; }
+        .bill-to strong { display: block; margin-bottom: 8px; color: #2563eb; font-size: 12px; }
+        .items-table { width: 100%; border-collapse: collapse; margin: 25px 0; }
+        .items-table th { background: #2563eb; color: white; padding: 10px; text-align: left; font-size: 12px; font-weight: bold; }
+        .items-table td { padding: 10px; border-bottom: 1px solid #eee; font-size: 11px; }
+        .items-table tr:last-child td { border-bottom: none; }
+        .amount-col { text-align: right; }
+        .qty-col { text-align: center; width: 60px; }
+        .totals { text-align: right; margin-top: 30px; font-size: 12px; }
+        .totals-row { display: flex; justify-content: flex-end; gap: 20px; margin: 8px 0; }
+        .totals-label { width: 100px; color: #999; }
+        .totals-amount { width: 80px; text-align: right; }
+        .total-final { border-top: 2px solid #2563eb; border-bottom: 2px solid #2563eb; padding-top: 8px; padding-bottom: 8px; margin-top: 12px; font-weight: bold; font-size: 14px; }
+        .paid-stamp { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 120px; font-weight: bold; color: rgba(76, 175, 80, 0.15); z-index: -1; }
+        .disclaimer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 10px; line-height: 1.5; }
+        .disclaimer h4 { font-size: 11px; margin-top: 10px; margin-bottom: 5px; }
+        .disclaimer p { margin: 0 0 8px 0; }
+        .disclaimer a { color: #2563eb; }
+      </style>
+    </head><body>
+      ${inv.status === "Paid" ? '<div class="paid-stamp">PAID</div>' : ''}
+      <div class="header">
+        <div class="company-left">
+          <img src="${logoUrl}" class="company-logo" />
+          <div class="company-info">
+            <strong>ClickIT Group Ltd</strong>
+            11 Brook Square<br>
+            Rugeley<br>
+            Staffs WS15 2DU<br>
+            <br>
+            REG No. 13934056<br>
+            VAT No. GB314337722
+          </div>
+        </div>
+        <div class="header-right">
+          <h1 class="invoice-title">INVOICE</h1>
+          <h2 class="invoice-number">#${inv.invoice_number}</h2>
+        </div>
       </div>
-      <div style="margin-bottom:20px;border-top:2px solid #333;padding-top:15px"><strong>Bill To:</strong><br>${client?.company_name || ""}<br>${client?.address_line1 || ""}<br>${client?.city || ""} ${client?.postcode || ""}</div>
-      <table><tr><th>Description</th><th>Qty</th><th>Price</th><th>VAT%</th><th>Total</th></tr>
-        ${(inv.items || []).map(item => `<tr><td>${item.name || item.description || ""}</td><td>${item.qty || 1}</td><td>£${(item.price || 0).toFixed(2)}</td><td>${item.vat_rate || 20}%</td><td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td></tr>`).join("")}
+
+      <div class="header-info">
+        <div>
+          <div class="header-label">Invoice Date</div>
+          <div class="header-value">${inv.invoice_date}</div>
+        </div>
+        <div>
+          <div class="header-label">Due Date</div>
+          <div class="header-value">${inv.due_date || "—"}</div>
+        </div>
+        ${inv.client_po_ref ? `<div><div class="header-label">PO Reference</div><div class="header-value">${inv.client_po_ref}</div></div>` : ''}
+      </div>
+
+      <div class="bill-to">
+        <strong>BILL TO</strong>
+        ${client?.company_name || ""}<br>
+        ${client?.address_line1 || ""}<br>
+        ${client?.city || ""} ${client?.postcode || ""}
+      </div>
+
+      <table class="items-table">
+        <thead><tr>
+          <th>Description</th>
+          <th class="qty-col">QTY</th>
+          <th class="amount-col">Price</th>
+          <th class="amount-col">VAT</th>
+          <th class="amount-col">Total</th>
+        </tr></thead>
+        <tbody>
+          ${(inv.items || []).map(item => `<tr>
+            <td>${item.name || item.description || ""}</td>
+            <td class="qty-col">${item.qty || 1}</td>
+            <td class="amount-col">£${(item.price || 0).toFixed(2)}</td>
+            <td class="amount-col">${item.vat_rate || 20}%</td>
+            <td class="amount-col">£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td>
+          </tr>`).join("")}
+        </tbody>
       </table>
-      <div style="text-align:right;margin-top:20px">
-        <p>Subtotal: £${(inv.subtotal || 0).toFixed(2)}</p>
-        <p>VAT: £${(inv.vat_amount || 0).toFixed(2)}</p>
-        <p class="total">Total: £${(inv.total || 0).toFixed(2)}</p>
-        ${inv.amount_paid ? `<p>Paid: £${inv.amount_paid.toFixed(2)}</p><p>Balance: £${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</p>` : ""}
+
+      <div class="totals">
+        <div class="totals-row">
+          <div class="totals-label">Subtotal</div>
+          <div class="totals-amount">£${(inv.subtotal || 0).toFixed(2)}</div>
+        </div>
+        <div class="totals-row">
+          <div class="totals-label">VAT Total</div>
+          <div class="totals-amount">£${(inv.vat_amount || 0).toFixed(2)}</div>
+        </div>
+        <div class="totals-row total-final">
+          <div class="totals-label">TOTAL</div>
+          <div class="totals-amount">£${(inv.total || 0).toFixed(2)}</div>
+        </div>
+        ${inv.amount_paid ? `<div class="totals-row" style="margin-top: 15px;">
+          <div class="totals-label">Paid</div>
+          <div class="totals-amount">£${inv.amount_paid.toFixed(2)}</div>
+        </div>
+        <div class="totals-row">
+          <div class="totals-label">Balance Due</div>
+          <div class="totals-amount">£${Math.max(0, (inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</div>
+        </div>` : ""}
       </div>
-      ${inv.notes ? `<div style="margin-top:30px;padding-top:20px;border-top:1px solid #ddd"><p><strong>Notes:</strong> ${inv.notes}</p></div>` : ""}
-      <div style="margin-top:40px;padding-top:20px;border-top:2px solid #333;font-size:11px;line-height:1.6;color:#333">
-        <p style="margin:0 0 10px 0"><strong>DISCLAIMER:</strong><br>Cleared payment for all hardware is required prior to the placement of any orders.</p>
-        <p style="margin:0 0 10px 0"><strong>PAYMENT DETAILS:</strong><br>
-        Bank Name: Barclays Bank<br>
-        Account Name: Click IT Group Ltd<br>
-        Account Number: 23904121<br>
-        Sort Code: 20-84-13<br>
-        SWIFTBIC: BUKBGB22<br>
-        IBAN: GB48 BUKB 2084 1323 9041 21<br>
-        <br>
-        Cheques made payable to Click IT Group Ltd<br>
-        or by Direct Debit using GoCardless service click on the link below to setup<br>
-        <a href="https://pay.gocardless.com/AL000052Y2Q9E7" style="color:#2563eb">https://pay.gocardless.com/AL000052Y2Q9E7</a><br>
-        You will then set up a direct debit agreement whereby we invoice via GoCardless then if you are happy with the invoice you agree to pay.</p>
-        <p style="margin:0 0 10px 0"><strong>Queries or Corrections:</strong><br>
-        Any queries or questions to be raised within 5 days of invoice - contact@clickitgroup.co.uk<br>
-        All goods remain the property of Click IT Group Ltd until payment has been received in full</p>
+
+      ${inv.notes ? `<div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 11px;"><strong>Notes:</strong> ${inv.notes}</div>` : ""}
+
+      <div class="disclaimer">
+        <h4>DISCLAIMER</h4>
+        <p>Cleared payment for all hardware is required prior to the placement of any orders.</p>
+
+        <h4>PAYMENT DETAILS</h4>
+        <p>
+          Bank Name: Barclays Bank<br>
+          Account Name: Click IT Group Ltd<br>
+          Account Number: 23904121<br>
+          Sort Code: 20-84-13<br>
+          SWIFTBIC: BUKBGB22<br>
+          IBAN: GB48 BUKB 2084 1323 9041 21<br>
+          <br>
+          Cheques made payable to Click IT Group Ltd<br>
+          or by Direct Debit using GoCardless service click on the link below to setup<br>
+          <a href="https://pay.gocardless.com/AL000052Y2Q9E7">https://pay.gocardless.com/AL000052Y2Q9E7</a><br>
+          You will then set up a direct debit agreement whereby we invoice via GoCardless then if you are happy with the invoice you agree to pay.
+        </p>
+
+        <h4>Queries or Corrections</h4>
+        <p>
+          Any queries or questions to be raised within 5 days of invoice - contact@clickitgroup.co.uk<br>
+          All goods remain the property of Click IT Group Ltd until payment has been received in full
+        </p>
       </div>
     </body></html>`);
     w.document.close();
