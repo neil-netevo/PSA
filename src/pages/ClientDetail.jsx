@@ -81,36 +81,21 @@ export default function ClientDetail() {
 
   const load = async () => {
     setLoading(true);
-    const results = await batchRequests([
-      () => base44.entities.Client.list(),
-      () => base44.entities.Ticket.filter({ client_id: id }),
-      () => base44.entities.Invoice.filter({ client_id: id }),
-      () => base44.entities.Quote.filter({ client_id: id }),
-      () => base44.entities.Contract.filter({ client_id: id }),
-      () => base44.entities.Asset.filter({ client_id: id }),
-      () => base44.entities.RMMNode.list(),
-      () => base44.entities.SecureCredential.filter({ client_id: id }),
-      () => base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
-      () => base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
-      () => base44.entities.ClientContact.filter({ client_id: id }),
-      () => base44.entities.RecurringSchedule.filter({ client_id: id }),
-    ], 3, 100);
-    // Safely extract results, filtering out non-array items and using fallback empties
-    const safeResults = [];
-    let idx = 0;
-    safeResults[0] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // allC
-    safeResults[1] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // t
-    safeResults[2] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // inv
-    safeResults[3] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // q
-    safeResults[4] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // con
-    safeResults[5] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // a
-    safeResults[6] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // nodes
-    safeResults[7] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // creds
-    safeResults[8] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // credAv
-    safeResults[9] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // credPa
-    safeResults[10] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // contactsList
-    safeResults[11] = Array.isArray(results[idx]) ? results[idx] : []; idx++; // rec
-    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = safeResults;
+    try {
+      const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = await Promise.all([
+        base44.entities.Client.list(),
+        base44.entities.Ticket.filter({ client_id: id }),
+        base44.entities.Invoice.filter({ client_id: id }),
+        base44.entities.Quote.filter({ client_id: id }),
+        base44.entities.Contract.filter({ client_id: id }),
+        base44.entities.Asset.filter({ client_id: id }),
+        base44.entities.RMMNode.list(),
+        base44.entities.SecureCredential.filter({ client_id: id }),
+        base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
+        base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
+        base44.entities.ClientContact.filter({ client_id: id }),
+        base44.entities.RecurringSchedule.filter({ client_id: id }),
+      ]);
     const foundClient = allC.find(c => c.id === id) || null;
     // If client location is blank, set it to "-"
     if (foundClient && !foundClient.location?.trim()) {
@@ -128,9 +113,13 @@ export default function ClientDetail() {
     setCredentials(creds);
     setContacts(contactsList);
     setRecurring(rec);
-    const totalCredit = [...credAv, ...credPa].reduce((sum, c) => sum + ((c.amount || 0) - (c.amount_used || 0)), 0);
-    setAvailableCredit(totalCredit);
-    setLoading(false);
+      const totalCredit = [...credAv, ...credPa].reduce((sum, c) => sum + ((c.amount || 0) - (c.amount_used || 0)), 0);
+      setAvailableCredit(totalCredit);
+      setLoading(false);
+    } catch (err) {
+      console.error("Error loading client:", err);
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, [id]);
