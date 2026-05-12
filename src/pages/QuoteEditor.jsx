@@ -71,7 +71,10 @@ export default function QuoteEditor() {
       }
       return base44.entities.Quote.update(id, data);
     },
-    onSuccess: () => {},
+    onSuccess: (savedQuote) => {
+      // Keep localQuoteOverride in sync with what the server confirmed
+      setLocalQuoteOverride(prev => prev ? { ...prev, ...savedQuote } : savedQuote);
+    },
   });
 
   const sendMutation = useMutation({
@@ -332,18 +335,20 @@ Rules:
             const base = localQuoteOverride || fetchedQuote;
             const merged = { ...base, ...data };
             setLocalQuoteOverride(merged);
-            // Debounce saves — always send full sections so layout is never lost
-            if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-            const payload = data.sections
-              ? { ...data, sections: merged.sections, subtotal: merged.subtotal, vat_amount: merged.vat_amount, total: merged.total }
-              : data;
-            pendingSaveRef.current = payload;
-            saveTimerRef.current = setTimeout(() => {
+
+            // Cancel any pending debounce
+            if (saveTimerRef.current) {
+              clearTimeout(saveTimerRef.current);
               saveTimerRef.current = null;
-              const toSave = pendingSaveRef.current;
-              pendingSaveRef.current = null;
-              if (toSave) mutationPromiseRef.current = updateMutation.mutateAsync(toSave).catch(() => {});
-            }, 400);
+            }
+
+            // Always send full sections to preserve layout
+            const payload = data.sections
+              ? { sections: merged.sections, subtotal: merged.subtotal, vat_amount: merged.vat_amount, total: merged.total, intro_text: merged.intro_text, notes: merged.notes }
+              : data;
+
+            // Save immediately — no debounce
+            updateMutation.mutate(payload);
           }} isStaff={true} />
       </div>
 
