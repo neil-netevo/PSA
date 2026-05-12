@@ -28,6 +28,7 @@ export default function QuoteEditor() {
   const editingRef = useRef(false);
   const saveTimerRef = useRef(null);
   const pendingSaveRef = useRef(null);
+  const mutationPromiseRef = useRef(null);
 
   const { data: fetchedQuote, isLoading } = useQuery({
     queryKey: ["quote", id],
@@ -283,7 +284,10 @@ Rules:
                   if (pendingSaveRef.current) {
                     await updateMutation.mutateAsync(pendingSaveRef.current);
                     pendingSaveRef.current = null;
+                  } else if (mutationPromiseRef.current) {
+                    await mutationPromiseRef.current;
                   }
+                  mutationPromiseRef.current = null;
                   await queryClient.refetchQueries({ queryKey: ["quote", id] });
                   setLocalQuoteOverride(null);
                 }
@@ -340,7 +344,7 @@ Rules:
               saveTimerRef.current = null;
               const toSave = pendingSaveRef.current;
               pendingSaveRef.current = null;
-              if (toSave) updateMutation.mutate(toSave);
+              if (toSave) mutationPromiseRef.current = updateMutation.mutateAsync(toSave).catch(() => {});
             }, 400);
           }} isStaff={true} />
       </div>
