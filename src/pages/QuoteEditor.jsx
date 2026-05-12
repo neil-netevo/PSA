@@ -112,18 +112,37 @@ Rules:
 - Return EXACTLY the same number of sections and items in the same order.
 - Use the same section id and item id values.
 - Rewrite intro_text (4-5 paragraphs), section descriptions, item descriptions, why_needed, and notes.
-- Set ALL pricing fields to 0.
 - Write in British English.`,
         response_json_schema: {
           type: "object",
           properties: {
             intro_text: { type: "string" },
-            sections: { type: "array" },
+            sections: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  title: { type: "string" },
+                  description: { type: "string" },
+                  items: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        description: { type: "string" },
+                        why_needed: { type: "string" },
+                        tech_specs: { type: "string" },
+                      }
+                    }
+                  }
+                }
+              }
+            },
             notes: { type: "string" },
           }
         },
-        model: "gemini_3_flash",
-        add_context_from_internet: false,
       });
 
       // Merge text content, preserve existing pricing and IDs
@@ -150,7 +169,12 @@ Rules:
       });
 
       await updateMutation.mutateAsync({ intro_text: aiResult.intro_text, sections: newSections, notes: aiResult.notes });
-    } finally { setRegenerating(false); }
+      toast.success("Quote text regenerated!");
+    } catch (err) {
+      toast.error("Failed to regenerate: " + (err?.message || "Unknown error"));
+    } finally {
+      setRegenerating(false);
+    }
   };
 
   if (isLoading) return (
