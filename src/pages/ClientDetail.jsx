@@ -758,13 +758,16 @@ export default function ClientDetail() {
                           </td>
                           <td className="px-4 py-2.5 font-medium">£{(inv.total || 0).toFixed(2)}</td>
                           <td className="px-4 py-2.5 text-green-600">£{(inv.amount_paid || 0).toFixed(2)}</td>
-                          <td className="px-4 py-2.5 font-medium text-orange-600">£{Math.max(0, (inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</td>
+                          <td className="px-4 py-2.5 font-medium text-orange-600">{(() => {
+                            const bal = Math.max(0, Math.round(((inv.total || 0) - (inv.amount_paid || 0)) * 100) / 100);
+                            return `£${bal.toFixed(2)}`;
+                          })()}</td>
                           <td className="px-4 py-2.5">
                             <div className="flex gap-1">
                               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
                               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
                               <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditInvoice(inv)}>Edit</Button>
-                              {inv.status !== "Paid" && inv.status !== "Cancelled" && (
+                              {inv.status !== "Paid" && inv.status !== "Cancelled" && Math.round(((inv.total || 0) - (inv.amount_paid || 0)) * 100) > 0 && (
                                 <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700" onClick={() => setPaymentInvoice(inv)}>+ Pay</Button>
                               )}
                             </div>
