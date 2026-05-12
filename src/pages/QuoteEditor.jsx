@@ -40,7 +40,17 @@ export default function QuoteEditor() {
     refetchOnWindowFocus: false,
   });
 
-  const quote = localQuoteOverride || fetchedQuote;
+  // Merge fetched quote with local state to preserve layout/compact_mode
+  const quote = localQuoteOverride 
+    ? localQuoteOverride 
+    : (fetchedQuote ? {
+        ...fetchedQuote,
+        sections: (fetchedQuote.sections || []).map((s, idx) => ({
+          ...s,
+          layout: s.layout ?? 2,
+          compact_mode: s.compact_mode || false
+        }))
+      } : null);
 
   const { data: client } = useQuery({
     queryKey: ["client", quote?.client_id],
