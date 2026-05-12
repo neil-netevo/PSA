@@ -72,15 +72,10 @@ export default function QuoteEditor() {
       return base44.entities.Quote.update(id, data);
     },
     onSuccess: (savedQuote) => {
-      // Keep localQuoteOverride in sync, preserving layout fields
-      setLocalQuoteOverride(prev => {
-        if (!prev) return savedQuote;
-        const mergedSections = (savedQuote.sections || []).map(newSec => {
-          const oldSec = (prev.sections || []).find(s => s.id === newSec.id);
-          return oldSec?.layout ? { ...newSec, layout: oldSec.layout } : newSec;
-        });
-        return { ...prev, ...savedQuote, sections: mergedSections };
-      });
+      // Update the query cache with the saved quote (including layout)
+      queryClient.setQueryData(["quote", id], savedQuote);
+      // Update local state to match
+      setLocalQuoteOverride(savedQuote);
     },
   });
 
