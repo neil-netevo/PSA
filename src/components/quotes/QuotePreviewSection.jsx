@@ -10,6 +10,11 @@ import ProductPickerForQuote from "@/components/quotes/ProductPickerForQuote";
 
 const categoryIcon = { hardware: "🖥️", software: "💿", networking: "🌐", services: "🔧", licensing: "📋" };
 
+const stripHtml = (html) => {
+  if (!html) return "";
+  return String(html).replace(/<[^>]*>/g, "");
+};
+
 function recalcTotals(sections, vatRate = 20) {
   const updated = sections.map(s => {
     const items = s.items || [];
@@ -139,7 +144,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
         {editing ? (
           <Textarea value={q.intro_text || ""} onChange={e => updateLocal({ intro_text: e.target.value })} className="min-h-[100px] text-sm" />
         ) : (
-          <p className="text-muted-foreground leading-relaxed text-sm whitespace-pre-line">{q.intro_text}</p>
+          <p className="text-muted-foreground leading-relaxed text-sm whitespace-pre-line">{stripHtml(q.intro_text)}</p>
         )}
       </div>
 
@@ -197,7 +202,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                 ) : section.description ? (
                   <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 mb-4 flex gap-2">
                     <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
-                    <p className="text-sm text-blue-700">{section.description}</p>
+                    <p className="text-sm text-blue-700">{stripHtml(section.description)}</p>
                   </div>
                 ) : null}
 
@@ -244,8 +249,8 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                           return (
                             <tr key={item.id} className="hover:bg-muted/30 transition-colors">
                               <td className="px-4 py-3">
-                                <p className="font-medium text-foreground leading-snug">{item.name}</p>
-                                {item.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{item.description}</p>}
+                                <p className="font-medium text-foreground leading-snug">{stripHtml(item.name)}</p>
+                                {item.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{stripHtml(item.description)}</p>}
                               </td>
                               <td className="px-4 py-3 text-right text-muted-foreground">{qty}</td>
                               <td className="px-4 py-3 text-right font-medium">£{unitEx.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</td>
@@ -361,7 +366,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                 className="bg-white/10 border-white/20 text-white placeholder:text-white/40 text-sm min-h-[80px]"
                 placeholder="Add notes, warranty info, support terms..." />
             ) : (
-              <p className="text-sm text-slate-300 leading-relaxed">{q.notes}</p>
+              <p className="text-sm text-slate-300 leading-relaxed">{stripHtml(q.notes)}</p>
             )}
           </div>
         )}
