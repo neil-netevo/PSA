@@ -26,6 +26,8 @@ export default function QuoteEditor() {
 
   const [localQuoteOverride, setLocalQuoteOverride] = useState(null);
   const editingRef = useRef(false);
+  const saveTimerRef = useRef(null);
+  const pendingSaveRef = useRef(null);
 
   const { data: fetchedQuote, isLoading } = useQuery({
     queryKey: ["quote", id],
@@ -267,10 +269,21 @@ Rules:
             </Button>
             <Button variant={editing ? "default" : "outline"} size="sm" className="gap-2"
               onClick={async () => {
-                const wasEditing = editing;
-                editingRef.current = false;
-                setEditing(false);
-                if (wasEditing) {
+                if (!editing) {
+                  editingRef.current = true;
+                  setEditing(true);
+                } else {
+                  editingRef.current = false;
+                  setEditing(false);
+                  // flush any debounced save before refetch
+                  if (saveTimerRef.current) {
+                    clearTimeout(saveTimerRef.current);
+                    saveTimerRef.current = null;
+                  }
+                  if (pendingSaveRef.current) {
+                    await updateMutation.mutateAsync(pendingSaveRef.current);
+                    pendingSaveRef.current = null;
+                  }
                   await queryClient.refetchQueries({ queryKey: ["quote", id] });
                   setLocalQuoteOverride(null);
                 }
@@ -314,9 +327,21 @@ Rules:
 
         <QuotePreviewSection quote={quote} editing={editing}
           onUpdate={(data) => {
-            const merged = { ...(localQuoteOverride || fetchedQuote), ...data };
+            const base = localQuoteOverride || fetchedQuote;
+            const merged = { ...base, ...data };
             setLocalQuoteOverride(merged);
-            updateMutation.mutate(data);
+            // Debounce saves — always send full sections so layout is never lost
+            if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+            const payload = data.sections
+              ? { ...data, sections: merged.sections, subtotal: merged.subtotal, vat_amount: merged.vat_amount, total: merged.total }
+              : data;
+            pendingSaveRef.current = payload;
+            saveTimerRef.current = setTimeout(() => {
+              saveTimerRef.current = null;
+              const toSave = pendingSaveRef.current;
+              pendingSaveRef.current = null;
+              if (toSave) updateMutation.mutate(toSave);
+            }, 400);
           }} isStaff={true} />
       </div>
 
