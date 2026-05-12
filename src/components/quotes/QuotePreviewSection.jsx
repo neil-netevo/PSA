@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ReactQuill from "react-quill";
 import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square, List, Trash2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -142,9 +143,23 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
           <h3 className="font-bold text-base">Overview</h3>
         </div>
         {editing ? (
-          <Textarea value={q.intro_text || ""} onChange={e => updateLocal({ intro_text: e.target.value })} className="min-h-[100px] text-sm" />
+          <div className="rounded-md border border-input bg-background text-sm">
+            <ReactQuill
+              theme="snow"
+              value={q.intro_text || ""}
+              onChange={v => updateLocal({ intro_text: v })}
+              modules={{ toolbar: [
+                [{ font: [] }, { size: ["small", false, "large", "huge"] }],
+                ["bold", "italic", "underline"],
+                [{ color: [] }],
+                [{ list: "ordered" }, { list: "bullet" }],
+                ["clean"]
+              ]}}
+              style={{ minHeight: "100px" }}
+            />
+          </div>
         ) : (
-          <p className="text-muted-foreground leading-relaxed text-sm whitespace-pre-line">{stripHtml(q.intro_text)}</p>
+          <div className="text-muted-foreground leading-relaxed text-sm prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: q.intro_text || "" }} />
         )}
       </div>
 
