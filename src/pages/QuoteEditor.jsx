@@ -71,11 +71,17 @@ export default function QuoteEditor() {
       }
       return base44.entities.Quote.update(id, data);
     },
-    onSuccess: (savedQuote) => {
-      // Update the query cache with the saved quote (including layout)
-      queryClient.setQueryData(["quote", id], savedQuote);
-      // Update local state to match
-      setLocalQuoteOverride(savedQuote);
+    onSuccess: (savedQuote, variables) => {
+      // Merge savedQuote with the variables we sent to preserve nested properties (layout, compact_mode)
+      const mergedQuote = {
+        ...savedQuote,
+        sections: (savedQuote.sections || []).map((s, idx) => ({
+          ...s,
+          ...(variables.sections?.[idx] || {})
+        }))
+      };
+      queryClient.setQueryData(["quote", id], mergedQuote);
+      setLocalQuoteOverride(mergedQuote);
     },
   });
 
