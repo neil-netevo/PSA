@@ -344,14 +344,9 @@ Rules:
               saveTimerRef.current = null;
             }
 
-            // Include all quote fields including layout and compact_mode in sections
+            // Save complete sections with all properties preserved
             const payload = {
-              sections: merged.sections.map(s => ({
-                ...s,
-                items: s.items || [],
-                layout: s.layout,
-                compact_mode: s.compact_mode
-              })),
+              sections: merged.sections,
               subtotal: merged.subtotal,
               vat_amount: merged.vat_amount,
               total: merged.total,
