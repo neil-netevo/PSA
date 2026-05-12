@@ -158,7 +158,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
 
   return (
     <>
-    <Dialog open onOpenChange={onClose}>
+    <Dialog open onOpenChange={showDuplicateWarning ? undefined : onClose}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0">
         <DialogHeader className="p-4 border-b border-border flex-shrink-0">
           <div className="flex items-center justify-between">
