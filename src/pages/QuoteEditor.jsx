@@ -66,7 +66,7 @@ export default function QuoteEditor() {
       }
       return base44.entities.Quote.update(id, data);
     },
-    onSuccess: () => { setLocalQuoteOverride(null); queryClient.refetchQueries({ queryKey: ["quote", id] }); toast.success("Saved"); },
+    onSuccess: async () => { await queryClient.refetchQueries({ queryKey: ["quote", id] }); setLocalQuoteOverride(null); toast.success("Saved"); },
   });
 
   const sendMutation = useMutation({
