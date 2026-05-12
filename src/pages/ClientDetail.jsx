@@ -873,7 +873,7 @@ export default function ClientDetail() {
       {showEdit && (
         <ClientFormModal
           client={client}
-          allClients={allClients.filter(c => c.id !== id)}
+          allClients={(Array.isArray(allClients) ? allClients : []).filter(c => c.id !== id)}
           onClose={() => setShowEdit(false)}
           onSave={() => { setShowEdit(false); load(); }}
         />
@@ -881,7 +881,7 @@ export default function ClientDetail() {
       {editTicket && (
         <TicketFormModal
           ticket={editTicket?.id ? editTicket : { client_id: id }}
-          clients={allClients}
+          clients={Array.isArray(allClients) ? allClients : []}
           onClose={() => setEditTicket(null)}
           onSave={(opts) => { load(); if (!opts?.noClose) setEditTicket(null); }}
         />
@@ -890,7 +890,7 @@ export default function ClientDetail() {
         <InvoiceFormModal
           invoice={editInvoice?.id ? editInvoice : null}
           client_id={editInvoice?.client_id || id}
-          clients={allClients}
+          clients={Array.isArray(allClients) ? allClients : []}
           onClose={() => setEditInvoice(null)}
           onSave={() => { setEditInvoice(null); load(); }}
         />
@@ -898,14 +898,14 @@ export default function ClientDetail() {
       {paymentInvoice && (
         <RecordPaymentModal
           invoice={paymentInvoice}
-          clients={allClients}
+          clients={Array.isArray(allClients) ? allClients : []}
           onClose={() => setPaymentInvoice(null)}
           onSave={() => { setPaymentInvoice(null); load(); }}
         />
       )}
       {showTakePayment && (
         <TakePaymentModal
-          clients={allClients}
+          clients={Array.isArray(allClients) ? allClients : []}
           initialClientId={id}
           onClose={() => setShowTakePayment(false)}
           onSave={() => setShowTakePayment(false)}
@@ -914,7 +914,7 @@ export default function ClientDetail() {
       {editContract && (
         <ContractFormModal
           contract={editContract}
-          clients={allClients}
+          clients={Array.isArray(allClients) ? allClients : []}
           templates={[]}
           onClose={() => setEditContract(null)}
           onSave={() => { setEditContract(null); load(); }}
@@ -923,7 +923,7 @@ export default function ClientDetail() {
       {editAsset && (
         <AssetFormModal
           asset={editAsset}
-          clients={allClients}
+          clients={Array.isArray(allClients) ? allClients : []}
           onClose={() => setEditAsset(null)}
           onSave={() => { setEditAsset(null); load(); }}
         />
