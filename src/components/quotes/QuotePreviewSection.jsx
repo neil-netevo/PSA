@@ -35,7 +35,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   const [localQuote, setLocalQuote] = useState(null);
   const [addingToSection, setAddingToSection] = useState(null); // sectionId
   const [sectionLayouts, setSectionLayouts] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("quoteSectionLayouts") || "{}"); } catch { return {}; }
+    try { return JSON.parse(localStorage.getItem(`quoteSectionLayouts_${quote?.id || "default"}`) || "{}"); } catch { return {}; }
   });
 
   const q = localQuote || quote;
@@ -109,7 +109,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   const setSectionLayout = (sectionId, layout) => {
     const updated = { ...sectionLayouts, [sectionId]: layout };
     setSectionLayouts(updated);
-    localStorage.setItem("quoteSectionLayouts", JSON.stringify(updated));
+    localStorage.setItem(`quoteSectionLayouts_${quote?.id || "default"}`, JSON.stringify(updated));
   };
 
   const getColClass = (layout) => {
