@@ -72,8 +72,11 @@ export default function QuoteEditor() {
       return base44.entities.Quote.update(id, data);
     },
     onSuccess: (savedQuote) => {
-      // Keep localQuoteOverride in sync with what the server confirmed
-      setLocalQuoteOverride(prev => prev ? { ...prev, ...savedQuote } : savedQuote);
+      // Keep localQuoteOverride in sync, but preserve sections we just saved
+      setLocalQuoteOverride(prev => {
+        if (!prev) return savedQuote;
+        return { ...prev, ...savedQuote, sections: savedQuote.sections || prev.sections };
+      });
     },
   });
 
