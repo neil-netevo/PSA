@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2 } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2, Copy } from "lucide-react";
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,6 +79,15 @@ export default function Products() {
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(p => p.id));
+
+  const cloneProduct = () => {
+    const source = products.find(p => p.id === selected[0]);
+    if (!source) return;
+    const { id, created_date, updated_date, created_by, ...rest } = source;
+    setEditProduct({ ...rest, name: `${rest.name} (Copy)`, sku: "", barcode: "", product_id: "", stock_quantity: 0, _isClone: true });
+    setSelected([]);
+    setShowModal(true);
+  };
 
   const bulkDelete = async () => {
     if (!confirm(`Delete ${selected.length} products?`)) return;
@@ -398,6 +407,9 @@ export default function Products() {
       {pageView === "list" && selected.length > 0 && (
         <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg">
           <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
+          {selected.length === 1 && (
+            <Button size="sm" variant="outline" className="h-7 text-xs text-blue-600 border-blue-300 hover:bg-blue-50" onClick={cloneProduct}><Copy className="h-3.5 w-3.5 mr-1" /> Clone</Button>
+          )}
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Activate</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Deactivate</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-orange-600 border-orange-300 hover:bg-orange-50" onClick={bulkDisable}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Disable</Button>
