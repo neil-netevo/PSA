@@ -159,7 +159,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
 
   return (
     <>
-    <Dialog open onOpenChange={showDuplicateWarning ? undefined : onClose}>
+    <Dialog open modal={!showDuplicateWarning} onOpenChange={showDuplicateWarning ? undefined : onClose}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0">
         <DialogHeader className="p-4 border-b border-border flex-shrink-0">
           <div className="flex items-center justify-between">
@@ -539,8 +539,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
     )}
 
     {showDuplicateWarning && createPortal(
-      <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[200] p-4">
-        <div className="bg-white border border-border rounded-xl w-full max-w-md shadow-2xl p-5">
+      <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[9999] p-4" style={{isolation: 'isolate'}}>
+        <div className="bg-white border border-border rounded-xl w-full max-w-md shadow-2xl p-5" onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
           <h3 className="text-lg font-semibold text-foreground mb-1">Similar Product Found</h3>
           <p className="text-sm text-muted-foreground mb-3">
             The following product(s) with a similar name already exist:
