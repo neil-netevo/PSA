@@ -45,12 +45,23 @@ export default function RichTextEditor({ value, onChange }) {
         {/* Size */}
         <select
           onChange={e => {
+            editorRef.current?.focus();
+            // Use a temporary unique marker to apply font size safely
+            const size = e.target.value;
             const sel = window.getSelection();
             if (!sel || sel.rangeCount === 0) return;
             const range = sel.getRangeAt(0);
+            // Extract contents and wrap in a span
+            const fragment = range.extractContents();
             const span = document.createElement("span");
-            span.style.fontSize = e.target.value;
-            range.surroundContents(span);
+            span.style.fontSize = size;
+            span.appendChild(fragment);
+            range.insertNode(span);
+            // Move selection after inserted node
+            const newRange = document.createRange();
+            newRange.selectNodeContents(span);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
             handleChange();
           }}
           defaultValue=""
