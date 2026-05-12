@@ -70,7 +70,7 @@ export default function QuoteEditor() {
       }
       return base44.entities.Quote.update(id, data);
     },
-    onSuccess: async () => { if (!editingRef.current) { await queryClient.refetchQueries({ queryKey: ["quote", id] }); setLocalQuoteOverride(null); } },
+    onSuccess: () => { if (!editingRef.current) setLocalQuoteOverride(null); },
   });
 
   const sendMutation = useMutation({
@@ -276,20 +276,17 @@ Rules:
                 } else {
                   editingRef.current = false;
                   setEditing(false);
-                  // flush any debounced save before refetch
+                  // flush any pending debounced save
                   if (saveTimerRef.current) {
                     clearTimeout(saveTimerRef.current);
                     saveTimerRef.current = null;
                   }
                   if (pendingSaveRef.current) {
-                    await updateMutation.mutateAsync(pendingSaveRef.current);
+                    const toSave = pendingSaveRef.current;
                     pendingSaveRef.current = null;
-                  } else if (mutationPromiseRef.current) {
-                    await mutationPromiseRef.current;
+                    updateMutation.mutate(toSave);
                   }
-                  mutationPromiseRef.current = null;
-                  await queryClient.refetchQueries({ queryKey: ["quote", id] });
-                  setLocalQuoteOverride(null);
+                  // do NOT refetch — localQuoteOverride is already correct
                 }
               }}>
               {editing ? <><Save className="w-3.5 h-3.5" /> Close Editor</> : <><Pencil className="w-3.5 h-3.5" /> Edit</>}
