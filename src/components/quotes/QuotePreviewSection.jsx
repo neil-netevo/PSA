@@ -46,7 +46,8 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
 
   const setSectionLayout = (sectionId, layout) => {
     const newSections = sections.map(s => s.id === sectionId ? { ...s, layout } : s);
-    onUpdate && onUpdate({ sections: newSections });
+    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    onUpdate && onUpdate({ ...recalc, sections: newSections });
   };
 
   const handleItemSave = (sectionId, updatedItem) => {
