@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square, List } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -28,9 +28,8 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   const [editingItem, setEditingItem] = useState(null);
   const [localQuote, setLocalQuote] = useState(null);
   const [addingToSection, setAddingToSection] = useState(null); // sectionId
-  const [columns, setColumns] = useState(() => {
-    const saved = localStorage.getItem("quoteLayoutColumns");
-    return saved ? parseInt(saved) : 2;
+  const [sectionLayouts, setSectionLayouts] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("quoteSectionLayouts") || "{}"); } catch { return {}; }
   });
 
   const q = localQuote || quote;
@@ -77,12 +76,17 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     onUpdate && onUpdate(recalc);
   };
 
-  const setColumnsAndSave = (n) => {
-    setColumns(n);
-    localStorage.setItem("quoteLayoutColumns", n);
+  const setSectionLayout = (sectionId, layout) => {
+    const updated = { ...sectionLayouts, [sectionId]: layout };
+    setSectionLayouts(updated);
+    localStorage.setItem("quoteSectionLayouts", JSON.stringify(updated));
   };
 
-  const colClass = columns === 1 ? "grid-cols-1" : columns === 3 ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3" : "grid-cols-1 md:grid-cols-2";
+  const getColClass = (layout) => {
+    if (layout === 1) return "grid-cols-1";
+    if (layout === 3) return "grid-cols-1 md:grid-cols-2 lg:grid-cols-3";
+    return "grid-cols-1 md:grid-cols-2";
+  };
 
   const editingItemData = editingItem
     ? sections.find(s => s.id === editingItem.sectionId)?.items?.find(i => i.id === editingItem.itemId)
@@ -179,9 +183,10 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                         { n: 1, icon: Square, label: "1 col" },
                         { n: 2, icon: LayoutGrid, label: "2 col" },
                         { n: 3, icon: Columns, label: "3 col" },
+                        { n: "lines", icon: List, label: "Lines" },
                       ].map(({ n, icon: Icon, label }) => (
-                        <button key={n} onClick={() => setColumnsAndSave(n)} title={label}
-                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${columns === n ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
+                        <button key={n} onClick={() => setSectionLayout(section.id, n)} title={label}
+                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${(sectionLayouts[section.id] ?? 2) === n ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
                           <Icon className="w-3 h-3" /> {label}
                         </button>
                       ))}
@@ -189,7 +194,54 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                   </div>
                 )}
 
-                <div className={`grid ${colClass} gap-4`}>
+                {(sectionLayouts[section.id] ?? 2) === "lines" ? (
+                  <div className="border border-border rounded-xl overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted/60 text-xs text-muted-foreground">
+                        <tr>
+                          <th className="text-left px-4 py-2.5 font-semibold">Item</th>
+                          <th className="text-right px-4 py-2.5 font-semibold w-16">Qty</th>
+                          <th className="text-right px-4 py-2.5 font-semibold w-28">Unit (ex.VAT)</th>
+                          <th className="text-right px-4 py-2.5 font-semibold w-28">Total (inc.VAT)</th>
+                          {editing && <th className="w-20 px-2 py-2.5" />}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {(section.items || []).map(item => {
+                          const qty = Number(item.quantity || 1);
+                          const unitEx = Number(item.unit_price || 0);
+                          const totalInc = Number(item.total_price_inc_vat || (Number(item.total_price || unitEx * qty) * 1.2));
+                          return (
+                            <tr key={item.id} className="hover:bg-muted/30 transition-colors">
+                              <td className="px-4 py-3">
+                                <p className="font-medium text-foreground leading-snug">{item.name}</p>
+                                {item.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{item.description}</p>}
+                              </td>
+                              <td className="px-4 py-3 text-right text-muted-foreground">{qty}</td>
+                              <td className="px-4 py-3 text-right font-medium">£{unitEx.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</td>
+                              <td className="px-4 py-3 text-right font-bold text-primary">£{totalInc.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</td>
+                              {editing && (
+                                <td className="px-2 py-3 text-right">
+                                  <div className="flex items-center gap-1 justify-end">
+                                    <button onClick={() => setEditingItem({ sectionId: section.id, itemId: item.id })}
+                                      className="bg-primary text-white rounded-lg px-2 py-1 text-xs flex items-center gap-1 shadow-sm">
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                    <button onClick={() => handleRemoveItem(section.id, item.id)}
+                                      className="bg-destructive text-white rounded-lg px-2 py-1 text-xs shadow-sm">
+                                      ✕
+                                    </button>
+                                  </div>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                <div className={`grid ${getColClass(sectionLayouts[section.id] ?? 2)} gap-4`}>
                   {(section.items || []).map(item => (
                     <div key={item.id} className="relative group">
                       <ItemCard item={item} isStaff={isStaff} />
@@ -208,6 +260,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                     </div>
                   ))}
                 </div>
+                )}
 
                 <div className="mt-4 pt-4 border-t border-border space-y-1">
                   <div className="flex items-center justify-between text-sm">
