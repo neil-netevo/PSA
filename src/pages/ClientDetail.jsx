@@ -81,7 +81,7 @@ export default function ClientDetail() {
 
   const load = async () => {
     setLoading(true);
-    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = await batchRequests([
+    const results = await batchRequests([
       () => base44.entities.Client.list(),
       () => base44.entities.Ticket.filter({ client_id: id }),
       () => base44.entities.Invoice.filter({ client_id: id }),
@@ -95,14 +95,14 @@ export default function ClientDetail() {
       () => base44.entities.ClientContact.filter({ client_id: id }),
       () => base44.entities.RecurringSchedule.filter({ client_id: id }),
     ], 3, 100);
-    const safeAllC = Array.isArray(allC) ? allC : [];
-    const foundClient = safeAllC.find(c => c.id === id) || null;
+    const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = results.map(r => Array.isArray(r) ? r : []);
+    const foundClient = allC.find(c => c.id === id) || null;
     // If client location is blank, set it to "-"
     if (foundClient && !foundClient.location?.trim()) {
       await base44.entities.Client.update(id, { location: "-" });
       foundClient.location = "-";
     }
-    setAllClients(safeAllC);
+    setAllClients(allC);
     setClient(foundClient);
     setTickets(t);
     setInvoices(inv);
