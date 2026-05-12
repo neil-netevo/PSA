@@ -342,8 +342,15 @@ Rules:
               saveTimerRef.current = null;
             }
 
-            // Send data directly — preserve all section properties including layout
-            const payload = data;
+            // Include all quote fields to avoid losing data
+            const payload = {
+              sections: merged.sections,
+              subtotal: merged.subtotal,
+              vat_amount: merged.vat_amount,
+              total: merged.total,
+              intro_text: merged.intro_text,
+              notes: merged.notes,
+            };
 
             // Save immediately — no debounce
             updateMutation.mutate(payload);
