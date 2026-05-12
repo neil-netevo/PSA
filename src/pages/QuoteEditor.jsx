@@ -342,10 +342,8 @@ Rules:
               saveTimerRef.current = null;
             }
 
-            // Always send full sections to preserve layout
-            const payload = data.sections
-              ? { sections: merged.sections, subtotal: merged.subtotal, vat_amount: merged.vat_amount, total: merged.total, intro_text: merged.intro_text, notes: merged.notes }
-              : data;
+            // Send data directly — preserve all section properties including layout
+            const payload = data;
 
             // Save immediately — no debounce
             updateMutation.mutate(payload);
