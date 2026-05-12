@@ -20,7 +20,9 @@ function recalcTotals(sections, vatRate = 20) {
   const updated = sections.map(s => ({
     ...s,
     section_total: parseFloat((s.items || []).reduce((sum, i) => sum + (Number(i.total_price) || 0), 0).toFixed(2)),
-    section_total_inc_vat: parseFloat((s.items || []).reduce((sum, i) => sum + (Number(i.total_price_inc_vat) || 0), 0).toFixed(2))
+    section_total_inc_vat: parseFloat((s.items || []).reduce((sum, i) => sum + (Number(i.total_price_inc_vat) || 0), 0).toFixed(2)),
+    // Preserve layout field
+    layout: s.layout
   }));
   const subtotal = updated.reduce((sum, s) => sum + (Number(s.section_total) || 0), 0);
   const vat_amount = parseFloat((subtotal * (vatRate / 100)).toFixed(2));
