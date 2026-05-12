@@ -34,9 +34,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   const [editingItem, setEditingItem] = useState(null);
   const [localQuote, setLocalQuote] = useState(null);
   const [addingToSection, setAddingToSection] = useState(null); // sectionId
-  const [sectionLayouts, setSectionLayouts] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(`quoteSectionLayouts_${quote?.id || "default"}`) || "{}"); } catch { return {}; }
-  });
+
 
   const q = localQuote || quote;
   const sections = q.sections || [];
@@ -107,9 +105,8 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   };
 
   const setSectionLayout = (sectionId, layout) => {
-    const updated = { ...sectionLayouts, [sectionId]: layout };
-    setSectionLayouts(updated);
-    localStorage.setItem(`quoteSectionLayouts_${quote?.id || "default"}`, JSON.stringify(updated));
+    const newSections = sections.map(s => s.id === sectionId ? { ...s, layout } : s);
+    updateLocal({ sections: newSections });
   };
 
   const getColClass = (layout) => {
@@ -222,7 +219,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                         { n: "lines", icon: List, label: "Lines" },
                       ].map(({ n, icon: Icon, label }) => (
                         <button key={n} onClick={() => setSectionLayout(section.id, n)} title={label}
-                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${(sectionLayouts[section.id] ?? 2) === n ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
+                          className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${(section.layout ?? 2) === n ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
                           <Icon className="w-3 h-3" /> {label}
                         </button>
                       ))}
@@ -230,7 +227,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                   </div>
                 )}
 
-                {(sectionLayouts[section.id] ?? 2) === "lines" ? (
+                {(section.layout ?? 2) === "lines" ? (
                   <div className="border border-border rounded-xl overflow-hidden">
                     <table className="w-full text-sm">
                       <thead className="bg-muted/60 text-xs text-muted-foreground">
@@ -277,7 +274,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                     </table>
                   </div>
                 ) : (
-                <div className={`grid ${getColClass(sectionLayouts[section.id] ?? 2)} gap-4`}>
+                <div className={`grid ${getColClass(section.layout ?? 2)} gap-4`}>
                   {(section.items || []).map(item => (
                     <div key={item.id} className="relative group">
                       <ItemCard item={item} isStaff={isStaff} />
