@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square, List } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square, List, Trash2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -71,6 +71,30 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     const newSections = sections.map(s =>
       s.id !== sectionId ? s : { ...s, items: (s.items || []).filter(i => i.id !== itemId) }
     );
+    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    setLocalQuote({ ...(localQuote || quote), ...recalc });
+    onUpdate && onUpdate(recalc);
+  };
+
+  const handleRemoveSection = (sectionId) => {
+    if (!window.confirm("Remove this section and all its items?")) return;
+    const newSections = sections.filter(s => s.id !== sectionId);
+    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    setLocalQuote({ ...(localQuote || quote), ...recalc });
+    onUpdate && onUpdate(recalc);
+  };
+
+  const handleAddSection = () => {
+    const newSection = {
+      id: `section_${Date.now()}`,
+      title: "New Section",
+      description: "",
+      category: "services",
+      items: [],
+      section_total: 0,
+      section_total_inc_vat: 0,
+    };
+    const newSections = [...sections, newSection];
     const recalc = recalcTotals(newSections, q.vat_rate || 20);
     setLocalQuote({ ...(localQuote || quote), ...recalc });
     onUpdate && onUpdate(recalc);
@@ -154,6 +178,12 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                   <p className="text-xs text-muted-foreground">inc. VAT</p>
                   <p className="font-bold text-primary">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
                 </div>
+                {editing && (
+                  <button onClick={e => { e.stopPropagation(); handleRemoveSection(section.id); }}
+                    className="p-1.5 rounded-lg text-destructive hover:bg-destructive/10 transition-colors" title="Remove section">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
                 {isOpen ? <ChevronUp className="w-5 h-5 text-muted-foreground" /> : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
               </div>
             </div>
@@ -283,6 +313,14 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
           </div>
         );
       })}
+
+      {/* Add Section */}
+      {editing && (
+        <button onClick={handleAddSection}
+          className="w-full flex items-center justify-center gap-2 py-3 border-2 border-dashed border-border rounded-2xl text-sm text-muted-foreground hover:border-primary hover:text-primary transition-colors">
+          <Plus className="w-4 h-4" /> Add Section
+        </button>
+      )}
 
       {/* Pricing Summary */}
       <div className="bg-slate-800 rounded-2xl p-6 text-white shadow-lg">
