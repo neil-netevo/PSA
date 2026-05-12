@@ -183,8 +183,8 @@ export default function ClientDetail() {
   const overdueInvoices = invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled" && i.due_date && new Date(i.due_date) < new Date()));
   const hasProblems = openCriticalTickets.length > 0 || overdueInvoices.length > 0;
 
-  const parentClient = allClients.find(c => c.id === client.parent_client_id);
-  const childClients = allClients.filter(c => c.parent_client_id === id && !c.archived);
+  const parentClient = allClients?.find(c => c.id === client.parent_client_id);
+  const childClients = (allClients || []).filter(c => c.parent_client_id === id && !c.archived);
 
   const handleTicketSort = (field) => {
     setTicketSort(s => s.field === field ? { field, dir: s.dir === "asc" ? "desc" : "asc" } : { field, dir: ["created_date", "due_date"].includes(field) ? "desc" : "asc" });
