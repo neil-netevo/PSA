@@ -241,13 +241,11 @@ function EmailEntryScreen({ onConfirm }) {
 
       <div className="w-full max-w-sm relative">
         {/* Logo */}
-        <div className="flex flex-col items-center mb-10">
-          <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center mb-5 shadow-2xl shadow-blue-500/30">
-            <Building2 className="h-8 w-8 text-white" />
-          </div>
-          <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
-          <p className="text-slate-400 text-sm mt-1.5">ClickIT Group Ltd</p>
-        </div>
+         <div className="flex flex-col items-center mb-10">
+           <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT" className="h-16 w-16 rounded-2xl mb-5 shadow-2xl shadow-blue-500/30 object-cover" />
+           <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
+           <p className="text-slate-400 text-sm mt-1.5">ClickIT Group Ltd</p>
+         </div>
 
         <div className="bg-slate-800/50 border border-slate-700/50 rounded-3xl p-7 shadow-2xl backdrop-blur-xl">
           <h2 className="text-white font-semibold text-lg mb-1">Welcome back</h2>
@@ -753,16 +751,14 @@ export default function ClientPortal() {
 
       {/* Header */}
       <div className="bg-slate-900/80 border-b border-slate-800/80 sticky top-0 z-10 backdrop-blur-xl">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/20">
-              <Building2 className="h-4 w-4 text-white" />
-            </div>
-            <div>
-              <p className="text-white font-semibold text-sm leading-none">{clientName}</p>
-              <p className="text-slate-500 text-xs mt-0.5">Client Portal · ClickIT Group</p>
-            </div>
-          </div>
+         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+           <div className="flex items-center gap-3">
+             <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT" className="h-9 w-9 rounded-lg object-cover flex-shrink-0 shadow-lg shadow-blue-500/20" />
+             <div>
+               <p className="text-white font-semibold text-sm leading-none">{clientName}</p>
+               <p className="text-slate-500 text-xs mt-0.5">Client Portal · ClickIT Group</p>
+             </div>
+           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => loadData(clientId)} className="text-slate-500 hover:text-white transition-colors p-2 hover:bg-slate-800 rounded-lg">
               <RefreshCw className="h-4 w-4" />
