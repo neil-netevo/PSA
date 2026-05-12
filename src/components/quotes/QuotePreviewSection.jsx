@@ -1,5 +1,5 @@
 import { useState } from "react";
-import ReactQuill from "react-quill";
+import RichTextEditor from "@/components/quotes/RichTextEditor";
 import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square, List, Trash2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -143,21 +143,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
           <h3 className="font-bold text-base">Overview</h3>
         </div>
         {editing ? (
-          <div className="rounded-md border border-input bg-background text-sm">
-            <ReactQuill
-              theme="snow"
-              value={q.intro_text || ""}
-              onChange={v => updateLocal({ intro_text: v })}
-              modules={{ toolbar: [
-                [{ font: [] }, { size: ["small", false, "large", "huge"] }],
-                ["bold", "italic", "underline"],
-                [{ color: [] }],
-                [{ list: "ordered" }, { list: "bullet" }],
-                ["clean"]
-              ]}}
-              style={{ minHeight: "100px" }}
-            />
-          </div>
+          <RichTextEditor value={q.intro_text || ""} onChange={v => updateLocal({ intro_text: v })} />
         ) : (
           <div className="text-muted-foreground leading-relaxed text-sm prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: q.intro_text || "" }} />
         )}
