@@ -36,7 +36,8 @@ export default function QuoteEditor() {
       const results = await base44.entities.Quote.filter({ id });
       return results[0];
     },
-    onSuccess: () => setLocalQuoteOverride(null),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 
   const quote = localQuoteOverride || fetchedQuote;
