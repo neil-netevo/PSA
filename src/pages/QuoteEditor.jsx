@@ -70,7 +70,10 @@ export default function QuoteEditor() {
       }
       return base44.entities.Quote.update(id, data);
     },
-    onSuccess: () => { if (!editingRef.current) setLocalQuoteOverride(null); },
+    onSuccess: (updated) => {
+      if (updated) queryClient.setQueryData(["quote", id], updated);
+      setLocalQuoteOverride(null);
+    },
   });
 
   const sendMutation = useMutation({
