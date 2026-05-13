@@ -358,15 +358,15 @@ export default function AppLayout() {
           <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={goForward} disabled={!canGoForward} title="Go forward">
             <ArrowRight className="h-4 w-4" />
           </Button>
-          <div ref={searchRef} className="flex-1 flex flex-col gap-0 bg-muted rounded-md px-0 py-0 max-w-md relative">
+          <div ref={searchRef} className={`flex flex-col gap-0 bg-muted rounded-md px-0 py-0 relative transition-all duration-200 ${searchQuery || showSearchResults ? "flex-1 max-w-md" : "w-40 sm:w-48"}`}>
             <div className="flex items-center gap-2 px-3 py-1.5">
-              <Search className="h-4 w-4 text-muted-foreground" />
+              <Search className="h-4 w-4 text-muted-foreground flex-shrink-0" />
               <input 
-                placeholder="Search tickets, clients, assets, products, invoices..." 
-                className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1"
+                placeholder={searchQuery || showSearchResults ? "Search tickets, clients, assets, products, invoices..." : "Search..."} 
+                className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1 min-w-0"
                 value={searchQuery}
                 onChange={handleSearchChange}
-                onFocus={() => searchQuery.trim() && setShowSearchResults(true)}
+                onFocus={() => { setShowSearchResults(true); }}
               />
             </div>
             {showSearchResults && (
