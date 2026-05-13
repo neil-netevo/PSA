@@ -190,8 +190,18 @@ export default function AppLayout() {
         ...invoices.filter(i => i.invoice_number?.toLowerCase().includes(q)).map(i => ({
           type: "Invoice", id: i.id, title: i.invoice_number, path: `/invoices`
         })),
-      ].slice(0, 15);
-      setSearchResults(results);
+      ];
+      // If query looks like a phone number, prioritise client results
+      const looksLikePhone = /^[\d\s\+\-\(\)]{5,}$/.test(query.trim());
+      if (looksLikePhone) {
+        results.sort((a, b) => {
+          const aIsClient = a.type === "Client" ? -1 : 0;
+          const bIsClient = b.type === "Client" ? -1 : 0;
+          return aIsClient - bIsClient;
+        });
+      }
+      const finalResults = results.slice(0, 20);
+      setSearchResults(finalResults);
       setShowSearchResults(true);
     } catch (error) {
       console.error("Search error:", error);
