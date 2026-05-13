@@ -543,9 +543,9 @@ export default function Tickets() {
       )}
 
       <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tickets..." className="pl-9" />
+        <div className={`relative transition-all duration-200 ${search ? "flex-1 min-w-48" : "w-40 sm:w-48"}`}>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground flex-shrink-0" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder={search ? "Search tickets..." : "Search..."} className="pl-9" />
         </div>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
           <option value="All">All Types</option>
