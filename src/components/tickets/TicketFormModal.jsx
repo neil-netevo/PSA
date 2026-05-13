@@ -1155,9 +1155,22 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                   rows={4} placeholder="Describe the issue..."
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
               </div>
-            </div>
+              </div>
 
-            {/* Device Passwords (Workshop Repair & Managed Services) */}
+              {/* AI */}
+              <div className="border-b border-border px-5 bg-background">
+              <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500"
+                isExpanded={expandedSections.ai}
+                hasContent={false}
+                onToggle={() => setExpandedSections(s => ({ ...s, ai: !s.ai }))} />
+              {expandedSections.ai && (
+                <div className="pb-3">
+                  <AISection ticket={form} />
+                </div>
+              )}
+              </div>
+
+              {/* Device Passwords (Workshop Repair & Managed Services) */}
              {(form.ticket_type === "Workshop Repair" || form.ticket_type === "Managed Services") && (
               <div className="border-b border-border px-5 bg-background">
                 <SectionHeading icon={KeyRound} title="Device Passwords" color="text-blue-500"
@@ -1209,19 +1222,6 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
               {expandedSections.comms && (
                 <div className="pb-3">
                   <TicketComms ticketId={ticket?.id || savedTicketIdRef.current} ticket={form} client={client} onPendingChange={handlePendingChange} />
-                </div>
-              )}
-            </div>
-
-            {/* AI */}
-            <div className="border-b border-border px-5 bg-background">
-              <SectionHeading icon={Zap} title="AI Recommendations" color="text-purple-500"
-                isExpanded={expandedSections.ai}
-                hasContent={false}
-                onToggle={() => setExpandedSections(s => ({ ...s, ai: !s.ai }))} />
-              {expandedSections.ai && (
-                <div className="pb-3">
-                  <AISection ticket={form} />
                 </div>
               )}
             </div>
