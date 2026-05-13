@@ -16,6 +16,7 @@ import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
 import TicketComms from "@/components/tickets/TicketComms";
+import ClientFormModal from "@/components/clients/ClientFormModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -858,6 +859,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [appointments, setAppointments] = useState([]);
   const [showAppointmentModal, setShowAppointmentModal] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState(null);
+  const [showNewClientModal, setShowNewClientModal] = useState(false);
 
   // Load note count for comms badge
   useEffect(() => {
@@ -1146,8 +1148,11 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                   <Input value={form.title} onChange={e => set("title", e.target.value)} onBlur={e => { if (e.target.value.trim()) autoSave({ ...form, title: e.target.value.trim() }); }} placeholder="Brief description of the issue" className="bg-background" />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
-                  <ClientSearchPicker selectedClient={client} onSelect={handleSelectClient} />
+                   <div className="flex items-center justify-between gap-2 mb-1">
+                     <label className="text-xs font-medium text-muted-foreground">Client</label>
+                     <Button size="sm" variant="outline" onClick={() => setShowNewClientModal(true)} className="h-5 px-2 text-[10px]">+ New</Button>
+                   </div>
+                   <ClientSearchPicker selectedClient={client} onSelect={handleSelectClient} />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Asset / Device</label>
@@ -1385,6 +1390,15 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
 
   const sidebarModals = (
     <>
+      {showNewClientModal && (
+        <ClientFormModal
+          onClose={() => setShowNewClientModal(false)}
+          onSave={(newClient) => {
+            setShowNewClientModal(false);
+            handleSelectClient(newClient);
+          }}
+        />
+      )}
       {sidebarEditAsset && (
         <AssetFormModal
           asset={sidebarEditAsset}
