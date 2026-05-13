@@ -1150,7 +1150,12 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 </div>
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Description / Issue Details</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-muted-foreground block">Description / Issue Details</label>
+                  <Button size="sm" className="bg-purple-600 hover:bg-purple-700 gap-1.5 text-xs h-7">
+                    <Zap className="h-3.5 w-3.5" /> Analyse with AI
+                  </Button>
+                </div>
                 <textarea value={form.description || ""} onChange={e => set("description", e.target.value)}
                   rows={4} placeholder="Describe the issue..."
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
