@@ -44,6 +44,7 @@ export default function Tickets() {
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState("");
   const urlParams = new URLSearchParams(window.location.search);
+  const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
   const [typeFilter, setTypeFilter] = useState(urlParams.get("type") || "All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
@@ -262,6 +263,7 @@ export default function Tickets() {
   };
 
   const filtered = useMemo(() => tickets
+    .filter(t => !clientFilter || t.client_id === clientFilter)
     .filter(t => {
       const q = search.toLowerCase();
       if (!q) return true;
@@ -292,7 +294,7 @@ export default function Tickets() {
         bv = b.custom_fields?.syncro_created_at || b.created_date || "";
       }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    }), [tickets, clients, search, typeFilter, statusFilter, priorityFilter, assigneeFilter, userProfile, user, sortField, sortDir]);
+    }), [tickets, clients, search, clientFilter, typeFilter, statusFilter, priorityFilter, assigneeFilter, userProfile, user, sortField, sortDir]);
 
   const groupedData = useMemo(() => {
     if (groupBy === "none") return [{ key: "__all__", tickets: filtered }];
@@ -569,6 +571,14 @@ export default function Tickets() {
           <button onClick={() => setAssigneeFilter("me")} className={`px-2 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>Mine</button>
         </div>
       </div>
+
+      {/* Client filter banner */}
+      {clientFilter && (
+        <div className="flex items-center gap-2 px-2 py-1 bg-blue-500/10 border border-blue-500/20 rounded-lg text-xs text-blue-600">
+          <span>Filtered by client: <strong>{clients.find(c => c.id === clientFilter)?.company_name || clientFilter}</strong></span>
+          <button onClick={() => setClientFilter("")} className="ml-auto text-blue-500 hover:text-blue-700 font-medium">✕ Clear</button>
+        </div>
+      )}
 
       {/* Hidden groups restore */}
       {hiddenGroups.length > 0 && (

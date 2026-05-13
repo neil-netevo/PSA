@@ -407,12 +407,12 @@ export default function ClientDetail() {
   const TABS = [
     { key: "overview", label: "Overview", icon: Building2 },
     { key: "contacts", label: `Contacts (${contacts.length})`, icon: User },
-    { key: "tickets", label: `Tickets (${tickets.length})`, icon: ClipboardList },
-    { key: "invoices", label: `Invoices (${invoices.length})`, icon: ReceiptText },
-    { key: "quotes", label: `Quotes (${quotes.length})`, icon: FileText },
-    { key: "contracts", label: `Contracts (${contracts.length})`, icon: Shield },
-    { key: "assets", label: `Assets (${assets.length})`, icon: Monitor },
-    { key: "recurring", label: `Recurring (${recurring.length})`, icon: RefreshCw },
+    { key: "tickets", label: `Tickets (${tickets.length})`, icon: ClipboardList, navPath: `/tickets?client_id=${id}` },
+    { key: "invoices", label: `Invoices (${invoices.length})`, icon: ReceiptText, navPath: `/invoices?client_id=${id}` },
+    { key: "quotes", label: `Quotes (${quotes.length})`, icon: FileText, navPath: `/quotes?client_id=${id}` },
+    { key: "contracts", label: `Contracts (${contracts.length})`, icon: Shield, navPath: `/contracts?client_id=${id}` },
+    { key: "assets", label: `Assets (${assets.length})`, icon: Monitor, navPath: `/assets?client_id=${id}` },
+    { key: "recurring", label: `Recurring (${recurring.length})`, icon: RefreshCw, navPath: `/recurring?client_id=${id}` },
     { key: "credentials", label: `Credentials (${credentials.length})`, icon: Lock },
     { key: "comms", label: "Comms", icon: Mail },
   ];
@@ -533,7 +533,10 @@ export default function ClientDetail() {
       {/* Tabs */}
       <div className="flex gap-0 border-b border-border overflow-x-auto">
         {TABS.map(t => (
-          <button key={t.key} onClick={() => setTab(t.key)}
+          <button key={t.key}
+            onClick={() => setTab(t.key)}
+            onDoubleClick={() => t.navPath && navigate(t.navPath)}
+            title={t.navPath ? "Double-click to open full list view" : undefined}
             className={`px-4 py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === t.key ? "border-blue-500 text-blue-600 font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {t.label}
           </button>
