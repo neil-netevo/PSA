@@ -163,9 +163,18 @@ export default function AppLayout() {
       ]);
       const currentClients = clientsRef.current;
       const results = [
-        ...tickets.filter(t => t.title?.toLowerCase().includes(q) || t.ticket_number?.toLowerCase().includes(q)).map(t => ({
-          type: "Ticket", id: t.id, title: t.title, number: t.ticket_number, path: `/tickets/${t.id}`
-        })),
+        ...tickets.filter(t => {
+          if (t.title?.toLowerCase().includes(q) || t.ticket_number?.toLowerCase().includes(q)) return true;
+          // Also match by client phone number
+          const client = currentClients.find(c => c.id === t.client_id);
+          if (client) {
+            return client.phone?.toLowerCase().includes(q) || client.mobile?.toLowerCase().includes(q) || client.home_phone?.toLowerCase().includes(q);
+          }
+          return false;
+        }).map(t => {
+          const client = currentClients.find(c => c.id === t.client_id);
+          return { type: "Ticket", id: t.id, title: t.title, number: t.ticket_number, subtitle: client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : "", path: `/tickets/${t.id}` };
+        }),
         ...currentClients.filter(c => {
           const fullName = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase().trim();
           return c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || fullName.includes(q) || c.first_name?.toLowerCase().includes(q) || c.last_name?.toLowerCase().includes(q) || c.phone?.toLowerCase().includes(q) || c.mobile?.toLowerCase().includes(q) || c.home_phone?.toLowerCase().includes(q);
@@ -365,7 +374,7 @@ export default function AppLayout() {
                         className="w-full text-left px-4 py-2.5 hover:bg-muted transition-colors flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-foreground truncate">{r.title}</p>
-                          <p className="text-xs text-muted-foreground">{r.type}{r.number ? ` #${r.number}` : ""}{r.email ? ` - ${r.email}` : ""}{r.phone ? ` - ${r.phone}` : ""}{r.tag ? ` - ${r.tag}` : ""}{r.sku ? ` - SKU: ${r.sku}` : ""}{r.barcode ? ` - Barcode: ${r.barcode}` : ""}</p>
+                          <p className="text-xs text-muted-foreground">{r.type}{r.number ? ` #${r.number}` : ""}{r.subtitle ? ` - ${r.subtitle}` : ""}{r.email ? ` - ${r.email}` : ""}{r.phone ? ` - ${r.phone}` : ""}{r.tag ? ` - ${r.tag}` : ""}{r.sku ? ` - SKU: ${r.sku}` : ""}{r.barcode ? ` - Barcode: ${r.barcode}` : ""}</p>
                         </div>
                         <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground ml-2 flex-shrink-0">{r.type}</span>
                       </button>
