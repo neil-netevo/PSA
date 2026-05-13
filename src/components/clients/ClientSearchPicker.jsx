@@ -18,19 +18,33 @@ export function getClientDisplayName(client) {
  * - "Add new client" option when no match found
  * - Auto-selects newly created client and returns to original flow
  */
+// Module-level cache so all picker instances share one fetch
+let _clientCache = null;
+let _clientCachePromise = null;
+
+function getClients() {
+  if (_clientCache) return Promise.resolve(_clientCache);
+  if (_clientCachePromise) return _clientCachePromise;
+  _clientCachePromise = base44.entities.Client.list("company_name", 5000)
+    .then(data => { _clientCache = data; _clientCachePromise = null; return data; })
+    .catch(err => { _clientCachePromise = null; throw err; });
+  return _clientCachePromise;
+}
+
 export default function ClientSearchPicker({ selectedClient, onSelect, placeholder = "Search clients by name, email or phone..." }) {
-  const [clients, setClients] = useState([]);
+  const [clients, setClients] = useState(_clientCache || []);
   const [clientSearch, setClientSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!_clientCache);
   const [showAddClient, setShowAddClient] = useState(false);
   const searchRef = useRef(null);
   const dropdownRef = useRef(null);
 
   useEffect(() => {
+    if (_clientCache) return; // already loaded
     setLoading(true);
-    base44.entities.Client.list("company_name", 5000)
+    getClients()
       .then(setClients)
       .finally(() => setLoading(false));
   }, []);
@@ -91,7 +105,8 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
     }
     // Fallback: reload list (for edit or if client not passed)
     setLoading(true);
-    const updated = await base44.entities.Client.list("company_name", 1000).finally(() => setLoading(false));
+    _clientCache = null;
+    const updated = await getClients().finally(() => setLoading(false));
     setClients(updated);
     setShowAddClient(false);
   };
