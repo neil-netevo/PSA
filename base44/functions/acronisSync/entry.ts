@@ -56,12 +56,35 @@ async function getMyTenantId(baseUrl, accessToken) {
 }
 
 async function listTenants(baseUrl, accessToken, tenantId) {
-  const res = await fetch(`${baseUrl}/tenants?parent_id=${tenantId}&kind=customer`, {
+  // Fetch all child tenants (units/customers) under the root tenant
+  const res = await fetch(`${baseUrl}/tenants?parent_id=${tenantId}`, {
     headers: { "Authorization": `Bearer ${accessToken}` }
   });
   if (!res.ok) throw new Error(`Failed to list tenants: ${res.status}`);
   const data = await res.json();
   return data.items || [];
+}
+
+async function createTenant(baseUrl, accessToken, parentTenantId, name) {
+  const res = await fetch(`${baseUrl}/tenants`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${accessToken}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      name,
+      parent_id: parentTenantId,
+      kind: "customer",
+      customer_type: "default",
+      language: "en"
+    })
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Failed to create tenant (${res.status}): ${err}`);
+  }
+  return await res.json();
 }
 
 async function getTenantUsage(baseUrl, accessToken, tenantUuids) {
@@ -124,6 +147,14 @@ Deno.serve(async (req) => {
       const tenantData = usageItems.find(i => i.tenant === tenant_uuid);
       const summary = summariseUsage(tenantData?.usages || []);
       return Response.json({ summary, raw: tenantData?.usages || [] });
+    }
+
+    // --- Create a new Acronis tenant ---
+    if (action === "createTenant") {
+      const { tenant_name } = body;
+      if (!tenant_name?.trim()) return Response.json({ error: "tenant_name is required" }, { status: 400 });
+      const newTenant = await createTenant(baseUrl, accessToken, myTenantId, tenant_name.trim());
+      return Response.json({ tenant: newTenant });
     }
 
     // --- Sync and save to AcronisClient entity ---

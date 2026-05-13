@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Shield, RefreshCw, Link2, CheckCircle2, AlertCircle, HardDrive, Cpu, Loader2, Plus, Trash2 } from "lucide-react";
+import { Shield, RefreshCw, Link2, CheckCircle2, HardDrive, Cpu, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -32,6 +32,9 @@ export default function AcronisClientPanel({ clientId, clientName }) {
   const [listingTenants, setListingTenants] = useState(false);
   const [availableTenants, setAvailableTenants] = useState([]);
   const [showTenantPicker, setShowTenantPicker] = useState(false);
+  const [showCreateTenant, setShowCreateTenant] = useState(false);
+  const [newTenantName, setNewTenantName] = useState("");
+  const [creatingTenant, setCreatingTenant] = useState(false);
   const [form, setForm] = useState({
     security_provider: "None",
     acronis_tenant_id: "",
@@ -96,6 +99,20 @@ export default function AcronisClientPanel({ clientId, clientName }) {
     setShowTenantPicker(false);
   };
 
+  const createNewTenant = async () => {
+    if (!newTenantName.trim()) return;
+    setCreatingTenant(true);
+    const res = await base44.functions.invoke("acronisSync", { action: "createTenant", tenant_name: newTenantName.trim() });
+    setCreatingTenant(false);
+    if (res.data?.tenant?.id) {
+      setForm(f => ({ ...f, acronis_tenant_id: res.data.tenant.id, acronis_tenant_name: res.data.tenant.name || newTenantName.trim() }));
+      setShowCreateTenant(false);
+      setNewTenantName("");
+    } else {
+      alert("Failed to create tenant: " + (res.data?.error || "Unknown error"));
+    }
+  };
+
   if (loading) return <div className="flex items-center gap-2 text-xs text-muted-foreground p-3"><Loader2 className="h-4 w-4 animate-spin" /> Loading...</div>;
 
   const statusColor = {
@@ -135,7 +152,28 @@ export default function AcronisClientPanel({ clientId, clientName }) {
               {listingTenants ? <Loader2 className="h-3 w-3 animate-spin" /> : <Link2 className="h-3 w-3" />}
               Browse
             </Button>
+            <Button size="sm" variant="outline" onClick={() => { setShowCreateTenant(v => !v); setShowTenantPicker(false); }} className="h-8 text-xs gap-1.5 border-green-500 text-green-600 hover:bg-green-50">
+              <Plus className="h-3 w-3" /> New Tenant
+            </Button>
           </div>
+
+          {/* Create new tenant inline form */}
+          {showCreateTenant && (
+            <div className="flex gap-2 items-center p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700/30 rounded-lg">
+              <Input
+                value={newTenantName}
+                onChange={e => setNewTenantName(e.target.value)}
+                placeholder={`e.g. ${clientName || "Client Name"}`}
+                className="text-xs h-8 flex-1"
+                onKeyDown={e => e.key === "Enter" && createNewTenant()}
+              />
+              <Button size="sm" onClick={createNewTenant} disabled={creatingTenant || !newTenantName.trim()} className="h-8 text-xs bg-green-600 hover:bg-green-700 gap-1.5">
+                {creatingTenant ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+                {creatingTenant ? "Creating..." : "Create"}
+              </Button>
+              <button onClick={() => { setShowCreateTenant(false); setNewTenantName(""); }} className="text-muted-foreground hover:text-foreground text-xs">✕</button>
+            </div>
+          )}
 
           {form.acronis_tenant_name && (
             <p className="text-xs text-blue-700 dark:text-blue-300 flex items-center gap-1">
