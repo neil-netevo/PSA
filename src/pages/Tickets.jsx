@@ -471,10 +471,10 @@ export default function Tickets() {
 
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
-      <div className="flex-shrink-0 px-3 pt-3 space-y-2">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets <span className="text-base font-normal text-muted-foreground">({filtered.length})</span></h1>
+      <div className="flex-shrink-0 px-3 pt-2 space-y-1">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-foreground flex items-center gap-1.5"><Ticket className="h-5 w-5 text-blue-500" /> Tickets <span className="text-sm font-normal text-muted-foreground">({filtered.length})</span></h1>
           <div className="flex gap-2 ml-2">
             <div className="inline-flex items-center gap-1 px-2 py-1 bg-red-500/10 rounded-full border border-red-500/20 text-xs">
               <AlertTriangle className="h-3 w-3 text-red-500" />
@@ -542,31 +542,31 @@ export default function Tickets() {
         </div>
       )}
 
-      <div className="flex gap-3 flex-wrap">
-        <div className={`relative transition-all duration-200 ${search ? "flex-1 min-w-48" : "w-40 sm:w-48"}`}>
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground flex-shrink-0" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder={search ? "Search tickets..." : "Search..."} className="pl-9" />
+      <div className="flex gap-2 flex-wrap items-center text-xs">
+        <div className={`relative transition-all duration-200 ${search ? "flex-1 min-w-48" : "w-36 sm:w-44"}`}>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder={search ? "Search..." : "Search..."} className="pl-8 h-7 text-xs" />
         </div>
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7">
           <option value="All">All Types</option>
           {ticketTypes.map(t => <option key={t}>{t}</option>)}
         </select>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7">
           <option value="All">All Statuses</option>
           {ALL_STATUSES.map(s => <option key={s}>{s}</option>)}
         </select>
         <button
           onClick={() => { const next = !showResolved; setShowResolved(next); load(next); }}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm transition-colors ${showResolved ? "bg-green-500/10 border-green-500/30 text-green-600" : "bg-background border-input text-muted-foreground hover:text-foreground"}`}
+          className={`flex items-center gap-1 px-2 py-1 rounded border text-xs transition-colors h-7 ${showResolved ? "bg-green-500/10 border-green-500/30 text-green-600" : "bg-background border-input text-muted-foreground hover:text-foreground"}`}
         >
-          {showResolved ? "✓ Showing All" : "Active Only"}
+          {showResolved ? "✓ All" : "Active"}
         </button>
-        <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+        <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7">
           {["All", "Critical", "High", "Normal", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>
-        <div className="flex rounded-lg border border-input overflow-hidden text-xs h-9">
-          <button onClick={() => setAssigneeFilter("All")} className={`px-3 transition-colors ${assigneeFilter === "All" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
-          <button onClick={() => setAssigneeFilter("me")} className={`px-3 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>Mine</button>
+        <div className="flex rounded border border-input overflow-hidden text-xs h-7">
+          <button onClick={() => setAssigneeFilter("All")} className={`px-2 transition-colors ${assigneeFilter === "All" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
+          <button onClick={() => setAssigneeFilter("me")} className={`px-2 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>Mine</button>
         </div>
       </div>
 
@@ -584,22 +584,22 @@ export default function Tickets() {
       )}
 
       {/* Group + Sort controls */}
-      <div className="flex gap-3 flex-wrap items-center">
-        <div className="flex items-center gap-2">
-          <Layers className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-          <span className="text-xs text-muted-foreground">Group by</span>
-          <select value={groupBy} onChange={e => setGroupBy(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1.5 h-8">
+      <div className="flex gap-2 flex-wrap items-center text-xs">
+        <div className="flex items-center gap-1.5">
+          <Layers className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+          <span className="text-muted-foreground">Group</span>
+          <select value={groupBy} onChange={e => setGroupBy(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded px-1.5 py-0.5 h-6">
             {GROUP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Sort by</span>
-          <select value={sortField} onChange={e => setSortField(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1.5 h-8">
+        <div className="flex items-center gap-1.5">
+          <span className="text-muted-foreground">Sort</span>
+          <select value={sortField} onChange={e => setSortField(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded px-1.5 py-0.5 h-6">
             {SORT_FIELDS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <select value={sortDir} onChange={e => setSortDir(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1.5 h-8">
-            <option value="desc">Newest first</option>
-            <option value="asc">Oldest first</option>
+          <select value={sortDir} onChange={e => setSortDir(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded px-1.5 py-0.5 h-6">
+            <option value="desc">↓ Newest</option>
+            <option value="asc">↑ Oldest</option>
           </select>
         </div>
       </div>
