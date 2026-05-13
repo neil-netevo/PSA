@@ -1150,20 +1150,10 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 </div>
               </div>
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-muted-foreground block">Description / Issue Details</label>
-                  <Button size="sm" onClick={() => setExpandedSections(s => ({ ...s, ai: !s.ai }))} className="bg-purple-600 hover:bg-purple-700 gap-1.5 text-xs h-7">
-                    <Zap className="h-3.5 w-3.5" /> Analyse with AI
-                  </Button>
-                </div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Description / Issue Details</label>
                 <textarea value={form.description || ""} onChange={e => set("description", e.target.value)}
                   rows={4} placeholder="Describe the issue..."
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
-                {expandedSections.ai && (
-                  <div className="mt-3 pt-3 border-t border-border">
-                    <AISection ticket={form} />
-                  </div>
-                )}
               </div>
               </div>
 
