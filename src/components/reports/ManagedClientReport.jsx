@@ -11,7 +11,9 @@ import { generateManagedReportPdf } from "@/utils/managedReportPdf";
 
 const REPORT_PERIODS = [
   { label: "1 Day",        value: "1d" },
+  { label: "Last Week",    value: "lastweek" },
   { label: "1 Week",       value: "1w" },
+  { label: "Last Month",   value: "lastmonth" },
   { label: "1 Month",      value: "1m" },
   { label: "This Quarter", value: "quarter" },
   { label: "6 Months",     value: "6m" },
@@ -32,6 +34,19 @@ function getPeriodDates(value) {
     case "quarter":  start.setMonth(Math.floor(now.getMonth() / 3) * 3); start.setDate(1); start.setHours(0,0,0,0); break;
     case "6m":       start.setMonth(now.getMonth() - 6); break;
     case "1y":       start.setFullYear(now.getFullYear() - 1); break;
+    case "lastweek": {
+      const day = now.getDay();
+      const diffToMonday = day === 0 ? 6 : day - 1;
+      const thisMonday = new Date(now); thisMonday.setDate(now.getDate() - diffToMonday); thisMonday.setHours(0,0,0,0);
+      const lastMonday = new Date(thisMonday); lastMonday.setDate(thisMonday.getDate() - 7);
+      const lastSunday = new Date(thisMonday); lastSunday.setDate(thisMonday.getDate() - 1);
+      return { from: toDateStr(lastMonday), to: toDateStr(lastSunday) };
+    }
+    case "lastmonth": {
+      const firstOfPrevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const lastOfPrevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+      return { from: toDateStr(firstOfPrevMonth), to: toDateStr(lastOfPrevMonth) };
+    }
     case "lastyear":
       return {
         from: toDateStr(new Date(now.getFullYear() - 1, 0, 1)),
