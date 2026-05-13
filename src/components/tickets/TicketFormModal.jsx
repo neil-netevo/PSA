@@ -74,9 +74,17 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority]];
   const responseHrs = slaPolicy?.[responseKey[ticketPriority]];
+  const [recentTickets, setRecentTickets] = useState([]);
   const [availableCredit, setAvailableCredit] = useState(0);
   const [outstandingBalance, setOutstandingBalance] = useState(0);
   const [outstandingInvoices, setOutstandingInvoices] = useState([]);
+
+  useEffect(() => {
+    if (!client?.id) { setRecentTickets([]); return; }
+    base44.entities.Ticket.filter({ client_id: client.id }, "-updated_date", 10)
+      .then(tickets => setRecentTickets(tickets.filter(t => t.id !== ticketId).slice(0, 6)))
+      .catch(() => {});
+  }, [client?.id, ticketId]);
 
   useEffect(() => {
     if (!client?.id) { setAvailableCredit(0); setOutstandingBalance(0); setOutstandingInvoices([]); return; }
@@ -149,6 +157,32 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
           {client.notes && <p className="text-xs text-muted-foreground pt-1 border-t border-border mt-1">{client.notes}</p>}
         </div>
       </div>
+
+      {recentTickets.length > 0 && (
+        <div className="p-4">
+          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Recent Tickets</p>
+          <div className="space-y-1.5">
+            {recentTickets.map(t => (
+              <button
+                key={t.id}
+                onClick={() => { ticketWindowStore.getWindows().forEach(w => { if (!w.minimised) ticketWindowStore.minimize(w.id); }); window.location.href = `/tickets/${t.id}`; }}
+                className="w-full text-left rounded-lg border border-border bg-muted px-2.5 py-2 hover:bg-accent transition-colors"
+              >
+                <div className="flex items-center justify-between gap-1 mb-0.5">
+                  <span className="text-[10px] font-mono text-muted-foreground">#{t.ticket_number || t.id.slice(0,6)}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                    t.status === "Resolved" || t.status === "Closed" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" :
+                    t.status === "New" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" :
+                    t.priority === "Critical" ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" :
+                    "bg-muted text-muted-foreground"
+                  }`}>{t.status}</span>
+                </div>
+                <p className="text-xs text-foreground leading-tight truncate">{t.title}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {contracts.length > 0 && (
         <div className="p-4">
