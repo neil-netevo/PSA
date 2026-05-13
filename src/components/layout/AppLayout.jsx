@@ -134,7 +134,7 @@ export default function AppLayout() {
   useEffect(() => {
     base44.auth.me().then(setCurrentUser).catch(() => {});
     // Fetch ALL clients for search and CLI matching
-    base44.entities.Client.list('company_name', 2000).then(cl => {
+    base44.entities.Client.list('company_name', 5000).then(cl => {
       setClients(cl);
     }).catch(() => {});
   }, []);
