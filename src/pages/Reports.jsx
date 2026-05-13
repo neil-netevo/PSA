@@ -12,7 +12,9 @@ const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"
 
 const PERIODS = [
   { label: "1 Day", value: "1d" },
+  { label: "Last Week", value: "lastweek" },
   { label: "1 Week", value: "1w" },
+  { label: "Last Month", value: "lastmonth" },
   { label: "1 Month", value: "1m" },
   { label: "This Quarter", value: "quarter" },
   { label: "6 Months", value: "6m" },
@@ -30,6 +32,19 @@ function getPeriodRange(period) {
     case "quarter": start.setMonth(Math.floor(now.getMonth() / 3) * 3); start.setDate(1); start.setHours(0,0,0,0); break;
     case "6m": start.setMonth(now.getMonth() - 6); break;
     case "1y": start.setFullYear(now.getFullYear() - 1); break;
+    case "lastweek": {
+      const dayOfWeek = now.getDay();
+      const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+      const thisMonday = new Date(now); thisMonday.setDate(now.getDate() - diffToMonday); thisMonday.setHours(0,0,0,0);
+      const lastMonday = new Date(thisMonday); lastMonday.setDate(thisMonday.getDate() - 7);
+      const lastSunday = new Date(thisMonday); lastSunday.setDate(thisMonday.getDate() - 1); lastSunday.setHours(23,59,59,999);
+      return { start: lastMonday, end: lastSunday };
+    }
+    case "lastmonth": {
+      const firstOfPrevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1); firstOfPrevMonth.setHours(0,0,0,0);
+      const lastOfPrevMonth = new Date(now.getFullYear(), now.getMonth(), 0); lastOfPrevMonth.setHours(23,59,59,999);
+      return { start: firstOfPrevMonth, end: lastOfPrevMonth };
+    }
     case "lastyear":
       start.setFullYear(now.getFullYear() - 1, 0, 1); start.setHours(0,0,0,0);
       const end = new Date(now.getFullYear() - 1, 11, 31, 23, 59, 59);
