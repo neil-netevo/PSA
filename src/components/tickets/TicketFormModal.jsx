@@ -860,6 +860,8 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [showAppointmentModal, setShowAppointmentModal] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState(null);
   const [showNewClientModal, setShowNewClientModal] = useState(false);
+  const [hasInvoice, setHasInvoice] = useState(false);
+  const [showNoInvoiceWarning, setShowNoInvoiceWarning] = useState(false);
 
   // Load note count for comms badge
   useEffect(() => {
@@ -867,6 +869,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     if (id) {
       base44.entities.TicketNote.filter({ ticket_id: id }).then(n => setCommsNoteCount(n.length)).catch(() => {});
       base44.entities.Appointment.filter({ ticket_id: id }).then(setAppointments).catch(() => {});
+      base44.entities.Invoice.filter({ ticket_id: id }).then(invs => setHasInvoice(invs.length > 0)).catch(() => {});
     }
   }, [ticket?.id]);
 
@@ -1063,6 +1066,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       ticket_id: ticketId,
     });
     setCreatingInvoice(false);
+    setHasInvoice(true);
     alert("Invoice created as Draft — view it in the Invoices section.");
     onSave({ noClose: false });
   };
@@ -1076,9 +1080,15 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const handleSave = () => {
     if (pendingCommsRef.current?.content) {
       setPendingCommsDialog({ action: "save" });
-    } else {
-      save();
+      return;
     }
+    const isResolving = form.status === "Resolved";
+    const hasParts = (form.parts || []).length > 0;
+    if (isResolving && hasParts && !hasInvoice) {
+      setShowNoInvoiceWarning(true);
+      return;
+    }
+    save();
   };
 
   const handleClose = useCallback(() => {
@@ -1419,6 +1429,31 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     </>
   );
 
+  const noInvoiceWarningEl = showNoInvoiceWarning && (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[200] p-4">
+      <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-2xl">
+        <div className="p-5 border-b border-border">
+          <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-amber-500" /> No Invoice Created
+          </h3>
+        </div>
+        <div className="p-5 space-y-3">
+          <p className="text-sm text-foreground">
+            This ticket has parts/services but <strong>no invoice has been created</strong>. Are you sure you want to resolve it without invoicing the customer?
+          </p>
+        </div>
+        <div className="flex justify-end gap-2 p-4 border-t border-border">
+          <Button variant="outline" onClick={() => setShowNoInvoiceWarning(false)}>
+            Go Back &amp; Create Invoice
+          </Button>
+          <Button variant="destructive" onClick={() => { setShowNoInvoiceWarning(false); save(); }}>
+            Resolve Without Invoice
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+
   const pendingCommsDialogEl = pendingCommsDialog && (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[200] p-4">
       <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-2xl">
@@ -1470,6 +1505,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         {mainContent}
         {sidebarModals}
         {appointmentModalEl}
+        {noInvoiceWarningEl}
         {pendingCommsDialogEl}
       </div>
     );
@@ -1494,6 +1530,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       </div>
       {sidebarModals}
       {appointmentModalEl}
+      {noInvoiceWarningEl}
       {pendingCommsDialogEl}
     </div>
   );
