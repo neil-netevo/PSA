@@ -168,9 +168,9 @@ export default function AppLayout() {
         })),
         ...currentClients.filter(c => {
           const fullName = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase().trim();
-          return c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || fullName.includes(q) || c.first_name?.toLowerCase().includes(q) || c.last_name?.toLowerCase().includes(q);
+          return c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || fullName.includes(q) || c.first_name?.toLowerCase().includes(q) || c.last_name?.toLowerCase().includes(q) || c.phone?.toLowerCase().includes(q) || c.mobile?.toLowerCase().includes(q) || c.home_phone?.toLowerCase().includes(q);
         }).map(c => ({
-          type: "Client", id: c.id, title: c.company_name || `${c.first_name} ${c.last_name}`, email: c.email, path: `/clients/${c.id}`
+          type: "Client", id: c.id, title: c.company_name || `${c.first_name} ${c.last_name}`, email: c.email, phone: c.mobile || c.phone, path: `/clients/${c.id}`
         })),
         ...assets.filter(a => (a.name?.toLowerCase().includes(q) || a.asset_tag?.toLowerCase().includes(q)) && a.status !== "Retired").map(a => ({
           type: "Asset", id: a.id, title: a.name, tag: a.asset_tag, path: `/assets?asset_id=${a.id}`
@@ -365,7 +365,7 @@ export default function AppLayout() {
                         className="w-full text-left px-4 py-2.5 hover:bg-muted transition-colors flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-foreground truncate">{r.title}</p>
-                          <p className="text-xs text-muted-foreground">{r.type}{r.number ? ` #${r.number}` : ""}{r.email ? ` - ${r.email}` : ""}{r.tag ? ` - ${r.tag}` : ""}{r.sku ? ` - SKU: ${r.sku}` : ""}{r.barcode ? ` - Barcode: ${r.barcode}` : ""}</p>
+                          <p className="text-xs text-muted-foreground">{r.type}{r.number ? ` #${r.number}` : ""}{r.email ? ` - ${r.email}` : ""}{r.phone ? ` - ${r.phone}` : ""}{r.tag ? ` - ${r.tag}` : ""}{r.sku ? ` - SKU: ${r.sku}` : ""}{r.barcode ? ` - Barcode: ${r.barcode}` : ""}</p>
                         </div>
                         <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground ml-2 flex-shrink-0">{r.type}</span>
                       </button>
