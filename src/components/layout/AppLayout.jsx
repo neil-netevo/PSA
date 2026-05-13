@@ -168,7 +168,7 @@ export default function AppLayout() {
           // Also match by client phone number
           const client = currentClients.find(c => c.id === t.client_id);
           if (client) {
-            return client.phone?.toLowerCase().includes(q) || client.mobile?.toLowerCase().includes(q) || client.home_phone?.toLowerCase().includes(q);
+            return client.phone?.toLowerCase().includes(q) || client.mobile?.toLowerCase().includes(q) || client.home_phone?.toLowerCase().includes(q) || client.caller_id?.toLowerCase().includes(q);
           }
           return false;
         }).map(t => {
@@ -177,7 +177,7 @@ export default function AppLayout() {
         }),
         ...currentClients.filter(c => {
           const fullName = `${c.first_name || ""} ${c.last_name || ""}`.toLowerCase().trim();
-          return c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || fullName.includes(q) || c.first_name?.toLowerCase().includes(q) || c.last_name?.toLowerCase().includes(q) || c.phone?.toLowerCase().includes(q) || c.mobile?.toLowerCase().includes(q) || c.home_phone?.toLowerCase().includes(q);
+          return c.company_name?.toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || fullName.includes(q) || c.first_name?.toLowerCase().includes(q) || c.last_name?.toLowerCase().includes(q) || c.phone?.toLowerCase().includes(q) || c.mobile?.toLowerCase().includes(q) || c.home_phone?.toLowerCase().includes(q) || c.caller_id?.toLowerCase().includes(q);
         }).map(c => ({
           type: "Client", id: c.id, title: c.company_name || `${c.first_name} ${c.last_name}`, email: c.email, phone: c.mobile || c.phone, path: `/clients/${c.id}`
         })),
