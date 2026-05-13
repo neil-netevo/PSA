@@ -120,7 +120,7 @@ function TicketWindow({ win, clients, onRefresh }) {
     : {};
 
   const maximisedStyle = maximised
-    ? { position: "fixed", left: 0, top: 0, width: "100vw", height: "100vh", maxWidth: "none", transform: "none", zIndex: win.zIndex }
+    ? { position: "fixed", left: "14rem", top: 0, width: "calc(100vw - 14rem)", height: "100vh", maxWidth: "none", transform: "none", zIndex: win.zIndex }
     : null;
 
   const modalStyle = pos
