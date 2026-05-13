@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { BarChart2, TrendingUp, ShoppingCart, Ticket, DollarSign, LineChart, AlertCircle } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart as LineChartRecharts, Line } from "recharts";
@@ -45,6 +46,7 @@ function inPeriod(dateStr, range) {
 }
 
 export default function Reports() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState("overview");
   const [period, setPeriod] = useState("1m");
   const [sales, setSales] = useState([]);
@@ -229,6 +231,7 @@ export default function Reports() {
       return invoiceWithExpense && invoiceWithExpense.client_id === c.id;
     }).reduce((s, e) => s + (e.amount || 0), 0);
     return {
+      id: c.id,
       name: c.company_name,
       revenue: clientRevenue,
       expenses: clientExpenses,
@@ -587,32 +590,62 @@ export default function Reports() {
        )}
 
       {tab === "profitability" && (
-         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-           <div className="bg-card border border-border rounded-xl p-4">
-             <h3 className="text-sm font-semibold text-foreground mb-4">Profit by Client (Top 5)</h3>
-             <ResponsiveContainer width="100%" height={250}>
-               <BarChart data={profitByClient} layout="vertical">
-                 <XAxis type="number" tick={tickStyle} />
-                 <YAxis dataKey="name" type="category" tick={tickStyle} width={100} />
-                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, ""]} />
-                 <Bar dataKey="profit" fill="#10b981" radius={[0, 4, 4, 0]} />
-               </BarChart>
-             </ResponsiveContainer>
-           </div>
-           <div className="bg-card border border-border rounded-xl p-4">
-             <h3 className="text-sm font-semibold text-foreground mb-4">Revenue vs Expenses</h3>
-             <ResponsiveContainer width="100%" height={250}>
-               <BarChart data={[{ name: "Total", revenue: totalRevenue, expenses: totalExpenses }]}>
-                 <XAxis dataKey="name" tick={tickStyle} />
-                 <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
-                 <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, ""]} />
-                 <Bar dataKey="revenue" fill="#10b981" radius={[4, 4, 0, 0]} />
-                 <Bar dataKey="expenses" fill="#ef4444" radius={[4, 4, 0, 0]} />
-               </BarChart>
-             </ResponsiveContainer>
-           </div>
-         </div>
-       )}
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-card border border-border rounded-xl p-4">
+              <h3 className="text-sm font-semibold text-foreground mb-4">Profit by Client (Top 5)</h3>
+              <ResponsiveContainer width="100%" height={250}>
+                <BarChart data={profitByClient} layout="vertical">
+                  <XAxis type="number" tick={tickStyle} />
+                  <YAxis dataKey="name" type="category" tick={tickStyle} width={100} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, ""]} />
+                  <Bar dataKey="profit" fill="#10b981" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="bg-card border border-border rounded-xl p-4">
+              <h3 className="text-sm font-semibold text-foreground mb-4">Revenue vs Expenses</h3>
+              <ResponsiveContainer width="100%" height={250}>
+                <BarChart data={[{ name: "Total", revenue: totalRevenue, expenses: totalExpenses }]}>
+                  <XAxis dataKey="name" tick={tickStyle} />
+                  <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={v => [`£${v.toFixed(2)}`, ""]} />
+                  <Bar dataKey="revenue" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expenses" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-border">
+              <h3 className="text-sm font-semibold text-foreground">All Clients by Revenue</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Double-click a row to open the client</p>
+            </div>
+            <table className="w-full text-sm">
+              <thead><tr className="bg-muted border-b border-border text-xs text-muted-foreground">
+                <th className="px-4 py-2 text-left">Client</th>
+                <th className="px-4 py-2 text-right">Revenue</th>
+                <th className="px-4 py-2 text-right">Profit</th>
+              </tr></thead>
+              <tbody>
+                {clients.map(c => {
+                  const clientInvoices = filteredInvoices.filter(i => i.client_id === c.id && i.status === "Paid");
+                  const rev = clientInvoices.reduce((s, i) => s + (i.total || 0), 0);
+                  return rev > 0 ? { id: c.id, name: c.company_name, rev } : null;
+                }).filter(Boolean).sort((a, b) => b.rev - a.rev).map(c => (
+                  <tr key={c.id}
+                    className="border-b border-border hover:bg-muted/50 cursor-pointer"
+                    onDoubleClick={() => navigate(`/clients/${c.id}`)}>
+                    <td className="px-4 py-2.5 font-medium">{c.name}</td>
+                    <td className="px-4 py-2.5 text-right text-green-600 font-semibold">£{c.rev.toFixed(2)}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-muted-foreground">{PERIODS.find(p => p.value === period)?.label}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {tab === "recurring" && (
          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
