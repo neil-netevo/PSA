@@ -24,6 +24,7 @@ import ClientSecurityReportModal from "@/components/clients/ClientSecurityReport
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 import AddressLabelModal from "@/components/shared/AddressLabelModal";
+import AcronisClientPanel from "@/components/acronis/AcronisClientPanel";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -415,6 +416,7 @@ export default function ClientDetail() {
     { key: "recurring", label: `Recurring (${recurring.length})`, icon: RefreshCw, navPath: `/recurring?client_id=${id}` },
     { key: "credentials", label: `Credentials (${credentials.length})`, icon: Lock },
     { key: "comms", label: "Comms", icon: Mail },
+    { key: "security", label: "Security", icon: Shield },
   ];
 
   return (
@@ -978,6 +980,16 @@ export default function ClientDetail() {
 
       {/* Comms */}
       {tab === "comms" && <ClientCommsLogTab clientId={id} />}
+
+      {/* Security / Backup */}
+      {tab === "security" && (
+        <div className="bg-card border border-border rounded-xl p-5">
+          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-4">
+            <Shield className="h-4 w-4 text-blue-500" /> Security &amp; Backup Provider
+          </h3>
+          <AcronisClientPanel clientId={id} clientName={client.company_name} />
+        </div>
+      )}
 
       {showEdit && (
         <ClientFormModal

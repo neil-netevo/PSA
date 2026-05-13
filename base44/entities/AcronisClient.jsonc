@@ -1,0 +1,76 @@
+{
+  "name": "AcronisClient",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "security_provider": {
+      "type": "string",
+      "title": "Security / Backup Provider",
+      "enum": [
+        "Acronis",
+        "Webroot",
+        "None"
+      ],
+      "default": "None"
+    },
+    "acronis_tenant_id": {
+      "type": "string",
+      "title": "Acronis Tenant UUID"
+    },
+    "acronis_tenant_name": {
+      "type": "string",
+      "title": "Acronis Tenant Name"
+    },
+    "last_synced": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Synced"
+    },
+    "backup_storage_bytes": {
+      "type": "number",
+      "title": "Backup Storage (bytes)"
+    },
+    "devices_protected": {
+      "type": "number",
+      "title": "Devices Protected"
+    },
+    "workloads_count": {
+      "type": "number",
+      "title": "Workloads Count"
+    },
+    "last_backup_status": {
+      "type": "string",
+      "title": "Last Backup Status",
+      "enum": [
+        "ok",
+        "warning",
+        "error",
+        "unknown"
+      ],
+      "default": "unknown"
+    },
+    "cyber_protection_enabled": {
+      "type": "boolean",
+      "title": "Cyber Protection Enabled",
+      "default": false
+    },
+    "raw_usages": {
+      "type": "array",
+      "title": "Raw Usage Data",
+      "items": {
+        "type": "object"
+      }
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "client_id",
+    "security_provider"
+  ]
+}
