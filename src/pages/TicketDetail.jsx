@@ -136,6 +136,15 @@ function ClientPicker({ onSelect }) {
 /* ── Left sidebar ── */
 function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId }) {
   const [changing, setChanging] = useState(false);
+  const [recentTickets, setRecentTickets] = useState([]);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!client?.id) return;
+    base44.entities.Ticket.filter({ client_id: client.id }, "-updated_date", 10)
+      .then(tickets => setRecentTickets(tickets.filter(t => t.id !== ticketId).slice(0, 6)))
+      .catch(() => {});
+  }, [client?.id, ticketId]);
   const priorityKey = { Critical: "resolution_time_critical", High: "resolution_time_high", Medium: "resolution_time_medium", Low: "resolution_time_low" };
   const responseKey = { Critical: "response_time_critical", High: "response_time_high", Medium: "response_time_medium", Low: "response_time_low" };
   const resolutionHrs = slaPolicy?.[priorityKey[ticketPriority] || "resolution_time_medium"];
@@ -189,6 +198,33 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
           <ClientPicker onSelect={c => { onAssignClient(c); }} />
         )}
       </div>
+
+      {/* Recent Tickets */}
+      {recentTickets.length > 0 && (
+        <div className="p-4">
+          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Recent Tickets</p>
+          <div className="space-y-1.5">
+            {recentTickets.map(t => (
+              <button
+                key={t.id}
+                onClick={() => navigate(`/tickets/${t.id}`)}
+                className="w-full text-left rounded-lg border border-border bg-muted px-2.5 py-2 hover:bg-accent transition-colors"
+              >
+                <div className="flex items-center justify-between gap-1 mb-0.5">
+                  <span className="text-[10px] font-mono text-muted-foreground">#{t.ticket_number || t.id.slice(0,6)}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                    t.status === "Resolved" || t.status === "Closed" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" :
+                    t.status === "New" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" :
+                    t.priority === "Critical" ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" :
+                    "bg-muted text-muted-foreground"
+                  }`}>{t.status}</span>
+                </div>
+                <p className="text-xs text-foreground leading-tight truncate">{t.title}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Active Contracts */}
       {contracts.length > 0 && (
