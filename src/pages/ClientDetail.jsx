@@ -539,7 +539,7 @@ export default function ClientDetail() {
             onClick={() => setTab(t.key)}
             onDoubleClick={() => t.navPath && navigate(t.navPath)}
             title={t.navPath ? "Double-click to open full list view" : undefined}
-            className={`px-4 py-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${tab === t.key ? "border-blue-500 text-blue-600 font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            className={`px-3 py-1.5 text-xs whitespace-nowrap border-b-2 transition-colors ${tab === t.key ? "border-blue-500 text-blue-600 font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {t.label}
           </button>
         ))}
