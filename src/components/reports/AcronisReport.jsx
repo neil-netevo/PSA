@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Shield, RefreshCw, HardDrive, Cpu, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ const PROVIDER_BADGE = {
 };
 
 export default function AcronisReport() {
+  const navigate = useNavigate();
   const [records, setRecords] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -181,7 +183,8 @@ export default function AcronisReport() {
                 <>
                   <tr key={client.id}
                     className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer"
-                    onClick={() => setExpandedId(isExpanded ? null : client.id)}>
+                    onClick={() => setExpandedId(isExpanded ? null : client.id)}
+                    onDoubleClick={() => navigate(`/clients/${client.id}`)}>
                     <td className="px-4 py-2.5">
                       <p className="text-xs font-medium text-foreground">{client.company_name}</p>
                       <p className="text-[10px] text-muted-foreground">{client.client_type || ""}</p>
@@ -238,7 +241,7 @@ export default function AcronisReport() {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">Click a row to expand raw Acronis usage data. Set provider per-client via the Client Detail page → Security tab.</p>
+      <p className="text-xs text-muted-foreground">Click a row to expand raw Acronis usage data. Double-click to open the client detail page. Set provider per-client via the Client Detail page → Security tab.</p>
     </div>
   );
 }
