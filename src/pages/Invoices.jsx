@@ -23,6 +23,8 @@ export default function Invoices() {
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
+  const urlParams = new URLSearchParams(window.location.search);
+  const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortField, setSortField] = useState("invoice_date");
   const [sortDir, setSortDir] = useState("desc"); // default: newest first
@@ -201,6 +203,7 @@ export default function Invoices() {
 
 
   const filtered = invoices
+    .filter(i => !clientFilter || i.client_id === clientFilter)
     .filter(i => {
       if (!isInPeriod(i.invoice_date)) return false;
       if (filterPeriod === "custom" && !isInCustomRange(i.invoice_date)) return false;
@@ -462,6 +465,12 @@ export default function Invoices() {
         </div>
       )}
 
+      {clientFilter && (
+        <div className="flex items-center gap-2 px-2 py-1 bg-blue-500/10 border border-blue-500/20 rounded-lg text-xs text-blue-600">
+          <span>Filtered by client: <strong>{clients.find(c => c.id === clientFilter)?.company_name || clientFilter}</strong></span>
+          <button onClick={() => setClientFilter("")} className="ml-auto text-blue-500 hover:text-blue-700 font-medium">✕ Clear</button>
+        </div>
+      )}
       <div className="space-y-2">
         <div className="flex gap-2 flex-wrap items-center">
           {/* Period */}
