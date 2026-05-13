@@ -133,12 +133,16 @@ export default function AssetPickerField({ clientId, assetId, onAssetChange }) {
       )}
 
       {selectedAsset && mode === "select" && (
-        <div className="flex items-center gap-2 px-2.5 py-1.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-500/30 rounded-md text-xs text-blue-700 dark:text-blue-300">
-          <Monitor className="h-3.5 w-3.5 flex-shrink-0" />
-          <span className="font-medium">{selectedAsset.name}</span>
-          {selectedAsset.manufacturer && <span className="text-blue-500">· {selectedAsset.manufacturer}</span>}
-          {selectedAsset.model && <span className="text-blue-500">{selectedAsset.model}</span>}
-          {selectedAsset.serial_number && <span className="text-muted-foreground">S/N: {selectedAsset.serial_number}</span>}
+        <div className="flex items-start gap-2 px-2.5 py-1.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-500/30 rounded-md text-xs text-blue-700 dark:text-blue-300">
+          <Monitor className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium truncate">{selectedAsset.name}</p>
+            {(selectedAsset.manufacturer || selectedAsset.model || selectedAsset.serial_number) && (
+              <p className="text-blue-500 truncate text-[10px] mt-0.5">
+                {[selectedAsset.manufacturer, selectedAsset.model, selectedAsset.serial_number ? `S/N: ${selectedAsset.serial_number}` : null].filter(Boolean).join(" · ")}
+              </p>
+            )}
+          </div>
         </div>
       )}
 
