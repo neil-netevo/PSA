@@ -700,9 +700,8 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
      if (!hasContent) return;
      setSaving(true);
      
-     // For workflow: save ticket first (status change), then send communication
-     if (noteType === "workflow" && selectedWorkflowStep) {
-       // Save ticket with new status
+     // Save ticket with new status if a workflow stage is selected (works in SMS, Email, or Workflow tabs)
+     if (selectedWorkflowStep) {
        await base44.entities.Ticket.update(ticketId, { ...ticket, status: selectedWorkflowStep });
      }
      
@@ -760,8 +759,8 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
           })}
         </div>
         <div className="p-3 space-y-2">
-          {/* Workflow stage selector - shown in workflow tab, positioned right */}
-          {noteType === "workflow" && (
+          {/* Workflow stage selector - available in SMS, Email, and Workflow tabs */}
+          {(noteType === "sms" || noteType === "email" || noteType === "workflow") && (
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">Stage:</span>
               <select
@@ -807,8 +806,9 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
               noteType === "public" ? "Write a public note..." :
               noteType === "private" ? "Add a private note..." :
               noteType === "sms" ? "SMS message..." :
+              noteType === "email" ? "Email body..." :
               noteType === "workflow" ? "Workflow update message (auto-filled from stage)..." :
-              "Email body..."
+              "Add note..."
             }
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
