@@ -601,7 +601,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
   }, [noteType, client]);
 
   // Helper function to replace variables in template
-  const replaceTemplateVariables = (template) => {
+  const replaceTemplateVariables = async (template) => {
     if (!template || !ticket || !client) return template;
     
     const vars = {
@@ -630,28 +630,16 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
     
     // Fetch asset data if linked
     if (ticket.asset_id) {
-      base44.entities.Asset.filter({ id: ticket.asset_id }).then(assets => {
+      try {
+        const assets = await base44.entities.Asset.filter({ id: ticket.asset_id });
         const asset = assets[0];
         if (asset) {
-          setContent(prev => {
-            const newVars = {
-              asset_name: asset.name || '',
-              asset_type: asset.asset_type || '',
-              asset_model: asset.model || '',
-              asset_serial: asset.serial_number || '',
-            };
-            let updated = prev;
-            Object.entries(newVars).forEach(([key, value]) => {
-              updated = updated.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value ? value : `**{{${key}}}**`);
-            });
-            // Also update the vars object for the main replacement
-            Object.entries(newVars).forEach(([key, value]) => {
-              vars[key] = value;
-            });
-            return updated;
-          });
+          vars.asset_name = asset.name || '';
+          vars.asset_type = asset.asset_type || '';
+          vars.asset_model = asset.model || '';
+          vars.asset_serial = asset.serial_number || '';
         }
-      }).catch(() => {});
+      } catch (e) {}
     }
     
     // Replace variables in template, highlight unpopulated ones with bold
@@ -695,7 +683,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
     // Use template_message if available, otherwise build from description/actions
     if (templateMessage) {
       // Replace variables in template
-      const populatedMessage = replaceTemplateVariables(templateMessage);
+      const populatedMessage = await replaceTemplateVariables(templateMessage);
       setContent(populatedMessage);
     } else {
       let msg = `📋 Workflow Update: ${step.name}`;
