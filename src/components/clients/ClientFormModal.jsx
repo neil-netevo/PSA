@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
-import { X, Plus, Trash2, User, Link2, Eye, EyeOff } from "lucide-react";
+import { X, Plus, Trash2, User, Link2, Eye, EyeOff, Ticket } from "lucide-react";
 import EmailDomainInput from "@/components/shared/EmailDomainInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,7 +41,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
 
   const [saveError, setSaveError] = useState("");
 
-  const save = async () => {
+  const save = async ({ openNewTicket = false } = {}) => {
     // Derive company_name from first/last if blank
     let company_name = form.company_name?.trim();
     if (!company_name) {
@@ -74,7 +74,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
       }
       const created = await base44.entities.Client.create({ ...sanitized, client_ref: ref });
       setSaving(false);
-      onSave(created);
+      onSave(created, { openNewTicket });
       return;
     }
     setSaving(false);
@@ -125,7 +125,13 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
           <h2 className="text-lg font-semibold text-foreground select-none">{client ? "Edit Client" : "Add Client"}</h2>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+            {!client && (
+              <Button onClick={() => save({ openNewTicket: true })} disabled={saving} variant="outline" className="border-green-500 text-green-600 hover:bg-green-50 gap-1.5">
+                <Ticket className="h-4 w-4" />
+                {saving ? "Saving..." : "Save & New Ticket"}
+              </Button>
+            )}
+            <Button onClick={() => save()} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
               {saving ? "Saving..." : "Save Client"}
             </Button>
             <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>

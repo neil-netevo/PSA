@@ -517,7 +517,18 @@ export default function Clients() {
       )}
 
       {showModal && (
-        <ClientFormModal client={editClient} allClients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />
+        <ClientFormModal
+          client={editClient}
+          allClients={clients}
+          onClose={() => setShowModal(false)}
+          onSave={(created, opts) => {
+            setShowModal(false);
+            load();
+            if (opts?.openNewTicket && created?.id) {
+              navigate(`/tickets/new?client_id=${created.id}`);
+            }
+          }}
+        />
       )}
 
       {showTenantModal && tenantClientId && (
