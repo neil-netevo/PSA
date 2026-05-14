@@ -255,18 +255,6 @@ export default function InvoiceDetail() {
                 <Input value={invoice.client_po_ref || ""} onChange={e => setInvoice(inv => ({ ...inv, client_po_ref: e.target.value }))} className="h-8 text-sm" placeholder="Optional" />
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Subtotal</label>
-                <Input type="number" value={invoice.subtotal || 0} onChange={e => setInvoice(inv => ({ ...inv, subtotal: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">VAT Amount</label>
-                <Input type="number" value={invoice.vat_amount || 0} onChange={e => setInvoice(inv => ({ ...inv, vat_amount: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Total</label>
-                <div className="h-8 flex items-center text-sm font-bold text-foreground">£{(invoice.total || 0).toFixed(2)}</div>
-              </div>
-              <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Amount Paid</label>
                 <Input type="number" value={invoice.amount_paid || 0} onChange={e => setInvoice(inv => ({ ...inv, amount_paid: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
               </div>
@@ -308,6 +296,22 @@ export default function InvoiceDetail() {
                     <div className="col-span-2 text-right font-medium text-foreground">£{((item.price || item.unit_price || 0) * (item.qty || 1)).toFixed(2)}</div>
                   </div>
                 ))}
+                
+                {/* Totals underneath line items - like physical invoice */}
+                <div className="mt-4 pt-4 border-t border-border flex flex-col items-end gap-2">
+                  <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
+                    <div className="text-right text-muted-foreground">Subtotal:</div>
+                    <div className="col-span-2 text-right text-foreground font-medium">£{(invoice.subtotal || 0).toFixed(2)}</div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
+                    <div className="text-right text-muted-foreground">VAT Amount:</div>
+                    <div className="col-span-2 text-right text-foreground font-medium">£{(invoice.vat_amount || 0).toFixed(2)}</div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-8 text-base font-bold w-full max-w-xs pt-2 border-t border-border">
+                    <div className="text-right text-foreground">Total:</div>
+                    <div className="col-span-2 text-right text-foreground">£{(invoice.total || 0).toFixed(2)}</div>
+                  </div>
+                </div>
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">No line items</p>
