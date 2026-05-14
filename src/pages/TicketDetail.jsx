@@ -711,11 +711,11 @@ function CommsSection({ ticketId, ticket, client }) {
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                {note.is_rich_text ? (
-                  <div className="text-sm text-foreground prose prose-sm dark:prose-invert max-w-none [&_img]:max-w-full [&_img]:rounded-md [&_p]:my-1 [&_ul]:my-2 [&_ol]:my-2 [&_li]:my-0.5 [&_blockquote]:my-2 [&_pre]:bg-muted [&_code]:text-orange-600 dark:[&_code]:text-orange-400" dangerouslySetInnerHTML={{ __html: note.content }} />
-                ) : (
-                  <p className="text-sm text-foreground whitespace-pre-wrap">{note.content}</p>
-                )}
+                <p className="text-sm text-foreground whitespace-pre-wrap">
+                  {note.is_rich_text
+                    ? note.content?.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').trim()
+                    : note.content}
+                </p>
               </div>
             );
           })}
