@@ -14,6 +14,7 @@ import {
   Hash, Calendar, Package, ExternalLink, Monitor, Plus
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
+import AssetPickerField from "@/components/tickets/AssetPickerField";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
@@ -772,6 +773,7 @@ export default function TicketDetail() {
   const [slaPolicy, setSlaPolicy] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [newAssetData, setNewAssetData] = useState(null);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [sidebarAsset, setSidebarAsset] = useState(null);
@@ -826,7 +828,22 @@ export default function TicketDetail() {
   const save = async () => {
     if (!ticket) return;
     setSaving(true);
-    await base44.entities.Ticket.update(ticket.id, ticket);
+    let dataToSave = { ...ticket };
+
+    // Create new asset if one was entered in the asset picker
+    if (newAssetData?.name && dataToSave.client_id) {
+      const createdAsset = await base44.entities.Asset.create({
+        ...newAssetData,
+        client_id: dataToSave.client_id,
+        status: "Active",
+      });
+      dataToSave.asset_id = createdAsset.id;
+      setTicket(t => ({ ...t, asset_id: createdAsset.id }));
+      setAssets(prev => [...prev, createdAsset]);
+      setNewAssetData(null);
+    }
+
+    await base44.entities.Ticket.update(ticket.id, dataToSave);
     setSaving(false);
   };
 
@@ -1040,31 +1057,27 @@ export default function TicketDetail() {
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Asset</label>
-                {assets.length > 0 ? (
-                  <div className="flex items-center gap-1.5">
-                    <select
-                      value={ticket.asset_id || ""}
-                      onChange={e => set("asset_id", e.target.value || null)}
-                      className="flex-1 rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring h-8"
-                    >
-                      <option value="">— None —</option>
-                      {assets.map(a => (
-                        <option key={a.id} value={a.id}>{a.name}{a.asset_tag ? ` (${a.asset_tag})` : ""}</option>
-                      ))}
-                    </select>
-                    {ticket.asset_id && (
-                      <button
-                        onClick={() => setShowAssetModal(true)}
-                        className="flex-shrink-0 h-8 w-8 flex items-center justify-center rounded-md border border-input bg-background hover:bg-muted transition-colors"
-                        title="View asset"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
-                      </button>
-                    )}
+                <div className="flex items-center gap-1.5">
+                  <div className="flex-1">
+                    <AssetPickerField
+                      clientId={ticket.client_id}
+                      assetId={ticket.asset_id || ""}
+                      onAssetChange={(assetId, newAsset) => {
+                        set("asset_id", assetId || "");
+                        setNewAssetData(newAsset || null);
+                      }}
+                    />
                   </div>
-                ) : (
-                  <div className="h-8 flex items-center text-xs text-muted-foreground">{ticket.client_id ? "No assets for this client" : "Link a client first"}</div>
-                )}
+                  {ticket.asset_id && !newAssetData && (
+                    <button
+                      onClick={() => setShowAssetModal(true)}
+                      className="flex-shrink-0 h-8 w-8 flex items-center justify-center rounded-md border border-input bg-background hover:bg-muted transition-colors"
+                      title="View asset"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
+                    </button>
+                  )}
+                </div>
               </div>
               {ticket.sla_due_date && (
                 <div>
