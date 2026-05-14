@@ -212,7 +212,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
 
   useEffect(() => {
     if (!client?.id) return;
-    base44.entities.Ticket.filter({ client_id: client.id }, "-updated_date", 10)
+    base44.entities.Ticket.filter({ client_id: client.id }, "-created_date", 10)
       .then(tickets => setRecentTickets(tickets.filter(t => t.id !== ticketId).slice(0, 6)))
       .catch(() => {});
   }, [client?.id, ticketId]);
