@@ -54,12 +54,16 @@ const SERVICE_ICONS = [
 ];
 
 const TYPE_CONFIG = {
-  private: { label: "Private Note", icon: Lock,          color: "text-slate-400", bg: "bg-slate-50 border-slate-200 dark:bg-slate-800/60 dark:border-slate-700", badge: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300" },
-  public:  { label: "Public Note",  icon: Globe,         color: "text-blue-500",  bg: "bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/30",   badge: "bg-blue-100 text-blue-700 dark:bg-blue-600/30 dark:text-blue-300" },
-  sms:     { label: "SMS",          icon: MessageSquare, color: "text-amber-500", bg: "bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-700/30", badge: "bg-amber-100 text-amber-700 dark:bg-amber-600/30 dark:text-amber-300" },
-  sms_reply: { label: "SMS Reply",  icon: MessageSquare, color: "text-green-500", bg: "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/30", badge: "bg-green-100 text-green-700 dark:bg-green-600/30 dark:text-green-300" },
-  email:   { label: "Email",        icon: MailIcon,      color: "text-purple-500",bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
+  private:   { label: "Private Note", icon: Lock,          color: "text-slate-400",  bg: "bg-slate-50 border-slate-200 dark:bg-slate-800/60 dark:border-slate-700",       badge: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300" },
+  public:    { label: "Public Note",  icon: Globe,         color: "text-blue-500",   bg: "bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-700/30",         badge: "bg-blue-100 text-blue-700 dark:bg-blue-600/30 dark:text-blue-300" },
+  sms:       { label: "SMS",          icon: MessageSquare, color: "text-amber-500",  bg: "bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-700/30",     badge: "bg-amber-100 text-amber-700 dark:bg-amber-600/30 dark:text-amber-300" },
+  sms_reply: { label: "SMS Reply",    icon: MessageSquare, color: "text-green-500",  bg: "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/30",     badge: "bg-green-100 text-green-700 dark:bg-green-600/30 dark:text-green-300" },
+  email:     { label: "Email",        icon: MailIcon,      color: "text-purple-500", bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
+  workflow:  { label: "Workflow",     icon: CheckCircle,   color: "text-teal-500",   bg: "bg-teal-50 border-teal-200 dark:bg-teal-900/20 dark:border-teal-700/30",         badge: "bg-teal-100 text-teal-700 dark:bg-teal-600/30 dark:text-teal-300" },
 };
+
+// Tabs shown in the composer (sms_reply is only for display in the log)
+const COMPOSER_TABS = ["private", "public", "sms", "email", "workflow"];
 
 /* ── Collapsible Section ── */
 function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children, scrollable = false, maxHeight = "max-h-96" }) {
@@ -538,7 +542,7 @@ Current Status: ${ticket.status}`,
 
 
 /* ── Comms & Logs section ── */
-function CommsSection({ ticketId, ticket, client }) {
+function CommsSection({ ticketId, ticket, client, onStatusChange }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
   const [noteType, setNoteType] = useState("private");
@@ -547,6 +551,9 @@ function CommsSection({ ticketId, ticket, client }) {
   const [contacts, setContacts] = useState([]);
   const [saving, setSaving] = useState(false);
   const [user, setUser] = useState(null);
+  // Workflow state
+  const [workflowSteps, setWorkflowSteps] = useState([]);
+  const [selectedWorkflowStep, setSelectedWorkflowStep] = useState("");
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -564,6 +571,14 @@ function CommsSection({ ticketId, ticket, client }) {
     return () => unsubscribe();
   }, [ticketId]);
 
+  // Load workflow steps for this ticket type
+  useEffect(() => {
+    if (!ticket?.ticket_type) return;
+    base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
+      .then(ws => { setWorkflowSteps(ws[0]?.steps || []); })
+      .catch(() => {});
+  }, [ticket?.ticket_type]);
+
   useEffect(() => {
     if (client?.id) base44.entities.ClientContact.filter({ client_id: client.id }).then(setContacts).catch(() => {});
     if (noteType === "sms" && client) setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" });
@@ -572,6 +587,21 @@ function CommsSection({ ticketId, ticket, client }) {
       setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`);
     }
   }, [noteType, client]);
+
+  // When a workflow step is selected, pre-fill the message
+  const handleWorkflowStepSelect = (stepName) => {
+    setSelectedWorkflowStep(stepName);
+    if (!stepName) { setContent(""); return; }
+    const step = workflowSteps.find(s => s.name === stepName);
+    if (!step) return;
+    let msg = `📋 Workflow Update: ${step.name}`;
+    if (step.description) msg += `\n\n${step.description}`;
+    if (step.required_actions?.length) msg += `\n\nNext Steps:\n${step.required_actions.map(a => `• ${a}`).join("\n")}`;
+    if (step.notes) msg += `\n\nNote: ${step.notes}`;
+    setContent(msg);
+    // Auto-change ticket status to match the step name
+    if (onStatusChange) onStatusChange(stepName);
+  };
 
   const allRecipientOptions = [
     ...(client?.mobile ? [{ label: `${client.company_name} (${client.mobile})`, address: client.mobile, type: "sms" }] : []),
@@ -597,11 +627,12 @@ function CommsSection({ ticketId, ticket, client }) {
        finalContent = `Equipment Sent to Third Party:\n${repairSummary}\n\n${content}`;
      }
      const savedContent = finalContent.trim();
+     const storedNoteType = noteType === "workflow" ? "private" : noteType;
      const noteData = {
        ticket_id: ticketId, content: savedContent,
-       note_type: noteType,
-       is_public: noteType !== "private",
-        is_rich_text: false,
+       note_type: storedNoteType,
+       is_public: storedNoteType !== "private",
+       is_rich_text: false,
        author_name: user?.full_name || user?.email || "Unknown",
        recipient_name: (noteType === "sms" || noteType === "email") ? recipient.name : "",
        recipient_address: (noteType === "sms" || noteType === "email") ? recipient.address : "",
@@ -618,6 +649,7 @@ function CommsSection({ ticketId, ticket, client }) {
       note.send_status = r.data?.error ? "failed" : "sent";
     } else { note.send_status = "sent"; }
     setContent("");
+    if (noteType === "workflow") setSelectedWorkflowStep("");
     setSaving(false);
   };
 
@@ -625,8 +657,9 @@ function CommsSection({ ticketId, ticket, client }) {
     <div className="space-y-4">
       {/* Composer */}
       <div className="border border-border rounded-lg overflow-hidden bg-card">
-        <div className="flex border-b border-border bg-muted/50">
-          {Object.entries(TYPE_CONFIG).map(([k, v]) => {
+        <div className="flex flex-wrap border-b border-border bg-muted/50">
+          {COMPOSER_TABS.map(k => {
+            const v = TYPE_CONFIG[k];
             const Icon = v.icon;
             return (
               <button key={k} onClick={() => setNoteType(k)}
@@ -637,6 +670,27 @@ function CommsSection({ ticketId, ticket, client }) {
           })}
         </div>
         <div className="p-3 space-y-2">
+          {/* Workflow step selector */}
+          {noteType === "workflow" && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">Stage:</span>
+              <select
+                value={selectedWorkflowStep}
+                onChange={e => handleWorkflowStepSelect(e.target.value)}
+                className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
+              >
+                <option value="">— Select workflow stage —</option>
+                {workflowSteps.map((s, i) => (
+                  <option key={i} value={s.name}>{s.name}</option>
+                ))}
+              </select>
+              {selectedWorkflowStep && (
+                <span className="text-xs text-teal-600 bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-700 rounded px-2 py-0.5 whitespace-nowrap">
+                  Status → {selectedWorkflowStep}
+                </span>
+              )}
+            </div>
+          )}
           {noteType === "email" && (
             <input value={emailSubject} onChange={e => setEmailSubject(e.target.value)} placeholder="Subject..."
               className="w-full bg-background border border-input text-foreground text-xs rounded-md px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
@@ -659,15 +713,21 @@ function CommsSection({ ticketId, ticket, client }) {
             </div>
           )}
           <textarea value={content} onChange={e => setContent(e.target.value)}
-            placeholder={noteType === "public" ? "Write a public note..." : noteType === "private" ? "Add a private note..." : noteType === "sms" ? "SMS message..." : "Email body..."}
+            placeholder={
+              noteType === "public" ? "Write a public note..." :
+              noteType === "private" ? "Add a private note..." :
+              noteType === "sms" ? "SMS message..." :
+              noteType === "workflow" ? "Workflow update message (auto-filled from stage)..." :
+              "Email body..."
+            }
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
           <div className="flex justify-end">
             <Button size="sm" onClick={send}
               disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email") && !recipient.address)}
-              className={`gap-1.5 text-xs ${noteType === "sms" ? "bg-amber-600 hover:bg-amber-700" : noteType === "email" ? "bg-purple-600 hover:bg-purple-700" : noteType === "public" ? "bg-blue-600 hover:bg-blue-700" : "bg-slate-600 hover:bg-slate-500"}`}>
+              className={`gap-1.5 text-xs ${noteType === "sms" ? "bg-amber-600 hover:bg-amber-700" : noteType === "email" ? "bg-purple-600 hover:bg-purple-700" : noteType === "public" ? "bg-blue-600 hover:bg-blue-700" : noteType === "workflow" ? "bg-teal-600 hover:bg-teal-700" : "bg-slate-600 hover:bg-slate-500"}`}>
               <Send className="h-3.5 w-3.5" />
-              {saving ? "Sending..." : noteType === "sms" ? "Send SMS" : noteType === "email" ? "Send Email" : noteType === "public" ? "Post Public Note" : "Add Note"}
+              {saving ? "Saving..." : noteType === "sms" ? "Send SMS" : noteType === "email" ? "Send Email" : noteType === "public" ? "Post Public Note" : noteType === "workflow" ? "Log Workflow Update" : "Add Note"}
             </Button>
           </div>
         </div>
@@ -1174,7 +1234,7 @@ export default function TicketDetail() {
             color="text-green-500"
             defaultOpen={true}
           >
-            <CommsSection ticketId={ticket.id} ticket={ticket} client={client} />
+            <CommsSection ticketId={ticket.id} ticket={ticket} client={client} onStatusChange={v => set("status", v)} />
           </CollapsibleSection>
 
           {/* ── AI Recommendations ── */}
