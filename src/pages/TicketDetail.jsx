@@ -10,7 +10,7 @@ import {
   CheckCircle2, Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
-  Lock, MessageSquare, Mail as MailIcon, Send, Trash2,
+  Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Pencil,
   Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
@@ -991,6 +991,8 @@ export default function TicketDetail() {
   const [intakeFormKey, setIntakeFormKey] = useState(0);
   const [editInvoice, setEditInvoice] = useState(null);
   const [allClients, setAllClients] = useState([]);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleValue, setTitleValue] = useState("");
   const scrollBodyRef = useRef(null);
 
   // Load workflow steps as status options whenever ticket type changes
@@ -1011,6 +1013,7 @@ export default function TicketDetail() {
     ]).then(async ([t, clients]) => {
       setAllClients(clients);
       setTicket(t);
+      setTitleValue(t?.title || "");
       if (t?.client_id) {
         const c = clients.find(cl => cl.id === t.client_id) || await base44.entities.Client.get(t.client_id).catch(() => null);
         setClient(c || null);
@@ -1063,6 +1066,20 @@ export default function TicketDetail() {
 
     await base44.entities.Ticket.update(ticket.id, dataToSave);
     setSaving(false);
+  };
+
+  const saveTitle = async () => {
+    if (!ticket || !titleValue.trim()) return;
+    setSaving(true);
+    await base44.entities.Ticket.update(ticket.id, { ...ticket, title: titleValue.trim() });
+    setTicket(t => ({ ...t, title: titleValue.trim() }));
+    setSaving(false);
+    setEditingTitle(false);
+  };
+
+  const cancelTitleEdit = () => {
+    setTitleValue(ticket?.title || "");
+    setEditingTitle(false);
   };
 
   const createInvoice = async () => {
@@ -1186,7 +1203,33 @@ export default function TicketDetail() {
                   </span>
                 )}
               </div>
-              <h1 className="text-base font-semibold text-foreground leading-tight truncate">{ticket.title}</h1>
+              {editingTitle ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    value={titleValue}
+                    onChange={e => setTitleValue(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === "Enter") saveTitle();
+                      if (e.key === "Escape") cancelTitleEdit();
+                    }}
+                    autoFocus
+                    className="text-base font-semibold text-foreground bg-background border border-input rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  <Button size="sm" variant="ghost" onClick={saveTitle} className="h-7 w-7 p-0">
+                    <CheckCircle className="h-3.5 w-3.5 text-green-500" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={cancelTitleEdit} className="h-7 w-7 p-0">
+                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <h1 className="text-base font-semibold text-foreground leading-tight truncate">{ticket.title}</h1>
+                  <button onClick={() => setEditingTitle(true)} className="text-muted-foreground hover:text-foreground transition-colors">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
