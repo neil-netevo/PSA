@@ -773,7 +773,7 @@ export default function TicketDetail() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [newAssetData, setNewAssetData] = useState(null);
-  const [statusConfigs, setStatusConfigs] = useState([]);
+  const [workflowStatuses, setWorkflowStatuses] = useState([]);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [sidebarAsset, setSidebarAsset] = useState(null);
@@ -786,9 +786,16 @@ export default function TicketDetail() {
   const [allClients, setAllClients] = useState([]);
   const scrollBodyRef = useRef(null);
 
+  // Load workflow steps as status options whenever ticket type changes
   useEffect(() => {
-    base44.entities.StatusConfig.list().then(setStatusConfigs).catch(() => {});
-  }, []);
+    if (!ticket?.ticket_type) return;
+    base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
+      .then(ws => {
+        const steps = ws[0]?.steps?.map(s => s.name).filter(Boolean) || [];
+        setWorkflowStatuses(steps);
+      })
+      .catch(() => {});
+  }, [ticket?.ticket_type]);
 
   useEffect(() => {
     Promise.all([
@@ -905,14 +912,13 @@ export default function TicketDetail() {
   if (loading) return <div className="flex items-center justify-center h-full"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>;
   if (!ticket) return <div className="p-8 text-muted-foreground">Ticket not found.</div>;
 
-  const statusCategory = ticket.ticket_type === "Workshop Repair" ? "Workshop" : "RMM/Service";
-  const dynamicStatuses = statusConfigs.filter(s => s.category === statusCategory).map(s => s.name);
+  // Use workflow step names as status options, with fallback defaults
   const fallbackStatuses = ticket.ticket_type === "Workshop Repair"
     ? ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"]
     : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
-  const statuses = dynamicStatuses.length > 0 ? dynamicStatuses : fallbackStatuses;
+  const statuses = workflowStatuses.length > 0 ? workflowStatuses : fallbackStatuses;
 
-  // Ensure current status is in the list even if it was removed from settings
+  // Ensure current status is always in the list
   const statusOptions = statuses.includes(ticket.status) ? statuses : [ticket.status, ...statuses];
 
   const priorityClass = PRIORITY_COLORS[ticket.priority] || "bg-muted text-muted-foreground border-border";
