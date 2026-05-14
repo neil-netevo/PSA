@@ -26,6 +26,7 @@ import EmailDomainSettings from "@/components/settings/EmailDomainSettings";
 import ManufacturerSettings from "@/components/settings/ManufacturerSettings";
 import TicketTypeManager from "@/components/settings/TicketTypeManager";
 import SLAPolicyManager from "@/components/settings/SLAPolicyManager";
+import ProductTypeManager from "@/components/settings/ProductTypeManager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -110,6 +111,7 @@ export default function Settings() {
     { key: "email_domains", label: "Email Domains", icon: Mail },
     { key: "manufacturers", label: "Manufacturers", icon: Tag },
     { key: "ticket_types", label: "Ticket Types", icon: Tag },
+    { key: "product_types", label: "Product Types", icon: Tag },
   ];
 
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
@@ -274,6 +276,10 @@ export default function Settings() {
 
         {tab === "ticket_types" && (
           <TicketTypeManager />
+        )}
+
+        {tab === "product_types" && (
+          <ProductTypeManager />
         )}
 
         {tab === "syncro" && (
