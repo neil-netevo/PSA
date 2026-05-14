@@ -1,5 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+function replacePlaceholders(text, vars) {
+  return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me();
@@ -10,6 +14,52 @@ Deno.serve(async (req) => {
   if (!to || !to.trim()) {
     return Response.json({ success: false, error: "No recipient phone number provided." }, { status: 400 });
   }
+
+  // Resolve ticket and client data for variable replacement
+  let vars = {};
+  if (ticket_id) {
+    const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: ticket_id });
+    const ticket = tickets[0];
+    if (ticket) {
+      vars = {
+        ticket_number: ticket.ticket_number || ticket.id?.slice(0, 6) || '',
+        ticket_ref: ticket.title || vars.ticket_number,
+        ticket_title: ticket.title || '',
+        ticket_status: ticket.status || '',
+        ticket_priority: ticket.priority || '',
+        ticket_description: ticket.description || '',
+        due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
+        assigned_to: ticket.assigned_to || '',
+      };
+
+      if (ticket.client_id) {
+        const clients = await base44.asServiceRole.entities.Client.filter({ id: ticket.client_id });
+        const client = clients[0];
+        if (client) {
+          const clientName = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim();
+          vars.client_name = clientName;
+          vars.client_first_name = client.first_name || clientName;
+          vars.client_last_name = client.last_name || '';
+          vars.client_phone = client.phone || client.mobile || '';
+          vars.client_email = client.email || '';
+
+          if (ticket.asset_id) {
+            const assets = await base44.asServiceRole.entities.Asset.filter({ id: ticket.asset_id });
+            const asset = assets[0];
+            if (asset) {
+              vars.asset_name = asset.name || '';
+              vars.asset_type = asset.asset_type || '';
+              vars.asset_model = asset.model || '';
+              vars.asset_serial = asset.serial_number || '';
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Replace variables in message
+  const finalMessage = replacePlaceholders(message, vars);
 
   const sid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const token = Deno.env.get("TWILIO_AUTH_TOKEN");
@@ -23,7 +73,7 @@ Deno.serve(async (req) => {
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: "POST",
     headers: { "Authorization": `Basic ${creds}`, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ To: to, From: from, Body: message })
+    body: new URLSearchParams({ To: to, From: from, Body: finalMessage })
   });
 
   const data = await res.json();
@@ -38,7 +88,7 @@ Deno.serve(async (req) => {
         channel: "SMS",
         direction: "Outbound",
         subject: `SMS to ${to}`,
-        body: message || "",
+        body: finalMessage || "",
         sent_at: new Date().toISOString(),
         related_entity_type: ticket_id ? "Ticket" : "None",
         related_entity_id: ticket_id || "",

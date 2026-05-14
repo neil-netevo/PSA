@@ -33,14 +33,47 @@ Deno.serve(async (req) => {
 
     const clientName = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim();
 
+    // Base variables
     const vars = {
       client_name: clientName,
-      first_name: client.first_name || clientName,
-      company_name: client.company_name || clientName,
+      client_first_name: client.first_name || clientName,
+      client_last_name: client.last_name || '',
+      client_phone: client.phone || client.mobile || '',
+      client_email: client.email || '',
+      company_name: clientName,
       phone: '01889 226 228',
       website: 'https://www.clickitgroup.co.uk',
       review_link: 'https://g.page/r/clickitgroup/review',
     };
+
+    // Add ticket/asset variables if ticket_id provided
+    if (ticket_id) {
+      const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: ticket_id });
+      const ticket = tickets[0];
+      if (ticket) {
+        vars.ticket_number = ticket.ticket_number || ticket.id?.slice(0, 6) || '';
+        vars.ticket_ref = ticket.title || vars.ticket_number;
+        vars.ticket_title = ticket.title || '';
+        vars.ticket_status = ticket.status || '';
+        vars.ticket_priority = ticket.priority || '';
+        vars.ticket_description = ticket.description || '';
+        vars.due_date = ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '';
+        vars.assigned_to = ticket.assigned_to || '';
+        vars.ticket_url = `https://app.base44.com/tickets/${ticket.id}`;
+
+        // Asset variables
+        if (ticket.asset_id) {
+          const assets = await base44.asServiceRole.entities.Asset.filter({ id: ticket.asset_id });
+          const asset = assets[0];
+          if (asset) {
+            vars.asset_name = asset.name || '';
+            vars.asset_type = asset.asset_type || '';
+            vars.asset_model = asset.model || '';
+            vars.asset_serial = asset.serial_number || '';
+          }
+        }
+      }
+    }
 
     const subject = replacePlaceholders(template.subject, vars);
     const bodyHtml = replacePlaceholders(template.body_html, vars);
