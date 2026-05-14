@@ -660,16 +660,38 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
   };
 
   // When a workflow step is selected, pre-fill the message with template
-  const handleWorkflowStepSelect = (stepName) => {
+  const handleWorkflowStepSelect = async (stepName) => {
     setSelectedWorkflowStep(stepName);
     if (!stepName) { setContent(""); return; }
     const step = workflowSteps.find(s => s.name === stepName);
     if (!step) return;
     
+    // Try to fetch SMS/Email template that matches the workflow step name
+    let templateMessage = step.template_message;
+    if (!templateMessage) {
+      // Fetch SMS templates and find one matching the step name (trigger_status matches workflow step)
+      const smsTemplates = await base44.entities.SMSTemplate.filter({ template_type: "ticket_status", is_active: true }).catch(() => []);
+      const matchingSMSTemplate = smsTemplates.find(t => t.trigger_status === stepName);
+      if (matchingSMSTemplate) {
+        templateMessage = matchingSMSTemplate.body;
+      }
+    }
+    
+    // If still no template, try Email templates
+    if (!templateMessage && noteType === "email") {
+      const emailTemplates = await base44.entities.EmailTemplate.filter({ template_type: "ticket_status", is_active: true }).catch(() => []);
+      const matchingEmailTemplate = emailTemplates.find(t => t.trigger_status === stepName);
+      if (matchingEmailTemplate) {
+        templateMessage = matchingEmailTemplate.body;
+        // Also set subject if email template found
+        setEmailSubject(matchingEmailTemplate.subject);
+      }
+    }
+    
     // Use template_message if available, otherwise build from description/actions
-    if (step.template_message) {
+    if (templateMessage) {
       // Replace variables in template
-      const populatedMessage = replaceTemplateVariables(step.template_message);
+      const populatedMessage = replaceTemplateVariables(templateMessage);
       setContent(populatedMessage);
     } else {
       let msg = `📋 Workflow Update: ${step.name}`;
