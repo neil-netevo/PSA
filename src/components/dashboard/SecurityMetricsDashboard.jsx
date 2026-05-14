@@ -1,7 +1,5 @@
-import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { base44 } from "@/api/base44Client";
-import { Shield, HardDrive, AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { Shield, HardDrive, AlertTriangle, CheckCircle2 } from "lucide-react";
 
 function formatBytes(bytes) {
   if (!bytes) return "0 B";
@@ -11,22 +9,7 @@ function formatBytes(bytes) {
   return `${bytes} B`;
 }
 
-export default function SecurityMetricsDashboard({ isCompactView }) {
-  const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    base44.entities.AcronisClient.list().then(recs => {
-      setRecords(recs);
-      setLoading(false);
-    });
-  }, []);
-
-  if (loading) return (
-    <div className="bg-card border border-border rounded-xl p-4 flex items-center justify-center py-8">
-      <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
-    </div>
-  );
+export default function SecurityMetricsDashboard({ isCompactView, records = [] }) {
 
   const acronisRecords = records.filter(r => r.security_provider === "Acronis");
   const webrootRecords = records.filter(r => r.security_provider === "Webroot");

@@ -17,6 +17,7 @@ export default function Dashboard() {
   const [assets, setAssets] = useState([]);
   const [metricHistory, setMetricHistory] = useState([]);
   const [partsOrders, setPartsOrders] = useState([]);
+  const [securityRecords, setSecurityRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCompactView, setIsCompactView] = useState(() => localStorage.getItem('dashboardCompactView') === 'true');
   const [expandedSections, setExpandedSections] = useState(() => {
@@ -37,7 +38,8 @@ export default function Dashboard() {
       base44.entities.DeviceMetricHistory.list("-recorded_at", 100),
       base44.entities.PartsOrder.list("-created_date"),
       base44.entities.Contract.list("-end_date"),
-    ]).then(([t, a, n, c, crm, inv, ast, mh, po, contracts]) => {
+      base44.entities.AcronisClient.list(),
+    ]).then(([t, a, n, c, crm, inv, ast, mh, po, contracts, secRecs]) => {
       const overdueInvoices = inv.filter(i =>
         i.status === "Overdue" ||
         (i.due_date && i.due_date < today && !["Paid", "Cancelled"].includes(i.status) && (i.total || 0) > (i.amount_paid || 0))
@@ -83,7 +85,7 @@ export default function Dashboard() {
       const allCrmTasks = [...autoTriggered.filter(a => !crm.some(t => t.related_entity_id === a.contract_id && t.task_type === "Contract Renewal")), ...crm];
       
       setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(allCrmTasks); setInvoices(overdueInvoices);
-      setAssets(ast); setMetricHistory(mh); setPartsOrders(po);
+      setAssets(ast); setMetricHistory(mh); setPartsOrders(po); setSecurityRecords(secRecs || []);
       setLoading(false);
     });
 
@@ -392,7 +394,7 @@ export default function Dashboard() {
       </div>
 
       {/* Security & Backup Overview */}
-      <SecurityMetricsDashboard isCompactView={isCompactView} />
+      <SecurityMetricsDashboard isCompactView={isCompactView} records={securityRecords} />
 
       {/* CRM Dashboard Mini */}
       <div className="bg-card border border-border rounded-xl p-4">
