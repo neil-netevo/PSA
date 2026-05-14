@@ -11,6 +11,7 @@ import Tickets from "@/pages/Tickets";
 import Assets from "@/pages/Assets";
 import RMM from "@/pages/RMM";
 import Products from "@/pages/Products";
+import ProductDetail from "@/pages/ProductDetail";
 import EPOS from "@/pages/EPOS";
 import Quotes from "@/pages/Quotes";
 import NewQuote from "@/pages/NewQuote";
@@ -86,6 +87,7 @@ function AuthenticatedApp() {
         <Route path="/assets" element={<Assets />} />
         <Route path="/rmm" element={<RMM />} />
         <Route path="/products" element={<Products />} />
+        <Route path="/products/:id" element={<ProductDetail />} />
         <Route path="/epos" element={<EPOS />} />
         <Route path="/quotes" element={<Quotes />} />
         <Route path="/new-quote" element={<NewQuote />} />

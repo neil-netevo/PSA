@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -49,6 +50,7 @@ const BOOL_FIELDS = ["taxable", "maintain_stock", "is_active", "disabled", "can_
 
 export default function Products() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [pageView, setPageView] = useState("list"); // "list" | "browser"
   const [activeL1, setActiveL1] = useState(null);
   const [activeL2, setActiveL2] = useState(null);
@@ -543,7 +545,7 @@ export default function Products() {
             ) : filtered.length === 0 ? (
               <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No products found</td></tr>
             ) : filtered.map(p => (
-              <tr key={p.id} onDoubleClick={() => { setEditProduct(p); setShowModal(true); }}
+              <tr key={p.id} onClick={() => navigate(`/products/${p.id}`)}
                 className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(p.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
                 <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(p.id); }}>
                   <input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggleSelect(p.id)} className="rounded" />
@@ -660,7 +662,7 @@ export default function Products() {
           ) : browserFiltered.length === 0 ? (
             <div className="col-span-5 text-center text-muted-foreground py-12">No products found</div>
           ) : browserFiltered.map(p => browserViewMode === "tiles" ? (
-            <button key={p.id} onDoubleClick={() => { setEditProduct(p); setShowModal(true); }} onClick={() => { setEditProduct(p); setShowModal(true); }}
+            <button key={p.id} onClick={() => navigate(`/products/${p.id}`)}
               className="bg-card border border-border rounded-xl p-3 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95">
               {p.photo_url
                 ? <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />
@@ -671,7 +673,7 @@ export default function Products() {
               {p.maintain_stock && <p className={`text-xs mt-0.5 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>Stock: {p.stock_quantity || 0}</p>}
             </button>
           ) : (
-            <button key={p.id} onClick={() => { setEditProduct(p); setShowModal(true); }}
+            <button key={p.id} onClick={() => navigate(`/products/${p.id}`)}
               className="bg-card border border-border rounded-lg px-4 py-2.5 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95 flex items-center gap-4">
               {p.photo_url
                 ? <img src={p.photo_url} className="w-10 h-10 object-cover rounded-md flex-shrink-0" alt="" />
