@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
-import { X, FileText, Users, Package, Tag, ClipboardList } from "lucide-react";
+import { X, FileText, Users, Package, Tag, ClipboardList, Ticket } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const ENTITY_CONFIG = {
@@ -9,6 +9,7 @@ const ENTITY_CONFIG = {
   Asset: { icon: Package, color: "bg-purple-600", label: "Asset" },
   Product: { icon: Tag, color: "bg-orange-600", label: "Product" },
   Quote: { icon: ClipboardList, color: "bg-indigo-600", label: "Quote" },
+  Ticket: { icon: Ticket, color: "bg-cyan-600", label: "Ticket" },
 };
 
 const TASKBAR_MAX = 8;
@@ -21,6 +22,7 @@ function TaskbarItem({ win, onRestore, onClose }) {
     ? [
         win.record.invoice_number ? `#${win.record.invoice_number}` : null,
         win.record.quote_number ? `#${win.record.quote_number}` : null,
+        win.record.ticket_number ? `#${win.record.ticket_number}` : null,
         win.record.company_name || win.record.name || win.record.title || config.label,
       ].filter(Boolean).join(" — ")
     : `New ${config.label}`;
@@ -66,10 +68,20 @@ export default function RecordWindowManager() {
       Asset: `/assets`,
       Product: `/products`,
       Quote: `/quotes`,
+      Ticket: `/tickets`,
     };
     const basePath = routes[win.entityName] || "/";
+    // Navigate to the detail page if record exists, otherwise list page
     if (win.record?.id) {
-      navigate(`${basePath}/${win.record.id}`);
+      const detailRoutes = {
+        Invoice: `/invoices`,
+        Client: `/clients`,
+        Asset: `/assets`,
+        Product: `/products`,
+        Quote: `/quote`,
+        Ticket: `/tickets`,
+      };
+      navigate(`${detailRoutes[win.entityName] || basePath}/${win.record.id}`);
     } else {
       navigate(basePath);
     }

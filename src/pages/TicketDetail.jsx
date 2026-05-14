@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ReactMarkdown from "react-markdown";
-import { ticketWindowStore } from "@/lib/ticketWindowStore";
+import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, User, Phone, Mail, MapPin, FileText, Minus,
   CheckCircle2, Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
@@ -1187,7 +1187,7 @@ export default function TicketDetail() {
               size="sm"
               title="Minimise to taskbar"
               className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => { ticketWindowStore.open(ticket); ticketWindowStore.minimize(ticketWindowStore.getWindows().at(-1)?.id); navigate("/tickets"); }}
+              onClick={() => { recordWindowStore.open("Ticket", ticket); recordWindowStore.minimizeLatest(); navigate("/tickets"); }}
             >
               <Minus className="h-4 w-4" />
             </Button>
