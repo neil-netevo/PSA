@@ -290,24 +290,25 @@ export default function GroupedTicketList({
                           </td>
                         </tr>
                         {!collapsed[group.key] && group.tickets.filter(t => !partsFilter[group.key] || (t.parts && t.parts.length > 0)).map(t => {
-                          const partsOrderStatus = getTicketPartsOrderStatus(t.id);
-                          return (
-                            <tr key={t.id}
-                              className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : partsOrderStatus ? (partsOrderStatus === "received" ? "bg-green-50 dark:bg-green-900/10" : partsOrderStatus === "ordered" ? "bg-yellow-50 dark:bg-yellow-900/10" : "bg-blue-50 dark:bg-blue-900/10") : ""}`}>
-                              <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
+                         const partsOrderStatus = getTicketPartsOrderStatus(t.id);
+                         return (
+                           <tr key={t.id}
+                             onClick={() => navigate(`/tickets/${t.id}`)}
+                             className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : partsOrderStatus ? (partsOrderStatus === "received" ? "bg-green-50 dark:bg-green-900/10" : partsOrderStatus === "ordered" ? "bg-yellow-50 dark:bg-yellow-900/10" : "bg-blue-50 dark:bg-blue-900/10") : ""}`}>
+                             <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
                                 <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
                               </td>
                               {visibleColumns.map(col => renderCell(t, col))}
-                              <td className={`px-4 ${py} w-16`}>
-                                <div className="flex gap-1 items-center">
-                                  {partsOrderStatus && (
-                                    <span className={`text-xs px-2 py-0.5 rounded border font-medium ${partsOrderStatusColors[partsOrderStatus] || ""}`}>
-                                      {partsOrderStatus.charAt(0).toUpperCase() + partsOrderStatus.slice(1)}
-                                    </span>
-                                  )}
-                                  <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => navigate(`/tickets/${t.id}`)}>Open</Button>
-                                  <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
-                                </div>
+                              <td className={`px-4 ${py} w-16`} onClick={e => e.stopPropagation()}>
+                               <div className="flex gap-1 items-center">
+                                 {partsOrderStatus && (
+                                   <span className={`text-xs px-2 py-0.5 rounded border font-medium ${partsOrderStatusColors[partsOrderStatus] || ""}`}>
+                                     {partsOrderStatus.charAt(0).toUpperCase() + partsOrderStatus.slice(1)}
+                                   </span>
+                                 )}
+                                 <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => navigate(`/tickets/${t.id}`)}>Open</Button>
+                                 <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
+                               </div>
                               </td>
                             </tr>
                           );
@@ -406,21 +407,22 @@ export default function GroupedTicketList({
                 const partsOrderStatus = getTicketPartsOrderStatus(t.id);
                 return (
                 <tr key={t.id}
+                  onClick={() => navigate(`/tickets/${t.id}`)}
                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(t.id) ? "bg-blue-50 dark:bg-blue-900/10" : partsOrderStatus ? (partsOrderStatus === "received" ? "bg-green-50 dark:bg-green-900/10" : partsOrderStatus === "ordered" ? "bg-yellow-50 dark:bg-yellow-900/10" : "bg-blue-50 dark:bg-blue-900/10") : ""}`}>
                   <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(t.id); }}>
                     <input type="checkbox" checked={selected.includes(t.id)} onChange={() => toggleSelect(t.id)} className="rounded" />
                   </td>
                   {visibleColumns.map(col => renderCell(t, col))}
-                  <td className={`px-4 ${py} w-16`}>
-                    <div className="flex gap-1 items-center">
-                      {partsOrderStatus && (
-                        <span className={`text-xs px-2 py-0.5 rounded border font-medium ${partsOrderStatusColors[partsOrderStatus] || ""}`}>
-                          {partsOrderStatus.charAt(0).toUpperCase() + partsOrderStatus.slice(1)}
-                        </span>
-                      )}
-                      <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => navigate(`/tickets/${t.id}`)}>Open</Button>
-                      <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
-                    </div>
+                  <td className={`px-4 ${py} w-16`} onClick={e => e.stopPropagation()}>
+                   <div className="flex gap-1 items-center">
+                     {partsOrderStatus && (
+                       <span className={`text-xs px-2 py-0.5 rounded border font-medium ${partsOrderStatusColors[partsOrderStatus] || ""}`}>
+                         {partsOrderStatus.charAt(0).toUpperCase() + partsOrderStatus.slice(1)}
+                       </span>
+                     )}
+                     <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => navigate(`/tickets/${t.id}`)}>Open</Button>
+                     <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
+                   </div>
                   </td>
                   </tr>
                   );
