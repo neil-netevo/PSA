@@ -619,7 +619,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
       ticket_priority: ticket.priority || '',
       ticket_description: ticket.description || '',
       due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
-      assigned_to: ticket.assigned_to || '',
+      assigned_to: ticket.assigned_to || 'Unassigned',
       
       // Asset variables (if linked)
       asset_name: '',
@@ -643,6 +643,10 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
             let updated = prev;
             Object.entries(newVars).forEach(([key, value]) => {
               updated = updated.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value || `**{{${key}}}**`);
+            });
+            // Also update the vars object for the main replacement
+            Object.entries(newVars).forEach(([key, value]) => {
+              vars[key] = value;
             });
             return updated;
           });
