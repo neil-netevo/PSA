@@ -847,7 +847,33 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
                   }
                   if (templateMessage) {
                     const refreshed = await replaceTemplateVariables(templateMessage);
-                    setContent(refreshed);
+                    // Only update unpopulated variables (still showing **{{var}}**), preserve user edits
+                    setContent(prev => {
+                      let updated = refreshed;
+                      // Find all variables that ARE populated in the fresh template
+                      const populatedVars = {};
+                      Object.entries({
+                        client_name: client?.company_name || `${client?.first_name || ''} ${client?.last_name || ''}`.trim() || '',
+                        client_first_name: client?.first_name || '',
+                        client_last_name: client?.last_name || '',
+                        client_phone: client?.phone || client?.mobile || '',
+                        client_email: client?.email || '',
+                        ticket_number: ticket?.ticket_number || ticket?.id?.slice(0, 6) || '',
+                        ticket_title: ticket?.title || '',
+                        ticket_status: ticket?.status || '',
+                        ticket_priority: ticket?.priority || '',
+                        ticket_description: ticket?.description || '',
+                        due_date: ticket?.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
+                        assigned_to: ticket?.assigned_to || 'Unassigned',
+                      }).forEach(([key, value]) => {
+                        if (value) populatedVars[key] = value;
+                      });
+                      // In current content, replace only the **{{var}}** placeholders with fresh data
+                      Object.entries(populatedVars).forEach(([key, value]) => {
+                        updated = updated.replace(new RegExp(`\\*\\*\\{\\{${key}\\}\\}\\*\\*`, 'g'), value);
+                      });
+                      return updated;
+                    });
                   }
                 }
               }
