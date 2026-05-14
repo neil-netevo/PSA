@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useDraggable } from "@/hooks/useDraggable";
 import { base44 } from "@/api/base44Client";
-import { X, RefreshCw, Mail, Package, AlertCircle } from "lucide-react";
+import { X, RefreshCw, Mail, Package, AlertCircle, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -215,14 +215,21 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
               </div>
               <div className="divide-y divide-border max-h-48 overflow-y-auto">
                 {form.line_items.map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between px-3 py-2 text-xs">
+                  <div key={idx} className="flex items-center justify-between px-3 py-2 text-xs group">
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-foreground truncate">{item.description}</p>
                       {item.short_description && <p className="text-muted-foreground truncate">{item.short_description}</p>}
                     </div>
-                    <div className="flex items-center gap-3 flex-shrink-0 ml-2 text-right">
+                    <div className="flex items-center gap-3 flex-shrink-0 ml-2">
                       <span className="text-muted-foreground">×{item.qty}</span>
                       <span className="font-medium text-foreground">£{(item.price * (item.qty || 1)).toFixed(2)}</span>
+                      <button
+                        onClick={() => set('line_items', form.line_items.filter((_, i) => i !== idx))}
+                        className="text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Remove item"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
                 ))}
