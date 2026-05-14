@@ -160,11 +160,21 @@ export default function Products() {
     await saveView(name, { sortField, sortDir, typeFilter, catFilter, showDisabled, inStockOnly, columns: productCols });
   };
 
+  const [productTypes, setProductTypes] = useState(["Physical", "Service", "Software", "Part", "Consumable"]);
+
   const load = () => {
     Promise.all([
       base44.entities.Product.list(undefined, 5000),
-      base44.entities.ProductCategory.list()
-    ]).then(([p, c]) => { setProducts(p); setCategories(c); setLoading(false); });
+      base44.entities.ProductCategory.list(),
+      base44.entities.AppSetting.filter({ key: "product_types" }),
+    ]).then(([p, c, settings]) => {
+      setProducts(p);
+      setCategories(c);
+      if (settings[0]?.value) {
+        try { setProductTypes(JSON.parse(settings[0].value)); } catch {}
+      }
+      setLoading(false);
+    });
   };
   useEffect(load, []);
 
@@ -417,7 +427,7 @@ export default function Products() {
           <select onChange={e => { bulkSetType(e.target.value); e.target.value = ""; }} defaultValue=""
             className="h-7 text-xs bg-background border border-input rounded-md px-2 text-foreground cursor-pointer">
             <option value="" disabled>Set Type…</option>
-            {["Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t} value={t}>{t}</option>)}
+            {productTypes.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
           <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
           <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
@@ -494,7 +504,7 @@ export default function Products() {
           </div>
         )}
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-          {["All", "Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
+          {["All", ...productTypes].map(t => <option key={t}>{t}</option>)}
         </select>
         <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
           <input type="checkbox" checked={showDisabled} onChange={e => setShowDisabled(e.target.checked)} className="rounded" />
