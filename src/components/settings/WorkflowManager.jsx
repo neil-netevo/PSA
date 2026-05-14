@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X, BellOff, Info, ListTodo, Lock, Copy } from "lucide-react";
+import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X, BellOff, Info, ListTodo, Lock, Copy, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -36,9 +36,10 @@ function InfoTooltip({ text }) {
   );
 }
 
-// Inline editor for step notes + sub-steps
+// Inline editor for step notes + sub-steps + template message
 function StepDetailEditor({ step, onSave, onClose }) {
   const [notes, setNotes] = useState(step.notes || "");
+  const [templateMessage, setTemplateMessage] = useState(step.template_message || "");
   const [subSteps, setSubSteps] = useState(step.sub_steps || []);
   const [newSubStep, setNewSubStep] = useState("");
 
@@ -56,6 +57,46 @@ function StepDetailEditor({ step, onSave, onClose }) {
 
   return (
     <div className="mt-2 ml-7 bg-slate-50 dark:bg-slate-800/40 border border-border rounded-lg p-3 space-y-3">
+      {/* Template Message */}
+      <div>
+        <div className="flex items-center justify-between mb-1">
+          <label className="text-xs font-medium text-teal-600 flex items-center gap-1">
+            <MessageSquare className="h-3 w-3" /> Template Message (auto-populates when step selected)
+          </label>
+        </div>
+        <p className="text-[10px] text-muted-foreground mb-2">Use variables like: {'{{client_name}}'}, {'{{ticket_number}}'}, {'{{asset_model}}'}, etc.</p>
+        <textarea
+          value={templateMessage}
+          onChange={e => setTemplateMessage(e.target.value)}
+          rows={4}
+          placeholder="Hi {{client_first_name}}, your {{asset_type}} ({{ticket_number}}) is now {{ticket_status}}..."
+          className="w-full rounded-md bg-background border border-input text-foreground text-xs px-2.5 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring font-mono"
+        />
+        <details className="mt-2 text-[10px] text-muted-foreground">
+          <summary className="cursor-pointer hover:text-foreground flex items-center gap-1">
+            <Info className="h-3 w-3 text-blue-400" /> Available variables
+          </summary>
+          <div className="mt-2 grid grid-cols-2 gap-1 bg-background border border-border rounded p-2">
+            <div className="font-mono text-[10px]">{'{{client_name}}'} - Client company</div>
+            <div className="font-mono text-[10px]">{'{{client_first_name}}'} - Contact first name</div>
+            <div className="font-mono text-[10px]">{'{{client_last_name}}'} - Contact last name</div>
+            <div className="font-mono text-[10px]">{'{{client_phone}}'} - Phone number</div>
+            <div className="font-mono text-[10px]">{'{{client_email}}'} - Email address</div>
+            <div className="font-mono text-[10px]">{'{{ticket_number}}'} - Ticket #</div>
+            <div className="font-mono text-[10px]">{'{{ticket_title}}'} - Ticket title</div>
+            <div className="font-mono text-[10px]">{'{{ticket_status}}'} - Current status</div>
+            <div className="font-mono text-[10px]">{'{{ticket_priority}}'} - Priority</div>
+            <div className="font-mono text-[10px]">{'{{ticket_description}}'} - Description</div>
+            <div className="font-mono text-[10px]">{'{{due_date}}'} - Due date</div>
+            <div className="font-mono text-[10px]">{'{{assigned_to}}'} - Assigned tech</div>
+            <div className="font-mono text-[10px]">{'{{asset_name}}'} - Asset name</div>
+            <div className="font-mono text-[10px]">{'{{asset_type}}'} - Asset type</div>
+            <div className="font-mono text-[10px]">{'{{asset_model}}'} - Asset model</div>
+            <div className="font-mono text-[10px]">{'{{asset_serial}}'} - Serial number</div>
+          </div>
+        </details>
+      </div>
+
       <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
         <Lock className="h-3 w-3 text-amber-500" /> Internal only — not visible to clients
       </div>
@@ -118,7 +159,7 @@ function StepDetailEditor({ step, onSave, onClose }) {
 
       <div className="flex justify-end gap-2 pt-1 border-t border-border">
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onClose}>Cancel</Button>
-        <Button size="sm" className="h-7 text-xs bg-blue-600 hover:bg-blue-700" onClick={() => onSave({ notes, sub_steps: subSteps })}>
+        <Button size="sm" className="h-7 text-xs bg-blue-600 hover:bg-blue-700" onClick={() => onSave({ notes, template_message: templateMessage, sub_steps: subSteps })}>
           <Check className="h-3 w-3 mr-1" /> Save
         </Button>
       </div>

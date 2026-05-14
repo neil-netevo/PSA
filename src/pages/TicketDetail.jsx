@@ -428,7 +428,7 @@ function WorkflowSection({ ticketType, currentStep, onStepChange }) {
       {steps.map((step, idx) => {
         const isDone = idx < currentIdx;
         const isCurrent = idx === currentIdx;
-        const hasDetails = step.description || step.required_actions?.length || step.notes;
+        const hasDetails = step.description || step.required_actions?.length || step.notes || step.template_message;
         return (
           <div key={idx} className={`rounded-lg border transition-colors ${isCurrent ? "bg-blue-50 border-blue-200 dark:bg-blue-600/15 dark:border-blue-500/40" : isDone ? "bg-green-50 border-green-200 dark:bg-green-600/10 dark:border-green-500/20" : "bg-card border-border"}`}>
             <button onClick={() => onStepChange(step.name)} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left">
@@ -440,6 +440,12 @@ function WorkflowSection({ ticketType, currentStep, onStepChange }) {
             </button>
             {(isCurrent || isDone) && hasDetails && (
               <div className="px-3 pb-3 pt-0.5 border-t border-inherit space-y-1.5">
+                {step.template_message && (
+                  <div className="mt-1">
+                    <p className="text-xs font-semibold text-teal-600 mb-1 flex items-center gap-1"><MessageSquare className="h-3.5 w-3.5" />Template Message</p>
+                    <p className="text-xs text-foreground bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-700 rounded px-2 py-1.5 whitespace-pre-wrap">{step.template_message}</p>
+                  </div>
+                )}
                 {step.description && <p className="text-xs text-foreground flex items-start gap-1.5 mt-2"><Info className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0 mt-0.5" />{step.description}</p>}
                 {step.required_actions?.length > 0 && (
                   <div className="mt-1">
@@ -554,6 +560,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
   // Workflow state
   const [workflowSteps, setWorkflowSteps] = useState([]);
   const [selectedWorkflowStep, setSelectedWorkflowStep] = useState("");
+  const [workflowTemplate, setWorkflowTemplate] = useState(null);
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -571,11 +578,15 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
     return () => unsubscribe();
   }, [ticketId]);
 
-  // Load workflow steps for this ticket type
+  // Load workflow template for this ticket type
   useEffect(() => {
     if (!ticket?.ticket_type) return;
     base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
-      .then(ws => { setWorkflowSteps(ws[0]?.steps || []); })
+      .then(ws => {
+        const wt = ws[0] || null;
+        setWorkflowTemplate(wt);
+        setWorkflowSteps(wt?.steps || []);
+      })
       .catch(() => {});
   }, [ticket?.ticket_type]);
 
@@ -588,17 +599,85 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
     }
   }, [noteType, client]);
 
-  // When a workflow step is selected, pre-fill the message
+  // Helper function to replace variables in template
+  const replaceTemplateVariables = (template) => {
+    if (!template || !ticket || !client) return template;
+    
+    const vars = {
+      // Client variables
+      client_name: client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim() || '',
+      client_first_name: client.first_name || '',
+      client_last_name: client.last_name || '',
+      client_phone: client.phone || client.mobile || '',
+      client_email: client.email || '',
+      
+      // Ticket variables
+      ticket_number: ticket.ticket_number || ticket.id?.slice(0, 6) || '',
+      ticket_title: ticket.title || '',
+      ticket_status: ticket.status || '',
+      ticket_priority: ticket.priority || '',
+      ticket_description: ticket.description || '',
+      due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
+      assigned_to: ticket.assigned_to || '',
+      
+      // Asset variables (if linked)
+      asset_name: '',
+      asset_type: '',
+      asset_model: '',
+      asset_serial: '',
+    };
+    
+    // Fetch asset data if linked
+    if (ticket.asset_id) {
+      base44.entities.Asset.filter({ id: ticket.asset_id }).then(assets => {
+        const asset = assets[0];
+        if (asset) {
+          setContent(prev => {
+            const newVars = {
+              asset_name: asset.name || '',
+              asset_type: asset.asset_type || '',
+              asset_model: asset.model || '',
+              asset_serial: asset.serial_number || '',
+            };
+            let updated = prev;
+            Object.entries(newVars).forEach(([key, value]) => {
+              updated = updated.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value);
+            });
+            return updated;
+          });
+        }
+      }).catch(() => {});
+    }
+    
+    // Replace variables in template
+    let result = template;
+    Object.entries(vars).forEach(([key, value]) => {
+      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value);
+    });
+    
+    return result;
+  };
+
+  // When a workflow step is selected, pre-fill the message with template
   const handleWorkflowStepSelect = (stepName) => {
     setSelectedWorkflowStep(stepName);
     if (!stepName) { setContent(""); return; }
     const step = workflowSteps.find(s => s.name === stepName);
     if (!step) return;
-    let msg = `📋 Workflow Update: ${step.name}`;
-    if (step.description) msg += `\n\n${step.description}`;
-    if (step.required_actions?.length) msg += `\n\nNext Steps:\n${step.required_actions.map(a => `• ${a}`).join("\n")}`;
-    if (step.notes) msg += `\n\nNote: ${step.notes}`;
-    setContent(msg);
+    
+    // Use template_message if available, otherwise build from description/actions
+    if (step.template_message) {
+      // Replace variables in template
+      const populatedMessage = replaceTemplateVariables(step.template_message);
+      setContent(populatedMessage);
+    } else {
+      let msg = `📋 Workflow Update: ${step.name}`;
+      if (step.description) msg += `\n\n${step.description}`;
+      if (step.required_actions?.length) msg += `\n\nNext Steps:\n${step.required_actions.map(a => `• ${a}`).join("\n")}`;
+      if (step.notes) msg += `\n\nNote: ${step.notes}`;
+      setContent(msg);
+    }
+    
     // Auto-change ticket status to match the step name
     if (onStatusChange) onStatusChange(stepName);
   };
