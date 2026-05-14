@@ -617,7 +617,6 @@ function CommsSection({ ticketId, ticket, client }) {
       await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
       note.send_status = r.data?.error ? "failed" : "sent";
     } else { note.send_status = "sent"; }
-    setNotes(prev => [note, ...prev]);
     setContent("");
     setSaving(false);
   };
