@@ -86,7 +86,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
 }
 
 /* ── Contact Picker Field ── */
-function ContactPickerField({ clientId, value, onChange, onMakePrimary }) {
+function ContactPickerField({ clientId, value, onChange, onMakePrimary, originalClientContact }) {
   const [contacts, setContacts] = useState([]);
   const [open, setOpen] = useState(false);
   const [promoting, setPromoting] = useState(false);
@@ -102,7 +102,14 @@ function ContactPickerField({ clientId, value, onChange, onMakePrimary }) {
   const handleMakePrimary = async () => {
     if (!selectedContact || !onMakePrimary) return;
     setPromoting(true);
-    await onMakePrimary(selectedContact);
+    await onMakePrimary(selectedContact, false);
+    setPromoting(false);
+  };
+
+  const handleRevert = async () => {
+    if (!originalClientContact || !onMakePrimary) return;
+    setPromoting(true);
+    await onMakePrimary(originalClientContact, true);
     setPromoting(false);
   };
 
@@ -133,13 +140,18 @@ function ContactPickerField({ clientId, value, onChange, onMakePrimary }) {
         )}
       </div>
       {selectedContact && onMakePrimary && (
-        <button
-          onClick={handleMakePrimary}
-          disabled={promoting}
-          className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline disabled:opacity-50"
-        >
-          {promoting ? "Updating..." : "↑ Make primary contact (update client phone & email)"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={handleMakePrimary} disabled={promoting}
+            className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline disabled:opacity-50">
+            {promoting ? "Updating..." : "↑ Make primary contact"}
+          </button>
+          {originalClientContact && (
+            <button onClick={handleRevert} disabled={promoting}
+              className="text-[10px] text-muted-foreground hover:text-foreground hover:underline disabled:opacity-50">
+              ↩ Revert to original
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -764,6 +776,7 @@ export default function TicketDetail() {
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [sidebarAsset, setSidebarAsset] = useState(null);
   const [linkedInvoices, setLinkedInvoices] = useState([]);
+  const [originalClientContact, setOriginalClientContact] = useState(null);
   const [showMoreBtn, setShowMoreBtn] = useState(false);
   const [showIntakeModal, setShowIntakeModal] = useState(false);
   const [intakeFormKey, setIntakeFormKey] = useState(0);
@@ -847,18 +860,7 @@ export default function TicketDetail() {
     });
     setLinkedInvoices(prev => [...prev, inv]);
     setCreatingInvoice(false);
-    
-    // Navigate to invoices page with the new invoice modal open
-    navigate(`/invoices?highlight=${inv.id}`);
-    
-    // Check if invoice is paid in full and prompt to close ticket
-    if (inv.status === "Paid" || (inv.amount_paid || 0) >= (inv.total || 0)) {
-      const shouldClose = window.confirm("This invoice is paid in full. Would you like to close this ticket?");
-      if (shouldClose) {
-        setTicket(t => ({ ...t, status: "Closed" }));
-        await base44.entities.Ticket.update(ticket.id, { status: "Closed" });
-      }
-    }
+    setEditInvoice(inv);
   };
 
   const set = (k, v) => setTicket(t => ({ ...t, [k]: v }));
@@ -1019,11 +1021,16 @@ export default function TicketDetail() {
                   clientId={ticket.client_id}
                   value={ticket.contact_id || ""}
                   onChange={v => set("contact_id", v)}
-                  onMakePrimary={async (contact) => {
+                  originalClientContact={originalClientContact}
+                  onMakePrimary={async (contact, isRevert = false) => {
+                    if (!isRevert && !originalClientContact && client) {
+                      setOriginalClientContact({ phone: client.phone, mobile: client.mobile, email: client.email });
+                    }
+                    if (isRevert) setOriginalClientContact(null);
                     const updates = {};
-                    if (contact.phone) updates.phone = contact.phone;
-                    if (contact.mobile) updates.mobile = contact.mobile;
-                    if (contact.email) updates.email = contact.email;
+                    if (contact.phone !== undefined) updates.phone = contact.phone || "";
+                    if (contact.mobile !== undefined) updates.mobile = contact.mobile || "";
+                    if (contact.email !== undefined) updates.email = contact.email || "";
                     if (Object.keys(updates).length > 0) {
                       await base44.entities.Client.update(ticket.client_id, updates);
                       setClient(c => ({ ...c, ...updates }));

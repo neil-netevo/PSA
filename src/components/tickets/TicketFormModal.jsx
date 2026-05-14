@@ -48,7 +48,7 @@ const TYPE_CONFIG = {
   email:   { label: "Email",        icon: MailIcon,      color: "text-purple-500",bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
 };
 
-function ContactPickerField({ clientId, value, onChange, onMakePrimary }) {
+function ContactPickerField({ clientId, value, onChange, onMakePrimary, originalClientContact }) {
   const [contacts, setContacts] = useState([]);
   const [open, setOpen] = useState(false);
   const [promoting, setPromoting] = useState(false);
@@ -65,6 +65,13 @@ function ContactPickerField({ clientId, value, onChange, onMakePrimary }) {
     if (!selectedContact || !onMakePrimary) return;
     setPromoting(true);
     await onMakePrimary(selectedContact);
+    setPromoting(false);
+  };
+
+  const handleRevert = async () => {
+    if (!originalClientContact || !onMakePrimary) return;
+    setPromoting(true);
+    await onMakePrimary(originalClientContact, true);
     setPromoting(false);
   };
 
@@ -95,13 +102,18 @@ function ContactPickerField({ clientId, value, onChange, onMakePrimary }) {
         )}
       </div>
       {selectedContact && onMakePrimary && (
-        <button
-          onClick={handleMakePrimary}
-          disabled={promoting}
-          className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline disabled:opacity-50 flex items-center gap-1"
-        >
-          {promoting ? "Updating..." : "↑ Make primary contact (update client phone & email)"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={handleMakePrimary} disabled={promoting}
+            className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline disabled:opacity-50">
+            {promoting ? "Updating..." : "↑ Make primary contact"}
+          </button>
+          {originalClientContact && (
+            <button onClick={handleRevert} disabled={promoting}
+              className="text-[10px] text-muted-foreground hover:text-foreground hover:underline disabled:opacity-50">
+              ↩ Revert to original
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -903,12 +915,14 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     }
   }, []);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
+  const [newlyCreatedInvoice, setNewlyCreatedInvoice] = useState(null);
   const [client, setClient] = useState(() => (clients || []).find(c => c.id === ticket?.client_id) || null);
+  const [originalClientContact, setOriginalClientContact] = useState(null); // snapshot before making primary
   const [contracts, setContracts] = useState([]);
   const [assets, setAssets] = useState([]);
   const [slaPolicy, setSlaPolicy] = useState(null);
   const [newAssetData, setNewAssetData] = useState(null); // pending new asset to create on save
-  const [expandedSections, setExpandedSections] = useState(ticket ? { comms: true, passwords: true, accessories: true } : {}); // on new ticket, all collapsed; on edit, key sections expanded
+  const [expandedSections, setExpandedSections] = useState(ticket ? { comms: true, passwords: false, accessories: false } : {}); // new ticket: all collapsed; existing: comms open
   const [sidebarEditAsset, setSidebarEditAsset] = useState(null);
   const [sidebarEditInvoice, setSidebarEditInvoice] = useState(null);
   const [commsNoteCount, setCommsNoteCount] = useState(0);
@@ -1111,7 +1125,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       vat_rate: parseFloat(r.vat_rate) || 0,
       total: (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0),
     }));
-    await base44.entities.Invoice.create({
+    const inv = await base44.entities.Invoice.create({
       invoice_number: `INV${Date.now().toString().slice(-6)}`,
       client_id: form.client_id,
       status: "Draft",
@@ -1126,8 +1140,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     });
     setCreatingInvoice(false);
     setHasInvoice(true);
-    alert("Invoice created as Draft — view it in the Invoices section.");
-    onSave({ noClose: false });
+    setNewlyCreatedInvoice(inv);
   };
 
   const handlePendingChange = (hasPending, content, sendAsSMS, sendAsEmail, recipient) => {
@@ -1233,11 +1246,17 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                     clientId={form.client_id}
                     value={form.contact_id || ""}
                     onChange={v => set("contact_id", v)}
-                    onMakePrimary={async (contact) => {
+                    originalClientContact={originalClientContact}
+                    onMakePrimary={async (contact, isRevert = false) => {
+                      if (!isRevert && !originalClientContact && client) {
+                        // Snapshot current client contact details before overwriting
+                        setOriginalClientContact({ phone: client.phone, mobile: client.mobile, email: client.email });
+                      }
+                      if (isRevert) setOriginalClientContact(null);
                       const updates = {};
-                      if (contact.phone) updates.phone = contact.phone;
-                      if (contact.mobile) updates.mobile = contact.mobile;
-                      if (contact.email) updates.email = contact.email;
+                      if (contact.phone !== undefined) updates.phone = contact.phone || "";
+                      if (contact.mobile !== undefined) updates.mobile = contact.mobile || "";
+                      if (contact.email !== undefined) updates.email = contact.email || "";
                       if (Object.keys(updates).length > 0) {
                         await base44.entities.Client.update(form.client_id, updates);
                         setClient(c => ({ ...c, ...updates }));
@@ -1501,6 +1520,15 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
           clients={clients}
           onClose={() => setSidebarEditInvoice(null)}
           onSave={() => setSidebarEditInvoice(null)}
+        />
+      )}
+      {newlyCreatedInvoice && (
+        <InvoiceFormModal
+          invoice={newlyCreatedInvoice}
+          client_id={newlyCreatedInvoice.client_id}
+          clients={client ? [client] : []}
+          onClose={() => setNewlyCreatedInvoice(null)}
+          onSave={() => setNewlyCreatedInvoice(null)}
         />
       )}
     </>
