@@ -428,7 +428,7 @@ export default function ClientDetail() {
             size="sm"
             title="Minimise to taskbar"
             className="h-8 w-8 p-0"
-            onClick={() => { recordWindowStore.open("Client", client); recordWindowStore.minimize(recordWindowStore.getWindows().at(-1)?.id); navigate("/clients"); }}
+            onClick={() => { recordWindowStore.open("Client", client); recordWindowStore.minimizeLatest(); navigate("/clients"); }}
           >
             <Minus className="h-4 w-4" />
           </Button>

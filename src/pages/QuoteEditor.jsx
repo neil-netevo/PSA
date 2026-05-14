@@ -235,7 +235,7 @@ Rules:
                   size="sm"
                   title="Minimise to taskbar"
                   className="h-8 w-8 p-0 text-slate-400 hover:text-white hover:bg-white/10"
-                  onClick={() => { recordWindowStore.open("Quote", quote); recordWindowStore.minimize(recordWindowStore.getWindows().at(-1)?.id); window.location.href = "/quotes"; }}
+                  onClick={() => { recordWindowStore.open("Quote", quote); recordWindowStore.minimizeLatest(); window.location.href = "/quotes"; }}
                 >
                   <Minus className="w-4 h-4" />
                 </Button>
