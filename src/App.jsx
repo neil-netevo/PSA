@@ -24,6 +24,7 @@ import Security from "@/pages/Security";
 import Settings from "@/pages/Settings";
 import ClientDetail from "@/pages/ClientDetail";
 import TicketDetail from "@/pages/TicketDetail";
+import InvoiceDetail from "@/pages/InvoiceDetail";
 import ClientPortal from "@/pages/ClientPortal";
 import CRM from "@/pages/CRM";
 import UserManagement from "@/pages/UserManagement";
@@ -90,6 +91,7 @@ function AuthenticatedApp() {
         <Route path="/new-quote" element={<NewQuote />} />
         <Route path="/quote/:id" element={<QuoteEditor />} />
         <Route path="/invoices" element={<Invoices />} />
+        <Route path="/invoices/:id" element={<InvoiceDetail />} />
         <Route path="/contracts" element={<Contracts />} />
         <Route path="/crm" element={<CRM />} />
         <Route path="/recurring" element={<RecurringSchedules />} />

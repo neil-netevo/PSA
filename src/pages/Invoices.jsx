@@ -118,11 +118,10 @@ export default function Invoices() {
       setInvoices(inv);
       setClients(cl);
       setLoading(false);
-      // Open highlighted invoice if navigated from ticket
+      // Navigate to highlighted invoice detail page
       const highlightId = new URLSearchParams(location.search).get("highlight");
       if (highlightId) {
-        const target = inv.find(i => i.id === highlightId);
-        if (target) { setEditInvoice(target); setShowModal(true); }
+        navigate(`/invoices/${highlightId}`);
       }
     });
     // Products only needed for filtering — load in background
@@ -560,7 +559,7 @@ export default function Invoices() {
                      <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
                        <input type="checkbox" checked={selected.includes(inv.id)} onChange={() => toggleSelect(inv.id)} className="rounded" />
                      </td>
-                     <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`} onDoubleClick={() => { setEditInvoice(inv); setShowModal(true); }}>{inv.invoice_number}</td>
+                     <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`} onDoubleClick={() => navigate(`/invoices/${inv.id}`)}>{inv.invoice_number}</td>
                      <td className={`px-4 ${py} text-foreground`} onDoubleClick={() => navigate(`/clients/${inv.client_id}`)}>{getClientName(inv.client_id)}</td>
                     <td className={`px-4 ${py} text-muted-foreground`}>{inv.invoice_date}</td>
                     <td className={`px-4 ${py} text-muted-foreground`}>{inv.due_date || "-"}</td>
@@ -581,7 +580,7 @@ export default function Invoices() {
                              <Button variant="ghost" size="icon" className="h-7 w-7"><MoreVertical className="h-3.5 w-3.5 text-foreground" /></Button>
                            </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-44 bg-card z-50" style={{ zIndex: 9999 }}>
-                            <DropdownMenuItem onClick={() => { setEditInvoice(inv); setShowModal(true); }} className="text-foreground opacity-100">Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => navigate(`/invoices/${inv.id}`)} className="text-foreground opacity-100">Edit</DropdownMenuItem>
                             <DropdownMenuItem onClick={async (e) => { e.stopPropagation(); const cloned = { ...inv, id: undefined, invoice_number: "", status: "Draft", amount_paid: 0, payments: [], payment_audit_log: [] }; setEditInvoice(cloned); setShowModal(true); }} className="text-blue-500 opacity-100">Clone & Edit</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} className="text-green-600 opacity-100">Record Payment</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-blue-500 opacity-100">Manage Payments</DropdownMenuItem>

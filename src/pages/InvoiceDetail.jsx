@@ -1,0 +1,401 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { recordWindowStore } from "@/lib/recordWindowStore";
+import {
+  ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
+  RefreshCw, Ticket, CheckCircle, AlertCircle
+} from "lucide-react";
+import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
+import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
+import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
+import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
+import { generateInvoicePDF } from "@/utils/invoicePdf";
+
+const STATUS_COLORS = {
+  Draft: "bg-slate-500/15 text-slate-600 border-slate-500/30",
+  Sent: "bg-blue-500/15 text-blue-600 border-blue-500/30",
+  Paid: "bg-green-500/15 text-green-600 border-green-500/30",
+  Overdue: "bg-red-500/15 text-red-600 border-red-500/30",
+  Cancelled: "bg-slate-500/15 text-slate-500 border-slate-500/30",
+  Partial: "bg-yellow-500/15 text-yellow-600 border-yellow-500/30",
+};
+
+/* ── Collapsible Section ── */
+function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="border-b border-border bg-background">
+      <button
+        onClick={() => setOpen(v => !v)}
+        className="w-full flex items-center gap-2 px-5 py-2 hover:bg-muted/40 transition-colors text-left"
+      >
+        <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
+        <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
+        {badge && (
+          <span className={`text-xs px-2 py-0.5 rounded-full mr-1 ${badgeGreen ? "text-green-600 bg-green-50 dark:bg-green-950/20 font-medium" : "text-muted-foreground bg-muted"}`}>{badge}</span>
+        )}
+        {open
+          ? <span className="h-4 w-4 text-muted-foreground flex-shrink-0">▼</span>
+          : <span className="h-4 w-4 text-muted-foreground flex-shrink-0">▶</span>}
+      </button>
+      {open && <div className="px-5 pb-4 pt-2">{children}</div>}
+    </div>
+  );
+}
+
+export default function InvoiceDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [invoice, setInvoice] = useState(null);
+  const [client, setClient] = useState(null);
+  const [clients, setClients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(null);
+  const [showManagePaymentsModal, setShowManagePaymentsModal] = useState(null);
+  const [showRecurringModal, setShowRecurringModal] = useState(false);
+  const [linkedTicket, setLinkedTicket] = useState(null);
+  const scrollBodyRef = useRef(null);
+  const [showMoreBtn, setShowMoreBtn] = useState(false);
+
+  useEffect(() => {
+    Promise.all([
+      base44.entities.Invoice.get(id),
+      base44.entities.Client.list(),
+    ]).then(async ([inv, allClients]) => {
+      setClients(allClients);
+      setInvoice(inv);
+      if (inv?.client_id) {
+        const c = allClients.find(cl => cl.id === inv.client_id) || await base44.entities.Client.get(inv.client_id).catch(() => null);
+        setClient(c || null);
+      }
+      if (inv?.ticket_id) {
+        const t = await base44.entities.Ticket.get(inv.ticket_id).catch(() => null);
+        setLinkedTicket(t || null);
+      }
+      setLoading(false);
+    });
+  }, [id]);
+
+  const save = async () => {
+    if (!invoice) return;
+    setSaving(true);
+    await base44.entities.Invoice.update(invoice.id, invoice);
+    setSaving(false);
+  };
+
+  const downloadPDF = async () => {
+    if (!invoice || !client) return;
+    setSaving(true);
+    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
+    const pdf = await generateInvoicePDF(invoice, client, logoUrl);
+    pdf.save(`Invoice-${invoice.invoice_number}.pdf`);
+    setSaving(false);
+  };
+
+  const sendEmail = async () => {
+    if (!invoice || !client?.email) {
+      alert("No email address found for client");
+      return;
+    }
+    setSaving(true);
+    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
+    const pdf = await generateInvoicePDF(invoice, client, logoUrl);
+    const pdfBlob = pdf.output('blob');
+    const file = new File([pdfBlob], `Invoice-${invoice.invoice_number}.pdf`, { type: 'application/pdf' });
+    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    
+    const formatUKDate = (dateStr) => {
+      if (!dateStr) return "Immediate";
+      const d = new Date(dateStr);
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const year = d.getFullYear();
+      return `${day}-${month}-${year}`;
+    };
+    
+    await base44.functions.invoke('sendInvoiceEmail', {
+      to: client.email,
+      from_name: "ClickIT Services",
+      subject: `Invoice #${invoice.invoice_number} from ClickIT Services`,
+      body: `Dear ${client.company_name},\n\nPlease find attached your invoice #${invoice.invoice_number} for £${(invoice.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(invoice.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
+      pdf_url: file_url
+    });
+    
+    if (invoice.status === "Draft") {
+      await base44.entities.Invoice.update(invoice.id, { status: "Sent" });
+      setInvoice(inv => ({ ...inv, status: "Sent" }));
+    }
+    
+    setSaving(false);
+    alert("Invoice email sent with PDF!");
+  };
+
+  const checkScroll = useCallback(() => {
+    const el = scrollBodyRef.current;
+    if (!el) return;
+    const hasMore = el.scrollTop + el.clientHeight < el.scrollHeight - 10;
+    setShowMoreBtn(hasMore);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollBodyRef.current;
+    if (!el) return;
+    checkScroll();
+    el.addEventListener("scroll", checkScroll);
+    window.addEventListener("resize", checkScroll);
+    return () => { el.removeEventListener("scroll", checkScroll); window.removeEventListener("resize", checkScroll); };
+  }, [checkScroll, loading]);
+
+  if (loading) return <div className="flex items-center justify-center h-full"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>;
+  if (!invoice) return <div className="p-8 text-muted-foreground">Invoice not found.</div>;
+
+  const statusClass = STATUS_COLORS[invoice.status] || "bg-muted text-muted-foreground border-border";
+  const isPaid = invoice.status === "Paid";
+  const outstanding = (invoice.total || 0) - (invoice.amount_paid || 0);
+
+  return (
+    <div className="flex h-full overflow-hidden bg-background">
+
+      {/* ── Main content ── */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+
+        {/* Top header bar */}
+        <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button variant="ghost" size="sm" onClick={() => navigate("/invoices")} className="h-8 w-8 p-0 flex-shrink-0">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Minimise to taskbar"
+              className="h-8 w-8 p-0 flex-shrink-0"
+              onClick={() => { recordWindowStore.open("Invoice", invoice); recordWindowStore.minimizeLatest(); navigate("/invoices"); }}
+            >
+              <Minus className="h-4 w-4" />
+            </Button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                <span className="text-sm font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1">
+                  <FileText className="h-3.5 w-3.5" />#{invoice.invoice_number || invoice.id?.slice(0, 6)}
+                </span>
+                <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${statusClass}`}>{invoice.status}</span>
+                {invoice.ticket_id && linkedTicket && (
+                  <button
+                    onClick={() => navigate(`/tickets/${invoice.ticket_id}`)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 text-xs font-medium transition-colors"
+                  >
+                    <Ticket className="h-3 w-3" />
+                    Ticket #{linkedTicket.ticket_number || linkedTicket.id?.slice(0, 6)}
+                  </button>
+                )}
+              </div>
+              <h1 className="text-base font-semibold text-foreground leading-tight truncate">
+                {client?.company_name || "Unknown Client"}
+              </h1>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
+            {!isPaid && (
+              <Button onClick={() => setShowPaymentModal(invoice)} size="sm" variant="outline" className="border-green-600 text-green-600 hover:bg-green-50">
+                <CreditCard className="h-3.5 w-3.5" /> Payment
+              </Button>
+            )}
+            <Button onClick={downloadPDF} disabled={saving} size="sm" variant="outline" className="border-purple-600 text-purple-600 hover:bg-purple-50">
+              <Download className="h-3.5 w-3.5" /> PDF
+            </Button>
+            {!isPaid && invoice.status === "Draft" && (
+              <Button onClick={sendEmail} disabled={saving} size="sm" variant="outline" className="border-blue-600 text-blue-600 hover:bg-blue-50">
+                <Mail className="h-3.5 w-3.5" /> Send
+              </Button>
+            )}
+            {!isPaid && (
+              <Button onClick={() => setShowRecurringModal(true)} size="sm" variant="outline" className="border-orange-500 text-orange-600 hover:bg-orange-50">
+                <RefreshCw className="h-3.5 w-3.5" /> Recurring
+              </Button>
+            )}
+            <Button onClick={() => setShowEditModal(true)} size="sm" variant="outline" className="gap-1.5">
+              Edit
+            </Button>
+            <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {saving ? "Saving..." : "Save"}
+            </Button>
+          </div>
+        </div>
+
+        {/* Scrollable body */}
+        <div ref={scrollBodyRef} className="flex-1 overflow-y-auto relative pb-[150vh]">
+
+          {/* ── Invoice Details ── */}
+          <CollapsibleSection icon={FileText} title="Invoice Details" color="text-blue-500" defaultOpen={true}>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
+                <select value={invoice.status} onChange={e => setInvoice(inv => ({ ...inv, status: e.target.value }))}
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
+                  {["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial"].map(s => <option key={s}>{s}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Invoice Date</label>
+                <Input type="date" value={invoice.invoice_date} onChange={e => setInvoice(inv => ({ ...inv, invoice_date: e.target.value }))} className="h-8 text-sm" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Due Date</label>
+                <Input type="date" value={invoice.due_date || ""} onChange={e => setInvoice(inv => ({ ...inv, due_date: e.target.value }))} className="h-8 text-sm" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Client PO Ref</label>
+                <Input value={invoice.client_po_ref || ""} onChange={e => setInvoice(inv => ({ ...inv, client_po_ref: e.target.value }))} className="h-8 text-sm" placeholder="Optional" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Subtotal</label>
+                <Input type="number" value={invoice.subtotal || 0} onChange={e => setInvoice(inv => ({ ...inv, subtotal: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">VAT Amount</label>
+                <Input type="number" value={invoice.vat_amount || 0} onChange={e => setInvoice(inv => ({ ...inv, vat_amount: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Total</label>
+                <div className="h-8 flex items-center text-sm font-bold text-foreground">£{(invoice.total || 0).toFixed(2)}</div>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Amount Paid</label>
+                <Input type="number" value={invoice.amount_paid || 0} onChange={e => setInvoice(inv => ({ ...inv, amount_paid: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
+              </div>
+            </div>
+            {outstanding > 0 && (
+              <div className="mt-3 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-500/30 rounded-lg flex items-center gap-2 text-sm text-yellow-700 dark:text-yellow-400">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                Outstanding balance: <strong>£{outstanding.toFixed(2)}</strong>
+              </div>
+            )}
+            {outstanding <= 0 && invoice.status !== "Paid" && (
+              <div className="mt-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
+                <CheckCircle className="h-4 w-4 flex-shrink-0" />
+                Fully paid — consider marking as <strong>Paid</strong>
+              </div>
+            )}
+          </CollapsibleSection>
+
+          {/* ── Line Items ── */}
+          <CollapsibleSection icon={FileText} title="Line Items" color="text-foreground" defaultOpen={true} badge={`${(invoice.items || []).length} items`}>
+            {invoice.items && invoice.items.length > 0 ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-2 text-xs font-medium text-muted-foreground border-b border-border pb-2">
+                  <div className="col-span-6">Description</div>
+                  <div className="col-span-1 text-right">Qty</div>
+                  <div className="col-span-2 text-right">Price</div>
+                  <div className="col-span-1 text-right">VAT%</div>
+                  <div className="col-span-2 text-right">Total</div>
+                </div>
+                {invoice.items.map((item, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 text-sm">
+                    <div className="col-span-6 text-foreground">
+                      <div className="font-medium">{item.description || item.name}</div>
+                      {item.short_description && <div className="text-xs text-muted-foreground mt-0.5">{item.short_description}</div>}
+                    </div>
+                    <div className="col-span-1 text-right text-muted-foreground">{item.qty || 1}</div>
+                    <div className="col-span-2 text-right text-foreground">£{(item.price || item.unit_price || 0).toFixed(2)}</div>
+                    <div className="col-span-1 text-right text-muted-foreground">{item.vat_rate || 20}%</div>
+                    <div className="col-span-2 text-right font-medium text-foreground">£{((item.price || item.unit_price || 0) * (item.qty || 1)).toFixed(2)}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No line items</p>
+            )}
+          </CollapsibleSection>
+
+          {/* ── Payments ── */}
+          <CollapsibleSection icon={CreditCard} title="Payments" color="text-green-500" defaultOpen={true} badge={`${(invoice.payments || []).length} payment(s)`} badgeGreen={invoice.payments?.length > 0}>
+            {invoice.payments && invoice.payments.length > 0 ? (
+              <div className="space-y-2">
+                {invoice.payments.map((p, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg">
+                    <div>
+                      <div className="text-sm font-medium text-green-800 dark:text-green-300">£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}</div>
+                      <div className="text-xs text-green-600 dark:text-green-400">{p.payment_date || "No date"} · {p.payment_type || "Unknown"}</div>
+                      {p.reference && <div className="text-xs text-green-600 dark:text-green-400">Ref: {p.reference}</div>}
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => setShowManagePaymentsModal(invoice)} className="h-7 text-xs">Manage</Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No payments recorded</p>
+            )}
+          </CollapsibleSection>
+
+          {/* ── Notes ── */}
+          <CollapsibleSection icon={FileText} title="Notes" color="text-foreground" defaultOpen={false}>
+            <textarea
+              value={invoice.notes || ""}
+              onChange={e => setInvoice(inv => ({ ...inv, notes: e.target.value }))}
+              rows={4}
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
+              placeholder="Add notes..."
+            />
+          </CollapsibleSection>
+
+        </div>
+
+        {/* More button */}
+        {showMoreBtn && (
+          <button
+            onClick={() => scrollBodyRef.current?.scrollBy({ top: 300, behavior: "smooth" })}
+            className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-slate-800/85 text-white text-xs font-medium shadow-lg hover:bg-slate-700 transition-colors backdrop-blur-sm"
+          >
+            More <span className="h-3 w-3">▼</span>
+          </button>
+        )}
+
+      </div>
+
+      {/* Modals */}
+      {showEditModal && (
+        <InvoiceFormModal
+          invoice={invoice}
+          clients={clients}
+          onClose={() => setShowEditModal(false)}
+          onSave={() => { setShowEditModal(false); setInvoice(null); setTimeout(() => base44.entities.Invoice.get(id).then(setInvoice), 100); }}
+        />
+      )}
+      {showPaymentModal && (
+        <RecordPaymentModal
+          invoice={showPaymentModal}
+          clients={clients}
+          onClose={() => setShowPaymentModal(null)}
+          onSave={() => { setShowPaymentModal(null); base44.entities.Invoice.get(id).then(setInvoice); }}
+        />
+      )}
+      {showManagePaymentsModal && (
+        <ManagePaymentsModal
+          invoice={showManagePaymentsModal}
+          clients={clients}
+          onClose={() => setShowManagePaymentsModal(null)}
+          onSave={() => { setShowManagePaymentsModal(null); base44.entities.Invoice.get(id).then(setInvoice); }}
+        />
+      )}
+      {showRecurringModal && (
+        <RecurringScheduleFormModal
+          schedule={{
+            client_id: invoice.client_id,
+            reference_entity_type: "Invoice",
+            reference_entity_id: invoice.id,
+            name: `Recurring - ${invoice.invoice_number || "Invoice"}`,
+          }}
+          onClose={() => setShowRecurringModal(false)}
+          onSave={() => { setShowRecurringModal(false); }}
+        />
+      )}
+    </div>
+  );
+}
