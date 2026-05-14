@@ -7,6 +7,7 @@ import ReportGenerator from "@/components/reports/ReportGenerator";
 import ManagedClientReport from "@/components/reports/ManagedClientReport";
 import ContractPerformanceReport from "@/components/reports/ContractPerformanceReport";
 import AcronisReport from "@/components/reports/AcronisReport";
+import RecurringRevenueReport from "@/components/reports/RecurringRevenueReport";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -663,43 +664,8 @@ export default function Reports() {
       )}
 
       {tab === "recurring" && (
-         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-           <div className="bg-card border border-border rounded-xl p-4">
-             <h3 className="text-sm font-semibold text-foreground mb-4">Active Contracts by Billing Cycle</h3>
-             <ResponsiveContainer width="100%" height={200}>
-               <PieChart>
-                 <Pie data={[
-                   { name: "Monthly", value: activeContracts.filter(c => c.billing_cycle === "Monthly").length },
-                   { name: "Quarterly", value: activeContracts.filter(c => c.billing_cycle === "Quarterly").length },
-                   { name: "Annually", value: activeContracts.filter(c => c.billing_cycle === "Annually").length }
-                 ]} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80}>
-                   {COLORS.map((color, i) => <Cell key={i} fill={color} />)}
-                 </Pie>
-                 <Tooltip />
-               </PieChart>
-             </ResponsiveContainer>
-           </div>
-           <div className="bg-card border border-border rounded-xl p-4">
-             <h3 className="text-sm font-semibold text-foreground mb-4">Upcoming Renewals</h3>
-             <div className="space-y-2 overflow-y-auto max-h-48">
-               {contracts.filter(c => c.status === "Active" || c.status === "Pending Renewal").map(c => {
-                 const endDate = new Date(c.end_date);
-                 const today = new Date();
-                 const daysUntil = Math.floor((endDate - today) / (1000 * 60 * 60 * 24));
-                 return (
-                   <div key={c.id} className="flex justify-between items-center p-2 bg-muted rounded-lg">
-                     <div>
-                       <p className="text-sm font-medium text-foreground">{c.title}</p>
-                       <p className="text-xs text-muted-foreground">{daysUntil > 0 ? `${daysUntil} days left` : "Expired"}</p>
-                     </div>
-                     <span className={`text-sm font-bold ${daysUntil < 30 ? "text-red-500" : "text-green-500"}`}>£{(c.value || 0).toFixed(2)}</span>
-                   </div>
-                 );
-               })}
-             </div>
-           </div>
-         </div>
-       )}
+        <RecurringRevenueReport contracts={contracts} clients={clients} />
+      )}
 
       {tab === "forecast" && (
          <div className="bg-card border border-border rounded-xl p-4">
