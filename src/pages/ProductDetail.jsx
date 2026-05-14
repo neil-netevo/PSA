@@ -159,43 +159,82 @@ export default function ProductDetail() {
 
           {/* Basic Info */}
           <CollapsibleSection icon={Package} title="Basic Information" color="text-blue-500" defaultOpen={true}>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Product ID</label>
-                <Input value={product.product_id || ""} onChange={e => setProduct(p => ({ ...p, product_id: e.target.value }))} className="h-8 text-sm" />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Left: Photo */}
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-muted-foreground block">Photo</label>
+                {product.photo_url ? (
+                  <img src={product.photo_url} alt={product.name} className="w-full max-h-64 object-contain rounded-lg border border-border bg-muted" />
+                ) : (
+                  <div className="w-full h-48 rounded-lg border border-border bg-muted flex items-center justify-center">
+                    <ImageIcon className="h-12 w-12 text-muted-foreground" />
+                  </div>
+                )}
+                <Input value={product.photo_url || ""} onChange={e => setProduct(p => ({ ...p, photo_url: e.target.value }))} placeholder="Photo URL" className="h-8 text-sm" />
               </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">SKU</label>
-                <Input value={product.sku || ""} onChange={e => setProduct(p => ({ ...p, sku: e.target.value }))} className="h-8 text-sm" />
+
+              {/* Right: Product ID, SKU, Barcode + Settings */}
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Product ID</label>
+                  <Input value={product.product_id || ""} onChange={e => setProduct(p => ({ ...p, product_id: e.target.value }))} className="h-8 text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">SKU</label>
+                  <Input value={product.sku || ""} onChange={e => setProduct(p => ({ ...p, sku: e.target.value }))} className="h-8 text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Barcode</label>
+                  <Input value={product.barcode || ""} onChange={e => setProduct(p => ({ ...p, barcode: e.target.value }))} className="h-8 text-sm" />
+                </div>
+                {/* Settings options side by side */}
+                <div className="grid grid-cols-2 gap-2 pt-2">
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" checked={product.is_active} onChange={e => setProduct(p => ({ ...p, is_active: e.target.checked }))} id="active" className="rounded" />
+                    <label htmlFor="active" className="text-sm text-foreground">Active</label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" checked={product.disabled} onChange={e => setProduct(p => ({ ...p, disabled: e.target.checked }))} id="disabled" className="rounded" />
+                    <label htmlFor="disabled" className="text-sm text-foreground">Disabled</label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" checked={product.can_be_asset} onChange={e => setProduct(p => ({ ...p, can_be_asset: e.target.checked }))} id="can_be_asset" className="rounded" />
+                    <label htmlFor="can_be_asset" className="text-sm text-foreground">Can be Asset</label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" checked={product.can_be_rmm} onChange={e => setProduct(p => ({ ...p, can_be_rmm: e.target.checked }))} id="can_be_rmm" className="rounded" />
+                    <label htmlFor="can_be_rmm" className="text-sm text-foreground">Can be RMM</label>
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Barcode</label>
-                <Input value={product.barcode || ""} onChange={e => setProduct(p => ({ ...p, barcode: e.target.value }))} className="h-8 text-sm" />
-              </div>
-              <div className="col-span-2 md:col-span-3">
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Name</label>
-                <Input value={product.name || ""} onChange={e => setProduct(p => ({ ...p, name: e.target.value }))} className="h-9 text-sm" />
-              </div>
-              <div className="col-span-2 md:col-span-3">
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Description</label>
-                <textarea value={product.description || ""} onChange={e => setProduct(p => ({ ...p, description: e.target.value }))} rows={3} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
-                <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
-                  {["Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Condition</label>
-                <select value={product.condition || ""} onChange={e => setProduct(p => ({ ...p, condition: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
-                  {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
-                <div className="h-8 flex items-center text-sm text-foreground px-2.5 rounded-md bg-muted border border-input">
-                  {getCategoryPath(product.category_id)}
+
+              {/* Middle: Name, Description, Type, Condition, Category */}
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Name</label>
+                  <Input value={product.name || ""} onChange={e => setProduct(p => ({ ...p, name: e.target.value }))} className="h-9 text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Description</label>
+                  <textarea value={product.description || ""} onChange={e => setProduct(p => ({ ...p, description: e.target.value }))} rows={6} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-y" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
+                  <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                    {["Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Condition</label>
+                  <select value={product.condition || ""} onChange={e => setProduct(p => ({ ...p, condition: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                    {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
+                  <div className="h-8 flex items-center text-sm text-foreground px-2.5 rounded-md bg-muted border border-input">
+                    {getCategoryPath(product.category_id)}
+                  </div>
                 </div>
               </div>
             </div>
@@ -304,39 +343,10 @@ export default function ProductDetail() {
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">PDF / Datasheet URL</label>
                 <Input value={product.pdf || ""} onChange={e => setProduct(p => ({ ...p, pdf: e.target.value }))} className="h-8 text-sm" />
               </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Photo URL</label>
-                <Input value={product.photo_url || ""} onChange={e => setProduct(p => ({ ...p, photo_url: e.target.value }))} className="h-8 text-sm" />
-              </div>
-              {product.photo_url && (
-                <div className="col-span-2 md:col-span-3">
-                  <img src={product.photo_url} alt={product.name} className="max-h-48 rounded-lg border border-border" />
-                </div>
-              )}
             </div>
           </CollapsibleSection>
 
-          {/* Settings */}
-          <CollapsibleSection icon={Tag} title="Settings" color="text-slate-500" defaultOpen={false}>
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <input type="checkbox" checked={product.is_active} onChange={e => setProduct(p => ({ ...p, is_active: e.target.checked }))} id="active" className="rounded" />
-                <label htmlFor="active" className="text-sm text-foreground">Active</label>
-              </div>
-              <div className="flex items-center gap-2">
-                <input type="checkbox" checked={product.disabled} onChange={e => setProduct(p => ({ ...p, disabled: e.target.checked }))} id="disabled" className="rounded" />
-                <label htmlFor="disabled" className="text-sm text-foreground">Disabled</label>
-              </div>
-              <div className="flex items-center gap-2">
-                <input type="checkbox" checked={product.can_be_asset} onChange={e => setProduct(p => ({ ...p, can_be_asset: e.target.checked }))} id="can_be_asset" className="rounded" />
-                <label htmlFor="can_be_asset" className="text-sm text-foreground">Can be Asset</label>
-              </div>
-              <div className="flex items-center gap-2">
-                <input type="checkbox" checked={product.can_be_rmm} onChange={e => setProduct(p => ({ ...p, can_be_rmm: e.target.checked }))} id="can_be_rmm" className="rounded" />
-                <label htmlFor="can_be_rmm" className="text-sm text-foreground">Can be RMM Device</label>
-              </div>
-            </div>
-          </CollapsibleSection>
+
 
         </div>
 
