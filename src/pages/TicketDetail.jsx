@@ -642,7 +642,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
             };
             let updated = prev;
             Object.entries(newVars).forEach(([key, value]) => {
-              updated = updated.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value || `**{{${key}}}**`);
+              updated = updated.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value ? value : `**{{${key}}}**`);
             });
             // Also update the vars object for the main replacement
             Object.entries(newVars).forEach(([key, value]) => {
@@ -657,7 +657,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
     // Replace variables in template, highlight unpopulated ones with bold
     let result = template;
     Object.entries(vars).forEach(([key, value]) => {
-      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value || `**{{${key}}}**`);
+      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value ? value : `**{{${key}}}**`);
     });
     
     return result;
