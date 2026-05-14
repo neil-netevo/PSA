@@ -933,7 +933,7 @@ export default function TicketDetail() {
             </Button>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                <span className="text-xs font-mono text-muted-foreground flex items-center gap-1"><Hash className="h-3 w-3" />{ticket.ticket_number || ticket.id?.slice(0, 6)}</span>
+                <span className="text-sm font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1"><Hash className="h-3.5 w-3.5" />{ticket.ticket_number || ticket.id?.slice(0, 6)}</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${priorityClass}`}>{ticket.priority}</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusClass}`}>{ticket.status}</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{ticket.ticket_type}</span>
