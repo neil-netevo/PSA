@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package } from "lucide-react";
+import SecurityMetricsDashboard from "@/components/dashboard/SecurityMetricsDashboard";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from "recharts";
 import { Button } from "@/components/ui/button";
 
@@ -389,6 +390,9 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+
+      {/* Security & Backup Overview */}
+      <SecurityMetricsDashboard isCompactView={isCompactView} />
 
       {/* CRM Dashboard Mini */}
       <div className="bg-card border border-border rounded-xl p-4">
