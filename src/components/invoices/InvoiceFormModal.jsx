@@ -39,11 +39,25 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [productPopup, setProductPopup] = useState(null);
   const [savedInvoiceId, setSavedInvoiceId] = useState(invoice?.id || null);
   const [showRecurringPrompt, setShowRecurringPrompt] = useState(false);
+  const [subscriptionTypes, setSubscriptionTypes] = useState([]);
 
   const SUBSCRIPTION_KEYWORDS = ["subscription", "recurring", "monthly", "annual", "licence", "license", "hosted", "hosting", "support contract", "maintenance", "retainer", "saas", "managed"];
 
+  useEffect(() => {
+    // Load product types flagged as subscription from settings
+    base44.entities.AppSetting.filter({ key: "product_types" }).then(results => {
+      if (results[0]) {
+        const types = JSON.parse(results[0].value || "[]");
+        setSubscriptionTypes(types.filter(t => t.toLowerCase().includes("subscription")));
+      }
+    }).catch(() => {});
+  }, []);
+
   const hasSubscriptionItems = (items) => {
     return (items || []).some(item => {
+      // Check by product_type field matching any subscription type from settings
+      if (item.product_type && subscriptionTypes.some(st => st.toLowerCase() === item.product_type.toLowerCase())) return true;
+      // Fallback: keyword match on description
       const text = `${item.description || ""} ${item.short_description || ""}`.toLowerCase();
       return SUBSCRIPTION_KEYWORDS.some(kw => text.includes(kw));
     });
@@ -90,7 +104,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       qty: 1, 
       price: Number(p.sell_price) || 0, 
       vat_rate: Number(p.vat_rate) || 20, 
-      product_id: p.id 
+      product_id: p.id,
+      product_type: p.product_type || ""
     };
     setForm(f => {
       const items = [...(f.items || []), newItem];
