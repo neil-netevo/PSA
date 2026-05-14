@@ -48,9 +48,10 @@ const TYPE_CONFIG = {
   email:   { label: "Email",        icon: MailIcon,      color: "text-purple-500",bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
 };
 
-function ContactPickerField({ clientId, value, onChange }) {
+function ContactPickerField({ clientId, value, onChange, onMakePrimary }) {
   const [contacts, setContacts] = useState([]);
   const [open, setOpen] = useState(false);
+  const [promoting, setPromoting] = useState(false);
   useEffect(() => {
     if (!clientId) { setContacts([]); return; }
     base44.entities.ClientContact.filter({ client_id: clientId }).then(setContacts).catch(() => {});
@@ -59,29 +60,48 @@ function ContactPickerField({ clientId, value, onChange }) {
   if (!clientId || contacts.length === 0) return (
     <div className="h-8 flex items-center text-xs text-muted-foreground">{clientId ? "No contacts" : "Select a client first"}</div>
   );
+
+  const handleMakePrimary = async () => {
+    if (!selectedContact || !onMakePrimary) return;
+    setPromoting(true);
+    await onMakePrimary(selectedContact);
+    setPromoting(false);
+  };
+
   return (
-    <div className="relative">
-      <button onClick={() => setOpen(!open)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring h-8 text-left flex items-center justify-between">
-        {selectedContact ? `${[selectedContact.first_name, selectedContact.last_name].filter(Boolean).join(" ")}` : "— Select contact —"}
-        <span className="text-xs text-muted-foreground">▼</span>
-      </button>
-      {open && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-background border border-input rounded-md shadow-md z-50 max-h-64 overflow-y-auto">
-          <div onClick={() => { onChange(null); setOpen(false); }} className="px-3 py-2 text-xs text-muted-foreground hover:bg-accent cursor-pointer border-b">— None —</div>
-          {contacts.map(c => (
-            <div key={c.id} onClick={() => { onChange(c.id); setOpen(false); }} 
-              className={`px-3 py-2 cursor-pointer border-b hover:bg-accent ${value === c.id ? "bg-secondary" : ""}`}>
-              <div className="font-medium text-sm text-foreground">{[c.first_name, c.last_name].filter(Boolean).join(" ")}</div>
-              {(c.job_title || c.email || c.phone) && (
-                <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
-                  {c.job_title && <div>{c.job_title}</div>}
-                  {c.email && <div>{c.email}</div>}
-                  {c.phone && <div>{c.phone}</div>}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+    <div className="space-y-1">
+      <div className="relative">
+        <button onClick={() => setOpen(!open)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring h-8 text-left flex items-center justify-between">
+          {selectedContact ? `${[selectedContact.first_name, selectedContact.last_name].filter(Boolean).join(" ")}` : "— Select contact —"}
+          <span className="text-xs text-muted-foreground">▼</span>
+        </button>
+        {open && (
+          <div className="absolute top-full left-0 right-0 mt-1 bg-background border border-input rounded-md shadow-md z-50 max-h-64 overflow-y-auto">
+            <div onClick={() => { onChange(null); setOpen(false); }} className="px-3 py-2 text-xs text-muted-foreground hover:bg-accent cursor-pointer border-b">— None —</div>
+            {contacts.map(c => (
+              <div key={c.id} onClick={() => { onChange(c.id); setOpen(false); }} 
+                className={`px-3 py-2 cursor-pointer border-b hover:bg-accent ${value === c.id ? "bg-secondary" : ""}`}>
+                <div className="font-medium text-sm text-foreground">{[c.first_name, c.last_name].filter(Boolean).join(" ")}</div>
+                {(c.job_title || c.email || c.phone) && (
+                  <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
+                    {c.job_title && <div>{c.job_title}</div>}
+                    {c.email && <div>{c.email}</div>}
+                    {c.phone && <div>{c.phone}</div>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      {selectedContact && onMakePrimary && (
+        <button
+          onClick={handleMakePrimary}
+          disabled={promoting}
+          className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline disabled:opacity-50 flex items-center gap-1"
+        >
+          {promoting ? "Updating..." : "↑ Make primary contact (update client phone & email)"}
+        </button>
       )}
     </div>
   );
@@ -1209,7 +1229,21 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Contact</label>
-                  <ContactPickerField clientId={form.client_id} value={form.contact_id || ""} onChange={v => set("contact_id", v)} />
+                  <ContactPickerField
+                    clientId={form.client_id}
+                    value={form.contact_id || ""}
+                    onChange={v => set("contact_id", v)}
+                    onMakePrimary={async (contact) => {
+                      const updates = {};
+                      if (contact.phone) updates.phone = contact.phone;
+                      if (contact.mobile) updates.mobile = contact.mobile;
+                      if (contact.email) updates.email = contact.email;
+                      if (Object.keys(updates).length > 0) {
+                        await base44.entities.Client.update(form.client_id, updates);
+                        setClient(c => ({ ...c, ...updates }));
+                      }
+                    }}
+                  />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>
