@@ -1,4 +1,5 @@
 import { useEditor, EditorContent } from "@tiptap/react";
+import { useEffect } from "react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import Heading from "@tiptap/extension-heading";
@@ -24,6 +25,12 @@ export default function RichTextEditor({ value, onChange, placeholder = "Write s
       },
     },
   });
+
+  useEffect(() => {
+    if (editor && (value === "" || value === null || value === undefined)) {
+      editor.commands.clearContent(true);
+    }
+  }, [value, editor]);
 
   if (!editor) return null;
 
