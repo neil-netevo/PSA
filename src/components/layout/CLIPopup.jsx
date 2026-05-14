@@ -82,9 +82,9 @@ export default function CLIPopup({ clients = [] }) {
 
     try {
       const [clientsRes, vendorsRes, contactsRes] = await Promise.all([
-        base44.entities.Client.list('company_name', 2000),
-        base44.entities.Vendor.list('name', 500),
-        base44.entities.ClientContact.list('created_date', 2000),
+        base44.entities.Client.list('company_name', 10000),
+        base44.entities.Vendor.list('name', 10000),
+        base44.entities.ClientContact.list('created_date', 10000),
       ]);
       clientsCacheRef.current = clientsRes;
       vendorsCacheRef.current = vendorsRes;

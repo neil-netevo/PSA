@@ -89,8 +89,8 @@ Deno.serve(async (req) => {
     const durationSecs = parseInt(dur, 10) || 0;
 
     try {
-      const clients = await base44.asServiceRole.entities.Client.list('company_name', 2000);
-      const contacts = await base44.asServiceRole.entities.ClientContact.list('created_date', 2000);
+      const clients = await base44.asServiceRole.entities.Client.list('company_name', 10000);
+      const contacts = await base44.asServiceRole.entities.ClientContact.list('created_date', 10000);
 
       let matched = clients.find(c =>
         [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normCaller)
@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
         return n;
       }
       const normFrom = normalizePhone(from);
-      const clients = await base44.asServiceRole.entities.Client.list('company_name', 2000);
+      const clients = await base44.asServiceRole.entities.Client.list('company_name', 10000);
       const matched = clients.find(c =>
         [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normFrom)
       );
