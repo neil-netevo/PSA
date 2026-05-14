@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, Package, Minus, Save, Loader2, ExternalLink, DollarSign, Tag,
-  Barcode, FileText, Image as ImageIcon, MapPin, User, Building,
+  Barcode, FileText, Image, MapPin, User, Building, Wand2, Plus, X,
   ChevronDown, ChevronRight, AlertTriangle, CheckCircle
 } from "lucide-react";
 import ProductFormModal from "@/components/products/ProductFormModal";
@@ -45,6 +45,8 @@ export default function ProductDetail() {
   const [showEditModal, setShowEditModal] = useState(false);
   const scrollBodyRef = useRef(null);
   const [showMoreBtn, setShowMoreBtn] = useState(false);
+  const [generatingDesc, setGeneratingDesc] = useState(false);
+  const [newSerial, setNewSerial] = useState("");
 
   useEffect(() => {
     Promise.all([
@@ -65,6 +67,48 @@ export default function ProductDetail() {
     await base44.entities.Product.update(product.id, product);
     setSaving(false);
     alert("Product saved!");
+  };
+
+  const generateDescription = async () => {
+    if (!product.name) return;
+    setGeneratingDesc(true);
+    try {
+      const res = await base44.integrations.Core.InvokeLLM({
+        prompt: `Write a concise product description (2-3 sentences) for: ${product.name}${product.product_type ? ` (Type: ${product.product_type})` : ""}${product.condition ? `, Condition: ${product.condition}` : ""}. Include key features and benefits.`,
+      });
+      setProduct(p => ({ ...p, description: res }));
+    } catch (e) {
+      alert("Failed to generate description");
+    }
+    setGeneratingDesc(false);
+  };
+
+  const addSerial = () => {
+    if (!newSerial.trim()) return;
+    const serials = product.serial_numbers || [];
+    if (!serials.includes(newSerial.trim())) {
+      setProduct(p => ({ ...p, serial_numbers: [...serials, newSerial.trim()] }));
+    }
+    setNewSerial("");
+  };
+
+  const removeSerial = (idx) => {
+    setProduct(p => ({ ...p, serial_numbers: (p.serial_numbers || []).filter((_, i) => i !== idx) }));
+  };
+
+  const getCategoryTree = () => {
+    const tree = {};
+    categories.forEach(cat => {
+      if (!cat.parent_id) {
+        tree[cat.id] = { ...cat, children: [] };
+      }
+    });
+    categories.forEach(cat => {
+      if (cat.parent_id && tree[cat.parent_id]) {
+        tree[cat.parent_id].children.push({ ...cat, children: [] });
+      }
+    });
+    return tree;
   };
 
   const getCatName = (catId) => {
@@ -159,65 +203,80 @@ export default function ProductDetail() {
 
           {/* Basic Info */}
           <CollapsibleSection icon={Package} title="Basic Information" color="text-blue-500" defaultOpen={true}>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Left: Photo */}
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-muted-foreground block">Photo</label>
-                {product.photo_url ? (
-                  <img src={product.photo_url} alt={product.name} className="w-full max-h-64 object-contain rounded-lg border border-border bg-muted" />
-                ) : (
-                  <div className="w-full h-48 rounded-lg border border-border bg-muted flex items-center justify-center">
-                    <ImageIcon className="h-12 w-12 text-muted-foreground" />
-                  </div>
-                )}
-                <Input value={product.photo_url || ""} onChange={e => setProduct(p => ({ ...p, photo_url: e.target.value }))} placeholder="Photo URL" className="h-8 text-sm" />
+            <div className="space-y-4">
+              {/* Product Name - Full width at top */}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Product Name</label>
+                <Input value={product.name || ""} onChange={e => setProduct(p => ({ ...p, name: e.target.value }))} className="h-10 text-base font-medium" />
               </div>
 
-              {/* Right: Product ID, SKU, Barcode + Settings */}
-              <div className="space-y-3">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Product ID</label>
-                  <Input value={product.product_id || ""} onChange={e => setProduct(p => ({ ...p, product_id: e.target.value }))} className="h-8 text-sm" />
+              {/* Photo URL + Product ID/SKU/Barcode row */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                {/* Left: Photo */}
+                <div className="md:col-span-1 space-y-2">
+                  <label className="text-xs font-medium text-muted-foreground block">Photo</label>
+                  {product.photo_url ? (
+                    <img src={product.photo_url} alt={product.name} className="w-full max-h-48 object-contain rounded-lg border border-border bg-muted" />
+                  ) : (
+                    <div className="w-full h-32 rounded-lg border border-border bg-muted flex items-center justify-center">
+                      <Image className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                  )}
+                  <Input value={product.photo_url || ""} onChange={e => setProduct(p => ({ ...p, photo_url: e.target.value }))} placeholder="Photo URL" className="h-8 text-sm" />
                 </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">SKU</label>
-                  <Input value={product.sku || ""} onChange={e => setProduct(p => ({ ...p, sku: e.target.value }))} className="h-8 text-sm" />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Barcode</label>
-                  <Input value={product.barcode || ""} onChange={e => setProduct(p => ({ ...p, barcode: e.target.value }))} className="h-8 text-sm" />
-                </div>
-                {/* Settings options side by side */}
-                <div className="grid grid-cols-2 gap-2 pt-2">
-                  <div className="flex items-center gap-2">
-                    <input type="checkbox" checked={product.is_active} onChange={e => setProduct(p => ({ ...p, is_active: e.target.checked }))} id="active" className="rounded" />
-                    <label htmlFor="active" className="text-sm text-foreground">Active</label>
+
+                {/* Right: Product ID, SKU, Barcode + Settings */}
+                <div className="md:col-span-3 space-y-3">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Product ID</label>
+                      <Input value={product.product_id || ""} onChange={e => setProduct(p => ({ ...p, product_id: e.target.value }))} className="h-8 text-sm" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">SKU</label>
+                      <Input value={product.sku || ""} onChange={e => setProduct(p => ({ ...p, sku: e.target.value }))} className="h-8 text-sm" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Barcode</label>
+                      <Input value={product.barcode || ""} onChange={e => setProduct(p => ({ ...p, barcode: e.target.value }))} className="h-8 text-sm" />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input type="checkbox" checked={product.disabled} onChange={e => setProduct(p => ({ ...p, disabled: e.target.checked }))} id="disabled" className="rounded" />
-                    <label htmlFor="disabled" className="text-sm text-foreground">Disabled</label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input type="checkbox" checked={product.can_be_asset} onChange={e => setProduct(p => ({ ...p, can_be_asset: e.target.checked }))} id="can_be_asset" className="rounded" />
-                    <label htmlFor="can_be_asset" className="text-sm text-foreground">Can be Asset</label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input type="checkbox" checked={product.can_be_rmm} onChange={e => setProduct(p => ({ ...p, can_be_rmm: e.target.checked }))} id="can_be_rmm" className="rounded" />
-                    <label htmlFor="can_be_rmm" className="text-sm text-foreground">Can be RMM</label>
+                  {/* Settings options */}
+                  <div className="grid grid-cols-4 gap-3 pt-2">
+                    <div className="flex items-center gap-2">
+                      <input type="checkbox" checked={product.is_active} onChange={e => setProduct(p => ({ ...p, is_active: e.target.checked }))} id="active" className="rounded" />
+                      <label htmlFor="active" className="text-sm text-foreground">Active</label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input type="checkbox" checked={product.disabled} onChange={e => setProduct(p => ({ ...p, disabled: e.target.checked }))} id="disabled" className="rounded" />
+                      <label htmlFor="disabled" className="text-sm text-foreground">Disabled</label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input type="checkbox" checked={product.can_be_asset} onChange={e => setProduct(p => ({ ...p, can_be_asset: e.target.checked }))} id="can_be_asset" className="rounded" />
+                      <label htmlFor="can_be_asset" className="text-sm text-foreground">Can be Asset</label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input type="checkbox" checked={product.can_be_rmm} onChange={e => setProduct(p => ({ ...p, can_be_rmm: e.target.checked }))} id="can_be_rmm" className="rounded" />
+                      <label htmlFor="can_be_rmm" className="text-sm text-foreground">Can be RMM</label>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Middle: Name, Description, Type, Condition, Category */}
-              <div className="space-y-3">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Name</label>
-                  <Input value={product.name || ""} onChange={e => setProduct(p => ({ ...p, name: e.target.value }))} className="h-9 text-sm" />
+              {/* Description - Full width under Photo */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-muted-foreground block">Description</label>
+                  <Button size="sm" variant="outline" onClick={generateDescription} disabled={generatingDesc} className="h-7 text-xs gap-1">
+                    {generatingDesc ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
+                    {generatingDesc ? "Generating..." : "AI Generate"}
+                  </Button>
                 </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Description</label>
-                  <textarea value={product.description || ""} onChange={e => setProduct(p => ({ ...p, description: e.target.value }))} rows={6} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-y" />
-                </div>
+                <textarea value={product.description || ""} onChange={e => setProduct(p => ({ ...p, description: e.target.value }))} rows={4} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-y" />
+              </div>
+
+              {/* Type, Condition, Category row */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
                   <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
@@ -230,13 +289,65 @@ export default function ProductDetail() {
                     {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
-                <div>
+                <div className="md:col-span-2">
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
-                  <div className="h-8 flex items-center text-sm text-foreground px-2.5 rounded-md bg-muted border border-input">
-                    {getCategoryPath(product.category_id)}
-                  </div>
+                  <select
+                    value={product.category_id || ""}
+                    onChange={e => setProduct(p => ({ ...p, category_id: e.target.value }))}
+                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
+                  >
+                    <option value="">— Select Category —</option>
+                    {(() => {
+                      const tree = getCategoryTree();
+                      const renderOptions = (cats, depth = 0) => {
+                        return cats.map(cat => (
+                          <optgroup key={cat.id} label={`${"  ".repeat(depth)}${cat.name}`}>
+                            <option value={cat.id}>{`${"  ".repeat(depth)}${cat.name}`}</option>
+                            {cat.children && cat.children.length > 0 && renderOptions(cat.children, depth + 1)}
+                          </optgroup>
+                        ));
+                      };
+                      return Object.values(tree).flatMap(cat => [
+                        <option key={cat.id} value={cat.id}>{cat.name}</option>,
+                        ...cat.children.map(sub => (
+                          <option key={sub.id} value={sub.id}>  └─ {sub.name}</option>
+                        ))
+                      ]);
+                    })()}
+                  </select>
                 </div>
               </div>
+
+              {/* Serial Numbers */}
+              {product.maintain_stock && (
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Serial Numbers (for stock tracking)</label>
+                  <div className="flex gap-2 mb-2">
+                    <Input
+                      value={newSerial}
+                      onChange={e => setNewSerial(e.target.value)}
+                      placeholder="Add serial number..."
+                      className="flex-1 h-8 text-sm"
+                      onKeyDown={e => e.key === "Enter" && addSerial()}
+                    />
+                    <Button size="sm" onClick={addSerial} className="h-8">
+                      <Plus className="h-4 w-4" /> Add
+                    </Button>
+                  </div>
+                  {(product.serial_numbers || []).length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {product.serial_numbers.map((sn, idx) => (
+                        <span key={idx} className="inline-flex items-center gap-1 px-2 py-1 bg-muted border border-border rounded text-xs">
+                          {sn}
+                          <button onClick={() => removeSerial(idx)} className="text-muted-foreground hover:text-red-500">
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </CollapsibleSection>
 
