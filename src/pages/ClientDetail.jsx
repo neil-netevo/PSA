@@ -24,6 +24,8 @@ import RecurringScheduleFormModal from "@/components/recurring/RecurringSchedule
 import { logOutboundCall } from "@/lib/logOutboundCall";
 import AddressLabelModal from "@/components/shared/AddressLabelModal";
 import AcronisClientPanel from "@/components/acronis/AcronisClientPanel";
+import { recordWindowStore } from "@/lib/recordWindowStore";
+import { Minus } from "lucide-react";
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 
@@ -420,6 +422,15 @@ export default function ClientDetail() {
         <div className="flex items-center gap-3 min-w-0">
           <Button variant="ghost" size="icon" onClick={() => navigate("/clients")}>
             <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            title="Minimise to taskbar"
+            className="h-8 w-8 p-0"
+            onClick={() => { recordWindowStore.open("Client", client); recordWindowStore.minimize(recordWindowStore.getWindows().at(-1)?.id); navigate("/clients"); }}
+          >
+            <Minus className="h-4 w-4" />
           </Button>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">

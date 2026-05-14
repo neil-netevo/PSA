@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Send, Copy, Eye, RefreshCw, Sparkles, Loader2, CheckCircle2, Lock, Pencil, Save, AlertTriangle, Calendar } from "lucide-react";
+import { ArrowLeft, Send, Copy, Eye, RefreshCw, Sparkles, Loader2, CheckCircle2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus } from "lucide-react";
+import { recordWindowStore } from "@/lib/recordWindowStore";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
 import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
@@ -223,11 +224,22 @@ Rules:
         <div className="max-w-6xl mx-auto">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-4">
-              <Link to="/quotes">
-                <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white hover:bg-white/10 gap-2">
-                  <ArrowLeft className="w-4 h-4" /> Back
+              <div className="flex items-center gap-2">
+                <Link to="/quotes">
+                  <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white hover:bg-white/10 gap-2">
+                    <ArrowLeft className="w-4 h-4" /> Back
+                  </Button>
+                </Link>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  title="Minimise to taskbar"
+                  className="h-8 w-8 p-0 text-slate-400 hover:text-white hover:bg-white/10"
+                  onClick={() => { recordWindowStore.open("Quote", quote); recordWindowStore.minimize(recordWindowStore.getWindows().at(-1)?.id); window.location.href = "/quotes"; }}
+                >
+                  <Minus className="w-4 h-4" />
                 </Button>
-              </Link>
+              </div>
               <div>
                 <div className="flex items-center gap-3">
                   <h1 className="text-xl font-bold text-white">{client ? getClientDisplayName(client) : "..."}</h1>

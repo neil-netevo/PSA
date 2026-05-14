@@ -1,9 +1,8 @@
-// Generic floating window store for Clients, Products, Assets, Contracts, Invoices
-// Same pattern as ticketWindowStore
+// Global store for record windows - supports multiple entity types
+// Windows are shown in the taskbar; opening navigates to the detail view
 
 const listeners = new Set();
-let windows = []; // [{id, entityType, record, minimised, zIndex, pos}]
-let nextZ = 200; // Start higher than ticket windows (100)
+let windows = []; // [{id, entityName, record, minimised}]
 
 function notify() {
   listeners.forEach(fn => fn([...windows]));
@@ -20,11 +19,10 @@ export const recordWindowStore = {
     return [...windows];
   },
 
-  // entityType: 'Client' | 'Product' | 'Asset' | 'Contract' | 'Invoice'
-  open(entityType, record = null) {
+  // Open a record — returns the navigate path and adds to taskbar
+  open(entityName, record = null) {
     const id = Date.now() + Math.random();
-    nextZ++;
-    windows = [...windows, { id, entityType, record, minimised: false, zIndex: nextZ, pos: null }];
+    windows = [...windows, { id, entityName, record, minimised: false }];
     notify();
     return id;
   },
@@ -40,24 +38,18 @@ export const recordWindowStore = {
   },
 
   restore(id) {
-    nextZ++;
-    windows = windows.map(w => w.id === id ? { ...w, minimised: false, zIndex: nextZ } : w);
+    windows = windows.map(w => w.id === id ? { ...w, minimised: false } : w);
     notify();
-  },
-
-  bringToFront(id) {
-    nextZ++;
-    windows = windows.map(w => w.id === id ? { ...w, zIndex: nextZ } : w);
-    notify();
-  },
-
-  setPos(id, pos) {
-    windows = windows.map(w => w.id === id ? { ...w, pos } : w);
-    // No notify — avoids re-renders on every drag pixel
   },
 
   updateRecord(id, record) {
     windows = windows.map(w => w.id === id ? { ...w, record } : w);
+    notify();
+  },
+
+  // Called when navigating to a record page to mark it as active
+  setActive(entityName, recordId) {
+    windows = windows.map(w => w.entityName === entityName && w.record?.id === recordId ? { ...w, minimised: false } : w);
     notify();
   },
 };

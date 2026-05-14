@@ -34,6 +34,7 @@ import Calendar from "@/pages/Calendar";
 import MissedCalls from "@/pages/MissedCalls";
 import Campaigns from "@/pages/Campaigns";
 import NewTicket from "@/pages/NewTicket";
+import RecordWindowManager from "@/components/records/RecordWindowManager";
 
 const queryClient = new QueryClient();
 
@@ -116,6 +117,7 @@ export default function App() {
           <AuthenticatedApp />
         </Router>
         <Toaster />
+        <RecordWindowManager />
       </QueryClientProvider>
     </AuthProvider>
   );
