@@ -1107,16 +1107,19 @@ export default function TicketDetail() {
                   </div>
                 </div>
               )}
-              {(ticket.created_date || ticket.custom_fields?.syncro_created_at) && (
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Created</label>
-                  <div className="flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-input bg-background text-sm text-foreground">
-                    <Calendar className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                    {new Date(ticket.custom_fields?.syncro_created_at || ticket.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-                    {ticket.custom_fields?.syncro_created_at && <span className="text-xs text-muted-foreground ml-1">(original)</span>}
-                  </div>
+              <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Created Date</label>
+                  <Input
+                    type="datetime-local"
+                    value={(() => {
+                      const d = ticket.custom_fields?.created_date_override || ticket.custom_fields?.syncro_created_at || ticket.created_date;
+                      if (!d) return "";
+                      return new Date(d).toISOString().slice(0, 16);
+                    })()}
+                    onChange={e => set("custom_fields", { ...(ticket.custom_fields || {}), created_date_override: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
+                    className="h-8 text-sm"
+                  />
                 </div>
-              )}
             </div>
             <DescriptionFromComms ticketId={ticket.id} fallback={ticket.description} />
           </div>
