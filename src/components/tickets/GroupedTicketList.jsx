@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff, GripVertical } from "lucide-react";
-import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
@@ -31,6 +30,7 @@ export default function GroupedTicketList({
   setEditTicket, setShowModal, clients, loading, groupBy,
   hiddenGroups, onToggleHideGroup
 }) {
+  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState({});
   const [partsFilter, setPartsFilter] = useState({}); // groupKey -> boolean
   const [page, setPage] = useState(0);
@@ -169,7 +169,7 @@ export default function GroupedTicketList({
     if (col.key === "title") return (
       <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
         <div className="flex items-center gap-2">
-          <button onClick={() => ticketWindowStore.open(t)} className="font-medium text-foreground hover:text-blue-500 truncate text-left">{t.title}</button>
+          <button onClick={() => navigate(`/tickets/${t.id}`)} className="font-medium text-foreground hover:text-blue-500 truncate text-left">{t.title}</button>
           {isSLABreached(t) && <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />}
         </div>
       </td>
@@ -305,7 +305,7 @@ export default function GroupedTicketList({
                                       {partsOrderStatus.charAt(0).toUpperCase() + partsOrderStatus.slice(1)}
                                     </span>
                                   )}
-                                  <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => ticketWindowStore.open(t)}>Open</Button>
+                                  <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => navigate(`/tickets/${t.id}`)}>Open</Button>
                                   <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
                                 </div>
                               </td>
@@ -418,7 +418,7 @@ export default function GroupedTicketList({
                           {partsOrderStatus.charAt(0).toUpperCase() + partsOrderStatus.slice(1)}
                         </span>
                       )}
-                      <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => ticketWindowStore.open(t)}>Open</Button>
+                      <Button variant="ghost" size="sm" className="text-xs h-7 px-1.5" onClick={() => navigate(`/tickets/${t.id}`)}>Open</Button>
                       <TicketPrintMenu ticket={t} clients={clients} iconOnly={true} />
                     </div>
                   </td>
