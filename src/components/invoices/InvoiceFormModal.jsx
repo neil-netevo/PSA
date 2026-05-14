@@ -37,6 +37,17 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [showPayment, setShowPayment] = useState(false);
   const [showRecurring, setShowRecurring] = useState(false);
   const [productPopup, setProductPopup] = useState(null);
+  const [savedInvoiceId, setSavedInvoiceId] = useState(invoice?.id || null);
+  const [showRecurringPrompt, setShowRecurringPrompt] = useState(false);
+
+  const SUBSCRIPTION_KEYWORDS = ["subscription", "recurring", "monthly", "annual", "licence", "license", "hosted", "hosting", "support contract", "maintenance", "retainer", "saas", "managed"];
+
+  const hasSubscriptionItems = (items) => {
+    return (items || []).some(item => {
+      const text = `${item.description || ""} ${item.short_description || ""}`.toLowerCase();
+      return SUBSCRIPTION_KEYWORDS.some(kw => text.includes(kw));
+    });
+  };
 
   useEffect(() => {
     if (!invoice && !form.invoice_number) {
@@ -124,10 +135,22 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const save = async () => {
     setSaving(true);
     const dataToSave = { ...form, status: computeStatus(form) };
-    if (invoice?.id) await base44.entities.Invoice.update(invoice.id, dataToSave);
-    else await base44.entities.Invoice.create(dataToSave);
+    let savedId = invoice?.id;
+    if (invoice?.id) {
+      await base44.entities.Invoice.update(invoice.id, dataToSave);
+    } else {
+      const created = await base44.entities.Invoice.create(dataToSave);
+      savedId = created.id;
+    }
+    setSavedInvoiceId(savedId);
     setSaving(false);
-    onSave();
+
+    // Check for subscription items and prompt if found (only for new invoices or if not already recurring)
+    if (!invoice?.is_recurring && hasSubscriptionItems(form.items)) {
+      setShowRecurringPrompt(true);
+    } else {
+      onSave();
+    }
   };
 
   const downloadPDF = async () => {
@@ -201,17 +224,59 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
         <RecordPaymentModal invoice={form} clients={clients} onClose={() => setShowPayment(false)}
           onSave={() => { setShowPayment(false); onSave(); }} />
       )}
-      {showRecurring && invoice?.id && (
+      {showRecurring && savedInvoiceId && (
         <RecurringScheduleFormModal
           schedule={{
             client_id: form.client_id,
             reference_entity_type: "Invoice",
-            reference_entity_id: invoice.id,
+            reference_entity_id: savedInvoiceId,
             name: `Recurring - ${form.invoice_number || "Invoice"}`,
           }}
-          onClose={() => setShowRecurring(false)}
-          onSave={() => setShowRecurring(false)}
+          onClose={() => { setShowRecurring(false); onSave(); }}
+          onSave={() => { setShowRecurring(false); onSave(); }}
         />
+      )}
+
+      {showRecurringPrompt && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
+                <RefreshCw className="h-5 w-5 text-orange-600" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">Subscription Items Detected</h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  This invoice contains items that look like subscriptions or recurring services. Would you like to set up a recurring schedule for this invoice?
+                </p>
+                <ul className="mt-2 space-y-1">
+                  {(form.items || []).filter(item => {
+                    const text = `${item.description || ""} ${item.short_description || ""}`.toLowerCase();
+                    return SUBSCRIPTION_KEYWORDS.some(kw => text.includes(kw));
+                  }).map((item, i) => (
+                    <li key={i} className="text-xs text-orange-700 bg-orange-50 px-2 py-1 rounded">
+                      {item.description}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => { setShowRecurringPrompt(false); onSave(); }}
+                className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                No, skip
+              </button>
+              <button
+                onClick={() => { setShowRecurringPrompt(false); setShowRecurring(true); }}
+                className="px-4 py-2 text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors flex items-center gap-2"
+              >
+                <RefreshCw className="h-4 w-4" /> Yes, set up recurring
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       <div className={embedded ? "flex flex-col h-full" : "bg-white border border-slate-200 rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col"} style={embedded ? {} : modalStyle} data-draggable-modal={!embedded || undefined}>
         <div className={`flex items-center justify-between p-4 border-b border-slate-200 flex-shrink-0${embedded ? "" : " cursor-grab"}`} {...(embedded ? {} : dragHandleProps)}>
