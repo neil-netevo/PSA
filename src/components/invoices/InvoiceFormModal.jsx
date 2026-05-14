@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useDraggable } from "@/hooks/useDraggable";
 import { base44 } from "@/api/base44Client";
-import { X, Plus, Trash2, Package, CreditCard, Mail, Download, RefreshCw } from "lucide-react";
+import { X, Plus, Trash2, Package, CreditCard, Mail, Download, RefreshCw, Ticket } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
@@ -13,6 +14,7 @@ import { generateInvoicePDF } from "@/utils/invoicePdf";
 
 export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId, embedded = false, isTemplate = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
+  const navigate = useNavigate();
   const [clients] = useState(initialClients || []);
   const [selectedClient, setSelectedClient] = useState(() => {
     if (!invoice?.client_id && invoice?.client_name) {
@@ -332,6 +334,20 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
           <div className="mx-4 mt-4 px-4 py-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2 text-sm text-green-800">
             <CreditCard className="h-4 w-4 flex-shrink-0" />
             This invoice is <strong>Paid</strong> and is locked. To make changes, remove a payment via <em>Manage Payments</em>.
+          </div>
+        )}
+        {(form.ticket_id || form.source_type === "Ticket") && form.ticket_id && (
+          <div className="mx-4 mt-3 px-4 py-2.5 bg-blue-50 border border-blue-200 rounded-lg flex items-center justify-between gap-2 text-sm text-blue-800">
+            <div className="flex items-center gap-2">
+              <Ticket className="h-4 w-4 flex-shrink-0 text-blue-600" />
+              <span>Created from a support ticket</span>
+            </div>
+            <button
+              onClick={() => { onClose(); navigate(`/tickets/${form.ticket_id}`); }}
+              className="text-xs font-medium text-blue-700 hover:text-blue-900 bg-blue-100 hover:bg-blue-200 px-3 py-1 rounded-md transition-colors"
+            >
+              View Ticket →
+            </button>
           </div>
         )}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
