@@ -1,9 +1,8 @@
 // Global store for ticket windows - persists across navigation
-// Uses a simple event-emitter pattern so any component can subscribe
+// Windows are now just taskbar entries; opening navigates to /tickets/:id
 
 const listeners = new Set();
-let windows = []; // [{id, ticket, minimised, zIndex, pos}]
-let nextZ = 100;
+let windows = []; // [{id, ticket, minimised}]
 
 function notify() {
   listeners.forEach(fn => fn([...windows]));
@@ -20,10 +19,10 @@ export const ticketWindowStore = {
     return [...windows];
   },
 
+  // Open a ticket — returns the navigate path and adds to taskbar
   open(ticket = null) {
     const id = Date.now() + Math.random();
-    nextZ++;
-    windows = [...windows, { id, ticket, minimised: false, zIndex: nextZ, pos: null }];
+    windows = [...windows, { id, ticket, minimised: false }];
     notify();
     return id;
   },
@@ -39,24 +38,18 @@ export const ticketWindowStore = {
   },
 
   restore(id) {
-    nextZ++;
-    windows = windows.map(w => w.id === id ? { ...w, minimised: false, zIndex: nextZ } : w);
+    windows = windows.map(w => w.id === id ? { ...w, minimised: false } : w);
     notify();
-  },
-
-  bringToFront(id) {
-    nextZ++;
-    windows = windows.map(w => w.id === id ? { ...w, zIndex: nextZ } : w);
-    notify();
-  },
-
-  setPos(id, pos) {
-    windows = windows.map(w => w.id === id ? { ...w, pos } : w);
-    // Don't notify — we don't want re-renders on every drag pixel
   },
 
   updateTicket(id, ticket) {
     windows = windows.map(w => w.id === id ? { ...w, ticket } : w);
+    notify();
+  },
+
+  // Called when navigating to a ticket page to mark it as active
+  setActive(ticketId) {
+    windows = windows.map(w => w.ticket?.id === ticketId ? { ...w, minimised: false } : w);
     notify();
   },
 };

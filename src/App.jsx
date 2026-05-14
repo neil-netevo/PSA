@@ -33,6 +33,7 @@ import PartsOrders from "@/pages/PartsOrders";
 import Calendar from "@/pages/Calendar";
 import MissedCalls from "@/pages/MissedCalls";
 import Campaigns from "@/pages/Campaigns";
+import NewTicket from "@/pages/NewTicket";
 
 const queryClient = new QueryClient();
 
@@ -78,6 +79,7 @@ function AuthenticatedApp() {
         <Route path="/clients" element={<Clients />} />
         <Route path="/clients/:id" element={<ClientDetail />} />
         <Route path="/tickets" element={<Tickets />} />
+        <Route path="/tickets/new" element={<NewTicket />} />
         <Route path="/tickets/:id" element={<TicketDetail />} />
         <Route path="/assets" element={<Assets />} />
         <Route path="/rmm" element={<RMM />} />

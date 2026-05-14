@@ -108,6 +108,7 @@ export default function AppLayout() {
   useEffect(() => {
     return ticketWindowStore.subscribe(wins => setHasWindows(wins.length > 0));
   }, []);
+  // hasWindows drives bottom padding so taskbar doesn't cover content
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -404,17 +405,17 @@ export default function AppLayout() {
                 {currentUser.full_name || currentUser.email?.split("@")[0] || ""}
               </span>
             )}
-            <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => ticketWindowStore.open(null)}>
+            <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate('/tickets/new')}>
               <Plus className="h-4 w-4" />
               New Ticket
             </Button>
           </div>
         </header>
-        <main className={`flex-1 overflow-y-auto bg-background transition-all ${hasWindows ? "pb-12" : ""}`}>
+        <main className={`flex-1 overflow-y-auto bg-background transition-all ${hasWindows ? "pb-14" : ""}`}>
           <Outlet />
         </main>
       </div>
-      <TicketWindowManager clients={clients} onRefresh={() => {}} userId={currentUser?.id} />
+      <TicketWindowManager clients={clients} />
       <CLIPopup clients={clients} />
     </div>
   );

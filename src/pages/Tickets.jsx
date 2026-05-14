@@ -56,8 +56,8 @@ export default function Tickets() {
   const [hiddenGroups, setHiddenGroups] = useState(() => {
     try { return JSON.parse(localStorage.getItem("tickets_hiddenGroups") || "[]"); } catch { return []; }
   });
-  const setEditTicket = (t) => ticketWindowStore.open(t);
-  const setShowModal = (open) => { if (open) ticketWindowStore.open(null); };
+  const setEditTicket = (t) => { if (t?.id) navigate(`/tickets/${t.id}`); else navigate(`/tickets/new`); };
+  const setShowModal = (open) => { if (open) navigate(`/tickets/new`); };
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState([]);
   const [bulkStatus, setBulkStatus] = useState("");
@@ -363,7 +363,7 @@ export default function Tickets() {
             <Button variant="outline" size="sm" onClick={() => setView("list")}>List View</Button>
             <Button size="sm" className="bg-blue-600 text-white">Kanban</Button>
             <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
-            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => ticketWindowStore.open(null)}>
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate('/tickets/new')}>
               <Plus className="h-4 w-4 mr-1" /> New Ticket
             </Button>
           </div>
@@ -445,7 +445,7 @@ export default function Tickets() {
                                 const db = new Date(b.custom_fields?.syncro_created_at || b.created_date || 0);
                                 return da - db;
                               }).map(t => (
-                                <button key={t.id} onClick={() => ticketWindowStore.open(t)} className="w-full text-left block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
+                                <button key={t.id} onClick={() => navigate(`/tickets/${t.id}`)} className="w-full text-left block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
                                   <div className="flex items-start justify-between gap-2 mb-1">
                                     <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
                                     <span className={`px-1.5 py-0.5 rounded text-xs bg-${priorityColors[t.priority] || "slate"}-500/20 text-${priorityColors[t.priority] || "slate"}-600`}>{t.priority}</span>
@@ -503,7 +503,7 @@ export default function Tickets() {
             onSetDefault={setDefault}
             defaultViewId={defaultViewId}
           />
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => ticketWindowStore.open(null)}>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate('/tickets/new')}>
             <Plus className="h-4 w-4 mr-1" /> New Ticket
           </Button>
         </div>

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import ReactMarkdown from "react-markdown";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import {
-  ArrowLeft, User, Phone, Mail, MapPin, FileText, Maximize2,
+  ArrowLeft, User, Phone, Mail, MapPin, FileText, Minus,
   CheckCircle2, Wifi, ShieldCheck, Database, Wrench, Settings2, Globe,
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
@@ -903,11 +903,11 @@ export default function TicketDetail() {
             <Button
               variant="ghost"
               size="sm"
-              title="Pop out as floating window"
+              title="Minimise to taskbar"
               className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => { ticketWindowStore.open(ticket); navigate("/tickets"); }}
+              onClick={() => { ticketWindowStore.open(ticket); ticketWindowStore.minimize(ticketWindowStore.getWindows().at(-1)?.id); navigate("/tickets"); }}
             >
-              <Maximize2 className="h-4 w-4" />
+              <Minus className="h-4 w-4" />
             </Button>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-0.5">
