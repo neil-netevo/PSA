@@ -88,21 +88,40 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
 /* ── Contact Picker Field ── */
 function ContactPickerField({ clientId, value, onChange }) {
   const [contacts, setContacts] = useState([]);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!clientId) { setContacts([]); return; }
     base44.entities.ClientContact.filter({ client_id: clientId }).then(setContacts).catch(() => {});
   }, [clientId]);
+  const selectedContact = contacts.find(c => c.id === value);
   if (!clientId || contacts.length === 0) return (
     <div className="h-8 flex items-center text-xs text-muted-foreground">{clientId ? "No contacts for this client" : "Link a client first"}</div>
   );
   return (
-    <select value={value} onChange={e => onChange(e.target.value || null)}
-      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring h-8">
-      <option value="">— None —</option>
-      {contacts.map(c => (
-        <option key={c.id} value={c.id}>{[c.first_name, c.last_name].filter(Boolean).join(" ")}{c.job_title ? ` (${c.job_title})` : ""}</option>
-      ))}
-    </select>
+    <div className="relative">
+      <button onClick={() => setOpen(!open)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring h-8 text-left flex items-center justify-between">
+        {selectedContact ? `${[selectedContact.first_name, selectedContact.last_name].filter(Boolean).join(" ")}` : "— Select contact —"}
+        <span className="text-xs text-muted-foreground">▼</span>
+      </button>
+      {open && (
+        <div className="absolute top-full left-0 right-0 mt-1 bg-background border border-input rounded-md shadow-md z-50 max-h-64 overflow-y-auto">
+          <div onClick={() => { onChange(null); setOpen(false); }} className="px-3 py-2 text-xs text-muted-foreground hover:bg-accent cursor-pointer border-b">— None —</div>
+          {contacts.map(c => (
+            <div key={c.id} onClick={() => { onChange(c.id); setOpen(false); }} 
+              className={`px-3 py-2 cursor-pointer border-b hover:bg-accent ${value === c.id ? "bg-secondary" : ""}`}>
+              <div className="font-medium text-sm text-foreground">{[c.first_name, c.last_name].filter(Boolean).join(" ")}</div>
+              {(c.job_title || c.email || c.phone) && (
+                <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
+                  {c.job_title && <div>{c.job_title}</div>}
+                  {c.email && <div>{c.email}</div>}
+                  {c.phone && <div>{c.phone}</div>}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
