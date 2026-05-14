@@ -11,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2,
-  Hash, Calendar, Package, ExternalLink, Monitor, Plus
+  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
@@ -826,7 +826,34 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
             }
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={async () => {
+              if (selectedWorkflowStep) {
+                const step = workflowSteps.find(s => s.name === selectedWorkflowStep);
+                if (step) {
+                  let templateMessage = step.template_message;
+                  if (!templateMessage) {
+                    const smsTemplates = await base44.entities.SMSTemplate.filter({ template_type: "ticket_status", is_active: true }).catch(() => []);
+                    const matchingSMSTemplate = smsTemplates.find(t => t.trigger_status === selectedWorkflowStep);
+                    if (matchingSMSTemplate) templateMessage = matchingSMSTemplate.body;
+                  }
+                  if (!templateMessage && noteType === "email") {
+                    const emailTemplates = await base44.entities.EmailTemplate.filter({ template_type: "ticket_status", is_active: true }).catch(() => []);
+                    const matchingEmailTemplate = emailTemplates.find(t => t.trigger_status === selectedWorkflowStep);
+                    if (matchingEmailTemplate) {
+                      templateMessage = matchingEmailTemplate.body;
+                      setEmailSubject(matchingEmailTemplate.subject);
+                    }
+                  }
+                  if (templateMessage) {
+                    const refreshed = await replaceTemplateVariables(templateMessage);
+                    setContent(refreshed);
+                  }
+                }
+              }
+            }} className="gap-1.5 text-xs" title="Refresh variable data">
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </Button>
             <Button size="sm" onClick={send}
               disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email") && !recipient.address)}
               className={`gap-1.5 text-xs ${noteType === "sms" ? "bg-amber-600 hover:bg-amber-700" : noteType === "email" ? "bg-purple-600 hover:bg-purple-700" : noteType === "public" ? "bg-blue-600 hover:bg-blue-700" : noteType === "workflow" ? "bg-teal-600 hover:bg-teal-700" : "bg-slate-600 hover:bg-slate-500"}`}>
