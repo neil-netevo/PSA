@@ -18,7 +18,6 @@ import AssetPickerField from "@/components/tickets/AssetPickerField";
 import PartsSection from "@/components/tickets/PartsSection";
 import AssignToField from "@/components/tickets/AssignToField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
-import RichTextEditor from "@/components/tickets/RichTextEditor";
 import IntakeFormViewer from "@/components/tickets/IntakeFormViewer";
 import IntakeFormModal from "@/components/tickets/IntakeFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -585,9 +584,7 @@ function CommsSection({ ticketId, ticket, client }) {
   ];
   const recipientOptions = allRecipientOptions.filter(o => o.type === noteType);
 
-  const isRichType = noteType === "private" || noteType === "public";
-  const plainContent = content.replace(/<[^>]*>/g, "").trim();
-  const hasContent = isRichType ? plainContent.length > 0 : content.trim().length > 0;
+  const hasContent = content.trim().length > 0;
 
   const send = async () => {
      if (!hasContent) return;
@@ -597,12 +594,9 @@ function CommsSection({ ticketId, ticket, client }) {
      let finalContent = content;
      if (repairs.length > 0 && noteType !== "sms" && noteType !== "email") {
        const repairSummary = repairs.map(r => `• ${r.vendor_name}: £${(r.cost || 0).toFixed(2)} (${r.status})`).join("\n");
-       finalContent = isRichType ? 
-         `<p><strong>Equipment Sent to Third Party:</strong></p><pre>${repairSummary}</pre>\n${content}` :
-         `Equipment Sent to Third Party:\n${repairSummary}\n\n${content}`;
+       finalContent = `Equipment Sent to Third Party:\n${repairSummary}\n\n${content}`;
      }
-     const stripHtml = (html) => html?.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').trim() || "";
-     const savedContent = isRichType ? stripHtml(finalContent) : finalContent.trim();
+     const savedContent = finalContent.trim();
      const noteData = {
        ticket_id: ticketId, content: savedContent,
        note_type: noteType,
@@ -665,15 +659,10 @@ function CommsSection({ ticketId, ticket, client }) {
               )}
             </div>
           )}
-          {isRichType ? (
-            <RichTextEditor value={content} onChange={setContent} 
-              placeholder={noteType === "public" ? "Write a public note (supports bold, italic, lists, images...)..." : "Add a private note (supports bold, italic, lists, images)......"} />
-          ) : (
-            <textarea value={content} onChange={e => setContent(e.target.value)}
-              placeholder={noteType === "sms" ? "SMS message..." : "Email body..."}
-              rows={4}
-              className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
-          )}
+          <textarea value={content} onChange={e => setContent(e.target.value)}
+            placeholder={noteType === "public" ? "Write a public note..." : noteType === "private" ? "Add a private note..." : noteType === "sms" ? "SMS message..." : "Email body..."}
+            rows={4}
+            className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
           <div className="flex justify-end">
             <Button size="sm" onClick={send}
               disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email") && !recipient.address)}
