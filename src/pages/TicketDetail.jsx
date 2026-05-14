@@ -601,11 +601,13 @@ function CommsSection({ ticketId, ticket, client }) {
          `<p><strong>Equipment Sent to Third Party:</strong></p><pre>${repairSummary}</pre>\n${content}` :
          `Equipment Sent to Third Party:\n${repairSummary}\n\n${content}`;
      }
+     const stripHtml = (html) => html?.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').trim() || "";
+     const savedContent = isRichType ? stripHtml(finalContent) : finalContent.trim();
      const noteData = {
-       ticket_id: ticketId, content: isRichType ? finalContent : finalContent.trim(),
+       ticket_id: ticketId, content: savedContent,
        note_type: noteType,
        is_public: noteType !== "private",
-       is_rich_text: isRichType,
+        is_rich_text: false,
        author_name: user?.full_name || user?.email || "Unknown",
        recipient_name: (noteType === "sms" || noteType === "email") ? recipient.name : "",
        recipient_address: (noteType === "sms" || noteType === "email") ? recipient.address : "",
