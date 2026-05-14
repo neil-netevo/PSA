@@ -25,8 +25,7 @@ import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 
-const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
-const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
+// Statuses are loaded dynamically from StatusConfig in Settings
 
 const PRIORITY_COLORS = {
   Critical: "bg-red-500/15 text-red-500 border-red-500/30",
@@ -774,6 +773,7 @@ export default function TicketDetail() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [newAssetData, setNewAssetData] = useState(null);
+  const [statusConfigs, setStatusConfigs] = useState([]);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [sidebarAsset, setSidebarAsset] = useState(null);
@@ -785,6 +785,10 @@ export default function TicketDetail() {
   const [editInvoice, setEditInvoice] = useState(null);
   const [allClients, setAllClients] = useState([]);
   const scrollBodyRef = useRef(null);
+
+  useEffect(() => {
+    base44.entities.StatusConfig.list().then(setStatusConfigs).catch(() => {});
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -901,7 +905,16 @@ export default function TicketDetail() {
   if (loading) return <div className="flex items-center justify-center h-full"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>;
   if (!ticket) return <div className="p-8 text-muted-foreground">Ticket not found.</div>;
 
-  const statuses = ticket.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES;
+  const statusCategory = ticket.ticket_type === "Workshop Repair" ? "Workshop" : "RMM/Service";
+  const dynamicStatuses = statusConfigs.filter(s => s.category === statusCategory).map(s => s.name);
+  const fallbackStatuses = ticket.ticket_type === "Workshop Repair"
+    ? ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"]
+    : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
+  const statuses = dynamicStatuses.length > 0 ? dynamicStatuses : fallbackStatuses;
+
+  // Ensure current status is in the list even if it was removed from settings
+  const statusOptions = statuses.includes(ticket.status) ? statuses : [ticket.status, ...statuses];
+
   const priorityClass = PRIORITY_COLORS[ticket.priority] || "bg-muted text-muted-foreground border-border";
   const statusClass = STATUS_COLORS[ticket.status] || "bg-muted text-muted-foreground";
   const isSLABreached = ticket.sla_due_date && new Date(ticket.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(ticket.status);
@@ -1003,7 +1016,7 @@ export default function TicketDetail() {
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
                 <select value={ticket.status} onChange={e => set("status", e.target.value)}
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                  {statuses.map(s => <option key={s}>{s}</option>)}
+                  {statusOptions.map(s => <option key={s}>{s}</option>)}
                 </select>
               </div>
               <div>
