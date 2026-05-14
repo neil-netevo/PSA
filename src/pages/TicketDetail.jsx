@@ -85,6 +85,27 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
   );
 }
 
+/* ── Contact Picker Field ── */
+function ContactPickerField({ clientId, value, onChange }) {
+  const [contacts, setContacts] = useState([]);
+  useEffect(() => {
+    if (!clientId) { setContacts([]); return; }
+    base44.entities.ClientContact.filter({ client_id: clientId }).then(setContacts).catch(() => {});
+  }, [clientId]);
+  if (!clientId || contacts.length === 0) return (
+    <div className="h-8 flex items-center text-xs text-muted-foreground">{clientId ? "No contacts for this client" : "Link a client first"}</div>
+  );
+  return (
+    <select value={value} onChange={e => onChange(e.target.value || null)}
+      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring h-8">
+      <option value="">— None —</option>
+      {contacts.map(c => (
+        <option key={c.id} value={c.id}>{[c.first_name, c.last_name].filter(Boolean).join(" ")}{c.job_title ? ` (${c.job_title})` : ""}</option>
+      ))}
+    </select>
+  );
+}
+
 /* ── Client Picker ── */
 function ClientPicker({ onSelect }) {
   const [search, setSearch] = useState("");
@@ -952,6 +973,10 @@ export default function TicketDetail() {
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Time Spent (mins)</label>
                 <Input type="number" value={ticket.time_spent_minutes || ""} onChange={e => set("time_spent_minutes", Number(e.target.value))} className="h-8 text-sm" placeholder="0" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Contact</label>
+                <ContactPickerField clientId={ticket.client_id} value={ticket.contact_id || ""} onChange={v => set("contact_id", v)} />
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Asset</label>

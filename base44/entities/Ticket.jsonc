@@ -45,6 +45,10 @@
       "type": "string",
       "title": "Client"
     },
+    "contact_id": {
+      "type": "string",
+      "title": "Contact"
+    },
     "asset_id": {
       "type": "string",
       "title": "Asset"
