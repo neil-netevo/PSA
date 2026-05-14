@@ -642,7 +642,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
             };
             let updated = prev;
             Object.entries(newVars).forEach(([key, value]) => {
-              updated = updated.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value || `<span class="bg-yellow-200 text-red-600 px-1 rounded">{{${key}}}</span>`);
+              updated = updated.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value || `**{{${key}}}**`);
             });
             return updated;
           });
@@ -650,10 +650,10 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
       }).catch(() => {});
     }
     
-    // Replace variables in template, highlight unpopulated ones
+    // Replace variables in template, highlight unpopulated ones with bold
     let result = template;
     Object.entries(vars).forEach(([key, value]) => {
-      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value || `<span class="bg-yellow-200 text-red-600 px-1 rounded">{{${key}}}</span>`);
+      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value || `**{{${key}}}**`);
     });
     
     return result;
