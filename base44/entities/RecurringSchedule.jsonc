@@ -20,7 +20,29 @@
     },
     "reference_entity_id": {
       "type": "string",
-      "title": "Reference Entity ID"
+      "title": "Reference Entity ID (source invoice/ticket)"
+    },
+    "line_items": {
+      "type": "array",
+      "title": "Line Items Snapshot",
+      "description": "Snapshot of line items captured at schedule creation time",
+      "items": {
+        "type": "object"
+      }
+    },
+    "invoice_notes": {
+      "type": "string",
+      "title": "Invoice Notes"
+    },
+    "payment_terms": {
+      "type": "string",
+      "title": "Payment Terms"
+    },
+    "keep_prices_updated": {
+      "type": "boolean",
+      "title": "Keep Prices Up To Date",
+      "default": false,
+      "description": "When true, re-fetch current product sell prices when generating each invoice. When false, use the prices captured at schedule creation."
     },
     "frequency": {
       "type": "string",
@@ -88,7 +110,6 @@
   "required": [
     "name",
     "reference_entity_type",
-    "reference_entity_id",
     "frequency",
     "start_date",
     "next_run_date"

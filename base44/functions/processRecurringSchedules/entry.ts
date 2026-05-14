@@ -6,7 +6,6 @@ function buildInvoicePdfBase64(inv, client) {
   const pageW = 210;
   let y = 20;
 
-  // Header
   doc.setFontSize(22).setFont(undefined, 'bold').setTextColor(30, 64, 175);
   doc.text('INVOICE', pageW - 20, y, { align: 'right' });
   doc.setFontSize(14).setTextColor(0, 0, 0);
@@ -21,7 +20,6 @@ function buildInvoicePdfBase64(inv, client) {
   doc.setDrawColor(50, 50, 50).setLineWidth(0.5).line(20, y, pageW - 20, y);
   y += 6;
 
-  // Bill To
   doc.setFont(undefined, 'bold').setFontSize(10).text('Bill To:', 20, y);
   doc.setFont(undefined, 'normal');
   doc.text(client?.company_name || 'Customer', 20, y + 5);
@@ -29,7 +27,6 @@ function buildInvoicePdfBase64(inv, client) {
   const cityLine = [client?.city, client?.postcode].filter(Boolean).join(' ');
   if (cityLine) doc.text(cityLine, 20, y + 15);
 
-  // Invoice meta on right
   doc.setFont(undefined, 'bold').text('Invoice Date:', pageW - 60, y);
   doc.setFont(undefined, 'normal').text(inv.invoice_date || '', pageW - 20, y, { align: 'right' });
   doc.setFont(undefined, 'bold').text('Due Date:', pageW - 60, y + 5);
@@ -40,8 +37,6 @@ function buildInvoicePdfBase64(inv, client) {
   }
 
   y += 26;
-
-  // Items table header
   doc.setFillColor(245, 245, 245).rect(20, y, pageW - 40, 7, 'F');
   doc.setFont(undefined, 'bold').setFontSize(9);
   doc.text('Description', 22, y + 5);
@@ -54,7 +49,7 @@ function buildInvoicePdfBase64(inv, client) {
   doc.setFont(undefined, 'normal');
   for (const item of (inv.items || [])) {
     const lineTotal = (item.price || 0) * (item.qty || 1);
-    doc.text(String(item.name || item.description || ''), 22, y + 4);
+    doc.text(String(item.description || item.name || ''), 22, y + 4);
     doc.text(String(item.qty || 1), 130, y + 4, { align: 'right' });
     doc.text(`£${(item.price || 0).toFixed(2)}`, 155, y + 4, { align: 'right' });
     doc.text(`${item.vat_rate ?? 20}%`, 172, y + 4, { align: 'right' });
@@ -64,7 +59,6 @@ function buildInvoicePdfBase64(inv, client) {
     if (y > 240) { doc.addPage(); y = 20; }
   }
 
-  // Totals
   y += 4;
   const totalsX = 145;
   doc.setFont(undefined, 'normal').text('Subtotal:', totalsX, y);
@@ -78,14 +72,12 @@ function buildInvoicePdfBase64(inv, client) {
   doc.setFont(undefined, 'bold').text('Total:', totalsX, y);
   doc.text(`£${(inv.total || 0).toFixed(2)}`, pageW - 22, y, { align: 'right' });
 
-  // Notes
   if (inv.notes) {
     y += 12;
     doc.setFont(undefined, 'bold').setFontSize(9).text('Notes:', 20, y);
     doc.setFont(undefined, 'normal').text(inv.notes, 20, y + 5);
   }
 
-  // Footer
   y = 260;
   doc.setDrawColor(50, 50, 50).line(20, y, pageW - 20, y);
   y += 5;
@@ -97,10 +89,9 @@ function buildInvoicePdfBase64(inv, client) {
   return doc.output('datauristring').split(',')[1];
 }
 
-async function sendInvoiceEmail(invoice, client, schedule) {
+async function sendInvoiceEmailWithPdf(invoice, client, schedule) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
   const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'noreply@clickitgroup.co.uk';
-
   const pdfBase64 = buildInvoicePdfBase64(invoice, client);
 
   const subject = `Invoice ${invoice.invoice_number || ''} – ${schedule.name}`;
@@ -132,59 +123,139 @@ async function sendInvoiceEmail(invoice, client, schedule) {
   }
 }
 
+function calcNextRunDate(fromDate, schedule) {
+  const interval = schedule.interval || 1;
+  const d = new Date(fromDate);
+  switch (schedule.frequency) {
+    case 'Daily': d.setDate(d.getDate() + interval); break;
+    case 'Weekly': d.setDate(d.getDate() + (7 * interval)); break;
+    case 'Monthly':
+      d.setMonth(d.getMonth() + interval);
+      if (schedule.day_of_month) d.setDate(schedule.day_of_month);
+      break;
+    case 'Annually': d.setFullYear(d.getFullYear() + interval); break;
+    default: d.setMonth(d.getMonth() + 1);
+  }
+  return d.toISOString().split('T')[0];
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
-
   const today = new Date().toISOString().split('T')[0];
 
-  // Get all active schedules due today or overdue
   const schedules = await base44.asServiceRole.entities.RecurringSchedule.filter({ is_active: true });
   const due = schedules.filter(s => s.next_run_date && s.next_run_date <= today);
 
   const results = [];
 
   for (const schedule of due) {
-    // Check end_date
+    // Deactivate if past end date
     if (schedule.end_date && today > schedule.end_date) {
       await base44.asServiceRole.entities.RecurringSchedule.update(schedule.id, { is_active: false });
       results.push({ id: schedule.id, action: 'deactivated - past end date' });
       continue;
     }
 
-    // Fetch the template entity
-    let template = null;
+    // ── Invoice schedule ──
     if (schedule.reference_entity_type === 'Invoice') {
-      template = await base44.asServiceRole.entities.Invoice.filter({ id: schedule.reference_entity_id });
-      template = template[0];
-    } else if (schedule.reference_entity_type === 'Ticket') {
-      template = await base44.asServiceRole.entities.Ticket.filter({ id: schedule.reference_entity_id });
-      template = template[0];
-    }
+      // Must have line_items snapshot stored on the schedule
+      const storedItems = schedule.line_items || [];
+      if (!storedItems.length) {
+        results.push({ id: schedule.id, name: schedule.name, action: 'skipped - no line items on schedule' });
+        continue;
+      }
 
-    if (!template) {
-      results.push({ id: schedule.id, action: 'skipped - template not found' });
-      continue;
-    }
+      let items = storedItems;
 
-    // Create the new entity based on template
-    const { id, created_date, updated_date, created_by, invoice_number, ticket_number, ...templateData } = template;
+      // If keep_prices_updated: re-fetch current sell prices for each item that has a product_id
+      if (schedule.keep_prices_updated) {
+        const productIds = [...new Set(storedItems.map(i => i.product_id).filter(Boolean))];
+        const freshProducts = {};
+        for (const pid of productIds) {
+          const prods = await base44.asServiceRole.entities.Product.filter({ id: pid });
+          if (prods[0]) freshProducts[pid] = prods[0];
+        }
+        items = storedItems.map(item => {
+          if (item.product_id && freshProducts[item.product_id]) {
+            const prod = freshProducts[item.product_id];
+            return {
+              ...item,
+              price: parseFloat(prod.sell_price) || item.price,
+              vat_rate: parseFloat(prod.vat_rate) ?? item.vat_rate,
+            };
+          }
+          return item;
+        });
+      }
 
-    let createdEntity = null;
+      // Recalculate totals
+      const subtotal = Math.round(items.reduce((s, i) => s + (i.price * (i.qty || 1)), 0) * 100) / 100;
+      const vat_amount = Math.round(items.reduce((s, i) => s + (i.price * (i.qty || 1) * ((i.vat_rate || 20) / 100)), 0) * 100) / 100;
+      const total = Math.round((subtotal + vat_amount) * 100) / 100;
 
-    if (schedule.reference_entity_type === 'Invoice') {
+      // Get next invoice number
+      let invoiceNumber = null;
+      try {
+        const numRes = await base44.asServiceRole.functions.invoke('getNextInvoiceNumber', {});
+        invoiceNumber = numRes?.invoice_number || null;
+      } catch (_) {}
+
       const newInvoice = {
-        ...templateData,
+        invoice_number: invoiceNumber,
+        client_id: schedule.client_id,
+        status: 'Draft',
         invoice_date: today,
         due_date: today,
-        status: 'Draft',
+        items,
+        subtotal,
+        vat_amount,
+        total,
         amount_paid: 0,
+        notes: schedule.invoice_notes || "",
+        payment_terms: schedule.payment_terms || "",
         source_type: 'Recurring',
         source_id: schedule.id,
         is_recurring: true,
         recurring_schedule_id: schedule.id,
       };
-      createdEntity = await base44.asServiceRole.entities.Invoice.create(newInvoice);
+
+      const createdInvoice = await base44.asServiceRole.entities.Invoice.create(newInvoice);
+
+      // Send email notification
+      if (schedule.send_notification && schedule.notify_email) {
+        try {
+          let client = null;
+          if (schedule.client_id) {
+            const clients = await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id });
+            client = clients[0] || null;
+          }
+          await sendInvoiceEmailWithPdf(createdInvoice, client, schedule);
+        } catch (emailErr) {
+          console.error('Failed to send invoice email:', emailErr.message);
+        }
+      }
+
+      const nextRun = calcNextRunDate(today, schedule);
+      await base44.asServiceRole.entities.RecurringSchedule.update(schedule.id, {
+        last_run_date: today,
+        next_run_date: nextRun,
+      });
+
+      results.push({ id: schedule.id, name: schedule.name, action: 'invoice_created', invoice_id: createdInvoice.id, prices_refreshed: !!schedule.keep_prices_updated, next_run_date: nextRun });
+
     } else if (schedule.reference_entity_type === 'Ticket') {
+      // Ticket schedule — use existing reference_entity_id as template
+      if (!schedule.reference_entity_id) {
+        results.push({ id: schedule.id, action: 'skipped - no ticket template id' });
+        continue;
+      }
+      const templates = await base44.asServiceRole.entities.Ticket.filter({ id: schedule.reference_entity_id });
+      const template = templates[0];
+      if (!template) {
+        results.push({ id: schedule.id, action: 'skipped - ticket template not found' });
+        continue;
+      }
+      const { id, created_date, updated_date, created_by, ticket_number, ...templateData } = template;
       const newTicket = {
         ...templateData,
         status: 'Open',
@@ -194,58 +265,17 @@ Deno.serve(async (req) => {
         is_recurring: true,
         recurring_schedule_id: schedule.id,
       };
-      createdEntity = await base44.asServiceRole.entities.Ticket.create(newTicket);
+      await base44.asServiceRole.entities.Ticket.create(newTicket);
+
+      const nextRun = calcNextRunDate(today, schedule);
+      await base44.asServiceRole.entities.RecurringSchedule.update(schedule.id, {
+        last_run_date: today,
+        next_run_date: nextRun,
+      });
+
+      results.push({ id: schedule.id, name: schedule.name, action: 'ticket_created', next_run_date: nextRun });
     }
-
-    // Send email with PDF attachment for invoices only
-    if (schedule.send_notification && schedule.notify_email && createdEntity && schedule.reference_entity_type === 'Invoice') {
-      try {
-        let client = null;
-        if (schedule.client_id) {
-          const clients = await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id });
-          client = clients[0] || null;
-        }
-        await sendInvoiceEmail(createdEntity, client, schedule);
-      } catch (emailErr) {
-        console.error('Failed to send invoice email:', emailErr.message);
-      }
-    }
-
-    // Calculate next run date
-    const nextRun = calcNextRunDate(today, schedule);
-
-    await base44.asServiceRole.entities.RecurringSchedule.update(schedule.id, {
-      last_run_date: today,
-      next_run_date: nextRun,
-    });
-
-    results.push({ id: schedule.id, name: schedule.name, action: 'created', next_run_date: nextRun });
   }
 
   return Response.json({ processed: results.length, results });
 });
-
-function calcNextRunDate(fromDate, schedule) {
-  const interval = schedule.interval || 1;
-  const d = new Date(fromDate);
-
-  switch (schedule.frequency) {
-    case 'Daily':
-      d.setDate(d.getDate() + interval);
-      break;
-    case 'Weekly':
-      d.setDate(d.getDate() + (7 * interval));
-      break;
-    case 'Monthly':
-      d.setMonth(d.getMonth() + interval);
-      if (schedule.day_of_month) d.setDate(schedule.day_of_month);
-      break;
-    case 'Annually':
-      d.setFullYear(d.getFullYear() + interval);
-      break;
-    default:
-      d.setMonth(d.getMonth() + 1);
-  }
-
-  return d.toISOString().split('T')[0];
-}

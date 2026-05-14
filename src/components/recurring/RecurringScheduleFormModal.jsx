@@ -1,11 +1,10 @@
 import { useState, useEffect } from "react";
 import { useDraggable } from "@/hooks/useDraggable";
 import { base44 } from "@/api/base44Client";
-import { X, RefreshCw, Plus, Mail } from "lucide-react";
+import { X, RefreshCw, Mail, Package, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
-import { InvoiceTemplateBuilder, TicketTemplateBuilder } from "@/components/recurring/RecurringTemplateBuilder";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -13,8 +12,6 @@ function calcNextRunDate(startDate, frequency, interval, dayOfMonth) {
   const d = new Date(startDate);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-
-  // Advance until it's in the future
   while (d <= today) {
     switch (frequency) {
       case 'Daily': d.setDate(d.getDate() + (interval || 1)); break;
@@ -33,13 +30,19 @@ function calcNextRunDate(startDate, frequency, interval, dayOfMonth) {
 export default function RecurringScheduleFormModal({ schedule, onClose, onSave }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const [invoices, setInvoices] = useState([]);
-  const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
+  const [sourceInvoice, setSourceInvoice] = useState(null);
+  const [loadingInvoice, setLoadingInvoice] = useState(false);
+
   const [form, setForm] = useState({
     name: schedule?.name || "",
     client_id: schedule?.client_id || "",
-    reference_entity_type: schedule?.reference_entity_type || "Invoice",
+    reference_entity_type: "Invoice",
     reference_entity_id: schedule?.reference_entity_id || "",
+    line_items: schedule?.line_items || [],
+    invoice_notes: schedule?.invoice_notes || "",
+    payment_terms: schedule?.payment_terms || "",
+    keep_prices_updated: schedule?.keep_prices_updated ?? false,
     frequency: schedule?.frequency || "Monthly",
     interval: schedule?.interval || 1,
     start_date: schedule?.start_date || new Date().toISOString().split('T')[0],
@@ -52,24 +55,25 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
   });
   const [saving, setSaving] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
-  const [showTemplateBuilder, setShowTemplateBuilder] = useState(false);
 
   useEffect(() => {
     Promise.all([
-      base44.entities.Invoice.list("-invoice_date", 200),
-      base44.entities.Ticket.list("-created_date", 200),
+      base44.entities.Invoice.list("-invoice_date", 500),
       base44.entities.Client.list("company_name", 5000),
-    ]).then(([inv, tix, cl]) => {
+    ]).then(([inv, cl]) => {
       setInvoices(inv);
-      setTickets(tix);
       setClients(cl);
       if (schedule?.client_id) {
         const found = cl.find(c => c.id === schedule.client_id) || null;
         setSelectedClient(found);
-        // Pre-fill email from client if not already set
         if (!schedule.notify_email && found?.email) {
           setForm(f => ({ ...f, notify_email: found.email }));
         }
+      }
+      // If editing an existing schedule, load the source invoice for display
+      if (schedule?.reference_entity_id) {
+        const existing = inv.find(i => i.id === schedule.reference_entity_id);
+        if (existing) setSourceInvoice(existing);
       }
     });
   }, []);
@@ -80,7 +84,48 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     ? form.day_of_week.filter(x => x !== d)
     : [...form.day_of_week, d]);
 
+  // When user picks a source invoice, capture its line items as snapshot
+  const handleInvoiceSelect = async (invoiceId) => {
+    set('reference_entity_id', invoiceId);
+    if (!invoiceId) {
+      setSourceInvoice(null);
+      set('line_items', []);
+      return;
+    }
+    setLoadingInvoice(true);
+    const inv = invoices.find(i => i.id === invoiceId) || await base44.entities.Invoice.filter({ id: invoiceId }).then(r => r[0]);
+    if (inv) {
+      setSourceInvoice(inv);
+      // Snapshot the line items (with all price data)
+      const snapshot = (inv.items || []).map(item => ({
+        description: item.description || item.name || "",
+        short_description: item.short_description || "",
+        qty: item.qty || item.quantity || 1,
+        price: parseFloat(item.price ?? item.unit_price ?? 0) || 0,
+        vat_rate: parseFloat(item.vat_rate ?? 20) || 20,
+        product_id: item.product_id || null,
+        product_type: item.product_type || "",
+      }));
+      set('line_items', snapshot);
+      if (!form.invoice_notes && inv.notes) set('invoice_notes', inv.notes);
+      if (!form.payment_terms && inv.payment_terms) set('payment_terms', inv.payment_terms);
+    }
+    setLoadingInvoice(false);
+  };
+
+  const calcTotals = (items) => {
+    const subtotal = items.reduce((s, i) => s + (i.price * (i.qty || 1)), 0);
+    const vat = items.reduce((s, i) => s + (i.price * (i.qty || 1) * ((i.vat_rate || 20) / 100)), 0);
+    return { subtotal: Math.round(subtotal * 100) / 100, vat: Math.round(vat * 100) / 100, total: Math.round((subtotal + vat) * 100) / 100 };
+  };
+
+  const totals = calcTotals(form.line_items);
+
   const save = async () => {
+    if (!form.line_items.length) {
+      alert("No line items — please select a source invoice first.");
+      return;
+    }
     setSaving(true);
     const next_run_date = calcNextRunDate(form.start_date, form.frequency, form.interval, form.day_of_month);
     const data = {
@@ -99,49 +144,30 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     onSave();
   };
 
-  // Reset template builder when type or client changes
-  const handleTypeChange = (val) => {
-    set('reference_entity_type', val);
-    set('reference_entity_id', '');
-    setShowTemplateBuilder(false);
-  };
-
-  const handleTemplateCreated = async (entity) => {
-    // Refresh the relevant list and auto-select the new template
-    if (form.reference_entity_type === 'Invoice') {
-      const inv = await base44.entities.Invoice.list("-invoice_date", 200);
-      setInvoices(inv);
-    } else {
-      const tix = await base44.entities.Ticket.list("-created_date", 200);
-      setTickets(tix);
-    }
-    set('reference_entity_id', entity.id);
-    setShowTemplateBuilder(false);
-  };
-
-  // Filter templates by selected client
-  const allEntities = form.reference_entity_type === 'Invoice' ? invoices : tickets;
-  const entityOptions = form.client_id
-    ? allEntities.filter(e => e.client_id === form.client_id)
-    : allEntities;
+  const clientInvoices = form.client_id
+    ? invoices.filter(i => i.client_id === form.client_id)
+    : invoices;
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div data-draggable-modal className="bg-card border border-border rounded-xl w-full max-w-lg shadow-xl flex flex-col max-h-[90vh]" style={modalStyle}>
-        <div className="flex items-center justify-between p-4 border-b border-border" {...dragHandleProps}>
+      <div data-draggable-modal className="bg-card border border-border rounded-xl w-full max-w-xl shadow-xl flex flex-col max-h-[92vh]" style={modalStyle}>
+        <div className="flex items-center justify-between p-4 border-b border-border cursor-grab" {...dragHandleProps}>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2 select-none">
             <RefreshCw className="h-5 w-5 text-blue-500" />
-            {schedule ? "Edit Schedule" : "New Recurring Schedule"}
+            {schedule ? "Edit Recurring Schedule" : "New Recurring Schedule"}
           </h2>
           <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
+
+          {/* Schedule Name */}
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Schedule Name</label>
             <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Monthly Hosting Invoice" />
           </div>
 
+          {/* Client */}
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
             <ClientSearchPicker
@@ -150,58 +176,97 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                 setSelectedClient(c);
                 set('client_id', c?.id || '');
                 set('reference_entity_id', '');
-                // Auto-fill email from client
+                setSourceInvoice(null);
+                set('line_items', []);
                 if (c?.email && !form.notify_email) set('notify_email', c.email);
               }}
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block">Entity Type</label>
-              <select value={form.reference_entity_type} onChange={e => handleTypeChange(e.target.value)}
-                className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-                <option value="Invoice">Invoice</option>
-                <option value="Ticket">Ticket</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block">Template {form.reference_entity_type}</label>
-              <select value={form.reference_entity_id} onChange={e => set('reference_entity_id', e.target.value)}
-                className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-                <option value="">— Select existing —</option>
-                {entityOptions.map(e => (
-                  <option key={e.id} value={e.id}>
-                    {form.reference_entity_type === 'Invoice'
-                      ? `${e.invoice_number || e.id.slice(-6)} — £${(e.total || 0).toFixed(2)}`
-                      : e.title}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {/* Source Invoice Picker */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Source Invoice</label>
+            <p className="text-xs text-muted-foreground mb-1.5">Select an existing invoice — its line items will be used as the recurring template.</p>
+            <select
+              value={form.reference_entity_id}
+              onChange={e => handleInvoiceSelect(e.target.value)}
+              className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2"
+            >
+              <option value="">— Select invoice —</option>
+              {clientInvoices.map(inv => (
+                <option key={inv.id} value={inv.id}>
+                  {inv.invoice_number || inv.id.slice(-6)} — {inv.invoice_date} — £{(inv.total || 0).toFixed(2)}
+                  {inv.status ? ` (${inv.status})` : ""}
+                </option>
+              ))}
+            </select>
+            {loadingInvoice && <p className="text-xs text-blue-500 mt-1">Loading invoice...</p>}
           </div>
 
-          {/* Create new template inline */}
-          {!showTemplateBuilder ? (
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs w-full border-dashed"
-              onClick={() => setShowTemplateBuilder(true)}>
-              <Plus className="h-3.5 w-3.5" />
-              Create New {form.reference_entity_type} Template
-            </Button>
-          ) : (
-            <>
-              {form.reference_entity_type === 'Invoice' ? (
-                <InvoiceTemplateBuilder clientId={form.client_id} onCreated={handleTemplateCreated} />
-              ) : (
-                <TicketTemplateBuilder clientId={form.client_id} onCreated={handleTemplateCreated} />
-              )}
-              <button className="text-xs text-muted-foreground hover:underline text-center w-full"
-                onClick={() => setShowTemplateBuilder(false)}>
-                Cancel — use existing template instead
-              </button>
-            </>
+          {/* Line Items Preview */}
+          {form.line_items.length > 0 && (
+            <div className="border border-border rounded-lg overflow-hidden">
+              <div className="flex items-center justify-between px-3 py-2 bg-muted border-b border-border">
+                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <Package className="h-3.5 w-3.5 text-blue-500" />
+                  Line Items Snapshot ({form.line_items.length})
+                </span>
+                <span className="text-xs text-muted-foreground">Total: £{totals.total.toFixed(2)}</span>
+              </div>
+              <div className="divide-y divide-border max-h-48 overflow-y-auto">
+                {form.line_items.map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between px-3 py-2 text-xs">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-foreground truncate">{item.description}</p>
+                      {item.short_description && <p className="text-muted-foreground truncate">{item.short_description}</p>}
+                    </div>
+                    <div className="flex items-center gap-3 flex-shrink-0 ml-2 text-right">
+                      <span className="text-muted-foreground">×{item.qty}</span>
+                      <span className="font-medium text-foreground">£{(item.price * (item.qty || 1)).toFixed(2)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="px-3 py-2 bg-muted/50 flex justify-end gap-4 text-xs text-muted-foreground border-t border-border">
+                <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
+                <span>VAT: £{totals.vat.toFixed(2)}</span>
+                <span className="font-bold text-foreground">Total: £{totals.total.toFixed(2)}</span>
+              </div>
+            </div>
           )}
 
+          {/* Keep Prices Updated toggle */}
+          {form.line_items.length > 0 && (
+            <div className={`border rounded-lg p-3 space-y-1 ${form.keep_prices_updated ? "border-amber-300 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-700/40" : "border-border bg-muted/30"}`}>
+              <div className="flex items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  id="keep_prices_updated"
+                  checked={form.keep_prices_updated}
+                  onChange={e => set('keep_prices_updated', e.target.checked)}
+                  className="rounded mt-0.5"
+                />
+                <div>
+                  <label htmlFor="keep_prices_updated" className="text-sm font-medium text-foreground cursor-pointer">
+                    Keep prices up to date
+                  </label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {form.keep_prices_updated
+                      ? "Each generated invoice will use the current product sell price at that time."
+                      : "Each generated invoice will use the prices captured now (£" + totals.total.toFixed(2) + " total)."}
+                  </p>
+                </div>
+              </div>
+              {form.keep_prices_updated && (
+                <div className="flex items-start gap-1.5 mt-1">
+                  <AlertCircle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <p className="text-xs text-amber-700 dark:text-amber-400">Price changes in your product catalogue will automatically apply to future invoices from this schedule.</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Frequency */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Frequency</label>
@@ -258,7 +323,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
             <div className="flex items-center gap-2">
               <input type="checkbox" id="send_notification" checked={form.send_notification} onChange={e => set('send_notification', e.target.checked)} className="rounded" />
               <label htmlFor="send_notification" className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                <Mail className="h-3.5 w-3.5 text-blue-500" /> Send email notification to client when triggered
+                <Mail className="h-3.5 w-3.5 text-blue-500" /> Send email to client when invoice is generated
               </label>
             </div>
             {form.send_notification && (
@@ -270,7 +335,6 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                   onChange={e => set('notify_email', e.target.value)}
                   placeholder="client@example.com"
                 />
-                <p className="text-xs text-muted-foreground mt-1">An email will be sent each time this schedule creates a new {form.reference_entity_type.toLowerCase()}.</p>
               </div>
             )}
           </div>
@@ -278,7 +342,11 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
 
         <div className="p-4 border-t border-border flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={save} disabled={saving || !form.name || !form.reference_entity_id || showTemplateBuilder}>
+          <Button
+            className="bg-blue-600 hover:bg-blue-700 text-white"
+            onClick={save}
+            disabled={saving || !form.name || !form.line_items.length}
+          >
             {saving ? "Saving..." : "Save Schedule"}
           </Button>
         </div>
