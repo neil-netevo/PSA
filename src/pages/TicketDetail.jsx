@@ -662,7 +662,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
   // When a workflow step is selected, pre-fill the message with template
   const handleWorkflowStepSelect = (stepName) => {
     setSelectedWorkflowStep(stepName);
-    if (!stepName) { setContent(""); setWorkflowCommMethod(""); return; }
+    if (!stepName) { setContent(""); return; }
     const step = workflowSteps.find(s => s.name === stepName);
     if (!step) return;
     
@@ -681,27 +681,6 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
     
     // Auto-change ticket status to match the step name
     if (onStatusChange) onStatusChange(stepName);
-  };
-
-  // When communication method is selected for workflow
-  const handleWorkflowCommMethodSelect = (method) => {
-    setWorkflowCommMethod(method);
-    if (!selectedWorkflowStep) return;
-    
-    const step = workflowSteps.find(s => s.name === selectedWorkflowStep);
-    if (!step?.template_message) return;
-    
-    // Re-populate template with variables
-    const populatedMessage = replaceTemplateVariables(step.template_message);
-    setContent(populatedMessage);
-    
-    // Set recipient based on method
-    if (method === "sms" && client) {
-      setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" });
-    } else if (method === "email" && client) {
-      setRecipient({ name: client.company_name, address: client.email || "" });
-      setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`);
-    }
   };
 
   const allRecipientOptions = [
@@ -742,20 +721,17 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
        is_public: storedNoteType !== "private",
        is_rich_text: false,
        author_name: user?.full_name || user?.email || "Unknown",
-       recipient_name: (noteType === "sms" || noteType === "email" || workflowCommMethod) ? recipient.name : "",
-       recipient_address: (noteType === "sms" || noteType === "email" || workflowCommMethod) ? recipient.address : "",
+       recipient_name: (noteType === "sms" || noteType === "email") ? recipient.name : "",
+       recipient_address: (noteType === "sms" || noteType === "email") ? recipient.address : "",
        send_status: "pending",
      };
      const note = await base44.entities.TicketNote.create(noteData);
      
-     // Determine actual send type
-     const sendType = workflowCommMethod || noteType;
-     
-     if ((sendType === "sms") && recipient.address) {
+     if (noteType === "sms" && recipient.address) {
        const r = await base44.functions.invoke("sendTicketSMS", { to: recipient.address, message: savedContent, ticket_id: ticketId });
        await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
        note.send_status = r.data?.error ? "failed" : "sent";
-     } else if ((sendType === "email") && recipient.address) {
+     } else if (noteType === "email" && recipient.address) {
        const r = await base44.functions.invoke("sendTicketEmail", { to: recipient.address, subject: emailSubject, body: savedContent, ticket_id: ticketId });
        await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
        note.send_status = r.data?.error ? "failed" : "sent";
@@ -763,7 +739,6 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
      setContent("");
     if (noteType === "workflow") {
       setSelectedWorkflowStep("");
-      setWorkflowCommMethod("");
     }
     setSaving(false);
   };
@@ -785,64 +760,32 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
           })}
         </div>
         <div className="p-3 space-y-2">
-          {/* Workflow step selector */}
+          {/* Workflow stage selector - shown in workflow tab, positioned right */}
           {noteType === "workflow" && (
-            <>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground whitespace-nowrap">Stage:</span>
-                <select
-                  value={selectedWorkflowStep}
-                  onChange={e => handleWorkflowStepSelect(e.target.value)}
-                  className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
-                >
-                  <option value="">— Select workflow stage —</option>
-                  {workflowSteps.map((s, i) => (
-                    <option key={i} value={s.name}>{s.name}</option>
-                  ))}
-                </select>
-                {selectedWorkflowStep && (
-                  <span className="text-xs text-teal-600 bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-700 rounded px-2 py-0.5 whitespace-nowrap">
-                    Status → {selectedWorkflowStep}
-                  </span>
-                )}
-              </div>
-              
-              {/* Communication method selector for workflow */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">Stage:</span>
+              <select
+                value={selectedWorkflowStep}
+                onChange={e => handleWorkflowStepSelect(e.target.value)}
+                className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
+              >
+                <option value="">— Select workflow stage —</option>
+                {workflowSteps.map((s, i) => (
+                  <option key={i} value={s.name}>{s.name}</option>
+                ))}
+              </select>
               {selectedWorkflowStep && (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">Send via:</span>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleWorkflowCommMethodSelect("sms")}
-                      className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${workflowCommMethod === "sms" ? "bg-amber-100 border-amber-500 text-amber-700 dark:bg-amber-900/30 dark:border-amber-600 dark:text-amber-400" : "bg-background border-border text-muted-foreground hover:text-foreground"}`}
-                    >
-                      📱 SMS
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleWorkflowCommMethodSelect("email")}
-                      className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${workflowCommMethod === "email" ? "bg-purple-100 border-purple-500 text-purple-700 dark:bg-purple-900/30 dark:border-purple-600 dark:text-purple-400" : "bg-background border-border text-muted-foreground hover:text-foreground"}`}
-                    >
-                      📧 Email
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setWorkflowCommMethod(""); setRecipient({ name: "", address: "" }); }}
-                      className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${!workflowCommMethod ? "bg-muted border-border text-foreground" : "bg-background border-border text-muted-foreground hover:text-foreground"}`}
-                    >
-                      Just Log
-                    </button>
-                  </div>
-                </div>
+                <span className="text-xs text-teal-600 bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-700 rounded px-2 py-0.5 whitespace-nowrap">
+                  Status → {selectedWorkflowStep}
+                </span>
               )}
-            </>
+            </div>
           )}
           {noteType === "email" && (
             <input value={emailSubject} onChange={e => setEmailSubject(e.target.value)} placeholder="Subject..."
               className="w-full bg-background border border-input text-foreground text-xs rounded-md px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
           )}
-          {(noteType === "sms" || noteType === "email" || workflowCommMethod) && (
+          {(noteType === "sms" || noteType === "email") && (
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">To:</span>
               {recipientOptions.length > 0 ? (
@@ -854,7 +797,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
                 </select>
               ) : (
                 <input value={recipient.address} onChange={e => setRecipient(r => ({ ...r, address: e.target.value }))}
-                  placeholder={workflowCommMethod === "sms" || noteType === "sms" ? "Phone number..." : "Email address..."}
+                  placeholder={noteType === "sms" ? "Phone number..." : "Email address..."}
                   className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
               )}
             </div>
@@ -864,33 +807,17 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
               noteType === "public" ? "Write a public note..." :
               noteType === "private" ? "Add a private note..." :
               noteType === "sms" ? "SMS message..." :
-              noteType === "workflow" ? (workflowCommMethod ? "Edit message before sending..." : "Workflow update message (auto-filled from stage)...") :
+              noteType === "workflow" ? "Workflow update message (auto-filled from stage)..." :
               "Email body..."
             }
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
           <div className="flex justify-end">
             <Button size="sm" onClick={send}
-              disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email" || workflowCommMethod) && !recipient.address)}
-              className={`gap-1.5 text-xs ${
-                workflowCommMethod === "sms" ? "bg-amber-600 hover:bg-amber-700" :
-                workflowCommMethod === "email" ? "bg-purple-600 hover:bg-purple-700" :
-                noteType === "sms" ? "bg-amber-600 hover:bg-amber-700" :
-                noteType === "email" ? "bg-purple-600 hover:bg-purple-700" :
-                noteType === "public" ? "bg-blue-600 hover:bg-blue-700" :
-                noteType === "workflow" ? "bg-teal-600 hover:bg-teal-700" :
-                "bg-slate-600 hover:bg-slate-500"
-              }`}>
+              disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email") && !recipient.address)}
+              className={`gap-1.5 text-xs ${noteType === "sms" ? "bg-amber-600 hover:bg-amber-700" : noteType === "email" ? "bg-purple-600 hover:bg-purple-700" : noteType === "public" ? "bg-blue-600 hover:bg-blue-700" : noteType === "workflow" ? "bg-teal-600 hover:bg-teal-700" : "bg-slate-600 hover:bg-slate-500"}`}>
               <Send className="h-3.5 w-3.5" />
-              {saving ? "Saving..." : (
-                workflowCommMethod === "sms" ? "Save & Send SMS" :
-                workflowCommMethod === "email" ? "Save & Send Email" :
-                noteType === "sms" ? "Send SMS" :
-                noteType === "email" ? "Send Email" :
-                noteType === "public" ? "Post Public Note" :
-                noteType === "workflow" ? "Save & Log Workflow" :
-                "Add Note"
-              )}
+              {saving ? "Saving..." : noteType === "sms" ? "Send SMS" : noteType === "email" ? "Send Email" : noteType === "public" ? "Post Public Note" : noteType === "workflow" ? "Log Workflow" : "Add Note"}
             </Button>
           </div>
         </div>
