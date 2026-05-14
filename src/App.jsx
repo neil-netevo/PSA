@@ -115,9 +115,9 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <Router>
           <AuthenticatedApp />
+          <RecordWindowManager />
         </Router>
         <Toaster />
-        <RecordWindowManager />
       </QueryClientProvider>
     </AuthProvider>
   );
