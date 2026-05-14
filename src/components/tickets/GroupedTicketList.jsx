@@ -45,8 +45,10 @@ export default function GroupedTicketList({
 
   useEffect(() => {
     base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders);
-    const unsub = base44.entities.PartsOrder.subscribe(() => {
-      base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders);
+    const unsub = base44.entities.PartsOrder.subscribe((event) => {
+      if (event.type === 'create') setPartsOrders(prev => [event.data, ...prev]);
+      else if (event.type === 'update') setPartsOrders(prev => prev.map(o => o.id === event.id ? event.data : o));
+      else if (event.type === 'delete') setPartsOrders(prev => prev.filter(o => o.id !== event.id));
     });
     return () => unsub();
   }, []);
