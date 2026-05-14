@@ -39,6 +39,7 @@ export default function ProductDetail() {
   const navigate = useNavigate();
   const [product, setProduct] = useState(null);
   const [categories, setCategories] = useState([]);
+  const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -48,10 +49,12 @@ export default function ProductDetail() {
   useEffect(() => {
     Promise.all([
       base44.entities.Product.get(id),
-      base44.entities.ProductCategory.list()
-    ]).then(([p, c]) => {
+      base44.entities.ProductCategory.list(),
+      base44.entities.Vendor.list()
+    ]).then(([p, c, v]) => {
       setProduct(p);
       setCategories(c);
+      setVendors(v);
       setLoading(false);
     });
   }, [id]);
@@ -263,11 +266,29 @@ export default function ProductDetail() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Vendor</label>
-                <Input value={product.vendor || ""} onChange={e => setProduct(p => ({ ...p, vendor: e.target.value }))} className="h-8 text-sm" />
+                <select
+                  value={product.vendor || ""}
+                  onChange={e => setProduct(p => ({ ...p, vendor: e.target.value }))}
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
+                >
+                  <option value="">— None —</option>
+                  {vendors.map(v => (
+                    <option key={v.id} value={v.name}>{v.name}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Supplier</label>
-                <Input value={product.supplier || ""} onChange={e => setProduct(p => ({ ...p, supplier: e.target.value }))} className="h-8 text-sm" />
+                <select
+                  value={product.supplier || ""}
+                  onChange={e => setProduct(p => ({ ...p, supplier: e.target.value }))}
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
+                >
+                  <option value="">— None —</option>
+                  {vendors.map(v => (
+                    <option key={v.id} value={v.name}>{v.name}</option>
+                  ))}
+                </select>
               </div>
             </div>
           </CollapsibleSection>
