@@ -428,12 +428,30 @@ export default function Products() {
       )}
 
       {pageView === "list" && (
-      <div className="flex gap-3 flex-wrap items-center">
-        <div className="relative w-full sm:w-80">
+      <div className="flex flex-col gap-3">
+      <div className="flex gap-3 items-center flex-wrap">
+        <div className="relative flex-1 min-w-80 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9" />
         </div>
-        {/* Category buttons */}
+        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2 flex-shrink-0">
+          {["All", ...productTypes].map(t => <option key={t}>{t}</option>)}
+        </select>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
+          <input type="checkbox" checked={showDisabled} onChange={e => setShowDisabled(e.target.checked)} className="rounded" />
+          Show Disabled
+        </label>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
+          <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
+          In Stock Only
+        </label>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
+          <input type="checkbox" checked={showVatInc} onChange={e => setShowVatInc(e.target.checked)} className="rounded" />
+          VAT Inc.
+        </label>
+      </div>
+      {/* Category buttons */}
+      <div>
         <DragDropContext onDragEnd={onDragEndCats}>
           <Droppable droppableId="cat-buttons" direction="horizontal">
             {(provided) => (
@@ -467,9 +485,10 @@ export default function Products() {
               </div>
             )}
           </Droppable>
-        </DragDropContext>
-        {activeL1 && l2Categories.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
+          </DragDropContext>
+          </div>
+          {activeL1 && l2Categories.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-1 pl-2 w-full">
             <button onClick={() => { setCatFilter(activeL1); setActiveL2(null); }}
               className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL1 && !activeL2 ? "bg-primary/20 border-primary text-primary" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
               All in category
@@ -483,7 +502,7 @@ export default function Products() {
           </div>
         )}
         {activeL2 && l3Categories.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-1 pl-4">
+          <div className="flex gap-2 overflow-x-auto pb-1 pl-4 w-full">
             <button onClick={() => setCatFilter(activeL2)}
               className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL2 ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
               All in subcategory
@@ -494,24 +513,9 @@ export default function Products() {
                 {cat.name}
               </button>
             ))}
-          </div>
-        )}
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-          {["All", ...productTypes].map(t => <option key={t}>{t}</option>)}
-        </select>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
-          <input type="checkbox" checked={showDisabled} onChange={e => setShowDisabled(e.target.checked)} className="rounded" />
-          Show Disabled
-        </label>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
-          <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
-          In Stock Only
-        </label>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
-          <input type="checkbox" checked={showVatInc} onChange={e => setShowVatInc(e.target.checked)} className="rounded" />
-          VAT Inc.
-        </label>
-      </div>
+            </div>
+            )}
+            </div>
       )}
       </div>
       {pageView === "list" ? (
