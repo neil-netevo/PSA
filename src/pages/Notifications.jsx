@@ -74,27 +74,31 @@ export default function NotificationsPage() {
 
   const acknowledgeAll = async () => {
     const unacknowledged = notifications.filter(n => !n.acknowledged_by);
-    // Process in batches of 10 to avoid rate limiting
-    for (let i = 0; i < unacknowledged.length; i += 10) {
-      const batch = unacknowledged.slice(i, i + 10);
+    // Process in batches of 5 to avoid rate limiting
+    for (let i = 0; i < unacknowledged.length; i += 5) {
+      const batch = unacknowledged.slice(i, i + 5);
       await Promise.all(batch.map(n => 
         base44.entities.Notification.update(n.id, { acknowledged_by: "support@clickit-uk.com", is_read: true })
       ));
-      // Small delay between batches
-      await new Promise(resolve => setTimeout(resolve, 100));
+      // Delay between batches
+      if (i + 5 < unacknowledged.length) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
     }
     loadNotifications();
   };
 
   const markAllRead = async () => {
     const unread = notifications.filter(n => !n.is_read);
-    // Process in batches of 10 to avoid rate limiting
-    for (let i = 0; i < unread.length; i += 10) {
-      const batch = unread.slice(i, i + 10);
+    // Process in batches of 5 to avoid rate limiting
+    for (let i = 0; i < unread.length; i += 5) {
+      const batch = unread.slice(i, i + 5);
       await Promise.all(batch.map(n => 
         base44.entities.Notification.update(n.id, { is_read: true })
       ));
-      await new Promise(resolve => setTimeout(resolve, 100));
+      if (i + 5 < unread.length) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
     }
     loadNotifications();
   };
@@ -109,11 +113,13 @@ export default function NotificationsPage() {
     const acknowledged = notifications.filter(n => n.acknowledged_by);
     if (acknowledged.length === 0) return;
     if (!confirm(`Delete ${acknowledged.length} acknowledged notifications?`)) return;
-    // Process in batches of 10 to avoid rate limiting
-    for (let i = 0; i < acknowledged.length; i += 10) {
-      const batch = acknowledged.slice(i, i + 10);
+    // Process in batches of 5 to avoid rate limiting
+    for (let i = 0; i < acknowledged.length; i += 5) {
+      const batch = acknowledged.slice(i, i + 5);
       await Promise.all(batch.map(n => base44.entities.Notification.delete(n.id)));
-      await new Promise(resolve => setTimeout(resolve, 100));
+      if (i + 5 < acknowledged.length) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
     }
     loadNotifications();
   };
@@ -137,12 +143,14 @@ export default function NotificationsPage() {
 
   const bulkMarkRead = async () => {
     const ids = [...selectedIds];
-    for (let i = 0; i < ids.length; i += 10) {
-      const batch = ids.slice(i, i + 10);
+    for (let i = 0; i < ids.length; i += 5) {
+      const batch = ids.slice(i, i + 5);
       await Promise.all(batch.map(id => 
         base44.entities.Notification.update(id, { is_read: true })
       ));
-      await new Promise(resolve => setTimeout(resolve, 100));
+      if (i + 5 < ids.length) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
     }
     setSelectedIds(new Set());
     loadNotifications();
@@ -150,12 +158,14 @@ export default function NotificationsPage() {
 
   const bulkAcknowledge = async () => {
     const ids = [...selectedIds];
-    for (let i = 0; i < ids.length; i += 10) {
-      const batch = ids.slice(i, i + 10);
+    for (let i = 0; i < ids.length; i += 5) {
+      const batch = ids.slice(i, i + 5);
       await Promise.all(batch.map(id => 
         base44.entities.Notification.update(id, { acknowledged_by: "support@clickit-uk.com", is_read: true })
       ));
-      await new Promise(resolve => setTimeout(resolve, 100));
+      if (i + 5 < ids.length) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
     }
     setSelectedIds(new Set());
     loadNotifications();
@@ -164,10 +174,12 @@ export default function NotificationsPage() {
   const bulkDelete = async () => {
     if (!confirm(`Delete ${selectedIds.size} selected notifications?`)) return;
     const ids = [...selectedIds];
-    for (let i = 0; i < ids.length; i += 10) {
-      const batch = ids.slice(i, i + 10);
+    for (let i = 0; i < ids.length; i += 5) {
+      const batch = ids.slice(i, i + 5);
       await Promise.all(batch.map(id => base44.entities.Notification.delete(id)));
-      await new Promise(resolve => setTimeout(resolve, 100));
+      if (i + 5 < ids.length) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
     }
     setSelectedIds(new Set());
     loadNotifications();
