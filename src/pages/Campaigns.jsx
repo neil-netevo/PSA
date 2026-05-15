@@ -13,7 +13,7 @@ const STATUS_COLORS = {
 };
 
 const TYPE_COLORS = {
-  "New Equipment Follow-up": "bg-blue-500/15 text-blue-700 border-blue-200",
+  "New Equipment Follow-up": "bg-primary/15 text-primary border-primary/30",
   "Repair Review Request": "bg-purple-500/15 text-purple-700 border-purple-200",
   "Trial Service Reminder": "bg-orange-500/15 text-orange-700 border-orange-200",
   "General Follow-up": "bg-slate-500/15 text-slate-700 border-slate-200",
@@ -79,7 +79,7 @@ export default function Campaigns() {
           <Button variant="outline" size="sm" onClick={load} className="gap-1.5">
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </Button>
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5" onClick={() => { setSendTemplate(null); setShowSend(true); }}>
+          <Button size="sm" className="bg-primary hover:bg-primary/90 gap-1.5" onClick={() => { setSendTemplate(null); setShowSend(true); }}>
             <Send className="h-3.5 w-3.5" /> Send Campaign
           </Button>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditTemplate({})}>
@@ -91,7 +91,7 @@ export default function Campaigns() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: "Templates", value: templates.length, color: "text-blue-600", bg: "bg-blue-50" },
+          { label: "Templates", value: templates.length, color: "text-primary", bg: "bg-primary/10" },
           { label: "Emails Sent", value: sentCount, color: "text-emerald-600", bg: "bg-emerald-50" },
           { label: "Auto-Triggered", value: autoCount, color: "text-purple-600", bg: "bg-purple-50" },
           { label: "Failed", value: failedCount, color: failedCount > 0 ? "text-red-600" : "text-muted-foreground", bg: failedCount > 0 ? "bg-red-50" : "bg-muted" },
@@ -107,7 +107,7 @@ export default function Campaigns() {
       <div className="flex border-b border-border gap-0">
         {[["templates", "Templates"], ["history", "Send History"]].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`px-4 py-2.5 text-sm border-b-2 transition-colors font-medium ${tab === k ? "border-blue-500 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            className={`px-4 py-2.5 text-sm border-b-2 transition-colors font-medium ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {l}
           </button>
         ))}
