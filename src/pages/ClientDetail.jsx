@@ -748,7 +748,7 @@ export default function ClientDetail() {
                       {invoices.length === 0
                         ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
                         : visible.map((inv) => (
-                        <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onClick={() => setEditInvoice(inv)} onDoubleClick={() => setEditInvoice(inv)}>
+                        <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onClick={() => navigate(`/invoices/${inv.id}`)}>
                           <td className="px-4 py-2.5 font-mono text-xs font-medium">{inv.invoice_number}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date || "-"}</td>
@@ -774,11 +774,11 @@ export default function ClientDetail() {
                           })()}</td>
                           <td className="px-4 py-2.5">
                             <div className="flex gap-1">
-                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
-                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
-                              <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditInvoice(inv)}>Edit</Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); printInvoice(inv); }} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); emailInvoice(inv); }} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
+                              <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={(e) => { e.stopPropagation(); navigate(`/invoices/${inv.id}`); }}>Edit</Button>
                               {inv.status !== "Paid" && inv.status !== "Cancelled" && Math.round(((inv.total || 0) - (inv.amount_paid || 0)) * 100) > 0 && (
-                                <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700" onClick={() => setPaymentInvoice(inv)}>+ Pay</Button>
+                                <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700" onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }}>+ Pay</Button>
                               )}
                             </div>
                           </td>
