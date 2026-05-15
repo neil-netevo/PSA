@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
+import { useTheme } from "@/lib/ThemeContext";
 import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import NotificationBell from "@/components/layout/NotificationBell";
@@ -43,8 +44,8 @@ const defaultNavItems = [
 
 export default function AppLayout() {
   useTillMode(); // Applies till-mode CSS class to body when enabled
+  const { theme, changeTheme, color } = useTheme();
   const [collapsed, setCollapsed] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const [currentUser, setCurrentUser] = useState(null);
   const [clients, setClients] = useState([]);
   const [hasWindows, setHasWindows] = useState(false);
@@ -247,17 +248,7 @@ export default function AppLayout() {
     return () => window.removeEventListener("mouseup", handleMouseButton);
   }, [goBack, goForward]);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-      root.classList.remove("light");
-    } else {
-      root.classList.remove("dark");
-      root.classList.add("light");
-    }
-    localStorage.setItem("theme", theme);
-  }, [theme]);
+
 
   return (
     <div className="flex h-screen w-screen bg-background text-foreground overflow-hidden">
@@ -266,7 +257,7 @@ export default function AppLayout() {
         <div className="flex items-center justify-between px-3 py-4 border-b border-border">
           {!collapsed && (
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 bg-blue-600 rounded flex items-center justify-center text-xs font-bold">CI</div>
+              <div className="w-7 h-7 bg-primary rounded flex items-center justify-center text-xs font-bold text-primary-foreground">CI</div>
               <span className="text-sm font-semibold text-foreground">ClickIT PSA</span>
             </div>
           )}
@@ -399,7 +390,7 @@ export default function AppLayout() {
             )}
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
+            <Button variant="ghost" size="icon" onClick={() => changeTheme(theme === "dark" ? "light" : "dark")}>
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
             <NotificationBell userEmail={currentUser?.email} />
@@ -408,7 +399,7 @@ export default function AppLayout() {
                 {currentUser.full_name || currentUser.email?.split("@")[0] || ""}
               </span>
             )}
-            <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate('/tickets/new')}>
+            <Button size="sm" className="gap-1.5" onClick={() => navigate('/tickets/new')}>
               <Plus className="h-4 w-4" />
               New Ticket
             </Button>
