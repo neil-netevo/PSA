@@ -80,7 +80,7 @@ export default function Security() {
   return (
     <div className="p-6 space-y-4 pb-[38px]">
       <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-        <ShieldCheck className="h-6 w-6 text-blue-500" /> Credential Vault
+        <ShieldCheck className="h-6 w-6 text-primary" /> Credential Vault
       </h1>
 
       <div className="flex gap-3">
@@ -88,7 +88,7 @@ export default function Security() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search credentials..." className="pl-9" />
         </div>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={openAdd}>
+        <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={openAdd}>
           <Plus className="h-4 w-4 mr-1" /> Add Credential
         </Button>
       </div>
@@ -154,7 +154,7 @@ export default function Security() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-card border border-border rounded-xl w-full max-w-lg shadow-xl">
             <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-lg font-semibold text-foreground flex items-center gap-2"><Lock className="h-5 w-5 text-blue-500" /> {editCred ? "Edit Credential" : "Add Credential"}</h2>
+              <h2 className="text-lg font-semibold text-foreground flex items-center gap-2"><Lock className="h-5 w-5 text-primary" /> {editCred ? "Edit Credential" : "Add Credential"}</h2>
               <button onClick={() => setShowModal(false)}><X className="h-5 w-5 text-muted-foreground" /></button>
             </div>
             <div className="p-4 space-y-3">
@@ -189,7 +189,7 @@ export default function Security() {
             </div>
             <div className="flex justify-end gap-2 p-4 border-t border-border">
               <Button variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
-              <Button onClick={saveCredential} disabled={!form.name || saving} className="bg-blue-600 hover:bg-blue-700 text-white">{saving ? "Saving..." : "Save"}</Button>
+              <Button onClick={saveCredential} disabled={!form.name || saving} className="bg-primary hover:bg-primary/90">{saving ? "Saving..." : "Save"}</Button>
             </div>
           </div>
         </div>
