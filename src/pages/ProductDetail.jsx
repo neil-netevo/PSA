@@ -82,6 +82,7 @@ export default function ProductDetail() {
     try {
       const res = await base44.integrations.Core.InvokeLLM({
         prompt: `Write a concise plain-text product description (2-3 sentences) for: ${product.name}${product.product_type ? ` (Type: ${product.product_type})` : ""}${product.condition ? `, Condition: ${product.condition}` : ""}. Include key features and benefits. Plain text only, no HTML.`,
+        add_context_from_internet: true,
       });
       setProduct(p => ({ ...p, description: typeof res === "string" ? res : "" }));
     } catch (e) {
