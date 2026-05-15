@@ -3,6 +3,7 @@ import { recordWindowStore } from "@/lib/recordWindowStore";
 import { X, FileText, Users, Package, Tag, ClipboardList, Ticket, Bell, MessageSquare, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import NotificationPanel from "@/components/layout/NotificationPanel";
 
 const ENTITY_CONFIG = {
   Invoice: { icon: FileText, color: "bg-green-600", label: "Invoice" },
@@ -55,7 +56,13 @@ export default function RecordWindowManager() {
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [unreadSMS, setUnreadSMS] = useState(0);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
+  const [userEmail, setUserEmail] = useState(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    base44.auth.me().then(user => setUserEmail(user?.email || null)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     return recordWindowStore.subscribe(setWindows);
@@ -124,16 +131,25 @@ export default function RecordWindowManager() {
       {/* Left: Alert indicators — always visible */}
       <div className="flex items-center gap-1.5 flex-shrink-0 mr-2">
         {/* Notifications */}
-        <button
-          onClick={() => navigate("/settings?tab=notifications")}
-          title="Notifications"
-          className={`relative flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${unreadNotifs > 0 ? "bg-blue-500/15 text-blue-500 hover:bg-blue-500/25" : "text-muted-foreground hover:bg-muted"}`}
-        >
-          <Bell className="h-3.5 w-3.5" />
-          {unreadNotifs > 0 && (
-            <span className="bg-blue-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">{unreadNotifs > 99 ? "99+" : unreadNotifs}</span>
+        <div className="relative">
+          <button
+            onClick={() => setShowNotifPanel(o => !o)}
+            title="Notifications"
+            className={`relative flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${unreadNotifs > 0 ? "bg-blue-500/15 text-blue-500 hover:bg-blue-500/25" : "text-muted-foreground hover:bg-muted"}`}
+          >
+            <Bell className="h-3.5 w-3.5" />
+            {unreadNotifs > 0 && (
+              <span className="bg-blue-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">{unreadNotifs > 99 ? "99+" : unreadNotifs}</span>
+            )}
+          </button>
+          {showNotifPanel && (
+            <NotificationPanel 
+              userEmail={userEmail} 
+              anchor="left" 
+              onClose={() => setShowNotifPanel(false)} 
+            />
           )}
-        </button>
+        </div>
 
         {/* SMS Replies */}
         <button
