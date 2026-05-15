@@ -84,7 +84,7 @@ export default function UserManagement() {
   );
 
   return (
-    <div className="flex flex-col h-screen bg-background">
+    <div className="flex flex-col h-screen bg-background pb-[38px]">
       {/* Header */}
       <div className="border-b border-border bg-card px-6 py-5 flex-shrink-0">
         <div className="max-w-6xl mx-auto flex items-center justify-between flex-wrap gap-4">
