@@ -138,9 +138,9 @@ export default function RecurringSchedules() {
     <div className="p-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <RefreshCw className="h-6 w-6 text-blue-500" /> Recurring Schedules
+          <RefreshCw className="h-6 w-6 text-primary" /> Recurring Schedules
         </h1>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white"
+        <Button size="sm" className="bg-primary hover:bg-primary/90"
           onClick={() => { setEditSchedule(null); setShowModal(true); }}>
           <Plus className="h-4 w-4 mr-1" /> New Schedule
         </Button>
@@ -169,7 +169,7 @@ export default function RecurringSchedules() {
                 <td colSpan={9} className="text-center py-16">
                   <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
                   <p className="text-muted-foreground">No recurring schedules yet</p>
-                  <Button size="sm" className="mt-3 bg-blue-600 hover:bg-blue-700 text-white"
+                  <Button size="sm" className="mt-3 bg-primary hover:bg-primary/90"
                     onClick={() => { setEditSchedule(null); setShowModal(true); }}>
                     <Plus className="h-4 w-4 mr-1" /> Create First Schedule
                   </Button>
@@ -181,7 +181,7 @@ export default function RecurringSchedules() {
                 <td className="px-4 py-3 font-medium text-foreground">{s.name}</td>
                 <td className="px-4 py-3 text-muted-foreground text-sm">{getClientName(s.client_id)}</td>
                 <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.reference_entity_type === 'Invoice' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
+                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.reference_entity_type === 'Invoice' ? 'bg-green-100 text-green-700' : 'bg-primary/10 text-primary'}`}>
                     {s.reference_entity_type}
                   </span>
                 </td>
@@ -204,7 +204,7 @@ export default function RecurringSchedules() {
                       onClick={() => { setEditSchedule(s); setShowModal(true); }}>Edit</Button>
                     {s.reference_entity_type === "Invoice" && (
                       <>
-                        <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600 hover:text-blue-700"
+                        <Button variant="ghost" size="sm" className="h-7 text-xs text-primary hover:text-primary"
                           onClick={() => editTemplateInvoice(s)}
                           title="Edit the template invoice items">
                           <FileText className="h-3.5 w-3.5 mr-1" />
