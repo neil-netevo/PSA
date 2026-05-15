@@ -34,11 +34,11 @@ export default function NotificationBell({ userEmail }) {
     <div className="relative inline-block">
       <button
         onClick={() => setOpen(o => !o)}
-        className={`relative flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${unreadCount > 0 ? "bg-blue-500/15 text-blue-500 hover:bg-blue-500/25" : "text-muted-foreground hover:bg-muted"}`}
+        className={`relative flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${unreadCount > 0 ? "bg-primary/15 text-primary hover:bg-primary/25" : "text-muted-foreground hover:bg-muted"}`}
       >
         <Bell className="h-3.5 w-3.5" />
         {unreadCount > 0 && (
-          <span className="bg-blue-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">
+          <span className="bg-primary text-primary-foreground text-[10px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
