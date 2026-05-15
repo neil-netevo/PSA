@@ -353,7 +353,7 @@ export default function Clients() {
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <span className="h-6 w-6 text-blue-500">👥</span> Clients
+          <span className="h-6 w-6 text-primary">👥</span> Clients
           <span className="ml-2 text-sm font-normal text-muted-foreground">({filtered.length})</span>
         </h1>
         <div className="flex gap-2">
@@ -362,7 +362,7 @@ export default function Clients() {
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <ColumnCustomizer columns={clientCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditClient(null); setShowModal(true); }}>
+          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { setEditClient(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Client
           </Button>
         </div>
@@ -383,7 +383,7 @@ export default function Clients() {
         </div>
         {["All", "Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"].map(t => (
           <button key={t} onClick={() => setFilterType(t)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterType === t ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{t}</button>
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterType === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{t}</button>
         ))}
         <button onClick={() => setShowArchived(v => !v)}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${showArchived ? "bg-orange-500 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
@@ -416,7 +416,7 @@ export default function Clients() {
               return (
                 <tr key={c.id}
                   onDoubleClick={() => navigate(`/clients/${c.id}`)}
-                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(c.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""} ${hasProblem ? "border-l-2 border-l-red-500 bg-red-50/30 dark:bg-red-950/10" : ""}`}>
+                  className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(c.id) ? "bg-primary/5" : ""} ${hasProblem ? "border-l-2 border-l-red-500 bg-red-50/30 dark:bg-red-950/10" : ""}`}>
                   <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(c.id); }}>
                     <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggleSelect(c.id)} className="rounded" />
                   </td>
@@ -431,7 +431,7 @@ export default function Clients() {
                     if (col.key === "contact") return <td key={col.key} style={style} className={`px-4 ${py} text-foreground truncate`}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || "-"}</td>;
                     if (col.key === "email") return (
                       <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>
-                        {c.email && <a href={`mailto:${c.email}`} onClick={e => e.stopPropagation()} className="hover:text-blue-500 truncate">{c.email}</a>}
+                        {c.email && <a href={`mailto:${c.email}`} onClick={e => e.stopPropagation()} className="hover:text-primary truncate">{c.email}</a>}
                       </td>
                     );
                     if (col.key === "phone") return (
@@ -451,7 +451,7 @@ export default function Clients() {
                         <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
                           {isManagedServices ? (
                             <button onClick={e => { e.stopPropagation(); loadTenants(); setTenantClientId(c.id); setShowTenantModal(true); }}
-                              className="px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 truncate">
+                              className="px-2 py-0.5 rounded text-xs bg-primary/10 text-primary hover:bg-primary/20 truncate">
                               {c.netlock_tenant_id || "Assign Tenant"}
                             </button>
                           ) : (
@@ -504,7 +504,7 @@ export default function Clients() {
               const p = totalPages <= 10 ? i : Math.max(0, Math.min(page - 4, totalPages - 10)) + i;
               return (
                 <Button key={p} variant={p === page ? "default" : "outline"} size="sm" onClick={() => setPage(p)}
-                  className={p === page ? "bg-blue-600 text-white" : ""}>{p + 1}</Button>
+                   className={p === page ? "bg-primary text-primary-foreground" : ""}>{p + 1}</Button>
               );
             })}
             <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>›</Button>

@@ -241,7 +241,7 @@ export default function Assets() {
     return (
       <tr key={a.id}
         onDoubleClick={() => { setEditAsset(a); setShowModal(true); }}
-        className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(a.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""} ${hasRmmIssue ? "bg-orange-50/30 dark:bg-orange-950/10" : ""}`}>
+        className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(a.id) ? "bg-primary/5" : ""} ${hasRmmIssue ? "bg-orange-50/30 dark:bg-orange-950/10" : ""}`}>
         <td className={`px-4 ${py}`} onClick={e => e.stopPropagation()}>
           <input type="checkbox" checked={selected.includes(a.id)} onChange={() => toggleSelect(a.id)} className="rounded" />
         </td>
@@ -287,7 +287,7 @@ export default function Assets() {
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <Monitor className="h-6 w-6 text-blue-500" /> Assets
+          <Monitor className="h-6 w-6 text-primary" /> Assets
           <span className="ml-1 text-sm font-normal text-muted-foreground">({filtered.length})</span>
         </h1>
         <div className="flex gap-2">
@@ -302,7 +302,7 @@ export default function Assets() {
              onSetDefault={setDefault}
              defaultViewId={defaultViewId}
            />
-           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditAsset(null); setShowModal(true); }}>
+           <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { setEditAsset(null); setShowModal(true); }}>
              <Plus className="h-4 w-4 mr-1" /> Add Asset
            </Button>
         </div>
@@ -318,7 +318,7 @@ export default function Assets() {
       {/* Legend */}
       <div className="flex items-center gap-3 text-xs text-muted-foreground bg-muted/30 rounded-lg px-3 py-2">
         <span className="font-medium">Services:</span>
-        <span className="text-blue-600 flex items-center gap-1"><Monitor className="h-3 w-3" /> Monitored</span>
+        <span className="text-primary flex items-center gap-1"><Monitor className="h-3 w-3" /> Monitored</span>
         <span className="text-red-600 flex items-center gap-1"><Lock className="h-3 w-3" /> Security</span>
         <span className="text-green-600 flex items-center gap-1"><Vault className="h-3 w-3" /> Backup</span>
         <span className="text-orange-600 flex items-center gap-1"><Bandage className="h-3 w-3" /> Patching</span>

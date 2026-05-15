@@ -354,16 +354,16 @@ export default function Tickets() {
     return (
       <div className="p-4 space-y-3 h-full flex flex-col overflow-hidden">
         <div className="flex items-center justify-between flex-shrink-0 flex-wrap gap-2">
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-blue-500" /> Tickets</h1>
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Ticket className="h-6 w-6 text-primary" /> Tickets</h1>
           <div className="flex gap-2 flex-wrap items-center">
             <div className="flex rounded-lg border border-input overflow-hidden text-xs">
               <button onClick={() => setAssigneeFilter("All")} className={`px-3 py-1.5 transition-colors ${assigneeFilter === "All" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
               <button onClick={() => setAssigneeFilter("me")} className={`px-3 py-1.5 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>Assigned to Me</button>
             </div>
             <Button variant="outline" size="sm" onClick={() => setView("list")}>List View</Button>
-            <Button size="sm" className="bg-blue-600 text-white">Kanban</Button>
+            <Button size="sm" className="bg-primary text-primary-foreground">Kanban</Button>
             <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
-            <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate('/tickets/new')}>
+            <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => navigate('/tickets/new')}>
               <Plus className="h-4 w-4 mr-1" /> New Ticket
             </Button>
           </div>
@@ -476,7 +476,7 @@ export default function Tickets() {
       <div className="flex-shrink-0 px-3 pt-2 space-y-1">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-1.5"><Ticket className="h-5 w-5 text-blue-500" /> Tickets <span className="text-sm font-normal text-muted-foreground">({filtered.length})</span></h1>
+          <h1 className="text-xl font-bold text-foreground flex items-center gap-1.5"><Ticket className="h-5 w-5 text-primary" /> Tickets <span className="text-sm font-normal text-muted-foreground">({filtered.length})</span></h1>
           <div className="flex gap-2 ml-2">
             <div className="inline-flex items-center gap-1 px-2 py-1 bg-red-500/10 rounded-full border border-red-500/20 text-xs">
               <AlertTriangle className="h-3 w-3 text-red-500" />
@@ -503,15 +503,15 @@ export default function Tickets() {
             onSetDefault={setDefault}
             defaultViewId={defaultViewId}
           />
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate('/tickets/new')}>
+          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => navigate('/tickets/new')}>
             <Plus className="h-4 w-4 mr-1" /> New Ticket
           </Button>
         </div>
       </div>
 
       {selected.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg flex-wrap">
-          <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
+        <div className="flex items-center gap-3 px-4 py-2 bg-primary/10 border border-primary/30 rounded-lg flex-wrap">
+          <span className="text-sm font-medium text-primary">{selected.length} selected</span>
           <select value={bulkStatus} onChange={e => { if (e.target.value) { bulkUpdate({ status: e.target.value }); setBulkStatus(""); } }}
             className="bg-background border border-input text-foreground text-xs rounded-lg px-2 py-1 h-7">
             <option value="">Set Status...</option>
@@ -567,16 +567,16 @@ export default function Tickets() {
           {["All", "Critical", "High", "Normal", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>
         <div className="flex rounded border border-input overflow-hidden text-xs h-7">
-          <button onClick={() => setAssigneeFilter("All")} className={`px-2 transition-colors ${assigneeFilter === "All" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
-          <button onClick={() => setAssigneeFilter("me")} className={`px-2 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>Mine</button>
+          <button onClick={() => setAssigneeFilter("All")} className={`px-2 transition-colors ${assigneeFilter === "All" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
+          <button onClick={() => setAssigneeFilter("me")} className={`px-2 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:text-foreground"}`}>Mine</button>
         </div>
       </div>
 
       {/* Client filter banner */}
       {clientFilter && (
-        <div className="flex items-center gap-2 px-2 py-1 bg-blue-500/10 border border-blue-500/20 rounded-lg text-xs text-blue-600">
+        <div className="flex items-center gap-2 px-2 py-1 bg-primary/10 border border-primary/20 rounded-lg text-xs text-primary">
           <span>Filtered by client: <strong>{clients.find(c => c.id === clientFilter)?.company_name || clientFilter}</strong></span>
-          <button onClick={() => setClientFilter("")} className="ml-auto text-blue-500 hover:text-blue-700 font-medium">✕ Clear</button>
+          <button onClick={() => setClientFilter("")} className="ml-auto text-primary hover:text-primary/80 font-medium">✕ Clear</button>
         </div>
       )}
 
@@ -585,10 +585,10 @@ export default function Tickets() {
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs text-muted-foreground">Hidden groups:</span>
           {hiddenGroups.map(g => (
-            <button key={g} onClick={() => toggleHideGroup(g)}
-              className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-muted border border-border text-muted-foreground hover:text-foreground transition-colors">
-              {g} <span className="text-blue-500">show</span>
-            </button>
+          <button key={g} onClick={() => toggleHideGroup(g)}
+            className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-muted border border-border text-muted-foreground hover:text-foreground transition-colors">
+            {g} <span className="text-primary">show</span>
+          </button>
           ))}
         </div>
       )}
