@@ -993,6 +993,7 @@ export default function TicketDetail() {
   const [allClients, setAllClients] = useState([]);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState("");
+  const [notesCount, setNotesCount] = useState(0);
   const scrollBodyRef = useRef(null);
 
   // Load workflow steps as status options whenever ticket type changes
@@ -1433,8 +1434,10 @@ export default function TicketDetail() {
             title="Communications & Notes"
             color="text-green-500"
             defaultOpen={true}
+            badge={`${notesCount} note${notesCount !== 1 ? "s" : ""}`}
+            badgeGreen={notesCount > 0}
           >
-            <CommsSection ticketId={ticket.id} ticket={ticket} client={client} onStatusChange={v => set("status", v)} />
+            <CommsSection ticketId={ticket.id} ticket={ticket} client={client} onStatusChange={v => set("status", v)} onNotesCountChange={setNotesCount} />
           </CollapsibleSection>
 
           {/* ── AI Recommendations ── */}
