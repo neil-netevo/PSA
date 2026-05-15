@@ -32,7 +32,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           th:nth-child(5), td:nth-child(5) { text-align: right; }
           .total { font-size: 20px; font-weight: bold; }
           .desc-note { font-size: 18px; color: #666; margin-top: 2px; }
-          .company-info { font-size: 18px; color: #000; line-height: 1.4; }
+          .company-info { font-size: 20px; color: #000; line-height: 1.4; }
           .paid-stamp { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 120px; font-weight: bold; z-index: -1; white-space: nowrap; pointer-events: none; }
           .paid-stamp.active { color: rgba(34, 197, 94, 0.2); }
           .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2px solid #000; font-size: 18px; line-height: 1.5; color: #000; }
@@ -51,7 +51,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           <div style="flex: 1;">
             <img src="${logoBase64}" style="height: 120px; margin-bottom: 15px;" />
             <div class="company-info">
-              <strong style="font-size: 15px;">ClickIT Group Ltd</strong><br>
+              <strong style="font-size: 20px;">ClickIT Group Ltd</strong><br>
               11 Brook Square<br>
               Rugeley<br>
               Staffs WS15 2DU<br><br>
@@ -68,8 +68,8 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           </div>
         </div>
         <div style="margin-bottom: 20px; border-top: 2px solid #333; padding-top: 15px;">
-          <strong style="font-size: 15px;">Bill To:</strong><br>
-          <span style="font-size: 15px;">${client?.company_name || ""}<br>
+          <strong style="font-size: 20px;">Bill To:</strong><br>
+          <span style="font-size: 20px;">${client?.company_name || ""}<br>
           ${client?.address_line1 || ""}<br>
           ${client?.city || ""} ${client?.postcode || ""}</span>
         </div>
