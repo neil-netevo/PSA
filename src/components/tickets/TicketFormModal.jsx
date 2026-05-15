@@ -935,6 +935,18 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [showNewClientModal, setShowNewClientModal] = useState(false);
   const [hasInvoice, setHasInvoice] = useState(false);
   const [showNoInvoiceWarning, setShowNoInvoiceWarning] = useState(false);
+  const [clientTickets, setClientTickets] = useState([]);
+
+  // Load client tickets when client is selected (for rework ticket picker)
+  useEffect(() => {
+    if (!form.client_id) {
+      setClientTickets([]);
+      return;
+    }
+    base44.entities.Ticket.filter({ client_id: form.client_id }, "-updated_date", 50)
+      .then(tickets => setClientTickets(tickets.filter(t => t.id !== ticket?.id)))
+      .catch(() => {});
+  }, [form.client_id, ticket?.id]);
 
   // Load note count for comms badge
   useEffect(() => {
@@ -1271,6 +1283,40 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                     {ticketTypes.map(v => <option key={v}>{v}</option>)}
                   </select>
                 </div>
+                {form.ticket_type === "Workshop Repair" && (
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Rework Type</label>
+                    <select 
+                      value={form.custom_fields?.rework_type || "none"} 
+                      onChange={e => set("custom_fields", { ...(form.custom_fields || {}), rework_type: e.target.value })}
+                      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
+                      <option value="none">Not a rework</option>
+                      <option value="rework">REWORK - Link to old ticket</option>
+                    </select>
+                  </div>
+                )}
+                {form.ticket_type === "Workshop Repair" && form.custom_fields?.rework_type === "rework" && (
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Link to Previous Ticket *</label>
+                    <select 
+                      value={form.custom_fields?.rework_ticket_id || ""} 
+                      onChange={e => set("custom_fields", { ...(form.custom_fields || {}), rework_ticket_id: e.target.value })}
+                      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
+                      <option value="">-- Select previous ticket --</option>
+                      {clientTickets.length === 0 && form.client_id && (
+                        <option disabled>No previous tickets found</option>
+                      )}
+                      {clientTickets.map(t => (
+                        <option key={t.id} value={t.id}>
+                          #{t.ticket_number} - {t.title} ({t.status})
+                        </option>
+                      ))}
+                    </select>
+                    {!form.client_id && (
+                      <p className="text-xs text-amber-600 mt-1">Select a client first to see their tickets</p>
+                    )}
+                  </div>
+                )}
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
                   <select value={form.status} onChange={e => set("status", e.target.value)}
