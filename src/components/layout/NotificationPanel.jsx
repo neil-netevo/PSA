@@ -108,7 +108,7 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
           <Bell className="h-4 w-4 text-muted-foreground" />
           <span className="font-semibold text-sm text-foreground">Notifications</span>
           {unreadCount > 0 && (
-            <span className="bg-red-500 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">{unreadCount}</span>
+            <span className="bg-primary text-primary-foreground text-[10px] font-bold rounded-full px-1.5 py-0.5">{unreadCount}</span>
           )}
         </div>
         <div className="flex items-center gap-3">
@@ -140,7 +140,7 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
               <div
                 key={n.id}
                 onClick={() => handleClick(n)}
-                className={`flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-muted/60 transition-colors group ${!n.is_read ? "bg-blue-500/5" : ""}`}
+                className={`flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-muted/60 transition-colors group ${!n.is_read ? "bg-primary/5" : ""}`}
               >
                 <div className={`h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${cfg.bg}`}>
                   <Icon className={`h-4 w-4 ${cfg.color}`} />
@@ -168,7 +168,7 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
                     {formatDistanceToNow(new Date(n.created_date), { addSuffix: true })}
                   </p>
                 </div>
-                {!n.is_read && <div className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0 mt-2" />}
+                {!n.is_read && <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0 mt-2" />}
               </div>
             );
           })
