@@ -155,6 +155,24 @@ export default function PartsOrderList() {
             ticket.ticket_number ? `Ticket: ${ticket.ticket_number}` : null,
             ticket.client_id ? `Client: ${ticket.client_id}` : null
           ].filter(Boolean).join('\n\n');
+          
+          // Check ticket parts and add unknown ones
+          if (ticket.parts && ticket.parts.length > 0) {
+            const products = await base44.entities.Product.list('-created_date', 5000);
+            const unknownParts = [];
+            
+            for (const part of ticket.parts) {
+              const partName = typeof part === 'string' ? part : part.name || '';
+              if (partName && !products.some(p => p.name === partName)) {
+                unknownParts.push(partName);
+              }
+            }
+            
+            if (unknownParts.length > 0) {
+              noteContent += '\n\nParts needed (not in system):\n' + unknownParts.map(p => `• ${p}`).join('\n');
+            }
+          }
+          
           orderData.notes = noteContent;
         }
       }
