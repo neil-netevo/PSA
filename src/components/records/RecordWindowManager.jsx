@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
-import { X, FileText, Users, Package, Tag, ClipboardList, Ticket } from "lucide-react";
+import { X, FileText, Users, Package, Tag, ClipboardList, Ticket, Bell, MessageSquare, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
 
 const ENTITY_CONFIG = {
   Invoice: { icon: FileText, color: "bg-green-600", label: "Invoice" },
@@ -51,10 +52,36 @@ function TaskbarItem({ win, onRestore, onClose }) {
 export default function RecordWindowManager() {
   const [windows, setWindows] = useState([]);
   const [showAll, setShowAll] = useState(false);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [unreadSMS, setUnreadSMS] = useState(0);
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
     return recordWindowStore.subscribe(setWindows);
+  }, []);
+
+  // Poll for unread notifications, SMS replies, and RMM alerts
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [notifs, smsNotes, alerts] = await Promise.all([
+          base44.entities.Notification.filter({ is_read: false }),
+          base44.entities.TicketNote.filter({ note_type: "sms", send_status: "received" }),
+          base44.entities.RMMAlert.filter({ status: "open" }),
+        ]);
+        setUnreadNotifs(notifs.length);
+        setUnreadSMS(smsNotes.filter(n => {
+          const d = new Date(n.created_date);
+          const age = (Date.now() - d.getTime()) / 1000 / 60;
+          return age < 60; // last hour
+        }).length);
+        setUnreadAlerts(alerts.length);
+      } catch {}
+    };
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
   }, []);
 
   const visibleItems = showAll ? windows : windows.slice(0, TASKBAR_MAX);
@@ -87,30 +114,78 @@ export default function RecordWindowManager() {
     }
   };
 
-  if (windows.length === 0) return null;
+  const hasAnyAlert = unreadNotifs > 0 || unreadSMS > 0 || unreadAlerts > 0;
 
   return (
-    <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 bg-card/95 backdrop-blur border-t border-border shadow-lg flex-wrap">
-      <span className="text-xs text-muted-foreground font-medium mr-1 flex-shrink-0">Open:</span>
-      {visibleItems.map(win => (
-        <TaskbarItem 
-          key={win.id} 
-          win={win}
-          onRestore={() => handleRestore(win)}
-          onClose={() => recordWindowStore.close(win.id)} 
-        />
-      ))}
-      {!showAll && hiddenCount > 0 && (
-        <button onClick={() => setShowAll(true)}
-          className="px-2.5 py-1.5 rounded-lg border border-border bg-muted text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0">
-          +{hiddenCount} more
+    <div className="flex-shrink-0 flex items-center gap-2 px-3 py-1.5 bg-card/95 backdrop-blur border-t border-border shadow-lg min-h-[38px]">
+      {/* Left: Alert indicators — always visible */}
+      <div className="flex items-center gap-1.5 flex-shrink-0 mr-2">
+        {/* Notifications */}
+        <button
+          onClick={() => navigate("/settings?tab=notifications")}
+          title="Notifications"
+          className={`relative flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${unreadNotifs > 0 ? "bg-blue-500/15 text-blue-500 hover:bg-blue-500/25" : "text-muted-foreground hover:bg-muted"}`}
+        >
+          <Bell className="h-3.5 w-3.5" />
+          {unreadNotifs > 0 && (
+            <span className="bg-blue-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">{unreadNotifs > 99 ? "99+" : unreadNotifs}</span>
+          )}
         </button>
-      )}
-      {showAll && windows.length > TASKBAR_MAX && (
-        <button onClick={() => setShowAll(false)}
-          className="px-2.5 py-1.5 rounded-lg border border-border bg-muted text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0">
-          Show less
+
+        {/* SMS Replies */}
+        <button
+          onClick={() => navigate("/tickets")}
+          title="Inbound SMS replies"
+          className={`relative flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${unreadSMS > 0 ? "bg-amber-500/15 text-amber-500 hover:bg-amber-500/25" : "text-muted-foreground hover:bg-muted"}`}
+        >
+          <MessageSquare className="h-3.5 w-3.5" />
+          {unreadSMS > 0 && (
+            <span className="bg-amber-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">{unreadSMS > 99 ? "99+" : unreadSMS}</span>
+          )}
         </button>
+
+        {/* RMM Alerts */}
+        <button
+          onClick={() => navigate("/rmm")}
+          title="Open RMM alerts"
+          className={`relative flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${unreadAlerts > 0 ? "bg-red-500/15 text-red-500 hover:bg-red-500/25 animate-pulse" : "text-muted-foreground hover:bg-muted"}`}
+        >
+          <AlertTriangle className="h-3.5 w-3.5" />
+          {unreadAlerts > 0 && (
+            <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">{unreadAlerts > 99 ? "99+" : unreadAlerts}</span>
+          )}
+        </button>
+
+        {windows.length > 0 && <div className="w-px h-4 bg-border mx-1" />}
+      </div>
+
+      {/* Right: Open windows */}
+      {windows.length > 0 && (
+        <>
+          <span className="text-xs text-muted-foreground font-medium mr-1 flex-shrink-0">Open:</span>
+          <div className="flex items-center gap-2 flex-wrap flex-1">
+            {visibleItems.map(win => (
+              <TaskbarItem
+                key={win.id}
+                win={win}
+                onRestore={() => handleRestore(win)}
+                onClose={() => recordWindowStore.close(win.id)}
+              />
+            ))}
+            {!showAll && hiddenCount > 0 && (
+              <button onClick={() => setShowAll(true)}
+                className="px-2.5 py-1.5 rounded-lg border border-border bg-muted text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0">
+                +{hiddenCount} more
+              </button>
+            )}
+            {showAll && windows.length > TASKBAR_MAX && (
+              <button onClick={() => setShowAll(false)}
+                className="px-2.5 py-1.5 rounded-lg border border-border bg-muted text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0">
+                Show less
+              </button>
+            )}
+          </div>
+        </>
       )}
     </div>
   );
