@@ -93,6 +93,7 @@ export default function PartsOrderList() {
   const [expandedMeta, setExpandedMeta] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [autoCreated, setAutoCreated] = useState(false);
 
   const loadOrders = useCallback(async () => {
     const data = await base44.entities.PartsOrder.list('-created_date', 200);
@@ -123,12 +124,13 @@ export default function PartsOrderList() {
     return () => { unsub1(); unsub2(); };
   }, [loadOrders]);
 
-  // Auto-create order if ticket_id in URL
+  // Auto-create order if ticket_id in URL (only once)
   useEffect(() => {
-    if (ticketIdFromUrl && !creating && !showForm) {
+    if (ticketIdFromUrl && !autoCreated && !loading) {
+      setAutoCreated(true);
       createNewOrder(ticketIdFromUrl);
     }
-  }, [ticketIdFromUrl]);
+  }, [ticketIdFromUrl, autoCreated, loading]);
 
   const createNewOrder = async (linkedTicketId = null) => {
     setCreating(true);
