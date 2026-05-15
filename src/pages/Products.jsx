@@ -18,29 +18,29 @@ import ListViewManager from "@/components/shared/ListViewManager";
 import VendorPopup from "@/components/vendors/VendorPopup";
 
 const DEFAULT_PRODUCT_COLUMNS = [
-  { key: "photo", label: "Photo", width: 56 },
-  { key: "name", label: "Product", width: 220 },
-  { key: "sku", label: "SKU", width: 120 },
-  { key: "barcode", label: "Barcode", width: 120, visible: false },
-  { key: "category_id", label: "Category", width: 130 },
-  { key: "product_type", label: "Type", width: 110 },
-  { key: "sell_price", label: "Price", width: 90 },
-  { key: "cost_price", label: "Cost", width: 90, visible: false },
-  { key: "stock_quantity", label: "Stock", width: 80 },
-  { key: "vendor", label: "Vendor", width: 120, visible: false },
-  { key: "location", label: "Location", width: 120, visible: false },
-  { key: "is_active", label: "Active", width: 70, visible: false },
-  { key: "last_ordered_date", label: "Last Purchased", width: 120, visible: false },
-];
+{ key: "photo", label: "Photo", width: 56 },
+{ key: "name", label: "Product", width: 220 },
+{ key: "sku", label: "SKU", width: 120 },
+{ key: "barcode", label: "Barcode", width: 120, visible: false },
+{ key: "category_id", label: "Category", width: 130 },
+{ key: "product_type", label: "Type", width: 110 },
+{ key: "sell_price", label: "Price", width: 90 },
+{ key: "cost_price", label: "Cost", width: 90, visible: false },
+{ key: "stock_quantity", label: "Stock", width: 80 },
+{ key: "vendor", label: "Vendor", width: 120, visible: false },
+{ key: "location", label: "Location", width: 120, visible: false },
+{ key: "is_active", label: "Active", width: 70, visible: false },
+{ key: "last_ordered_date", label: "Last Purchased", width: 120, visible: false }];
+
 
 const ALL_FIELDS = [
-  "product_id", "name", "sku", "barcode", "description", "long_description",
-  "product_type", "condition", "category_id", "sub_category", "sub_sub_category",
-  "cost_price", "sell_price", "discount_percent", "vat_rate", "taxable",
-  "maintain_stock", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level",
-  "location", "warranty", "vendor", "supplier", "pdf",
-  "is_active", "disabled", "can_be_asset", "can_be_rmm"
-];
+"product_id", "name", "sku", "barcode", "description", "long_description",
+"product_type", "condition", "category_id", "sub_category", "sub_sub_category",
+"cost_price", "sell_price", "discount_percent", "vat_rate", "taxable",
+"maintain_stock", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level",
+"location", "warranty", "vendor", "supplier", "pdf",
+"is_active", "disabled", "can_be_asset", "can_be_rmm"];
+
 
 const NUM_FIELDS = ["cost_price", "sell_price", "discount_percent", "vat_rate", "stock_quantity", "min_stock_level", "reorder_at", "desired_stock_level"];
 const BOOL_FIELDS = ["taxable", "maintain_stock", "is_active", "disabled", "can_be_asset", "can_be_rmm"];
@@ -77,11 +77,11 @@ export default function Products() {
   const { py } = useRowHeight();
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useListViews("products", user?.id);
 
-  const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
-  const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(p => p.id));
+  const toggleSelect = (id) => setSelected((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]);
+  const toggleAll = () => setSelected((s) => s.length === filtered.length ? [] : filtered.map((p) => p.id));
 
   const cloneProduct = () => {
-    const source = products.find(p => p.id === selected[0]);
+    const source = products.find((p) => p.id === selected[0]);
     if (!source) return;
     const { id, created_date, updated_date, created_by, ...rest } = source;
     navigate("/products/new", { state: { clonedProduct: { ...rest, name: `${rest.name} (Copy)`, sku: "", barcode: "", product_id: "", stock_quantity: 0 } } });
@@ -90,29 +90,29 @@ export default function Products() {
 
   const bulkDelete = async () => {
     if (!confirm(`Delete ${selected.length} products?`)) return;
-    await Promise.all(selected.map(id => base44.entities.Product.delete(id)));
-    setSelected([]); load();
+    await Promise.all(selected.map((id) => base44.entities.Product.delete(id)));
+    setSelected([]);load();
   };
 
   const bulkSetActive = async (val) => {
-    await Promise.all(selected.map(id => base44.entities.Product.update(id, { is_active: val })));
-    setSelected([]); load();
+    await Promise.all(selected.map((id) => base44.entities.Product.update(id, { is_active: val })));
+    setSelected([]);load();
   };
 
   const bulkDisable = async () => {
-    await Promise.all(selected.map(id => base44.entities.Product.update(id, { disabled: true })));
-    setSelected([]); load();
+    await Promise.all(selected.map((id) => base44.entities.Product.update(id, { disabled: true })));
+    setSelected([]);load();
   };
 
   const bulkSetType = async (type) => {
     if (!type) return;
-    await Promise.all(selected.map(id => base44.entities.Product.update(id, { product_type: type })));
-    setSelected([]); load();
+    await Promise.all(selected.map((id) => base44.entities.Product.update(id, { product_type: type })));
+    setSelected([]);load();
   };
 
   const fixAllTaxable = async () => {
-    const untaxed = products.filter(p => p.taxable !== true);
-    if (untaxed.length === 0) { alert("All products already have Taxable ticked."); return; }
+    const untaxed = products.filter((p) => p.taxable !== true);
+    if (untaxed.length === 0) {alert("All products already have Taxable ticked.");return;}
     if (!confirm(`Set Taxable = true on ${untaxed.length} product(s)?`)) return;
     // Update sequentially with substantial delay and error handling
     let updated = 0;
@@ -123,7 +123,7 @@ export default function Products() {
       } catch (err) {
         console.error(`Failed to update product ${product.id}:`, err);
       }
-      await new Promise(r => setTimeout(r, 2000)); // 2 second delay between updates
+      await new Promise((r) => setTimeout(r, 2000)); // 2 second delay between updates
     }
     alert(`Updated ${updated}/${untaxed.length} products`);
     load();
@@ -146,7 +146,7 @@ export default function Products() {
     if (c.columns) {
       // Apply column config
       const colMap = c.columns.reduce((m, col) => ({ ...m, [col.key]: col }), {});
-      productCols.forEach(col => {
+      productCols.forEach((col) => {
         if (colMap[col.key]) {
           col.visible = colMap[col.key].visible;
           col.width = colMap[col.key].width;
@@ -163,14 +163,14 @@ export default function Products() {
 
   const load = () => {
     Promise.all([
-      base44.entities.Product.list(undefined, 5000),
-      base44.entities.ProductCategory.list(),
-      base44.entities.AppSetting.filter({ key: "product_types" }),
-    ]).then(([p, c, settings]) => {
+    base44.entities.Product.list(undefined, 5000),
+    base44.entities.ProductCategory.list(),
+    base44.entities.AppSetting.filter({ key: "product_types" })]
+    ).then(([p, c, settings]) => {
       setProducts(p);
       setCategories(c);
       if (settings[0]?.value) {
-        try { setProductTypes(JSON.parse(settings[0].value)); } catch {}
+        try {setProductTypes(JSON.parse(settings[0].value));} catch {}
       }
       setLoading(false);
     });
@@ -189,20 +189,20 @@ export default function Products() {
   }, [navigate]);
 
   const handleSort = (field) => {
-    if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
-    else { setSortField(field); setSortDir("asc"); }
+    if (sortField === field) setSortDir((d) => d === "asc" ? "desc" : "asc");else
+    {setSortField(field);setSortDir("asc");}
   };
 
-  const getCatName = (id) => categories.find(c => c.id === id)?.name || "-";
+  const getCatName = (id) => categories.find((c) => c.id === id)?.name || "-";
 
   // Category order (drag-and-drop, persisted to localStorage)
   const [catOrder, setCatOrder] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("products_cat_order") || "null") || null; } catch { return null; }
+    try {return JSON.parse(localStorage.getItem("products_cat_order") || "null") || null;} catch {return null;}
   });
 
   const onDragEndCats = (result) => {
     if (!result.destination) return;
-    const base = catOrder || l1CatsRaw.map(c => c.id);
+    const base = catOrder || l1CatsRaw.map((c) => c.id);
     const reordered = [...base];
     const [moved] = reordered.splice(result.source.index, 1);
     reordered.splice(result.destination.index, 0, moved);
@@ -211,22 +211,22 @@ export default function Products() {
   };
 
   // Get category hierarchy
-  const l1CatsRaw = categories.filter(c => !c.parent_id);
-  const l1Categories = catOrder
-    ? [...l1CatsRaw].sort((a, b) => {
-        const ai = catOrder.indexOf(a.id); const bi = catOrder.indexOf(b.id);
-        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
-      })
-    : l1CatsRaw;
-  const l2Categories = activeL1 ? categories.filter(c => c.parent_id === activeL1) : [];
-  const l3Categories = activeL2 ? categories.filter(c => c.parent_id === activeL2) : [];
+  const l1CatsRaw = categories.filter((c) => !c.parent_id);
+  const l1Categories = catOrder ?
+  [...l1CatsRaw].sort((a, b) => {
+    const ai = catOrder.indexOf(a.id);const bi = catOrder.indexOf(b.id);
+    return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+  }) :
+  l1CatsRaw;
+  const l2Categories = activeL1 ? categories.filter((c) => c.parent_id === activeL1) : [];
+  const l3Categories = activeL2 ? categories.filter((c) => c.parent_id === activeL2) : [];
 
   // Get descendant IDs for category filtering
   const getDescendantIds = (id) => {
     const result = [id];
     const queue = [id];
     const childMap = {};
-    categories.forEach(c => {
+    categories.forEach((c) => {
       if (c.parent_id) {
         if (!childMap[c.parent_id]) childMap[c.parent_id] = [];
         childMap[c.parent_id].push(c.id);
@@ -235,54 +235,54 @@ export default function Products() {
     while (queue.length > 0) {
       const current = queue.shift();
       const children = childMap[current] || [];
-      children.forEach(childId => { result.push(childId); queue.push(childId); });
+      children.forEach((childId) => {result.push(childId);queue.push(childId);});
     }
     return result;
   };
 
-  const filtered = products
-    .filter(p => showDisabled ? p.disabled : !p.disabled)
-    .filter(p => {
-      const q = search.toLowerCase();
-      return p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
-    })
-    .filter(p => {
-      if (catFilter === "All") return true;
-      if (!p.category_id) return false;
-      const descendantIds = getDescendantIds(catFilter).map(String);
-      return descendantIds.includes(String(p.category_id));
-    })
-    .filter(p => typeFilter === "All" || p.product_type === typeFilter)
-    .filter(p => !inStockOnly || (p.stock_quantity > 0))
-    .sort((a, b) => {
-      const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
-      if (typeof av === "number") return sortDir === "asc" ? av - bv : bv - av;
-      return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    });
+  const filtered = products.
+  filter((p) => showDisabled ? p.disabled : !p.disabled).
+  filter((p) => {
+    const q = search.toLowerCase();
+    return p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
+  }).
+  filter((p) => {
+    if (catFilter === "All") return true;
+    if (!p.category_id) return false;
+    const descendantIds = getDescendantIds(catFilter).map(String);
+    return descendantIds.includes(String(p.category_id));
+  }).
+  filter((p) => typeFilter === "All" || p.product_type === typeFilter).
+  filter((p) => !inStockOnly || p.stock_quantity > 0).
+  sort((a, b) => {
+    const av = a[sortField] ?? "";const bv = b[sortField] ?? "";
+    if (typeof av === "number") return sortDir === "asc" ? av - bv : bv - av;
+    return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+  });
 
-  const browserFiltered = products
-    .filter(p => !p.disabled)
-    .filter(p => !inStockOnly || (p.stock_quantity > 0))
-    .filter(p => {
-      if (browserCatFilter === "All") return true;
-      const cat = categories.find(c => c.id === browserCatFilter);
-      if (!cat) return p.category_id === browserCatFilter;
-      // Include children
-      const childIds = categories.filter(c => c.parent_id === browserCatFilter).map(c => c.id);
-      const grandChildIds = categories.filter(c => childIds.includes(c.parent_id)).map(c => c.id);
-      return [browserCatFilter, ...childIds, ...grandChildIds].includes(p.category_id);
-    })
-    .filter(p => {
-      const q = search.toLowerCase();
-      return !q || p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
-    });
+  const browserFiltered = products.
+  filter((p) => !p.disabled).
+  filter((p) => !inStockOnly || p.stock_quantity > 0).
+  filter((p) => {
+    if (browserCatFilter === "All") return true;
+    const cat = categories.find((c) => c.id === browserCatFilter);
+    if (!cat) return p.category_id === browserCatFilter;
+    // Include children
+    const childIds = categories.filter((c) => c.parent_id === browserCatFilter).map((c) => c.id);
+    const grandChildIds = categories.filter((c) => childIds.includes(c.parent_id)).map((c) => c.id);
+    return [browserCatFilter, ...childIds, ...grandChildIds].includes(p.category_id);
+  }).
+  filter((p) => {
+    const q = search.toLowerCase();
+    return !q || p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q) || p.barcode?.includes(q);
+  });
 
-  const SortIcon = ({ field }) => sortField === field
-    ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
-    : <ChevronUp className="h-3 w-3 opacity-20" />;
+  const SortIcon = ({ field }) => sortField === field ?
+  sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" /> :
+  <ChevronUp className="h-3 w-3 opacity-20" />;
 
   const importCSV = (e) => {
-    const file = e.target.files[0]; if (!file) return;
+    const file = e.target.files[0];if (!file) return;
     e.target.value = "";
     const reader = new FileReader();
     reader.onload = async (ev) => {
@@ -296,36 +296,36 @@ export default function Products() {
         const firstLine = raw.split(/\r?\n/)[0];
         const delim = firstLine.includes("\t") ? "\t" : firstLine.includes(";") ? ";" : ",";
         for (let i = 0; i < raw.length; i++) {
-          const ch = raw[i]; const next = raw[i + 1];
+          const ch = raw[i];const next = raw[i + 1];
           if (inQuotes) {
-            if (ch === '"' && next === '"') { cur += '"'; i++; }
-            else if (ch === '"') inQuotes = false;
-            else cur += ch;
+            if (ch === '"' && next === '"') {cur += '"';i++;} else
+            if (ch === '"') inQuotes = false;else
+            cur += ch;
           } else {
-            if (ch === '"') { inQuotes = true; }
-            else if (ch === delim) { row.push(cur.trim()); cur = ""; }
-            else if (ch === '\n' || (ch === '\r' && next === '\n')) {
+            if (ch === '"') {inQuotes = true;} else
+            if (ch === delim) {row.push(cur.trim());cur = "";} else
+            if (ch === '\n' || ch === '\r' && next === '\n') {
               if (ch === '\r') i++;
-              row.push(cur.trim()); cur = "";
-              if (row.some(v => v !== "")) rows.push(row);
+              row.push(cur.trim());cur = "";
+              if (row.some((v) => v !== "")) rows.push(row);
               row = [];
             } else if (ch === '\r') {
-              row.push(cur.trim()); cur = "";
-              if (row.some(v => v !== "")) rows.push(row);
+              row.push(cur.trim());cur = "";
+              if (row.some((v) => v !== "")) rows.push(row);
               row = [];
-            } else { cur += ch; }
+            } else {cur += ch;}
           }
         }
         row.push(cur.trim());
-        if (row.some(v => v !== "")) rows.push(row);
+        if (row.some((v) => v !== "")) rows.push(row);
         return rows;
       };
 
       const allRows = parseCSV(text);
-      if (allRows.length < 2) { alert("No data rows found in CSV."); return; }
-      const headers = allRows[0].map(h => h.replace(/^"|"$/g, "").trim());
-      const rows = allRows.slice(1).map(vals =>
-        headers.reduce((o, h, i) => { o[h] = vals[i] ?? ""; return o; }, {})
+      if (allRows.length < 2) {alert("No data rows found in CSV.");return;}
+      const headers = allRows[0].map((h) => h.replace(/^"|"$/g, "").trim());
+      const rows = allRows.slice(1).map((vals) =>
+      headers.reduce((o, h, i) => {o[h] = vals[i] ?? "";return o;}, {})
       );
 
       const total = rows.length;
@@ -344,10 +344,10 @@ export default function Products() {
   };
 
   const exportCSV = () => {
-    const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const rows = filtered.map(p => ALL_FIELDS.map(h => escape(p[h] ?? "")).join(","));
+    const escape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filtered.map((p) => ALL_FIELDS.map((h) => escape(p[h] ?? "")).join(","));
     const blob = new Blob([ALL_FIELDS.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "products.csv"; a.click();
+    const a = document.createElement("a");a.href = URL.createObjectURL(blob);a.download = "products.csv";a.click();
   };
 
   return (
@@ -371,183 +371,183 @@ export default function Products() {
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4 mr-1" /> Import CSV</Button>
           <ColumnCustomizer columns={productCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
           <ListViewManager
-            currentConfig={{ sortField, sortDir, typeFilter, catFilter, showDisabled, inStockOnly }}
-            savedViews={savedViews}
-            onApplyView={applyView}
-            onSaveView={handleSaveView}
-            onDeleteView={deleteView}
-            onSetDefault={setDefault}
-            defaultViewId={defaultViewId}
-          />
+              currentConfig={{ sortField, sortDir, typeFilter, catFilter, showDisabled, inStockOnly }}
+              savedViews={savedViews}
+              onApplyView={applyView}
+              onSaveView={handleSaveView}
+              onDeleteView={deleteView}
+              onSetDefault={setDefault}
+              defaultViewId={defaultViewId} />
+            
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate("/products/new")}>
            <Plus className="h-4 w-4 mr-1" /> Add Product
           </Button>
         </div>
       </div>
 
-      {importStatus && (
+      {importStatus &&
         <div className={`rounded-lg border text-sm ${importStatus.complete && importStatus.errors === 0 ? "bg-green-50 border-green-300 text-green-700" : importStatus.errors > 0 ? "bg-red-50 border-red-300 text-red-700" : "bg-blue-50 border-blue-300 text-blue-700"}`}>
           <div className="flex items-center gap-3 px-4 py-2">
             {!importStatus.complete && <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />}
             <span className="flex-1">
-              {importStatus.complete
-                ? importStatus.errors > 0
-                  ? `Import finished: ${importStatus.created} created, ${importStatus.updated} updated, ${importStatus.errors} errors — see details below.`
-                  : `Import complete: ${importStatus.created} created, ${importStatus.updated} updated — all successful! ✓`
-                : importStatus.message || `Importing ${importStatus.total} products — please wait, this may take a minute...`}
+              {importStatus.complete ?
+              importStatus.errors > 0 ?
+              `Import finished: ${importStatus.created} created, ${importStatus.updated} updated, ${importStatus.errors} errors — see details below.` :
+              `Import complete: ${importStatus.created} created, ${importStatus.updated} updated — all successful! ✓` :
+              importStatus.message || `Importing ${importStatus.total} products — please wait, this may take a minute...`}
             </span>
             {importStatus.complete && <button onClick={() => setImportStatus(null)} className="text-xs underline opacity-70 hover:opacity-100">Dismiss</button>}
           </div>
-          {importStatus.errorLog?.length > 0 && (
-            <div className="border-t border-red-200 px-4 py-2 max-h-40 overflow-y-auto space-y-1">
+          {importStatus.errorLog?.length > 0 &&
+          <div className="border-t border-red-200 px-4 py-2 max-h-40 overflow-y-auto space-y-1">
               <p className="text-xs font-semibold mb-1">Error details:</p>
               {importStatus.errorLog.map((e, i) => <p key={i} className="text-xs font-mono">{e}</p>)}
             </div>
-          )}
+          }
         </div>
-      )}
+        }
 
-      {pageView === "list" && selected.length > 0 && (
+      {pageView === "list" && selected.length > 0 &&
         <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg">
           <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
-          {selected.length === 1 && (
-            <Button size="sm" variant="outline" className="h-7 text-xs text-blue-600 border-blue-300 hover:bg-blue-50" onClick={cloneProduct}><Copy className="h-3.5 w-3.5 mr-1" /> Clone</Button>
-          )}
+          {selected.length === 1 &&
+          <Button size="sm" variant="outline" className="h-7 text-xs text-blue-600 border-blue-300 hover:bg-blue-50" onClick={cloneProduct}><Copy className="h-3.5 w-3.5 mr-1" /> Clone</Button>
+          }
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Activate</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetActive(false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Deactivate</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-orange-600 border-orange-300 hover:bg-orange-50" onClick={bulkDisable}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Disable</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-purple-600 border-purple-300 hover:bg-purple-50" onClick={() => setShowBulkCategory(true)}><Tag className="h-3.5 w-3.5 mr-1" /> Set Category</Button>
-          <select onChange={e => { bulkSetType(e.target.value); e.target.value = ""; }} defaultValue=""
-            className="h-7 text-xs bg-background border border-input rounded-md px-2 text-foreground cursor-pointer">
+          <select onChange={(e) => {bulkSetType(e.target.value);e.target.value = "";}} defaultValue=""
+          className="h-7 text-xs bg-background border border-input rounded-md px-2 text-foreground cursor-pointer">
             <option value="" disabled>Set Type…</option>
-            {productTypes.map(t => <option key={t} value={t}>{t}</option>)}
+            {productTypes.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
           <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
           <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
         </div>
-      )}
+        }
 
-      {pageView === "list" && (
-      <div className="flex gap-3 flex-wrap">
+      {pageView === "list" &&
+        <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9 bg-[hsl(var(--foreground))]" />
         </div>
         {/* Category buttons */}
         <DragDropContext onDragEnd={onDragEndCats}>
           <Droppable droppableId="cat-buttons" direction="horizontal">
-            {(provided) => (
+            {(provided) =>
               <div className="flex gap-2 overflow-x-auto pb-1" ref={provided.innerRef} {...provided.droppableProps}>
-                <button onClick={() => { setCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
-                  className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+                <button onClick={() => {setCatFilter("All");setActiveL1(null);setActiveL2(null);}}
+                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
                   All
                 </button>
-                {l1Categories.map((cat, idx) => (
-                  <Draggable key={cat.id} draggableId={cat.id} index={idx}>
-                    {(provided, snapshot) => (
-                      <div
-                        ref={provided.innerRef}
-                        {...provided.draggableProps}
-                        className={`flex-shrink-0 flex items-center rounded-xl border-2 text-sm font-semibold transition-all ${snapshot.isDragging ? "opacity-80 shadow-lg scale-105" : ""} ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+                {l1Categories.map((cat, idx) =>
+                <Draggable key={cat.id} draggableId={cat.id} index={idx}>
+                    {(provided, snapshot) =>
+                  <div
+                    ref={provided.innerRef}
+                    {...provided.draggableProps}
+                    className={`flex-shrink-0 flex items-center rounded-xl border-2 text-sm font-semibold transition-all ${snapshot.isDragging ? "opacity-80 shadow-lg scale-105" : ""} ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
                         <span
-                          {...provided.dragHandleProps}
-                          className="px-1.5 py-2 cursor-grab active:cursor-grabbing text-current opacity-40 hover:opacity-70 select-none"
-                          title="Drag to reorder"
-                        >⠿</span>
+                      {...provided.dragHandleProps}
+                      className="px-1.5 py-2 cursor-grab active:cursor-grabbing text-current opacity-40 hover:opacity-70 select-none"
+                      title="Drag to reorder">
+                      ⠿</span>
                         <button
-                          onClick={() => { setActiveL1(cat.id); setActiveL2(null); setCatFilter(cat.id); }}
-                          className="pr-4 py-2 leading-none">
+                      onClick={() => {setActiveL1(cat.id);setActiveL2(null);setCatFilter(cat.id);}}
+                      className="pr-4 py-2 leading-none">
                           {cat.name}
                         </button>
                       </div>
-                    )}
+                  }
                   </Draggable>
-                ))}
+                )}
                 {provided.placeholder}
               </div>
-            )}
+              }
           </Droppable>
         </DragDropContext>
-        {activeL1 && l2Categories.length > 0 && (
+        {activeL1 && l2Categories.length > 0 &&
           <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
-            <button onClick={() => { setCatFilter(activeL1); setActiveL2(null); }}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL1 && !activeL2 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+            <button onClick={() => {setCatFilter(activeL1);setActiveL2(null);}}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL1 && !activeL2 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
               All in category
             </button>
-            {l2Categories.map(cat => (
-              <button key={cat.id} onClick={() => { setActiveL2(cat.id); setCatFilter(cat.id); }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+            {l2Categories.map((cat) =>
+            <button key={cat.id} onClick={() => {setActiveL2(cat.id);setCatFilter(cat.id);}}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                 {cat.name}
               </button>
-            ))}
+            )}
           </div>
-        )}
-        {activeL2 && l3Categories.length > 0 && (
+          }
+        {activeL2 && l3Categories.length > 0 &&
           <div className="flex gap-2 overflow-x-auto pb-1 pl-4">
             <button onClick={() => setCatFilter(activeL2)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL2 ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL2 ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
               All in subcategory
             </button>
-            {l3Categories.map(cat => (
-              <button key={cat.id} onClick={() => setCatFilter(cat.id)}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === cat.id ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+            {l3Categories.map((cat) =>
+            <button key={cat.id} onClick={() => setCatFilter(cat.id)}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === cat.id ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                 {cat.name}
               </button>
-            ))}
+            )}
           </div>
-        )}
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-          {["All", ...productTypes].map(t => <option key={t}>{t}</option>)}
+          }
+        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+          {["All", ...productTypes].map((t) => <option key={t}>{t}</option>)}
         </select>
         <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
-          <input type="checkbox" checked={showDisabled} onChange={e => setShowDisabled(e.target.checked)} className="rounded" />
+          <input type="checkbox" checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} className="rounded" />
           Show Disabled
         </label>
         <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
-          <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
+          <input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} className="rounded" />
           In Stock Only
         </label>
         <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap">
-          <input type="checkbox" checked={showVatInc} onChange={e => setShowVatInc(e.target.checked)} className="rounded" />
+          <input type="checkbox" checked={showVatInc} onChange={(e) => setShowVatInc(e.target.checked)} className="rounded" />
           VAT Inc.
         </label>
       </div>
-      )}
+        }
       </div>
-      {pageView === "list" ? (
+      {pageView === "list" ?
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4 min-w-0">
       <div className="bg-card border border-border rounded-xl overflow-x-auto">
         <table className="min-w-max w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
-              {visibleColumns.map(col => (
-                <ResizableTh key={col.key} width={col.width} onWidthChange={w => setWidth(col.key, w)}
-                  onClick={col.key !== "photo" ? () => handleSort(col.key) : undefined}
-                  className={col.key !== "photo" ? "cursor-pointer hover:text-foreground" : ""}>
+              {visibleColumns.map((col) =>
+                <ResizableTh key={col.key} width={col.width} onWidthChange={(w) => setWidth(col.key, w)}
+                onClick={col.key !== "photo" ? () => handleSort(col.key) : undefined}
+                className={col.key !== "photo" ? "cursor-pointer hover:text-foreground" : ""}>
                   {col.key !== "photo" ? <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span> : ""}
                 </ResizableTh>
-              ))}
+                )}
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
-            ) : filtered.length === 0 ? (
-              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No products found</td></tr>
-            ) : filtered.map(p => (
+            {loading ?
+              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">Loading...</td></tr> :
+              filtered.length === 0 ?
+              <tr><td colSpan={visibleColumns.length + 2} className="text-center py-12 text-muted-foreground">No products found</td></tr> :
+              filtered.map((p) =>
               <tr key={p.id} onClick={() => navigate(`/products/${p.id}`)}
-                className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(p.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
-                <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(p.id); }}>
+              className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(p.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
+                <td className={`px-4 ${py}`} onClick={(e) => {e.stopPropagation();toggleSelect(p.id);}}>
                   <input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggleSelect(p.id)} className="rounded" />
                 </td>
-                {visibleColumns.map(col => {
+                {visibleColumns.map((col) => {
                   const style = col.width ? { width: col.width, minWidth: col.width, maxWidth: col.width } : {};
                   if (col.key === "photo") return (
                     <td key={col.key} style={style} className={`px-2 ${py}`}>
                       {p.photo_url ? <img src={p.photo_url} className="w-8 h-8 rounded object-cover" alt="" /> : <div className="w-8 h-8 rounded bg-muted flex items-center justify-center"><Package className="h-4 w-4 text-muted-foreground" /></div>}
-                    </td>
-                  );
+                    </td>);
+
                   if (col.key === "name") return <td key={col.key} style={style} className={`px-4 ${py} font-medium text-foreground truncate`}>{p.name}</td>;
                   if (col.key === "sku") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground font-mono text-xs truncate`}>{p.sku}</td>;
                   if (col.key === "barcode") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground font-mono text-xs truncate`}>{p.barcode}</td>;
@@ -561,8 +561,8 @@ export default function Products() {
                       <td key={col.key} style={style} className={`px-4 ${py} text-green-600 font-medium truncate`}>
                         £{vatIncPrice.toFixed(2)}
                         {showVatInc && <span className="text-xs text-muted-foreground ml-1">inc VAT</span>}
-                      </td>
-                    );
+                      </td>);
+
                   }
                   if (col.key === "cost_price") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>£{(p.cost_price || 0).toFixed(2)}</td>;
                   if (col.key === "stock_quantity") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className={`font-medium ${p.stock_quantity <= (p.min_stock_level || 0) ? "text-red-500" : "text-foreground"}`}>{p.stock_quantity || 0}</span></td>;
@@ -573,12 +573,12 @@ export default function Products() {
                   return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(p[col.key] ?? "-")}</td>;
                 })}
               </tr>
-            ))}
+              )}
           </tbody>
         </table>
       </div>
-      </div>
-      ) : (
+      </div> : (
+
       /* Category Browser View */
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Category nav */}
@@ -587,10 +587,10 @@ export default function Products() {
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." className="pl-9" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..." className="pl-9" />
             </div>
             <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
-              <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
+              <input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} className="rounded" />
               In Stock Only
             </label>
             <div className="flex border border-border rounded-md overflow-hidden flex-shrink-0">
@@ -604,71 +604,71 @@ export default function Products() {
           </div>
           {/* L1 */}
           <div className="flex gap-2 overflow-x-auto pb-1">
-            <button onClick={() => { setBrowserCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
-              className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${browserCatFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+            <button onClick={() => {setBrowserCatFilter("All");setActiveL1(null);setActiveL2(null);}}
+            className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${browserCatFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
               All
             </button>
-            {l1Categories.map(cat => (
-              <button key={cat.id} onClick={() => { setActiveL1(cat.id); setActiveL2(null); setBrowserCatFilter(cat.id); }}
-                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+            {l1Categories.map((cat) =>
+            <button key={cat.id} onClick={() => {setActiveL1(cat.id);setActiveL2(null);setBrowserCatFilter(cat.id);}}
+            className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
                 {cat.name}
               </button>
-            ))}
+            )}
           </div>
           {/* L2 */}
-          {activeL1 && l2Categories.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
-              <button onClick={() => { setBrowserCatFilter(activeL1); setActiveL2(null); }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL1 && !activeL2 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+          {activeL1 && l2Categories.length > 0 &&
+          <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
+              <button onClick={() => {setBrowserCatFilter(activeL1);setActiveL2(null);}}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL1 && !activeL2 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                 All in category
               </button>
-              {l2Categories.map(cat => (
-                <button key={cat.id} onClick={() => { setActiveL2(cat.id); setBrowserCatFilter(cat.id); }}
-                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+              {l2Categories.map((cat) =>
+            <button key={cat.id} onClick={() => {setActiveL2(cat.id);setBrowserCatFilter(cat.id);}}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                   {cat.name}
                 </button>
-              ))}
+            )}
             </div>
-          )}
+          }
           {/* L3 */}
-          {activeL2 && l3Categories.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto pb-1 pl-4">
+          {activeL2 && l3Categories.length > 0 &&
+          <div className="flex gap-2 overflow-x-auto pb-1 pl-4">
               <button onClick={() => setBrowserCatFilter(activeL2)}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL2 ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL2 ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                 All in subcategory
               </button>
-              {l3Categories.map(cat => (
-                <button key={cat.id} onClick={() => setBrowserCatFilter(cat.id)}
-                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === cat.id ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+              {l3Categories.map((cat) =>
+            <button key={cat.id} onClick={() => setBrowserCatFilter(cat.id)}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === cat.id ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                   {cat.name}
                 </button>
-              ))}
+            )}
             </div>
-          )}
+          }
         </div>
         {/* Product grid/list */}
         <div className={`flex-1 overflow-y-auto px-6 pb-6 ${browserViewMode === "tiles" ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 content-start" : "flex flex-col gap-2"}`}>
-          {loading ? (
-            <div className="col-span-5 text-center text-muted-foreground py-12">Loading...</div>
-          ) : browserFiltered.length === 0 ? (
-            <div className="col-span-5 text-center text-muted-foreground py-12">No products found</div>
-          ) : browserFiltered.map(p => browserViewMode === "tiles" ? (
-            <button key={p.id} onClick={() => navigate(`/products/${p.id}`)}
-              className="bg-card border border-border rounded-xl p-3 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95">
-              {p.photo_url
-                ? <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />
-                : <div className="w-full h-20 bg-muted rounded-lg mb-2 flex items-center justify-center"><Package className="h-8 w-8 text-muted-foreground/40" /></div>}
+          {loading ?
+          <div className="col-span-5 text-center text-muted-foreground py-12">Loading...</div> :
+          browserFiltered.length === 0 ?
+          <div className="col-span-5 text-center text-muted-foreground py-12">No products found</div> :
+          browserFiltered.map((p) => browserViewMode === "tiles" ?
+          <button key={p.id} onClick={() => navigate(`/products/${p.id}`)}
+          className="bg-card border border-border rounded-xl p-3 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95">
+              {p.photo_url ?
+            <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" /> :
+            <div className="w-full h-20 bg-muted rounded-lg mb-2 flex items-center justify-center"><Package className="h-8 w-8 text-muted-foreground/40" /></div>}
               <p className="text-sm font-medium text-foreground leading-snug">{p.name}</p>
               <p className="text-xs text-muted-foreground mt-0.5">{p.sku}</p>
               <p className="text-green-600 font-bold mt-1">£{(p.sell_price || 0).toFixed(2)}</p>
               {p.maintain_stock && <p className={`text-xs mt-0.5 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>Stock: {p.stock_quantity || 0}</p>}
-            </button>
-          ) : (
-            <button key={p.id} onClick={() => navigate(`/products/${p.id}`)}
-              className="bg-card border border-border rounded-lg px-4 py-2.5 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95 flex items-center gap-4">
-              {p.photo_url
-                ? <img src={p.photo_url} className="w-10 h-10 object-cover rounded-md flex-shrink-0" alt="" />
-                : <div className="w-10 h-10 bg-muted rounded-md flex items-center justify-center flex-shrink-0"><Package className="h-5 w-5 text-muted-foreground/40" /></div>}
+            </button> :
+
+          <button key={p.id} onClick={() => navigate(`/products/${p.id}`)}
+          className="bg-card border border-border rounded-lg px-4 py-2.5 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95 flex items-center gap-4">
+              {p.photo_url ?
+            <img src={p.photo_url} className="w-10 h-10 object-cover rounded-md flex-shrink-0" alt="" /> :
+            <div className="w-10 h-10 bg-muted rounded-md flex items-center justify-center flex-shrink-0"><Package className="h-5 w-5 text-muted-foreground/40" /></div>}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
                 {p.sku && <p className="text-xs text-muted-foreground">{p.sku}</p>}
@@ -677,22 +677,22 @@ export default function Products() {
               {p.maintain_stock && <p className={`text-xs flex-shrink-0 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>Stock: {p.stock_quantity || 0}</p>}
               <p className="text-green-600 font-bold text-sm flex-shrink-0">£{(p.sell_price || 0).toFixed(2)}</p>
             </button>
-          ))}
+          )}
         </div>
-      </div>
-      )}
-      {showTargetImport && (
-        <TargetFTPImportModal onClose={() => setShowTargetImport(false)} onImported={() => { setShowTargetImport(false); load(); }} />
-      )}
+      </div>)
+      }
+      {showTargetImport &&
+      <TargetFTPImportModal onClose={() => setShowTargetImport(false)} onImported={() => {setShowTargetImport(false);load();}} />
+      }
       {vendorPopup && <VendorPopup vendor={vendorPopup} onClose={() => setVendorPopup(null)} />}
-      {showBulkCategory && (
-        <BulkCategoryModal
-          selectedIds={selected}
-          categories={categories}
-          onClose={() => setShowBulkCategory(false)}
-          onSave={() => { setShowBulkCategory(false); setSelected([]); load(); }}
-        />
-      )}
-    </div>
-  );
+      {showBulkCategory &&
+      <BulkCategoryModal
+        selectedIds={selected}
+        categories={categories}
+        onClose={() => setShowBulkCategory(false)}
+        onSave={() => {setShowBulkCategory(false);setSelected([]);load();}} />
+
+      }
+    </div>);
+
 }
