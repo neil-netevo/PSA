@@ -32,7 +32,7 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
 
   const debouncedLoad = () => {
     if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
-    loadTimeoutRef.current = setTimeout(load, 800);
+    loadTimeoutRef.current = setTimeout(load, 2000);
   };
 
   useEffect(() => {

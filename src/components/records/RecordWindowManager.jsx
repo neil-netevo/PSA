@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import { X, FileText, Users, Package, Tag, ClipboardList, Ticket, Bell, MessageSquare, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -69,15 +69,16 @@ export default function RecordWindowManager() {
   }, []);
 
   // Real-time counts for notifications, SMS replies, and RMM alerts
-  useEffect(() => {
-    const loadAll = async () => {
+  const loadTimeoutRef = useRef(null);
+  const debouncedLoadAll = () => {
+    if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+    loadTimeoutRef.current = setTimeout(async () => {
       try {
         const [notifs, smsNotes, alerts] = await Promise.all([
           base44.entities.Notification.list("-created_date", 200),
           base44.entities.TicketNote.filter({ note_type: "sms", send_status: "received" }),
           base44.entities.RMMAlert.filter({ status: "open" }),
         ]);
-        // Only count unacknowledged notifications (matches NotificationBell logic)
         setUnreadNotifs(notifs.filter(n => !n.acknowledged_by).length);
         setUnreadSMS(smsNotes.filter(n => {
           const age = (Date.now() - new Date(n.created_date).getTime()) / 60000;
@@ -85,13 +86,19 @@ export default function RecordWindowManager() {
         }).length);
         setUnreadAlerts(alerts.length);
       } catch {}
-    };
-    loadAll();
+    }, 2000);
+  };
+
+  useEffect(() => {
+    debouncedLoadAll();
     // Subscribe to real-time changes so counts update instantly across all users
-    const unsubNotif = base44.entities.Notification.subscribe(() => loadAll());
-    const unsubAlert = base44.entities.RMMAlert.subscribe(() => loadAll());
-    const unsubSMS = base44.entities.TicketNote.subscribe(() => loadAll());
-    return () => { unsubNotif(); unsubAlert(); unsubSMS(); };
+    const unsubNotif = base44.entities.Notification.subscribe(debouncedLoadAll);
+    const unsubAlert = base44.entities.RMMAlert.subscribe(debouncedLoadAll);
+    const unsubSMS = base44.entities.TicketNote.subscribe(debouncedLoadAll);
+    return () => {
+      unsubNotif(); unsubAlert(); unsubSMS();
+      if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+    };
   }, []);
 
   const visibleItems = showAll ? windows : windows.slice(0, TASKBAR_MAX);
