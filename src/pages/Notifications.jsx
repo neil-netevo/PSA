@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor, Info, X, Filter, Trash2, Eye, RefreshCw } from "lucide-react";
@@ -27,19 +27,29 @@ export default function NotificationsPage() {
 
   const loadNotifications = async () => {
     try {
-      const data = await base44.entities.Notification.list("-created_date", 1000);
+      const data = await base44.entities.Notification.list("-created_date", 200);
       setNotifications(data);
     } catch (error) {
-      console.error("Failed to load notifications:", error);
+      if (!error.message?.includes('Rate limit')) console.error("Failed to load notifications:", error);
     } finally {
       setLoading(false);
     }
   };
 
+  // Rate-limited reload to prevent 429 errors
+  const loadTimeoutRef = useRef(null);
+  const debouncedLoad = () => {
+    if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+    loadTimeoutRef.current = setTimeout(loadNotifications, 1500);
+  };
+
   useEffect(() => {
     loadNotifications();
-    const unsub = base44.entities.Notification.subscribe(loadNotifications);
-    return () => unsub();
+    const unsub = base44.entities.Notification.subscribe(debouncedLoad);
+    return () => {
+      unsub();
+      if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+    };
   }, []);
 
   const filteredNotifications = notifications.filter(n => {
