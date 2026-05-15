@@ -64,7 +64,7 @@ export default function Vendors() {
 
   if (loading) return (
     <div className="flex items-center justify-center h-full">
-      <div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" />
+      <div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" />
     </div>
   );
 
@@ -75,7 +75,7 @@ export default function Vendors() {
           <h1 className="text-xl font-bold text-foreground">Vendors & Suppliers</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{filtered.length} record{filtered.length !== 1 ? "s" : ""}</p>
         </div>
-        <Button className="bg-blue-600 hover:bg-blue-700 text-white gap-2" onClick={() => { setEditing(null); setShowModal(true); }}>
+        <Button className="bg-primary hover:bg-primary/90 gap-2" onClick={() => { setEditing(null); setShowModal(true); }}>
           <Plus className="h-4 w-4" /> Add {tab === "vendors" ? "Vendor" : "Supplier"}
         </Button>
       </div>
@@ -83,11 +83,11 @@ export default function Vendors() {
       {/* Tabs */}
       <div className="flex gap-1 mb-4 border-b border-border">
         <button onClick={() => { setTab("vendors"); setFilterType("All"); }}
-          className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${tab === "vendors" ? "border-blue-600 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+         className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${tab === "vendors" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
           Vendors
         </button>
         <button onClick={() => { setTab("suppliers"); setFilterType("All"); }}
-          className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${tab === "suppliers" ? "border-blue-600 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+         className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${tab === "suppliers" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
           Suppliers
         </button>
       </div>
@@ -101,7 +101,7 @@ export default function Vendors() {
         <div className="flex gap-1 flex-wrap">
           {TYPES.map(t => (
             <button key={t} onClick={() => setFilterType(t)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterType === t ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
+             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterType === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
               {t}
             </button>
           ))}
@@ -140,8 +140,8 @@ export default function Vendors() {
                     </a>
                   )}
                   {vendor.website && (
-                    <a href={vendor.website.startsWith("http") ? vendor.website : `https://${vendor.website}`} target="_blank" rel="noreferrer"
-                      className="flex items-center gap-1 text-xs text-blue-600 hover:underline">
+                   <a href={vendor.website.startsWith("http") ? vendor.website : `https://${vendor.website}`} target="_blank" rel="noreferrer"
+                     className="flex items-center gap-1 text-xs text-primary hover:underline">
                       <Globe className="h-3 w-3" /> {vendor.website}
                     </a>
                   )}
@@ -151,12 +151,12 @@ export default function Vendors() {
                 </div>
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
-                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary"
                   title="Print Address Label"
                   onClick={() => setLabelVendor(vendor)}>
                   <Printer className="h-3.5 w-3.5" />
                 </Button>
-                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-blue-600"
+                <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-primary"
                   onClick={() => { setEditing(vendor); setShowModal(true); }}>
                   <Pencil className="h-3.5 w-3.5" />
                 </Button>
@@ -190,7 +190,7 @@ export default function Vendors() {
                           </div>
                           <div className="space-y-0.5">
                             {c.email && (
-                              <a href={`mailto:${c.email}`} className="flex items-center gap-1.5 text-xs text-blue-600 hover:underline">
+                             <a href={`mailto:${c.email}`} className="flex items-center gap-1.5 text-xs text-primary hover:underline">
                                 <Mail className="h-3 w-3" /> {c.email}
                               </a>
                             )}
