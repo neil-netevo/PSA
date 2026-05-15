@@ -414,7 +414,7 @@ export default function AppLayout() {
             </Button>
           </div>
         </header>
-        <main className="flex-1 overflow-hidden bg-background">
+        <main className={`flex-1 overflow-hidden bg-background ${hasWindows ? "pb-[38px]" : ""}`}>
           <Outlet />
         </main>
         <RecordWindowManager />
