@@ -69,18 +69,40 @@ export default function ProductDetail() {
     alert("Product saved!");
   };
 
+  const [generatingShortDesc, setGeneratingShortDesc] = useState(false);
+
+  const stripHtml = (html) => {
+    if (!html) return "";
+    return html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+  };
+
   const generateDescription = async () => {
     if (!product.name) return;
     setGeneratingDesc(true);
     try {
       const res = await base44.integrations.Core.InvokeLLM({
-        prompt: `Write a concise product description (2-3 sentences) for: ${product.name}${product.product_type ? ` (Type: ${product.product_type})` : ""}${product.condition ? `, Condition: ${product.condition}` : ""}. Include key features and benefits.`,
+        prompt: `Write a concise plain-text product description (2-3 sentences) for: ${product.name}${product.product_type ? ` (Type: ${product.product_type})` : ""}${product.condition ? `, Condition: ${product.condition}` : ""}. Include key features and benefits. Plain text only, no HTML.`,
       });
-      setProduct(p => ({ ...p, description: res }));
+      setProduct(p => ({ ...p, description: typeof res === "string" ? res : "" }));
     } catch (e) {
       alert("Failed to generate description");
     }
     setGeneratingDesc(false);
+  };
+
+  const generateShortDescription = async () => {
+    const desc = product.description || product.name;
+    if (!desc) return;
+    setGeneratingShortDesc(true);
+    try {
+      const res = await base44.integrations.Core.InvokeLLM({
+        prompt: `Write a very short product summary (max 1 sentence, under 15 words) for a retail till receipt based on this description: "${desc}". Plain text only.`,
+      });
+      setProduct(p => ({ ...p, short_description: typeof res === "string" ? res : "" }));
+    } catch (e) {
+      alert("Failed to generate short description");
+    }
+    setGeneratingShortDesc(false);
   };
 
   const addSerial = () => {
@@ -96,35 +118,27 @@ export default function ProductDetail() {
     setProduct(p => ({ ...p, serial_numbers: (p.serial_numbers || []).filter((_, i) => i !== idx) }));
   };
 
-  const getCategoryTree = () => {
-    const tree = {};
-    categories.forEach(cat => {
-      if (!cat.parent_id) {
-        tree[cat.id] = { ...cat, children: [] };
-      }
-    });
-    categories.forEach(cat => {
-      if (cat.parent_id && tree[cat.parent_id]) {
-        tree[cat.parent_id].children.push({ ...cat, children: [] });
-      }
-    });
-    return tree;
-  };
+  // Category helpers
+  const l1Categories = categories.filter(c => !c.parent_id);
+  const getL2 = (l1Id) => categories.filter(c => c.parent_id === l1Id);
+  const getL3 = (l2Id) => categories.filter(c => c.parent_id === l2Id);
 
-  const getCatName = (catId) => {
-    const cat = categories.find(c => c.id === catId);
-    return cat ? cat.name : "-";
-  };
-
-  const getCategoryPath = (catId) => {
-    const path = [];
+  const getAncestorIds = (catId) => {
+    const result = [];
     let current = categories.find(c => c.id === catId);
     while (current) {
-      path.unshift(current.name);
-      current = categories.find(c => c.id === current.parent_id);
+      result.unshift(current.id);
+      current = current.parent_id ? categories.find(c => c.id === current.parent_id) : null;
     }
-    return path.join(" > ") || "-";
+    return result; // [l1Id, l2Id?, l3Id?]
   };
+
+  const selectedAncestors = product?.category_id ? getAncestorIds(product.category_id) : [];
+  const selectedL1 = selectedAncestors[0] || "";
+  const selectedL2 = selectedAncestors[1] || "";
+  const selectedL3 = selectedAncestors[2] || "";
+  const l2Options = selectedL1 ? getL2(selectedL1) : [];
+  const l3Options = selectedL2 ? getL3(selectedL2) : [];
 
   const checkScroll = () => {
     const el = scrollBodyRef.current;
@@ -263,6 +277,18 @@ export default function ProductDetail() {
                 </div>
               </div>
 
+              {/* Short Description */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-muted-foreground block">Short Description <span className="text-muted-foreground/60">(for receipt/till)</span></label>
+                  <Button size="sm" variant="outline" onClick={generateShortDescription} disabled={generatingShortDesc} className="h-7 text-xs gap-1">
+                    {generatingShortDesc ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
+                    {generatingShortDesc ? "Generating..." : "AI from Description"}
+                  </Button>
+                </div>
+                <Input value={product.short_description || ""} onChange={e => setProduct(p => ({ ...p, short_description: e.target.value }))} placeholder="Short summary for receipts..." className="h-8 text-sm" />
+              </div>
+
               {/* Description - Full width under Photo */}
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -272,7 +298,12 @@ export default function ProductDetail() {
                     {generatingDesc ? "Generating..." : "AI Generate"}
                   </Button>
                 </div>
-                <textarea value={product.description || ""} onChange={e => setProduct(p => ({ ...p, description: e.target.value }))} rows={4} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-y" />
+                <textarea
+                  value={stripHtml(product.description || "")}
+                  onChange={e => setProduct(p => ({ ...p, description: e.target.value }))}
+                  rows={4}
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-y"
+                />
               </div>
 
               {/* Type, Condition, Category row */}
@@ -289,32 +320,39 @@ export default function ProductDetail() {
                     {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
-                <div className="md:col-span-2">
+                <div className="md:col-span-2 space-y-2">
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
+                  {/* L1 */}
                   <select
-                    value={product.category_id || ""}
-                    onChange={e => setProduct(p => ({ ...p, category_id: e.target.value }))}
+                    value={selectedL1}
+                    onChange={e => setProduct(p => ({ ...p, category_id: e.target.value || null }))}
                     className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
                   >
                     <option value="">— Select Category —</option>
-                    {(() => {
-                      const tree = getCategoryTree();
-                      const renderOptions = (cats, depth = 0) => {
-                        return cats.map(cat => (
-                          <optgroup key={cat.id} label={`${"  ".repeat(depth)}${cat.name}`}>
-                            <option value={cat.id}>{`${"  ".repeat(depth)}${cat.name}`}</option>
-                            {cat.children && cat.children.length > 0 && renderOptions(cat.children, depth + 1)}
-                          </optgroup>
-                        ));
-                      };
-                      return Object.values(tree).flatMap(cat => [
-                        <option key={cat.id} value={cat.id}>{cat.name}</option>,
-                        ...cat.children.map(sub => (
-                          <option key={sub.id} value={sub.id}>  └─ {sub.name}</option>
-                        ))
-                      ]);
-                    })()}
+                    {l1Categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
+                  {/* L2 */}
+                  {l2Options.length > 0 && (
+                    <select
+                      value={selectedL2}
+                      onChange={e => setProduct(p => ({ ...p, category_id: e.target.value || selectedL1 }))}
+                      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
+                    >
+                      <option value="">— All {categories.find(c=>c.id===selectedL1)?.name} —</option>
+                      {l2Options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  )}
+                  {/* L3 */}
+                  {l3Options.length > 0 && (
+                    <select
+                      value={selectedL3}
+                      onChange={e => setProduct(p => ({ ...p, category_id: e.target.value || selectedL2 }))}
+                      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
+                    >
+                      <option value="">— All {categories.find(c=>c.id===selectedL2)?.name} —</option>
+                      {l3Options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  )}
                 </div>
               </div>
 
@@ -355,29 +393,55 @@ export default function ProductDetail() {
           <CollapsibleSection icon={DollarSign} title="Pricing" color="text-green-500" defaultOpen={true}>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Cost Price</label>
-                <Input type="number" step="0.01" value={product.cost_price || ""} onChange={e => setProduct(p => ({ ...p, cost_price: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Cost Price (£)</label>
+                <Input type="number" step="0.01" value={product.cost_price ?? ""} onChange={e => {
+                  const cost = parseFloat(e.target.value) || 0;
+                  setProduct(p => {
+                    const margin = p.margin_percent || 0;
+                    const sell = margin > 0 ? parseFloat((cost / (1 - margin / 100)).toFixed(2)) : p.sell_price || 0;
+                    return { ...p, cost_price: cost, sell_price: margin > 0 ? sell : p.sell_price };
+                  });
+                }} className="h-8 text-sm" />
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Sell Price</label>
-                <Input type="number" step="0.01" value={product.sell_price || ""} onChange={e => setProduct(p => ({ ...p, sell_price: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Sell Price (£)</label>
+                <Input type="number" step="0.01" value={product.sell_price ?? ""} onChange={e => {
+                  const sell = parseFloat(e.target.value) || 0;
+                  setProduct(p => {
+                    const cost = p.cost_price || 0;
+                    const margin = cost > 0 && sell > 0 ? parseFloat(((sell - cost) / sell * 100).toFixed(2)) : p.margin_percent || 0;
+                    return { ...p, sell_price: sell, margin_percent: margin };
+                  });
+                }} className="h-8 text-sm" />
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Margin %</label>
-                <Input type="number" value={product.margin_percent || 0} onChange={e => setProduct(p => ({ ...p, margin_percent: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
+                <Input type="number" step="0.01" value={product.margin_percent ?? ""} onChange={e => {
+                  const margin = parseFloat(e.target.value) || 0;
+                  setProduct(p => {
+                    const cost = p.cost_price || 0;
+                    const sell = cost > 0 && margin > 0 ? parseFloat((cost / (1 - margin / 100)).toFixed(2)) : p.sell_price || 0;
+                    return { ...p, margin_percent: margin, sell_price: cost > 0 ? sell : p.sell_price };
+                  });
+                }} className="h-8 text-sm" />
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">VAT Rate %</label>
-                <Input type="number" value={product.vat_rate || 20} onChange={e => setProduct(p => ({ ...p, vat_rate: parseFloat(e.target.value) || 20 }))} className="h-8 text-sm" />
+                <Input type="number" value={product.vat_rate ?? 20} onChange={e => setProduct(p => ({ ...p, vat_rate: parseFloat(e.target.value) || 20 }))} className="h-8 text-sm" />
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Discount %</label>
-                <Input type="number" value={product.discount_percent || 0} onChange={e => setProduct(p => ({ ...p, discount_percent: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
+                <Input type="number" value={product.discount_percent ?? 0} onChange={e => setProduct(p => ({ ...p, discount_percent: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
               </div>
-              <div className="flex items-center gap-2">
-                <input type="checkbox" checked={product.taxable} onChange={e => setProduct(p => ({ ...p, taxable: e.target.checked }))} id="taxable" className="rounded" />
+              <div className="flex items-center gap-2 mt-4">
+                <input type="checkbox" checked={product.taxable ?? true} onChange={e => setProduct(p => ({ ...p, taxable: e.target.checked }))} id="taxable" className="rounded" />
                 <label htmlFor="taxable" className="text-sm text-foreground">Taxable</label>
               </div>
+              {product.cost_price > 0 && product.sell_price > 0 && (
+                <div className="col-span-2 md:col-span-4 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg text-sm text-green-700 dark:text-green-400">
+                  Profit: £{(product.sell_price - product.cost_price).toFixed(2)} per unit · Margin: {product.margin_percent?.toFixed(1)}%
+                </div>
+              )}
             </div>
           </CollapsibleSection>
 
