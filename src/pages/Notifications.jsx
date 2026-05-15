@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor, Info, X, Filter, Trash2, Eye } from "lucide-react";
+import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor, Info, X, Filter, Trash2, Eye, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -91,6 +91,17 @@ export default function NotificationsPage() {
     loadNotifications();
   };
 
+  const clearResolvedTicketNotifications = async () => {
+    if (!confirm('Clear all notifications for resolved tickets?')) return;
+    try {
+      const result = await base44.functions.invoke('clearResolvedTicketNotifications', {});
+      alert(result.data.message || `Cleared ${result.data.cleared} notifications`);
+      loadNotifications();
+    } catch (error) {
+      alert('Failed to clear notifications: ' + error.message);
+    }
+  };
+
   const stats = {
     total: notifications.length,
     unread: notifications.filter(n => !n.is_read).length,
@@ -132,6 +143,9 @@ export default function NotificationsPage() {
             </Button>
             <Button variant="outline" onClick={deleteAllAcknowledged} disabled={stats.unacknowledged === stats.total}>
               <Trash2 className="h-4 w-4 mr-2" /> Clear Acknowledged
+            </Button>
+            <Button variant="outline" onClick={clearResolvedTicketNotifications}>
+              <RefreshCw className="h-4 w-4 mr-2" /> Clear Resolved Tickets
             </Button>
           </div>
         </div>
