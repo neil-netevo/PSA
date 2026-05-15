@@ -95,8 +95,9 @@ export default function NotificationsPage() {
     if (!confirm('Clear all notifications for resolved tickets?')) return;
     try {
       const result = await base44.functions.invoke('clearResolvedTicketNotifications', {});
-      alert(result.data.message || `Cleared ${result.data.cleared} notifications`);
-      loadNotifications();
+      // Reload immediately for instant UI update
+      await loadNotifications();
+      alert(result.data.message || `Cleared ${result.data.cleared || 0} notifications`);
     } catch (error) {
       alert('Failed to clear notifications: ' + error.message);
     }
