@@ -268,7 +268,7 @@ export default function Reports() {
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
 
   return (
-    <div className="p-6 space-y-6 pb-[50px]">
+    <div className="p-6 space-y-6 pb-32">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-blue-500" /> Reports</h1>
         <div className="flex items-center gap-3 flex-wrap">
