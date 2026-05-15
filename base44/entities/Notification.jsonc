@@ -13,6 +13,7 @@
         "ticket_assigned",
         "sla_breach",
         "system_alert",
+        "inbound_sms",
         "client_chat",
         "rmm_alert",
         "general"
@@ -35,6 +36,10 @@
       "title": "Read",
       "default": false
     },
+    "acknowledged_by": {
+      "type": "string",
+      "title": "Acknowledged By (email)"
+    },
     "entity_type": {
       "type": "string",
       "title": "Related Entity Type"
@@ -45,7 +50,6 @@
     }
   },
   "required": [
-    "user_email",
     "type",
     "title",
     "message"

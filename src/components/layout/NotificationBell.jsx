@@ -1,18 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor, Zap, Info, X } from "lucide-react";
+import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor, Info, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 
 const TYPE_CONFIG = {
-  ticket_assigned: { icon: Ticket, color: "text-blue-500", bg: "bg-blue-500/10" },
-  sla_breach:      { icon: AlertTriangle, color: "text-red-500", bg: "bg-red-500/10" },
+  ticket_assigned: { icon: Ticket,        color: "text-blue-500",   bg: "bg-blue-500/10" },
+  sla_breach:      { icon: AlertTriangle, color: "text-red-500",    bg: "bg-red-500/10" },
   system_alert:    { icon: AlertTriangle, color: "text-orange-500", bg: "bg-orange-500/10" },
-  inbound_sms:     { icon: MessageSquare, color: "text-amber-500", bg: "bg-amber-500/10" },
-  client_chat:     { icon: MessageSquare, color: "text-green-500", bg: "bg-green-500/10" },
-  rmm_alert:       { icon: Monitor, color: "text-purple-500", bg: "bg-purple-500/10" },
-  general:         { icon: Info, color: "text-muted-foreground", bg: "bg-muted" },
+  inbound_sms:     { icon: MessageSquare, color: "text-amber-500",  bg: "bg-amber-500/10" },
+  client_chat:     { icon: MessageSquare, color: "text-green-500",  bg: "bg-green-500/10" },
+  rmm_alert:       { icon: Monitor,       color: "text-purple-500", bg: "bg-purple-500/10" },
+  general:         { icon: Info,          color: "text-muted-foreground", bg: "bg-muted" },
 };
 
 export default function NotificationBell({ userEmail }) {
@@ -22,27 +22,25 @@ export default function NotificationBell({ userEmail }) {
   const navigate = useNavigate();
   const loadTimeoutRef = useRef(null);
 
+  // Load ALL notifications globally (not per-user) so acknowledgements are shared
   const load = async () => {
-    if (!userEmail) return;
     try {
-      const data = await base44.entities.Notification.filter({ user_email: userEmail }, "-created_date", 50);
-      setNotifications(data);
+      const data = await base44.entities.Notification.list("-created_date", 100);
+      // Filter out already-acknowledged ones
+      setNotifications(data.filter(n => !n.acknowledged_by));
     } catch (error) {
-      if (error.message?.includes('Rate limit')) {
-        console.warn('Rate limited, skipping notification load');
-      }
+      if (!error.message?.includes('Rate limit')) console.error(error);
     }
   };
 
   const debouncedLoad = () => {
     if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
-    loadTimeoutRef.current = setTimeout(() => {
-      load();
-    }, 1000);
+    loadTimeoutRef.current = setTimeout(load, 800);
   };
 
   useEffect(() => {
     load();
+    // Real-time: any user's action (mark read / dismiss) instantly updates everyone
     const unsub = base44.entities.Notification.subscribe(debouncedLoad);
     return () => {
       unsub();
@@ -50,7 +48,6 @@ export default function NotificationBell({ userEmail }) {
     };
   }, [userEmail]);
 
-  // Close on outside click
   useEffect(() => {
     const handler = (e) => {
       if (panelRef.current && !panelRef.current.contains(e.target)) setOpen(false);
@@ -61,28 +58,17 @@ export default function NotificationBell({ userEmail }) {
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
+  // Mark read — globally (removes unread dot for everyone)
   const markRead = async (n, e) => {
     e?.stopPropagation();
-    try {
-      await base44.entities.Notification.update(n.id, { is_read: true });
-      setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, is_read: true } : x));
-    } catch (error) {
-      if (error.message?.includes('Rate limit')) {
-        setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, is_read: true } : x));
-      }
-    }
+    await base44.entities.Notification.update(n.id, { is_read: true });
+    setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, is_read: true } : x));
   };
 
   const markAllRead = async () => {
     const unread = notifications.filter(n => !n.is_read);
-    try {
-      await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
-      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-    } catch (error) {
-      if (error.message?.includes('Rate limit')) {
-        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-      }
-    }
+    await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
   };
 
   const handleClick = async (n) => {
@@ -90,28 +76,21 @@ export default function NotificationBell({ userEmail }) {
     if (n.link) { navigate(n.link); setOpen(false); }
   };
 
-  const dismiss = async (n, e) => {
-    e.stopPropagation();
-    try {
-      await base44.entities.Notification.delete(n.id);
-      setNotifications(prev => prev.filter(x => x.id !== n.id));
-    } catch (error) {
-      if (error.message?.includes('Rate limit')) {
-        setNotifications(prev => prev.filter(x => x.id !== n.id));
-      }
-    }
+  // Acknowledge = global dismiss. Sets acknowledged_by so it disappears for ALL users.
+  const acknowledge = async (n, e) => {
+    e?.stopPropagation();
+    const by = userEmail || "unknown";
+    await base44.entities.Notification.update(n.id, { acknowledged_by: by, is_read: true });
+    setNotifications(prev => prev.filter(x => x.id !== n.id));
   };
 
-  const clearAll = async () => {
-    try {
-      const all = await base44.entities.Notification.list();
-      await Promise.all(all.map(n => base44.entities.Notification.delete(n.id)));
-      setNotifications([]);
-    } catch (error) {
-      if (!error.message?.includes('Rate limit')) {
-        throw error;
-      }
-    }
+  // Acknowledge all — clears for everyone
+  const acknowledgeAll = async () => {
+    const by = userEmail || "unknown";
+    await Promise.all(notifications.map(n =>
+      base44.entities.Notification.update(n.id, { acknowledged_by: by, is_read: true })
+    ));
+    setNotifications([]);
   };
 
   return (
@@ -143,7 +122,7 @@ export default function NotificationBell({ userEmail }) {
                 </button>
               )}
               {notifications.length > 0 && (
-                <button onClick={clearAll} className="flex items-center gap-1 text-xs text-red-500 hover:underline">
+                <button onClick={acknowledgeAll} className="flex items-center gap-1 text-xs text-red-500 hover:underline">
                   <X className="h-3 w-3" /> Clear all
                 </button>
               )}
@@ -182,7 +161,7 @@ export default function NotificationBell({ userEmail }) {
                               <Check className="h-3.5 w-3.5" />
                             </button>
                           )}
-                          <button onClick={(e) => dismiss(n, e)} title="Dismiss"
+                          <button onClick={(e) => acknowledge(n, e)} title="Acknowledge (clears for everyone)"
                             className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-500 transition-opacity">
                             <X className="h-3.5 w-3.5" />
                           </button>

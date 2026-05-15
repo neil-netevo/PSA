@@ -61,27 +61,30 @@ export default function RecordWindowManager() {
     return recordWindowStore.subscribe(setWindows);
   }, []);
 
-  // Poll for unread notifications, SMS replies, and RMM alerts
+  // Real-time counts for notifications, SMS replies, and RMM alerts
   useEffect(() => {
-    const load = async () => {
+    const loadAll = async () => {
       try {
         const [notifs, smsNotes, alerts] = await Promise.all([
-          base44.entities.Notification.filter({ is_read: false }),
+          base44.entities.Notification.list("-created_date", 200),
           base44.entities.TicketNote.filter({ note_type: "sms", send_status: "received" }),
           base44.entities.RMMAlert.filter({ status: "open" }),
         ]);
-        setUnreadNotifs(notifs.length);
+        // Only count unacknowledged + unread notifications
+        setUnreadNotifs(notifs.filter(n => !n.acknowledged_by && !n.is_read).length);
         setUnreadSMS(smsNotes.filter(n => {
-          const d = new Date(n.created_date);
-          const age = (Date.now() - d.getTime()) / 1000 / 60;
-          return age < 60; // last hour
+          const age = (Date.now() - new Date(n.created_date).getTime()) / 60000;
+          return age < 60;
         }).length);
         setUnreadAlerts(alerts.length);
       } catch {}
     };
-    load();
-    const timer = setInterval(load, 30000);
-    return () => clearInterval(timer);
+    loadAll();
+    // Subscribe to real-time changes so counts update instantly across all users
+    const unsubNotif = base44.entities.Notification.subscribe(() => loadAll());
+    const unsubAlert = base44.entities.RMMAlert.subscribe(() => loadAll());
+    const unsubSMS = base44.entities.TicketNote.subscribe(() => loadAll());
+    return () => { unsubNotif(); unsubAlert(); unsubSMS(); };
   }, []);
 
   const visibleItems = showAll ? windows : windows.slice(0, TASKBAR_MAX);
