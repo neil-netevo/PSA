@@ -11,21 +11,29 @@ const MODULES = [
   { key: "quotes", label: "Quotes" },
   { key: "invoices", label: "Invoices" },
   { key: "contracts", label: "Contracts" },
+  { key: "recurring", label: "Recurring Schedules" },
   { key: "reports", label: "Reports" },
   { key: "security", label: "Security" },
   { key: "settings", label: "Settings" },
+  { key: "users", label: "User Management" },
   { key: "crm", label: "CRM" },
+  { key: "vendors", label: "Vendors" },
+  { key: "parts_orders", label: "Parts Orders" },
+  { key: "calendar", label: "Calendar" },
+  { key: "missed_calls", label: "Missed Calls" },
+  { key: "campaigns", label: "Campaigns" },
+  { key: "notifications", label: "Notifications" },
 ];
 
 const ROLES = ["Admin", "Manager", "Technician", "Billing", "ReadOnly", "EPOS"];
 
 const ROLE_DEFAULTS = {
-  Admin:      { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:true, quotes:true, invoices:true, contracts:true, reports:true, security:true, settings:true, crm:true },
-  Manager:    { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:false, quotes:true, invoices:true, contracts:true, reports:true, security:false, settings:false, crm:true },
-  Technician: { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:false, epos:false, quotes:false, invoices:false, contracts:false, reports:false, security:true, settings:false, crm:false },
-  Billing:    { dashboard:true, clients:true, tickets:false, assets:false, rmm:false, products:true, epos:true, quotes:true, invoices:true, contracts:true, reports:true, security:false, settings:false, crm:false },
-  ReadOnly:   { dashboard:true, clients:true, tickets:true, assets:true, rmm:false, products:true, epos:false, quotes:true, invoices:true, contracts:true, reports:true, security:false, settings:false, crm:true },
-  EPOS:       { dashboard:false, clients:false, tickets:false, assets:false, rmm:false, products:false, epos:true, quotes:false, invoices:false, contracts:false, reports:false, security:false, settings:false, crm:false },
+  Admin:         { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:true, quotes:true, invoices:true, contracts:true, recurring:true, reports:true, security:true, settings:true, users:true, crm:true, vendors:true, parts_orders:true, calendar:true, missed_calls:true, campaigns:true, notifications:true },
+  Manager:       { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:false, quotes:true, invoices:true, contracts:true, recurring:true, reports:true, security:false, settings:false, users:false, crm:true, vendors:true, parts_orders:true, calendar:true, missed_calls:true, campaigns:true, notifications:true },
+  Technician:    { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:false, epos:false, quotes:false, invoices:false, contracts:false, recurring:false, reports:false, security:true, settings:false, users:false, crm:false, vendors:false, parts_orders:true, calendar:true, missed_calls:false, campaigns:false, notifications:true },
+  Billing:       { dashboard:true, clients:true, tickets:false, assets:false, rmm:false, products:true, epos:true, quotes:true, invoices:true, contracts:true, recurring:true, reports:true, security:false, settings:false, users:false, crm:false, vendors:false, parts_orders:false, calendar:false, missed_calls:false, campaigns:false, notifications:false },
+  ReadOnly:      { dashboard:true, clients:true, tickets:true, assets:true, rmm:false, products:true, epos:false, quotes:true, invoices:true, contracts:true, recurring:false, reports:true, security:false, settings:false, users:false, crm:true, vendors:false, parts_orders:false, calendar:true, missed_calls:false, campaigns:false, notifications:false },
+  EPOS:          { dashboard:false, clients:false, tickets:false, assets:false, rmm:false, products:false, epos:true, quotes:false, invoices:false, contracts:false, recurring:false, reports:false, security:false, settings:false, users:false, crm:false, vendors:false, parts_orders:false, calendar:false, missed_calls:false, campaigns:false, notifications:false },
 };
 
 export { MODULES, ROLES, ROLE_DEFAULTS };
