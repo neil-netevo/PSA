@@ -19,7 +19,7 @@ export default function NotificationBell({ userEmail }) {
     
     const debouncedLoad = () => {
       if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
-      loadTimeoutRef.current = setTimeout(load, 5000);
+      loadTimeoutRef.current = setTimeout(load, 10000);
     };
     
     load();
