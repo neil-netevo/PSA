@@ -24,6 +24,7 @@ export default function NotificationsPage() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedNotif, setSelectedNotif] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(new Set());
 
   const loadNotifications = async () => {
     try {
@@ -101,6 +102,46 @@ export default function NotificationsPage() {
     loadNotifications();
   };
 
+  const toggleSelect = (id) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filteredNotifications.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredNotifications.map(n => n.id)));
+    }
+  };
+
+  const bulkMarkRead = async () => {
+    await Promise.all([...selectedIds].map(id => 
+      base44.entities.Notification.update(id, { is_read: true })
+    ));
+    setSelectedIds(new Set());
+    loadNotifications();
+  };
+
+  const bulkAcknowledge = async () => {
+    await Promise.all([...selectedIds].map(id => 
+      base44.entities.Notification.update(id, { acknowledged_by: "support@clickit-uk.com", is_read: true })
+    ));
+    setSelectedIds(new Set());
+    loadNotifications();
+  };
+
+  const bulkDelete = async () => {
+    if (!confirm(`Delete ${selectedIds.size} selected notifications?`)) return;
+    await Promise.all([...selectedIds].map(id => base44.entities.Notification.delete(id)));
+    setSelectedIds(new Set());
+    loadNotifications();
+  };
+
   const clearResolvedTicketNotifications = async () => {
     if (!confirm('Clear all notifications for resolved tickets?')) return;
     try {
@@ -146,6 +187,19 @@ export default function NotificationsPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {selectedIds.size > 0 && (
+              <>
+                <Button variant="outline" onClick={bulkMarkRead}>
+                  <CheckCheck className="h-4 w-4 mr-2" /> Mark Read ({selectedIds.size})
+                </Button>
+                <Button variant="outline" onClick={bulkAcknowledge}>
+                  <Check className="h-4 w-4 mr-2" /> Acknowledge ({selectedIds.size})
+                </Button>
+                <Button variant="outline" onClick={bulkDelete}>
+                  <Trash2 className="h-4 w-4 mr-2" /> Delete ({selectedIds.size})
+                </Button>
+              </>
+            )}
             <Button variant="outline" onClick={markAllRead} disabled={stats.unread === 0}>
               <CheckCheck className="h-4 w-4 mr-2" /> Mark All Read
             </Button>
@@ -244,10 +298,17 @@ export default function NotificationsPage() {
         {/* Notifications List */}
         <div className="bg-card border border-border rounded-lg overflow-hidden">
           <div className="grid grid-cols-12 gap-4 px-4 py-3 bg-muted border-b border-border text-xs font-medium text-muted-foreground">
-            <div className="col-span-1">Type</div>
+            <div className="col-span-1 flex items-center">
+              <input
+                type="checkbox"
+                checked={selectedIds.size === filteredNotifications.length && filteredNotifications.length > 0}
+                onChange={toggleSelectAll}
+                className="h-4 w-4 rounded border-input"
+              />
+            </div>
+            <div className="col-span-3">Type</div>
             <div className="col-span-4">Title</div>
-            <div className="col-span-3">Message</div>
-            <div className="col-span-2">Recipient</div>
+            <div className="col-span-2">Message</div>
             <div className="col-span-1">Status</div>
             <div className="col-span-1 text-right">Actions</div>
           </div>
@@ -264,9 +325,17 @@ export default function NotificationsPage() {
                 return (
                   <div
                     key={n.id}
-                    className={`grid grid-cols-12 gap-4 px-4 py-3 hover:bg-muted/60 transition-colors ${!n.is_read ? "bg-blue-500/5" : ""}`}
+                    className={`grid grid-cols-12 gap-4 px-4 py-3 hover:bg-muted/60 transition-colors ${!n.is_read ? "bg-blue-500/5" : ""} ${selectedIds.has(n.id) ? "bg-blue-500/10" : ""}`}
                   >
                     <div className="col-span-1 flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(n.id)}
+                        onChange={() => toggleSelect(n.id)}
+                        className="h-4 w-4 rounded border-input"
+                      />
+                    </div>
+                    <div className="col-span-3 flex items-center">
                       <div className={`h-8 w-8 rounded-lg flex items-center justify-center ${cfg.bg}`}>
                         <Icon className={`h-4 w-4 ${cfg.color}`} />
                       </div>
@@ -279,11 +348,8 @@ export default function NotificationsPage() {
                         {format(new Date(n.created_date), "MMM d, yyyy HH:mm")}
                       </p>
                     </div>
-                    <div className="col-span-3 min-w-0">
-                      <p className="text-sm text-muted-foreground truncate">{n.message}</p>
-                    </div>
                     <div className="col-span-2 min-w-0">
-                      <p className="text-sm text-foreground truncate">{n.user_email || "N/A"}</p>
+                      <p className="text-sm text-muted-foreground truncate">{n.message}</p>
                     </div>
                     <div className="col-span-1 flex items-center gap-1">
                       <Badge variant={n.is_read ? "outline" : "default"} className="text-xs">
