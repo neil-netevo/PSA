@@ -77,7 +77,20 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
       // If editing an existing schedule, load the source invoice for display
       if (schedule?.reference_entity_id) {
         const existing = inv.find(i => i.id === schedule.reference_entity_id);
-        if (existing) setSourceInvoice(existing);
+        if (existing) {
+          setSourceInvoice(existing);
+          // Also snapshot the line items for display
+          const snapshot = (existing.items || []).map(item => ({
+            description: item.description || item.name || "",
+            short_description: item.short_description || "",
+            qty: item.qty || item.quantity || 1,
+            price: parseFloat(item.price ?? item.unit_price ?? 0) || 0,
+            vat_rate: parseFloat(item.vat_rate ?? 20) || 20,
+            product_id: item.product_id || null,
+            product_type: item.product_type || "",
+          }));
+          setForm(f => ({ ...f, line_items: snapshot }));
+        }
       }
     });
   }, []);
