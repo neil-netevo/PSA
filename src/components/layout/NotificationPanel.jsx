@@ -32,7 +32,7 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
 
   const debouncedLoad = () => {
     if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
-    loadTimeoutRef.current = setTimeout(load, 2000);
+    loadTimeoutRef.current = setTimeout(load, 5000);
   };
 
   useEffect(() => {
@@ -64,7 +64,11 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
 
   const markAllRead = async () => {
     const unread = notifications.filter(n => !n.is_read);
-    await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
+    for (let i = 0; i < unread.length; i += 2) {
+      const batch = unread.slice(i, i + 2);
+      await Promise.all(batch.map(n => base44.entities.Notification.update(n.id, { is_read: true }).catch(() => {})));
+      if (i + 2 < unread.length) await new Promise(resolve => setTimeout(resolve, 500));
+    }
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
   };
 
@@ -82,9 +86,13 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
 
   const acknowledgeAll = async () => {
     const by = userEmail || "unknown";
-    await Promise.all(notifications.map(n =>
-      base44.entities.Notification.update(n.id, { acknowledged_by: by, is_read: true })
-    ));
+    for (let i = 0; i < notifications.length; i += 2) {
+      const batch = notifications.slice(i, i + 2);
+      await Promise.all(batch.map(n => 
+        base44.entities.Notification.update(n.id, { acknowledged_by: by, is_read: true }).catch(() => {})
+      ));
+      if (i + 2 < notifications.length) await new Promise(resolve => setTimeout(resolve, 500));
+    }
     setNotifications([]);
   };
 
