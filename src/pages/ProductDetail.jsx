@@ -231,9 +231,9 @@ export default function ProductDetail() {
                 <div className="md:col-span-1 space-y-2">
                   <label className="text-xs font-medium text-muted-foreground block">Photo</label>
                   {product.photo_url ? (
-                    <img src={product.photo_url} alt={product.name} className="w-full h-96 object-contain rounded-lg border border-border bg-muted" />
+                    <img src={product.photo_url} alt={product.name} className="w-full h-[334px] object-contain rounded-lg border border-border bg-muted" />
                   ) : (
-                    <div className="w-full h-96 rounded-lg border border-border bg-muted flex items-center justify-center">
+                    <div className="w-full h-[334px] rounded-lg border border-border bg-muted flex items-center justify-center">
                       <Image className="h-8 w-8 text-muted-foreground" />
                     </div>
                   )}
