@@ -108,20 +108,26 @@ export default function RecurringSchedules() {
       const invoiceNumber = res.data?.invoice_number || `INV-${Date.now().toString().slice(-6)}`;
       const today = new Date().toISOString().split("T")[0];
       // Build new invoice from template (strip id, dates, status)
-      const created = await base44.entities.Invoice.create({
-        ...template,
-        id: undefined,
-        invoice_number: invoiceNumber,
-        invoice_date: today,
-        due_date: "",
-        status: "Draft",
-        amount_paid: 0,
-        payments: [],
-        payment_audit_log: [],
-        source_type: "Recurring",
-        recurring_schedule_id: s.id,
-        is_recurring: true,
-      });
+       const created = await base44.entities.Invoice.create({
+         client_id: template.client_id,
+         invoice_number: invoiceNumber,
+         invoice_date: today,
+         due_date: template.due_date || "",
+         status: "Draft",
+         items: template.items || [],
+         subtotal: template.subtotal || 0,
+         vat_amount: template.vat_amount || 0,
+         total: template.total || 0,
+         payment_terms: template.payment_terms || "",
+         notes: template.notes || "",
+         client_po_ref: template.client_po_ref || "",
+         amount_paid: 0,
+         payments: [],
+         payment_audit_log: [],
+         source_type: "Recurring",
+         recurring_schedule_id: s.id,
+         is_recurring: true,
+       });
       setNewInvoice(created);
     } finally {
       setGeneratingInvoice(null);
