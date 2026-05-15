@@ -84,9 +84,9 @@ export default function UserManagement() {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex flex-col h-screen bg-background">
       {/* Header */}
-      <div className="border-b border-border bg-card px-6 py-5">
+      <div className="border-b border-border bg-card px-6 py-5 flex-shrink-0">
         <div className="max-w-6xl mx-auto flex items-center justify-between flex-wrap gap-4">
           <div className="flex items-center gap-4">
             <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
@@ -104,7 +104,8 @@ export default function UserManagement() {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-6 py-6 space-y-6">
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-6xl mx-auto px-6 py-6 space-y-6">
         {/* Role stats strip */}
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
           {ROLE_STATS_CONFIG.map(({ role, color, bg, border }) => (
@@ -204,6 +205,7 @@ export default function UserManagement() {
             <RolePermissionsMatrix />
           </div>
         )}
+        </div>
       </div>
     </div>
   );
