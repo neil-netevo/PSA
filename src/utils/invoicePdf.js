@@ -49,7 +49,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
 
         <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
           <div style="flex: 1;">
-            <img src="${logoBase64}" style="height: 80px; margin-bottom: 15px;" />
+            <img src="${logoBase64}" style="height: 120px; margin-bottom: 15px;" />
             <div class="company-info">
               <strong style="font-size: 15px;">ClickIT Group Ltd</strong><br>
               11 Brook Square<br>
