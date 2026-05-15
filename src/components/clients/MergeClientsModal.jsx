@@ -86,9 +86,13 @@ export default function MergeClientsModal({ clients, onClose, onSave }) {
     setMerging(true);
 
     try {
-      // 1. Copy all related records from secondary to primary
-      const entityTypes = ['Ticket', 'Invoice', 'Asset', 'Contract', 'RecurringSchedule', 'Quote'];
-      
+      // 1. Reassign all related records from secondary to primary
+      const entityTypes = [
+        'Ticket', 'Invoice', 'Asset', 'Contract', 'RecurringSchedule', 'Quote',
+        'ClientNote', 'ClientContact', 'ClientCommsLog', 'SecureCredential',
+        'ClientCredit', 'CRMTask', 'Appointment', 'AcronisClient',
+      ];
+
       for (const entityType of entityTypes) {
         const records = await base44.entities[entityType].filter({ client_id: client2.id }).catch(() => []);
         for (const record of records) {
