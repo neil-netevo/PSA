@@ -15,6 +15,7 @@ import TicketWindowManager from "@/components/tickets/TicketWindowManager";
 import RecordWindowManager from "@/components/records/RecordWindowManager";
 import CLIPopup from "@/components/layout/CLIPopup";
 import { useTillMode } from "@/hooks/useTillMode";
+import { Bell } from "lucide-react";
 
 const defaultNavItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard" },
@@ -34,6 +35,7 @@ const defaultNavItems = [
   { path: "/calendar", icon: CalendarDays, label: "Calendar" },
   { path: "/vendors", icon: Truck, label: "Vendors" },
   { path: "/campaigns", icon: Mail, label: "Campaigns" },
+  { path: "/notifications", icon: Bell, label: "Notifications" },
   { path: "/security", icon: ShieldCheck, label: "Vault" },
   { path: "/users", icon: Users, label: "Users" },
   { path: "/settings", icon: Settings, label: "Settings" },

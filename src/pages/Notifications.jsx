@@ -1,0 +1,300 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor, Info, X, Filter, Trash2, Eye } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { format, formatDistanceToNow } from "date-fns";
+
+const TYPE_CONFIG = {
+  ticket_assigned: { icon: Ticket, color: "text-blue-500", bg: "bg-blue-500/10", label: "Ticket Assigned" },
+  sla_breach: { icon: AlertTriangle, color: "text-red-500", bg: "bg-red-500/10", label: "SLA Breach" },
+  system_alert: { icon: AlertTriangle, color: "text-orange-500", bg: "bg-orange-500/10", label: "System Alert" },
+  inbound_sms: { icon: MessageSquare, color: "text-amber-500", bg: "bg-amber-500/10", label: "Inbound SMS" },
+  client_chat: { icon: MessageSquare, color: "text-green-500", bg: "bg-green-500/10", label: "Client Chat" },
+  rmm_alert: { icon: Monitor, color: "text-purple-500", bg: "bg-purple-500/10", label: "RMM Alert" },
+  general: { icon: Info, color: "text-muted-foreground", bg: "bg-muted", label: "General" },
+};
+
+export default function NotificationsPage() {
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filterType, setFilterType] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedNotif, setSelectedNotif] = useState(null);
+
+  const loadNotifications = async () => {
+    try {
+      const data = await base44.entities.Notification.list("-created_date", 1000);
+      setNotifications(data);
+    } catch (error) {
+      console.error("Failed to load notifications:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadNotifications();
+    const unsub = base44.entities.Notification.subscribe(loadNotifications);
+    return () => unsub();
+  }, []);
+
+  const filteredNotifications = notifications.filter(n => {
+    const typeMatch = filterType === "all" || n.type === filterType;
+    const statusMatch = filterStatus === "all" || 
+      (filterStatus === "read" && n.is_read) ||
+      (filterStatus === "unread" && !n.is_read) ||
+      (filterStatus === "acknowledged" && n.acknowledged_by) ||
+      (filterStatus === "unacknowledged" && !n.acknowledged_by);
+    const searchMatch = !searchTerm || 
+      n.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      n.message?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      n.user_email?.toLowerCase().includes(searchTerm.toLowerCase());
+    return typeMatch && statusMatch && searchMatch;
+  });
+
+  const acknowledge = async (n, e) => {
+    e?.stopPropagation();
+    await base44.entities.Notification.update(n.id, { acknowledged_by: "support@clickit-uk.com", is_read: true });
+  };
+
+  const acknowledgeAll = async () => {
+    const unacknowledged = notifications.filter(n => !n.acknowledged_by);
+    await Promise.all(unacknowledged.map(n => 
+      base44.entities.Notification.update(n.id, { acknowledged_by: "support@clickit-uk.com", is_read: true })
+    ));
+    loadNotifications();
+  };
+
+  const markAllRead = async () => {
+    const unread = notifications.filter(n => !n.is_read);
+    await Promise.all(unread.map(n => 
+      base44.entities.Notification.update(n.id, { is_read: true })
+    ));
+    loadNotifications();
+  };
+
+  const deleteNotification = async (id, e) => {
+    e?.stopPropagation();
+    await base44.entities.Notification.delete(id);
+    loadNotifications();
+  };
+
+  const deleteAllAcknowledged = async () => {
+    const acknowledged = notifications.filter(n => n.acknowledged_by);
+    if (acknowledged.length === 0) return;
+    if (!confirm(`Delete ${acknowledged.length} acknowledged notifications?`)) return;
+    await Promise.all(acknowledged.map(n => base44.entities.Notification.delete(n.id)));
+    loadNotifications();
+  };
+
+  const stats = {
+    total: notifications.length,
+    unread: notifications.filter(n => !n.is_read).length,
+    unacknowledged: notifications.filter(n => !n.acknowledged_by).length,
+    byType: Object.keys(TYPE_CONFIG).reduce((acc, type) => {
+      acc[type] = notifications.filter(n => n.type === type).length;
+      return acc;
+    }, {})
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
+              <Bell className="h-5 w-5 text-blue-500" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Notifications</h1>
+              <p className="text-sm text-muted-foreground">Monitor all system and staff notifications</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={markAllRead} disabled={stats.unread === 0}>
+              <CheckCheck className="h-4 w-4 mr-2" /> Mark All Read
+            </Button>
+            <Button variant="outline" onClick={acknowledgeAll} disabled={stats.unacknowledged === 0}>
+              <Check className="h-4 w-4 mr-2" /> Acknowledge All
+            </Button>
+            <Button variant="outline" onClick={deleteAllAcknowledged} disabled={stats.unacknowledged === stats.total}>
+              <Trash2 className="h-4 w-4 mr-2" /> Clear Acknowledged
+            </Button>
+          </div>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+          <div className="bg-card border border-border rounded-lg p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Total</p>
+                <p className="text-2xl font-bold text-foreground">{stats.total}</p>
+              </div>
+              <Bell className="h-8 w-8 text-muted-foreground" />
+            </div>
+          </div>
+          <div className="bg-card border border-border rounded-lg p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Unread</p>
+                <p className="text-2xl font-bold text-blue-500">{stats.unread}</p>
+              </div>
+              <Eye className="h-8 w-8 text-blue-500" />
+            </div>
+          </div>
+          <div className="bg-card border border-border rounded-lg p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Unacknowledged</p>
+                <p className="text-2xl font-bold text-amber-500">{stats.unacknowledged}</p>
+              </div>
+              <AlertTriangle className="h-8 w-8 text-amber-500" />
+            </div>
+          </div>
+          <div className="bg-card border border-border rounded-lg p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">By Type</p>
+                <div className="flex gap-1 mt-1 flex-wrap">
+                  {Object.entries(stats.byType).slice(0, 3).map(([type, count]) => (
+                    <Badge key={type} variant="outline" className="text-xs">
+                      {TYPE_CONFIG[type]?.label || type}: {count}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+              <Filter className="h-8 w-8 text-muted-foreground" />
+            </div>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="flex items-center gap-3 mb-4 flex-wrap">
+          <Input
+            placeholder="Search notifications..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="max-w-xs"
+          />
+          <select
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value)}
+            className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2"
+          >
+            <option value="all">All Types</option>
+            {Object.entries(TYPE_CONFIG).map(([type, config]) => (
+              <option key={type} value={type}>{config.label}</option>
+            ))}
+          </select>
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2"
+          >
+            <option value="all">All Status</option>
+            <option value="read">Read</option>
+            <option value="unread">Unread</option>
+            <option value="acknowledged">Acknowledged</option>
+            <option value="unacknowledged">Unacknowledged</option>
+          </select>
+          <div className="text-sm text-muted-foreground ml-auto">
+            Showing {filteredNotifications.length} of {notifications.length}
+          </div>
+        </div>
+
+        {/* Notifications List */}
+        <div className="bg-card border border-border rounded-lg overflow-hidden">
+          <div className="grid grid-cols-12 gap-4 px-4 py-3 bg-muted border-b border-border text-xs font-medium text-muted-foreground">
+            <div className="col-span-1">Type</div>
+            <div className="col-span-4">Title</div>
+            <div className="col-span-3">Message</div>
+            <div className="col-span-2">Recipient</div>
+            <div className="col-span-1">Status</div>
+            <div className="col-span-1 text-right">Actions</div>
+          </div>
+          <div className="divide-y divide-border max-h-[600px] overflow-y-auto">
+            {filteredNotifications.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                <Bell className="h-8 w-8 mb-2 opacity-30" />
+                <p className="text-sm">No notifications found</p>
+              </div>
+            ) : (
+              filteredNotifications.map(n => {
+                const cfg = TYPE_CONFIG[n.type] || TYPE_CONFIG.general;
+                const Icon = cfg.icon;
+                return (
+                  <div
+                    key={n.id}
+                    className={`grid grid-cols-12 gap-4 px-4 py-3 hover:bg-muted/60 transition-colors ${!n.is_read ? "bg-blue-500/5" : ""}`}
+                  >
+                    <div className="col-span-1 flex items-center">
+                      <div className={`h-8 w-8 rounded-lg flex items-center justify-center ${cfg.bg}`}>
+                        <Icon className={`h-4 w-4 ${cfg.color}`} />
+                      </div>
+                    </div>
+                    <div className="col-span-4 min-w-0">
+                      <p className={`text-sm font-medium truncate ${!n.is_read ? "text-foreground" : "text-muted-foreground"}`}>
+                        {n.title}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {format(new Date(n.created_date), "MMM d, yyyy HH:mm")}
+                      </p>
+                    </div>
+                    <div className="col-span-3 min-w-0">
+                      <p className="text-sm text-muted-foreground truncate">{n.message}</p>
+                    </div>
+                    <div className="col-span-2 min-w-0">
+                      <p className="text-sm text-foreground truncate">{n.user_email || "N/A"}</p>
+                    </div>
+                    <div className="col-span-1 flex items-center gap-1">
+                      <Badge variant={n.is_read ? "outline" : "default"} className="text-xs">
+                        {n.is_read ? "Read" : "Unread"}
+                      </Badge>
+                      {n.acknowledged_by && (
+                        <Badge variant="outline" className="text-xs bg-green-500/10 text-green-600">
+                          Acknowledged
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="col-span-1 flex items-center justify-end gap-1">
+                      {!n.acknowledged_by && (
+                        <button
+                          onClick={(e) => acknowledge(n, e)}
+                          className="text-muted-foreground hover:text-green-600 transition-colors"
+                          title="Acknowledge"
+                        >
+                          <Check className="h-4 w-4" />
+                        </button>
+                      )}
+                      <button
+                        onClick={(e) => deleteNotification(n.id, e)}
+                        className="text-muted-foreground hover:text-red-600 transition-colors"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
