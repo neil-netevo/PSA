@@ -78,7 +78,7 @@ export default function Security() {
   );
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="p-6 space-y-4 pb-[38px]">
       <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
         <ShieldCheck className="h-6 w-6 text-blue-500" /> Credential Vault
       </h1>

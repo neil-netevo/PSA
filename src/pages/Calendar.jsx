@@ -235,7 +235,7 @@ export default function Calendar() {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col h-full overflow-hidden pb-[38px]">
       {/* Header */}
       <div className="flex-shrink-0 px-4 pt-4 pb-2 space-y-2">
         <div className="flex items-center justify-between flex-wrap gap-3">

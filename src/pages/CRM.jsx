@@ -134,7 +134,7 @@ export default function CRM() {
   };
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex h-full overflow-hidden pb-[38px]">
       <div className="flex flex-col flex-1 overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
