@@ -50,7 +50,7 @@ export default function SecuritySettings() {
     setTimeout(() => setSaved(false), 2000);
   };
 
-  if (loading) return <div className="flex justify-center py-8"><div className="h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex justify-center py-8"><div className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 
   return (
     <div className="space-y-6">
@@ -59,7 +59,7 @@ export default function SecuritySettings() {
           <h2 className="text-lg font-semibold text-foreground">Login Security &amp; Policy</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Configure password rules, session timeouts and access controls.</p>
         </div>
-        <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white gap-2">
+        <Button onClick={save} disabled={saving} className="bg-primary hover:bg-primary/90 gap-2">
           <Save className="h-4 w-4" />
           {saved ? "Saved!" : saving ? "Saving..." : "Save Policy"}
         </Button>
@@ -68,7 +68,7 @@ export default function SecuritySettings() {
       {/* Session Security */}
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
         <div className="flex items-center gap-2 mb-1">
-          <Clock className="h-4 w-4 text-blue-500" />
+          <Clock className="h-4 w-4 text-primary" />
           <h3 className="text-sm font-semibold text-foreground">Session &amp; Timeout</h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -94,7 +94,7 @@ export default function SecuritySettings() {
       {/* Password Policy */}
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
         <div className="flex items-center gap-2 mb-1">
-          <Lock className="h-4 w-4 text-blue-500" />
+          <Lock className="h-4 w-4 text-primary" />
           <h3 className="text-sm font-semibold text-foreground">Password Policy</h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -138,7 +138,7 @@ export default function SecuritySettings() {
       {/* 2FA */}
       <div className="bg-card border border-border rounded-xl p-5 space-y-3">
         <div className="flex items-center gap-2 mb-1">
-          <Shield className="h-4 w-4 text-blue-500" />
+          <Shield className="h-4 w-4 text-primary" />
           <h3 className="text-sm font-semibold text-foreground">Two-Factor Authentication</h3>
         </div>
         <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">

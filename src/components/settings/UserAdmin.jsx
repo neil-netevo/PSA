@@ -139,14 +139,14 @@ export default function UserAdmin() {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h2 className="text-lg font-semibold text-foreground flex items-center gap-2 mb-1">
-          <Shield className="h-5 w-5 text-blue-500" /> User Administration
+          <Shield className="h-5 w-5 text-primary" /> User Administration
         </h2>
         <p className="text-sm text-muted-foreground">Manage team members, roles, and module access permissions.</p>
       </div>
 
       {/* Invite User */}
       <div className="bg-card border border-border rounded-xl p-5">
-        <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2"><UserPlus className="h-4 w-4 text-blue-500" /> Invite New User</h3>
+        <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2"><UserPlus className="h-4 w-4 text-primary" /> Invite New User</h3>
         <div className="flex gap-3 flex-wrap">
           <Input
             value={inviteEmail}
@@ -162,7 +162,7 @@ export default function UserAdmin() {
           >
             {ROLES.map(r => <option key={r}>{r}</option>)}
           </select>
-          <Button onClick={handleInvite} disabled={inviting || !inviteEmail} className="bg-blue-600 hover:bg-blue-700">
+          <Button onClick={handleInvite} disabled={inviting || !inviteEmail} className="bg-primary hover:bg-primary/90">
             {inviting ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Mail className="h-4 w-4 mr-1" /> Send Invite</>}
           </Button>
         </div>
@@ -192,7 +192,7 @@ export default function UserAdmin() {
           return (
             <div key={user.id} className="bg-card border border-border rounded-xl overflow-hidden">
               <div className="flex items-center gap-4 p-4">
-                <div className="h-9 w-9 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-600 font-semibold text-sm flex-shrink-0">
+                <div className="h-9 w-9 rounded-full bg-primary/20 flex items-center justify-center text-primary font-semibold text-sm flex-shrink-0">
                   {(user.full_name || user.email || "?")[0].toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -223,14 +223,14 @@ export default function UserAdmin() {
                     {MODULES.map(mod => {
                       const allowed = modulePerms[mod.key] ?? (ROLE_DEFAULTS[role]?.[mod.key] ?? false);
                       return (
-                        <label key={mod.key} className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer border text-xs font-medium transition-colors ${allowed ? "bg-blue-500/10 border-blue-500/30 text-blue-600" : "bg-muted border-border text-muted-foreground"}`}>
+                        <label key={mod.key} className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer border text-xs font-medium transition-colors ${allowed ? "bg-primary/10 border-primary/30 text-primary" : "bg-muted border-border text-muted-foreground"}`}>
                           <input
                             type="checkbox"
                             checked={allowed}
                             onChange={e => handleModuleToggle(user, mod.key, e.target.checked)}
                             className="hidden"
                           />
-                          <div className={`h-3 w-3 rounded-sm border flex items-center justify-center flex-shrink-0 ${allowed ? "bg-blue-500 border-blue-400" : "border-border"}`}>
+                          <div className={`h-3 w-3 rounded-sm border flex items-center justify-center flex-shrink-0 ${allowed ? "bg-primary border-primary" : "border-border"}`}>
                             {allowed && <div className="h-1.5 w-1.5 bg-white rounded-sm" />}
                           </div>
                           {mod.label}

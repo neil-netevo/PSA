@@ -36,7 +36,7 @@ export default function TillModeSettings() {
     setTimeout(() => setSaved(false), 2000);
   };
 
-  if (loading) return <div className="flex justify-center py-8"><div className="h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex justify-center py-8"><div className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -45,13 +45,13 @@ export default function TillModeSettings() {
           <h2 className="text-lg font-semibold text-foreground">Till Mode</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Configure this PC as a Point of Sale till with receipt and label printer support.</p>
         </div>
-        <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white gap-2">
+        <Button onClick={save} disabled={saving} className="bg-primary hover:bg-primary/90 gap-2">
           <Save className="h-4 w-4" />
           {saved ? "Saved!" : saving ? "Saving..." : "Save"}
         </Button>
       </div>
 
-      <div className={`border rounded-xl p-5 ${isTill ? "bg-blue-50 border-blue-200" : "bg-card border-border"}`}>
+      <div className={`border rounded-xl p-5 ${isTill ? "bg-primary/10 border-primary/20" : "bg-card border-border"}`}>
         <label className="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
@@ -67,9 +67,9 @@ export default function TillModeSettings() {
       </div>
 
       {isTill && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex gap-3">
-          <CheckCircle2 className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
-          <div className="text-sm text-blue-700">
+        <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 flex gap-3">
+          <CheckCircle2 className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+          <div className="text-sm text-primary">
             <p className="font-medium mb-1">Till Mode Enabled</p>
             <p>Receipt and label printer settings are now available in the print configuration. Default printers have been set to "Epson TM-88V Receipt" and "DYMO LabelWriter 450".</p>
           </div>
