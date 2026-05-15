@@ -130,7 +130,8 @@ export default function Settings() {
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-background">
+      <div className="flex-1 overflow-y-auto bg-background">
+        <div className="p-6 space-y-6 max-w-6xl mx-auto">
         {tab === "profile" && (
           <UserProfileSettings />
         )}
@@ -299,8 +300,8 @@ export default function Settings() {
             </div>
           </div>
         )}
-
         </div>
-    </div>
-  );
-}
+        </div>
+        </div>
+        );
+        }
