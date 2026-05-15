@@ -712,8 +712,8 @@ export default function EPOS() {
           <div className="flex justify-between text-sm text-muted-foreground"><span>VAT</span><span>£{vatAmount.toFixed(2)}</span></div>
           <div className="flex justify-between text-lg font-bold text-foreground"><span>Total</span><span>£{total.toFixed(2)}</span></div>
           <div className="flex gap-2 pt-2">
-            <Button className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 text-sm h-9 border border-red-200" variant="ghost" onClick={() => setCart([])}>Clear</Button>
-            <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white text-sm h-9" onClick={() => { setPaymentSplits([]); setSplitType("Cash"); setSplitAmount(""); setShowPayModal(true); }} disabled={cart.length === 0}>Pay</Button>
+            <Button className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 font-bold text-base h-14 border border-red-200 rounded-xl" variant="ghost" onClick={() => setCart([])}>Cancel</Button>
+            <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold text-base h-14 rounded-xl" onClick={() => { setPaymentSplits([]); setSplitType("Cash"); setSplitAmount(""); setShowPayModal(true); }} disabled={cart.length === 0}>Pay £{total.toFixed(2)}</Button>
           </div>
           {lastSale && (
             <Button variant="outline" size="sm" className="w-full mt-1" onClick={printReceipt}>
