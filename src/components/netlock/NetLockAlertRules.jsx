@@ -30,12 +30,15 @@ export default function NetLockAlertRules({ tenants = [] }) {
 
   const loadData = async () => {
     setLoading(true);
-    const [r, f] = await Promise.all([
-      base44.entities.NetLockAlertRule.list("-created_date"),
-      base44.entities.NetLockAlertFired.list("-created_date", 100),
-    ]);
-    setRules(r);
-    setFired(f);
+    try {
+      const r = await base44.entities.NetLockAlertRule.list("-created_date");
+      await new Promise(resolve => setTimeout(resolve, 500));
+      const f = await base44.entities.NetLockAlertFired.list("-created_date", 100);
+      setRules(r);
+      setFired(f);
+    } catch (err) {
+      console.error("Failed to load NetLock alerts:", err);
+    }
     setLoading(false);
   };
 
@@ -96,10 +99,10 @@ export default function NetLockAlertRules({ tenants = [] }) {
 
       {/* Tabs */}
       <div className="flex border-b border-border gap-4">
-        <button onClick={() => setTab("rules")} className={`pb-2 text-sm font-medium border-b-2 transition-colors ${tab === "rules" ? "border-blue-500 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+        <button onClick={() => setTab("rules")} className={`pb-2 text-sm font-medium border-b-2 transition-colors ${tab === "rules" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
           Rules ({rules.length})
         </button>
-        <button onClick={() => setTab("fired")} className={`pb-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${tab === "fired" ? "border-blue-500 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+        <button onClick={() => setTab("fired")} className={`pb-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${tab === "fired" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
           Fired Alerts
           {openCount > 0 && <span className="bg-red-500 text-white text-xs px-1.5 py-0.5 rounded-full">{openCount}</span>}
         </button>
@@ -129,7 +132,7 @@ export default function NetLockAlertRules({ tenants = [] }) {
 
           {rules.map(rule => (
             <div key={rule.id} className={`border rounded-xl p-4 flex items-start gap-3 ${rule.enabled ? "border-border bg-card" : "border-border/50 bg-muted/30 opacity-60"}`}>
-              <Bell className={`h-4 w-4 mt-0.5 flex-shrink-0 ${rule.enabled ? "text-blue-500" : "text-muted-foreground"}`} />
+              <Bell className={`h-4 w-4 mt-0.5 flex-shrink-0 ${rule.enabled ? "text-primary" : "text-muted-foreground"}`} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-medium text-sm">{rule.name}</span>
@@ -191,7 +194,7 @@ function AddRuleForm({ tenants, onSave, onCancel }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   return (
-    <div className="border border-blue-200 rounded-xl p-4 bg-blue-50 dark:bg-blue-900/10 space-y-3">
+    <div className="border border-primary/20 rounded-xl p-4 bg-primary/10 dark:bg-primary/5 space-y-3">
       <p className="text-sm font-medium">New Alert Rule</p>
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
