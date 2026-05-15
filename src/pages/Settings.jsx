@@ -35,7 +35,7 @@ import { Input } from "@/components/ui/input";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export default function Settings() {
-  const { theme, changeTheme } = useTheme();
+  const { theme, changeTheme, color, changeColor } = useTheme();
   const [tab, setTab] = useState("profile");
   const [statuses, setStatuses] = useState([]);
   const [workingHours, setWorkingHours] = useState([]);
@@ -140,31 +140,72 @@ export default function Settings() {
         )}
 
         {tab === "theme" && (
-          <div>
-            <h2 className="text-lg font-semibold text-foreground mb-4">Theme Settings</h2>
-            <div className="bg-card border border-border rounded-lg p-6 max-w-md">
-              <p className="text-sm text-muted-foreground mb-4">Choose your color scheme</p>
-              <div className="space-y-2">
-                <button
-                  onClick={() => changeTheme('light')}
-                  className={`w-full px-4 py-3 rounded-lg border-2 transition-colors text-left font-medium ${
-                    theme === 'light'
-                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400'
-                      : 'border-border hover:bg-muted'
-                  }`}
-                >
-                  ☀️ Light Mode
-                </button>
-                <button
-                  onClick={() => changeTheme('dark')}
-                  className={`w-full px-4 py-3 rounded-lg border-2 transition-colors text-left font-medium ${
-                    theme === 'dark'
-                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400'
-                      : 'border-border hover:bg-muted'
-                  }`}
-                >
-                  🌙 Dark Mode
-                </button>
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-lg font-semibold text-foreground mb-4">Light / Dark Mode</h2>
+              <div className="bg-card border border-border rounded-lg p-6 max-w-md">
+                <div className="space-y-2">
+                  <button
+                    onClick={() => changeTheme('light')}
+                    className={`w-full px-4 py-3 rounded-lg border-2 transition-colors text-left font-medium ${
+                      theme === 'light'
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border hover:bg-muted'
+                    }`}
+                  >
+                    ☀️ Light Mode
+                  </button>
+                  <button
+                    onClick={() => changeTheme('dark')}
+                    className={`w-full px-4 py-3 rounded-lg border-2 transition-colors text-left font-medium ${
+                      theme === 'dark'
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border hover:bg-muted'
+                    }`}
+                  >
+                    🌙 Dark Mode
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h2 className="text-lg font-semibold text-foreground mb-4">Primary Color</h2>
+              <div className="bg-card border border-border rounded-lg p-6 max-w-2xl">
+                <p className="text-sm text-muted-foreground mb-4">Choose your accent color for buttons, links, and highlights</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {['blue', 'purple', 'green', 'red', 'orange', 'pink', 'cyan'].map(colorName => (
+                    <button
+                      key={colorName}
+                      onClick={() => changeColor(colorName)}
+                      className={`px-4 py-3 rounded-lg border-2 transition-all font-medium capitalize text-sm ${
+                        color === colorName
+                          ? `border-${colorName}-600 ring-2 ring-${colorName}-400 ring-offset-2`
+                          : 'border-border hover:bg-muted'
+                      }`}
+                      style={
+                        color === colorName
+                          ? {
+                              borderColor: `hsl(${theme === 'dark' 
+                                ? ['259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
+                                : ['217 91%', '259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['blue', 'purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
+                              } 50%)`,
+                              backgroundColor: `hsl(${theme === 'dark' 
+                                ? ['259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
+                                : ['217 91%', '259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['blue', 'purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
+                              } 15%)`,
+                              color: `hsl(${theme === 'dark' 
+                                ? ['259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
+                                : ['217 91%', '259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['blue', 'purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
+                              } 50%)`
+                            }
+                          : {}
+                      }
+                    >
+                      {colorName}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
