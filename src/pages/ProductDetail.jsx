@@ -275,10 +275,64 @@ export default function ProductDetail() {
                       <label htmlFor="can_be_rmm" className="text-sm text-foreground">Can be RMM</label>
                     </div>
                   </div>
-                </div>
-              </div>
+                  {/* Type & Condition */}
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
+                      <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                        <option value="">— Select —</option>
+                        {["Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Condition</label>
+                      <select value={product.condition || ""} onChange={e => setProduct(p => ({ ...p, condition: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                        <option value="">— Select —</option>
+                        {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  {/* Category */}
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    <div className="col-span-2 space-y-2">
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
+                      {/* L1 */}
+                      <select
+                        value={selectedL1}
+                        onChange={e => setProduct(p => ({ ...p, category_id: e.target.value || null }))}
+                        className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
+                      >
+                        <option value="">— Select Category —</option>
+                        {l1Categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                      {/* L2 */}
+                      {l2Options.length > 0 && (
+                        <select
+                          value={selectedL2}
+                          onChange={e => setProduct(p => ({ ...p, category_id: e.target.value || selectedL1 }))}
+                          className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
+                        >
+                          <option value="">— All {categories.find(c=>c.id===selectedL1)?.name} —</option>
+                          {l2Options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                      )}
+                      {/* L3 */}
+                      {l3Options.length > 0 && (
+                        <select
+                          value={selectedL3}
+                          onChange={e => setProduct(p => ({ ...p, category_id: e.target.value || selectedL2 }))}
+                          className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
+                        >
+                          <option value="">— All {categories.find(c=>c.id===selectedL2)?.name} —</option>
+                          {l3Options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                      )}
+                    </div>
+                  </div>
+                  </div>
+                  </div>
 
-              {/* Short Description */}
+                  {/* Short Description */}
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-medium text-muted-foreground block">Short Description <span className="text-muted-foreground/60">(for receipt/till)</span></label>
@@ -307,55 +361,7 @@ export default function ProductDetail() {
                 />
               </div>
 
-              {/* Type, Condition, Category row */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
-                  <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
-                    {["Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Condition</label>
-                  <select value={product.condition || ""} onChange={e => setProduct(p => ({ ...p, condition: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
-                    {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
-                  </select>
-                </div>
-                <div className="md:col-span-2 space-y-2">
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
-                  {/* L1 */}
-                  <select
-                    value={selectedL1}
-                    onChange={e => setProduct(p => ({ ...p, category_id: e.target.value || null }))}
-                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
-                  >
-                    <option value="">— Select Category —</option>
-                    {l1Categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                  {/* L2 */}
-                  {l2Options.length > 0 && (
-                    <select
-                      value={selectedL2}
-                      onChange={e => setProduct(p => ({ ...p, category_id: e.target.value || selectedL1 }))}
-                      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
-                    >
-                      <option value="">— All {categories.find(c=>c.id===selectedL1)?.name} —</option>
-                      {l2Options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                  )}
-                  {/* L3 */}
-                  {l3Options.length > 0 && (
-                    <select
-                      value={selectedL3}
-                      onChange={e => setProduct(p => ({ ...p, category_id: e.target.value || selectedL2 }))}
-                      className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
-                    >
-                      <option value="">— All {categories.find(c=>c.id===selectedL2)?.name} —</option>
-                      {l3Options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                  )}
-                </div>
-              </div>
+
 
               {/* Serial Numbers */}
               {product.maintain_stock && (
