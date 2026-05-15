@@ -219,7 +219,7 @@ export default function Calendar() {
         onDragStart={draggable && onDragStart ? e => onDragStart(appt, e) : undefined}
         onDragEnd={draggable && onDragEnd ? onDragEnd : undefined}
         onClick={e => handleApptClick(appt, e)}
-        className={`rounded border-l-2 px-1.5 py-0.5 cursor-grab transition-all hover:opacity-90 ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-blue-500" : ""} ${isDragging ? "opacity-40" : ""}`}
+        className={`rounded border-l-2 px-1.5 py-0.5 cursor-grab transition-all hover:opacity-90 ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-primary" : ""} ${isDragging ? "opacity-40" : ""}`}
       >
         <div className={`flex items-center gap-1 ${s.text}`}>
           <Icon className="h-2.5 w-2.5 flex-shrink-0" />
@@ -241,7 +241,7 @@ export default function Calendar() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-              <CalendarIcon className="h-6 w-6 text-blue-500" /> Calendar
+              <CalendarIcon className="h-6 w-6 text-primary" /> Calendar
             </h1>
             <div className="flex items-center gap-1">
               <button onClick={viewMode === "month" ? prevMonth : viewMode === "week" ? prevWeek : prevDay}
@@ -266,7 +266,7 @@ export default function Calendar() {
             <div className="flex rounded-lg border border-input overflow-hidden text-xs">
               {["All","Residential","Business","Remote"].map(t => (
                 <button key={t} onClick={() => setFilterType(t)}
-                  className={`px-2.5 py-1.5 transition-colors border-r border-input last:border-0 ${filterType === t ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>
+                  className={`px-2.5 py-1.5 transition-colors border-r border-input last:border-0 ${filterType === t ? "bg-primary text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>
                   {t}
                 </button>
               ))}
@@ -275,12 +275,12 @@ export default function Calendar() {
             <div className="flex rounded-lg border border-input overflow-hidden text-xs">
               {["month","week","day"].map(v => (
                 <button key={v} onClick={() => setViewMode(v)}
-                  className={`px-2.5 py-1.5 capitalize transition-colors border-r border-input last:border-0 ${viewMode === v ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>
+                  className={`px-2.5 py-1.5 capitalize transition-colors border-r border-input last:border-0 ${viewMode === v ? "bg-primary text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>
                   {v}
                 </button>
               ))}
             </div>
-            <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => { setEditAppt(null); setDefaultStart(null); setShowModal(true); }}>
+            <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => { setEditAppt(null); setDefaultStart(null); setShowModal(true); }}>
               <Plus className="h-3.5 w-3.5 mr-1" /> New Appointment
             </Button>
           </div>
@@ -324,12 +324,12 @@ export default function Calendar() {
                 const dayAppts = apptsByDay[day] || [];
                 return (
                   <div key={day}
-                    className={`border-r border-b border-border p-1 min-h-[90px] cursor-pointer hover:bg-muted/40 transition-colors ${isToday ? "bg-blue-50 dark:bg-blue-900/20" : ""} ${isDragOver ? "bg-blue-100 dark:bg-blue-800/40 ring-2 ring-inset ring-blue-400" : ""}`}
+                    className={`border-r border-b border-border p-1 min-h-[90px] cursor-pointer hover:bg-muted/40 transition-colors ${isToday ? "bg-primary/10 dark:bg-primary/10" : ""} ${isDragOver ? "bg-primary/10 dark:bg-primary/10 ring-2 ring-inset ring-primary" : ""}`}
                     onClick={() => handleDayClick(day)}
                     onDragOver={e => handleDragOver(day, e)}
                     onDragLeave={() => setDragOverDay(null)}
                     onDrop={e => handleDrop(day, e)}>
-                    <div className={`text-xs font-medium mb-1 w-6 h-6 flex items-center justify-center rounded-full ${isToday ? "bg-blue-600 text-white" : "text-foreground"}`}>
+                    <div className={`text-xs font-medium mb-1 w-6 h-6 flex items-center justify-center rounded-full ${isToday ? "bg-primary text-primary-foreground" : "text-foreground"}`}>
                       {day}
                     </div>
                     <div className="space-y-0.5">
@@ -355,9 +355,9 @@ export default function Calendar() {
                 const isT = isSameDay(d, today);
                 return (
                   <div key={i} onClick={() => { setCurrent({ year: d.getFullYear(), month: d.getMonth(), day: d.getDate() }); setViewMode("day"); }}
-                    className={`py-2 text-center border-r border-border last:border-0 cursor-pointer hover:bg-muted/40 transition-colors ${isT ? "bg-blue-50 dark:bg-blue-900/20" : ""}`}>
+                    className={`py-2 text-center border-r border-border last:border-0 cursor-pointer hover:bg-muted/40 transition-colors ${isT ? "bg-primary/10 dark:bg-primary/10" : ""}`}>
                     <p className="text-xs text-muted-foreground">{DAYS[d.getDay()]}</p>
-                    <p className={`text-sm font-bold ${isT ? "text-blue-600" : "text-foreground"}`}>{d.getDate()}</p>
+                    <p className={`text-sm font-bold ${isT ? "text-primary" : "text-foreground"}`}>{d.getDate()}</p>
                   </div>
                 );
               })}
@@ -432,7 +432,7 @@ export default function Calendar() {
                       <div key={a.id}
                         onClick={e => { e.stopPropagation(); handleApptClick(a, e); }}
                         style={style}
-                        className={`absolute left-2 right-2 rounded-lg border-l-4 px-2 py-1 cursor-pointer transition-all hover:opacity-90 overflow-hidden ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-blue-500 shadow-md" : "shadow-sm"}`}>
+                        className={`absolute left-2 right-2 rounded-lg border-l-4 px-2 py-1 cursor-pointer transition-all hover:opacity-90 overflow-hidden ${s.bg} ${s.border} ${isSelected ? "ring-2 ring-primary shadow-md" : "shadow-sm"}`}>
                         <div className={`flex items-center gap-1 ${s.text} font-semibold text-xs`}>
                           <Icon className="h-3 w-3 flex-shrink-0" />
                           <span className="truncate">{a.title}</span>
@@ -499,7 +499,7 @@ export default function Calendar() {
                   {selectedAppt.ticket_id && (
                     <button onClick={() => { setSelectedAppt(null); navigate(`/tickets/${selectedAppt.ticket_id}`); }}
                       title="Open linked ticket"
-                      className="h-7 w-7 flex items-center justify-center rounded hover:bg-blue-50 text-blue-500 hover:text-blue-700 transition-colors">
+                      className="h-7 w-7 flex items-center justify-center rounded hover:bg-primary/10 text-primary hover:text-primary transition-colors">
                       <Ticket className="h-3.5 w-3.5" />
                     </button>
                   )}
@@ -524,7 +524,7 @@ export default function Calendar() {
           <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
             <div className="px-5 py-4 border-b border-border">
               <h3 className="font-semibold text-foreground flex items-center gap-2">
-                <Send className="h-4 w-4 text-blue-500" /> Notify Customer?
+                <Send className="h-4 w-4 text-primary" /> Notify Customer?
               </h3>
               <p className="text-xs text-muted-foreground mt-1">
                 Appointment rescheduled. Would you like to notify the customer of the new time?
@@ -539,7 +539,7 @@ export default function Calendar() {
                   { key: "both", label: "Both", icon: Send },
                 ].map(({ key, label, icon: Icon }) => (
                   <button key={key} onClick={() => setNotifyChannel(key)}
-                    className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-lg border text-xs font-medium transition-colors ${notifyChannel === key ? "bg-blue-600 text-white border-blue-600" : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
+                    className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-lg border text-xs font-medium transition-colors ${notifyChannel === key ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
                     <Icon className="h-4 w-4" />
                     {label}
                   </button>
@@ -548,7 +548,7 @@ export default function Calendar() {
             </div>
             <div className="flex gap-2 px-5 py-3.5 border-t border-border">
               <Button variant="outline" className="flex-1" onClick={() => setNotifyModal(null)}>Skip</Button>
-              <Button className="flex-1 bg-blue-600 hover:bg-blue-700 gap-1.5" onClick={sendNotification} disabled={notifySending}>
+              <Button className="flex-1 bg-primary hover:bg-primary/90 gap-1.5" onClick={sendNotification} disabled={notifySending}>
                 {notifySending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                 {notifySending ? "Sending..." : "Send"}
               </Button>
