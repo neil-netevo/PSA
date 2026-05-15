@@ -431,7 +431,7 @@ export default function Products() {
         <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9 opacity-85" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, SKU, barcode..." className="pl-9 opacity-100" />
         </div>
         {/* Category buttons */}
         <DragDropContext onDragEnd={onDragEndCats}>
