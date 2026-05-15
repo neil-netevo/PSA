@@ -492,7 +492,7 @@ export default function EPOS() {
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
 
   return (
-    <div className="flex h-[calc(100vh-52px)] bg-background overflow-hidden">
+    <div className="flex h-[calc(100vh-52px-48px)] bg-background overflow-hidden">
       {/* Product Grid */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="p-4 border-b border-border bg-card space-y-3">
