@@ -91,7 +91,7 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
   return (
     <div 
       ref={panelRef} 
-      className={`absolute ${anchor === "right" ? "right-0" : "left-0"} top-full mt-2 w-96 bg-card border border-border rounded-xl shadow-2xl z-[9999] flex flex-col max-h-[520px]`}
+      className={`absolute ${anchor === "right" ? "right-0" : "left-0"} ${anchor === "left" ? "bottom-full mb-2" : "top-full mt-2"} w-96 bg-card border border-border rounded-xl shadow-2xl z-[9999] flex flex-col max-h-[520px]`}
       style={{ [anchor]: 0 }}
     >
       {/* Header */}
