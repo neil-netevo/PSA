@@ -372,9 +372,7 @@ export default function Products() {
             </button>
           </div>
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={importCSV} />
-          <Button variant="outline" size="sm" onClick={() => setShowTargetImport(true)} className="gap-1"><RefreshCw className="h-4 w-4" /> Target FTP</Button>
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4 mr-1" /> Import CSV</Button>
-          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <ColumnCustomizer columns={productCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
           <ListViewManager
             currentConfig={{ sortField, sortDir, typeFilter, catFilter, showDisabled, inStockOnly }}
