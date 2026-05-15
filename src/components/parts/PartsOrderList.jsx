@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -79,6 +80,9 @@ function OrderMetaEditor({ order, onSaved, onCancel }) {
 }
 
 export default function PartsOrderList() {
+  const [searchParams] = useSearchParams();
+  const ticketIdFromUrl = searchParams.get('ticket_id');
+  
   const [orders, setOrders] = useState([]);
   const [orderLines, setOrderLines] = useState({}); // { orderId: [lines] }
   const [tickets, setTickets] = useState({}); // { ticketId: ticket }
@@ -119,7 +123,14 @@ export default function PartsOrderList() {
     return () => { unsub1(); unsub2(); };
   }, [loadOrders]);
 
-  const createNewOrder = async () => {
+  // Auto-create order if ticket_id in URL
+  useEffect(() => {
+    if (ticketIdFromUrl && !creating && !showForm) {
+      createNewOrder(ticketIdFromUrl);
+    }
+  }, [ticketIdFromUrl]);
+
+  const createNewOrder = async (linkedTicketId = null) => {
     setCreating(true);
     const allOrders = await base44.entities.PartsOrder.list('-created_date', 5000);
     let max = 0;
@@ -128,7 +139,11 @@ export default function PartsOrderList() {
       if (m) max = Math.max(max, parseInt(m[1], 10));
     });
     const orderNum = `PO-${String(max + 1).padStart(6, '0')}`;
-    const newOrder = await base44.entities.PartsOrder.create({ order_number: orderNum, status: 'draft' });
+    const orderData = { order_number: orderNum, status: 'draft' };
+    if (linkedTicketId) {
+      orderData.linked_tickets = [linkedTicketId];
+    }
+    const newOrder = await base44.entities.PartsOrder.create(orderData);
     setSelectedOrderId(newOrder.id);
     setShowForm(true);
     setCreating(false);
