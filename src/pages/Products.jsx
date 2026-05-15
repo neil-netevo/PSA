@@ -383,9 +383,6 @@ export default function Products() {
             onSetDefault={setDefault}
             defaultViewId={defaultViewId}
           />
-          <Button size="sm" variant="outline" onClick={fixAllTaxable} title="Set taxable=true on all products that are missing it">
-            Fix Taxable
-          </Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditProduct(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Product
           </Button>
