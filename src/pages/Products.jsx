@@ -7,7 +7,7 @@ import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import ProductFormModal from "@/components/products/ProductFormModal";
+import ProductFormPanel from "@/components/products/ProductFormPanel";
 import BulkCategoryModal from "@/components/products/BulkCategoryModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
@@ -689,7 +689,7 @@ export default function Products() {
         <TargetFTPImportModal onClose={() => setShowTargetImport(false)} onImported={() => { setShowTargetImport(false); load(); }} />
       )}
       {showModal && !vendorPopup && (
-        <ProductFormModal product={editProduct} categories={categories} onClose={() => { setShowModal(false); setEditProduct(null); }} onSave={() => { setShowModal(false); setEditProduct(null); load(); }} onVendorClick={setVendorPopup} />
+        <ProductFormPanel product={editProduct} categories={categories} onClose={() => { setShowModal(false); setEditProduct(null); }} onSave={() => { setShowModal(false); setEditProduct(null); load(); }} onVendorClick={setVendorPopup} />
       )}
       {vendorPopup && <VendorPopup vendor={vendorPopup} onClose={() => setVendorPopup(null)} />}
       {showBulkCategory && (
