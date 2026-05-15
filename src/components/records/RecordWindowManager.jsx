@@ -70,8 +70,8 @@ export default function RecordWindowManager() {
           base44.entities.TicketNote.filter({ note_type: "sms", send_status: "received" }),
           base44.entities.RMMAlert.filter({ status: "open" }),
         ]);
-        // Only count unacknowledged + unread notifications
-        setUnreadNotifs(notifs.filter(n => !n.acknowledged_by && !n.is_read).length);
+        // Only count unacknowledged notifications (matches NotificationBell logic)
+        setUnreadNotifs(notifs.filter(n => !n.acknowledged_by).length);
         setUnreadSMS(smsNotes.filter(n => {
           const age = (Date.now() - new Date(n.created_date).getTime()) / 60000;
           return age < 60;
