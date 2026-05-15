@@ -1,7 +1,23 @@
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 
+async function fetchImageAsBase64(url) {
+  try {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return url; // fallback to original URL
+  }
+}
+
 export async function generateInvoicePDF(inv, client, logoUrl) {
+  const logoBase64 = await fetchImageAsBase64(logoUrl);
   const htmlContent = `
     <html>
       <head>
@@ -33,7 +49,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
 
         <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
           <div style="flex: 1;">
-            <img src="${logoUrl}" style="height: 80px; margin-bottom: 15px;" />
+            <img src="${logoBase64}" style="height: 80px; margin-bottom: 15px;" />
             <div class="company-info">
               <strong style="font-size: 15px;">ClickIT Group Ltd</strong><br>
               11 Brook Square<br>
