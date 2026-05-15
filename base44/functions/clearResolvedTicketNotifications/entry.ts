@@ -25,12 +25,16 @@ Deno.serve(async (req) => {
       return Response.json({ cleared: 0, message: 'No ticket IDs found in notifications' });
     }
 
-    // Fetch all tickets to check their status
-    const tickets = await base44.entities.Ticket.filter({});
+    // Fetch only resolved/closed tickets (much smaller set)
+    const resolvedTickets = await base44.entities.Ticket.filter({
+      status: "Resolved"
+    });
+    const closedTickets = await base44.entities.Ticket.filter({
+      status: "Closed"
+    });
+    
     const resolvedTicketIds = new Set(
-      tickets
-        .filter(t => t.status?.toLowerCase() === 'resolved' || t.status?.toLowerCase() === 'closed')
-        .map(t => t.id)
+      [...resolvedTickets, ...closedTickets].map(t => t.id)
     );
 
     // Find notifications for resolved tickets
@@ -42,12 +46,14 @@ Deno.serve(async (req) => {
       return Response.json({ cleared: 0, message: 'No notifications found for resolved tickets' });
     }
 
-    // Delete the notifications in smaller batches with longer delays to avoid rate limiting
-    for (let i = 0; i < notificationsToClear.length; i += 5) {
-      const batch = notificationsToClear.slice(i, i + 5);
+    // Delete in sequential smaller batches to avoid rate limiting
+    for (let i = 0; i < notificationsToClear.length; i += 3) {
+      const batch = notificationsToClear.slice(i, i + 3);
       await Promise.all(batch.map(n => base44.entities.Notification.delete(n.id)));
-      // Wait 200ms between batches to avoid rate limiting
-      await new Promise(resolve => setTimeout(resolve, 200));
+      // Wait 300ms between batches
+      if (i + 3 < notificationsToClear.length) {
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
     }
 
     return Response.json({ 
