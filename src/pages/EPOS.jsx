@@ -503,10 +503,10 @@ export default function EPOS() {
                 placeholder="Search or scan barcode..." className="pl-9" />
             </div>
             <div className="flex border border-border rounded-md overflow-hidden flex-shrink-0">
-              <button onClick={() => setViewMode("tiles")} className={`px-2 py-1.5 transition-colors ${viewMode === "tiles" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+              <button onClick={() => setViewMode("tiles")} className={`px-2 py-1.5 transition-colors ${viewMode === "tiles" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted"}`}>
                 <LayoutGrid className="h-4 w-4" />
               </button>
-              <button onClick={() => setViewMode("list")} className={`px-2 py-1.5 transition-colors ${viewMode === "list" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+              <button onClick={() => setViewMode("list")} className={`px-2 py-1.5 transition-colors ${viewMode === "list" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted"}`}>
                 <List className="h-4 w-4" />
               </button>
             </div>
@@ -549,7 +549,7 @@ export default function EPOS() {
             <div className="flex gap-2 overflow-x-auto pb-1">
               <button onClick={() => { setCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
                 className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
-                  catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
+                  catFilter === "All" ? "bg-primary border-primary text-primary-foreground shadow-md" : "bg-card border-border text-foreground hover:border-primary hover:bg-muted"
                 }`}>All</button>
               <button onClick={() => { setCatFilter("TopSellers"); setActiveL1(null); setActiveL2(null); }}
                 className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 flex items-center gap-1.5 ${
@@ -580,7 +580,7 @@ export default function EPOS() {
               </button>
               <button onClick={() => setCatFilter(activeL1)}
                 className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
-                  catFilter === activeL1 ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
+                  catFilter === activeL1 ? "bg-primary border-primary text-primary-foreground shadow-md" : "bg-card border-border text-foreground hover:border-primary hover:bg-muted"
                 }`}>
                 All {getCatName(activeL1)}
               </button>
@@ -609,15 +609,15 @@ export default function EPOS() {
               </button>
               <button onClick={() => setCatFilter(activeL2)}
                 className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
-                  catFilter === activeL2 ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
+                  catFilter === activeL2 ? "bg-primary border-primary text-primary-foreground shadow-md" : "bg-card border-border text-foreground hover:border-primary hover:bg-muted"
                 }`}>
                 All {getCatName(activeL2)}
               </button>
               {l3Categories.map(cat => (
                 <button key={cat.id} onClick={() => setCatFilter(cat.id)}
                   className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${
-                    catFilter === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"
-                  }`}>{cat.name}</button>
+                      catFilter === cat.id ? "bg-primary border-primary text-primary-foreground shadow-md" : "bg-card border-border text-foreground hover:border-primary hover:bg-muted"
+                    }`}>{cat.name}</button>
               ))}
               {l3Categories.length === 0 && (
                 <span className="text-xs text-muted-foreground self-center italic">No subcategories</span>
@@ -638,7 +638,7 @@ export default function EPOS() {
                   if (clickTimeoutRef.current) clearTimeout(clickTimeoutRef.current);
                   if (e.ctrlKey) setSelectedProductDetail(p);
                 }}
-                className="bg-card border border-border rounded-xl p-3 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95">
+                className="bg-card border border-border rounded-xl p-3 hover:border-primary hover:bg-muted transition-all text-left active:scale-95">
                 {p.photo_url && <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />}
                 <p className="text-sm font-medium text-foreground leading-snug">{p.name}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{p.sku}</p>
@@ -651,7 +651,7 @@ export default function EPOS() {
               </button>
             ) : (
               <button key={p.id} onClick={() => addToCart(p)}
-                className="bg-card border border-border rounded-lg px-4 py-2.5 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95 flex items-center gap-4">
+                className="bg-card border border-border rounded-lg px-4 py-2.5 hover:border-primary hover:bg-muted transition-all text-left active:scale-95 flex items-center gap-4">
                 {p.photo_url && <img src={p.photo_url} className="w-10 h-10 object-cover rounded-md flex-shrink-0" alt="" />}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
@@ -679,7 +679,7 @@ export default function EPOS() {
 
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           <div className="flex items-center gap-2 mb-2">
-            <ShoppingCart className="h-4 w-4 text-blue-500" />
+            <ShoppingCart className="h-4 w-4 text-primary" />
             <span className="text-sm font-medium text-foreground">{cart.length} item{cart.length !== 1 ? "s" : ""}</span>
           </div>
           {cart.length === 0 && <p className="text-muted-foreground text-sm text-center py-8">Cart is empty</p>}
@@ -782,7 +782,7 @@ export default function EPOS() {
             <Input type="number" value={manualItem.price} onChange={e => setManualItem(m => ({ ...m, price: parseFloat(e.target.value) || 0 }))} placeholder="Price" className="mb-3" />
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowManual(false)}>Cancel</Button>
-              <Button className="flex-1 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => {
+              <Button className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => {
                 if (manualItem.name) { addToCart({ id: `manual-${Date.now()}`, name: manualItem.name, sell_price: manualItem.price, vat_rate: 20, product_type: "Service" }); }
                 setManualItem({ name: "", price: 0 }); setShowManual(false);
               }}>Add</Button>
@@ -843,9 +843,9 @@ export default function EPOS() {
             {paymentSplits.length > 0 && (
               <div className="space-y-1.5 mb-3">
                 {paymentSplits.map((sp, i) => (
-                  <div key={i} className="flex items-center justify-between bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2">
-                    <span className="text-sm font-medium text-blue-700">{sp.type}</span>
-                    <span className="text-sm font-bold text-blue-700">£{Number(sp.amount).toFixed(2)}</span>
+                  <div key={i} className="flex items-center justify-between bg-primary/10 border border-primary/30 rounded-lg px-3 py-2">
+                    <span className="text-sm font-medium text-primary">{sp.type}</span>
+                    <span className="text-sm font-bold text-primary">£{Number(sp.amount).toFixed(2)}</span>
                     <button onClick={() => setPaymentSplits(prev => prev.filter((_, n) => n !== i))} className="text-muted-foreground hover:text-red-500 ml-2"><X className="h-4 w-4" /></button>
                   </div>
                 ))}
@@ -859,7 +859,7 @@ export default function EPOS() {
                 <div className="grid grid-cols-3 gap-1.5">
                   {paymentMethods.map(type => (
                     <button key={type} onClick={() => setSplitType(type)}
-                      className={`p-2 rounded-lg border text-xs transition-colors ${splitType === type ? "border-blue-500 bg-blue-500/10 text-blue-600 font-semibold" : "border-border text-muted-foreground hover:border-input"}`}>
+                      className={`p-2 rounded-lg border text-xs transition-colors ${splitType === type ? "border-primary bg-primary/10 text-primary font-semibold" : "border-border text-muted-foreground hover:border-input"}`}>
                       {type}
                     </button>
                   ))}
