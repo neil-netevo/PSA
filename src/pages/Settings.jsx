@@ -105,7 +105,6 @@ export default function Settings() {
 
   const tabs = [
     { key: "profile", label: "My Profile", icon: UserCircle },
-    { key: "theme", label: "Theme", icon: Palette },
     { key: "syncro", label: "Syncro Sync", icon: RefreshCw },
     { key: "statuses", label: "Statuses", icon: Tag },
     { key: "workflows", label: "Workflows", icon: Tag },
@@ -132,7 +131,7 @@ export default function Settings() {
     { key: "product_types", label: "Product Types", icon: Tag },
   ];
 
-  if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" /></div>;
 
   return (
     <div className="flex h-[calc(100vh-52px)] pb-[38px] overflow-hidden">
@@ -150,78 +149,6 @@ export default function Settings() {
         <div className="p-6 space-y-6 max-w-6xl">
         {tab === "profile" && (
           <UserProfileSettings />
-        )}
-
-        {tab === "theme" && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground mb-4">Light / Dark Mode</h2>
-              <div className="bg-card border border-border rounded-lg p-6 max-w-md">
-                <div className="space-y-2">
-                  <button
-                    onClick={() => changeTheme('light')}
-                    className={`w-full px-4 py-3 rounded-lg border-2 transition-colors text-left font-medium ${
-                      theme === 'light'
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-border hover:bg-muted'
-                    }`}
-                  >
-                    ☀️ Light Mode
-                  </button>
-                  <button
-                    onClick={() => changeTheme('dark')}
-                    className={`w-full px-4 py-3 rounded-lg border-2 transition-colors text-left font-medium ${
-                      theme === 'dark'
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-border hover:bg-muted'
-                    }`}
-                  >
-                    🌙 Dark Mode
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h2 className="text-lg font-semibold text-foreground mb-4">Primary Color</h2>
-              <div className="bg-card border border-border rounded-lg p-6 max-w-2xl">
-                <p className="text-sm text-muted-foreground mb-4">Choose your accent color for buttons, links, and highlights</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {['blue', 'purple', 'green', 'red', 'orange', 'pink', 'cyan'].map(colorName => (
-                    <button
-                      key={colorName}
-                      onClick={() => changeColor(colorName)}
-                      className={`px-4 py-3 rounded-lg border-2 transition-all font-medium capitalize text-sm ${
-                        color === colorName
-                          ? `border-${colorName}-600 ring-2 ring-${colorName}-400 ring-offset-2`
-                          : 'border-border hover:bg-muted'
-                      }`}
-                      style={
-                        color === colorName
-                          ? {
-                              borderColor: `hsl(${theme === 'dark' 
-                                ? ['259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
-                                : ['217 91%', '259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['blue', 'purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
-                              } 50%)`,
-                              backgroundColor: `hsl(${theme === 'dark' 
-                                ? ['259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
-                                : ['217 91%', '259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['blue', 'purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
-                              } 15%)`,
-                              color: `hsl(${theme === 'dark' 
-                                ? ['259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
-                                : ['217 91%', '259 89%', '142 76%', '0 84%', '29 89%', '330 81%', '188 94%'][['blue', 'purple', 'green', 'red', 'orange', 'pink', 'cyan'].indexOf(colorName)]
-                              } 50%)`
-                            }
-                          : {}
-                      }
-                    >
-                      {colorName}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
         )}
 
         {tab === "statuses" && (
@@ -263,7 +190,7 @@ export default function Settings() {
                 </tbody>
               </table>
             </div>
-            <Button onClick={saveWorkingHours} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white">
+            <Button onClick={saveWorkingHours} disabled={saving} className="bg-primary hover:bg-primary/90">
               <Save className="h-4 w-4 mr-1" /> {saving ? "Saving..." : "Save Working Hours"}
             </Button>
           </div>
@@ -319,7 +246,7 @@ export default function Settings() {
              <div className="flex gap-2 mb-4">
                <Input value={newHoliday.name} onChange={e => setNewHoliday(h => ({ ...h, name: e.target.value }))} placeholder="Holiday name" className="flex-1" />
                <Input type="date" value={newHoliday.date} onChange={e => setNewHoliday(h => ({ ...h, date: e.target.value }))} />
-               <Button onClick={addHoliday} size="sm" className="bg-blue-600 hover:bg-blue-700 text-white flex-shrink-0"><Plus className="h-4 w-4 mr-1" /> Add</Button>
+               <Button onClick={addHoliday} size="sm" className="bg-primary hover:bg-primary/90 flex-shrink-0"><Plus className="h-4 w-4 mr-1" /> Add</Button>
              </div>
              <div className="space-y-2">
                {holidays.sort((a, b) => a.date?.localeCompare(b.date)).map(h => (
