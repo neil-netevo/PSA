@@ -1398,12 +1398,16 @@ export default function TicketDetail() {
                >
                  <div className="space-y-4">
                    <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
-                   <Link
-                     to={`/parts-orders?ticket_id=${ticket.id}`}
+                   <Button
+                     onClick={async () => {
+                       await save();
+                       navigate(`/parts-orders?ticket_id=${ticket.id}`);
+                     }}
+                     disabled={saving}
                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 text-xs font-medium transition-colors"
                    >
                      <Plus className="h-3.5 w-3.5" /> Create Parts Order
-                   </Link>
+                   </Button>
                    <div className="border-t border-border pt-4">
                      <h4 className="text-xs font-semibold text-foreground mb-3">Third-Party Repairs</h4>
                      <ThirdPartyRepairSection ticket={ticket} />
