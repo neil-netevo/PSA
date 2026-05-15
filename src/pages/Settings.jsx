@@ -127,7 +127,7 @@ export default function Settings() {
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-3">Settings</p>
         {tabs.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setTab(key)}
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${tab === key ? "bg-blue-600 text-white" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
+            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${tab === key ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
             <Icon className="h-4 w-4" />{label}
           </button>
         ))}
