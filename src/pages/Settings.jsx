@@ -119,8 +119,8 @@ export default function Settings() {
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
 
   return (
-    <div className="flex h-[calc(100vh-52px)] pb-[38px]">
-      <div className="w-48 bg-card border-r border-border p-3 space-y-1">
+    <div className="flex h-[calc(100vh-52px)] pb-[38px] overflow-hidden">
+      <div className="w-48 bg-card border-r border-border p-3 space-y-1 flex-shrink-0">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-3">Settings</p>
         {tabs.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setTab(key)}
@@ -130,8 +130,8 @@ export default function Settings() {
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-background p-6">
-        <div className="space-y-6 max-w-6xl">
+      <div className="flex-1 overflow-y-auto bg-background">
+        <div className="p-6 space-y-6 max-w-6xl">
         {tab === "profile" && (
           <UserProfileSettings />
         )}
