@@ -57,6 +57,7 @@ export default function ProductDetail() {
 
   useEffect(() => {
     if (!id) {
+      setProduct(defaults);
       setLoading(false);
       return;
     }
