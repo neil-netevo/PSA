@@ -7,8 +7,9 @@ import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, Package, Minus, Save, Loader2, ExternalLink, DollarSign, Tag,
   Barcode, FileText, Image, MapPin, User, Building, Wand2, Plus, X,
-  ChevronDown, ChevronRight, AlertTriangle, CheckCircle
+  ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Printer
 } from "lucide-react";
+import { generateProductSheetPDF } from "@/utils/productSheetPdf";
 import ProductFormModal from "@/components/products/ProductFormModal";
 
 /* ── Collapsible Section ── */
@@ -70,6 +71,19 @@ export default function ProductDetail() {
   };
 
   const [generatingShortDesc, setGeneratingShortDesc] = useState(false);
+  const [printingPDF, setPrintingPDF] = useState(false);
+
+  const printProductSheet = async () => {
+    setPrintingPDF(true);
+    // Find category name
+    const cat = categories.find(c => c.id === product.category_id);
+    const catName = cat ? cat.name : "";
+    // Use the logo from invoicePdf (hardcoded company logo)
+    const logoUrl = "https://i.imgur.com/4xGYOqC.png"; // ClickIT logo
+    const pdf = await generateProductSheetPDF(product, catName, logoUrl);
+    pdf.save(`${product.name || "product"}-sheet.pdf`);
+    setPrintingPDF(false);
+  };
 
   const stripHtml = (html) => {
     if (!html) return "";
@@ -203,6 +217,10 @@ export default function ProductDetail() {
             </div>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
+            <Button onClick={printProductSheet} disabled={printingPDF} size="sm" variant="outline" className="gap-1.5">
+              {printingPDF ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+              {printingPDF ? "Generating..." : "Product Sheet"}
+            </Button>
             <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save Changes"}
