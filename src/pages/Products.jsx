@@ -354,16 +354,16 @@ export default function Products() {
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="h-6 w-6 text-blue-500" /> Products <span className="text-base font-normal text-muted-foreground">({pageView === "list" ? filtered.length : browserFiltered.length})</span></h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="h-6 w-6 text-primary" /> Products <span className="text-base font-normal text-muted-foreground">({pageView === "list" ? filtered.length : browserFiltered.length})</span></h1>
         <div className="flex gap-2">
           {/* View toggle */}
           <div className="flex border border-border rounded-lg overflow-hidden">
             <button onClick={() => setPageView("list")} title="List View"
-              className={`px-3 py-2 flex items-center gap-1.5 text-sm transition-colors ${pageView === "list" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+              className={`px-3 py-2 flex items-center gap-1.5 text-sm transition-colors ${pageView === "list" ? "bg-primary text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
               <Table2 className="h-4 w-4" /> List
             </button>
             <button onClick={() => setPageView("browser")} title="Category Browser"
-              className={`px-3 py-2 flex items-center gap-1.5 text-sm transition-colors ${pageView === "browser" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+              className={`px-3 py-2 flex items-center gap-1.5 text-sm transition-colors ${pageView === "browser" ? "bg-primary text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
               <LayoutGrid className="h-4 w-4" /> Browse
             </button>
           </div>
@@ -379,7 +379,7 @@ export default function Products() {
             onSetDefault={setDefault}
             defaultViewId={defaultViewId}
           />
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate("/products/new")}>
+          <Button size="sm" onClick={() => navigate("/products/new")}>
            <Plus className="h-4 w-4 mr-1" /> Add Product
           </Button>
         </div>
@@ -439,7 +439,7 @@ export default function Products() {
             {(provided) => (
               <div className="flex gap-2 overflow-x-auto pb-1" ref={provided.innerRef} {...provided.droppableProps}>
                 <button onClick={() => { setCatFilter("All"); setActiveL1(null); setActiveL2(null); }}
-                  className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${catFilter === "All" ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+                  className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${catFilter === "All" ? "bg-primary border-primary text-white shadow-md" : "bg-card border-border text-foreground hover:border-primary hover:bg-muted"}`}>
                   All
                 </button>
                 {l1Categories.map((cat, idx) => (
@@ -448,7 +448,7 @@ export default function Products() {
                       <div
                         ref={provided.innerRef}
                         {...provided.draggableProps}
-                        className={`flex-shrink-0 flex items-center rounded-xl border-2 text-sm font-semibold transition-all ${snapshot.isDragging ? "opacity-80 shadow-lg scale-105" : ""} ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+                        className={`flex-shrink-0 flex items-center rounded-xl border-2 text-sm font-semibold transition-all ${snapshot.isDragging ? "opacity-80 shadow-lg scale-105" : ""} ${activeL1 === cat.id ? "bg-primary border-primary text-white shadow-md" : "bg-card border-border text-foreground hover:border-primary hover:bg-muted"}`}>
                         <span
                           {...provided.dragHandleProps}
                           className="px-1.5 py-2 cursor-grab active:cursor-grabbing text-current opacity-40 hover:opacity-70 select-none"
@@ -471,12 +471,12 @@ export default function Products() {
         {activeL1 && l2Categories.length > 0 && (
           <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
             <button onClick={() => { setCatFilter(activeL1); setActiveL2(null); }}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL1 && !activeL2 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+              className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${catFilter === activeL1 && !activeL2 ? "bg-primary/20 border-primary text-primary" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
               All in category
             </button>
             {l2Categories.map(cat => (
               <button key={cat.id} onClick={() => { setActiveL2(cat.id); setCatFilter(cat.id); }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-primary/20 border-primary text-primary" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                 {cat.name}
               </button>
             ))}
@@ -594,12 +594,12 @@ export default function Products() {
               In Stock Only
             </label>
             <div className="flex border border-border rounded-md overflow-hidden flex-shrink-0">
-              <button onClick={() => setBrowserViewMode("tiles")} className={`px-2 py-1.5 transition-colors ${browserViewMode === "tiles" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
-                <LayoutGrid className="h-4 w-4" />
-              </button>
-              <button onClick={() => setBrowserViewMode("list")} className={`px-2 py-1.5 transition-colors ${browserViewMode === "list" ? "bg-blue-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
-                <List className="h-4 w-4" />
-              </button>
+              <button onClick={() => setBrowserViewMode("tiles")} className={`px-2 py-1.5 transition-colors ${browserViewMode === "tiles" ? "bg-primary text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+                <button onClick={() => setBrowserViewMode("list")} className={`px-2 py-1.5 transition-colors ${browserViewMode === "list" ? "bg-primary text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+                  <List className="h-4 w-4" />
+                </button>
             </div>
           </div>
           {/* L1 */}
@@ -610,7 +610,7 @@ export default function Products() {
             </button>
             {l1Categories.map(cat => (
               <button key={cat.id} onClick={() => { setActiveL1(cat.id); setActiveL2(null); setBrowserCatFilter(cat.id); }}
-                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${activeL1 === cat.id ? "bg-blue-600 border-blue-600 text-white shadow-md" : "bg-card border-border text-foreground hover:border-blue-400 hover:bg-muted"}`}>
+                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${activeL1 === cat.id ? "bg-primary border-primary text-white shadow-md" : "bg-card border-border text-foreground hover:border-primary hover:bg-muted"}`}>
                 {cat.name}
               </button>
             ))}
@@ -619,12 +619,12 @@ export default function Products() {
           {activeL1 && l2Categories.length > 0 && (
             <div className="flex gap-2 overflow-x-auto pb-1 pl-2">
               <button onClick={() => { setBrowserCatFilter(activeL1); setActiveL2(null); }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL1 && !activeL2 ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL1 && !activeL2 ? "bg-primary/20 border-primary text-primary" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                 All in category
               </button>
               {l2Categories.map(cat => (
                 <button key={cat.id} onClick={() => { setActiveL2(cat.id); setBrowserCatFilter(cat.id); }}
-                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-blue-500/20 border-blue-400 text-blue-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeL2 === cat.id ? "bg-primary/20 border-primary text-primary" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                   {cat.name}
                 </button>
               ))}
@@ -634,12 +634,12 @@ export default function Products() {
           {activeL2 && l3Categories.length > 0 && (
             <div className="flex gap-2 overflow-x-auto pb-1 pl-4">
               <button onClick={() => setBrowserCatFilter(activeL2)}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL2 ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === activeL2 ? "bg-primary/20 border-primary text-primary" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                 All in subcategory
               </button>
               {l3Categories.map(cat => (
                 <button key={cat.id} onClick={() => setBrowserCatFilter(cat.id)}
-                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === cat.id ? "bg-purple-500/20 border-purple-400 text-purple-600" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${browserCatFilter === cat.id ? "bg-primary/20 border-primary text-primary" : "bg-muted border-border text-muted-foreground hover:text-foreground"}`}>
                   {cat.name}
                 </button>
               ))}
@@ -654,7 +654,7 @@ export default function Products() {
             <div className="col-span-5 text-center text-muted-foreground py-12">No products found</div>
           ) : browserFiltered.map(p => browserViewMode === "tiles" ? (
             <button key={p.id} onClick={() => navigate(`/products/${p.id}`)}
-              className="bg-card border border-border rounded-xl p-3 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95">
+              className="bg-card border border-border rounded-xl p-3 hover:border-primary hover:bg-muted transition-all text-left active:scale-95">
               {p.photo_url
                 ? <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />
                 : <div className="w-full h-20 bg-muted rounded-lg mb-2 flex items-center justify-center"><Package className="h-8 w-8 text-muted-foreground/40" /></div>}
@@ -665,7 +665,7 @@ export default function Products() {
             </button>
           ) : (
             <button key={p.id} onClick={() => navigate(`/products/${p.id}`)}
-              className="bg-card border border-border rounded-lg px-4 py-2.5 hover:border-blue-500 hover:bg-muted transition-all text-left active:scale-95 flex items-center gap-4">
+              className="bg-card border border-border rounded-lg px-4 py-2.5 hover:border-primary hover:bg-muted transition-all text-left active:scale-95 flex items-center gap-4">
               {p.photo_url
                 ? <img src={p.photo_url} className="w-10 h-10 object-cover rounded-md flex-shrink-0" alt="" />
                 : <div className="w-10 h-10 bg-muted rounded-md flex items-center justify-center flex-shrink-0"><Package className="h-5 w-5 text-muted-foreground/40" /></div>}

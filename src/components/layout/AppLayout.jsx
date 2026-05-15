@@ -266,7 +266,7 @@ export default function AppLayout() {
         <div className="flex items-center justify-between px-3 py-4 border-b border-border">
           {!collapsed && (
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 bg-blue-600 rounded flex items-center justify-center text-xs font-bold">CI</div>
+              <div className="w-7 h-7 bg-primary rounded flex items-center justify-center text-xs font-bold text-primary-foreground">CI</div>
               <span className="text-sm font-semibold text-foreground">ClickIT PSA</span>
             </div>
           )}
@@ -408,7 +408,7 @@ export default function AppLayout() {
                 {currentUser.full_name || currentUser.email?.split("@")[0] || ""}
               </span>
             )}
-            <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate('/tickets/new')}>
+            <Button size="sm" className="gap-1.5" onClick={() => navigate('/tickets/new')}>
               <Plus className="h-4 w-4" />
               New Ticket
             </Button>
