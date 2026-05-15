@@ -238,10 +238,10 @@ export default function ProductDetail() {
                     </div>
                   )}
                   <Input value={product.photo_url || ""} onChange={e => setProduct(p => ({ ...p, photo_url: e.target.value }))} placeholder="Photo URL" className="h-8 text-sm" />
-                </div>
+                  </div>
 
-                {/* Right: Product ID, SKU, Barcode + Settings */}
-                <div className="md:col-span-3 space-y-3">
+                  {/* Right: Product ID, SKU, Barcode */}
+                  <div className="md:col-span-3 space-y-3">
                   <div className="grid grid-cols-3 gap-3">
                     <div>
                       <label className="text-xs font-medium text-muted-foreground mb-1 block">Product ID</label>
@@ -256,26 +256,7 @@ export default function ProductDetail() {
                       <Input value={product.barcode || ""} onChange={e => setProduct(p => ({ ...p, barcode: e.target.value }))} className="h-8 text-sm" />
                     </div>
                   </div>
-                  {/* Settings options */}
-                  <div className="grid grid-cols-4 gap-3 pt-2">
-                    <div className="flex items-center gap-2">
-                      <input type="checkbox" checked={product.is_active} onChange={e => setProduct(p => ({ ...p, is_active: e.target.checked }))} id="active" className="rounded" />
-                      <label htmlFor="active" className="text-sm text-foreground">Active</label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input type="checkbox" checked={product.disabled} onChange={e => setProduct(p => ({ ...p, disabled: e.target.checked }))} id="disabled" className="rounded" />
-                      <label htmlFor="disabled" className="text-sm text-foreground">Disabled</label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input type="checkbox" checked={product.can_be_asset} onChange={e => setProduct(p => ({ ...p, can_be_asset: e.target.checked }))} id="can_be_asset" className="rounded" />
-                      <label htmlFor="can_be_asset" className="text-sm text-foreground">Can be Asset</label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input type="checkbox" checked={product.can_be_rmm} onChange={e => setProduct(p => ({ ...p, can_be_rmm: e.target.checked }))} id="can_be_rmm" className="rounded" />
-                      <label htmlFor="can_be_rmm" className="text-sm text-foreground">Can be RMM</label>
-                    </div>
                   </div>
-                </div>
               </div>
 
               {/* Short Description */}
@@ -307,8 +288,28 @@ export default function ProductDetail() {
                 />
               </div>
 
-              {/* Type, Condition, Category row */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {/* Settings checkboxes */}
+              <div className="grid grid-cols-4 gap-3 pt-2">
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" checked={product.is_active} onChange={e => setProduct(p => ({ ...p, is_active: e.target.checked }))} id="active" className="rounded" />
+                  <label htmlFor="active" className="text-sm text-foreground">Active</label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" checked={product.disabled} onChange={e => setProduct(p => ({ ...p, disabled: e.target.checked }))} id="disabled" className="rounded" />
+                  <label htmlFor="disabled" className="text-sm text-foreground">Disabled</label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" checked={product.can_be_asset} onChange={e => setProduct(p => ({ ...p, can_be_asset: e.target.checked }))} id="can_be_asset" className="rounded" />
+                  <label htmlFor="can_be_asset" className="text-sm text-foreground">Can be Asset</label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" checked={product.can_be_rmm} onChange={e => setProduct(p => ({ ...p, can_be_rmm: e.target.checked }))} id="can_be_rmm" className="rounded" />
+                  <label htmlFor="can_be_rmm" className="text-sm text-foreground">Can be RMM</label>
+                </div>
+              </div>
+
+              {/* Type and Condition side by side */}
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
                   <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
@@ -321,7 +322,11 @@ export default function ProductDetail() {
                     {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
-                <div className="md:col-span-2 space-y-2">
+              </div>
+
+              {/* Category fields side by side */}
+              <div className="grid grid-cols-2 gap-4 space-y-0">
+                <div className="space-y-2">
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
                   {/* L1 */}
                   <select
