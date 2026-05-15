@@ -131,7 +131,7 @@ export default function RecordWindowManager() {
       {/* Left: Alert indicators — always visible */}
       <div className="flex items-center gap-1.5 flex-shrink-0 mr-2">
         {/* Notifications */}
-        <div className="relative">
+        <div className="relative inline-block">
           <button
             onClick={() => setShowNotifPanel(o => !o)}
             title="Notifications"
