@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { useDraggable } from "@/hooks/useDraggable";
 import { base44 } from "@/api/base44Client";
-import { X, RefreshCw, Mail, Package, AlertCircle, Trash2 } from "lucide-react";
+import { X, RefreshCw, Mail, Package, AlertCircle, Trash2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import ProductPickerModal from "@/components/shared/ProductPickerModal";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -55,6 +56,9 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
   });
   const [saving, setSaving] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
+  const [showProductPicker, setShowProductPicker] = useState(false);
+  const [manualQty, setManualQty] = useState(1);
+  const [manualPrice, setManualPrice] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -79,6 +83,24 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
   }, []);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const handleAddProduct = (product) => {
+    const qty = manualQty || 1;
+    const price = manualPrice !== null ? manualPrice : product.sell_price || 0;
+    const newItem = {
+      description: product.name,
+      short_description: product.short_description || "",
+      qty,
+      price: parseFloat(price) || 0,
+      vat_rate: product.vat_rate || 20,
+      product_id: product.id,
+      product_type: product.product_type || "Physical",
+    };
+    set('line_items', [...form.line_items, newItem]);
+    setShowProductPicker(false);
+    setManualQty(1);
+    setManualPrice(null);
+  };
 
   const toggleDow = (d) => set('day_of_week', form.day_of_week.includes(d)
     ? form.day_of_week.filter(x => x !== d)
@@ -203,13 +225,44 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
             {loadingInvoice && <p className="text-xs text-blue-500 mt-1">Loading invoice...</p>}
           </div>
 
+          {/* Add Product Button */}
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowProductPicker(true)}
+              className="gap-1.5 text-xs"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Product
+            </Button>
+            <span className="text-xs text-muted-foreground">or select from categories</span>
+          </div>
+
+          {/* Manual qty/price inputs */}
+          {showProductPicker && (
+            <div className="border border-border rounded-lg p-3 bg-muted/30 space-y-2">
+              <p className="text-xs font-medium text-foreground">Select a product, then set quantity and optional custom price:</p>
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <label className="text-xs text-muted-foreground mb-1 block">Quantity</label>
+                  <Input type="number" min={1} value={manualQty} onChange={e => setManualQty(parseInt(e.target.value) || 1)} className="h-8 text-sm" />
+                </div>
+                <div className="flex-1">
+                  <label className="text-xs text-muted-foreground mb-1 block">Custom Price (optional)</label>
+                  <Input type="number" step="0.01" value={manualPrice || ""} onChange={e => setManualPrice(e.target.value ? parseFloat(e.target.value) : null)} placeholder="Uses product price if empty" className="h-8 text-sm" />
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Line Items Preview */}
           {form.line_items.length > 0 && (
             <div className="border border-border rounded-lg overflow-hidden">
               <div className="flex items-center justify-between px-3 py-2 bg-muted border-b border-border">
                 <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <Package className="h-3.5 w-3.5 text-blue-500" />
-                  Line Items Snapshot ({form.line_items.length})
+                  Line Items ({form.line_items.length})
                 </span>
                 <span className="text-xs text-muted-foreground">Total: £{totals.total.toFixed(2)}</span>
               </div>
@@ -312,7 +365,18 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Start Date</label>
-              <Input type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} />
+              <div className="flex gap-2">
+                <Input type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} className="flex-1" />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => set('start_date', new Date().toISOString().split('T')[0])}
+                  className="text-xs"
+                >
+                  Today
+                </Button>
+              </div>
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">End Date (optional)</label>
@@ -358,6 +422,13 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           </Button>
         </div>
       </div>
+
+      {showProductPicker && (
+        <ProductPickerModal
+          onSelect={handleAddProduct}
+          onClose={() => setShowProductPicker(false)}
+        />
+      )}
     </div>
   );
 }
