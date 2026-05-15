@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Bell } from "lucide-react";
 import { base44 } from "@/api/base44Client";
@@ -7,6 +7,7 @@ import NotificationPanel from "./NotificationPanel";
 export default function NotificationBell({ userEmail }) {
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const loadTimeoutRef = useRef(null);
 
   useEffect(() => {
     const load = async () => {
@@ -15,9 +16,18 @@ export default function NotificationBell({ userEmail }) {
         setUnreadCount(data.filter(n => !n.acknowledged_by).length);
       } catch {}
     };
+    
+    const debouncedLoad = () => {
+      if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+      loadTimeoutRef.current = setTimeout(load, 2000);
+    };
+    
     load();
-    const unsub = base44.entities.Notification.subscribe(load);
-    return () => unsub();
+    const unsub = base44.entities.Notification.subscribe(debouncedLoad);
+    return () => {
+      unsub();
+      if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+    };
   }, [userEmail]);
 
   return (
