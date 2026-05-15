@@ -390,7 +390,7 @@ export default function Invoices() {
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><PoundSterling className="h-6 w-6 text-blue-500" /> Invoices</h1>
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><PoundSterling className="h-6 w-6 text-primary" /> Invoices</h1>
           <div className="flex bg-muted rounded-lg p-0.5">
             <button onClick={() => setView("invoices")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "invoices" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Invoices</button>
             <button onClick={() => setView("payments")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "payments" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>All Payments</button>
@@ -419,7 +419,7 @@ export default function Invoices() {
               </div>
               <div>
                 <span className="text-muted-foreground">Net</span>
-                <p className="text-blue-600 font-semibold">£{pmtTotal.toFixed(2)}</p>
+                <p className="text-primary font-semibold">£{pmtTotal.toFixed(2)}</p>
               </div>
               <div>
                 <span className="text-muted-foreground">Transactions</span>
@@ -446,15 +446,15 @@ export default function Invoices() {
             <Copy className="h-4 w-4 mr-1" />{deduping ? "Removing..." : "Remove Duplicates"}
           </Button>
           <Button variant="outline" size="sm" className="border-green-600 text-green-600 hover:bg-green-50" onClick={() => setShowTakePayment(true)}><Wallet className="h-4 w-4 mr-1" /> Take Payment</Button>
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditInvoice(null); setShowModal(true); }}>
+          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { setEditInvoice(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Invoice
           </Button>
         </div>
       </div>
 
       {selected.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg flex-wrap">
-          <span className="text-sm font-medium text-blue-600">{selected.length} selected</span>
+        <div className="flex items-center gap-3 px-4 py-2 bg-primary/10 border border-primary/30 rounded-lg flex-wrap">
+          <span className="text-sm font-medium text-primary">{selected.length} selected</span>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Paid")}>Mark Paid</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Sent")}>Mark Sent</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Cancelled")}>Mark Cancelled</Button>
@@ -464,9 +464,9 @@ export default function Invoices() {
       )}
 
       {clientFilter && (
-        <div className="flex items-center gap-2 px-2 py-1 bg-blue-500/10 border border-blue-500/20 rounded-lg text-xs text-blue-600">
+        <div className="flex items-center gap-2 px-2 py-1 bg-primary/10 border border-primary/20 rounded-lg text-xs text-primary">
           <span>Filtered by client: <strong>{clients.find(c => c.id === clientFilter)?.company_name || clientFilter}</strong></span>
-          <button onClick={() => setClientFilter("")} className="ml-auto text-blue-500 hover:text-blue-700 font-medium">✕ Clear</button>
+          <button onClick={() => setClientFilter("")} className="ml-auto text-primary hover:text-primary/80 font-medium">✕ Clear</button>
         </div>
       )}
       <div className="space-y-2">
@@ -509,7 +509,7 @@ export default function Invoices() {
             <div className="flex gap-1 flex-wrap">
               {["All", "Draft", "Outstanding", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
                 <button key={s} onClick={() => setStatusFilter(s)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
               ))}
             </div>
           )}
@@ -556,7 +556,7 @@ export default function Invoices() {
                 : filtered.map(inv => (
                   <tr key={inv.id}
                    onClick={() => navigate(`/invoices/${inv.id}`)}
-                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(inv.id) ? "bg-blue-50 dark:bg-blue-900/10" : ""}`}>
+                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(inv.id) ? "bg-primary/10 dark:bg-primary/10" : ""}`}>
                      <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
                        <input type="checkbox" checked={selected.includes(inv.id)} onChange={() => toggleSelect(inv.id)} className="rounded" />
                      </td>
@@ -572,7 +572,7 @@ export default function Invoices() {
                     <td className={`px-4 ${py}`}>
                       <div className="flex gap-1 items-center">
                         {inv.ticket_id && (
-                         <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" onClick={(e) => { e.stopPropagation(); navigate(`/tickets/${inv.ticket_id}`); }} title="View linked ticket"><Ticket className="h-3.5 w-3.5" /></Button>
+                         <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={(e) => { e.stopPropagation(); navigate(`/tickets/${inv.ticket_id}`); }} title="View linked ticket"><Ticket className="h-3.5 w-3.5" /></Button>
                         )}
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
@@ -582,9 +582,9 @@ export default function Invoices() {
                            </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-44 bg-card z-50" style={{ zIndex: 9999 }}>
                             <DropdownMenuItem onClick={() => navigate(`/invoices/${inv.id}`)} className="text-foreground opacity-100">Edit</DropdownMenuItem>
-                            <DropdownMenuItem onClick={async (e) => { e.stopPropagation(); const cloned = { ...inv, id: undefined, invoice_number: "", status: "Draft", amount_paid: 0, payments: [], payment_audit_log: [] }; setEditInvoice(cloned); setShowModal(true); }} className="text-blue-500 opacity-100">Clone & Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={async (e) => { e.stopPropagation(); const cloned = { ...inv, id: undefined, invoice_number: "", status: "Draft", amount_paid: 0, payments: [], payment_audit_log: [] }; setEditInvoice(cloned); setShowModal(true); }} className="text-primary opacity-100">Clone & Edit</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} className="text-green-600 opacity-100">Record Payment</DropdownMenuItem>
-                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-blue-500 opacity-100">Manage Payments</DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-primary opacity-100">Manage Payments</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setRecurringInvoice(inv); }} className="text-purple-600 opacity-100">Make Recurring</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); if (confirm(`Delete invoice ${inv.invoice_number}?`)) base44.entities.Invoice.delete(inv.id).then(load); }} className="text-red-500 opacity-100">Delete</DropdownMenuItem>
                           </DropdownMenuContent>
@@ -628,7 +628,7 @@ export default function Invoices() {
                         {parseFloat(p.amount) < 0 ? "-" : "+"}£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}
                       </td>
                       <td className={`px-4 ${py}`}>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-500" onClick={() => { setSelectedPaymentInvoiceId(p.invoice_id); setManagePaymentsInvoice(invoices.find(inv => inv.id === p.invoice_id)); }} title="Manage Payment"><Settings className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => { setSelectedPaymentInvoiceId(p.invoice_id); setManagePaymentsInvoice(invoices.find(inv => inv.id === p.invoice_id)); }} title="Manage Payment"><Settings className="h-3.5 w-3.5" /></Button>
                       </td>
                     </tr>
                   ))
