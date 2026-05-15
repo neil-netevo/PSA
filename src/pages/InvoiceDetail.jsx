@@ -227,7 +227,7 @@ export default function InvoiceDetail() {
                 <Mail className="h-3.5 w-3.5" /> Send
               </Button>
             )}
-            <Button onClick={() => setShowRecurringModal(true)} disabled={isPaid} size="sm" variant="outline" className="border-orange-500 text-orange-600 hover:bg-orange-50">
+            <Button onClick={() => setShowRecurringModal(true)} size="sm" variant="outline" className="border-orange-500 text-orange-600 hover:bg-orange-50">
               <RefreshCw className="h-3.5 w-3.5" /> Recurring
             </Button>
             <Button onClick={() => setShowEditModal(true)} size="sm" variant="outline" className="gap-1.5">
