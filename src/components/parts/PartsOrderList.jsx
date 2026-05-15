@@ -70,7 +70,7 @@ function OrderMetaEditor({ order, onSaved, onCancel }) {
       </div>
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700 gap-1.5">
+        <Button size="sm" onClick={save} disabled={saving} className="bg-primary hover:bg-primary/90 gap-1.5">
           {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {saving ? 'Saving...' : 'Save Details'}
         </Button>
@@ -284,7 +284,7 @@ export default function PartsOrderList() {
                         title={step.charAt(0).toUpperCase() + step.slice(1)}
                         className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
                           idx <= currentStatusIdx
-                            ? 'bg-blue-600 text-white'
+                            ? 'bg-primary text-primary-foreground'
                             : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-300'
                         }`}
                       >
@@ -293,7 +293,7 @@ export default function PartsOrderList() {
                       <span className="text-[10px] text-muted-foreground capitalize">{step}</span>
                     </div>
                     {idx < STATUS_STEPS.length - 1 && (
-                      <div className={`flex-1 h-1 mx-1 mt-4 rounded ${idx < currentStatusIdx ? 'bg-blue-600' : 'bg-slate-200 dark:bg-slate-700'}`} />
+                      <div className={`flex-1 h-1 mx-1 mt-4 rounded ${idx < currentStatusIdx ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'}`} />
                     )}
                   </div>
                 ))}
