@@ -52,6 +52,7 @@ export default function InvoiceDetail() {
   const [invoice, setInvoice] = useState(null);
   const [client, setClient] = useState(null);
   const [clients, setClients] = useState([]);
+  const [paymentTermOptions, setPaymentTermOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -66,9 +67,21 @@ export default function InvoiceDetail() {
     Promise.all([
       base44.entities.Invoice.get(id),
       base44.entities.Client.list(),
-    ]).then(async ([inv, allClients]) => {
+      base44.entities.AppSetting.filter({ key: "payment_terms" }),
+    ]).then(async ([inv, allClients, termSettings]) => {
       setClients(allClients);
       setInvoice(inv);
+      if (termSettings[0]) {
+        try { setPaymentTermOptions(JSON.parse(termSettings[0].value || "[]")); } catch {}
+      } else {
+        setPaymentTermOptions([
+          { label: "Immediate", days: 0 },
+          { label: "7 Days", days: 7 },
+          { label: "14 Days", days: 14 },
+          { label: "30 Days", days: 30 },
+          { label: "60 Days", days: 60 },
+        ]);
+      }
       if (inv?.client_id) {
         const c = allClients.find(cl => cl.id === inv.client_id) || await base44.entities.Client.get(inv.client_id).catch(() => null);
         setClient(c || null);
@@ -247,8 +260,34 @@ export default function InvoiceDetail() {
                 <Input type="date" value={invoice.invoice_date} onChange={e => setInvoice(inv => ({ ...inv, invoice_date: e.target.value }))} className="h-8 text-sm" />
               </div>
               <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Payment Terms</label>
+                <select
+                  value={invoice.payment_terms || ""}
+                  onChange={e => {
+                    const selected = paymentTermOptions.find(t => t.label === e.target.value);
+                    const newTerm = e.target.value;
+                    let newDueDate = invoice.due_date || "";
+                    if (selected !== undefined && invoice.invoice_date) {
+                      const base = new Date(invoice.invoice_date);
+                      base.setDate(base.getDate() + selected.days);
+                      newDueDate = base.toISOString().split("T")[0];
+                    }
+                    setInvoice(inv => ({ ...inv, payment_terms: newTerm, due_date: newDueDate }));
+                  }}
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring h-8"
+                >
+                  <option value="">— Select Terms —</option>
+                  {paymentTermOptions.map(t => (
+                    <option key={t.label} value={t.label}>{t.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Due Date</label>
                 <Input type="date" value={invoice.due_date || ""} onChange={e => setInvoice(inv => ({ ...inv, due_date: e.target.value }))} className="h-8 text-sm" />
+                {invoice.payment_terms && (
+                  <p className="text-xs text-muted-foreground mt-1">Terms: {invoice.payment_terms}</p>
+                )}
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Client PO Ref</label>
