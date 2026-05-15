@@ -56,6 +56,10 @@ export default function ProductDetail() {
   };
 
   useEffect(() => {
+    if (!id) {
+      setLoading(false);
+      return;
+    }
     Promise.all([
       id === "new" ? Promise.resolve(null) : base44.entities.Product.get(id),
       base44.entities.ProductCategory.list(),

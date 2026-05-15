@@ -182,12 +182,11 @@ export default function Products() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("new") === "true") {
       const barcode = params.get("barcode") || "";
-      setEditProduct(barcode ? { barcode } : null);
-      setShowModal(true);
+      if (barcode) navigate("/products/new", { state: { barcode } });
       // Clean up URL without reloading
       window.history.replaceState({}, "", window.location.pathname);
     }
-  }, []);
+  }, [navigate]);
 
   const handleSort = (field) => {
     if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
