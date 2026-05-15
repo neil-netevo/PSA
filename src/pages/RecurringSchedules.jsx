@@ -50,9 +50,13 @@ export default function RecurringSchedules() {
 
   const editTemplateInvoice = async (s) => {
     if (s.reference_entity_type !== "Invoice") return;
+    if (!s.reference_entity_id) {
+      alert("This schedule has no template invoice. Please edit the schedule and select a source invoice first.");
+      return;
+    }
     const templates = await base44.entities.Invoice.filter({ id: s.reference_entity_id });
     const original = templates[0];
-    if (!original) { alert("Template invoice not found."); return; }
+    if (!original) { alert("Template invoice not found. It may have been deleted."); return; }
 
     // If the original has been paid or has payments, create a clean copy to use as the template
     const needsCopy = original.status === "Paid" || original.status === "Partial" ||
@@ -89,12 +93,16 @@ export default function RecurringSchedules() {
       alert("Only Invoice-type schedules can generate invoices here.");
       return;
     }
+    if (!s.reference_entity_id) {
+      alert("This schedule has no template invoice. Please edit the schedule and select a source invoice first.");
+      return;
+    }
     setGeneratingInvoice(s.id);
     try {
       // Load the template invoice
       const templates = await base44.entities.Invoice.filter({ id: s.reference_entity_id });
       const template = templates[0];
-      if (!template) { alert("Template invoice not found."); setGeneratingInvoice(null); return; }
+      if (!template) { alert("Template invoice not found. It may have been deleted."); setGeneratingInvoice(null); return; }
       // Get next invoice number
       const res = await base44.functions.invoke("getNextInvoiceNumber", {});
       const invoiceNumber = res.data?.invoice_number || `INV-${Date.now().toString().slice(-6)}`;
