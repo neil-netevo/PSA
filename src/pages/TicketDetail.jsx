@@ -548,7 +548,7 @@ Current Status: ${ticket.status}`,
 
 
 /* ── Comms & Logs section ── */
-function CommsSection({ ticketId, ticket, client, onStatusChange }) {
+function CommsSection({ ticketId, ticket, client, onStatusChange, onNotesCountChange }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
   const [noteType, setNoteType] = useState("private");
@@ -565,14 +565,19 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
-    if (ticketId) base44.entities.TicketNote.filter({ ticket_id: ticketId }, "-created_date").then(setNotes);
+    if (ticketId) base44.entities.TicketNote.filter({ ticket_id: ticketId }, "-created_date").then(n => {
+      setNotes(n);
+      if (onNotesCountChange) onNotesCountChange(n.length);
+    });
 
     // Real-time: auto-add inbound SMS replies as they arrive
     const unsubscribe = base44.entities.TicketNote.subscribe((event) => {
       if (event.type === "create" && event.data?.ticket_id === ticketId) {
         setNotes(prev => {
           if (prev.find(n => n.id === event.id)) return prev;
-          return [event.data, ...prev];
+          const updated = [event.data, ...prev];
+          if (onNotesCountChange) onNotesCountChange(updated.length);
+          return updated;
         });
       }
     });
@@ -913,7 +918,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange }) {
                     {note.send_status === "sent" && <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />}
                     {note.send_status === "failed" && <span className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{note.send_error || "Failed"}</span>}
                   </div>
-                  <button onClick={async () => { await base44.entities.TicketNote.delete(note.id); setNotes(prev => prev.filter(n => n.id !== note.id)); }}
+                  <button onClick={async () => { await base44.entities.TicketNote.delete(note.id); setNotes(prev => { const updated = prev.filter(n => n.id !== note.id); if (onNotesCountChange) onNotesCountChange(updated.length); return updated; }); }}
                     className="text-muted-foreground hover:text-red-500 transition-colors">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
