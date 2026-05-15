@@ -520,7 +520,7 @@ export default function Products() {
       </div>
       {pageView === "list" ? (
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
-      <div className="bg-card border border-border rounded-xl">
+      <div className="bg-card border border-border rounded-xl overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
