@@ -1,8 +1,6 @@
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 
-const LOGO_URL = "https://i.imgur.com/placeholder.png"; // will be fetched from settings
-
 async function fetchImageAsBase64(url) {
   try {
     const response = await fetch(url);
@@ -32,90 +30,114 @@ export async function generateProductSheetPDF(product, categoryName, logoUrl) {
   };
 
   const description = stripHtml(product.description || product.short_description || "");
+  const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  // Build meta rows only for fields that exist
+  const metaRows = [
+    product.condition   ? ['Condition',   product.condition]   : null,
+    product.product_type? ['Type',        product.product_type]: null,
+    product.warranty    ? ['Warranty',    product.warranty]    : null,
+    product.vendor      ? ['Vendor',      product.vendor]      : null,
+    product.sku         ? ['SKU',         product.sku]         : null,
+    product.barcode     ? ['Barcode',     product.barcode]     : null,
+  ].filter(Boolean);
+
+  const metaHtml = metaRows.map(([label, value]) => `
+    <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #e5e7eb;">
+      <span style="color:#6b7280; font-size:15px;">${label}</span>
+      <span style="font-weight:600; font-size:15px; color:#111; text-align:right; max-width:65%;">${value}</span>
+    </div>
+  `).join('');
 
   const htmlContent = `
     <html>
       <head>
         <style>
           * { box-sizing: border-box; margin: 0; padding: 0; }
-          body { font-family: Arial, sans-serif; padding: 40px; color: #111; background: #fff; font-size: 18px; }
-          .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #1e40af; padding-bottom: 20px; margin-bottom: 30px; }
-          .company-info { font-size: 16px; color: #444; line-height: 1.5; }
-          .company-name { font-size: 20px; font-weight: bold; color: #111; margin-bottom: 4px; }
-          .product-title { font-size: 30px; font-weight: bold; color: #1e40af; margin-bottom: 6px; }
-          .badge { display: inline-block; background: #e0e7ff; color: #1e40af; font-size: 14px; padding: 3px 10px; border-radius: 20px; margin-bottom: 20px; }
-          .product-body { display: flex; gap: 30px; margin-bottom: 30px; }
-          .product-image { width: 340px; height: 280px; object-fit: contain; border: 1px solid #e5e7eb; border-radius: 8px; background: #f9fafb; flex-shrink: 0; }
-          .product-image-placeholder { width: 340px; height: 280px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f3f4f6; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #9ca3af; font-size: 16px; }
-          .product-info { flex: 1; }
-          .description { font-size: 17px; color: #374151; line-height: 1.7; margin-bottom: 24px; }
-          .price-box { background: #f0fdf4; border: 2px solid #22c55e; border-radius: 10px; padding: 16px 20px; display: inline-block; margin-bottom: 20px; }
-          .price-label { font-size: 14px; color: #6b7280; margin-bottom: 4px; }
-          .price-value { font-size: 32px; font-weight: bold; color: #111; }
-          .price-inc { font-size: 15px; color: #6b7280; margin-top: 3px; }
-          .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-          .meta-item { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px 14px; }
-          .meta-label { font-size: 13px; color: #9ca3af; margin-bottom: 2px; }
-          .meta-value { font-size: 16px; font-weight: 600; color: #111; }
-          .footer { border-top: 2px solid #1e40af; padding-top: 16px; display: flex; justify-content: space-between; align-items: center; }
-          .footer-text { font-size: 14px; color: #6b7280; }
-          .footer-contact { font-size: 15px; color: #1e40af; font-weight: bold; }
+          body { font-family: Arial, sans-serif; color: #111; background: #fff; width: 1240px; }
         </style>
       </head>
       <body>
-        <!-- Header -->
-        <div class="header">
+        <!-- Blue header band -->
+        <div style="background:#1e3a8a; padding:28px 48px; display:flex; justify-content:space-between; align-items:center;">
           <div>
-            ${logoBase64 ? `<img src="${logoBase64}" style="height: 80px; margin-bottom: 10px; display: block;" />` : ""}
-            <div class="company-name">ClickIT Group Ltd</div>
-            <div class="company-info">
+            ${logoBase64
+              ? `<img src="${logoBase64}" style="height:70px; display:block; margin-bottom:8px;" />`
+              : `<div style="color:#fff; font-size:24px; font-weight:bold; margin-bottom:8px;">ClickIT Group Ltd</div>`
+            }
+            <div style="color:#bfdbfe; font-size:14px; line-height:1.6;">
               11 Brook Square, Rugeley, Staffs WS15 2DU<br>
-              Tel: 01543 755 030 &nbsp;|&nbsp; contact@clickitgroup.co.uk<br>
-              www.clickitgroup.co.uk
+              Tel: 01543 755 030 &nbsp;·&nbsp; contact@clickitgroup.co.uk
             </div>
           </div>
-          <div style="text-align: right; color: #6b7280; font-size: 15px;">
-            <div style="font-size: 20px; font-weight: bold; color: #1e40af; margin-bottom: 6px;">PRODUCT SHEET</div>
-            ${product.sku ? `<div>SKU: ${product.sku}</div>` : ""}
-            ${product.product_id ? `<div>ID: ${product.product_id}</div>` : ""}
-            <div style="margin-top: 6px; color: #9ca3af; font-size: 13px;">${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+          <div style="text-align:right;">
+            <div style="color:#fff; font-size:13px; letter-spacing:2px; text-transform:uppercase; opacity:0.7; margin-bottom:6px;">Product Sheet</div>
+            <div style="color:#fff; font-size:13px; opacity:0.7;">${today}</div>
+            ${product.product_id ? `<div style="color:#bfdbfe; font-size:13px; margin-top:4px;">Ref: ${product.product_id}</div>` : ''}
           </div>
         </div>
 
-        <!-- Product Title & Category -->
-        <div class="product-title">${product.name || ""}</div>
-        ${categoryName ? `<div class="badge">${categoryName}</div>` : ""}
+        <!-- Product name bar -->
+        <div style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:24px 48px;">
+          <div style="font-size:30px; font-weight:bold; color:#1e3a8a; margin-bottom:6px;">${product.name || ""}</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            ${categoryName ? `<span style="background:#dbeafe; color:#1e40af; font-size:13px; padding:3px 12px; border-radius:20px; font-weight:600;">${categoryName}</span>` : ''}
+            ${product.condition ? `<span style="background:#f1f5f9; color:#475569; font-size:13px; padding:3px 12px; border-radius:20px;">${product.condition}</span>` : ''}
+            ${product.product_type ? `<span style="background:#f1f5f9; color:#475569; font-size:13px; padding:3px 12px; border-radius:20px;">${product.product_type}</span>` : ''}
+          </div>
+        </div>
 
-        <!-- Product Body -->
-        <div class="product-body">
-          ${photoBase64
-            ? `<img src="${photoBase64}" class="product-image" />`
-            : `<div class="product-image-placeholder">No Image</div>`
-          }
-          <div class="product-info">
-            ${description ? `<div class="description">${description}</div>` : ""}
+        <!-- Main content -->
+        <div style="display:flex; gap:0; padding:0;">
 
-            <!-- Price -->
-            <div class="price-box">
-              <div class="price-label">Sell Price (ex. VAT)</div>
-              <div class="price-value">£${sellPrice.toFixed(2)}</div>
-              <div class="price-inc">Inc. VAT (${vatRate}%): £${priceIncVat.toFixed(2)}</div>
+          <!-- Left: Image -->
+          <div style="width:420px; flex-shrink:0; padding:36px 36px 36px 48px; border-right:1px solid #e2e8f0;">
+            ${photoBase64
+              ? `<img src="${photoBase64}" style="width:100%; max-height:320px; object-fit:contain; border-radius:8px; border:1px solid #e5e7eb; background:#f9fafb;" />`
+              : `<div style="width:100%; height:280px; border-radius:8px; border:1px solid #e5e7eb; background:#f3f4f6; display:flex; align-items:center; justify-content:center; color:#9ca3af; font-size:16px;">No Image Available</div>`
+            }
+
+            <!-- Price block below image -->
+            <div style="margin-top:28px; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;">
+              <div style="background:#1e3a8a; padding:10px 18px;">
+                <div style="color:#bfdbfe; font-size:12px; letter-spacing:1px; text-transform:uppercase;">Sell Price</div>
+              </div>
+              <div style="padding:16px 18px; background:#fff;">
+                <div style="font-size:44px; font-weight:bold; color:#111; line-height:1;">£${sellPrice.toFixed(2)}</div>
+                <div style="color:#6b7280; font-size:14px; margin-top:6px;">ex. VAT</div>
+                <div style="margin-top:12px; padding-top:12px; border-top:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center;">
+                  <span style="color:#6b7280; font-size:14px;">Inc. VAT (${vatRate}%)</span>
+                  <span style="font-size:20px; font-weight:600; color:#374151;">£${priceIncVat.toFixed(2)}</span>
+                </div>
+              </div>
             </div>
+          </div>
 
-            <!-- Meta -->
-            <div class="meta-grid">
-              ${product.condition ? `<div class="meta-item"><div class="meta-label">Condition</div><div class="meta-value">${product.condition}</div></div>` : ""}
-              ${product.product_type ? `<div class="meta-item"><div class="meta-label">Type</div><div class="meta-value">${product.product_type}</div></div>` : ""}
-              ${product.warranty ? `<div class="meta-item"><div class="meta-label">Warranty</div><div class="meta-value">${product.warranty}</div></div>` : ""}
-              ${product.vendor ? `<div class="meta-item"><div class="meta-label">Vendor</div><div class="meta-value">${product.vendor}</div></div>` : ""}
-            </div>
+          <!-- Right: Details -->
+          <div style="flex:1; padding:36px 48px 36px 36px;">
+
+            <!-- Description -->
+            ${description ? `
+              <div style="margin-bottom:28px;">
+                <div style="font-size:13px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#9ca3af; margin-bottom:10px;">Description</div>
+                <div style="font-size:16px; color:#374151; line-height:1.8;">${description}</div>
+              </div>
+            ` : ''}
+
+            <!-- Specifications -->
+            ${metaHtml ? `
+              <div>
+                <div style="font-size:13px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#9ca3af; margin-bottom:10px;">Specifications</div>
+                ${metaHtml}
+              </div>
+            ` : ''}
           </div>
         </div>
 
         <!-- Footer -->
-        <div class="footer">
-          <div class="footer-text">All prices subject to change. E&OE.</div>
-          <div class="footer-contact">contact@clickitgroup.co.uk &nbsp;|&nbsp; 01543 755 030</div>
+        <div style="border-top:3px solid #1e3a8a; padding:14px 48px; display:flex; justify-content:space-between; align-items:center; background:#f8fafc; margin-top:auto;">
+          <div style="color:#6b7280; font-size:13px;">All prices subject to change. E&OE. Prices shown exclusive of VAT unless stated.</div>
+          <div style="color:#1e3a8a; font-size:13px; font-weight:600;">www.clickitgroup.co.uk</div>
         </div>
       </body>
     </html>
@@ -125,7 +147,7 @@ export async function generateProductSheetPDF(product, categoryName, logoUrl) {
   container.innerHTML = htmlContent;
   container.style.position = 'absolute';
   container.style.left = '-9999px';
-  container.style.width = '1100px';
+  container.style.width = '1240px';
   document.body.appendChild(container);
 
   const canvas = await html2canvas(container, { scale: 2, logging: false, useCORS: true });
@@ -133,7 +155,7 @@ export async function generateProductSheetPDF(product, categoryName, logoUrl) {
 
   const pdf = new jsPDF('p', 'mm', 'a4');
   const pageWidth = 210;
-  const margin = 10;
+  const margin = 0;
   const imgWidth = pageWidth - margin * 2;
   const imgHeight = (canvas.height * imgWidth) / canvas.width;
   const imgData = canvas.toDataURL('image/png');
