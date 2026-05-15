@@ -77,7 +77,7 @@ export default function NotificationsPage() {
     for (let i = 0; i < unacknowledged.length; i += 3) {
       const batch = unacknowledged.slice(i, i + 3);
       await Promise.all(batch.map(n => 
-        base44.entities.Notification.update(n.id, { acknowledged_by: "support@clickit-uk.com", is_read: true })
+        base44.entities.Notification.update(n.id, { acknowledged_by: "support@clickit-uk.com", is_read: true }).catch(() => {})
       ));
       if (i + 3 < unacknowledged.length) {
         await new Promise(resolve => setTimeout(resolve, 400));
@@ -92,7 +92,7 @@ export default function NotificationsPage() {
     for (let i = 0; i < unread.length; i += 3) {
       const batch = unread.slice(i, i + 3);
       await Promise.all(batch.map(n => 
-        base44.entities.Notification.update(n.id, { is_read: true })
+        base44.entities.Notification.update(n.id, { is_read: true }).catch(() => {})
       ));
       if (i + 3 < unread.length) {
         await new Promise(resolve => setTimeout(resolve, 400));
@@ -114,7 +114,7 @@ export default function NotificationsPage() {
     if (!confirm(`Delete ${acknowledged.length} acknowledged notifications?`)) return;
     for (let i = 0; i < acknowledged.length; i += 3) {
       const batch = acknowledged.slice(i, i + 3);
-      await Promise.all(batch.map(n => base44.entities.Notification.delete(n.id)));
+      await Promise.all(batch.map(n => base44.entities.Notification.delete(n.id).catch(() => {})));
       if (i + 3 < acknowledged.length) {
         await new Promise(resolve => setTimeout(resolve, 400));
       }
@@ -145,7 +145,7 @@ export default function NotificationsPage() {
     for (let i = 0; i < ids.length; i += 3) {
       const batch = ids.slice(i, i + 3);
       await Promise.all(batch.map(id => 
-        base44.entities.Notification.update(id, { is_read: true })
+        base44.entities.Notification.update(id, { is_read: true }).catch(() => {})
       ));
       if (i + 3 < ids.length) {
         await new Promise(resolve => setTimeout(resolve, 400));
@@ -161,7 +161,7 @@ export default function NotificationsPage() {
     for (let i = 0; i < ids.length; i += 3) {
       const batch = ids.slice(i, i + 3);
       await Promise.all(batch.map(id => 
-        base44.entities.Notification.update(id, { acknowledged_by: "support@clickit-uk.com", is_read: true })
+        base44.entities.Notification.update(id, { acknowledged_by: "support@clickit-uk.com", is_read: true }).catch(() => {})
       ));
       if (i + 3 < ids.length) {
         await new Promise(resolve => setTimeout(resolve, 400));
@@ -177,7 +177,7 @@ export default function NotificationsPage() {
     const ids = [...selectedIds];
     for (let i = 0; i < ids.length; i += 3) {
       const batch = ids.slice(i, i + 3);
-      await Promise.all(batch.map(id => base44.entities.Notification.delete(id)));
+      await Promise.all(batch.map(id => base44.entities.Notification.delete(id).catch(() => {})));
       if (i + 3 < ids.length) {
         await new Promise(resolve => setTimeout(resolve, 400));
       }
