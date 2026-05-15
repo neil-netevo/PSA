@@ -330,20 +330,20 @@ export default function PartsOrderList() {
                     const allTicketIds = [...new Set((orderLines[order.id] || []).flatMap(l => l.linked_tickets || []))];
                     if (allTicketIds.length === 0) return null;
                     return (
-                      <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/20 flex-wrap">
-                        <TicketIcon className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
+                      <div className="flex items-center gap-2 px-3 py-2 bg-primary/10 dark:bg-primary/10 flex-wrap">
+                        <TicketIcon className="h-3.5 w-3.5 text-primary flex-shrink-0" />
                         <span className="text-xs text-muted-foreground">Linked tickets:</span>
                         {allTicketIds.map(tid => {
                           const t = tickets[tid];
                           return t ? (
                             <Link key={tid} to={`/tickets/${tid}`}
-                              className="text-xs font-medium text-blue-600 hover:underline bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 rounded">
+                              className="text-xs font-medium text-primary hover:underline bg-primary/10 dark:bg-primary/10 px-2 py-0.5 rounded">
                               #{t.ticket_number || tid.slice(-6)}
-                              {t.title && <span className="text-blue-500 font-normal"> – {t.title.slice(0, 30)}{t.title.length > 30 ? '…' : ''}</span>}
+                              {t.title && <span className="text-primary font-normal"> – {t.title.slice(0, 30)}{t.title.length > 30 ? '…' : ''}</span>}
                             </Link>
                           ) : (
                             <Link key={tid} to={`/tickets/${tid}`}
-                              className="text-xs font-medium text-blue-600 hover:underline bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 rounded">
+                              className="text-xs font-medium text-primary hover:underline bg-primary/10 dark:bg-primary/10 px-2 py-0.5 rounded">
                               #{tid.slice(-6)}
                             </Link>
                           );
