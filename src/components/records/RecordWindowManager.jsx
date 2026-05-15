@@ -127,9 +127,9 @@ export default function RecordWindowManager() {
   const hasAnyAlert = unreadNotifs > 0 || unreadSMS > 0 || unreadAlerts > 0;
 
   return (
-    <div className="flex-shrink-0 flex items-center gap-2 px-3 py-1.5 bg-card/95 backdrop-blur border-t border-border shadow-lg min-h-[38px]">
+    <div className="flex-shrink-0 flex items-center gap-2 px-3 py-1.5 bg-card/95 backdrop-blur border-t border-border shadow-lg min-h-[38px] relative">
       {/* Left: Alert indicators — always visible */}
-      <div className="flex items-center gap-1.5 flex-shrink-0 mr-2">
+      <div className="flex items-center gap-1.5 flex-shrink-0 mr-2 relative">
         {/* Notifications */}
         <div className="relative inline-block">
           <button
