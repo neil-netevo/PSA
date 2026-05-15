@@ -4,7 +4,7 @@ import { X, Ticket, CalendarDays, Clock, MapPin } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Link, useNavigate } from "react-router-dom";
 
-const TYPE_DOT = { Residential: "bg-green-500", Business: "bg-blue-500", Remote: "bg-purple-500" };
+const TYPE_DOT = { Residential: "bg-green-500", Business: "bg-primary", Remote: "bg-purple-500" };
 const TASKBAR_MAX = 8;
 
 function AppointmentBadge() {
