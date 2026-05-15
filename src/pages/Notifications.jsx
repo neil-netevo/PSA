@@ -177,9 +177,13 @@ export default function NotificationsPage() {
     if (!confirm('Clear all notifications for resolved tickets?')) return;
     try {
       const result = await base44.functions.invoke('clearResolvedTicketNotifications', {});
-      // Reload immediately for instant UI update
+      const clearedCount = result.data.cleared || 0;
+      // If backend didn't batch, do it client-side for large counts
+      if (clearedCount > 10) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
       await loadNotifications();
-      alert(result.data.message || `Cleared ${result.data.cleared || 0} notifications`);
+      alert(result.data.message || `Cleared ${clearedCount} notifications`);
     } catch (error) {
       alert('Failed to clear notifications: ' + error.message);
     }
