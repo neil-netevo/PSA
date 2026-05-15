@@ -7,7 +7,6 @@ import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import ProductFormModal from "@/components/products/ProductFormModal";
 import BulkCategoryModal from "@/components/products/BulkCategoryModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
@@ -63,8 +62,7 @@ export default function Products() {
   const [typeFilter, setTypeFilter] = useState("All");
   const [sortField, setSortField] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
-  const [showModal, setShowModal] = useState(false);
-  const [editProduct, setEditProduct] = useState(null);
+
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState([]);
   const [showTargetImport, setShowTargetImport] = useState(false);
@@ -86,9 +84,8 @@ export default function Products() {
     const source = products.find(p => p.id === selected[0]);
     if (!source) return;
     const { id, created_date, updated_date, created_by, ...rest } = source;
-    setEditProduct({ ...rest, name: `${rest.name} (Copy)`, sku: "", barcode: "", product_id: "", stock_quantity: 0, _isClone: true });
+    navigate("/products/new", { state: { clonedProduct: { ...rest, name: `${rest.name} (Copy)`, sku: "", barcode: "", product_id: "", stock_quantity: 0 } } });
     setSelected([]);
-    setShowModal(true);
   };
 
   const bulkDelete = async () => {
@@ -383,8 +380,8 @@ export default function Products() {
             onSetDefault={setDefault}
             defaultViewId={defaultViewId}
           />
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditProduct(null); setShowModal(true); }}>
-            <Plus className="h-4 w-4 mr-1" /> Add Product
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate("/products/new")}>
+           <Plus className="h-4 w-4 mr-1" /> Add Product
           </Button>
         </div>
       </div>
@@ -687,9 +684,6 @@ export default function Products() {
       )}
       {showTargetImport && (
         <TargetFTPImportModal onClose={() => setShowTargetImport(false)} onImported={() => { setShowTargetImport(false); load(); }} />
-      )}
-      {showModal && !vendorPopup && (
-        <ProductFormModal product={editProduct} categories={categories} onClose={() => { setShowModal(false); setEditProduct(null); }} onSave={() => { setShowModal(false); setEditProduct(null); load(); }} onVendorClick={setVendorPopup} />
       )}
       {vendorPopup && <VendorPopup vendor={vendorPopup} onClose={() => setVendorPopup(null)} />}
       {showBulkCategory && (

@@ -87,6 +87,7 @@ function AuthenticatedApp() {
         <Route path="/assets" element={<Assets />} />
         <Route path="/rmm" element={<RMM />} />
         <Route path="/products" element={<Products />} />
+        <Route path="/products/new" element={<ProductDetail />} />
         <Route path="/products/:id" element={<ProductDetail />} />
         <Route path="/epos" element={<EPOS />} />
         <Route path="/quotes" element={<Quotes />} />

@@ -10,7 +10,6 @@ import {
   ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Printer
 } from "lucide-react";
 import { printProductSheet } from "@/utils/productSheetPdf";
-import ProductFormModal from "@/components/products/ProductFormModal";
 
 /* ── Collapsible Section ── */
 function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children }) {
@@ -43,19 +42,26 @@ export default function ProductDetail() {
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
   const scrollBodyRef = useRef(null);
   const [showMoreBtn, setShowMoreBtn] = useState(false);
   const [generatingDesc, setGeneratingDesc] = useState(false);
   const [newSerial, setNewSerial] = useState("");
 
+  const defaults = {
+    name: "", sku: "", barcode: "", product_id: "", description: "", long_description: "",
+    product_type: "Physical", condition: "New", cost_price: 0, margin_percent: 0, sell_price: 0, discount_percent: 0,
+    vat_rate: 20, taxable: true, maintain_stock: true, stock_quantity: 0, min_stock_level: 0,
+    reorder_at: 0, desired_stock_level: 0, location: "", warranty: "", vendor: "", supplier: "",
+    pdf: "", is_active: true, disabled: false, can_be_asset: false, can_be_rmm: false
+  };
+
   useEffect(() => {
     Promise.all([
-      base44.entities.Product.get(id),
+      id === "new" ? Promise.resolve(null) : base44.entities.Product.get(id),
       base44.entities.ProductCategory.list(),
       base44.entities.Vendor.list()
     ]).then(([p, c, v]) => {
-      setProduct(p);
+      setProduct(id === "new" ? defaults : p);
       setCategories(c);
       setVendors(v);
       setLoading(false);
@@ -65,9 +71,19 @@ export default function ProductDetail() {
   const save = async () => {
     if (!product) return;
     setSaving(true);
-    await base44.entities.Product.update(product.id, product);
+    try {
+      if (product.id) {
+        await base44.entities.Product.update(product.id, product);
+        alert("Product saved!");
+      } else {
+        const created = await base44.entities.Product.create(product);
+        alert("Product created!");
+        navigate(`/products/${created.id}`);
+      }
+    } catch (err) {
+      alert("Error saving product: " + err.message);
+    }
     setSaving(false);
-    alert("Product saved!");
   };
 
   const [generatingShortDesc, setGeneratingShortDesc] = useState(false);
@@ -180,9 +196,10 @@ export default function ProductDetail() {
         {/* Top header bar */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/products")} className="h-8 w-8 p-0 flex-shrink-0">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
+          <Button variant="ghost" size="sm" onClick={() => navigate("/products")} className="h-8 w-8 p-0 flex-shrink-0">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          {id !== "new" && (
             <Button
               variant="ghost"
               size="sm"
@@ -192,9 +209,12 @@ export default function ProductDetail() {
             >
               <Minus className="h-4 w-4" />
             </Button>
+          )}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                <span className="text-sm font-medium text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1"><Package className="h-3.5 w-3.5" />{product.product_id || product.id?.slice(0, 6)}</span>
+                {id !== "new" && (
+                  <span className="text-sm font-medium text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1"><Package className="h-3.5 w-3.5" />{product.product_id || product.id?.slice(0, 6)}</span>
+                )}
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${product.is_active ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"}`}>
                   {product.is_active ? "Active" : "Inactive"}
                 </span>
@@ -207,17 +227,19 @@ export default function ProductDetail() {
                   </span>
                 )}
               </div>
-              <h1 className="text-base font-semibold text-foreground leading-tight truncate">{product.name}</h1>
+              <h1 className="text-base font-semibold text-foreground leading-tight truncate">{product.name || "New Product"}</h1>
             </div>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
-            <Button onClick={handlePrintProductSheet} size="sm" variant="outline" className="gap-1.5">
-              <Printer className="h-3.5 w-3.5" />
-              Product Sheet
-            </Button>
-            <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
+            {id !== "new" && (
+              <Button onClick={handlePrintProductSheet} size="sm" variant="outline" className="gap-1.5">
+                <Printer className="h-3.5 w-3.5" />
+                Product Sheet
+              </Button>
+            )}
+            <Button onClick={save} disabled={saving || !product.name} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              {saving ? "Saving..." : "Save Changes"}
+              {saving ? "Saving..." : id === "new" ? "Create Product" : "Save Changes"}
             </Button>
           </div>
         </div>
@@ -553,17 +575,7 @@ export default function ProductDetail() {
 
       </div>
 
-      {showEditModal && (
-        <ProductFormModal
-          product={product}
-          categories={categories}
-          onClose={() => setShowEditModal(false)}
-          onSave={() => {
-            setShowEditModal(false);
-            base44.entities.Product.get(id).then(setProduct);
-          }}
-        />
-      )}
+
     </div>
   );
 }
