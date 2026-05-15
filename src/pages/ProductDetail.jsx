@@ -199,7 +199,7 @@ export default function ProductDetail() {
         </div>
 
         {/* Scrollable body */}
-        <div ref={scrollBodyRef} className="flex-1 overflow-y-auto relative pb-[150vh]">
+        <div ref={scrollBodyRef} className="flex-1 overflow-y-auto relative">
 
           {/* Basic Info */}
           <CollapsibleSection icon={Package} title="Basic Information" color="text-blue-500" defaultOpen={true}>
