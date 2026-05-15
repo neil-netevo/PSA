@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import NotificationBell from "@/components/layout/NotificationBell";
 import TicketWindowManager from "@/components/tickets/TicketWindowManager";
+import RecordWindowManager from "@/components/records/RecordWindowManager";
 import CLIPopup from "@/components/layout/CLIPopup";
 import { useTillMode } from "@/hooks/useTillMode";
 
@@ -411,9 +412,10 @@ export default function AppLayout() {
             </Button>
           </div>
         </header>
-        <main className={`flex-1 overflow-y-auto bg-background transition-all ${hasWindows ? "pb-14" : ""}`}>
+        <main className="flex-1 overflow-hidden bg-background">
           <Outlet />
         </main>
+        <RecordWindowManager />
       </div>
       <TicketWindowManager clients={clients} />
       <CLIPopup clients={clients} />

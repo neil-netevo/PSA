@@ -90,7 +90,7 @@ export default function RecordWindowManager() {
   if (windows.length === 0) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-[200] flex items-center gap-2 px-4 py-2 bg-card/95 backdrop-blur border-t border-border shadow-lg flex-wrap">
+    <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 bg-card/95 backdrop-blur border-t border-border shadow-lg flex-wrap">
       <span className="text-xs text-muted-foreground font-medium mr-1 flex-shrink-0">Open:</span>
       {visibleItems.map(win => (
         <TaskbarItem 
