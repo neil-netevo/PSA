@@ -33,6 +33,7 @@ const DEFAULT_CLIENT_COLUMNS = [
 ];
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
+const CLIENT_TYPES = ["Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"];
 
 export default function Clients() {
   const navigate = useNavigate();
@@ -153,6 +154,11 @@ export default function Clients() {
 
   const bulkSetStatus = async (status) => {
     await Promise.all(selected.map(id => base44.entities.Client.update(id, { status })));
+    setSelected([]); load();
+  };
+
+  const bulkSetClientType = async (clientType) => {
+    await Promise.all(selected.map(id => base44.entities.Client.update(id, { client_type: clientType })));
     setSelected([]); load();
   };
 
@@ -365,6 +371,7 @@ export default function Clients() {
       <BulkActionBar count={selected.length} onClear={() => setSelected([])} actions={[
         { label: "Set Active", onClick: () => bulkSetStatus("Active") },
         { label: "Set Inactive", onClick: () => bulkSetStatus("Inactive") },
+        { label: "Set Type", submenu: CLIENT_TYPES.map(t => ({ label: t, onClick: () => bulkSetClientType(t) })) },
         { label: "Archive", icon: Archive, onClick: bulkArchive },
         { label: "Delete", icon: Trash2, onClick: bulkDelete, className: "text-red-500 border-red-300 hover:bg-red-50" },
       ]} />
