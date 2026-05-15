@@ -203,9 +203,6 @@ export default function ProductDetail() {
             </div>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
-            <Button onClick={() => setShowEditModal(true)} size="sm" variant="outline" className="gap-1.5">
-              <FileText className="h-3.5 w-3.5" /> Edit Details
-            </Button>
             <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save Changes"}
