@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart } from "lucide-react";
+import { useTheme } from "@/lib/ThemeContext";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Palette } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
 import WorkflowManager from "@/components/settings/WorkflowManager";
@@ -34,6 +35,7 @@ import { Input } from "@/components/ui/input";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export default function Settings() {
+  const { theme, changeTheme } = useTheme();
   const [tab, setTab] = useState("profile");
   const [statuses, setStatuses] = useState([]);
   const [workingHours, setWorkingHours] = useState([]);
@@ -90,6 +92,7 @@ export default function Settings() {
 
   const tabs = [
     { key: "profile", label: "My Profile", icon: UserCircle },
+    { key: "theme", label: "Theme", icon: Palette },
     { key: "syncro", label: "Syncro Sync", icon: RefreshCw },
     { key: "statuses", label: "Statuses", icon: Tag },
     { key: "workflows", label: "Workflows", icon: Tag },
@@ -134,6 +137,37 @@ export default function Settings() {
         <div className="p-6 space-y-6 max-w-6xl">
         {tab === "profile" && (
           <UserProfileSettings />
+        )}
+
+        {tab === "theme" && (
+          <div>
+            <h2 className="text-lg font-semibold text-foreground mb-4">Theme Settings</h2>
+            <div className="bg-card border border-border rounded-lg p-6 max-w-md">
+              <p className="text-sm text-muted-foreground mb-4">Choose your color scheme</p>
+              <div className="space-y-2">
+                <button
+                  onClick={() => changeTheme('light')}
+                  className={`w-full px-4 py-3 rounded-lg border-2 transition-colors text-left font-medium ${
+                    theme === 'light'
+                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400'
+                      : 'border-border hover:bg-muted'
+                  }`}
+                >
+                  ☀️ Light Mode
+                </button>
+                <button
+                  onClick={() => changeTheme('dark')}
+                  className={`w-full px-4 py-3 rounded-lg border-2 transition-colors text-left font-medium ${
+                    theme === 'dark'
+                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400'
+                      : 'border-border hover:bg-muted'
+                  }`}
+                >
+                  🌙 Dark Mode
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {tab === "statuses" && (
