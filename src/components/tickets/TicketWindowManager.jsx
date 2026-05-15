@@ -45,7 +45,7 @@ function AppointmentBadge() {
         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
           upcoming
             ? "bg-orange-100 border-orange-400 text-orange-700 dark:bg-orange-900/30 dark:border-orange-500 dark:text-orange-300 animate-pulse"
-            : "bg-blue-50 border-blue-300 text-blue-700 dark:bg-blue-900/20 dark:border-blue-600 dark:text-blue-300"
+            : "bg-primary/10 border-primary/30 text-primary dark:bg-primary/20 dark:border-primary/50"
         }`}
       >
         <CalendarDays className="h-3.5 w-3.5" />
@@ -57,7 +57,7 @@ function AppointmentBadge() {
         <div className="absolute bottom-full mb-2 left-0 w-72 bg-card border border-border rounded-xl shadow-2xl z-[300] overflow-hidden">
           <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-muted/50">
             <span className="text-xs font-semibold text-foreground">Today's Appointments</span>
-            <Link to="/calendar" onClick={() => setShowPopup(false)} className="text-xs text-blue-500 hover:underline">View all</Link>
+            <Link to="/calendar" onClick={() => setShowPopup(false)} className="text-xs text-primary hover:underline">View all</Link>
           </div>
           <div className="max-h-64 overflow-y-auto">
             {todayAppts.map(a => {
@@ -105,7 +105,7 @@ function TaskbarItem({ win, clients, onRestore, onClose }) {
       className={`flex items-center gap-1.5 max-w-[200px] px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors select-none
         ${win.minimised
           ? "bg-card border-border text-foreground hover:bg-muted"
-          : "bg-blue-600/15 border-blue-500/40 text-blue-600 hover:bg-blue-600/25"
+          : "bg-primary/15 border-primary/40 text-primary hover:bg-primary/25"
         }`}
       onClick={onRestore}
     >
