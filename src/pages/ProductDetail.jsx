@@ -60,16 +60,28 @@ export default function ProductDetail() {
       setLoading(false);
       return;
     }
-    Promise.all([
-      id === "new" ? Promise.resolve(null) : base44.entities.Product.get(id),
-      base44.entities.ProductCategory.list(),
-      base44.entities.Vendor.list()
-    ]).then(([p, c, v]) => {
-      setProduct(id === "new" ? defaults : p);
-      setCategories(c);
-      setVendors(v);
-      setLoading(false);
-    });
+    
+    (async () => {
+      try {
+        // Fetch product first
+        const p = id === "new" ? null : await base44.entities.Product.get(id);
+        setProduct(id === "new" ? defaults : p);
+        
+        // Stagger remaining requests to avoid rate limiting
+        await new Promise(resolve => setTimeout(resolve, 300));
+        const c = await base44.entities.ProductCategory.list();
+        setCategories(c);
+        
+        await new Promise(resolve => setTimeout(resolve, 300));
+        const v = await base44.entities.Vendor.list();
+        setVendors(v);
+        
+        setLoading(false);
+      } catch (err) {
+        console.error("Failed to load product data:", err);
+        setLoading(false);
+      }
+    })();
   }, [id]);
 
   const save = async () => {
