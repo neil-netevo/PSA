@@ -276,7 +276,7 @@ export default function ProductDetail() {
                     </div>
                   </div>
                   {/* Type & Condition */}
-                  <div className="grid grid-cols-3 gap-3 pt-2">
+                  <div className="grid grid-cols-2 gap-3 pt-2">
                     <div>
                       <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
                       <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
@@ -290,10 +290,6 @@ export default function ProductDetail() {
                         <option value="">— Select —</option>
                         {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
                       </select>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Location</label>
-                      <Input value={product.location || ""} onChange={e => setProduct(p => ({ ...p, location: e.target.value }))} className="h-8 text-sm" />
                     </div>
                   </div>
                   {/* Category */}
