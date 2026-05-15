@@ -64,9 +64,9 @@ export default function Contracts() {
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><FileText className="h-6 w-6 text-blue-500" /> Contracts</h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><FileText className="h-6 w-6 text-primary" /> Contracts</h1>
         {tab === "contracts" && (
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setEditContract(null); setShowModal(true); }}>
+          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { setEditContract(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Contract
           </Button>
         )}
@@ -75,7 +75,7 @@ export default function Contracts() {
       <div className="flex gap-1 border-b border-border">
         {[["contracts", FileText, "Contracts"], ["templates", LayoutTemplate, "Templates"]].map(([k, Icon, l]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`flex items-center gap-2 px-4 py-2 text-sm border-b-2 transition-colors ${tab === k ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            className={`flex items-center gap-2 px-4 py-2 text-sm border-b-2 transition-colors ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             <Icon className="h-4 w-4" />{l}
           </button>
         ))}
@@ -93,7 +93,7 @@ export default function Contracts() {
             </div>
             {["All", "Draft", "Active", "Expired", "Cancelled", "Pending Renewal"].map(s => (
               <button key={s} onClick={() => setStatusFilter(s)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
             ))}
           </div>
 

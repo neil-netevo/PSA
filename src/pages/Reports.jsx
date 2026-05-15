@@ -265,12 +265,12 @@ export default function Reports() {
   const tooltipStyle = { background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" };
   const tickStyle = { fill: "hsl(215 16% 47%)", fontSize: 11 };
 
-  if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-blue-500 rounded-full" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" /></div>;
 
   return (
     <div className="p-6 space-y-6 pb-32">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-blue-500" /> Reports</h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-primary" /> Reports</h1>
         <div className="flex items-center gap-3 flex-wrap">
           <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
             <input type="checkbox" checked={showYoYComparison} onChange={e => setShowYoYComparison(e.target.checked)} className="rounded" />
@@ -279,7 +279,7 @@ export default function Reports() {
           <div className="flex gap-1 flex-wrap">
             {PERIODS.map(p => (
               <button key={p.value} onClick={() => setPeriod(p.value)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${period === p.value ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${period === p.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
                 {p.label}
               </button>
             ))}
@@ -315,7 +315,7 @@ export default function Reports() {
       <div className="flex gap-1 border-b border-border overflow-x-auto">
          {[["overview", "Overview"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["security", "🔵 Security & Backup"]].map(([k, l]) => (
            <button key={k} onClick={() => setTab(k)}
-             className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
+             className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
          ))}
        </div>
 
@@ -450,8 +450,8 @@ export default function Reports() {
                </p>
                {showYoYComparison && (
                  <div className="flex gap-4 mb-3">
-                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-3 h-3 rounded-sm bg-blue-500" />{thisYear}</span>
-                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-3 h-3 rounded-sm bg-blue-200" />{thisYear - 1}</span>
+                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-3 h-3 rounded-sm bg-primary" />{thisYear}</span>
+                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-3 h-3 rounded-sm bg-primary/40" />{thisYear - 1}</span>
                  </div>
                )}
                <ResponsiveContainer width="100%" height={200}>
@@ -459,8 +459,8 @@ export default function Reports() {
                    <XAxis dataKey="date" tick={tickStyle} />
                    <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
                    <Tooltip contentStyle={tooltipStyle} formatter={(v, name) => [`£${Number(v).toFixed(2)}`, name === "thisYear" ? thisYear : thisYear - 1]} />
-                   <Bar dataKey="thisYear" fill="#3b82f6" radius={[4, 4, 0, 0]} name="thisYear" />
-                   {showYoYComparison && <Bar dataKey="lastYear" fill="#93c5fd" radius={[4, 4, 0, 0]} name="lastYear" />}
+                   <Bar dataKey="thisYear" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="thisYear" />
+                   {showYoYComparison && <Bar dataKey="lastYear" fill="hsl(var(--primary) / 0.4)" radius={[4, 4, 0, 0]} name="lastYear" />}
                  </BarChart>
                </ResponsiveContainer>
              </div>
@@ -678,7 +678,7 @@ export default function Reports() {
              ].map(f => (
                <div key={f.days} className="bg-muted p-3 rounded-lg">
                  <p className="text-xs text-muted-foreground">{f.label}</p>
-                 <p className="text-lg font-bold text-blue-500 mt-1">£{forecastRevenue(f.days).toFixed(2)}</p>
+                 <p className="text-lg font-bold text-primary mt-1">£{forecastRevenue(f.days).toFixed(2)}</p>
                </div>
              ))}
            </div>
@@ -776,7 +776,7 @@ export default function Reports() {
                   <th className="px-4 py-2 text-left w-10">#</th>
                   <th className="px-4 py-2 text-left">{topSellerView === "category" ? "Category" : "Product"}</th>
                   {topSellerView === "product" && <th className="px-4 py-2 text-left">SKU</th>}
-                  <th className={`px-4 py-2 text-right ${topSellerSort === "qty" ? "text-blue-600 font-semibold" : ""}`}>Units Sold</th>
+                  <th className={`px-4 py-2 text-right ${topSellerSort === "qty" ? "text-primary font-semibold" : ""}`}>Units Sold</th>
                   <th className={`px-4 py-2 text-right ${topSellerSort === "revenue" ? "text-green-600 font-semibold" : ""}`}>Revenue</th>
                 </tr>
               </thead>
@@ -787,7 +787,7 @@ export default function Reports() {
                     <td className="px-4 py-2.5 text-muted-foreground font-mono text-xs">{item.rank}</td>
                     <td className="px-4 py-2.5 font-medium text-foreground">{item.name}</td>
                     {topSellerView === "product" && <td className="px-4 py-2.5 text-muted-foreground text-xs font-mono">{item.sku || "—"}</td>}
-                    <td className="px-4 py-2.5 text-right font-semibold text-blue-600">{item.qty}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-primary">{item.qty}</td>
                     <td className="px-4 py-2.5 text-right font-semibold text-green-600">£{item.revenue.toFixed(2)}</td>
                   </tr>
                 ))}

@@ -139,10 +139,10 @@ export default function CRM() {
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Users className="h-6 w-6 text-blue-500" /> CRM</h1>
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Users className="h-6 w-6 text-primary" /> CRM</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Client communication pipeline & contact schedule</p>
         </div>
-        <Button onClick={() => { setEditTask(null); setShowModal(true); }} className="bg-blue-600 hover:bg-blue-700">
+        <Button onClick={() => { setEditTask(null); setShowModal(true); }} className="bg-primary hover:bg-primary/90">
           <Plus className="h-4 w-4 mr-1" /> New Task
         </Button>
       </div>
@@ -206,7 +206,7 @@ export default function CRM() {
                     </div>
                     <p className="text-sm font-medium text-foreground">{task.title}</p>
                     {client && (
-                      <Link to={`/clients/${client.id}`} className="text-xs text-blue-600 hover:underline flex items-center gap-1 mt-0.5">
+                       <Link to={`/clients/${client.id}`} className="text-xs text-primary hover:underline flex items-center gap-1 mt-0.5">
                         <Building2 className="h-3 w-3" /> {client.company_name}
                       </Link>
                     )}
@@ -224,7 +224,7 @@ export default function CRM() {
                           onClick={() => { setEditTask(task._auto ? { ...task, _auto: undefined, id: undefined, related_entity_type: "Contract", related_entity_id: task.contract_id } : task); setShowModal(true); }}>
                           Edit
                         </Button>
-                        <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700" onClick={() => handleComplete(task)}>
+                        <Button size="sm" className="h-7 text-xs bg-primary hover:bg-primary/90" onClick={() => handleComplete(task)}>
                           <CheckCircle2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
