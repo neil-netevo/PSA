@@ -47,20 +47,33 @@ export default function Settings() {
   const [newHoliday, setNewHoliday] = useState({ name: "", date: "" });
 
   useEffect(() => {
-    Promise.all([
-      base44.entities.StatusConfig.list(),
-      base44.entities.WorkingHours.list(),
-      base44.entities.Holiday.list(),
-      base44.entities.SLAPolicy.list(),
-      base44.entities.ProductCategory.list(),
-    ]).then(([s, wh, h, sla, cat]) => {
-      setStatuses(s);
-      setWorkingHours(wh.length ? wh : DAYS.map((_, i) => ({ day_of_week: i, is_working_day: i >= 1 && i <= 5, start_time: "09:00", end_time: "17:30", out_of_hours_rate: 1.5 })));
-      setHolidays(h);
-      setSLAPolicies(sla);
-      setCategories(cat);
-      setLoading(false);
-    });
+    const loadData = async () => {
+      try {
+        const s = await base44.entities.StatusConfig.list();
+        setStatuses(s);
+        await new Promise(r => setTimeout(r, 300));
+        
+        const wh = await base44.entities.WorkingHours.list();
+        setWorkingHours(wh.length ? wh : DAYS.map((_, i) => ({ day_of_week: i, is_working_day: i >= 1 && i <= 5, start_time: "09:00", end_time: "17:30", out_of_hours_rate: 1.5 })));
+        await new Promise(r => setTimeout(r, 300));
+        
+        const h = await base44.entities.Holiday.list();
+        setHolidays(h);
+        await new Promise(r => setTimeout(r, 300));
+        
+        const sla = await base44.entities.SLAPolicy.list();
+        setSLAPolicies(sla);
+        await new Promise(r => setTimeout(r, 300));
+        
+        const cat = await base44.entities.ProductCategory.list();
+        setCategories(cat);
+        setLoading(false);
+      } catch (err) {
+        console.error('Failed to load settings:', err);
+        setLoading(false);
+      }
+    };
+    loadData();
   }, []);
 
   const [users, setUsers] = useState([]);
