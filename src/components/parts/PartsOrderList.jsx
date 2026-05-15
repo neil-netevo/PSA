@@ -134,21 +134,37 @@ export default function PartsOrderList() {
 
   const createNewOrder = async (linkedTicketId = null) => {
     setCreating(true);
-    const allOrders = await base44.entities.PartsOrder.list('-created_date', 5000);
-    let max = 0;
-    allOrders.forEach(o => {
-      const m = o.order_number?.match(/^PO-(\d+)$/);
-      if (m) max = Math.max(max, parseInt(m[1], 10));
-    });
-    const orderNum = `PO-${String(max + 1).padStart(6, '0')}`;
-    const orderData = { order_number: orderNum, status: 'draft' };
-    if (linkedTicketId) {
-      orderData.linked_tickets = [linkedTicketId];
+    try {
+      const allOrders = await base44.entities.PartsOrder.list('-created_date', 5000);
+      let max = 0;
+      allOrders.forEach(o => {
+        const m = o.order_number?.match(/^PO-(\d+)$/);
+        if (m) max = Math.max(max, parseInt(m[1], 10));
+      });
+      const orderNum = `PO-${String(max + 1).padStart(6, '0')}`;
+      const orderData = { order_number: orderNum, status: 'draft' };
+      
+      if (linkedTicketId) {
+        orderData.linked_tickets = [linkedTicketId];
+        // Fetch ticket to populate notes from ticket description
+        const ticket = await base44.entities.Ticket.get(linkedTicketId);
+        if (ticket) {
+          const noteContent = [
+            ticket.title,
+            ticket.description,
+            ticket.ticket_number ? `Ticket: ${ticket.ticket_number}` : null,
+            ticket.client_id ? `Client: ${ticket.client_id}` : null
+          ].filter(Boolean).join('\n\n');
+          orderData.notes = noteContent;
+        }
+      }
+      
+      const newOrder = await base44.entities.PartsOrder.create(orderData);
+      setSelectedOrderId(newOrder.id);
+      setShowForm(true);
+    } finally {
+      setCreating(false);
     }
-    const newOrder = await base44.entities.PartsOrder.create(orderData);
-    setSelectedOrderId(newOrder.id);
-    setShowForm(true);
-    setCreating(false);
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
