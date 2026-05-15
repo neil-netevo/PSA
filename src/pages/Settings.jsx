@@ -120,7 +120,7 @@ export default function Settings() {
 
   return (
     <div className="flex h-[calc(100vh-52px)] pb-[38px]">
-      <div className="w-48 bg-card border-r border-border p-3 space-y-1 overflow-y-auto">
+      <div className="w-48 bg-card border-r border-border p-3 space-y-1">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-3">Settings</p>
         {tabs.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setTab(key)}
