@@ -689,7 +689,7 @@ export default function Products() {
         <TargetFTPImportModal onClose={() => setShowTargetImport(false)} onImported={() => { setShowTargetImport(false); load(); }} />
       )}
       {showModal && !vendorPopup && (
-        <ProductFormModal product={editProduct} categories={categories} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} onVendorClick={setVendorPopup} />
+        <ProductFormModal product={editProduct} categories={categories} onClose={() => { setShowModal(false); setEditProduct(null); }} onSave={() => { setShowModal(false); setEditProduct(null); load(); }} onVendorClick={setVendorPopup} />
       )}
       {vendorPopup && <VendorPopup vendor={vendorPopup} onClose={() => setVendorPopup(null)} />}
       {showBulkCategory && (
