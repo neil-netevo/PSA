@@ -23,7 +23,8 @@
         "Paid",
         "Overdue",
         "Cancelled",
-        "Partial"
+        "Partial",
+        "Write-off"
       ]
     },
     "invoice_date": {

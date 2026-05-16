@@ -248,7 +248,7 @@ export default function Invoices() {
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
-  const statusColors = { Draft: "slate", Sent: "blue", Paid: "green", Overdue: "red", Cancelled: "slate", Partial: "yellow" };
+  const statusColors = { Draft: "slate", Sent: "blue", Paid: "green", Overdue: "red", Cancelled: "slate", Partial: "yellow", "Write-off": "purple" };
 
   const printInvoice = (inv) => {
     const client = clients.find(c => c.id === inv.client_id);
@@ -403,7 +403,7 @@ export default function Invoices() {
               </div>
               <div>
                 <span className="text-muted-foreground">Outstanding</span>
-                <p className="text-yellow-600 font-semibold">£{filtered.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}</p>
+                <p className="text-yellow-600 font-semibold">£{filtered.filter(i => i.status !== "Write-off").reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}</p>
               </div>
             </div>
           )}
@@ -457,6 +457,7 @@ export default function Invoices() {
           <span className="text-sm font-medium text-primary">{selected.length} selected</span>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Paid")}>Mark Paid</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Sent")}>Mark Sent</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Write-off")}>Mark Write-off</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Cancelled")}>Mark Cancelled</Button>
           <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
           <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
@@ -507,7 +508,7 @@ export default function Invoices() {
           {/* Status buttons (invoices only) */}
           {view === "invoices" && (
             <div className="flex gap-1 flex-wrap">
-              {["All", "Draft", "Outstanding", "Paid", "Overdue", "Partial", "Cancelled"].map(s => (
+              {["All", "Draft", "Outstanding", "Paid", "Overdue", "Partial", "Write-off", "Cancelled"].map(s => (
                 <button key={s} onClick={() => setStatusFilter(s)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
               ))}
@@ -565,7 +566,7 @@ export default function Invoices() {
                     <td className={`px-4 ${py} text-muted-foreground`}>{inv.invoice_date}</td>
                     <td className={`px-4 ${py} text-muted-foreground`}>{inv.due_date || "-"}</td>
                     <td className={`px-4 ${py} font-medium text-foreground`}>£{(inv.total || 0).toFixed(2)}</td>
-                    <td className={`px-4 ${py} text-green-600`}>£{(inv.amount_paid || 0).toFixed(2)}</td>
+                    <td className={`px-4 ${py} text-green-600`}>{inv.status === "Write-off" ? "-" : `£${(inv.amount_paid || 0).toFixed(2)}`}</td>
                     <td className={`px-4 ${py}`}>
                       <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[inv.status] || "slate"}-500/20 text-${statusColors[inv.status] || "slate"}-600`}>{inv.status}</span>
                     </td>
