@@ -106,7 +106,7 @@ export default function AppLayout() {
   const visibleNavItems = navItems.filter(item => {
     if (!item.moduleKey) return true; // always visible (e.g. Notifications)
     if (userPermissions === null) return true; // not loaded yet or no record = show all
-    // If a permissions record exists, treat missing keys as false (not granted)
+    // Use explicit permission if set, otherwise deny access
     return userPermissions[item.moduleKey] === true;
   });
 
@@ -164,22 +164,26 @@ export default function AppLayout() {
         navigate(u.default_screen, { replace: true });
       }
       // Load this user's module permissions
-      if (u?.email) {
-        try {
-          const perms = await base44.entities.UserPermission.filter({ user_email: u.email });
-          if (perms.length > 0) {
-            setUserPermissions(perms[0].permissions || null);
-            setChatEnabled(perms[0].chat_enabled !== false); // default true if not set
-          } else {
-            // No explicit perm record — use role defaults (admin = all)
-            const role = u.role === "admin" ? "Admin" : "Technician";
-            setUserPermissions(ROLE_DEFAULTS[role] || ROLE_DEFAULTS.Technician);
-            setChatEnabled(true);
-          }
-        } catch {
-          setUserPermissions(null); // fallback: show all
-        }
-      }
+       if (u?.email) {
+         try {
+           const perms = await base44.entities.UserPermission.filter({ user_email: u.email });
+           if (perms.length > 0) {
+             // Merge user permissions with role defaults so all modules are visible (unless explicitly denied)
+             const role = perms[0].role || (u.role === "admin" ? "Admin" : "Technician");
+             const roleDefaults = ROLE_DEFAULTS[role] || ROLE_DEFAULTS.Technician;
+             const merged = { ...roleDefaults, ...perms[0].permissions };
+             setUserPermissions(merged);
+             setChatEnabled(perms[0].chat_enabled !== false); // default true if not set
+           } else {
+             // No explicit perm record — use role defaults (admin = all)
+             const role = u.role === "admin" ? "Admin" : "Technician";
+             setUserPermissions(ROLE_DEFAULTS[role] || ROLE_DEFAULTS.Technician);
+             setChatEnabled(true);
+           }
+         } catch {
+           setUserPermissions(null); // fallback: show all
+         }
+       }
     }).catch(() => {});
     // Fetch ALL clients for search and CLI matching
     base44.entities.Client.list('company_name', 5000).then(cl => {
