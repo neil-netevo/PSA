@@ -334,7 +334,15 @@ export default function InvoiceDetail() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
-                <select value={invoice.status} onChange={e => setInvoice(inv => ({ ...inv, status: e.target.value }))}
+                <select value={invoice.status} onChange={e => {
+                  const newStatus = e.target.value;
+                  const isNewWriteoff = newStatus.toLowerCase().trim().replace(/\s+/g, "") === "writeoff";
+                  setInvoice(inv => ({
+                    ...inv,
+                    status: newStatus,
+                    ...(isNewWriteoff ? { amount_paid: inv.total || 0 } : {})
+                  }));
+                }}
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
                   {invoiceStatuses.length > 0 
                     ? invoiceStatuses.map(s => <option key={s.id}>{s.name}</option>)
