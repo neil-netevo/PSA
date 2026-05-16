@@ -84,18 +84,31 @@ export default function Reports() {
   const [showYoYComparison, setShowYoYComparison] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      base44.entities.Sale.list("-created_date"),
-      base44.entities.Invoice.list("-invoice_date"),
-      base44.entities.Ticket.list("-created_date", 100),
-      base44.entities.Contract.list(),
-      base44.entities.Expense.list(),
-      base44.entities.Client.list(),
-      base44.entities.Product.list(),
-      base44.entities.ProductCategory.list()
-    ]).then(([s, inv, t, c, exp, cl, prod, cats]) => { 
-      setSales(s); setInvoices(inv); setTickets(t); setContracts(c); setExpenses(exp); setClients(cl); setProducts(prod); setCategories(cats); setLoading(false); 
-    });
+    const load = async () => {
+      try {
+        const s = await base44.entities.Sale.list("-created_date", 500);
+        setSales(s);
+        const inv = await base44.entities.Invoice.list("-invoice_date", 500);
+        setInvoices(inv);
+        const t = await base44.entities.Ticket.list("-created_date", 100);
+        setTickets(t);
+        const c = await base44.entities.Contract.list();
+        setContracts(c);
+        const exp = await base44.entities.Expense.list();
+        setExpenses(exp);
+        const cl = await base44.entities.Client.list();
+        setClients(cl);
+        const prod = await base44.entities.Product.list();
+        setProducts(prod);
+        const cats = await base44.entities.ProductCategory.list();
+        setCategories(cats);
+        setLoading(false);
+      } catch (err) {
+        console.error("Reports load error:", err);
+        setLoading(false);
+      }
+    };
+    load();
   }, []);
 
   const range = getPeriodRange(period);
