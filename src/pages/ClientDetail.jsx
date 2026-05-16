@@ -196,7 +196,6 @@ export default function ClientDetail() {
     if (balance <= 0) return false; // Fully paid or overpaid
     return i.due_date && new Date(i.due_date) < new Date();
   });
-  console.log("DEBUG: Overdue invoices count:", overdueInvoices.length, overdueInvoices.map(i => ({ number: i.invoice_number, status: i.status, isWriteOff: isWriteOff(i.status) })));
   const hasProblems = openCriticalTickets.length > 0 || overdueInvoices.length > 0;
 
   const parentClient = (Array.isArray(allClients) ? allClients : []).find(c => c.id === client.parent_client_id);
