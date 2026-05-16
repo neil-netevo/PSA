@@ -54,8 +54,10 @@ export default function InternalChat({ currentUser, chatPermission }) {
     if (!currentUser?.email) return;
     base44.entities.UserPermission.list()
       .then(perms => {
+        const seen = new Set();
         const others = perms
           .filter(p => p.user_email !== currentUser.email && p.chat_enabled !== false)
+          .filter(p => { if (seen.has(p.user_email)) return false; seen.add(p.user_email); return true; })
           .map(p => ({ email: p.user_email, color: p.chat_color || DEFAULT_COLOR }));
         setUsers(others);
       })
