@@ -41,28 +41,50 @@ export default function InternalChat({ currentUser, chatPermission }) {
   const dragMovedRef = useRef(false);
   const flashIntervalRef = useRef(null);
 
-  // Load user's chat colour
+  // Load user's chat colour + heartbeat last_seen
   useEffect(() => {
     if (!currentUser?.email) return;
-    base44.entities.UserPermission.filter({ user_email: currentUser.email })
-      .then(perms => { if (perms[0]?.chat_color) setMyColor(perms[0].chat_color); })
-      .catch(() => {});
+    let permId = null;
+
+    const heartbeat = async () => {
+      try {
+        const perms = await base44.entities.UserPermission.filter({ user_email: currentUser.email });
+        if (perms[0]) {
+          permId = perms[0].id;
+          if (!myColor || myColor === DEFAULT_COLOR) {
+            if (perms[0].chat_color) setMyColor(perms[0].chat_color);
+          }
+          await base44.entities.UserPermission.update(permId, { last_seen: new Date().toISOString() });
+        }
+      } catch {}
+    };
+
+    heartbeat();
+    const interval = setInterval(heartbeat, 60000);
+    return () => clearInterval(interval);
   }, [currentUser?.email]);
 
-  // Load all chat-enabled users (excluding self)
-  useEffect(() => {
+  // Load all chat-enabled users who are live (seen in last 5 min), excluding self
+  const loadUsers = useCallback(async () => {
     if (!currentUser?.email) return;
-    base44.entities.UserPermission.list()
-      .then(perms => {
-        const seen = new Set();
-        const others = perms
-          .filter(p => p.user_email !== currentUser.email && p.chat_enabled !== false)
-          .filter(p => { if (seen.has(p.user_email)) return false; seen.add(p.user_email); return true; })
-          .map(p => ({ email: p.user_email, color: p.chat_color || DEFAULT_COLOR }));
-        setUsers(others);
-      })
-      .catch(() => {});
+    try {
+      const perms = await base44.entities.UserPermission.list();
+      const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+      const seen = new Set();
+      const others = perms
+        .filter(p => p.user_email !== currentUser.email && p.chat_enabled !== false)
+        .filter(p => p.last_seen && new Date(p.last_seen) > fiveMinAgo)
+        .filter(p => { if (seen.has(p.user_email)) return false; seen.add(p.user_email); return true; })
+        .map(p => ({ email: p.user_email, color: p.chat_color || DEFAULT_COLOR }));
+      setUsers(others);
+    } catch {}
   }, [currentUser?.email]);
+
+  useEffect(() => {
+    loadUsers();
+    const interval = setInterval(loadUsers, 60000);
+    return () => clearInterval(interval);
+  }, [loadUsers]);
 
   const startFlash = (sender) => {
     setFlashingSender(sender);

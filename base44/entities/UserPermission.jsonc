@@ -50,6 +50,11 @@
     "chat_color": {
       "type": "string",
       "title": "Chat Bubble Colour"
+    },
+    "last_seen": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Seen"
     }
   },
   "required": [
