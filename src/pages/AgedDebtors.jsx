@@ -22,8 +22,8 @@ export default function AgedDebtors() {
         // Build aged debtors list
           const debtors = allInvoices
             .filter(inv => {
-              const status = (inv.status || "").toLowerCase().trim();
-              return !["paid", "cancelled", "write-off", "writeoff"].includes(status);
+              const status = (inv.status || "").toLowerCase().trim().replace(/\s+/g, "");
+              return !["paid", "cancelled", "writeoff"].includes(status);
             })
            .map(inv => {
             const client = allClients.find(c => c.id === inv.client_id);
@@ -47,7 +47,10 @@ export default function AgedDebtors() {
               payment_terms: client?.payment_terms || "-",
             };
           })
-          .filter(d => d.outstanding > 0 && !["paid", "cancelled", "write-off", "writeoff"].includes((d.status || "").toLowerCase().trim()));
+          .filter(d => {
+            const status = (d.status || "").toLowerCase().trim().replace(/\s+/g, "");
+            return d.outstanding > 0 && !["paid", "cancelled", "writeoff"].includes(status);
+          });
 
         setData(debtors);
       } catch (err) {
