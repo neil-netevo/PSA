@@ -164,7 +164,13 @@ export default function InternalChat({ currentUser, chatPermission }) {
       setFlashingSender(null);
       setFlashOn(false);
       if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
-      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 80);
+    }
+  }, [minimised]);
+
+  // Scroll to bottom whenever messages change or chat opens
+  useEffect(() => {
+    if (!minimised) {
+      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
     }
   }, [minimised, selectedChannel, allMessages]);
 
