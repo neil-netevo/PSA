@@ -45,7 +45,21 @@ export default function Settings() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [hasSettingsAccess, setHasSettingsAccess] = useState(true);
 
+
+  useEffect(() => {
+    base44.auth.me().then(async (u) => {
+      if (u?.email) {
+        try {
+          const perms = await base44.entities.UserPermission.filter({ user_email: u.email });
+          if (perms.length > 0 && perms[0].permissions) {
+            setHasSettingsAccess(perms[0].permissions.settings !== false);
+          }
+        } catch {}
+      }
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     const loadData = async () => {
@@ -125,13 +139,15 @@ export default function Settings() {
     { key: "product_types", label: "Product Types", icon: Tag },
   ];
 
+  const visibleTabs = hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile");
+
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" /></div>;
 
   return (
     <div className="flex h-[calc(100vh-52px)] pb-[38px] overflow-hidden">
       <div className="w-48 bg-card border-r border-border p-3 space-y-1 flex-shrink-0 overflow-y-auto">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-3">Settings</p>
-        {tabs.map(({ key, label, icon: Icon }) => (
+        {visibleTabs.map(({ key, label, icon: Icon }) => (
           <button key={key} onClick={() => setTab(key)}
             className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${tab === key ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
             <Icon className="h-4 w-4" />{label}
