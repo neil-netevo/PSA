@@ -6,13 +6,14 @@ import { Input } from "@/components/ui/input";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
-  RefreshCw, Ticket, CheckCircle, AlertCircle
+  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin
 } from "lucide-react";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
+import { logOutboundCall } from "@/lib/logOutboundCall";
 
 const STATUS_COLORS = {
   Draft: "bg-slate-500/15 text-slate-600 border-slate-500/30",
@@ -22,6 +23,57 @@ const STATUS_COLORS = {
   Cancelled: "bg-slate-500/15 text-slate-500 border-slate-500/30",
   Partial: "bg-yellow-500/15 text-yellow-600 border-yellow-500/30",
 };
+
+/* ── Client Sidebar ── */
+function ClientSidebar({ client, invoice }) {
+  const navigate = useNavigate();
+
+  return (
+    <div className="space-y-0 divide-y divide-border">
+      {/* Customer */}
+      <div className="p-4">
+        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Customer</p>
+        {client ? (
+          <div className="space-y-1.5">
+            <button onClick={() => navigate(`/clients/${client.id}`)} className="text-sm font-semibold text-blue-600 hover:underline block">{client.company_name}</button>
+            {(client.first_name || client.last_name) && (
+              <div className="flex items-center gap-1.5 text-xs text-foreground">
+                <User className="h-3 w-3 text-muted-foreground" />{client.first_name} {client.last_name}
+              </div>
+            )}
+            {client.phone && (
+              <a href={`tel:${client.phone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.phone, client.company_name)}>
+                <Phone className="h-3 w-3 text-muted-foreground" />{client.phone}
+              </a>
+            )}
+            {client.mobile && (
+              <a href={`tel:${client.mobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.mobile, client.company_name)}>
+                <Phone className="h-3 w-3 text-muted-foreground" />{client.mobile} <span className="text-muted-foreground">(mob)</span>
+              </a>
+            )}
+            {client.email && (
+              <a href={`mailto:${client.email}`} className="flex items-center gap-1.5 text-xs text-blue-500 hover:underline">
+                <Mail className="h-3 w-3" />{client.email}
+              </a>
+            )}
+            {(client.address_line1 || client.city) && (
+              <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                <MapPin className="h-3 w-3 mt-0.5 flex-shrink-0" />
+                <span>{[client.address_line1, client.city, client.postcode].filter(Boolean).join(", ")}</span>
+              </div>
+            )}
+            {client.client_type && (
+              <span className="inline-block mt-1 text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{client.client_type}</span>
+            )}
+            {client.notes && <p className="text-xs text-muted-foreground pt-1 border-t border-border mt-1">{client.notes}</p>}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">No client assigned</p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /* ── Collapsible Section ── */
 function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children }) {
@@ -173,6 +225,11 @@ export default function InvoiceDetail() {
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
+
+      {/* ── Left Sidebar ── */}
+      <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
+        <ClientSidebar client={client} invoice={invoice} />
+      </div>
 
       {/* ── Main content ── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
