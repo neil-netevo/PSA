@@ -282,50 +282,42 @@ export default function InternalChat({ currentUser, chatPermission }) {
 
   const chatHeader = (
     <div
-      className="flex items-center gap-1.5 px-3 py-3 cursor-grab active:cursor-grabbing flex-shrink-0 border-b border-border"
+      className="flex items-center gap-1.5 px-2.5 py-2 cursor-grab active:cursor-grabbing flex-shrink-0 border-b border-border"
       style={{ backgroundColor: myColor }}
       onMouseDown={onMouseDown}
     >
-      <GripHorizontal className="h-3.5 w-3.5 text-white opacity-60" />
-      <MessageSquare className="h-3.5 w-3.5 text-white" />
-      <span className="text-white text-xs font-semibold flex-1 truncate">Chat</span>
+      <GripHorizontal className="h-3 w-3 text-white opacity-60" />
+      <MessageSquare className="h-3 w-3 text-white" />
+      <span className="text-white text-[11px] font-semibold flex-1 truncate">Chat</span>
       <button
         onMouseDown={e => e.stopPropagation()}
         onClick={() => setPinned(v => !v)}
         className="text-white hover:opacity-70 p-0.5 rounded transition-opacity"
         title={pinned ? "Unpin (closes on click-away)" : "Pin open (stays open)"}
       >
-        {pinned ? <Pin className="h-3 w-3" /> : <PinOff className="h-3 w-3 opacity-50" />}
+        {pinned ? <Pin className="h-2.5 w-2.5" /> : <PinOff className="h-2.5 w-2.5 opacity-50" />}
       </button>
       <button
         onMouseDown={e => e.stopPropagation()}
         onClick={() => { setMinimised(true); setDocked(false); }}
         className="text-white hover:opacity-70 p-0.5 rounded transition-opacity"
       >
-        <Minus className="h-3.5 w-3.5" />
+        <Minus className="h-3 w-3" />
       </button>
     </div>
   );
 
-  const channelSidebar = (
-    <div className="w-36 flex flex-col border-r border-border bg-muted/40 flex-shrink-0 overflow-y-auto">
-      {chatHeader}
+  const channelList = (
+    <div className="flex-shrink-0 border-b border-border bg-muted/40 px-2 py-1.5 space-y-1 max-h-20 overflow-y-auto">
       <button
         onClick={() => setSelectedChannel("general")}
-        className={`flex items-center gap-2 px-3 py-2.5 text-sm transition-colors text-left ${isGeneral ? "bg-card font-semibold text-foreground border-r-2" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}
-        style={isGeneral ? { borderRightColor: myColor } : {}}
+        className={`w-full flex items-center gap-1.5 px-2 py-1.5 text-xs transition-colors text-left rounded ${isGeneral ? "bg-primary text-white font-semibold" : "text-muted-foreground hover:bg-card"}`}
       >
-        <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
-          <Users className="h-3 w-3 text-primary" />
+        <div className="h-5 w-5 rounded-full bg-primary/40 flex items-center justify-center flex-shrink-0">
+          <Users className="h-2.5 w-2.5 text-primary" />
         </div>
-        <span className="flex-1 truncate text-xs">Everyone</span>
+        <span className="flex-1 truncate">Everyone</span>
       </button>
-
-      {users.length > 0 && (
-        <div className="px-3 py-1">
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Direct</p>
-        </div>
-      )}
 
       {users.map(u => {
         const channel = `dm:${u.email}`;
@@ -335,61 +327,43 @@ export default function InternalChat({ currentUser, chatPermission }) {
           <button
             key={u.email}
             onClick={() => setSelectedChannel(channel)}
-            className={`flex items-center gap-2 px-3 py-2.5 text-sm transition-colors text-left ${active ? "bg-card font-semibold text-foreground border-r-2" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}
-            style={active ? { borderRightColor: u.color } : {}}
+            className={`w-full flex items-center gap-1.5 px-2 py-1.5 text-xs transition-colors text-left rounded ${active ? "font-semibold text-white" : "text-muted-foreground hover:bg-card"}`}
+            style={active ? { backgroundColor: u.color } : {}}
           >
             <div className="relative flex-shrink-0">
-              <Avatar name={u.name} email={u.email} color={u.color} size={6} />
-              <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 border border-card" />
+              <Avatar name={u.name} email={u.email} color={u.color} size={5} />
+              <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-green-500 border border-card" />
             </div>
-            <span className="flex-1 truncate text-xs capitalize">{u.name}</span>
+            <span className="flex-1 truncate capitalize">{u.name}</span>
             {unreadCount > 0 && (
-              <span className="text-[10px] font-bold rounded-full px-1 py-0.5 text-white flex-shrink-0" style={{ backgroundColor: u.color }}>{unreadCount}</span>
+              <span className="text-[9px] font-bold rounded-full px-1 text-white flex-shrink-0" style={{ backgroundColor: u.color, minWidth: "14px" }}>
+                {unreadCount}
+              </span>
             )}
           </button>
         );
       })}
-
-      {users.length === 0 && (
-        <p className="px-3 py-2 text-[10px] text-muted-foreground italic">No one else online</p>
-      )}
     </div>
   );
 
   const messageArea = (
-    <div className="flex-1 flex flex-col min-w-0">
-      <div className="px-3 py-2.5 border-b border-border bg-card flex-shrink-0 flex items-center gap-2">
-        {!isGeneral && dmUser ? (
-          <div className="relative flex-shrink-0">
-            <Avatar name={dmUser.name} email={dmUser.email} color={dmUser.color} size={6} />
-            <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 border border-card" />
-          </div>
-        ) : (
-          <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
-            <Users className="h-3 w-3 text-primary" />
-          </div>
-        )}
-        <span className="font-semibold text-sm text-foreground flex-1">{channelLabel}</span>
-        {!isGeneral && <span className="text-xs text-green-500 font-medium">● online</span>}
-        {docked && <span className="text-[10px] text-muted-foreground">drag header to float</span>}
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-background">
+    <div className="flex-1 flex flex-col min-w-0 bg-background">
+      <div className="flex-1 overflow-y-auto p-2 space-y-2 min-h-0">
         {messages.length === 0 && (
-          <p className="text-center text-xs text-muted-foreground mt-6">
-            {isGeneral ? "No messages yet. Say hello! 👋" : `Start a conversation 👋`}
+          <p className="text-center text-[10px] text-muted-foreground mt-2">
+            {isGeneral ? "No messages yet 👋" : `Start conversation 👋`}
           </p>
         )}
         {messages.map((msg) => {
           const isMe = msg.sender_email === currentUser?.email;
           return (
-            <div key={msg.id} className={`flex gap-2 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
-              <Avatar name={msg.sender_name} email={msg.sender_email} color={msg.sender_color} size={6} />
-              <div className={`max-w-[75%] flex flex-col gap-0.5 ${isMe ? "items-end" : "items-start"}`}>
-                <span className="text-[10px] text-muted-foreground px-1">
-                  {isMe ? "You" : msg.sender_name || msg.sender_email?.split("@")[0]}
+            <div key={msg.id} className={`flex gap-1 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
+              <Avatar name={msg.sender_name} email={msg.sender_email} color={msg.sender_color} size={4} />
+              <div className={`max-w-[70%] flex flex-col gap-0.5 ${isMe ? "items-end" : "items-start"}`}>
+                <span className="text-[8px] text-muted-foreground px-1 leading-tight">
+                  {isMe ? "You" : msg.sender_name?.split(" ")[0] || msg.sender_email?.split("@")[0]}
                 </span>
-                <div className="px-3 py-2 rounded-2xl text-sm leading-snug break-words text-white"
+                <div className="px-2 py-1 rounded-lg text-[10px] leading-snug break-words text-white"
                   style={{ backgroundColor: msg.sender_color || DEFAULT_COLOR }}>
                   {msg.message}
                 </div>
@@ -400,10 +374,10 @@ export default function InternalChat({ currentUser, chatPermission }) {
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="flex items-center gap-2 p-3 border-t border-border bg-card flex-shrink-0">
+      <div className="flex items-center gap-1.5 p-2 border-t border-border bg-card flex-shrink-0">
         <input
-          className="flex-1 bg-muted rounded-xl px-3 py-2 text-sm outline-none text-foreground placeholder:text-muted-foreground"
-          placeholder={isGeneral ? "Message everyone..." : `Message ${dmEmail?.split("@")[0]}...`}
+          className="flex-1 bg-muted rounded-lg px-2 py-1.5 text-xs outline-none text-foreground placeholder:text-muted-foreground"
+          placeholder="Message..."
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -412,27 +386,136 @@ export default function InternalChat({ currentUser, chatPermission }) {
         <button
           onClick={sendMessage}
           disabled={!input.trim()}
-          className="p-2 rounded-xl text-white disabled:opacity-40 transition-all hover:scale-105 active:scale-95"
+          className="p-1.5 rounded-lg text-white disabled:opacity-40 transition-all hover:scale-105 active:scale-95 flex-shrink-0"
           style={{ backgroundColor: myColor }}
         >
-          <Send className="h-4 w-4" />
+          <Send className="h-3 w-3" />
         </button>
       </div>
     </div>
   );
 
-  const expandedPanel = (
+  const floatingPanel = (
     <div className="bg-card border border-border rounded-xl shadow-2xl flex overflow-hidden w-full h-full">
-      {channelSidebar}
-      {messageArea}
+      {/* Sidebar: channel list for floating */}
+      <div className="w-36 flex flex-col border-r border-border bg-muted/40 flex-shrink-0 overflow-y-auto">
+        {chatHeader}
+        <button
+          onClick={() => setSelectedChannel("general")}
+          className={`flex items-center gap-2 px-3 py-2.5 text-sm transition-colors text-left ${isGeneral ? "bg-card font-semibold text-foreground border-r-2" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}
+          style={isGeneral ? { borderRightColor: myColor } : {}}
+        >
+          <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+            <Users className="h-3 w-3 text-primary" />
+          </div>
+          <span className="flex-1 truncate text-xs">Everyone</span>
+        </button>
+
+        {users.length > 0 && (
+          <div className="px-3 py-1">
+            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Direct</p>
+          </div>
+        )}
+
+        {users.map(u => {
+          const channel = `dm:${u.email}`;
+          const active = selectedChannel === channel;
+          const unreadCount = dmUnreadCount(u.email);
+          return (
+            <button
+              key={u.email}
+              onClick={() => setSelectedChannel(channel)}
+              className={`flex items-center gap-2 px-3 py-2.5 text-sm transition-colors text-left ${active ? "bg-card font-semibold text-foreground border-r-2" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}
+              style={active ? { borderRightColor: u.color } : {}}
+            >
+              <div className="relative flex-shrink-0">
+                <Avatar name={u.name} email={u.email} color={u.color} size={6} />
+                <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 border border-card" />
+              </div>
+              <span className="flex-1 truncate text-xs capitalize">{u.name}</span>
+              {unreadCount > 0 && (
+                <span className="text-[10px] font-bold rounded-full px-1 py-0.5 text-white flex-shrink-0" style={{ backgroundColor: u.color }}>{unreadCount}</span>
+              )}
+            </button>
+          );
+        })}
+
+        {users.length === 0 && (
+          <p className="px-3 py-2 text-[10px] text-muted-foreground italic">No one else online</p>
+        )}
+      </div>
+
+      {/* Full message area for floating */}
+      <div className="flex-1 flex flex-col min-w-0 bg-background">
+        <div className="px-3 py-2.5 border-b border-border bg-card flex-shrink-0 flex items-center gap-2">
+          {!isGeneral && dmUser ? (
+            <div className="relative flex-shrink-0">
+              <Avatar name={dmUser.name} email={dmUser.email} color={dmUser.color} size={6} />
+              <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 border border-card" />
+            </div>
+          ) : (
+            <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+              <Users className="h-3 w-3 text-primary" />
+            </div>
+          )}
+          <span className="font-semibold text-sm text-foreground flex-1">{channelLabel}</span>
+          {!isGeneral && <span className="text-xs text-green-500 font-medium">● online</span>}
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+          {messages.length === 0 && (
+            <p className="text-center text-xs text-muted-foreground mt-6">
+              {isGeneral ? "No messages yet. Say hello! 👋" : `Start a conversation 👋`}
+            </p>
+          )}
+          {messages.map((msg) => {
+            const isMe = msg.sender_email === currentUser?.email;
+            return (
+              <div key={msg.id} className={`flex gap-2 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
+                <Avatar name={msg.sender_name} email={msg.sender_email} color={msg.sender_color} size={6} />
+                <div className={`max-w-[75%] flex flex-col gap-0.5 ${isMe ? "items-end" : "items-start"}`}>
+                  <span className="text-[10px] text-muted-foreground px-1">
+                    {isMe ? "You" : msg.sender_name || msg.sender_email?.split("@")[0]}
+                  </span>
+                  <div className="px-3 py-2 rounded-2xl text-sm leading-snug break-words text-white"
+                    style={{ backgroundColor: msg.sender_color || DEFAULT_COLOR }}>
+                    {msg.message}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          <div ref={messagesEndRef} />
+        </div>
+
+        <div className="flex items-center gap-2 p-3 border-t border-border bg-card flex-shrink-0">
+          <input
+            className="flex-1 bg-muted rounded-xl px-3 py-2 text-sm outline-none text-foreground placeholder:text-muted-foreground"
+            placeholder={isGeneral ? "Message everyone..." : `Message ${dmEmail?.split("@")[0]}...`}
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            autoFocus
+          />
+          <button
+            onClick={sendMessage}
+            disabled={!input.trim()}
+            className="p-2 rounded-xl text-white disabled:opacity-40 transition-all hover:scale-105 active:scale-95"
+            style={{ backgroundColor: myColor }}
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 
   // Render docked chat into the sidebar slot via portal
   if (docked && dockTarget) {
     return createPortal(
-      <div className="select-none flex w-full h-full">
-        {channelSidebar}
+      <div className="select-none flex flex-col w-full h-full">
+        {chatHeader}
+        {channelList}
         {messageArea}
       </div>,
       dockTarget
@@ -474,7 +557,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
         </button>
       ) : (
         <div style={{ width: 480, height: 460 }}>
-          {expandedPanel}
+          {floatingPanel}
         </div>
       )}
     </div>

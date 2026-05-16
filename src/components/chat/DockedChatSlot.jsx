@@ -15,8 +15,8 @@ export default function DockedChatSlot() {
   return (
     <div
       id="chat-dock-target"
-      className="border-t border-border"
-      style={{ height: 380, flexShrink: 0 }}
+      className="border-t border-border flex flex-col"
+      style={{ height: 320, flexShrink: 0 }}
     />
   );
 }
