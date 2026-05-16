@@ -61,11 +61,10 @@ export default function InternalChat({ currentUser, chatPermission }) {
     chatStore.setDocked(docked);
   }, []);
 
-  // Restore saved floating position on mount
+  // Restore saved floating position on mount (prefer backend)
   useEffect(() => {
     const restorePosition = async () => {
       if (!floatRef.current) return;
-      // Try backend first, then fall back to localStorage
       if (currentUser?.email) {
         try {
           const perms = await base44.entities.UserPermission.filter({ user_email: currentUser.email });
@@ -75,11 +74,12 @@ export default function InternalChat({ currentUser, chatPermission }) {
             if (top) floatRef.current.style.top = top;
             floatRef.current.style.bottom = "auto";
             floatRef.current.style.right = "auto";
+            localStorage.setItem("chatPosition", perms[0].chat_position);
             return;
           }
         } catch {}
       }
-      // Fall back to localStorage
+      // Fall back to localStorage if no backend data
       const saved = localStorage.getItem("chatPosition");
       if (saved) {
         try {
@@ -123,7 +123,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
     return () => document.removeEventListener("mousedown", handler);
   }, [minimised, pinned, docked]);
 
-  // Heartbeat last_seen + load my colour
+  // Heartbeat last_seen + sync chat color & position from backend
   useEffect(() => {
     if (!currentUser?.email) return;
     const heartbeat = async () => {
@@ -134,6 +134,17 @@ export default function InternalChat({ currentUser, chatPermission }) {
             setMyColor(perms[0].chat_color);
             localStorage.setItem("chatColor", perms[0].chat_color);
           }
+          // Sync latest position from backend to all devices
+          if (perms[0].chat_position && !docked && floatRef.current) {
+            try {
+              const { left, top } = JSON.parse(perms[0].chat_position);
+              if (left) floatRef.current.style.left = left;
+              if (top) floatRef.current.style.top = top;
+              floatRef.current.style.bottom = "auto";
+              floatRef.current.style.right = "auto";
+              localStorage.setItem("chatPosition", perms[0].chat_position);
+            } catch {}
+          }
           await base44.entities.UserPermission.update(perms[0].id, { last_seen: new Date().toISOString() });
         }
       } catch {}
@@ -141,7 +152,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
     heartbeat();
     const interval = setInterval(heartbeat, 60000);
     return () => clearInterval(interval);
-  }, [currentUser?.email]);
+  }, [currentUser?.email, docked]);
 
   // Sync chat color to backend whenever it changes
   useEffect(() => {
