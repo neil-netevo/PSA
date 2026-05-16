@@ -18,34 +18,44 @@ import { useTillMode } from "@/hooks/useTillMode";
 import { Bell } from "lucide-react";
 
 const defaultNavItems = [
-  { path: "/", icon: LayoutDashboard, label: "Dashboard" },
-  { path: "/clients", icon: Building2, label: "Clients" },
-  { path: "/tickets", icon: Ticket, label: "Tickets" },
-  { path: "/assets", icon: Monitor, label: "Assets" },
-  { path: "/rmm", icon: Server, label: "RMM" },
-  { path: "/products", icon: Package, label: "Products" },
-  { path: "/epos", icon: ShoppingCart, label: "EPOS" },
-  { path: "/quotes", icon: ClipboardList, label: "Quotes" },
-  { path: "/invoices", icon: PoundSterling, label: "Invoices" },
-  { path: "/contracts", icon: FileText, label: "Contracts" },
-  { path: "/parts-orders", icon: Package, label: "Parts Orders" },
-  { path: "/crm", icon: PhoneCall, label: "CRM" },
-  { path: "/recurring", icon: RefreshCw, label: "Recurring" },
-  { path: "/reports", icon: BarChart2, label: "Reports" },
-  { path: "/calendar", icon: CalendarDays, label: "Calendar" },
-  { path: "/vendors", icon: Truck, label: "Vendors" },
-  { path: "/campaigns", icon: Mail, label: "Campaigns" },
-  { path: "/notifications", icon: Bell, label: "Notifications" },
-  { path: "/security", icon: ShieldCheck, label: "Vault" },
-  { path: "/users", icon: Users, label: "Users" },
-  { path: "/settings", icon: Settings, label: "Settings" },
+  { path: "/", icon: LayoutDashboard, label: "Dashboard", moduleKey: "dashboard" },
+  { path: "/clients", icon: Building2, label: "Clients", moduleKey: "clients" },
+  { path: "/tickets", icon: Ticket, label: "Tickets", moduleKey: "tickets" },
+  { path: "/assets", icon: Monitor, label: "Assets", moduleKey: "assets" },
+  { path: "/rmm", icon: Server, label: "RMM", moduleKey: "rmm" },
+  { path: "/products", icon: Package, label: "Products", moduleKey: "products" },
+  { path: "/epos", icon: ShoppingCart, label: "EPOS", moduleKey: "epos" },
+  { path: "/quotes", icon: ClipboardList, label: "Quotes", moduleKey: "quotes" },
+  { path: "/invoices", icon: PoundSterling, label: "Invoices", moduleKey: "invoices" },
+  { path: "/contracts", icon: FileText, label: "Contracts", moduleKey: "contracts" },
+  { path: "/parts-orders", icon: Package, label: "Parts Orders", moduleKey: "invoices" },
+  { path: "/crm", icon: PhoneCall, label: "CRM", moduleKey: "clients" },
+  { path: "/recurring", icon: RefreshCw, label: "Recurring", moduleKey: "invoices" },
+  { path: "/reports", icon: BarChart2, label: "Reports", moduleKey: "reports" },
+  { path: "/calendar", icon: CalendarDays, label: "Calendar", moduleKey: "tickets" },
+  { path: "/vendors", icon: Truck, label: "Vendors", moduleKey: "products" },
+  { path: "/campaigns", icon: Mail, label: "Campaigns", moduleKey: "clients" },
+  { path: "/notifications", icon: Bell, label: "Notifications", moduleKey: null },
+  { path: "/security", icon: ShieldCheck, label: "Vault", moduleKey: "security" },
+  { path: "/users", icon: Users, label: "Users", moduleKey: "settings" },
+  { path: "/settings", icon: Settings, label: "Settings", moduleKey: "settings" },
 ];
+
+const ROLE_DEFAULTS = {
+  Admin:      { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:true, quotes:true, invoices:true, contracts:true, reports:true, security:true, settings:true },
+  Manager:    { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:false, quotes:true, invoices:true, contracts:true, reports:true, security:false, settings:false },
+  Technician: { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:false, epos:false, quotes:false, invoices:false, contracts:false, reports:false, security:true, settings:false },
+  Billing:    { dashboard:true, clients:true, tickets:false, assets:false, rmm:false, products:true, epos:true, quotes:true, invoices:true, contracts:true, reports:true, security:false, settings:false },
+  ReadOnly:   { dashboard:true, clients:true, tickets:true, assets:true, rmm:false, products:true, epos:false, quotes:true, invoices:true, contracts:true, reports:true, security:false, settings:false },
+  EPOS:       { dashboard:false, clients:false, tickets:false, assets:false, rmm:false, products:false, epos:true, quotes:false, invoices:false, contracts:false, reports:false, security:false, settings:false },
+};
 
 export default function AppLayout() {
   useTillMode(); // Applies till-mode CSS class to body when enabled
   const [collapsed, setCollapsed] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const [currentUser, setCurrentUser] = useState(null);
+  const [userPermissions, setUserPermissions] = useState(null); // null = not loaded yet
   const [clients, setClients] = useState([]);
   const [hasWindows, setHasWindows] = useState(false);
   const [navItems, setNavItems] = useState(() => {
@@ -88,6 +98,13 @@ export default function AppLayout() {
       return prev + 1;
     });
   }, [location.pathname, location.search]);
+
+  // Filter nav items based on user permissions (null = show all)
+  const visibleNavItems = navItems.filter(item => {
+    if (!item.moduleKey) return true; // always visible (e.g. Notifications)
+    if (!userPermissions) return true; // not loaded yet or no record = show all
+    return userPermissions[item.moduleKey] !== false;
+  });
 
   const canGoBack = historyIndex > 0;
   const canGoForward = historyIndex < historyStack.length - 1;
@@ -136,11 +153,26 @@ export default function AppLayout() {
   };
 
   useEffect(() => {
-    base44.auth.me().then(u => {
+    base44.auth.me().then(async u => {
       setCurrentUser(u);
       // Redirect to default screen on first load (only from root or login redirect)
       if (u?.default_screen && u.default_screen !== "/" && location.pathname === "/") {
         navigate(u.default_screen, { replace: true });
+      }
+      // Load this user's module permissions
+      if (u?.email) {
+        try {
+          const perms = await base44.entities.UserPermission.filter({ user_email: u.email });
+          if (perms.length > 0) {
+            setUserPermissions(perms[0].permissions || null);
+          } else {
+            // No explicit perm record — use role defaults (admin = all)
+            const role = u.role === "admin" ? "Admin" : "Technician";
+            setUserPermissions(ROLE_DEFAULTS[role] || null);
+          }
+        } catch {
+          setUserPermissions(null); // fallback: show all
+        }
       }
     }).catch(() => {});
     // Fetch ALL clients for search and CLI matching
@@ -291,7 +323,7 @@ export default function AppLayout() {
                     ref={provided.innerRef}
                     className={`transition-colors ${snapshot.isDraggingOver ? "bg-accent/50" : ""}`}
                   >
-                    {navItems.map(({ path, icon: Icon, label }, index) => {
+                    {visibleNavItems.map(({ path, icon: Icon, label }, index) => {
                       const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
                       return (
                         <Draggable key={path} draggableId={path} index={index}>
@@ -319,7 +351,7 @@ export default function AppLayout() {
               </Droppable>
             </DragDropContext>
           ) : (
-            navItems.map(({ path, icon: Icon, label }) => {
+            visibleNavItems.map(({ path, icon: Icon, label }) => {
               const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
               return (
                 <Link key={path} to={path}
