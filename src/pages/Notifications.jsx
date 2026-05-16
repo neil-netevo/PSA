@@ -25,6 +25,8 @@ export default function NotificationsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedNotif, setSelectedNotif] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [currentUser, setCurrentUser] = useState(null);
+  const [myOnly, setMyOnly] = useState(false);
 
   const loadNotifications = async () => {
     try {
@@ -43,6 +45,10 @@ export default function NotificationsPage() {
     if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
     loadTimeoutRef.current = setTimeout(loadNotifications, 1500);
   };
+
+  useEffect(() => {
+    base44.auth.me().then(u => setCurrentUser(u)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     loadNotifications();
@@ -64,7 +70,8 @@ export default function NotificationsPage() {
       n.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       n.message?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       n.user_email?.toLowerCase().includes(searchTerm.toLowerCase());
-    return typeMatch && statusMatch && searchMatch;
+    const myMatch = !myOnly || n.user_email === currentUser?.email;
+    return typeMatch && statusMatch && searchMatch && myMatch;
   });
 
   const acknowledge = async (n, e) => {
@@ -339,6 +346,12 @@ export default function NotificationsPage() {
             <option value="acknowledged">Acknowledged</option>
             <option value="unacknowledged">Unacknowledged</option>
           </select>
+          <button
+            onClick={() => setMyOnly(v => !v)}
+            className={`px-3 py-2 rounded-lg border text-sm font-medium transition-colors ${myOnly ? "bg-primary text-primary-foreground border-primary" : "bg-background border-input text-foreground hover:bg-muted"}`}
+          >
+            {myOnly ? "My Notifications" : "All Notifications"}
+          </button>
           <div className="text-sm text-muted-foreground ml-auto">
             Showing {filteredNotifications.length} of {notifications.length}
           </div>
