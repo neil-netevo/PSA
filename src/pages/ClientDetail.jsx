@@ -189,9 +189,11 @@ export default function ClientDetail() {
   });
   const overdueInvoices = invoices.filter(i => {
     const status = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
+    // Exclude paid, cancelled, and any write-off variation
     if (["paid", "cancelled", "writeoff"].includes(status)) return false;
-    const normalized = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
-    return normalized === "overdue" || (i.due_date && new Date(i.due_date) < new Date());
+    if ((i.status || "").toLowerCase().includes("writeoff")) return false;
+    // Include overdue invoices only if due date has passed
+    return i.due_date && new Date(i.due_date) < new Date();
   });
   const hasProblems = openCriticalTickets.length > 0 || overdueInvoices.length > 0;
 
