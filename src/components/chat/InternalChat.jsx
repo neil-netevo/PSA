@@ -91,12 +91,15 @@ export default function InternalChat({ currentUser, chatPermission }) {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   };
 
-  // Dragging logic
+  // Dragging logic — works for both minimised and expanded
+  const dragMovedRef = useRef(false);
+
   const onMouseDown = (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
     const rect = panelRef.current?.getBoundingClientRect();
     if (!rect) return;
+    dragMovedRef.current = false;
     setDragging(true);
     setDragOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
   };
@@ -104,14 +107,14 @@ export default function InternalChat({ currentUser, chatPermission }) {
   useEffect(() => {
     if (!dragging) return;
     const onMove = (e) => {
+      dragMovedRef.current = true;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const rect = panelRef.current?.getBoundingClientRect();
       const w = rect?.width || 320;
-      const h = rect?.height || 440;
+      const h = rect?.height || 48;
       const newX = Math.max(0, Math.min(vw - w, e.clientX - dragOffset.x));
       const newY = Math.max(0, Math.min(vh - h, e.clientY - dragOffset.y));
-      // Store as left/top
       panelRef.current.style.left = newX + "px";
       panelRef.current.style.top = newY + "px";
       panelRef.current.style.bottom = "auto";
@@ -137,10 +140,12 @@ export default function InternalChat({ currentUser, chatPermission }) {
       {/* Minimised FAB */}
       {minimised ? (
         <button
-          onClick={() => setMinimised(false)}
-          className="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-white font-medium text-sm transition-all hover:scale-105 active:scale-95"
+          onMouseDown={onMouseDown}
+          onClick={() => { if (!dragMovedRef.current) setMinimised(false); }}
+          className="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-white font-medium text-sm cursor-grab active:cursor-grabbing"
           style={{ backgroundColor: myColor, width: "100%" }}
         >
+          <GripHorizontal className="h-4 w-4 opacity-60 flex-shrink-0" />
           <MessageSquare className="h-4 w-4 flex-shrink-0" />
           <span className="flex-1 text-left">Team Chat</span>
           {unread > 0 && (
