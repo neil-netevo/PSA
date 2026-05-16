@@ -20,7 +20,10 @@ export default function WriteoffReport() {
     });
   }, []);
 
-  const writeoffInvoices = invoices.filter(i => i.status === "Write-off");
+  const writeoffInvoices = invoices.filter(i => {
+    const status = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
+    return status === "writeoff";
+  });
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
 
   const totalWriteoff = writeoffInvoices.reduce((s, i) => s + (i.total || 0), 0);
