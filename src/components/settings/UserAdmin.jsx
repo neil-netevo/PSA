@@ -64,6 +64,13 @@ export default function UserAdmin() {
   const load = async () => {
     setLoading(true);
     try {
+      const user = await base44.auth.me();
+      // Admins can always access user management
+      if (user?.role !== "admin") {
+        setUnauthorized(true);
+        setLoading(false);
+        return;
+      }
       const [u, p] = await Promise.all([
         base44.entities.User.list(),
         base44.entities.UserPermission.list(),
@@ -71,7 +78,11 @@ export default function UserAdmin() {
       setUsers(u);
       setPermissions(p);
     } catch (err) {
-      setUnauthorized(true);
+      // Allow admins through even if data load fails
+      const user = await base44.auth.me().catch(() => null);
+      if (user?.role !== "admin") {
+        setUnauthorized(true);
+      }
     }
     setLoading(false);
   };
