@@ -26,13 +26,15 @@ export default function RecurringSchedules() {
 
   const load = async () => {
     setLoading(true);
-    const [data, cl] = await Promise.all([
-      base44.entities.RecurringSchedule.list("-created_date"),
-      base44.entities.Client.list(),
-    ]);
-    setSchedules(data);
-    setClients(cl);
-    setLoading(false);
+    try {
+      const data = await base44.entities.RecurringSchedule.list("-created_date");
+      setSchedules(data);
+      const clientIds = [...new Set(data.map(s => s.client_id).filter(Boolean))];
+      const cl = clientIds.length > 0 ? await base44.entities.Client.list() : [];
+      setClients(cl);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
