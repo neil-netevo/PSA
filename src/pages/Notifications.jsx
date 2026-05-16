@@ -26,7 +26,7 @@ export default function NotificationsPage() {
   const [selectedNotif, setSelectedNotif] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [currentUser, setCurrentUser] = useState(null);
-  const [myOnly, setMyOnly] = useState(false);
+  const [userFilter, setUserFilter] = useState("all"); // "all" | "mine" | email
 
   const loadNotifications = async () => {
     try {
@@ -70,8 +70,9 @@ export default function NotificationsPage() {
       n.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       n.message?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       n.user_email?.toLowerCase().includes(searchTerm.toLowerCase());
-    const myMatch = !myOnly || n.user_email === currentUser?.email;
-    return typeMatch && statusMatch && searchMatch && myMatch;
+    const userMatch = userFilter === "all" || 
+      (userFilter === "mine" ? n.user_email === currentUser?.email : n.user_email === userFilter);
+    return typeMatch && statusMatch && searchMatch && userMatch;
   });
 
   const acknowledge = async (n, e) => {
@@ -346,12 +347,23 @@ export default function NotificationsPage() {
             <option value="acknowledged">Acknowledged</option>
             <option value="unacknowledged">Unacknowledged</option>
           </select>
-          <button
-            onClick={() => setMyOnly(v => !v)}
-            className={`px-3 py-2 rounded-lg border text-sm font-medium transition-colors ${myOnly ? "bg-primary text-primary-foreground border-primary" : "bg-background border-input text-foreground hover:bg-muted"}`}
+          <select
+            value={userFilter}
+            onChange={(e) => setUserFilter(e.target.value)}
+            className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2"
           >
-            {myOnly ? "My Notifications" : "All Notifications"}
-          </button>
+            <option value="all">All Users</option>
+            <option value="mine">Mine</option>
+            {[...new Set(notifications.map(n => n.user_email).filter(Boolean))]
+              .filter(email => email !== currentUser?.email)
+              .sort()
+              .map(email => {
+                const name = email.split("@")[0];
+                const label = name.charAt(0).toUpperCase() + name.slice(1);
+                return <option key={email} value={email}>{label}</option>;
+              })
+            }
+          </select>
           <div className="text-sm text-muted-foreground ml-auto">
             Showing {filteredNotifications.length} of {notifications.length}
           </div>
