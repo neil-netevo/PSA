@@ -183,7 +183,9 @@ export default function ClientDetail() {
   const openCriticalTickets = tickets.filter(t => !["Closed", "Resolved", "Completed"].includes(t.status) && ["Critical", "High"].includes(t.priority));
   const validInvoices = invoices.filter(i => {
     const status = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
-    return !["paid", "cancelled", "writeoff"].includes(status);
+    if (["paid", "cancelled", "writeoff"].includes(status)) return false;
+    // Also exclude invoices with write-off variations
+    return !(i.status || "").toLowerCase().includes("writeoff");
   });
   const overdueInvoices = invoices.filter(i => {
     const status = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
