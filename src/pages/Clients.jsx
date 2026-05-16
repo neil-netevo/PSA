@@ -414,9 +414,13 @@ export default function Clients() {
             ) : paginatedClients.map(c => {
               const hasProblem = problemMap[c.id];
               const parentName = c.parent_client_id ? getParentName(c.parent_client_id) : null;
+              const handleOpenClient = () => {
+                if (clients.find(x => x.id === c.id)) navigate(`/clients/${c.id}`);
+                else alert("Client record has been deleted or is no longer accessible.");
+              };
               return (
                 <tr key={c.id}
-                  onDoubleClick={() => navigate(`/clients/${c.id}`)}
+                  onDoubleClick={handleOpenClient}
                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(c.id) ? "bg-primary/5" : ""} ${hasProblem ? "border-l-2 border-l-red-500 bg-red-50/30 dark:bg-red-950/10" : ""}`}>
                   <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(c.id); }}>
                     <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggleSelect(c.id)} className="rounded" />
@@ -470,9 +474,12 @@ export default function Clients() {
                   })}
                   <td className={`px-4 ${py} w-24`}>
                     <div className="flex gap-1" onClick={e => e.stopPropagation()}>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Open" onClick={() => navigate(`/clients/${c.id}`)}>
-                        <Eye className="h-3.5 w-3.5" />
-                      </Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Open" onClick={() => {
+                         if (clients.find(x => x.id === c.id)) navigate(`/clients/${c.id}`);
+                         else alert("Client record has been deleted or is no longer accessible.");
+                       }}>
+                         <Eye className="h-3.5 w-3.5" />
+                       </Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7" title="Edit" onClick={() => { setEditClient(c); setShowModal(true); }}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
