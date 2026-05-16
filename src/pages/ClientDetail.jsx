@@ -181,8 +181,14 @@ export default function ClientDetail() {
   );
 
   const openCriticalTickets = tickets.filter(t => !["Closed", "Resolved", "Completed"].includes(t.status) && ["Critical", "High"].includes(t.priority));
-  const validInvoices = invoices.filter(i => !["paid", "cancelled", "write-off"].includes((i.status || "").toLowerCase().trim()));
-  const overdueInvoices = invoices.filter(i => !["paid", "cancelled", "write-off", "writeoff"].includes((i.status || "").toLowerCase().trim()) && (i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled" && i.due_date && new Date(i.due_date) < new Date())));
+  const validInvoices = invoices.filter(i => {
+    const status = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
+    return !["paid", "cancelled", "writeoff"].includes(status);
+  });
+  const overdueInvoices = invoices.filter(i => {
+    const status = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
+    return !["paid", "cancelled", "writeoff"].includes(status) && (i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled" && i.due_date && new Date(i.due_date) < new Date()));
+  });
   const hasProblems = openCriticalTickets.length > 0 || overdueInvoices.length > 0;
 
   const parentClient = (Array.isArray(allClients) ? allClients : []).find(c => c.id === client.parent_client_id);
