@@ -7,7 +7,7 @@ import {
   ArrowLeft, Edit, Archive, RefreshCw, AlertTriangle, Building2,
   User, MapPin, Link2, Monitor, FileText, ReceiptText, ClipboardList,
   Shield, RotateCcw, CheckCircle, XCircle, Plus, ChevronDown, Lock, Eye, EyeOff, Trash2, Wallet, Printer, Mail, Loader2,
-  ChevronUp
+  ChevronUp, ScrollText
 } from "lucide-react";
 import ClientFormModal from "@/components/clients/ClientFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -401,6 +401,28 @@ export default function ClientDetail() {
     alert("Invoice email sent!");
   };
 
+  const generateStatement = async () => {
+    if (!client) return;
+    setSyncing(true);
+    try {
+      const result = await base44.functions.invoke('generateInvoiceStatement', {
+        invoice_id: null,
+        client_id: id,
+      });
+      if (result.data?.pdf_url) {
+        const link = document.createElement('a');
+        link.href = result.data.pdf_url;
+        link.download = `Statement-${client.company_name}-${new Date().toISOString().split('T')[0]}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } catch (err) {
+      alert(`Error generating statement: ${err.message}`);
+    }
+    setSyncing(false);
+  };
+
   const TABS = [
     { key: "overview", label: "Overview", icon: Building2 },
     { key: "contacts", label: `Contacts (${contacts.length})`, icon: User },
@@ -724,7 +746,10 @@ export default function ClientDetail() {
       {/* Invoices */}
       {tab === "invoices" && (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={generateStatement} disabled={syncing} className="border-indigo-600 text-indigo-600 hover:bg-indigo-50">
+              <ScrollText className="h-3.5 w-3.5" /> Statement
+            </Button>
             <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => setEditInvoice({ client_id: id, client_name: client.company_name })}>+ New Invoice</Button>
           </div>
           <div className="bg-card border border-border rounded-xl overflow-hidden">
