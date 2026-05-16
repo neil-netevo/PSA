@@ -245,8 +245,9 @@ export default function InvoiceDetail() {
   if (!invoice) return <div className="p-8 text-muted-foreground">Invoice not found.</div>;
 
   const statusClass = STATUS_COLORS[invoice.status] || "bg-muted text-muted-foreground border-border";
-  const isPaid = invoice.status === "Paid";
-  const outstanding = (invoice.total || 0) - (invoice.amount_paid || 0);
+   const isPaid = invoice.status === "Paid";
+   const isWriteoff = (invoice.status || "").toLowerCase().trim() === "write-off";
+   const outstanding = (invoice.total || 0) - (invoice.amount_paid || 0);
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
@@ -296,7 +297,7 @@ export default function InvoiceDetail() {
             </div>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
-            {!isPaid && (
+            {!isPaid && !isWriteoff && (
               <Button onClick={() => setShowPaymentModal(invoice)} size="sm" variant="outline" className="border-green-600 text-green-600 hover:bg-green-50">
                 <CreditCard className="h-3.5 w-3.5" /> Payment
               </Button>
