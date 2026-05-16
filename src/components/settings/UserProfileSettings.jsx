@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
-import { Save, User, Palette, Layout, Type, Home } from "lucide-react";
+import { Save, User, Palette, Layout, Type, Home, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -61,12 +61,34 @@ export default function UserProfileSettings() {
   const [defaultScreen, setDefaultScreen] = useState("/");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [chatColor, setChatColor] = useState("#3b82f6");
+  const [permRecord, setPermRecord] = useState(null);
+
+  const CHAT_COLORS = [
+    { hex: "#3b82f6", label: "Blue" },
+    { hex: "#8b5cf6", label: "Purple" },
+    { hex: "#10b981", label: "Green" },
+    { hex: "#ef4444", label: "Red" },
+    { hex: "#f97316", label: "Orange" },
+    { hex: "#ec4899", label: "Pink" },
+    { hex: "#06b6d4", label: "Cyan" },
+    { hex: "#84cc16", label: "Lime" },
+    { hex: "#f59e0b", label: "Amber" },
+    { hex: "#6366f1", label: "Indigo" },
+  ];
 
   useEffect(() => {
-    base44.auth.me().then(u => {
+    base44.auth.me().then(async u => {
       setUser(u);
       setForm({ full_name: u?.full_name || "", email: u?.email || "" });
       setDefaultScreen(u?.default_screen || "/");
+      if (u?.email) {
+        const perms = await base44.entities.UserPermission.filter({ user_email: u.email }).catch(() => []);
+        if (perms[0]) {
+          setPermRecord(perms[0]);
+          if (perms[0].chat_color) setChatColor(perms[0].chat_color);
+        }
+      }
     });
   }, []);
 
@@ -91,6 +113,17 @@ export default function UserProfileSettings() {
 
   const handleDefaultScreenChange = (path) => {
     setDefaultScreen(path);
+  };
+
+  const handleChatColorChange = async (hex) => {
+    setChatColor(hex);
+    if (!user?.email) return;
+    if (permRecord?.id) {
+      await base44.entities.UserPermission.update(permRecord.id, { chat_color: hex }).catch(() => {});
+    } else {
+      const created = await base44.entities.UserPermission.create({ user_email: user.email, role: "Technician", chat_color: hex }).catch(() => null);
+      if (created) setPermRecord(created);
+    }
   };
 
   const saveProfile = async () => {
@@ -208,6 +241,27 @@ export default function UserProfileSettings() {
           ))}
         </div>
         <p className="text-xs text-muted-foreground mt-2">Takes effect immediately when you next visit the dashboard.</p>
+      </section>
+
+      {/* Chat Colour */}
+      <section className="bg-card border border-border rounded-xl p-5">
+        <div className="flex items-center gap-2 mb-4">
+          <MessageSquare className="h-4 w-4 text-primary" />
+          <h3 className="font-medium text-foreground">My Chat Bubble Colour</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-3">This colour is used to identify your messages in the team chat.</p>
+        <div className="flex flex-wrap gap-3">
+          {CHAT_COLORS.map(c => (
+            <button
+              key={c.hex}
+              onClick={() => handleChatColorChange(c.hex)}
+              title={c.label}
+              className={`w-9 h-9 rounded-full border-4 transition-all hover:scale-110 ${chatColor === c.hex ? "border-foreground scale-110" : "border-transparent"}`}
+              style={{ backgroundColor: c.hex }}
+            />
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground mt-2">Saved automatically when you click a colour.</p>
       </section>
 
       {/* Font Size */}

@@ -1,0 +1,31 @@
+{
+  "name": "ChatMessage",
+  "type": "object",
+  "properties": {
+    "sender_email": {
+      "type": "string",
+      "title": "Sender Email"
+    },
+    "sender_name": {
+      "type": "string",
+      "title": "Sender Name"
+    },
+    "sender_color": {
+      "type": "string",
+      "title": "Sender Color"
+    },
+    "message": {
+      "type": "string",
+      "title": "Message"
+    },
+    "channel": {
+      "type": "string",
+      "title": "Channel",
+      "default": "general"
+    }
+  },
+  "required": [
+    "sender_email",
+    "message"
+  ]
+}

@@ -40,8 +40,16 @@
         "must_change",
         "fixed"
       ],
-      "default": "must_change",
-      "description": "Whether the user must set their own password or use a fixed admin-set password"
+      "default": "must_change"
+    },
+    "chat_enabled": {
+      "type": "boolean",
+      "title": "Internal Chat Enabled",
+      "default": true
+    },
+    "chat_color": {
+      "type": "string",
+      "title": "Chat Bubble Colour"
     }
   },
   "required": [

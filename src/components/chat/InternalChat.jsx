@@ -1,0 +1,218 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { base44 } from "@/api/base44Client";
+import { MessageSquare, X, Minus, Send, GripHorizontal } from "lucide-react";
+
+const DEFAULT_COLOR = "#3b82f6";
+
+const CHAT_COLORS = [
+  "#3b82f6", "#8b5cf6", "#10b981", "#ef4444",
+  "#f97316", "#ec4899", "#06b6d4", "#84cc16",
+  "#f59e0b", "#6366f1",
+];
+
+function getInitials(name, email) {
+  if (name) return name.split(" ").map(p => p[0]).join("").toUpperCase().slice(0, 2);
+  return (email || "?")[0].toUpperCase();
+}
+
+function Avatar({ name, email, color }) {
+  return (
+    <div
+      className="h-7 w-7 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
+      style={{ backgroundColor: color || DEFAULT_COLOR }}
+    >
+      {getInitials(name, email)}
+    </div>
+  );
+}
+
+export default function InternalChat({ currentUser, chatPermission }) {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [minimised, setMinimised] = useState(true);
+  const [unread, setUnread] = useState(0);
+  const [pos, setPos] = useState({ x: 24, y: null }); // x from left, y from bottom
+  const [dragging, setDragging] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [myColor, setMyColor] = useState(DEFAULT_COLOR);
+  const messagesEndRef = useRef(null);
+  const panelRef = useRef(null);
+  const prevCountRef = useRef(0);
+
+  // Load user's chat colour from their UserPermission record
+  useEffect(() => {
+    if (!currentUser?.email) return;
+    base44.entities.UserPermission.filter({ user_email: currentUser.email })
+      .then(perms => {
+        if (perms[0]?.chat_color) setMyColor(perms[0].chat_color);
+      })
+      .catch(() => {});
+  }, [currentUser?.email]);
+
+  const loadMessages = useCallback(async () => {
+    try {
+      const data = await base44.entities.ChatMessage.list("-created_date", 100);
+      const sorted = [...data].reverse();
+      setMessages(sorted);
+      if (minimised && sorted.length > prevCountRef.current) {
+        setUnread(u => u + (sorted.length - prevCountRef.current));
+      }
+      prevCountRef.current = sorted.length;
+    } catch {}
+  }, [minimised]);
+
+  useEffect(() => {
+    loadMessages();
+    const unsub = base44.entities.ChatMessage.subscribe(loadMessages);
+    return () => unsub();
+  }, [loadMessages]);
+
+  useEffect(() => {
+    if (!minimised) {
+      setUnread(0);
+      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 80);
+    }
+  }, [minimised, messages]);
+
+  const sendMessage = async () => {
+    const text = input.trim();
+    if (!text || !currentUser) return;
+    setInput("");
+    await base44.entities.ChatMessage.create({
+      sender_email: currentUser.email,
+      sender_name: currentUser.full_name || currentUser.email.split("@")[0],
+      sender_color: myColor,
+      message: text,
+      channel: "general",
+    });
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  };
+
+  // Dragging logic
+  const onMouseDown = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setDragging(true);
+    setDragOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+  };
+
+  useEffect(() => {
+    if (!dragging) return;
+    const onMove = (e) => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const rect = panelRef.current?.getBoundingClientRect();
+      const w = rect?.width || 320;
+      const h = rect?.height || 440;
+      const newX = Math.max(0, Math.min(vw - w, e.clientX - dragOffset.x));
+      const newY = Math.max(0, Math.min(vh - h, e.clientY - dragOffset.y));
+      // Store as left/top
+      panelRef.current.style.left = newX + "px";
+      panelRef.current.style.top = newY + "px";
+      panelRef.current.style.bottom = "auto";
+      panelRef.current.style.right = "auto";
+    };
+    const onUp = () => setDragging(false);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+  }, [dragging, dragOffset]);
+
+  if (!chatPermission) return null;
+
+  const chatWidth = 320;
+  const chatHeight = minimised ? 48 : 440;
+
+  return (
+    <div
+      ref={panelRef}
+      className="fixed z-[9999] select-none"
+      style={{ bottom: 24, left: 24, width: chatWidth }}
+    >
+      {/* Minimised FAB */}
+      {minimised ? (
+        <button
+          onClick={() => setMinimised(false)}
+          className="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-white font-medium text-sm transition-all hover:scale-105 active:scale-95"
+          style={{ backgroundColor: myColor, width: "100%" }}
+        >
+          <MessageSquare className="h-4 w-4 flex-shrink-0" />
+          <span className="flex-1 text-left">Team Chat</span>
+          {unread > 0 && (
+            <span className="bg-white text-xs font-bold rounded-full px-2 py-0.5" style={{ color: myColor }}>
+              {unread}
+            </span>
+          )}
+        </button>
+      ) : (
+        <div className="bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ height: chatHeight }}>
+          {/* Header */}
+          <div
+            className="flex items-center gap-2 px-4 py-3 text-white cursor-grab active:cursor-grabbing flex-shrink-0"
+            style={{ backgroundColor: myColor }}
+            onMouseDown={onMouseDown}
+          >
+            <GripHorizontal className="h-4 w-4 opacity-60" />
+            <MessageSquare className="h-4 w-4" />
+            <span className="font-semibold text-sm flex-1">Team Chat</span>
+            <button onClick={() => setMinimised(true)} className="hover:opacity-70 p-1 rounded transition-opacity">
+              <Minus className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Messages */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-background">
+            {messages.length === 0 && (
+              <p className="text-center text-xs text-muted-foreground mt-4">No messages yet. Say hello! 👋</p>
+            )}
+            {messages.map((msg) => {
+              const isMe = msg.sender_email === currentUser?.email;
+              return (
+                <div key={msg.id} className={`flex gap-2 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
+                  <Avatar name={msg.sender_name} email={msg.sender_email} color={msg.sender_color} />
+                  <div className={`max-w-[75%] ${isMe ? "items-end" : "items-start"} flex flex-col gap-0.5`}>
+                    <span className="text-xs text-muted-foreground px-1">
+                      {isMe ? "You" : msg.sender_name || msg.sender_email?.split("@")[0]}
+                    </span>
+                    <div
+                      className="px-3 py-2 rounded-2xl text-sm leading-snug break-words text-white"
+                      style={{ backgroundColor: msg.sender_color || DEFAULT_COLOR }}
+                    >
+                      {msg.message}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Input */}
+          <div className="flex items-center gap-2 p-3 border-t border-border bg-card flex-shrink-0">
+            <input
+              className="flex-1 bg-muted rounded-xl px-3 py-2 text-sm outline-none text-foreground placeholder:text-muted-foreground"
+              placeholder="Type a message..."
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              autoFocus
+            />
+            <button
+              onClick={sendMessage}
+              disabled={!input.trim()}
+              className="p-2 rounded-xl text-white disabled:opacity-40 transition-all hover:scale-105 active:scale-95"
+              style={{ backgroundColor: myColor }}
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

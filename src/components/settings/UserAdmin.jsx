@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 
 const ROLES = ["Admin", "Technician", "Manager", "Billing", "ReadOnly", "EPOS"];
 
+// Chat is a separate permission outside the MODULES array
 const MODULES = [
   { key: "dashboard", label: "Dashboard" },
   { key: "clients", label: "Clients" },
@@ -245,6 +246,27 @@ export default function UserAdmin() {
                       );
                     })}
                   </div>
+                  {/* Chat Permission */}
+                  <div className="mt-3 pt-3 border-t border-border">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Chat Access</p>
+                    <label className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer border text-xs font-medium transition-colors w-fit ${perm?.chat_enabled !== false ? "bg-primary/10 border-primary/30 text-primary" : "bg-muted border-border text-muted-foreground"}`}
+                      onClick={async () => {
+                        const newVal = perm?.chat_enabled === false ? true : false;
+                        if (perm?.id) {
+                          await base44.entities.UserPermission.update(perm.id, { chat_enabled: newVal });
+                        } else {
+                          await base44.entities.UserPermission.create({ user_email: user.email, role, chat_enabled: newVal });
+                        }
+                        const p = await base44.entities.UserPermission.list();
+                        setPermissions(p);
+                      }}>
+                      <div className={`h-3 w-3 rounded-sm border flex items-center justify-center flex-shrink-0 ${perm?.chat_enabled !== false ? "bg-primary border-primary" : "border-border"}`}>
+                        {perm?.chat_enabled !== false && <div className="h-1.5 w-1.5 bg-white rounded-sm" />}
+                      </div>
+                      Internal Chat Enabled
+                    </label>
+                  </div>
+
                   <div className="flex gap-2 mt-3">
                     <Button size="sm" variant="outline" className="text-xs"
                       onClick={() => {

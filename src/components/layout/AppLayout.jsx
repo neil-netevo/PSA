@@ -14,6 +14,7 @@ import NotificationBell from "@/components/layout/NotificationBell";
 import TicketWindowManager from "@/components/tickets/TicketWindowManager";
 import RecordWindowManager from "@/components/records/RecordWindowManager";
 import CLIPopup from "@/components/layout/CLIPopup";
+import InternalChat from "@/components/chat/InternalChat";
 import { useTillMode } from "@/hooks/useTillMode";
 import { Bell } from "lucide-react";
 
@@ -56,6 +57,7 @@ export default function AppLayout() {
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const [currentUser, setCurrentUser] = useState(null);
   const [userPermissions, setUserPermissions] = useState(null); // null = not loaded yet
+  const [chatEnabled, setChatEnabled] = useState(false);
   const [clients, setClients] = useState([]);
   const [hasWindows, setHasWindows] = useState(false);
   const [navItems, setNavItems] = useState(() => {
@@ -166,10 +168,12 @@ export default function AppLayout() {
           const perms = await base44.entities.UserPermission.filter({ user_email: u.email });
           if (perms.length > 0) {
             setUserPermissions(perms[0].permissions || null);
+            setChatEnabled(perms[0].chat_enabled !== false); // default true if not set
           } else {
             // No explicit perm record — use role defaults (admin = all)
             const role = u.role === "admin" ? "Admin" : "Technician";
             setUserPermissions(ROLE_DEFAULTS[role] || ROLE_DEFAULTS.Technician);
+            setChatEnabled(true);
           }
         } catch {
           setUserPermissions(null); // fallback: show all
@@ -460,6 +464,7 @@ export default function AppLayout() {
       </div>
       <TicketWindowManager clients={clients} />
       <CLIPopup clients={clients} />
+      <InternalChat currentUser={currentUser} chatPermission={chatEnabled} />
     </div>
   );
 }
