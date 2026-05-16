@@ -126,6 +126,18 @@ export default function UserProfileSettings() {
     }
   };
 
+  const saveChatPosition = async () => {
+    if (!user?.email) return;
+    const posData = localStorage.getItem("chatPosition");
+    if (!posData) return;
+    if (permRecord?.id) {
+      await base44.entities.UserPermission.update(permRecord.id, { chat_position: posData }).catch(() => {});
+    } else {
+      const created = await base44.entities.UserPermission.create({ user_email: user.email, role: "Technician", chat_position: posData }).catch(() => null);
+      if (created) setPermRecord(created);
+    }
+  };
+
   const saveProfile = async () => {
     setSaving(true);
     await base44.auth.updateMe({ full_name: form.full_name, default_screen: defaultScreen });
@@ -262,6 +274,20 @@ export default function UserProfileSettings() {
           ))}
         </div>
         <p className="text-xs text-muted-foreground mt-2">Saved automatically when you click a colour.</p>
+      </section>
+
+      {/* Chat Position */}
+      <section className="bg-card border border-border rounded-xl p-5">
+        <div className="flex items-center gap-2 mb-4">
+          <MessageSquare className="h-4 w-4 text-primary" />
+          <h3 className="font-medium text-foreground">Save Current Chat Position</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-3">Save your current chat widget position and size to sync across all devices.</p>
+        <Button onClick={saveChatPosition} variant="outline" className="gap-2">
+          <Save className="h-4 w-4" />
+          Save Current Position
+        </Button>
+        <p className="text-xs text-muted-foreground mt-2">Position syncs across all your devices automatically.</p>
       </section>
 
       {/* Font Size */}
