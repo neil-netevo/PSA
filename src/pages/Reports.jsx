@@ -8,6 +8,7 @@ import ManagedClientReport from "@/components/reports/ManagedClientReport";
 import ContractPerformanceReport from "@/components/reports/ContractPerformanceReport";
 import AcronisReport from "@/components/reports/AcronisReport";
 import RecurringRevenueReport from "@/components/reports/RecurringRevenueReport";
+import AgedDebtorsReport from "@/pages/AgedDebtors";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -313,7 +314,7 @@ export default function Reports() {
        </div>
 
       <div className="flex gap-1 border-b border-border overflow-x-auto">
-         {[["overview", "Overview"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["security", "🔵 Security & Backup"]].map(([k, l]) => (
+         {[["overview", "Overview"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["security", "🔵 Security & Backup"]].map(([k, l]) => (
            <button key={k} onClick={() => setTab(k)}
              className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
          ))}
@@ -798,6 +799,8 @@ export default function Reports() {
         </div>
         );
       })()}
+
+      {tab === "debtors" && <AgedDebtorsReport />}
 
       {tab === "security" && <AcronisReport />}
 

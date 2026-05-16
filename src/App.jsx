@@ -38,7 +38,6 @@ import MissedCalls from "@/pages/MissedCalls";
 import Campaigns from "@/pages/Campaigns";
 import NewTicket from "@/pages/NewTicket";
 import Notifications from "@/pages/Notifications";
-import AgedDebtors from "@/pages/AgedDebtors";
 
 const queryClient = new QueryClient();
 
@@ -110,7 +109,6 @@ function AuthenticatedApp() {
         <Route path="/missed-calls" element={<MissedCalls />} />
         <Route path="/campaigns" element={<Campaigns />} />
         <Route path="/notifications" element={<Notifications />} />
-        <Route path="/aged-debtors" element={<AgedDebtors />} />
       </Route>
       <Route path="/cli-receive" element={<CLIReceive />} />
       <Route path="/view-quote/:id" element={<CustomerView />} />
