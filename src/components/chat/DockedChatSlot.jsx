@@ -1,22 +1,20 @@
 import { useState, useEffect } from "react";
 import { chatStore } from "@/lib/chatStore";
 
-// Renders a slot div in the sidebar when chat is docked.
-// InternalChat uses a React Portal to render its UI into this div.
 export default function DockedChatSlot() {
-  const [docked, setDocked] = useState(chatStore.isDocked());
+  const [state, setState] = useState({ docked: chatStore.isDocked(), minimised: chatStore.isMinimised() });
 
   useEffect(() => {
-    return chatStore.subscribe(setDocked);
+    return chatStore.subscribe(setState);
   }, []);
 
-  if (!docked) return null;
+  if (!state.docked) return null;
 
   return (
     <div
       id="chat-dock-target"
-      className="border-t border-border flex flex-col"
-      style={{ height: 320, flexShrink: 0 }}
+      className="border-t border-border flex flex-col overflow-hidden"
+      style={{ height: state.minimised ? 40 : 320, flexShrink: 0, transition: "height 0.2s ease" }}
     />
   );
 }

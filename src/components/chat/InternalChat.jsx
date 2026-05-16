@@ -50,6 +50,11 @@ export default function InternalChat({ currentUser, chatPermission }) {
     chatStore.setDocked(val);
   };
 
+  // Sync minimised state to chatStore for DockedChatSlot sizing
+  useEffect(() => {
+    chatStore.setMinimised(minimised);
+  }, [minimised]);
+
   // Poll for dock target DOM node
   useEffect(() => {
     if (!docked) { setDockTarget(null); return; }
@@ -299,7 +304,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
       </button>
       <button
         onMouseDown={e => e.stopPropagation()}
-        onClick={() => { setMinimised(true); setDocked(false); }}
+        onClick={() => setMinimised(true)}
         className="text-white hover:opacity-70 p-0.5 rounded transition-opacity"
       >
         <Minus className="h-3 w-3" />
@@ -512,6 +517,38 @@ export default function InternalChat({ currentUser, chatPermission }) {
 
   // Render docked chat into the sidebar slot via portal
   if (docked && dockTarget) {
+    if (minimised) {
+      // Collapsed docked bar — stays in sidebar, drag to undock
+      return createPortal(
+        <button
+          className="select-none w-full flex items-center gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing transition-all"
+          style={{
+            backgroundColor: flashingSender ? (flashOn ? flashingSender.color : "#ffffff") : myColor,
+            color: flashingSender && !flashOn ? flashingSender.color : "#ffffff",
+            boxShadow: flashingSender && flashOn ? `0 0 12px 3px ${flashingSender.color}88` : undefined,
+          }}
+          onMouseDown={onMouseDown}
+          onClick={() => { if (!dragMovedRef.current) setMinimised(false); }}
+        >
+          <GripHorizontal className="h-3.5 w-3.5 opacity-60 flex-shrink-0" />
+          <MessageSquare className="h-3.5 w-3.5 flex-shrink-0" />
+          <span className="flex-1 text-left text-xs font-semibold truncate">
+            {flashingSender ? `💬 ${flashingSender.name}` : "Team Chat"}
+          </span>
+          {unread > 0 && (
+            <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5 flex-shrink-0"
+              style={{
+                backgroundColor: flashingSender && !flashOn ? flashingSender.color : "#ffffff",
+                color: flashingSender && !flashOn ? "#ffffff" : myColor,
+              }}>
+              {unread}
+            </span>
+          )}
+        </button>,
+        dockTarget
+      );
+    }
+
     return createPortal(
       <div className="select-none flex flex-col w-full h-full">
         {chatHeader}
