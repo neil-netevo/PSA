@@ -32,11 +32,14 @@ export default function InternalChat({ currentUser, chatPermission }) {
   const [users, setUsers] = useState([]); // other chat-enabled users
   const [selectedChannel, setSelectedChannel] = useState("general"); // "general" or "dm:{email}"
   const [showUserList, setShowUserList] = useState(false);
+  const [flashingSender, setFlashingSender] = useState(null); // { name, color }
+  const [flashOn, setFlashOn] = useState(false);
 
   const messagesEndRef = useRef(null);
   const panelRef = useRef(null);
   const prevCountRef = useRef(0);
   const dragMovedRef = useRef(false);
+  const flashIntervalRef = useRef(null);
 
   // Load user's chat colour
   useEffect(() => {
@@ -59,17 +62,38 @@ export default function InternalChat({ currentUser, chatPermission }) {
       .catch(() => {});
   }, [currentUser?.email]);
 
+  const startFlash = (sender) => {
+    setFlashingSender(sender);
+    setFlashOn(true);
+    if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
+    flashIntervalRef.current = setInterval(() => {
+      setFlashOn(v => !v);
+    }, 700);
+    // Stop flashing after 8 seconds
+    setTimeout(() => {
+      if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
+      setFlashingSender(null);
+      setFlashOn(false);
+    }, 8000);
+  };
+
   const loadMessages = useCallback(async () => {
     try {
       const data = await base44.entities.ChatMessage.list("-created_date", 200);
       const sorted = [...data].reverse();
       setAllMessages(sorted);
       if (minimised && sorted.length > prevCountRef.current) {
+        const newMsgs = sorted.slice(prevCountRef.current);
+        // Find last message not from me
+        const incomingMsg = [...newMsgs].reverse().find(m => m.sender_email !== currentUser?.email);
+        if (incomingMsg) {
+          startFlash({ name: incomingMsg.sender_name || incomingMsg.sender_email?.split("@")[0], color: incomingMsg.sender_color || DEFAULT_COLOR });
+        }
         setUnread(u => u + (sorted.length - prevCountRef.current));
       }
       prevCountRef.current = sorted.length;
     } catch {}
-  }, [minimised]);
+  }, [minimised, currentUser?.email]);
 
   useEffect(() => {
     loadMessages();
@@ -94,6 +118,9 @@ export default function InternalChat({ currentUser, chatPermission }) {
   useEffect(() => {
     if (!minimised) {
       setUnread(0);
+      setFlashingSender(null);
+      setFlashOn(false);
+      if (flashIntervalRef.current) clearInterval(flashIntervalRef.current);
       setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 80);
     }
   }, [minimised, messages]);
@@ -182,14 +209,28 @@ export default function InternalChat({ currentUser, chatPermission }) {
         <button
           onMouseDown={onMouseDown}
           onClick={() => { if (!dragMovedRef.current) setMinimised(false); }}
-          className="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-white font-medium text-sm cursor-grab active:cursor-grabbing w-full"
-          style={{ backgroundColor: myColor }}
+          className="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-white font-medium text-sm cursor-grab active:cursor-grabbing w-full transition-all duration-300"
+          style={{
+            backgroundColor: flashingSender
+              ? (flashOn ? flashingSender.color : "#ffffff")
+              : myColor,
+            color: flashingSender && !flashOn ? flashingSender.color : "#ffffff",
+            boxShadow: flashingSender && flashOn ? `0 0 18px 4px ${flashingSender.color}88` : undefined,
+          }}
         >
           <GripHorizontal className="h-4 w-4 opacity-60 flex-shrink-0" />
           <MessageSquare className="h-4 w-4 flex-shrink-0" />
-          <span className="flex-1 text-left">{channelLabel}</span>
+          <span className="flex-1 text-left">
+            {flashingSender ? `💬 ${flashingSender.name}` : channelLabel}
+          </span>
           {unread > 0 && (
-            <span className="bg-white text-xs font-bold rounded-full px-2 py-0.5" style={{ color: myColor }}>
+            <span
+              className="text-xs font-bold rounded-full px-2 py-0.5"
+              style={{
+                backgroundColor: flashingSender && !flashOn ? flashingSender.color : "#ffffff",
+                color: flashingSender && !flashOn ? "#ffffff" : myColor,
+              }}
+            >
               {unread}
             </span>
           )}
