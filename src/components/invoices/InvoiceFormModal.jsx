@@ -142,7 +142,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   };
 
   const computeStatus = (f) => {
-    if (f.status === "Draft" || f.status === "Cancelled") return f.status;
+    const status = (f.status || "").toLowerCase();
+    if (["draft", "cancelled", "write-off", "writeoff"].includes(status)) return f.status;
     const total = parseFloat(f.total) || 0;
     const paid = parseFloat(f.amount_paid) || 0;
     if (total > 0 && paid >= total) return "Paid";

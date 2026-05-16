@@ -1047,6 +1047,7 @@ export default function ClientDetail() {
           clients={Array.isArray(allClients) ? allClients : []}
           onClose={() => setEditInvoice(null)}
           onSave={() => { setEditInvoice(null); load(); }}
+          embedded={true}
         />
       )}
       {paymentInvoice && (
