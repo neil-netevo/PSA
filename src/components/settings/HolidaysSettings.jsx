@@ -91,7 +91,7 @@ export default function HolidaysSettings({ holidays, setHolidays }) {
             const alreadyAdded = holidays.some(x => x.date === h.date);
             return (
               <div key={h.date} className={`flex items-center gap-2 text-xs px-2 py-1 rounded ${alreadyAdded ? "text-muted-foreground line-through" : "text-foreground"}`}>
-                <span className="text-muted-foreground w-20 flex-shrink-0">{h.date.slice(5).replace("-", "/")}/{h.date.slice(0,4)}</span>
+                <span className="text-muted-foreground w-24 flex-shrink-0">{h.date.slice(8)}/{h.date.slice(5,7)}/{h.date.slice(0,4)}</span>
                 <span>{h.name}</span>
                 {alreadyAdded && <span className="text-green-500 text-[10px]">✓</span>}
               </div>
