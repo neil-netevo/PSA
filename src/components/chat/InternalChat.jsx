@@ -570,7 +570,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
     <div
       ref={floatRef}
       className="fixed z-[9999] select-none"
-      style={{ bottom: 24, left: 24, width: minimised ? 220 : 480 }}
+      style={{ bottom: 24, left: 24, width: minimised ? 220 : 480, height: minimised ? "auto" : 460 }}
     >
       {minimised ? (
         <button
@@ -599,7 +599,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
           )}
         </button>
       ) : (
-        <div style={{ width: 480, height: 460 }}>
+        <div style={{ width: 480, height: 460, position: "absolute", bottom: 0, left: 0 }}>
           {floatingPanel}
         </div>
       )}
