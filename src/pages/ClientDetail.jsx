@@ -192,6 +192,8 @@ export default function ClientDetail() {
   const overdueInvoices = invoices.filter(i => {
     const status = (i.status || "").toLowerCase().trim();
     if (["paid", "cancelled"].includes(status) || isWriteOff(i.status)) return false;
+    const balance = Math.max(0, (i.total || 0) - (i.amount_paid || 0));
+    if (balance <= 0) return false; // Fully paid or overpaid
     return i.due_date && new Date(i.due_date) < new Date();
   });
   const hasProblems = openCriticalTickets.length > 0 || overdueInvoices.length > 0;
