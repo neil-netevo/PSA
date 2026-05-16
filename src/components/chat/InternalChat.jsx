@@ -32,7 +32,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
   const [unread, setUnread] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [myColor, setMyColor] = useState(DEFAULT_COLOR);
+  const [myColor, setMyColor] = useState(() => localStorage.getItem("chatColor") || DEFAULT_COLOR);
   const [users, setUsers] = useState([]);
   const [selectedChannel, setSelectedChannel] = useState("general");
   const [flashingSender, setFlashingSender] = useState(null);
@@ -111,7 +111,10 @@ export default function InternalChat({ currentUser, chatPermission }) {
       try {
         const perms = await base44.entities.UserPermission.filter({ user_email: currentUser.email });
         if (perms[0]) {
-          if (perms[0].chat_color) setMyColor(perms[0].chat_color);
+          if (perms[0].chat_color) {
+            setMyColor(perms[0].chat_color);
+            localStorage.setItem("chatColor", perms[0].chat_color);
+          }
           await base44.entities.UserPermission.update(perms[0].id, { last_seen: new Date().toISOString() });
         }
       } catch {}
