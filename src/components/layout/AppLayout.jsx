@@ -15,6 +15,7 @@ import TicketWindowManager from "@/components/tickets/TicketWindowManager";
 import RecordWindowManager from "@/components/records/RecordWindowManager";
 import CLIPopup from "@/components/layout/CLIPopup";
 import InternalChat from "@/components/chat/InternalChat";
+import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
 import { Bell } from "lucide-react";
 
@@ -369,6 +370,7 @@ export default function AppLayout() {
           )}
         </nav>
 
+        <DockedChatSlot />
         <div className="border-t border-border p-2 space-y-1">
           {editingOrder && !collapsed && (
             <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs"

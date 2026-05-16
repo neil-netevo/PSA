@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { base44 } from "@/api/base44Client";
-import { MessageSquare, Minus, Send, GripHorizontal, Users } from "lucide-react";
+import { MessageSquare, Minus, Send, GripHorizontal, Users, Pin, PinOff } from "lucide-react";
+import { chatStore } from "@/lib/chatStore";
 
 const DEFAULT_COLOR = "#3b82f6";
+const DOCK_THRESHOLD = 80; // px from left edge to trigger dock
 
 function getInitials(name, email) {
   if (name) return name.split(" ").map(p => p[0]).join("").toUpperCase().slice(0, 2);
@@ -24,6 +27,8 @@ export default function InternalChat({ currentUser, chatPermission }) {
   const [allMessages, setAllMessages] = useState([]);
   const [input, setInput] = useState("");
   const [minimised, setMinimised] = useState(true);
+  const [pinned, setPinned] = useState(() => localStorage.getItem("chatPinned") === "true");
+  const [docked, setDockedState] = useState(false);
   const [unread, setUnread] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
@@ -32,12 +37,47 @@ export default function InternalChat({ currentUser, chatPermission }) {
   const [selectedChannel, setSelectedChannel] = useState("general");
   const [flashingSender, setFlashingSender] = useState(null);
   const [flashOn, setFlashOn] = useState(false);
+  const [dockTarget, setDockTarget] = useState(null);
 
-  const messagesEndRef = useRef(null);
-  const panelRef = useRef(null);
+  const floatRef = useRef(null);
   const prevCountRef = useRef(0);
   const dragMovedRef = useRef(false);
   const flashIntervalRef = useRef(null);
+  const dragStartDockedRef = useRef(false);
+
+  const setDocked = (val) => {
+    setDockedState(val);
+    chatStore.setDocked(val);
+  };
+
+  // Poll for dock target DOM node
+  useEffect(() => {
+    if (!docked) { setDockTarget(null); return; }
+    const find = () => {
+      const el = document.getElementById("chat-dock-target");
+      if (el) { setDockTarget(el); return true; }
+      return false;
+    };
+    if (!find()) {
+      const t = setInterval(() => { if (find()) clearInterval(t); }, 50);
+      return () => clearInterval(t);
+    }
+  }, [docked]);
+
+  // Persist pin
+  useEffect(() => { localStorage.setItem("chatPinned", pinned); }, [pinned]);
+
+  // Click-away to close (only when open, not pinned, not docked)
+  useEffect(() => {
+    if (minimised || pinned || docked) return;
+    const handler = (e) => {
+      if (floatRef.current && !floatRef.current.contains(e.target)) {
+        setMinimised(true);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [minimised, pinned, docked]);
 
   // Heartbeat last_seen + load my colour
   useEffect(() => {
@@ -123,10 +163,10 @@ export default function InternalChat({ currentUser, chatPermission }) {
     }
   }, [minimised, selectedChannel, allMessages]);
 
+  const messagesEndRef = useRef(null);
+
   const getChannelMessages = (channel) => {
-    if (channel === "general") {
-      return allMessages.filter(m => !m.channel || m.channel === "general");
-    }
+    if (channel === "general") return allMessages.filter(m => !m.channel || m.channel === "general");
     const otherEmail = channel.replace("dm:", "");
     return allMessages.filter(m =>
       m.channel === `dm:${currentUser?.email}:${otherEmail}` ||
@@ -136,12 +176,8 @@ export default function InternalChat({ currentUser, chatPermission }) {
 
   const messages = getChannelMessages(selectedChannel);
 
-  // Count unread DMs from a user (messages sent TO me I haven't opened)
   const dmUnreadCount = (email) =>
     allMessages.filter(m => m.channel === `dm:${email}:${currentUser?.email}` && !m.is_read).length;
-
-  const generalUnread = minimised ? 0 :
-    allMessages.filter(m => (!m.channel || m.channel === "general") && m.sender_email !== currentUser?.email).length;
 
   const sendMessage = async () => {
     const text = input.trim();
@@ -165,34 +201,73 @@ export default function InternalChat({ currentUser, chatPermission }) {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   };
 
-  // Dragging
+  // --- Drag logic ---
   const onMouseDown = (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
-    const rect = panelRef.current?.getBoundingClientRect();
-    if (!rect) return;
     dragMovedRef.current = false;
+    dragStartDockedRef.current = docked;
+
+    if (!docked && floatRef.current) {
+      const rect = floatRef.current.getBoundingClientRect();
+      setDragOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    } else {
+      // Docked: offset from cursor to approximate position
+      setDragOffset({ x: 240, y: 20 });
+    }
     setDragging(true);
-    setDragOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
   };
 
   useEffect(() => {
     if (!dragging) return;
+
     const onMove = (e) => {
       dragMovedRef.current = true;
+
+      // If dragging while docked, undock and make floating at cursor
+      if (dragStartDockedRef.current) {
+        dragStartDockedRef.current = false;
+        setDocked(false);
+        setMinimised(false);
+        if (floatRef.current) {
+          floatRef.current.style.left = Math.max(0, e.clientX - dragOffset.x) + "px";
+          floatRef.current.style.top = Math.max(0, e.clientY - dragOffset.y) + "px";
+          floatRef.current.style.bottom = "auto";
+          floatRef.current.style.right = "auto";
+        }
+        return;
+      }
+
+      if (!floatRef.current) return;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const rect = panelRef.current?.getBoundingClientRect();
+      const rect = floatRef.current.getBoundingClientRect();
       const w = rect?.width || 480;
       const h = rect?.height || 48;
       const newX = Math.max(0, Math.min(vw - w, e.clientX - dragOffset.x));
       const newY = Math.max(0, Math.min(vh - h, e.clientY - dragOffset.y));
-      panelRef.current.style.left = newX + "px";
-      panelRef.current.style.top = newY + "px";
-      panelRef.current.style.bottom = "auto";
-      panelRef.current.style.right = "auto";
+      floatRef.current.style.left = newX + "px";
+      floatRef.current.style.top = newY + "px";
+      floatRef.current.style.bottom = "auto";
+      floatRef.current.style.right = "auto";
     };
-    const onUp = () => setDragging(false);
+
+    const onUp = (e) => {
+      setDragging(false);
+      // Drop near left edge → dock
+      if (dragMovedRef.current && !dragStartDockedRef.current && e.clientX < DOCK_THRESHOLD) {
+        setDocked(true);
+        setMinimised(false);
+        // Reset float position
+        if (floatRef.current) {
+          floatRef.current.style.left = "";
+          floatRef.current.style.top = "";
+          floatRef.current.style.bottom = "";
+          floatRef.current.style.right = "";
+        }
+      }
+    };
+
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
     return () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
@@ -205,13 +280,172 @@ export default function InternalChat({ currentUser, chatPermission }) {
   const dmUser = users.find(u => u.email === dmEmail);
   const channelLabel = isGeneral ? "Team Chat" : `@ ${dmEmail?.split("@")[0]}`;
 
+  const chatHeader = (
+    <div
+      className="flex items-center gap-1.5 px-3 py-3 cursor-grab active:cursor-grabbing flex-shrink-0 border-b border-border"
+      style={{ backgroundColor: myColor }}
+      onMouseDown={onMouseDown}
+    >
+      <GripHorizontal className="h-3.5 w-3.5 text-white opacity-60" />
+      <MessageSquare className="h-3.5 w-3.5 text-white" />
+      <span className="text-white text-xs font-semibold flex-1 truncate">Chat</span>
+      <button
+        onMouseDown={e => e.stopPropagation()}
+        onClick={() => setPinned(v => !v)}
+        className="text-white hover:opacity-70 p-0.5 rounded transition-opacity"
+        title={pinned ? "Unpin (closes on click-away)" : "Pin open (stays open)"}
+      >
+        {pinned ? <Pin className="h-3 w-3" /> : <PinOff className="h-3 w-3 opacity-50" />}
+      </button>
+      <button
+        onMouseDown={e => e.stopPropagation()}
+        onClick={() => { setMinimised(true); setDocked(false); }}
+        className="text-white hover:opacity-70 p-0.5 rounded transition-opacity"
+      >
+        <Minus className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+
+  const channelSidebar = (
+    <div className="w-36 flex flex-col border-r border-border bg-muted/40 flex-shrink-0 overflow-y-auto">
+      {chatHeader}
+      <button
+        onClick={() => setSelectedChannel("general")}
+        className={`flex items-center gap-2 px-3 py-2.5 text-sm transition-colors text-left ${isGeneral ? "bg-card font-semibold text-foreground border-r-2" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}
+        style={isGeneral ? { borderRightColor: myColor } : {}}
+      >
+        <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+          <Users className="h-3 w-3 text-primary" />
+        </div>
+        <span className="flex-1 truncate text-xs">Everyone</span>
+      </button>
+
+      {users.length > 0 && (
+        <div className="px-3 py-1">
+          <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Direct</p>
+        </div>
+      )}
+
+      {users.map(u => {
+        const channel = `dm:${u.email}`;
+        const active = selectedChannel === channel;
+        const unreadCount = dmUnreadCount(u.email);
+        return (
+          <button
+            key={u.email}
+            onClick={() => setSelectedChannel(channel)}
+            className={`flex items-center gap-2 px-3 py-2.5 text-sm transition-colors text-left ${active ? "bg-card font-semibold text-foreground border-r-2" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}
+            style={active ? { borderRightColor: u.color } : {}}
+          >
+            <div className="relative flex-shrink-0">
+              <Avatar name={u.name} email={u.email} color={u.color} size={6} />
+              <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 border border-card" />
+            </div>
+            <span className="flex-1 truncate text-xs capitalize">{u.name}</span>
+            {unreadCount > 0 && (
+              <span className="text-[10px] font-bold rounded-full px-1 py-0.5 text-white flex-shrink-0" style={{ backgroundColor: u.color }}>{unreadCount}</span>
+            )}
+          </button>
+        );
+      })}
+
+      {users.length === 0 && (
+        <p className="px-3 py-2 text-[10px] text-muted-foreground italic">No one else online</p>
+      )}
+    </div>
+  );
+
+  const messageArea = (
+    <div className="flex-1 flex flex-col min-w-0">
+      <div className="px-3 py-2.5 border-b border-border bg-card flex-shrink-0 flex items-center gap-2">
+        {!isGeneral && dmUser ? (
+          <div className="relative flex-shrink-0">
+            <Avatar name={dmUser.name} email={dmUser.email} color={dmUser.color} size={6} />
+            <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 border border-card" />
+          </div>
+        ) : (
+          <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+            <Users className="h-3 w-3 text-primary" />
+          </div>
+        )}
+        <span className="font-semibold text-sm text-foreground flex-1">{channelLabel}</span>
+        {!isGeneral && <span className="text-xs text-green-500 font-medium">● online</span>}
+        {docked && <span className="text-[10px] text-muted-foreground">drag header to float</span>}
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-background">
+        {messages.length === 0 && (
+          <p className="text-center text-xs text-muted-foreground mt-6">
+            {isGeneral ? "No messages yet. Say hello! 👋" : `Start a conversation 👋`}
+          </p>
+        )}
+        {messages.map((msg) => {
+          const isMe = msg.sender_email === currentUser?.email;
+          return (
+            <div key={msg.id} className={`flex gap-2 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
+              <Avatar name={msg.sender_name} email={msg.sender_email} color={msg.sender_color} size={6} />
+              <div className={`max-w-[75%] flex flex-col gap-0.5 ${isMe ? "items-end" : "items-start"}`}>
+                <span className="text-[10px] text-muted-foreground px-1">
+                  {isMe ? "You" : msg.sender_name || msg.sender_email?.split("@")[0]}
+                </span>
+                <div className="px-3 py-2 rounded-2xl text-sm leading-snug break-words text-white"
+                  style={{ backgroundColor: msg.sender_color || DEFAULT_COLOR }}>
+                  {msg.message}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        <div ref={messagesEndRef} />
+      </div>
+
+      <div className="flex items-center gap-2 p-3 border-t border-border bg-card flex-shrink-0">
+        <input
+          className="flex-1 bg-muted rounded-xl px-3 py-2 text-sm outline-none text-foreground placeholder:text-muted-foreground"
+          placeholder={isGeneral ? "Message everyone..." : `Message ${dmEmail?.split("@")[0]}...`}
+          value={input}
+          onChange={e => setInput(e.target.value)}
+          onKeyDown={handleKeyDown}
+          autoFocus
+        />
+        <button
+          onClick={sendMessage}
+          disabled={!input.trim()}
+          className="p-2 rounded-xl text-white disabled:opacity-40 transition-all hover:scale-105 active:scale-95"
+          style={{ backgroundColor: myColor }}
+        >
+          <Send className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+
+  const expandedPanel = (
+    <div className="bg-card border border-border rounded-xl shadow-2xl flex overflow-hidden w-full h-full">
+      {channelSidebar}
+      {messageArea}
+    </div>
+  );
+
+  // Render docked chat into the sidebar slot via portal
+  if (docked && dockTarget) {
+    return createPortal(
+      <div className="select-none flex w-full h-full">
+        {channelSidebar}
+        {messageArea}
+      </div>,
+      dockTarget
+    );
+  }
+
+  // Floating
   return (
     <div
-      ref={panelRef}
+      ref={floatRef}
       className="fixed z-[9999] select-none"
       style={{ bottom: 24, left: 24, width: minimised ? 220 : 480 }}
     >
-      {/* Minimised FAB */}
       {minimised ? (
         <button
           onMouseDown={onMouseDown}
@@ -239,144 +473,8 @@ export default function InternalChat({ currentUser, chatPermission }) {
           )}
         </button>
       ) : (
-        <div className="bg-card border border-border rounded-2xl shadow-2xl flex overflow-hidden" style={{ height: 460 }}>
-
-          {/* Sidebar: channel list */}
-          <div className="w-36 flex flex-col border-r border-border bg-muted/40 flex-shrink-0">
-            {/* Drag handle / title */}
-            <div
-              className="flex items-center gap-1.5 px-3 py-3 cursor-grab active:cursor-grabbing flex-shrink-0 border-b border-border"
-              style={{ backgroundColor: myColor }}
-              onMouseDown={onMouseDown}
-            >
-              <GripHorizontal className="h-3.5 w-3.5 text-white opacity-60" />
-              <MessageSquare className="h-3.5 w-3.5 text-white" />
-              <span className="text-white text-xs font-semibold flex-1 truncate">Chat</span>
-              <button
-                onMouseDown={e => e.stopPropagation()}
-                onClick={() => setMinimised(true)}
-                className="text-white hover:opacity-70 p-0.5 rounded transition-opacity"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {/* General */}
-            <button
-              onClick={() => setSelectedChannel("general")}
-              className={`flex items-center gap-2 px-3 py-2.5 text-sm transition-colors text-left ${isGeneral ? "bg-card font-semibold text-foreground border-r-2" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}
-              style={isGeneral ? { borderRightColor: myColor } : {}}
-            >
-              <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
-                <Users className="h-3 w-3 text-primary" />
-              </div>
-              <span className="flex-1 truncate text-xs">Everyone</span>
-            </button>
-
-            {/* Divider */}
-            {users.length > 0 && (
-              <div className="px-3 py-1">
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Direct</p>
-              </div>
-            )}
-
-            {/* Live users */}
-            {users.map(u => {
-              const channel = `dm:${u.email}`;
-              const active = selectedChannel === channel;
-              const unreadCount = dmUnreadCount(u.email);
-              return (
-                <button
-                  key={u.email}
-                  onClick={() => setSelectedChannel(channel)}
-                  className={`flex items-center gap-2 px-3 py-2.5 text-sm transition-colors text-left ${active ? "bg-card font-semibold text-foreground border-r-2" : "text-muted-foreground hover:bg-card hover:text-foreground"}`}
-                  style={active ? { borderRightColor: u.color } : {}}
-                >
-                  <div className="relative flex-shrink-0">
-                    <Avatar name={u.name} email={u.email} color={u.color} size={6} />
-                    <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 border border-card" />
-                  </div>
-                  <span className="flex-1 truncate text-xs capitalize">{u.name}</span>
-                  {unreadCount > 0 && (
-                    <span className="text-[10px] font-bold rounded-full px-1 py-0.5 text-white flex-shrink-0" style={{ backgroundColor: u.color }}>{unreadCount}</span>
-                  )}
-                </button>
-              );
-            })}
-
-            {users.length === 0 && (
-              <p className="px-3 py-2 text-[10px] text-muted-foreground italic">No one else online</p>
-            )}
-          </div>
-
-          {/* Main chat area */}
-          <div className="flex-1 flex flex-col min-w-0">
-            {/* Channel header */}
-            <div className="px-3 py-2.5 border-b border-border bg-card flex-shrink-0 flex items-center gap-2">
-              {!isGeneral && dmUser && (
-                <div className="relative flex-shrink-0">
-                  <Avatar name={dmUser.name} email={dmUser.email} color={dmUser.color} size={6} />
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 border border-card" />
-                </div>
-              )}
-              {isGeneral && (
-                <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
-                  <Users className="h-3 w-3 text-primary" />
-                </div>
-              )}
-              <span className="font-semibold text-sm text-foreground">{channelLabel}</span>
-              {!isGeneral && <span className="text-xs text-green-500 font-medium">● online</span>}
-            </div>
-
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-background">
-              {messages.length === 0 && (
-                <p className="text-center text-xs text-muted-foreground mt-6">
-                  {isGeneral ? "No messages yet. Say hello! 👋" : `Start a conversation 👋`}
-                </p>
-              )}
-              {messages.map((msg) => {
-                const isMe = msg.sender_email === currentUser?.email;
-                return (
-                  <div key={msg.id} className={`flex gap-2 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
-                    <Avatar name={msg.sender_name} email={msg.sender_email} color={msg.sender_color} size={6} />
-                    <div className={`max-w-[75%] flex flex-col gap-0.5 ${isMe ? "items-end" : "items-start"}`}>
-                      <span className="text-[10px] text-muted-foreground px-1">
-                        {isMe ? "You" : msg.sender_name || msg.sender_email?.split("@")[0]}
-                      </span>
-                      <div
-                        className="px-3 py-2 rounded-2xl text-sm leading-snug break-words text-white"
-                        style={{ backgroundColor: msg.sender_color || DEFAULT_COLOR }}
-                      >
-                        {msg.message}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-              <div ref={messagesEndRef} />
-            </div>
-
-            {/* Input */}
-            <div className="flex items-center gap-2 p-3 border-t border-border bg-card flex-shrink-0">
-              <input
-                className="flex-1 bg-muted rounded-xl px-3 py-2 text-sm outline-none text-foreground placeholder:text-muted-foreground"
-                placeholder={isGeneral ? "Message everyone..." : `Message ${dmEmail?.split("@")[0]}...`}
-                value={input}
-                onChange={e => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                autoFocus
-              />
-              <button
-                onClick={sendMessage}
-                disabled={!input.trim()}
-                className="p-2 rounded-xl text-white disabled:opacity-40 transition-all hover:scale-105 active:scale-95"
-                style={{ backgroundColor: myColor }}
-              >
-                <Send className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+        <div style={{ width: 480, height: 460 }}>
+          {expandedPanel}
         </div>
       )}
     </div>
