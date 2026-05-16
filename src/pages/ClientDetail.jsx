@@ -181,7 +181,8 @@ export default function ClientDetail() {
   );
 
   const openCriticalTickets = tickets.filter(t => !["Closed", "Resolved", "Completed"].includes(t.status) && ["Critical", "High"].includes(t.priority));
-  const overdueInvoices = invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled" && i.due_date && new Date(i.due_date) < new Date()));
+  const validInvoices = invoices.filter(i => !["paid", "cancelled", "write-off", "writeoff"].includes((i.status || "").toLowerCase().trim()));
+  const overdueInvoices = validInvoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled" && i.due_date && new Date(i.due_date) < new Date()));
   const hasProblems = openCriticalTickets.length > 0 || overdueInvoices.length > 0;
 
   const parentClient = (Array.isArray(allClients) ? allClients : []).find(c => c.id === client.parent_client_id);
@@ -601,8 +602,8 @@ export default function ClientDetail() {
             <div className="pt-1 border-t border-border space-y-1.5">
               <div className="flex items-start gap-2">
                 <span className="text-xs text-muted-foreground w-32 flex-shrink-0 pt-0.5">Outstanding</span>
-                <span className={`text-sm font-semibold ${invoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0) > 0 ? "text-orange-600" : "text-muted-foreground"}`}>
-                  £{invoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}
+                <span className={`text-sm font-semibold ${validInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0) > 0 ? "text-orange-600" : "text-muted-foreground"}`}>
+                  £{validInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}
                 </span>
               </div>
               <div className="flex items-start gap-2">
