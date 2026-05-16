@@ -29,6 +29,7 @@ import TicketTypeManager from "@/components/settings/TicketTypeManager";
 import SLAPolicyManager from "@/components/settings/SLAPolicyManager";
 import ProductTypeManager from "@/components/settings/ProductTypeManager";
 import PaymentTermsSettings from "@/components/settings/PaymentTermsSettings";
+import HolidaysSettings from "@/components/settings/HolidaysSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -44,7 +45,7 @@ export default function Settings() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [newHoliday, setNewHoliday] = useState({ name: "", date: "" });
+
 
   useEffect(() => {
     const loadData = async () => {
@@ -94,13 +95,6 @@ export default function Settings() {
     }
     setSaving(false);
     alert("Working hours saved!");
-  };
-
-  const addHoliday = async () => {
-    if (!newHoliday.name || !newHoliday.date) return;
-    const h = await base44.entities.Holiday.create(newHoliday);
-    setHolidays(prev => [...prev, h]);
-    setNewHoliday({ name: "", date: "" });
   };
 
   const tabs = [
@@ -241,26 +235,8 @@ export default function Settings() {
         )}
 
         {tab === "holidays" && (
-           <div>
-             <h2 className="text-lg font-semibold text-foreground mb-4">Public Holidays</h2>
-             <div className="flex gap-2 mb-4">
-               <Input value={newHoliday.name} onChange={e => setNewHoliday(h => ({ ...h, name: e.target.value }))} placeholder="Holiday name" className="flex-1" />
-               <Input type="date" value={newHoliday.date} onChange={e => setNewHoliday(h => ({ ...h, date: e.target.value }))} />
-               <Button onClick={addHoliday} size="sm" className="bg-primary hover:bg-primary/90 flex-shrink-0"><Plus className="h-4 w-4 mr-1" /> Add</Button>
-             </div>
-             <div className="space-y-2">
-               {holidays.sort((a, b) => a.date?.localeCompare(b.date)).map(h => (
-                 <div key={h.id} className="flex items-center justify-between p-3 bg-card border border-border rounded-xl">
-                   <div>
-                     <p className="text-sm font-medium text-foreground">{h.name}</p>
-                     <p className="text-xs text-muted-foreground">{h.date}</p>
-                   </div>
-                   <button onClick={async () => { await base44.entities.Holiday.delete(h.id); setHolidays(prev => prev.filter(x => x.id !== h.id)); }} className="text-muted-foreground hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
-                 </div>
-               ))}
-             </div>
-           </div>
-         )}
+          <HolidaysSettings holidays={holidays} setHolidays={setHolidays} />
+        )}
 
         {tab === "device_db" && (
           <DeviceDatabaseSettings />
