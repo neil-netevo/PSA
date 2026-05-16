@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
-  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin
+  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText
 } from "lucide-react";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -162,6 +162,29 @@ export default function InvoiceDetail() {
     setSaving(false);
   };
 
+  const generateStatement = async () => {
+    if (!invoice || !client) return;
+    setSaving(true);
+    try {
+      const result = await base44.functions.invoke('generateInvoiceStatement', {
+        invoice_id: invoice.id,
+        client_id: client.id,
+      });
+      if (result.data?.pdf_url) {
+        // Download the PDF
+        const link = document.createElement('a');
+        link.href = result.data.pdf_url;
+        link.download = `Statement-${client.company_name}-${new Date().toISOString().split('T')[0]}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } catch (err) {
+      alert(`Error generating statement: ${err.message}`);
+    }
+    setSaving(false);
+  };
+
   const sendEmail = async () => {
     if (!invoice || !client?.email) {
       alert("No email address found for client");
@@ -278,6 +301,9 @@ export default function InvoiceDetail() {
             )}
             <Button onClick={downloadPDF} disabled={saving} size="sm" variant="outline" className="border-purple-600 text-purple-600 hover:bg-purple-50">
               <Download className="h-3.5 w-3.5" /> PDF
+            </Button>
+            <Button onClick={generateStatement} disabled={saving} size="sm" variant="outline" className="border-indigo-600 text-indigo-600 hover:bg-indigo-50">
+              <ScrollText className="h-3.5 w-3.5" /> Statement
             </Button>
             {!isPaid && invoice.status === "Draft" && (
               <Button onClick={sendEmail} disabled={saving} size="sm" variant="outline" className="border-blue-600 text-blue-600 hover:bg-blue-50">
