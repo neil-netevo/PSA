@@ -137,12 +137,13 @@ Deno.serve(async (req) => {
     pdf.text(`£${totalPaid.toFixed(2)}`, columnPositions.paid, yPosition);
     pdf.text(`£${totalOutstanding.toFixed(2)}`, columnPositions.outstanding, yPosition);
 
-    // Convert to blob and upload
-    const pdfBlob = pdf.output('blob');
-    const fileName = `Statement-${client.company_name}-${new Date().toISOString().split('T')[0]}.pdf`;
-    const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
+    // Convert to base64 string for upload
+    const pdfString = pdf.output('datauristring');
+    
+    // Extract base64 part
+    const base64Part = pdfString.split(',')[1];
 
-    const uploadResult = await base44.integrations.Core.UploadFile({ file });
+    const uploadResult = await base44.integrations.Core.UploadFile({ file: `data:application/pdf;base64,${base64Part}` });
 
     return Response.json({
       success: true,
