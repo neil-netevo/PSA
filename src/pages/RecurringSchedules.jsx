@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText } from "lucide-react";
+import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -21,6 +21,8 @@ export default function RecurringSchedules() {
   const [generatingInvoice, setGeneratingInvoice] = useState(null); // schedule being used to generate invoice
   const [newInvoice, setNewInvoice] = useState(null); // newly created invoice to edit
   const [editingTemplate, setEditingTemplate] = useState(null); // template invoice being edited
+  const [sortField, setSortField] = useState("name");
+  const [sortDir, setSortDir] = useState("asc");
 
   const load = async () => {
     setLoading(true);
@@ -34,6 +36,35 @@ export default function RecurringSchedules() {
   };
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
+
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDir(sortDir === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortDir("asc");
+    }
+  };
+
+  const sortedSchedules = [...schedules].sort((a, b) => {
+    let aVal = a[sortField];
+    let bVal = b[sortField];
+    if (!aVal) aVal = "";
+    if (!bVal) bVal = "";
+    if (typeof aVal === "string") aVal = aVal.toLowerCase();
+    if (typeof bVal === "string") bVal = bVal.toLowerCase();
+    const cmp = aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+    return sortDir === "asc" ? cmp : -cmp;
+  });
+
+  const SortHeader = ({ field, label }) => (
+    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:bg-muted/70 transition-colors" onClick={() => handleSort(field)}>
+      <div className="flex items-center gap-1.5">
+        {label}
+        {sortField === field && (sortDir === "asc" ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />)}
+      </div>
+    </th>
+  );
 
   useEffect(() => { load(); }, []);
 
@@ -150,14 +181,14 @@ export default function RecurringSchedules() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Name</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Client</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Frequency</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Start Date</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Next Run</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Last Run</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+              <SortHeader field="name" label="Name" />
+              <SortHeader field="client_id" label="Client" />
+              <SortHeader field="reference_entity_type" label="Type" />
+              <SortHeader field="frequency" label="Frequency" />
+              <SortHeader field="start_date" label="Start Date" />
+              <SortHeader field="next_run_date" label="Next Run" />
+              <SortHeader field="last_run_date" label="Last Run" />
+              <SortHeader field="is_active" label="Status" />
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
             </tr>
           </thead>
@@ -175,7 +206,7 @@ export default function RecurringSchedules() {
                   </Button>
                 </td>
               </tr>
-            ) : schedules.map(s => (
+            ) : sortedSchedules.map(s => (
               <tr key={s.id} className="border-b border-border hover:bg-muted/50 cursor-pointer"
                 onDoubleClick={() => { setEditSchedule(s); setShowModal(true); }}>
                 <td className="px-4 py-3 font-medium text-foreground">{s.name}</td>
