@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useDraggable } from "@/hooks/useDraggable";
+import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, Package, CreditCard, Mail, Download, RefreshCw, Ticket } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -15,6 +16,7 @@ import { generateInvoicePDF } from "@/utils/invoicePdf";
 export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId, embedded = false, isTemplate = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const navigate = useNavigate();
+  const { statuses: invoiceStatuses } = useSystemStatuses("Invoice");
   const [clients] = useState(initialClients || []);
   const [selectedClient, setSelectedClient] = useState(() => {
     if (!invoice?.client_id && invoice?.client_name) {
@@ -23,7 +25,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     }
     return (initialClients || []).find(c => c.id === invoice?.client_id) || null;
   });
-  const isPaid = isTemplate ? false : invoice?.status === "Paid";
+  const isPaid = isTemplate ? false : invoice?.status?.toLowerCase() === "paid";
   const today = new Date().toISOString().split("T")[0];
   const normaliseItems = (items) => (items || []).map(it => ({
     ...it,
@@ -365,11 +367,14 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               />
             </div>
             <div>
-              <label className="text-xs text-slate-500 mb-1 block">Status</label>
-              <select value={form.status} onChange={e => set("status", e.target.value)} disabled={isPaid} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 disabled:opacity-60 disabled:cursor-not-allowed">
-                {["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial"].map(s => <option key={s}>{s}</option>)}
-              </select>
-            </div>
+               <label className="text-xs text-slate-500 mb-1 block">Status</label>
+               <select value={form.status} onChange={e => set("status", e.target.value)} disabled={isPaid} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                 {invoiceStatuses.length > 0 
+                   ? invoiceStatuses.map(s => <option key={s.id}>{s.name}</option>)
+                   : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"].map(s => <option key={s}>{s}</option>)
+                 }
+               </select>
+             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Invoice Date</label>
               <Input type="date" value={form.invoice_date} onChange={e => set("invoice_date", e.target.value)} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" />

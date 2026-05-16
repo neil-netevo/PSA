@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
+import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw } from "lucide-react";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -19,6 +20,7 @@ import { generateInvoicePDF } from "@/utils/invoicePdf";
 export default function Invoices() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { statuses: invoiceStatuses } = useSystemStatuses("Invoice");
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
@@ -507,13 +509,13 @@ export default function Invoices() {
           </div>
           {/* Status buttons (invoices only) */}
           {view === "invoices" && (
-            <div className="flex gap-1 flex-wrap">
-              {["All", "Draft", "Outstanding", "Paid", "Overdue", "Partial", "Write-off", "Cancelled"].map(s => (
-                <button key={s} onClick={() => setStatusFilter(s)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
-              ))}
-            </div>
-          )}
+             <div className="flex gap-1 flex-wrap">
+               {["All", "Outstanding", ...(invoiceStatuses.length > 0 ? invoiceStatuses.map(s => s.name) : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"])].map(s => (
+                 <button key={s} onClick={() => setStatusFilter(s)}
+                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
+               ))}
+             </div>
+           )}
           {/* Text search */}
           <div className="relative flex-1 min-w-48">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
