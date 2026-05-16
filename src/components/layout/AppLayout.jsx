@@ -102,8 +102,9 @@ export default function AppLayout() {
   // Filter nav items based on user permissions (null = show all)
   const visibleNavItems = navItems.filter(item => {
     if (!item.moduleKey) return true; // always visible (e.g. Notifications)
-    if (!userPermissions) return true; // not loaded yet or no record = show all
-    return userPermissions[item.moduleKey] !== false;
+    if (userPermissions === null) return true; // not loaded yet or no record = show all
+    // If a permissions record exists, treat missing keys as false (not granted)
+    return userPermissions[item.moduleKey] === true;
   });
 
   const canGoBack = historyIndex > 0;
@@ -168,7 +169,7 @@ export default function AppLayout() {
           } else {
             // No explicit perm record — use role defaults (admin = all)
             const role = u.role === "admin" ? "Admin" : "Technician";
-            setUserPermissions(ROLE_DEFAULTS[role] || null);
+            setUserPermissions(ROLE_DEFAULTS[role] || ROLE_DEFAULTS.Technician);
           }
         } catch {
           setUserPermissions(null); // fallback: show all
