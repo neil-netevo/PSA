@@ -11,13 +11,13 @@ export default function AgedDebtors() {
   const [sort, setSort] = useState({ field: "days_overdue", dir: "desc" });
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const [allClients, allInvoices] = await Promise.all([
-          base44.entities.Client.list(),
-          base44.entities.Invoice.list(),
-        ]);
+     const load = async () => {
+       setLoading(true);
+       try {
+         const [allClients, allInvoices] = await Promise.all([
+           base44.entities.Client.list("-updated_date"),
+           base44.entities.Invoice.list("-updated_date"),
+         ]);
 
         // Build aged debtors list
          const debtors = allInvoices
