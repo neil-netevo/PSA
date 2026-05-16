@@ -51,6 +51,10 @@
       "type": "string",
       "title": "Chat Bubble Colour"
     },
+    "chat_position": {
+      "type": "string",
+      "title": "Chat Position (JSON)"
+    },
     "last_seen": {
       "type": "string",
       "format": "date-time",
