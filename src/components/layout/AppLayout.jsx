@@ -136,7 +136,13 @@ export default function AppLayout() {
   };
 
   useEffect(() => {
-    base44.auth.me().then(setCurrentUser).catch(() => {});
+    base44.auth.me().then(u => {
+      setCurrentUser(u);
+      // Redirect to default screen on first load (only from root or login redirect)
+      if (u?.default_screen && u.default_screen !== "/" && location.pathname === "/") {
+        navigate(u.default_screen, { replace: true });
+      }
+    }).catch(() => {});
     // Fetch ALL clients for search and CLI matching
     base44.entities.Client.list('company_name', 5000).then(cl => {
       setClients(cl);

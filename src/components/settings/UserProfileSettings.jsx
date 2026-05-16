@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
-import { Save, User, Palette, Layout, Type } from "lucide-react";
+import { Save, User, Palette, Layout, Type, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -20,6 +20,21 @@ const FONT_SIZES = [
   { key: "md", label: "Medium (Default)", base: "14px" },
   { key: "lg", label: "Large", base: "16px" },
   { key: "xl", label: "Extra Large", base: "18px" },
+];
+
+const DEFAULT_SCREENS = [
+  { path: "/", label: "Dashboard" },
+  { path: "/tickets", label: "Tickets" },
+  { path: "/clients", label: "Clients" },
+  { path: "/calendar", label: "Calendar" },
+  { path: "/invoices", label: "Invoices" },
+  { path: "/quotes", label: "Quotes" },
+  { path: "/assets", label: "Assets" },
+  { path: "/rmm", label: "RMM" },
+  { path: "/crm", label: "CRM" },
+  { path: "/reports", label: "Reports" },
+  { path: "/products", label: "Products" },
+  { path: "/epos", label: "EPOS" },
 ];
 
 const DASHBOARD_VIEWS = [
@@ -43,6 +58,7 @@ export default function UserProfileSettings() {
   const [form, setForm] = useState({ full_name: "", email: "" });
   const [fontSize, setFontSize] = useState(() => localStorage.getItem("userFontSize") || "md");
   const [dashView, setDashView] = useState(() => localStorage.getItem("dashboardCompactView") === "true" ? "compact" : "full");
+  const [defaultScreen, setDefaultScreen] = useState("/");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -50,6 +66,7 @@ export default function UserProfileSettings() {
     base44.auth.me().then(u => {
       setUser(u);
       setForm({ full_name: u?.full_name || "", email: u?.email || "" });
+      setDefaultScreen(u?.default_screen || "/");
     });
   }, []);
 
@@ -72,9 +89,13 @@ export default function UserProfileSettings() {
     localStorage.setItem("dashboardCompactView", key === "compact" ? "true" : "false");
   };
 
+  const handleDefaultScreenChange = (path) => {
+    setDefaultScreen(path);
+  };
+
   const saveProfile = async () => {
     setSaving(true);
-    await base44.auth.updateMe({ full_name: form.full_name });
+    await base44.auth.updateMe({ full_name: form.full_name, default_screen: defaultScreen });
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
@@ -151,6 +172,24 @@ export default function UserProfileSettings() {
             );
           })}
         </div>
+      </section>
+
+      {/* Default Screen */}
+      <section className="bg-card border border-border rounded-xl p-5">
+        <div className="flex items-center gap-2 mb-4">
+          <Home className="h-4 w-4 text-primary" />
+          <h3 className="font-medium text-foreground">Default Screen on Login</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-3">Choose which page opens automatically when you log in.</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {DEFAULT_SCREENS.map(s => (
+            <button key={s.path} onClick={() => handleDefaultScreenChange(s.path)}
+              className={`flex items-center px-3 py-2 rounded-lg border-2 text-sm transition-colors text-left ${defaultScreen === s.path ? "border-primary bg-primary/10 text-primary font-medium" : "border-border bg-background hover:bg-muted text-foreground"}`}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground mt-2">Saved with your profile. Takes effect on next login.</p>
       </section>
 
       {/* Dashboard Default View */}
