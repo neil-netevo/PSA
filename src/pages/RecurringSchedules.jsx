@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown } from "lucide-react";
+import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -25,6 +25,8 @@ export default function RecurringSchedules() {
   const [editingTemplate, setEditingTemplate] = useState(null); // template invoice being edited
   const [sortField, setSortField] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
+  const [deleteConfirm, setDeleteConfirm] = useState(null); // schedule pending deletion confirmation
+  const [deletingScheduleId, setDeletingScheduleId] = useState(null); // schedule being deleted
 
   const load = async () => {
     setLoading(true);
@@ -77,10 +79,38 @@ export default function RecurringSchedules() {
     load();
   };
 
-  const deleteSchedule = async (id) => {
-    if (!confirm("Delete this recurring schedule?")) return;
-    await base44.entities.RecurringSchedule.delete(id);
-    load();
+  const deleteSchedule = async (schedule) => {
+    // Check if schedule items contain subscriptions
+    const hasSubscription = (schedule.line_items || []).some(item => {
+      const text = `${item.description || ""} ${item.short_description || ""}`.toLowerCase();
+      return ["subscription", "recurring", "licence", "license", "hosted", "hosting", "support contract", "maintenance", "retainer", "saas", "managed"].some(kw => text.includes(kw));
+    });
+
+    if (hasSubscription) {
+      setDeleteConfirm(schedule);
+    } else {
+      if (!confirm("Delete this recurring schedule?")) return;
+      await base44.entities.RecurringSchedule.delete(schedule.id);
+      load();
+    }
+  };
+
+  const confirmDelete = async (schedule) => {
+    setDeletingScheduleId(schedule.id);
+    try {
+      // Call backend to remove subscription from integrated app
+      await base44.functions.invoke("deleteSubscriptionFromIntegration", {
+        schedule_id: schedule.id,
+        line_items: schedule.line_items || [],
+      });
+      // Delete the schedule
+      await base44.entities.RecurringSchedule.delete(schedule.id);
+      setDeleteConfirm(null);
+      load();
+    } catch (err) {
+      alert(`Error deleting subscription: ${err.message}`);
+      setDeletingScheduleId(null);
+    }
   };
 
   const editTemplateInvoice = async (s) => {
@@ -260,7 +290,7 @@ export default function RecurringSchedules() {
                         : <ToggleLeft className="h-4 w-4 text-muted-foreground" />}
                     </Button>
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600"
-                      onClick={() => deleteSchedule(s.id)}>
+                      onClick={() => deleteSchedule(s)}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -294,6 +324,44 @@ export default function RecurringSchedules() {
           onClose={() => setEditingTemplate(null)}
           onSave={() => { setEditingTemplate(null); load(); }}
         />
+      )}
+
+      {deleteConfirm && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                <AlertCircle className="h-5 w-5 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">Delete Subscription Schedule?</h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  This recurring schedule contains subscription items. Deleting it will:
+                </p>
+                <ul className="mt-2 space-y-1 text-sm text-slate-600 ml-4">
+                  <li>• Remove the subscription from the integrated application</li>
+                  <li>• Delete the recurring schedule and all associated records</li>
+                </ul>
+                <p className="text-sm text-slate-700 mt-3 font-medium">Schedule: <span className="text-slate-900">{deleteConfirm.name}</span></p>
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => confirmDelete(deleteConfirm)}
+                disabled={deletingScheduleId === deleteConfirm.id}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {deletingScheduleId === deleteConfirm.id ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
