@@ -65,14 +65,15 @@ export default function Clients() {
       setClients(c);
       setLoading(false);
     });
-    // Load problem-map data in background
-    Promise.all([
-      base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 2000),
-      base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 2000),
-    ]).then(([t, inv]) => {
-      setTickets(t);
-      setInvoices(inv);
-    });
+    // Load problem-map data sequentially to avoid rate limit
+    base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 2000)
+      .then(t => {
+        setTickets(t);
+        return new Promise(res => setTimeout(res, 300));
+      })
+      .then(() => base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 2000))
+      .then(inv => setInvoices(inv))
+      .catch(() => {});
   };
 
   // Lazy-load tenants only when the tenant modal is opened
