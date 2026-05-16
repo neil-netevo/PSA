@@ -269,14 +269,32 @@ export default function UserAdmin() {
 
                   <div className="flex gap-2 mt-3">
                     <Button size="sm" variant="outline" className="text-xs"
-                      onClick={() => {
-                        MODULES.forEach(mod => handleModuleToggle(user, mod.key, true));
+                      onClick={async () => {
+                        const newPerms = {};
+                        MODULES.forEach(mod => newPerms[mod.key] = true);
+                        const perm = getPermission(user.email);
+                        if (perm?.id) {
+                          await base44.entities.UserPermission.update(perm.id, { permissions: newPerms });
+                        } else {
+                          await base44.entities.UserPermission.create({ user_email: user.email, role, permissions: newPerms });
+                        }
+                        const p = await base44.entities.UserPermission.list();
+                        setPermissions(p);
                       }}>
                       Grant All
                     </Button>
                     <Button size="sm" variant="outline" className="text-xs"
-                      onClick={() => {
-                        MODULES.forEach(mod => handleModuleToggle(user, mod.key, false));
+                      onClick={async () => {
+                        const newPerms = {};
+                        MODULES.forEach(mod => newPerms[mod.key] = false);
+                        const perm = getPermission(user.email);
+                        if (perm?.id) {
+                          await base44.entities.UserPermission.update(perm.id, { permissions: newPerms });
+                        } else {
+                          await base44.entities.UserPermission.create({ user_email: user.email, role, permissions: newPerms });
+                        }
+                        const p = await base44.entities.UserPermission.list();
+                        setPermissions(p);
                       }}>
                       Revoke All
                     </Button>
