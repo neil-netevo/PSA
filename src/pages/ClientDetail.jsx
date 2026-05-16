@@ -787,7 +787,7 @@ export default function ClientDetail() {
                       {validInvoices.length === 0
                         ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
                         : visible.map((inv) => (
-                        <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onClick={() => navigate(`/invoices/${inv.id}`)}>
+                        <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${!isWriteOff(inv.status) && inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onClick={() => navigate(`/invoices/${inv.id}`)}>
                           <td className="px-4 py-2.5 font-mono text-xs font-medium">{inv.invoice_number}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.invoice_date}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{inv.due_date || "-"}</td>
