@@ -99,7 +99,7 @@ export default function ClientDetail() {
         () => base44.entities.ClientContact.filter({ client_id: id }),
         () => base44.entities.RecurringSchedule.filter({ client_id: id }),
       ]);
-    const foundClient = allC.find(c => c.id === id) || null;
+    const foundClient = (Array.isArray(allC) ? allC : []).find(c => c.id === id) || null;
     // If client location is blank, set it to "-"
     if (foundClient && !foundClient.location?.trim()) {
       await base44.entities.Client.update(id, { location: "-" });
