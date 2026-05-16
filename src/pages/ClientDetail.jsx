@@ -21,6 +21,7 @@ import ClientContactFormModal from "@/components/clients/ClientContactFormModal"
 import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
 import ClientSecurityReportModal from "@/components/clients/ClientSecurityReportModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
+import VaultPanel from "@/components/vault/VaultPanel";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 import AddressLabelModal from "@/components/shared/AddressLabelModal";
 import AcronisClientPanel from "@/components/acronis/AcronisClientPanel";
@@ -635,6 +636,7 @@ export default function ClientDetail() {
               )}
             </div>
           )}
+          <VaultPanel clientId={id} embedded />
           {(client.notes || client.custom_notes) && (
             <div className="bg-card border border-border rounded-xl p-4 md:col-span-2 space-y-2">
               <h3 className="font-semibold text-sm">Notes</h3>

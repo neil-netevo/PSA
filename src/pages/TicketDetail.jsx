@@ -22,6 +22,7 @@ import IntakeFormViewer from "@/components/tickets/IntakeFormViewer";
 import IntakeFormModal from "@/components/tickets/IntakeFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
+import VaultPanel from "@/components/vault/VaultPanel";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
@@ -1460,7 +1461,17 @@ export default function TicketDetail() {
             <AISection ticket={ticket} />
           </CollapsibleSection>
 
-        </div>
+          {/* ── Vault / Credentials ── */}
+          <CollapsibleSection
+            icon={Lock}
+            title="Vault"
+            color="text-amber-600"
+            defaultOpen={false}
+          >
+            <VaultPanel clientId={ticket.client_id} ticketId={ticket.id} embedded />
+          </CollapsibleSection>
+
+          </div>
 
         {/* More button — positioned over scrollable body */}
         {showMoreBtn && (
