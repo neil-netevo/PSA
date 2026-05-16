@@ -47,7 +47,7 @@ export default function AgedDebtors() {
               payment_terms: client?.payment_terms || "-",
             };
           })
-          .filter(d => d.outstanding > 0);
+          .filter(d => d.outstanding > 0 && !["paid", "cancelled", "write-off", "writeoff"].includes((d.status || "").toLowerCase().trim()));
 
         setData(debtors);
       } catch (err) {
