@@ -181,18 +181,17 @@ export default function ClientDetail() {
   );
 
   const openCriticalTickets = tickets.filter(t => !["Closed", "Resolved", "Completed"].includes(t.status) && ["Critical", "High"].includes(t.priority));
+  const isWriteOff = (status) => {
+    const normalized = (status || "").toLowerCase().trim();
+    return normalized === "write-off" || normalized === "writeoff";
+  };
   const validInvoices = invoices.filter(i => {
-    const status = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
-    if (["paid", "cancelled", "writeoff"].includes(status)) return false;
-    // Also exclude invoices with write-off variations
-    return !(i.status || "").toLowerCase().includes("writeoff");
+    const status = (i.status || "").toLowerCase().trim();
+    return !["paid", "cancelled"].includes(status) && !isWriteOff(i.status);
   });
   const overdueInvoices = invoices.filter(i => {
-    const status = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
-    // Exclude paid, cancelled, and any write-off variation
-    if (["paid", "cancelled", "writeoff"].includes(status)) return false;
-    if ((i.status || "").toLowerCase().includes("writeoff")) return false;
-    // Include overdue invoices only if due date has passed
+    const status = (i.status || "").toLowerCase().trim();
+    if (["paid", "cancelled"].includes(status) || isWriteOff(i.status)) return false;
     return i.due_date && new Date(i.due_date) < new Date();
   });
   const hasProblems = openCriticalTickets.length > 0 || overdueInvoices.length > 0;
