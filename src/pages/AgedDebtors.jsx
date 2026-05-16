@@ -23,7 +23,7 @@ export default function AgedDebtors() {
          const debtors = allInvoices
            .filter(inv => {
              const status = inv.status?.toLowerCase() || "";
-             return status !== "paid" && status !== "cancelled" && status !== "write-off";
+             return status !== "paid" && status !== "cancelled" && status !== "write-off" && status !== "writeoff";
            })
            .map(inv => {
             const client = allClients.find(c => c.id === inv.client_id);
