@@ -182,8 +182,8 @@ export default function ClientDetail() {
 
   const openCriticalTickets = tickets.filter(t => !["Closed", "Resolved", "Completed"].includes(t.status) && ["Critical", "High"].includes(t.priority));
   const isWriteOff = (status) => {
-    const normalized = (status || "").toLowerCase().trim();
-    return normalized === "write-off" || normalized === "writeoff";
+    const normalized = (status || "").toLowerCase().trim().replace(/\s+/g, "-");
+    return normalized === "write-off";
   };
   const validInvoices = invoices.filter(i => {
     const status = (i.status || "").toLowerCase().trim();
