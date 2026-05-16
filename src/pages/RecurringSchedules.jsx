@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ const FREQ_COLORS = {
 };
 
 export default function RecurringSchedules() {
+  const navigate = useNavigate();
   const [schedules, setSchedules] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -212,7 +214,7 @@ export default function RecurringSchedules() {
               <tr key={s.id} className="border-b border-border hover:bg-muted/50 cursor-pointer"
                 onDoubleClick={() => { setEditSchedule(s); setShowModal(true); }}>
                 <td className="px-4 py-3 font-medium text-foreground">{s.name}</td>
-                <td className="px-4 py-3 text-muted-foreground text-sm">{getClientName(s.client_id)}</td>
+                <td className="px-4 py-3 text-muted-foreground text-sm cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/clients/${s.client_id}`)}>{getClientName(s.client_id)}</td>
                 <td className="px-4 py-3">
                   <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.reference_entity_type === 'Invoice' ? 'bg-green-100 text-green-700' : 'bg-primary/10 text-primary'}`}>
                     {s.reference_entity_type}
