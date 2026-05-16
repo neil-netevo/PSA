@@ -63,17 +63,36 @@ export default function InternalChat({ currentUser, chatPermission }) {
 
   // Restore saved floating position on mount
   useEffect(() => {
-    const saved = localStorage.getItem("chatPosition");
-    if (saved && floatRef.current) {
-      try {
-        const { left, top } = JSON.parse(saved);
-        if (left) floatRef.current.style.left = left;
-        if (top) floatRef.current.style.top = top;
-        floatRef.current.style.bottom = "auto";
-        floatRef.current.style.right = "auto";
-      } catch {}
-    }
-  }, []);
+    const restorePosition = async () => {
+      if (!floatRef.current) return;
+      // Try backend first, then fall back to localStorage
+      if (currentUser?.email) {
+        try {
+          const perms = await base44.entities.UserPermission.filter({ user_email: currentUser.email });
+          if (perms[0]?.chat_position) {
+            const { left, top } = JSON.parse(perms[0].chat_position);
+            if (left) floatRef.current.style.left = left;
+            if (top) floatRef.current.style.top = top;
+            floatRef.current.style.bottom = "auto";
+            floatRef.current.style.right = "auto";
+            return;
+          }
+        } catch {}
+      }
+      // Fall back to localStorage
+      const saved = localStorage.getItem("chatPosition");
+      if (saved) {
+        try {
+          const { left, top } = JSON.parse(saved);
+          if (left) floatRef.current.style.left = left;
+          if (top) floatRef.current.style.top = top;
+          floatRef.current.style.bottom = "auto";
+          floatRef.current.style.right = "auto";
+        } catch {}
+      }
+    };
+    restorePosition();
+  }, [currentUser?.email]);
 
   // Poll for dock target DOM node
   useEffect(() => {
@@ -314,12 +333,24 @@ export default function InternalChat({ currentUser, chatPermission }) {
           floatRef.current.style.bottom = "";
           floatRef.current.style.right = "";
         }
+        // Clear backend position on dock
+        if (currentUser?.email) {
+          base44.entities.UserPermission.filter({ user_email: currentUser.email }).then(perms => {
+            if (perms[0]) base44.entities.UserPermission.update(perms[0].id, { chat_position: null });
+          }).catch(() => {});
+        }
       } else if (dragMovedRef.current && floatRef.current) {
-        // Save floating position
-        localStorage.setItem("chatPosition", JSON.stringify({
+        // Save floating position locally and to backend
+        const posData = JSON.stringify({
           left: floatRef.current.style.left,
           top: floatRef.current.style.top,
-        }));
+        });
+        localStorage.setItem("chatPosition", posData);
+        if (currentUser?.email) {
+          base44.entities.UserPermission.filter({ user_email: currentUser.email }).then(perms => {
+            if (perms[0]) base44.entities.UserPermission.update(perms[0].id, { chat_position: posData });
+          }).catch(() => {});
+        }
       }
     };
 
