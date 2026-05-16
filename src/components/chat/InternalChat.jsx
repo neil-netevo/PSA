@@ -1,24 +1,18 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { MessageSquare, X, Minus, Send, GripHorizontal } from "lucide-react";
+import { MessageSquare, Minus, Send, GripHorizontal, Users, ChevronLeft } from "lucide-react";
 
 const DEFAULT_COLOR = "#3b82f6";
-
-const CHAT_COLORS = [
-  "#3b82f6", "#8b5cf6", "#10b981", "#ef4444",
-  "#f97316", "#ec4899", "#06b6d4", "#84cc16",
-  "#f59e0b", "#6366f1",
-];
 
 function getInitials(name, email) {
   if (name) return name.split(" ").map(p => p[0]).join("").toUpperCase().slice(0, 2);
   return (email || "?")[0].toUpperCase();
 }
 
-function Avatar({ name, email, color }) {
+function Avatar({ name, email, color, size = 7 }) {
   return (
     <div
-      className="h-7 w-7 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
+      className={`h-${size} w-${size} rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0`}
       style={{ backgroundColor: color || DEFAULT_COLOR }}
     >
       {getInitials(name, email)}
@@ -28,32 +22,48 @@ function Avatar({ name, email, color }) {
 
 export default function InternalChat({ currentUser, chatPermission }) {
   const [messages, setMessages] = useState([]);
+  const [allMessages, setAllMessages] = useState([]);
   const [input, setInput] = useState("");
   const [minimised, setMinimised] = useState(true);
   const [unread, setUnread] = useState(0);
-  const [pos, setPos] = useState({ x: 24, y: null }); // x from left, y from bottom
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [myColor, setMyColor] = useState(DEFAULT_COLOR);
+  const [users, setUsers] = useState([]); // other chat-enabled users
+  const [selectedChannel, setSelectedChannel] = useState("general"); // "general" or "dm:{email}"
+  const [showUserList, setShowUserList] = useState(false);
+
   const messagesEndRef = useRef(null);
   const panelRef = useRef(null);
   const prevCountRef = useRef(0);
+  const dragMovedRef = useRef(false);
 
-  // Load user's chat colour from their UserPermission record
+  // Load user's chat colour
   useEffect(() => {
     if (!currentUser?.email) return;
     base44.entities.UserPermission.filter({ user_email: currentUser.email })
+      .then(perms => { if (perms[0]?.chat_color) setMyColor(perms[0].chat_color); })
+      .catch(() => {});
+  }, [currentUser?.email]);
+
+  // Load all chat-enabled users (excluding self)
+  useEffect(() => {
+    if (!currentUser?.email) return;
+    base44.entities.UserPermission.list()
       .then(perms => {
-        if (perms[0]?.chat_color) setMyColor(perms[0].chat_color);
+        const others = perms
+          .filter(p => p.user_email !== currentUser.email && p.chat_enabled !== false)
+          .map(p => ({ email: p.user_email, color: p.chat_color || DEFAULT_COLOR }));
+        setUsers(others);
       })
       .catch(() => {});
   }, [currentUser?.email]);
 
   const loadMessages = useCallback(async () => {
     try {
-      const data = await base44.entities.ChatMessage.list("-created_date", 100);
+      const data = await base44.entities.ChatMessage.list("-created_date", 200);
       const sorted = [...data].reverse();
-      setMessages(sorted);
+      setAllMessages(sorted);
       if (minimised && sorted.length > prevCountRef.current) {
         setUnread(u => u + (sorted.length - prevCountRef.current));
       }
@@ -67,6 +77,20 @@ export default function InternalChat({ currentUser, chatPermission }) {
     return () => unsub();
   }, [loadMessages]);
 
+  // Filter messages for current channel
+  useEffect(() => {
+    if (selectedChannel === "general") {
+      setMessages(allMessages.filter(m => !m.channel || m.channel === "general"));
+    } else {
+      // DM: show messages between me and the other person
+      const otherEmail = selectedChannel.replace("dm:", "");
+      setMessages(allMessages.filter(m =>
+        m.channel === `dm:${currentUser?.email}:${otherEmail}` ||
+        m.channel === `dm:${otherEmail}:${currentUser?.email}`
+      ));
+    }
+  }, [allMessages, selectedChannel, currentUser?.email]);
+
   useEffect(() => {
     if (!minimised) {
       setUnread(0);
@@ -78,12 +102,17 @@ export default function InternalChat({ currentUser, chatPermission }) {
     const text = input.trim();
     if (!text || !currentUser) return;
     setInput("");
+    let channel = "general";
+    if (selectedChannel !== "general") {
+      const otherEmail = selectedChannel.replace("dm:", "");
+      channel = `dm:${currentUser.email}:${otherEmail}`;
+    }
     await base44.entities.ChatMessage.create({
       sender_email: currentUser.email,
       sender_name: currentUser.full_name || currentUser.email.split("@")[0],
       sender_color: myColor,
       message: text,
-      channel: "general",
+      channel,
     });
   };
 
@@ -91,9 +120,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   };
 
-  // Dragging logic — works for both minimised and expanded
-  const dragMovedRef = useRef(false);
-
+  // Dragging
   const onMouseDown = (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -128,26 +155,39 @@ export default function InternalChat({ currentUser, chatPermission }) {
 
   if (!chatPermission) return null;
 
-  const chatWidth = 320;
-  const chatHeight = minimised ? 48 : 440;
+  const isGeneral = selectedChannel === "general";
+  const dmEmail = isGeneral ? null : selectedChannel.replace("dm:", "");
+  const dmUser = users.find(u => u.email === dmEmail);
+  const dmName = dmEmail ? (dmEmail.split("@")[0]) : null;
+
+  // Unread DM count per user
+  const dmUnread = (email) => {
+    const otherEmail = email;
+    return allMessages.filter(m =>
+      (m.channel === `dm:${otherEmail}:${currentUser?.email}`) &&
+      !m.is_read
+    ).length;
+  };
+
+  const channelLabel = isGeneral ? "Team Chat" : `@ ${dmName}`;
 
   return (
     <div
       ref={panelRef}
       className="fixed z-[9999] select-none"
-      style={{ bottom: 24, left: 24, width: chatWidth }}
+      style={{ bottom: 24, left: 24, width: 320 }}
     >
       {/* Minimised FAB */}
       {minimised ? (
         <button
           onMouseDown={onMouseDown}
           onClick={() => { if (!dragMovedRef.current) setMinimised(false); }}
-          className="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-white font-medium text-sm cursor-grab active:cursor-grabbing"
-          style={{ backgroundColor: myColor, width: "100%" }}
+          className="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-white font-medium text-sm cursor-grab active:cursor-grabbing w-full"
+          style={{ backgroundColor: myColor }}
         >
           <GripHorizontal className="h-4 w-4 opacity-60 flex-shrink-0" />
           <MessageSquare className="h-4 w-4 flex-shrink-0" />
-          <span className="flex-1 text-left">Team Chat</span>
+          <span className="flex-1 text-left">{channelLabel}</span>
           {unread > 0 && (
             <span className="bg-white text-xs font-bold rounded-full px-2 py-0.5" style={{ color: myColor }}>
               {unread}
@@ -155,25 +195,83 @@ export default function InternalChat({ currentUser, chatPermission }) {
           )}
         </button>
       ) : (
-        <div className="bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ height: chatHeight }}>
+        <div className="bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ height: 440 }}>
           {/* Header */}
           <div
-            className="flex items-center gap-2 px-4 py-3 text-white cursor-grab active:cursor-grabbing flex-shrink-0"
+            className="flex items-center gap-2 px-3 py-3 text-white cursor-grab active:cursor-grabbing flex-shrink-0"
             style={{ backgroundColor: myColor }}
             onMouseDown={onMouseDown}
           >
             <GripHorizontal className="h-4 w-4 opacity-60" />
+            {!isGeneral && (
+              <button
+                onMouseDown={e => e.stopPropagation()}
+                onClick={() => setSelectedChannel("general")}
+                className="hover:opacity-70 p-0.5 rounded transition-opacity"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            )}
             <MessageSquare className="h-4 w-4" />
-            <span className="font-semibold text-sm flex-1">Team Chat</span>
-            <button onClick={() => setMinimised(true)} className="hover:opacity-70 p-1 rounded transition-opacity">
+            <span className="font-semibold text-sm flex-1">{channelLabel}</span>
+            {/* User picker button */}
+            <button
+              onMouseDown={e => e.stopPropagation()}
+              onClick={() => setShowUserList(v => !v)}
+              className="hover:opacity-70 p-1 rounded transition-opacity"
+              title="Choose recipient"
+            >
+              <Users className="h-4 w-4" />
+            </button>
+            <button
+              onMouseDown={e => e.stopPropagation()}
+              onClick={() => setMinimised(true)}
+              className="hover:opacity-70 p-1 rounded transition-opacity"
+            >
               <Minus className="h-4 w-4" />
             </button>
           </div>
 
+          {/* User list dropdown */}
+          {showUserList && (
+            <div className="bg-card border-b border-border flex-shrink-0">
+              <button
+                className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted transition-colors ${isGeneral ? "bg-muted font-semibold" : ""}`}
+                onClick={() => { setSelectedChannel("general"); setShowUserList(false); }}
+              >
+                <div className="h-7 w-7 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+                  <Users className="h-3.5 w-3.5 text-primary" />
+                </div>
+                <span className="flex-1 text-left text-foreground">Everyone (General)</span>
+              </button>
+              {users.map(u => {
+                const name = u.email.split("@")[0];
+                const channel = `dm:${u.email}`;
+                const active = selectedChannel === channel;
+                const unreadCount = dmUnread(u.email);
+                return (
+                  <button
+                    key={u.email}
+                    className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted transition-colors ${active ? "bg-muted font-semibold" : ""}`}
+                    onClick={() => { setSelectedChannel(channel); setShowUserList(false); }}
+                  >
+                    <Avatar name={name} email={u.email} color={u.color} size={7} />
+                    <span className="flex-1 text-left text-foreground capitalize">{name}</span>
+                    {unreadCount > 0 && (
+                      <span className="bg-primary text-white text-xs font-bold rounded-full px-1.5 py-0.5">{unreadCount}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-background">
             {messages.length === 0 && (
-              <p className="text-center text-xs text-muted-foreground mt-4">No messages yet. Say hello! 👋</p>
+              <p className="text-center text-xs text-muted-foreground mt-4">
+                {isGeneral ? "No messages yet. Say hello! 👋" : `Start a conversation with ${dmName} 👋`}
+              </p>
             )}
             {messages.map((msg) => {
               const isMe = msg.sender_email === currentUser?.email;
@@ -201,7 +299,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
           <div className="flex items-center gap-2 p-3 border-t border-border bg-card flex-shrink-0">
             <input
               className="flex-1 bg-muted rounded-xl px-3 py-2 text-sm outline-none text-foreground placeholder:text-muted-foreground"
-              placeholder="Type a message..."
+              placeholder={isGeneral ? "Message everyone..." : `Message ${dmName}...`}
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
