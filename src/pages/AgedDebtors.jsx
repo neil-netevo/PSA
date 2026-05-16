@@ -1,0 +1,192 @@
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { ArrowLeft, ChevronUp, ChevronDown } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+
+export default function AgedDebtors() {
+  const navigate = useNavigate();
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [sort, setSort] = useState({ field: "days_overdue", dir: "desc" });
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [allClients, allInvoices] = await Promise.all([
+          base44.entities.Client.list(),
+          base44.entities.Invoice.list(),
+        ]);
+
+        // Build aged debtors list
+        const debtors = allInvoices
+          .filter(inv => inv.status !== "Paid" && inv.status !== "Cancelled")
+          .map(inv => {
+            const client = allClients.find(c => c.id === inv.client_id);
+            const outstanding = (inv.total || 0) - (inv.amount_paid || 0);
+            const dueDate = inv.due_date ? new Date(inv.due_date) : null;
+            const today = new Date();
+            const daysOverdue = dueDate ? Math.floor((today - dueDate) / (1000 * 60 * 60 * 24)) : 0;
+            
+            return {
+              id: inv.id,
+              invoice_number: inv.invoice_number,
+              client_name: client?.company_name || "Unknown",
+              client_id: inv.client_id,
+              outstanding,
+              due_date: inv.due_date,
+              invoice_date: inv.invoice_date,
+              amount_total: inv.total || 0,
+              amount_paid: inv.amount_paid || 0,
+              days_overdue: Math.max(0, daysOverdue),
+              status: inv.status,
+              payment_terms: client?.payment_terms || "-",
+            };
+          })
+          .filter(d => d.outstanding > 0);
+
+        setData(debtors);
+      } catch (err) {
+        console.error("Error loading debtors:", err);
+      }
+      setLoading(false);
+    };
+    load();
+  }, []);
+
+  const handleSort = (field) => {
+    setSort(s => s.field === field ? { field, dir: s.dir === "asc" ? "desc" : "asc" } : { field, dir: "desc" });
+  };
+
+  const sortData = () => {
+    return [...data].sort((a, b) => {
+      const av = a[sort.field] ?? "";
+      const bv = b[sort.field] ?? "";
+      const numFields = ["outstanding", "amount_total", "amount_paid", "days_overdue"];
+      
+      if (numFields.includes(sort.field)) {
+        const diff = (parseFloat(av) || 0) - (parseFloat(bv) || 0);
+        return sort.dir === "asc" ? diff : -diff;
+      }
+      
+      const cmp = String(av).localeCompare(String(bv));
+      return sort.dir === "asc" ? cmp : -cmp;
+    });
+  };
+
+  const SortIcon = ({ field }) => {
+    if (sort.field !== field) return <ChevronUp className="h-3 w-3 opacity-20 inline ml-0.5" />;
+    return sort.dir === "asc" ? <ChevronUp className="h-3 w-3 inline ml-0.5" /> : <ChevronDown className="h-3 w-3 inline ml-0.5" />;
+  };
+
+  const totalOutstanding = data.reduce((s, d) => s + d.outstanding, 0);
+  const sorted = sortData();
+
+  if (loading) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+
+  return (
+    <div className="p-6 space-y-4 max-w-7xl mx-auto">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={() => navigate("/")}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <h1 className="text-2xl font-bold text-foreground">Aged Debtors Report</h1>
+      </div>
+
+      <div className="grid grid-cols-4 gap-4">
+        <div className="bg-card border border-border rounded-lg p-4">
+          <p className="text-xs text-muted-foreground">Total Outstanding</p>
+          <p className="text-2xl font-bold text-orange-600">£{totalOutstanding.toFixed(2)}</p>
+        </div>
+        <div className="bg-card border border-border rounded-lg p-4">
+          <p className="text-xs text-muted-foreground">Number of Debtors</p>
+          <p className="text-2xl font-bold text-blue-600">{data.length}</p>
+        </div>
+        <div className="bg-card border border-border rounded-lg p-4">
+          <p className="text-xs text-muted-foreground">Average Outstanding</p>
+          <p className="text-2xl font-bold text-slate-600">£{(totalOutstanding / (data.length || 1)).toFixed(2)}</p>
+        </div>
+        <div className="bg-card border border-border rounded-lg p-4">
+          <p className="text-xs text-muted-foreground">Over 30 Days</p>
+          <p className="text-2xl font-bold text-red-600">{data.filter(d => d.days_overdue > 30).length}</p>
+        </div>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/50">
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("client_name")}>
+                Client <SortIcon field="client_name" />
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("invoice_number")}>
+                Invoice # <SortIcon field="invoice_number" />
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("invoice_date")}>
+                Invoice Date <SortIcon field="invoice_date" />
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("due_date")}>
+                Due Date <SortIcon field="due_date" />
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("days_overdue")}>
+                Days Overdue <SortIcon field="days_overdue" />
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("amount_total")}>
+                Total <SortIcon field="amount_total" />
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("amount_paid")}>
+                Paid <SortIcon field="amount_paid" />
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("outstanding")}>
+                Outstanding <SortIcon field="outstanding" />
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("status")}>
+                Status <SortIcon field="status" />
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.length === 0 ? (
+              <tr><td colSpan={9} className="text-center py-10 text-muted-foreground">No outstanding invoices</td></tr>
+            ) : (
+              sorted.map((row, idx) => (
+                <tr 
+                  key={row.id} 
+                  className={`border-b border-border hover:bg-muted/50 cursor-pointer ${row.days_overdue > 30 ? "bg-red-50/50 dark:bg-red-950/10" : ""}`}
+                  onClick={() => navigate(`/clients/${row.client_id}`)}
+                >
+                  <td className="px-4 py-2.5 font-medium">{row.client_name}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs">{row.invoice_number}</td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.invoice_date}</td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.due_date || "-"}</td>
+                  <td className="px-4 py-2.5">
+                    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                      row.days_overdue > 30 ? "bg-red-500/20 text-red-600" : 
+                      row.days_overdue > 7 ? "bg-orange-500/20 text-orange-600" : 
+                      "bg-muted text-muted-foreground"
+                    }`}>{row.days_overdue} days</span>
+                  </td>
+                  <td className="px-4 py-2.5 font-medium">£{row.amount_total.toFixed(2)}</td>
+                  <td className="px-4 py-2.5 text-green-600 font-medium">£{row.amount_paid.toFixed(2)}</td>
+                  <td className="px-4 py-2.5 font-bold text-orange-600">£{row.outstanding.toFixed(2)}</td>
+                  <td className="px-4 py-2.5">
+                    <span className={`px-2 py-0.5 rounded text-xs ${
+                      row.status === "Overdue" ? "bg-red-500/20 text-red-600" :
+                      row.status === "Partial" ? "bg-yellow-500/20 text-yellow-600" :
+                      "bg-muted text-muted-foreground"
+                    }`}>{row.status}</span>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
