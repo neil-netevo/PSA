@@ -22,8 +22,8 @@ export default function AgedDebtors() {
         // Build aged debtors list
          const debtors = allInvoices
            .filter(inv => {
-             const status = inv.status?.toLowerCase() || "";
-             return status !== "paid" && status !== "cancelled" && status !== "write-off" && status !== "writeoff";
+             const status = (inv.status || "").toLowerCase().trim();
+             return !["paid", "cancelled", "write-off", "writeoff"].includes(status);
            })
            .map(inv => {
             const client = allClients.find(c => c.id === inv.client_id);
