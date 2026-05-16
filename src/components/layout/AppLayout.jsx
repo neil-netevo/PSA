@@ -28,7 +28,7 @@ const defaultNavItems = [
   { path: "/quotes", icon: ClipboardList, label: "Quotes", moduleKey: "quotes" },
   { path: "/invoices", icon: PoundSterling, label: "Invoices", moduleKey: "invoices" },
   { path: "/contracts", icon: FileText, label: "Contracts", moduleKey: "contracts" },
-  { path: "/parts-orders", icon: Package, label: "Parts Orders", moduleKey: "invoices" },
+  { path: "/parts-orders", icon: Package, label: "Parts Orders", moduleKey: "products" },
   { path: "/crm", icon: PhoneCall, label: "CRM", moduleKey: "clients" },
   { path: "/recurring", icon: RefreshCw, label: "Recurring", moduleKey: "invoices" },
   { path: "/reports", icon: BarChart2, label: "Reports", moduleKey: "reports" },
