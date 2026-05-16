@@ -107,7 +107,7 @@ export default function SyncroClientSyncPanel() {
         <Button 
           onClick={handleSync} 
           disabled={syncing}
-          className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
+          className="bg-primary hover:bg-primary/90 gap-2"
         >
           <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
           {syncing ? 'Syncing...' : 'Start Full Sync'}
@@ -117,14 +117,14 @@ export default function SyncroClientSyncPanel() {
       {syncing && (
         <div className="mt-4 space-y-3">
           <div className="flex items-center gap-2">
-            <div className="w-4 h-4 border-2 border-slate-200 border-t-blue-600 rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-slate-200 border-t-primary rounded-full animate-spin" />
             <p className="text-xs text-muted-foreground">Processing... If interrupted, sync will resume from where it left off</p>
           </div>
           {currentPosition > 0 && (
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
               <p className="text-xs font-medium text-foreground mb-1">Progress</p>
               <div className="w-full bg-slate-200 rounded-full h-2 mb-1">
-                <div className="bg-blue-600 h-2 rounded-full transition-all" style={{ width: `${progress}%` }} />
+                <div className="bg-primary h-2 rounded-full transition-all" style={{ width: `${progress}%` }} />
               </div>
               <p className="text-xs text-muted-foreground">{currentPosition} clients processed ({progress}%)</p>
             </div>

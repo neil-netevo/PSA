@@ -53,7 +53,7 @@ export default function SyncroAssetSyncPanel() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Monitor className="h-4 w-4 text-blue-500" />
+            <Monitor className="h-4 w-4 text-primary" />
             <h3 className="font-semibold text-foreground">Sync Assets from Syncro</h3>
           </div>
           <p className="text-sm text-muted-foreground">
@@ -63,7 +63,7 @@ export default function SyncroAssetSyncPanel() {
         <Button
           onClick={runSync}
           disabled={status === 'running'}
-          className="bg-blue-600 hover:bg-blue-700 text-white gap-2 flex-shrink-0"
+          className="bg-primary hover:bg-primary/90 gap-2 flex-shrink-0"
         >
           {status === 'running'
             ? <><Loader2 className="h-4 w-4 animate-spin" /> Syncing...</>
@@ -78,7 +78,7 @@ export default function SyncroAssetSyncPanel() {
             <span>{percent}%</span>
           </div>
           <div className="w-full bg-muted rounded-full h-2">
-            <div className="bg-blue-600 h-2 rounded-full transition-all duration-300" style={{ width: `${percent}%` }} />
+            <div className="bg-primary h-2 rounded-full transition-all duration-300" style={{ width: `${percent}%` }} />
           </div>
           <p className="text-xs text-muted-foreground">
             {progress.created} created · {progress.updated} updated

@@ -91,7 +91,7 @@ export default function SyncroInvoiceSyncPanel() {
         <Button
           onClick={runSync}
           disabled={status === 'running'}
-          className="bg-green-600 hover:bg-green-700 text-white gap-2 flex-shrink-0"
+          className="bg-primary hover:bg-primary/90 gap-2 flex-shrink-0"
         >
           {status === 'running'
             ? <><Loader2 className="h-4 w-4 animate-spin" /> Syncing...</>
@@ -106,7 +106,7 @@ export default function SyncroInvoiceSyncPanel() {
             <span>{percent}%</span>
           </div>
           <div className="w-full bg-muted rounded-full h-2">
-            <div className="bg-green-600 h-2 rounded-full transition-all duration-300" style={{ width: `${percent}%` }} />
+            <div className="bg-primary h-2 rounded-full transition-all duration-300" style={{ width: `${percent}%` }} />
           </div>
           <p className="text-xs text-muted-foreground">
             {progress.created} created · {progress.updated} updated
@@ -144,7 +144,7 @@ export default function SyncroInvoiceSyncPanel() {
               <span>{fixProgress.fixed} fixed</span>
             </div>
             <div className="w-full bg-muted rounded-full h-1.5">
-              <div className="bg-orange-500 h-1.5 rounded-full transition-all duration-300" style={{ width: `${fixProgress.totalPages ? Math.round((fixProgress.current / fixProgress.totalPages) * 100) : 0}%` }} />
+              <div className="bg-primary h-1.5 rounded-full transition-all duration-300" style={{ width: `${fixProgress.totalPages ? Math.round((fixProgress.current / fixProgress.totalPages) * 100) : 0}%` }} />
             </div>
           </div>
         )}
