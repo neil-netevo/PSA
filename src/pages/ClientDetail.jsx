@@ -84,19 +84,19 @@ export default function ClientDetail() {
   const load = async () => {
     setLoading(true);
     try {
-      const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = await Promise.all([
-        base44.entities.Client.list(),
-        base44.entities.Ticket.filter({ client_id: id }),
-        base44.entities.Invoice.filter({ client_id: id }),
-        base44.entities.Quote.filter({ client_id: id }),
-        base44.entities.Contract.filter({ client_id: id }),
-        base44.entities.Asset.filter({ client_id: id }),
-        base44.entities.RMMNode.list(),
-        base44.entities.SecureCredential.filter({ client_id: id }),
-        base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
-        base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
-        base44.entities.ClientContact.filter({ client_id: id }),
-        base44.entities.RecurringSchedule.filter({ client_id: id }),
+      const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = await batchRequests([
+        () => base44.entities.Client.list(),
+        () => base44.entities.Ticket.filter({ client_id: id }),
+        () => base44.entities.Invoice.filter({ client_id: id }),
+        () => base44.entities.Quote.filter({ client_id: id }),
+        () => base44.entities.Contract.filter({ client_id: id }),
+        () => base44.entities.Asset.filter({ client_id: id }),
+        () => base44.entities.RMMNode.list(),
+        () => base44.entities.SecureCredential.filter({ client_id: id }),
+        () => base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
+        () => base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
+        () => base44.entities.ClientContact.filter({ client_id: id }),
+        () => base44.entities.RecurringSchedule.filter({ client_id: id }),
       ]);
     const foundClient = allC.find(c => c.id === id) || null;
     // If client location is blank, set it to "-"
