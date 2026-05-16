@@ -137,14 +137,12 @@ Deno.serve(async (req) => {
     pdf.text(`£${totalPaid.toFixed(2)}`, columnPositions.paid, yPosition);
     pdf.text(`£${totalOutstanding.toFixed(2)}`, columnPositions.outstanding, yPosition);
 
-    // Save PDF locally and return URL
-    const pdfData = pdf.output('dataurlstring');
-    
-    const uploadResult = await base44.integrations.Core.UploadFile({ file: pdfData });
+    // Generate base64 PDF
+    const pdfBase64 = pdf.output('datauristring');
 
     return Response.json({
       success: true,
-      pdf_url: uploadResult.file_url,
+      pdf_data: pdfBase64,
       client_name: client.company_name,
       invoice_count: invoices.length,
       total_outstanding: totalOutstanding,

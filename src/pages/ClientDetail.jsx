@@ -406,16 +406,17 @@ export default function ClientDetail() {
     setSyncing(true);
     try {
       const result = await base44.functions.invoke('generateInvoiceStatement', {
-        invoice_id: null,
         client_id: id,
       });
-      if (result.data?.pdf_url) {
+      if (result.data?.pdf_data) {
         const link = document.createElement('a');
-        link.href = result.data.pdf_url;
+        link.href = result.data.pdf_data;
         link.download = `Statement-${client.company_name}-${new Date().toISOString().split('T')[0]}.pdf`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+      } else {
+        alert('No PDF data received');
       }
     } catch (err) {
       alert(`Error generating statement: ${err.message}`);
