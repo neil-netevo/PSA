@@ -245,9 +245,9 @@ export default function InvoiceDetail() {
   if (!invoice) return <div className="p-8 text-muted-foreground">Invoice not found.</div>;
 
   const statusClass = STATUS_COLORS[invoice.status] || "bg-muted text-muted-foreground border-border";
-   const isPaid = invoice.status === "Paid";
-   const isWriteoff = (invoice.status || "").toLowerCase().trim() === "write-off";
-   const outstanding = (invoice.total || 0) - (invoice.amount_paid || 0);
+    const isPaid = invoice.status === "Paid";
+    const isWriteoff = (invoice.status || "").toLowerCase().trim().replace(/\s+/g, "") === "writeoff";
+    const outstanding = isWriteoff ? 0 : (invoice.total || 0) - (invoice.amount_paid || 0);
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
