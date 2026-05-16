@@ -124,6 +124,21 @@ export default function InternalChat({ currentUser, chatPermission }) {
     return () => clearInterval(interval);
   }, [currentUser?.email]);
 
+  // Sync chat color to backend whenever it changes
+  useEffect(() => {
+    if (!currentUser?.email || myColor === DEFAULT_COLOR && !localStorage.getItem("chatColor")) return;
+    const syncColor = async () => {
+      try {
+        const perms = await base44.entities.UserPermission.filter({ user_email: currentUser.email });
+        if (perms[0]) {
+          await base44.entities.UserPermission.update(perms[0].id, { chat_color: myColor });
+        }
+      } catch {}
+    };
+    const timer = setTimeout(syncColor, 500); // Debounce rapid changes
+    return () => clearTimeout(timer);
+  }, [myColor, currentUser?.email]);
+
   // Load live users (seen in last 5 min)
   const loadUsers = useCallback(async () => {
     if (!currentUser?.email) return;
