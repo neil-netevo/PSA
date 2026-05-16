@@ -60,8 +60,9 @@ export default function Dashboard() {
           base44.entities.AcronisClient.list("-created_date", 50),
         ]);
         const overdueInvoices = inv.filter(i =>
-          i.status === "Overdue" ||
-          (i.due_date && i.due_date < today && !["Paid", "Cancelled"].includes(i.status) && (i.total || 0) > (i.amount_paid || 0))
+          i.status !== "Write-off" && i.status !== "Write-Off" &&
+          (i.status === "Overdue" ||
+          (i.due_date && i.due_date < today && !["Paid", "Cancelled"].includes(i.status) && (i.total || 0) > (i.amount_paid || 0)))
         );
         
         // Generate auto-triggered contract renewal tasks (match CRM page logic)

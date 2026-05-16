@@ -203,6 +203,7 @@ export default function Invoices() {
 
 
   const filtered = invoices
+    .filter(i => i.status !== "Write-off" && i.status !== "Write-Off")
     .filter(i => !clientFilter || i.client_id === clientFilter)
     .filter(i => {
       if (!isInPeriod(i.invoice_date)) return false;
@@ -350,6 +351,7 @@ export default function Invoices() {
 
   // Flatten all payments across all invoices for the "All Payments" view
   const allPayments = invoices
+    .filter(inv => inv.status !== "Write-off" && inv.status !== "Write-Off")
     .filter(inv => !filterProduct || (inv.items || []).some(item => {
       const prod = products.find(p => p.id === item.product_id);
       const name = prod?.name || item.name || item.description || "";
