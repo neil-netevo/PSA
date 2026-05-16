@@ -85,26 +85,25 @@ export default function ClientDetail() {
   const load = async () => {
     setLoading(true);
     try {
-      const [allC, t, inv, q, con, a, nodes, creds, credAv, credPa, contactsList, rec] = await batchRequests([
-        () => base44.entities.Client.list(),
-        () => base44.entities.Ticket.filter({ client_id: id }),
-        () => base44.entities.Invoice.filter({ client_id: id }),
-        () => base44.entities.Quote.filter({ client_id: id }),
-        () => base44.entities.Contract.filter({ client_id: id }),
-        () => base44.entities.Asset.filter({ client_id: id }),
-        () => base44.entities.RMMNode.list(),
-        () => base44.entities.SecureCredential.filter({ client_id: id }),
-        () => base44.entities.ClientCredit.filter({ client_id: id, status: "Available" }),
-        () => base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" }),
-        () => base44.entities.ClientContact.filter({ client_id: id }),
-        () => base44.entities.RecurringSchedule.filter({ client_id: id }),
-      ]);
-    const foundClient = (Array.isArray(allC) ? allC : []).find(c => c.id === id) || null;
-    // If client location is blank, set it to "-"
-    if (foundClient && !foundClient.location?.trim()) {
-      await base44.entities.Client.update(id, { location: "-" });
-      foundClient.location = "-";
-    }
+      // Load sequentially to avoid rate limits
+      const allC = await base44.entities.Client.list();
+      const foundClient = (Array.isArray(allC) ? allC : []).find(c => c.id === id) || null;
+      const t = await base44.entities.Ticket.filter({ client_id: id });
+      const inv = await base44.entities.Invoice.filter({ client_id: id });
+      const q = await base44.entities.Quote.filter({ client_id: id });
+      const con = await base44.entities.Contract.filter({ client_id: id });
+      const a = await base44.entities.Asset.filter({ client_id: id });
+      const nodes = await base44.entities.RMMNode.list();
+      const creds = await base44.entities.SecureCredential.filter({ client_id: id });
+      const credAv = await base44.entities.ClientCredit.filter({ client_id: id, status: "Available" });
+      const credPa = await base44.entities.ClientCredit.filter({ client_id: id, status: "Partially Used" });
+      const contactsList = await base44.entities.ClientContact.filter({ client_id: id });
+      const rec = await base44.entities.RecurringSchedule.filter({ client_id: id });
+      // If client location is blank, set it to "-"
+      if (foundClient && !foundClient.location?.trim()) {
+        await base44.entities.Client.update(id, { location: "-" });
+        foundClient.location = "-";
+      }
     setAllClients(allC);
     setClient(foundClient);
     setTickets(t);
