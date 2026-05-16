@@ -40,7 +40,7 @@ const defaultNavItems = [
   { path: "/notifications", icon: Bell, label: "Notifications", moduleKey: null },
   { path: "/security", icon: ShieldCheck, label: "Vault", moduleKey: "security" },
   { path: "/users", icon: Users, label: "Users", moduleKey: "users" },
-  { path: "/settings", icon: Settings, label: "Settings", moduleKey: "settings" },
+  { path: "/settings", icon: Settings, label: "Settings", moduleKey: null },
 ];
 
 const ROLE_DEFAULTS = {
