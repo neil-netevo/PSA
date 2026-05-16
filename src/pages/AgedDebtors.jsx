@@ -20,9 +20,9 @@ export default function AgedDebtors() {
         ]);
 
         // Build aged debtors list
-        const debtors = allInvoices
-          .filter(inv => inv.status !== "Paid" && inv.status !== "Cancelled")
-          .map(inv => {
+         const debtors = allInvoices
+           .filter(inv => inv.status !== "Paid" && inv.status !== "Cancelled" && inv.status !== "Write-off")
+           .map(inv => {
             const client = allClients.find(c => c.id === inv.client_id);
             const outstanding = (inv.total || 0) - (inv.amount_paid || 0);
             const dueDate = inv.due_date ? new Date(inv.due_date) : null;
