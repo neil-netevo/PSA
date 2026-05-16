@@ -28,7 +28,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
   const [input, setInput] = useState("");
   const [minimised, setMinimised] = useState(true);
   const [pinned, setPinned] = useState(() => localStorage.getItem("chatPinned") === "true");
-  const [docked, setDockedState] = useState(false);
+  const [docked, setDockedState] = useState(() => localStorage.getItem("chatDocked") === "true");
   const [unread, setUnread] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
@@ -48,12 +48,32 @@ export default function InternalChat({ currentUser, chatPermission }) {
   const setDocked = (val) => {
     setDockedState(val);
     chatStore.setDocked(val);
+    localStorage.setItem("chatDocked", val ? "true" : "false");
   };
 
   // Sync minimised state to chatStore for DockedChatSlot sizing
   useEffect(() => {
     chatStore.setMinimised(minimised);
   }, [minimised]);
+
+  // Sync initial docked state to chatStore on mount
+  useEffect(() => {
+    chatStore.setDocked(docked);
+  }, []);
+
+  // Restore saved floating position on mount
+  useEffect(() => {
+    const saved = localStorage.getItem("chatPosition");
+    if (saved && floatRef.current) {
+      try {
+        const { left, top } = JSON.parse(saved);
+        if (left) floatRef.current.style.left = left;
+        if (top) floatRef.current.style.top = top;
+        floatRef.current.style.bottom = "auto";
+        floatRef.current.style.right = "auto";
+      } catch {}
+    }
+  }, []);
 
   // Poll for dock target DOM node
   useEffect(() => {
@@ -269,13 +289,19 @@ export default function InternalChat({ currentUser, chatPermission }) {
       if (dragMovedRef.current && !dragStartDockedRef.current && e.clientX < DOCK_THRESHOLD) {
         setDocked(true);
         setMinimised(false);
-        // Reset float position
+        localStorage.removeItem("chatPosition");
         if (floatRef.current) {
           floatRef.current.style.left = "";
           floatRef.current.style.top = "";
           floatRef.current.style.bottom = "";
           floatRef.current.style.right = "";
         }
+      } else if (dragMovedRef.current && floatRef.current) {
+        // Save floating position
+        localStorage.setItem("chatPosition", JSON.stringify({
+          left: floatRef.current.style.left,
+          top: floatRef.current.style.top,
+        }));
       }
     };
 
