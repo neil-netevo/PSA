@@ -118,19 +118,19 @@ export default function SLAPolicyManager({ policies, setPolicies }) {
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-semibold text-foreground">SLA Policies</h2>
         {!addingNew && (
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => { setAddingNew(true); setNewForm({ ...EMPTY_POLICY }); }}>
+          <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => { setAddingNew(true); setNewForm({ ...EMPTY_POLICY }); }}>
             <Plus className="h-4 w-4 mr-1" /> Add Policy
           </Button>
         )}
       </div>
 
       {/* New policy form */}
-      {addingNew && (
-        <div className="bg-card border border-blue-300 dark:border-blue-700 rounded-xl p-5 mb-4 shadow-sm">
+       {addingNew && (
+         <div className="bg-card border border-primary/20 rounded-xl p-5 mb-4 shadow-sm">
           <h3 className="text-sm font-semibold text-foreground mb-4">New Policy</h3>
           <PolicyForm form={newForm} setForm={setNewForm} />
           <div className="flex gap-2 mt-4">
-            <Button size="sm" onClick={createPolicy} disabled={saving || !newForm.name.trim()} className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5">
+            <Button size="sm" onClick={createPolicy} disabled={saving || !newForm.name.trim()} className="bg-primary hover:bg-primary/90 gap-1.5">
               <Check className="h-3.5 w-3.5" /> {saving ? "Creating..." : "Create Policy"}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setAddingNew(false)}>
@@ -151,7 +151,7 @@ export default function SLAPolicyManager({ policies, setPolicies }) {
               <>
                 <PolicyForm form={editForm} setForm={setEditForm} />
                 <div className="flex gap-2 mt-4">
-                  <Button size="sm" onClick={saveEdit} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5">
+                  <Button size="sm" onClick={saveEdit} disabled={saving} className="bg-primary hover:bg-primary/90 gap-1.5">
                     <Save className="h-3.5 w-3.5" /> {saving ? "Saving..." : "Save"}
                   </Button>
                   <Button size="sm" variant="outline" onClick={cancelEdit}>
@@ -197,7 +197,7 @@ export default function SLAPolicyManager({ policies, setPolicies }) {
                   </div>
                 </div>
                 <div className="mt-3">
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${policy.business_hours_only ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" : "bg-muted text-muted-foreground"}`}>
+                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${policy.business_hours_only ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
                     {policy.business_hours_only ? "Business Hours Only" : "24/7"}
                   </span>
                 </div>

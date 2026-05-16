@@ -93,11 +93,11 @@ export default function PaymentMethodsSettings() {
         <Input value={newMethod} onChange={e => setNewMethod(e.target.value)}
           onKeyDown={e => e.key === "Enter" && add()}
           placeholder="Add payment method..." className="flex-1" />
-        <Button onClick={add} size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
+        <Button onClick={add} size="sm" className="bg-primary hover:bg-primary/90">
           <Plus className="h-4 w-4 mr-1" /> Add
         </Button>
       </div>
-      <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white">
+      <Button onClick={save} disabled={saving} className="bg-primary hover:bg-primary/90">
         <Save className="h-4 w-4 mr-1" /> {saving ? "Saving..." : "Save Methods"}
       </Button>
     </div>

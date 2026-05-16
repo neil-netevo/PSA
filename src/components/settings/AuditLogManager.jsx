@@ -222,8 +222,8 @@ function SystemAuditLog() {
   const toggleDay = (day) => setCollapsedDays(prev => ({ ...prev, [day]: !prev[day] }));
 
   const entityTypes = [...new Set(logs.map(l => l.entity_type))].sort();
-  const actionColor = { create: "text-green-600", update: "text-blue-600", delete: "text-red-600" };
-  const actionBg = { create: "bg-green-500/10", update: "bg-blue-500/10", delete: "bg-red-500/10" };
+  const actionColor = { create: "text-green-600", update: "text-primary", delete: "text-red-600" };
+  const actionBg = { create: "bg-green-500/10", update: "bg-primary/10", delete: "bg-red-500/10" };
 
   return (
     <div className="space-y-4">

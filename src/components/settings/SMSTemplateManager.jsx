@@ -188,7 +188,7 @@ export default function SMSTemplateManager({ statuses = [] }) {
             <div className="flex flex-wrap gap-2">
               {variables.map(v => (
                 <button key={v.var} title={v.desc} onClick={() => insertVariable(v.var)}
-                  className="px-2 py-1 bg-card border border-border rounded text-xs font-mono text-blue-600 hover:bg-blue-50 transition-colors">
+                  className="px-2 py-1 bg-card border border-border rounded text-xs font-mono text-primary hover:bg-primary/10 transition-colors">
                   {v.var}
                 </button>
               ))}
@@ -202,7 +202,7 @@ export default function SMSTemplateManager({ statuses = [] }) {
         </div>
 
         <div className="flex gap-2">
-          <Button onClick={save} disabled={saving || !editing.name || !editing.body} className="bg-blue-600 hover:bg-blue-700 text-white">
+          <Button onClick={save} disabled={saving || !editing.name || !editing.body} className="bg-primary hover:bg-primary/90">
             {saving ? "Saving..." : "Save Template"}
           </Button>
           <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
@@ -217,7 +217,7 @@ export default function SMSTemplateManager({ statuses = [] }) {
         <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
           <MessageSquare className="h-5 w-5 text-green-500" /> SMS Templates
         </h2>
-        <Button size="sm" onClick={startNew} className="bg-blue-600 hover:bg-blue-700 text-white">
+        <Button size="sm" onClick={startNew} className="bg-primary hover:bg-primary/90">
           <Plus className="h-4 w-4 mr-1" /> New Template
         </Button>
       </div>
@@ -226,7 +226,7 @@ export default function SMSTemplateManager({ statuses = [] }) {
       <div className="flex gap-1 border-b border-border">
         {TEMPLATE_TYPES.map(t => (
           <button key={t.value} onClick={() => setActiveType(t.value)}
-            className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${activeType === t.value ? "border-blue-600 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${activeType === t.value ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {t.label}
           </button>
         ))}
@@ -258,7 +258,7 @@ export default function SMSTemplateManager({ statuses = [] }) {
               <button onClick={() => toggleActive(t)} title={t.is_active ? "Disable" : "Enable"} className="text-muted-foreground hover:text-foreground flex-shrink-0">
                 {t.is_active ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <XCircle className="h-4 w-4 text-muted-foreground" />}
               </button>
-              <button onClick={() => setEditing(t)} className="text-muted-foreground hover:text-blue-600 flex-shrink-0"><Edit2 className="h-4 w-4" /></button>
+              <button onClick={() => setEditing(t)} className="text-muted-foreground hover:text-primary flex-shrink-0"><Edit2 className="h-4 w-4" /></button>
               <button onClick={() => remove(t.id)} className="text-muted-foreground hover:text-red-500 flex-shrink-0"><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}

@@ -75,7 +75,7 @@ export default function StatusManager({ statuses, setStatuses }) {
               <input type="checkbox" checked={newStatus.is_closed} onChange={e => setNewStatus(s => ({ ...s, is_closed: e.target.checked }))} /> Closed
             </label>
           </div>
-          <Button onClick={addStatus} size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
+          <Button onClick={addStatus} size="sm" className="bg-primary hover:bg-primary/90">
             <Plus className="h-4 w-4 mr-1" /> Add
           </Button>
         </div>
@@ -119,7 +119,7 @@ export default function StatusManager({ statuses, setStatuses }) {
                         </label>
                       </div>
                       <div className="flex gap-1">
-                        <Button size="sm" onClick={saveEdit} className="bg-green-600 hover:bg-green-700 text-white h-8 px-3">
+                        <Button size="sm" onClick={saveEdit} className="bg-primary hover:bg-primary/90 h-8 px-3">
                           <Save className="h-3.5 w-3.5 mr-1" /> Save
                         </Button>
                         <Button size="sm" variant="outline" onClick={cancelEdit} className="h-8 px-2">
@@ -134,7 +134,7 @@ export default function StatusManager({ statuses, setStatuses }) {
                       <span className="text-sm text-foreground flex-1">{s.name}</span>
                       {s.pauses_sla && <span className="px-2 py-0.5 rounded text-xs bg-yellow-500/20 text-yellow-600">Pauses SLA</span>}
                       {s.is_closed && <span className="px-2 py-0.5 rounded text-xs bg-muted text-muted-foreground">Closed</span>}
-                      <button onClick={() => startEdit(s)} className="text-muted-foreground hover:text-blue-500 p-1 rounded hover:bg-muted transition-colors">
+                      <button onClick={() => startEdit(s)} className="text-muted-foreground hover:text-primary p-1 rounded hover:bg-muted transition-colors">
                         <Edit2 className="h-4 w-4" />
                       </button>
                       <button onClick={() => deleteStatus(s.id)} className="text-muted-foreground hover:text-red-500 p-1 rounded hover:bg-muted transition-colors">

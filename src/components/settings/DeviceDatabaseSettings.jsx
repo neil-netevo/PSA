@@ -105,7 +105,7 @@ export default function DeviceDatabaseSettings() {
               placeholder="e.g. Dell, HP, Lenovo..."
               className="flex-1"
             />
-            <Button onClick={addManufacturer} disabled={savingMfr || !newMfr.trim()} className="bg-blue-600 hover:bg-blue-700 text-white">
+            <Button onClick={addManufacturer} disabled={savingMfr || !newMfr.trim()} className="bg-primary hover:bg-primary/90">
               <Plus className="h-4 w-4 mr-1" /> Add
             </Button>
           </div>
@@ -151,13 +151,13 @@ export default function DeviceDatabaseSettings() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input value={modelSearch} onChange={e => setModelSearch(e.target.value)} placeholder="Search models..." className="pl-9" />
             </div>
-            <Button onClick={() => setShowAddModel(v => !v)} className="bg-blue-600 hover:bg-blue-700 text-white">
+            <Button onClick={() => setShowAddModel(v => !v)} className="bg-primary hover:bg-primary/90">
               <Plus className="h-4 w-4 mr-1" /> Add Model
             </Button>
           </div>
 
           {showAddModel && (
-            <div className="bg-card border border-blue-200 dark:border-blue-500/30 rounded-xl p-4 space-y-3">
+            <div className="bg-card border border-primary/20 rounded-xl p-4 space-y-3">
               <p className="text-sm font-medium text-foreground">New Model</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -192,7 +192,7 @@ export default function DeviceDatabaseSettings() {
               </div>
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setShowAddModel(false)}>Cancel</Button>
-                <Button onClick={addModel} disabled={savingModel || !newModel.model_name || !newModel.manufacturer_name} className="bg-blue-600 hover:bg-blue-700 text-white">
+                <Button onClick={addModel} disabled={savingModel || !newModel.model_name || !newModel.manufacturer_name} className="bg-primary hover:bg-primary/90">
                   {savingModel ? "Saving..." : "Save Model"}
                 </Button>
               </div>

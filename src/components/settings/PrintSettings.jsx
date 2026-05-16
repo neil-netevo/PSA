@@ -87,7 +87,7 @@ export default function PrintSettings() {
     setTimeout(() => setSaved(false), 2000);
   };
 
-  if (loading) return <div className="flex justify-center py-8"><div className="h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex justify-center py-8"><div className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 
   return (
     <div className="space-y-6">
@@ -97,7 +97,7 @@ export default function PrintSettings() {
           <h2 className="text-lg font-semibold text-foreground">Default Print Settings</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Configure default printer, paper size and orientation for each document type.</p>
         </div>
-        <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white gap-2">
+        <Button onClick={save} disabled={saving} className="bg-primary hover:bg-primary/90 gap-2">
           <Save className="h-4 w-4" />
           {saved ? "Saved!" : saving ? "Saving..." : "Save All"}
         </Button>
@@ -106,9 +106,9 @@ export default function PrintSettings() {
       {/* Printer List Manager */}
       <div className="bg-card border border-border rounded-xl p-5">
         <div className="flex items-center gap-2 mb-3">
-          <Printer className="h-4 w-4 text-blue-500" />
-          <h3 className="text-sm font-semibold text-foreground">Available Printers</h3>
-        </div>
+            <Printer className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-semibold text-foreground">Available Printers</h3>
+          </div>
         <p className="text-xs text-muted-foreground mb-1">Add your local and network printer names here — <strong>use the exact printer name</strong> as it appears in your OS (Windows: Devices & Printers, Mac: System Preferences → Printers). When printing, the browser print dialog will open pre-targeted to that printer.</p>
         <p className="text-xs text-muted-foreground mb-3">Paper size and orientation are applied automatically via CSS.</p>
         <div className="flex gap-2 mb-3">
@@ -161,8 +161,8 @@ export default function PrintSettings() {
           return (
             <div key={job.key} className="bg-card border border-border rounded-xl p-4">
               <div className="flex items-start gap-3 mb-3">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Printer className="h-4 w-4 text-blue-500" />
+                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Printer className="h-4 w-4 text-primary" />
                 </div>
                 <div>
                   <p className="text-sm font-medium text-foreground">{job.label}</p>

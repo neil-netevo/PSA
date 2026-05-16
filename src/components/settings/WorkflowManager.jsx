@@ -24,10 +24,10 @@ function InfoTooltip({ text }) {
   return (
     <div className="relative flex-shrink-0" ref={ref}
       onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}>
-      <Info className="h-3.5 w-3.5 text-blue-400 hover:text-blue-500 cursor-default" />
+      <Info className="h-3.5 w-3.5 text-primary/60 hover:text-primary cursor-default" />
       {show && (
         <div className="absolute z-50 left-1/2 -translate-x-1/2 bottom-full mb-2 w-64 bg-popover border border-border rounded-lg shadow-xl p-3 text-xs text-foreground leading-relaxed pointer-events-none">
-          <p className="font-semibold text-blue-500 mb-1 flex items-center gap-1"><Info className="h-3 w-3" /> Step Notes</p>
+          <p className="font-semibold text-primary mb-1 flex items-center gap-1"><Info className="h-3 w-3" /> Step Notes</p>
           {text}
           <div className="absolute left-1/2 -translate-x-1/2 top-full w-0 h-0 border-l-4 border-r-4 border-t-4 border-l-transparent border-r-transparent border-t-border" />
         </div>
@@ -159,7 +159,7 @@ function StepDetailEditor({ step, onSave, onClose }) {
 
       <div className="flex justify-end gap-2 pt-1 border-t border-border">
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onClose}>Cancel</Button>
-        <Button size="sm" className="h-7 text-xs bg-blue-600 hover:bg-blue-700" onClick={() => onSave({ notes, template_message: templateMessage, sub_steps: subSteps })}>
+        <Button size="sm" className="h-7 text-xs bg-primary hover:bg-primary/90" onClick={() => onSave({ notes, template_message: templateMessage, sub_steps: subSteps })}>
           <Check className="h-3 w-3 mr-1" /> Save
         </Button>
       </div>
@@ -286,7 +286,7 @@ export default function WorkflowManager() {
     setExpanded(w.id);
   };
 
-  if (loading) return <div className="flex justify-center py-8"><div className="h-5 w-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex justify-center py-8"><div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 
   const missingTypes = TICKET_TYPES.filter(t => !workflows.find(w => w.ticket_type === t));
 
@@ -298,7 +298,7 @@ export default function WorkflowManager() {
           <p className="text-sm text-muted-foreground mt-0.5">Define the steps for each ticket type. The active workflow is applied when a ticket is created.</p>
         </div>
         {missingTypes.length > 0 && (
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1" onClick={createDefaults}>
+          <Button size="sm" className="bg-primary hover:bg-primary/90 gap-1" onClick={createDefaults}>
             <Plus className="h-4 w-4" /> Create Default Workflows
           </Button>
         )}
@@ -343,7 +343,7 @@ export default function WorkflowManager() {
                     ) : (
                       <button
                         onClick={() => { setEditingWorkflowName(workflow.id); setWorkflowNameValue(workflow.name); }}
-                        className="font-medium text-sm text-foreground hover:text-blue-500 transition-colors"
+                        className="font-medium text-sm text-foreground hover:text-primary transition-colors"
                         title="Click to rename"
                       >
                         {workflow.name}
@@ -396,7 +396,7 @@ export default function WorkflowManager() {
                                       <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground flex-shrink-0">
                                         <GripVertical className="h-4 w-4" />
                                       </div>
-                                      <span className="h-5 w-5 rounded-full bg-blue-500/20 text-blue-600 text-xs flex items-center justify-center flex-shrink-0 font-medium">{idx + 1}</span>
+                                      <span className="h-5 w-5 rounded-full bg-primary/20 text-primary text-xs flex items-center justify-center flex-shrink-0 font-medium">{idx + 1}</span>
 
                                       {editingStep === detailKey ? (
                                         <>

@@ -15,7 +15,7 @@ function AddRow({ value, onChange, onAdd }) {
         className="text-sm h-8"
         onKeyDown={e => e.key === "Enter" && onAdd()}
       />
-      <Button size="sm" onClick={onAdd} disabled={!value?.trim()} className="bg-blue-600 hover:bg-blue-700 h-8 px-3 flex-shrink-0">
+      <Button size="sm" onClick={onAdd} disabled={!value?.trim()} className="bg-primary hover:bg-primary/90 h-8 px-3 flex-shrink-0">
         <Plus className="h-3 w-3 mr-1" /> Add
       </Button>
     </div>
@@ -113,7 +113,7 @@ export default function CategoryManager({ categories, setCategories }) {
                       {editing[cat.id] !== undefined ? (
                         <input autoFocus value={editing[cat.id]} onChange={e => setEditing(p => ({ ...p, [cat.id]: e.target.value }))}
                           onBlur={() => saveEdit(cat.id)} onKeyDown={e => { if (e.key === "Enter") saveEdit(cat.id); if (e.key === "Escape") setEditing(p => { const n={...p}; delete n[cat.id]; return n; }); }}
-                          className="flex-1 bg-background border border-blue-500 rounded px-2 py-0.5 text-sm text-foreground outline-none" />
+                          className="flex-1 bg-background border border-primary rounded px-2 py-0.5 text-sm text-foreground outline-none" />
                       ) : (
                         <span className="text-sm text-muted-foreground flex items-center gap-2 flex-1 cursor-pointer" onDoubleClick={() => startEdit(cat)}>
                           <span className="w-1.5 h-1.5 rounded-full bg-border flex-shrink-0" />
@@ -164,7 +164,7 @@ export default function CategoryManager({ categories, setCategories }) {
                           ) : (
                             <span className="text-sm text-foreground flex items-center gap-2">
                               {open ? <ChevronDown className="h-3 w-3 text-muted-foreground" /> : <ChevronRight className="h-3 w-3 text-muted-foreground" />}
-                              <Folder className="h-3.5 w-3.5 text-blue-500" />
+                              <Folder className="h-3.5 w-3.5 text-primary" />
                               <span className="cursor-text" onDoubleClick={e => { e.stopPropagation(); startEdit(cat); }}>{cat.name}</span>
                               {l3.length > 0 && <span className="text-xs text-muted-foreground">({l3.length})</span>}
                             </span>
@@ -234,7 +234,7 @@ export default function CategoryManager({ categories, setCategories }) {
                             {editing[cat.id] !== undefined ? (
                               <input autoFocus value={editing[cat.id]} onChange={e => setEditing(p => ({ ...p, [cat.id]: e.target.value }))}
                                 onBlur={() => saveEdit(cat.id)} onKeyDown={e => { if (e.key === "Enter") saveEdit(cat.id); if (e.key === "Escape") setEditing(p => { const n={...p}; delete n[cat.id]; return n; }); }}
-                                className="flex-1 bg-background border border-blue-500 rounded px-2 py-1 text-sm font-medium text-foreground outline-none" onClick={e => e.stopPropagation()} />
+                                className="flex-1 bg-background border border-primary rounded px-2 py-1 text-sm font-medium text-foreground outline-none" onClick={e => e.stopPropagation()} />
                             ) : (
                               <span className="font-medium text-foreground flex items-center gap-2">
                                 {open ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}

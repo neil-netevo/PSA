@@ -59,7 +59,7 @@ export default function CLISettings() {
   return (
     <div className="max-w-2xl space-y-6">
       <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-        <Phone className="h-5 w-5 text-blue-500" /> CLI / Caller ID Settings
+        <Phone className="h-5 w-5 text-primary" /> CLI / Caller ID Settings
       </h2>
 
       {/* Enable / Disable */}
@@ -72,7 +72,7 @@ export default function CLISettings() {
           <button
             onClick={() => saveEnabled(!enabled)}
             disabled={saving}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${enabled ? "bg-blue-600" : "bg-muted"}`}
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${enabled ? "bg-primary" : "bg-muted"}`}
           >
             <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-6" : "translate-x-1"}`} />
           </button>
@@ -94,7 +94,7 @@ export default function CLISettings() {
             {copied ? "Copied!" : "Copy"}
           </Button>
         </div>
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 text-xs text-blue-700 flex gap-2">
+        <div className="bg-primary/10 border border-primary/20 rounded-lg p-3 text-xs text-primary flex gap-2">
           <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
           <div>Popup shows client name, status, and open tickets within 1 second of the incoming call.</div>
         </div>
@@ -125,7 +125,7 @@ export default function CLISettings() {
             className="flex-1 text-sm"
             onKeyDown={e => e.key === "Enter" && simulateCall()}
           />
-          <Button onClick={simulateCall} disabled={testing || !testNumber.trim()} className="bg-purple-600 hover:bg-purple-700 text-white">
+          <Button onClick={simulateCall} disabled={testing || !testNumber.trim()} className="bg-primary hover:bg-primary/90">
             {testing ? "Sending..." : "Simulate"}
           </Button>
         </div>
