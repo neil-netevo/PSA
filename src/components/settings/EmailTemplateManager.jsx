@@ -183,17 +183,17 @@ export default function EmailTemplateManager({ statuses = [] }) {
 
           {/* Variables reference */}
           <div className="bg-muted/50 border border-border rounded-lg p-3">
-            <p className="text-xs font-semibold text-muted-foreground mb-2">Available Variables (click to insert)</p>
+            <p className="text-xs font-semibold text-muted-foreground mb-2">Available Variables — click to insert into body</p>
             <div className="flex flex-wrap gap-2">
               {variables.map(v => (
                 <button key={v.var} title={v.desc}
-                  onClick={() => setEditing(prev => ({ ...prev, subject: prev.subject + v.var }))}
+                  onClick={() => setEditing(prev => ({ ...prev, body: (prev.body || "") + v.var }))}
                   className="px-2 py-1 bg-card border border-border rounded text-xs font-mono text-primary hover:bg-primary/10 transition-colors">
                   {v.var}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Click a variable to append it to the subject, then paste into the body as needed.</p>
+            <p className="text-xs text-muted-foreground mt-2">Variables can also be typed directly into the subject line.</p>
           </div>
 
           <div className="flex items-center gap-2">
