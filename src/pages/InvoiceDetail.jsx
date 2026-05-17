@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
-  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText
+  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle
 } from "lucide-react";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -64,7 +64,14 @@ function ClientSidebar({ client, invoice }) {
               </div>
             )}
             {client.client_type && (
-              <span className="inline-block mt-1 text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{client.client_type}</span>
+              <div className="flex items-center gap-1.5 mt-1">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{client.client_type}</span>
+                {client.status === "On Hold" && (
+                  <span title="Client On Hold" className="flex items-center gap-1 text-xs text-amber-600 bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-600/40 px-1.5 py-0.5 rounded-full">
+                    <PauseCircle className="h-3 w-3" /> On Hold
+                  </span>
+                )}
+              </div>
             )}
             {client.notes && <p className="text-xs text-muted-foreground pt-1 border-t border-border mt-1">{client.notes}</p>}
           </div>
