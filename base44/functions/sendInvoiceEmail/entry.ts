@@ -1,15 +1,48 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
+function replacePlaceholders(text, vars) {
+  return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { to, subject, body, from_name = 'ClickIT Services', pdf_url } = await req.json();
+    const { to, subject, body, from_name = 'ClickIT Services', pdf_url, invoice_id, client_id } = await req.json();
     if (!to || !subject || !body) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
+
+    // Build variable map for placeholder replacement
+    let vars = {};
+    if (invoice_id) {
+      const invoices = await base44.asServiceRole.entities.Invoice.filter({ id: invoice_id });
+      const invoice = invoices[0];
+      if (invoice) {
+        vars.invoice_number = invoice.invoice_number || invoice.id?.slice(0, 6) || '';
+        vars.invoice_total = invoice.total ? `£${invoice.total.toFixed(2)}` : '';
+        vars.invoice_due_date = invoice.due_date ? new Date(invoice.due_date).toLocaleDateString('en-GB') : '';
+        vars.amount_outstanding = invoice.total && invoice.amount_paid != null
+          ? `£${(invoice.total - invoice.amount_paid).toFixed(2)}` : '';
+      }
+    }
+    if (client_id) {
+      const clients = await base44.asServiceRole.entities.Client.filter({ id: client_id });
+      const client = clients[0];
+      if (client) {
+        vars.client_name = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim();
+        vars.client_first_name = client.first_name || vars.client_name;
+        vars.client_last_name = client.last_name || '';
+        vars.client_phone = client.phone || client.mobile || '';
+        vars.client_email = client.email || '';
+        vars.company_name = 'ClickIT Services';
+      }
+    }
+
+    const finalSubject = replacePlaceholders(subject, vars);
+    const finalBody = replacePlaceholders(body, vars);
 
     const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
     const apiKey = Deno.env.get('RESEND_API_KEY');
@@ -17,8 +50,8 @@ Deno.serve(async (req) => {
     const emailPayload = {
       from: `${from_name} <${fromEmail}>`,
       to,
-      subject,
-      text: body,
+      subject: finalSubject,
+      text: finalBody,
     };
 
     // Add attachment if PDF URL provided

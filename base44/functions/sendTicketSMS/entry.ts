@@ -9,7 +9,7 @@ Deno.serve(async (req) => {
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { to, message, ticket_id, note_id, client_id } = await req.json();
+  const { to, message, ticket_id, note_id, client_id, invoice_id } = await req.json();
 
   if (!to || !to.trim()) {
     return Response.json({ success: false, error: "No recipient phone number provided." }, { status: 400 });
@@ -55,6 +55,19 @@ Deno.serve(async (req) => {
           }
         }
       }
+    }
+  }
+
+  // Resolve invoice data for variable replacement
+  if (invoice_id) {
+    const invoices = await base44.asServiceRole.entities.Invoice.filter({ id: invoice_id });
+    const invoice = invoices[0];
+    if (invoice) {
+      vars.invoice_number = invoice.invoice_number || invoice.id?.slice(0, 6) || '';
+      vars.invoice_total = invoice.total ? `£${invoice.total.toFixed(2)}` : '';
+      vars.invoice_due_date = invoice.due_date ? new Date(invoice.due_date).toLocaleDateString('en-GB') : '';
+      vars.amount_outstanding = invoice.total && invoice.amount_paid != null
+        ? `£${(invoice.total - invoice.amount_paid).toFixed(2)}` : '';
     }
   }
 
