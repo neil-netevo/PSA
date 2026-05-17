@@ -183,17 +183,24 @@ export default function EmailTemplateManager({ statuses = [] }) {
 
           {/* Variables reference */}
           <div className="bg-muted/50 border border-border rounded-lg p-3">
-            <p className="text-xs font-semibold text-muted-foreground mb-2">Available Variables — click to insert into body</p>
+            <p className="text-xs font-semibold text-muted-foreground mb-2">Available Variables</p>
             <div className="flex flex-wrap gap-2">
               {variables.map(v => (
-                <button key={v.var} title={v.desc}
-                  onClick={() => setEditing(prev => ({ ...prev, body: (prev.body || "") + v.var }))}
-                  className="px-2 py-1 bg-card border border-border rounded text-xs font-mono text-primary hover:bg-primary/10 transition-colors">
-                  {v.var}
-                </button>
+                <div key={v.var} className="flex items-center gap-0.5">
+                  <button title={`Insert into subject: ${v.desc}`}
+                    onClick={() => setEditing(prev => ({ ...prev, subject: (prev.subject || "") + v.var }))}
+                    className="px-2 py-1 bg-card border border-border rounded-l text-xs font-mono text-blue-600 hover:bg-blue-50 transition-colors border-r-0">
+                    S
+                  </button>
+                  <button title={`Insert into body: ${v.desc}`}
+                    onClick={() => setEditing(prev => ({ ...prev, body: (prev.body || "") + v.var }))}
+                    className="px-2 py-1 bg-card border border-border rounded-r text-xs font-mono text-primary hover:bg-primary/10 transition-colors">
+                    {v.var}
+                  </button>
+                </div>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Variables can also be typed directly into the subject line.</p>
+            <p className="text-xs text-muted-foreground mt-2">Click <strong>S</strong> to insert into subject, or the variable name to insert into body.</p>
           </div>
 
           <div className="flex items-center gap-2">
