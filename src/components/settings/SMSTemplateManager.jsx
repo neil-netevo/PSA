@@ -29,6 +29,7 @@ const TICKET_VARIABLES = [
   { var: "{{client_email}}", desc: "Client email" },
   { var: "{{contact_name}}", desc: "Contact name" },
   { var: "{{assigned_to}}", desc: "Assigned technician" },
+  { var: "{{ticket_url}}", desc: "Link to ticket" },
 ];
 
 const INVOICE_VARIABLES = [

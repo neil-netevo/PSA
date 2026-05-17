@@ -61,6 +61,7 @@ const GENERAL_VARIABLES = [
   { var: "{{asset_model}}", desc: "Asset model" },
   { var: "{{asset_serial}}", desc: "Asset serial number" },
   { var: "{{assigned_to}}", desc: "Assigned technician" },
+  { var: "{{ticket_url}}", desc: "Link to ticket" },
 ];
 
 function getVariables(type) {
