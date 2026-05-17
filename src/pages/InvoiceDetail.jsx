@@ -94,7 +94,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
           ? <span className="h-4 w-4 text-muted-foreground flex-shrink-0">▼</span>
           : <span className="h-4 w-4 text-muted-foreground flex-shrink-0">▶</span>}
       </button>
-      {open && <div className="px-5 pb-4 pt-2">{children}</div>}
+      {open && <div className="px-5 pb-1.5 pt-1.5">{children}</div>}
     </div>
   );
 }
@@ -331,7 +331,7 @@ export default function InvoiceDetail() {
 
           {/* ── Invoice Details ── */}
           <CollapsibleSection icon={FileText} title="Invoice Details" color="text-blue-500" defaultOpen={true}>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
                 <select value={invoice.status} onChange={e => {
