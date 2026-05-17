@@ -192,8 +192,8 @@ export default function ClientDetail() {
   const overdueInvoices = invoices.filter(i => {
     const status = (i.status || "").toLowerCase().trim();
     if (["paid", "cancelled"].includes(status) || isWriteOff(i.status)) return false;
-    const balance = Math.max(0, (i.total || 0) - (i.amount_paid || 0));
-    if (balance <= 0) return false; // Fully paid or overpaid
+    const balance = Math.round(((i.total || 0) - (i.amount_paid || 0)) * 100) / 100;
+    if (balance < 0.01) return false; // Fully paid (accounts for floating-point rounding)
     return i.due_date && new Date(i.due_date) < new Date();
   });
   const hasProblems = openCriticalTickets.length > 0 || overdueInvoices.length > 0;
@@ -818,7 +818,7 @@ export default function ClientDetail() {
                               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); printInvoice(inv); }} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
                               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); emailInvoice(inv); }} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
                               <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={(e) => { e.stopPropagation(); navigate(`/invoices/${inv.id}`); }}>Edit</Button>
-                              {inv.status !== "Paid" && inv.status !== "Cancelled" && Math.round(((inv.total || 0) - (inv.amount_paid || 0)) * 100) > 0 && (
+                              {inv.status !== "Paid" && inv.status !== "Cancelled" && Math.round(((inv.total || 0) - (inv.amount_paid || 0)) * 100) >= 1 && (
                                 <Button variant="ghost" size="sm" className="h-7 text-xs text-green-600 hover:text-green-700" onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }}>+ Pay</Button>
                               )}
                             </div>
