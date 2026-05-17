@@ -33,6 +33,7 @@ const ALL_VARIABLES = [
   { var: "{{ticket_url}}", desc: "Link to ticket" },
   { var: "{{invoice_number}}", desc: "Invoice number" },
   { var: "{{invoice_total}}", desc: "Total amount" },
+  { var: "{{invoice_due_date}}", desc: "Invoice payment due date" },
   { var: "{{amount_outstanding}}", desc: "Amount still owed" },
 ];
 
