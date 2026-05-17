@@ -4,7 +4,8 @@ import { ThemeProvider } from '@/lib/ThemeContext';
 import { base44 } from '@/api/base44Client';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import { Toaster } from "@/components/ui/toaster";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClientInstance as queryClient } from "@/lib/query-client";
 import AppLayout from "@/components/layout/AppLayout";
 import Dashboard from "@/pages/Dashboard";
 import Clients from "@/pages/Clients";
@@ -39,7 +40,6 @@ import Campaigns from "@/pages/Campaigns";
 import NewTicket from "@/pages/NewTicket";
 import Notifications from "@/pages/Notifications";
 
-const queryClient = new QueryClient();
 
 function AuthenticatedApp() {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
