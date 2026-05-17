@@ -269,7 +269,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                 <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{client.client_type}</span>
                 {client.status === "On Hold" && (
-                  <span title="Client On Hold" className="flex items-center gap-1 text-xs text-amber-600 bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-600/40 px-1.5 py-0.5 rounded-full">
+                  <span title="Client On Hold" className="flex items-center gap-1 text-xs text-red-600 bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-600/40 px-1.5 py-0.5 rounded-full">
                     <PauseCircle className="h-3 w-3" /> On Hold
                   </span>
                 )}
