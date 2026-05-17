@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Edit2, Mail, CheckCircle2, XCircle, ChevronRight } from "lucide-react";
+import { Plus, Trash2, Edit2, Mail, CheckCircle2, XCircle, ChevronRight, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ReactQuill from "react-quill";
@@ -41,7 +41,7 @@ function getVariables() {
   return ALL_VARIABLES;
 }
 
-const BLANK = { name: "", template_type: "general", trigger_status: "", subject: "", body: "", is_active: true };
+const BLANK = { name: "", template_type: "general", trigger_status: "", subject: "", body: "", is_active: true, attach_invoice_pdf: false };
 
 export default function EmailTemplateManager({ statuses = [] }) {
   const invoiceStatuses = statuses.filter(s => s.category === "Invoice");
@@ -174,11 +174,17 @@ export default function EmailTemplateManager({ statuses = [] }) {
             <p className="text-xs text-muted-foreground mt-2">Click <strong>S</strong> to insert into subject, or the variable name to insert into body.</p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4 flex-wrap">
             <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
               <input type="checkbox" checked={editing.is_active} onChange={e => setEditing(v => ({ ...v, is_active: e.target.checked }))} className="rounded" />
               Active
             </label>
+            {editing.template_type === "invoice" && (
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+                <input type="checkbox" checked={!!editing.attach_invoice_pdf} onChange={e => setEditing(v => ({ ...v, attach_invoice_pdf: e.target.checked }))} className="rounded" />
+                Attach Invoice PDF to this email
+              </label>
+            )}
           </div>
         </div>
 
@@ -233,6 +239,7 @@ export default function EmailTemplateManager({ statuses = [] }) {
                   {t.template_type === "ticket_status" && t.trigger_status && (
                     <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium flex-shrink-0">→ {t.trigger_status}</span>
                   )}
+                  {t.attach_invoice_pdf && <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-xs flex items-center gap-1 flex-shrink-0"><Paperclip className="h-3 w-3" />PDF</span>}
                   {!t.is_active && <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-xs">Inactive</span>}
                 </div>
                 <p className="text-xs text-muted-foreground truncate mt-0.5">Subject: {t.subject}</p>

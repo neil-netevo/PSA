@@ -31,6 +31,11 @@
       "type": "boolean",
       "title": "Active",
       "default": true
+    },
+    "attach_invoice_pdf": {
+      "type": "boolean",
+      "title": "Attach Invoice PDF",
+      "default": false
     }
   },
   "required": [
