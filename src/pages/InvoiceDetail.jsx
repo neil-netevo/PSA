@@ -400,13 +400,13 @@ export default function InvoiceDetail() {
                 <Input type="number" value={invoice.amount_paid || 0} onChange={e => setInvoice(inv => ({ ...inv, amount_paid: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
               </div>
             </div>
-            {outstanding > 0 && (
+            {!isWriteoff && outstanding > 0 && (
               <div className="mt-3 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-500/30 rounded-lg flex items-center gap-2 text-sm text-yellow-700 dark:text-yellow-400">
                 <AlertCircle className="h-4 w-4 flex-shrink-0" />
                 Outstanding balance: <strong>£{outstanding.toFixed(2)}</strong>
               </div>
             )}
-            {outstanding <= 0 && invoice.status !== "Paid" && (
+            {!isWriteoff && outstanding <= 0 && invoice.status !== "Paid" && (
               <div className="mt-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
                 <CheckCircle className="h-4 w-4 flex-shrink-0" />
                 Fully paid — consider marking as <strong>Paid</strong>
