@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Edit2, MessageSquare, CheckCircle2, XCircle, ChevronRight } from "lucide-react";
+import { Plus, Trash2, Edit2, MessageSquare, CheckCircle2, XCircle, ChevronRight, Eye, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -50,6 +50,7 @@ export default function SMSTemplateManager({ statuses = [] }) {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
+  const [previewing, setPreviewing] = useState(null);
   const [activeType, setActiveType] = useState("general");
   const [saving, setSaving] = useState(false);
 
@@ -187,6 +188,33 @@ export default function SMSTemplateManager({ statuses = [] }) {
 
   return (
     <div className="max-w-3xl space-y-5">
+      {/* Preview Modal */}
+      {previewing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setPreviewing(null)}>
+          <div className="bg-card border border-border rounded-xl shadow-xl max-w-sm w-full mx-4 p-5" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <MessageSquare className="h-4 w-4 text-green-500" /> {previewing.name}
+              </h3>
+              <button onClick={() => setPreviewing(null)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+            </div>
+            {previewing.trigger_status && (
+              <div className="mb-3 px-2 py-1 rounded-full bg-green-500/10 text-green-600 text-xs font-medium inline-flex">
+                Triggers on: {previewing.trigger_status}
+              </div>
+            )}
+            {/* SMS bubble preview */}
+            <div className="bg-muted/50 rounded-xl p-4">
+              <div className="bg-green-500 text-white text-sm rounded-2xl rounded-bl-sm px-4 py-3 max-w-[85%] ml-auto whitespace-pre-wrap leading-relaxed shadow-sm">
+                {previewing.body || <span className="italic opacity-70">No message body</span>}
+              </div>
+              <p className="text-xs text-muted-foreground text-right mt-2">{(previewing.body || "").length} chars · {Math.ceil((previewing.body || "").length / 160) || 1} SMS</p>
+            </div>
+            <p className="text-xs text-muted-foreground mt-3">Variables shown as-is; they will be replaced with real data when sent.</p>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
           <MessageSquare className="h-5 w-5 text-green-500" /> SMS Templates
@@ -232,6 +260,7 @@ export default function SMSTemplateManager({ statuses = [] }) {
               <button onClick={() => toggleActive(t)} title={t.is_active ? "Disable" : "Enable"} className="text-muted-foreground hover:text-foreground flex-shrink-0">
                 {t.is_active ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <XCircle className="h-4 w-4 text-muted-foreground" />}
               </button>
+              <button onClick={() => setPreviewing(t)} title="Preview" className="text-muted-foreground hover:text-green-600 flex-shrink-0"><Eye className="h-4 w-4" /></button>
               <button onClick={() => setEditing(t)} className="text-muted-foreground hover:text-primary flex-shrink-0"><Edit2 className="h-4 w-4" /></button>
               <button onClick={() => remove(t.id)} className="text-muted-foreground hover:text-red-500 flex-shrink-0"><Trash2 className="h-4 w-4" /></button>
             </div>

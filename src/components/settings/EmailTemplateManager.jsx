@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Edit2, Mail, CheckCircle2, XCircle, ChevronRight, Paperclip } from "lucide-react";
+import { Plus, Trash2, Edit2, Mail, CheckCircle2, XCircle, ChevronRight, Paperclip, Eye, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ReactQuill from "react-quill";
@@ -50,6 +50,7 @@ export default function EmailTemplateManager({ statuses = [] }) {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null); // null = list view, object = edit view
+  const [previewing, setPreviewing] = useState(null);
   const [activeType, setActiveType] = useState("general");
   const [saving, setSaving] = useState(false);
 
@@ -201,6 +202,44 @@ export default function EmailTemplateManager({ statuses = [] }) {
 
   return (
     <div className="max-w-3xl space-y-5">
+      {/* Preview Modal */}
+      {previewing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setPreviewing(null)}>
+          <div className="bg-card border border-border rounded-xl shadow-xl max-w-2xl w-full mx-4 flex flex-col max-h-[80vh]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-primary" /> {previewing.name}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Subject: {previewing.subject}</p>
+              </div>
+              <button onClick={() => setPreviewing(null)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+            </div>
+            {previewing.trigger_status && (
+              <div className="px-5 pt-3 flex-shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium">Triggers on: {previewing.trigger_status}</span>
+              </div>
+            )}
+            <div className="overflow-y-auto flex-1 px-5 py-4">
+              {/* Email preview */}
+              <div className="bg-white border border-border rounded-lg p-5 text-sm text-gray-800 leading-relaxed">
+                <div className="border-b border-gray-200 pb-3 mb-4">
+                  <p className="text-xs text-gray-500 mb-1">Subject</p>
+                  <p className="font-semibold text-gray-900">{previewing.subject}</p>
+                </div>
+                <div
+                  className="prose prose-sm max-w-none"
+                  dangerouslySetInnerHTML={{ __html: previewing.body || "<em>No body content</em>" }}
+                />
+              </div>
+            </div>
+            <div className="px-5 py-3 border-t border-border flex-shrink-0">
+              <p className="text-xs text-muted-foreground">Variables shown as-is; they will be replaced with real data when sent.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
           <Mail className="h-5 w-5 text-primary" /> Email Templates
@@ -248,6 +287,7 @@ export default function EmailTemplateManager({ statuses = [] }) {
               <button onClick={() => toggleActive(t)} title={t.is_active ? "Disable" : "Enable"} className="text-muted-foreground hover:text-foreground flex-shrink-0">
                 {t.is_active ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <XCircle className="h-4 w-4 text-muted-foreground" />}
               </button>
+              <button onClick={() => setPreviewing(t)} title="Preview" className="text-muted-foreground hover:text-blue-600 flex-shrink-0"><Eye className="h-4 w-4" /></button>
               <button onClick={() => setEditing(t)} className="text-muted-foreground hover:text-primary flex-shrink-0"><Edit2 className="h-4 w-4" /></button>
               <button onClick={() => remove(t.id)} className="text-muted-foreground hover:text-red-500 flex-shrink-0"><Trash2 className="h-4 w-4" /></button>
             </div>
