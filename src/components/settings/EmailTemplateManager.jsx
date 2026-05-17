@@ -11,37 +11,7 @@ const TEMPLATE_TYPES = [
   { value: "invoice", label: "Invoice", description: "Templates for invoice-related emails (e.g. overdue reminder)" },
 ];
 
-const TICKET_VARIABLES = [
-  { var: "{{ticket_number}}", desc: "Ticket number" },
-  { var: "{{ticket_ref}}", desc: "Ticket reference / title" },
-  { var: "{{ticket_title}}", desc: "Ticket subject" },
-  { var: "{{ticket_status}}", desc: "Current status" },
-  { var: "{{ticket_priority}}", desc: "Ticket priority" },
-  { var: "{{ticket_description}}", desc: "Ticket description / issue" },
-  { var: "{{due_date}}", desc: "Ticket due date" },
-  { var: "{{asset_name}}", desc: "Device / asset name" },
-  { var: "{{asset_type}}", desc: "Asset type (e.g. Laptop, Phone)" },
-  { var: "{{asset_model}}", desc: "Asset model" },
-  { var: "{{asset_serial}}", desc: "Asset serial number" },
-  { var: "{{client_name}}", desc: "Client company name" },
-  { var: "{{client_first_name}}", desc: "Client first name" },
-  { var: "{{client_last_name}}", desc: "Client last name" },
-  { var: "{{client_phone}}", desc: "Client phone number" },
-  { var: "{{client_email}}", desc: "Client email" },
-  { var: "{{contact_name}}", desc: "Contact name" },
-  { var: "{{assigned_to}}", desc: "Assigned technician" },
-  { var: "{{ticket_url}}", desc: "Link to ticket" },
-];
-
-const INVOICE_VARIABLES = [
-  { var: "{{invoice_number}}", desc: "Invoice number" },
-  { var: "{{client_name}}", desc: "Client company name" },
-  { var: "{{invoice_total}}", desc: "Total amount" },
-  { var: "{{due_date}}", desc: "Due date" },
-  { var: "{{amount_outstanding}}", desc: "Amount still owed" },
-];
-
-const GENERAL_VARIABLES = [
+const ALL_VARIABLES = [
   { var: "{{client_name}}", desc: "Client company name" },
   { var: "{{client_first_name}}", desc: "Client first name" },
   { var: "{{client_last_name}}", desc: "Client last name" },
@@ -55,19 +25,20 @@ const GENERAL_VARIABLES = [
   { var: "{{ticket_status}}", desc: "Current status" },
   { var: "{{ticket_priority}}", desc: "Ticket priority" },
   { var: "{{ticket_description}}", desc: "Ticket description / issue" },
-  { var: "{{due_date}}", desc: "Ticket due date" },
+  { var: "{{due_date}}", desc: "Due date" },
   { var: "{{asset_name}}", desc: "Device / asset name" },
   { var: "{{asset_type}}", desc: "Asset type (e.g. Laptop, Phone)" },
   { var: "{{asset_model}}", desc: "Asset model" },
   { var: "{{asset_serial}}", desc: "Asset serial number" },
   { var: "{{assigned_to}}", desc: "Assigned technician" },
   { var: "{{ticket_url}}", desc: "Link to ticket" },
+  { var: "{{invoice_number}}", desc: "Invoice number" },
+  { var: "{{invoice_total}}", desc: "Total amount" },
+  { var: "{{amount_outstanding}}", desc: "Amount still owed" },
 ];
 
-function getVariables(type) {
-  if (type === "ticket_status") return TICKET_VARIABLES;
-  if (type === "invoice") return INVOICE_VARIABLES;
-  return GENERAL_VARIABLES;
+function getVariables() {
+  return ALL_VARIABLES;
 }
 
 const BLANK = { name: "", template_type: "general", trigger_status: "", subject: "", body: "", is_active: true };
@@ -126,7 +97,7 @@ export default function EmailTemplateManager({ statuses = [] }) {
   const filtered = templates.filter(t => t.template_type === activeType);
 
   if (editing) {
-    const variables = getVariables(editing.template_type);
+    const variables = getVariables();
     return (
       <div className="max-w-3xl space-y-5">
         <div className="flex items-center gap-2">
