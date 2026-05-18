@@ -131,7 +131,14 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
           setResolveTicketPrompt({ ticketId: ticket.id, ticketNumber: ticket.ticket_number, ticketTitle: ticket.title });
           return;
         }
-      } catch {}
+      } catch (err) {
+        // Ticket may have been deleted - skip prompt
+        if (err.message?.includes("not found")) {
+          // Silently skip - ticket no longer exists
+        } else {
+          console.warn("Failed to check linked ticket:", err);
+        }
+      }
     }
 
     setSaving(false);
