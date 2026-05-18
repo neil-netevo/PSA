@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff, GripVertical } from "lucide-react";
+import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff, GripVertical, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
@@ -35,6 +35,7 @@ export default function GroupedTicketList({
   const [partsFilter, setPartsFilter] = useState({}); // groupKey -> boolean
   const [page, setPage] = useState(0);
   const [partsOrders, setPartsOrders] = useState([]);
+  const [thirdPartyRepairTicketIds, setThirdPartyRepairTicketIds] = useState(new Set());
   const [groupOrder, setGroupOrder] = useState(() => {
     try { return JSON.parse(localStorage.getItem(`tickets_groupOrder_${groupBy}`) || "[]"); } catch { return []; }
   });
@@ -50,6 +51,10 @@ export default function GroupedTicketList({
       else if (event.type === 'update') setPartsOrders(prev => prev.map(o => o.id === event.id ? event.data : o));
       else if (event.type === 'delete') setPartsOrders(prev => prev.filter(o => o.id !== event.id));
     });
+    // Load third-party repair ticket IDs (only active/not-returned)
+    base44.entities.ThirdPartyRepair.filter({ status: { $nin: ["returned", "cancelled"] } }, null, 2000)
+      .then(repairs => setThirdPartyRepairTicketIds(new Set(repairs.map(r => r.ticket_id))))
+      .catch(() => {});
     return () => unsub();
   }, []);
 
@@ -93,6 +98,9 @@ export default function GroupedTicketList({
      });
      return { totalParts, totalPartsCost };
    };
+
+  const countThirdPartyInGroup = (tickets) =>
+    tickets.filter(t => thirdPartyRepairTicketIds.has(t.id)).length;
 
   const getTicketPartsOrderStatus = (ticketId) => {
     const ordersForTicket = partsOrders.filter(po => {
@@ -260,8 +268,17 @@ export default function GroupedTicketList({
                                   }
                                   return null;
                                 })()}
-                              </button>
-                              <div className="flex items-center gap-2 ml-auto">
+                                {(() => {
+                                  const count = countThirdPartyInGroup(group.tickets);
+                                  if (count === 0) return null;
+                                  return (
+                                    <span className="flex items-center gap-1 text-xs font-medium ml-1 px-2 py-0.5 rounded-full border bg-purple-50 dark:bg-purple-950/20 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-800">
+                                      <Wrench className="h-2.5 w-2.5" /> {count} 3rd party
+                                    </span>
+                                  );
+                                })()}
+                                </button>
+                                <div className="flex items-center gap-2 ml-auto">
                                 <select
                                   value={groupSort[group.key]?.field || ""}
                                   onChange={(e) => handleGroupSort(group.key, e.target.value)}
@@ -381,22 +398,31 @@ export default function GroupedTicketList({
                         </span>
                         <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
                         {(() => {
-                          const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
-                          if (totalParts > 0) {
-                            const active = partsFilter[group.key];
-                            return (
-                              <span
-                                onClick={e => { e.stopPropagation(); setPartsFilter(f => ({ ...f, [group.key]: !f[group.key] })); }}
-                                title={active ? "Show all tickets" : "Show only tickets with parts"}
-                                className={`text-xs font-medium ml-2 px-2 py-0.5 rounded-full border cursor-pointer transition-colors ${active ? "bg-green-600 text-white border-green-700" : "text-green-600 bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800 hover:bg-green-100"}`}>
-                                {totalParts} part{totalParts !== 1 ? "s" : ""} · £{totalPartsCost.toFixed(2)}
-                              </span>
-                            );
-                          }
-                          return null;
-                        })()}
-                      </button>
-                      {onToggleHideGroup && (
+                           const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
+                           if (totalParts > 0) {
+                             const active = partsFilter[group.key];
+                             return (
+                               <span
+                                 onClick={e => { e.stopPropagation(); setPartsFilter(f => ({ ...f, [group.key]: !f[group.key] })); }}
+                                 title={active ? "Show all tickets" : "Show only tickets with parts"}
+                                 className={`text-xs font-medium ml-2 px-2 py-0.5 rounded-full border cursor-pointer transition-colors ${active ? "bg-green-600 text-white border-green-700" : "text-green-600 bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800 hover:bg-green-100"}`}>
+                                 {totalParts} part{totalParts !== 1 ? "s" : ""} · £{totalPartsCost.toFixed(2)}
+                               </span>
+                             );
+                           }
+                           return null;
+                         })()}
+                         {(() => {
+                           const count = countThirdPartyInGroup(group.tickets);
+                           if (count === 0) return null;
+                           return (
+                             <span className="flex items-center gap-1 text-xs font-medium ml-1 px-2 py-0.5 rounded-full border bg-purple-50 dark:bg-purple-950/20 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-800">
+                               <Wrench className="h-2.5 w-2.5" /> {count} 3rd party
+                             </span>
+                           );
+                         })()}
+                        </button>
+                        {onToggleHideGroup && (
                         <button onClick={() => onToggleHideGroup(group.key)} title="Hide group" className="text-muted-foreground hover:text-foreground transition-colors pr-2">
                           <EyeOff className="h-3.5 w-3.5" />
                         </button>
