@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, Calendar as CalendarIcon, Building, Store, GraduationCap, Users, CircleHelp, Sun, Banknote } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,8 @@ export default function InternalCalendar() {
   const [newEvent, setNewEvent] = useState({ name: "", date: "", event_type: "Office Closure", description: "", affects_sla: true, is_recurring: false });
   const [filter, setFilter] = useState("all");
   const [view, setView] = useState("list"); // "list" or "calendar"
+  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
+  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
 
   const loadEvents = () => {
     base44.entities.Holiday.list().then(e => {
@@ -50,7 +52,7 @@ export default function InternalCalendar() {
     });
   };
 
-  useState(() => {
+  useEffect(() => {
     loadEvents();
   }, []);
 
@@ -99,9 +101,6 @@ export default function InternalCalendar() {
   // Calendar view helpers
   const getDaysInMonth = (year, month) => new Date(year, month + 1, 0).getDate();
   const getFirstDayOfMonth = (year, month) => new Date(year, month, 1).getDay();
-  
-  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
-  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
 
   const calendarDays = useMemo(() => {
     const daysInMonth = getDaysInMonth(currentYear, currentMonth);
