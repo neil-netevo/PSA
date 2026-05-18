@@ -280,6 +280,11 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
         <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7 self-center">
           <Plus className="h-3.5 w-3.5" /> Add Line Manually
         </Button>
+        <Button size="sm" onClick={!creatingOrder ? createPartsOrder : undefined} disabled={creatingOrder} className="bg-orange-600 hover:bg-orange-700 text-white gap-1 text-xs h-7 self-center">
+          {creatingOrder ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          Create Parts Order
+        </Button>
+
         {/* Workflow steps */}
         <div className="flex items-start gap-1 ml-auto">
           {/* Step 1 */}
