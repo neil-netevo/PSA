@@ -844,7 +844,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [form, setForm] = useState(() => {
     const initial = ticket
       ? { ...ticket, notify_client_on_status_change: ticket.notify_client_on_status_change ?? false }
-      : { title: "", description: "", ticket_type: "Workshop Repair", status: "New", priority: "Normal", client_id: "", assigned_to: "", workflow_step: "", due_date: getDefault3WorkingDays(), notify_client_on_status_change: false };
+      : { title: "", description: "", ticket_type: "Workshop Repair", status: "New", priority: "Normal", client_id: "", assigned_to: "-", workflow_step: "", due_date: getDefault3WorkingDays(), notify_client_on_status_change: false };
     formRef.current = initial;
     return initial;
   });
@@ -905,7 +905,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     if (!ticket) {
       base44.auth.me().then(me => {
         const name = me?.full_name || me?.email || "";
-        if (name) setForm(f => ({ ...f, assigned_to: f.assigned_to || name }));
+        if (name && form.assigned_to === "-") setForm(f => ({ ...f, assigned_to: name }));
       }).catch(() => {});
     }
   }, []);
