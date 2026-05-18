@@ -46,14 +46,10 @@ Deno.serve(async (req) => {
       return Response.json({ cleared: 0, message: 'No notifications found for resolved tickets' });
     }
 
-    // Delete in sequential smaller batches to avoid rate limiting
-    for (let i = 0; i < notificationsToClear.length; i += 3) {
-      const batch = notificationsToClear.slice(i, i + 3);
-      await Promise.all(batch.map(n => base44.entities.Notification.delete(n.id)));
-      // Wait 300ms between batches
-      if (i + 3 < notificationsToClear.length) {
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
+    // Delete one at a time with a delay to avoid rate limiting
+    for (const n of notificationsToClear) {
+      await base44.entities.Notification.delete(n.id);
+      await new Promise(resolve => setTimeout(resolve, 200));
     }
 
     return Response.json({ 
