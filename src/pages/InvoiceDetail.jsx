@@ -254,7 +254,7 @@ export default function InvoiceDetail() {
   const statusClass = STATUS_COLORS[invoice.status] || "bg-muted text-muted-foreground border-border";
     const isPaid = invoice.status === "Paid";
     const isWriteoff = (invoice.status || "").toLowerCase().trim().replace(/\s+/g, "") === "writeoff";
-    const outstanding = isWriteoff ? 0 : (invoice.total || 0) - (invoice.amount_paid || 0);
+    const outstanding = isWriteoff ? 0 : Math.round(((invoice.total || 0) - (invoice.amount_paid || 0)) * 100) / 100;
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
@@ -400,7 +400,7 @@ export default function InvoiceDetail() {
                 <Input type="number" value={invoice.amount_paid || 0} onChange={e => setInvoice(inv => ({ ...inv, amount_paid: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
               </div>
             </div>
-            {!isWriteoff && outstanding > 0 && (
+            {!isWriteoff && !isPaid && outstanding > 0.005 && (
               <div className="mt-3 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-500/30 rounded-lg flex items-center gap-2 text-sm text-yellow-700 dark:text-yellow-400">
                 <AlertCircle className="h-4 w-4 flex-shrink-0" />
                 Outstanding balance: <strong>£{outstanding.toFixed(2)}</strong>
