@@ -583,9 +583,21 @@ export default function Invoices() {
                     </td>
                     <td className={`px-4 ${py}`}>
                       <div className="flex gap-1 items-center">
-                        {inv.ticket_id && (
-                         <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={(e) => { e.stopPropagation(); navigate(`/tickets/${inv.ticket_id}`); }} title="View linked ticket"><Ticket className="h-3.5 w-3.5" /></Button>
-                        )}
+                      {inv.ticket_id && (
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={async (e) => { 
+                          e.stopPropagation(); 
+                          try {
+                            await base44.entities.Ticket.get(inv.ticket_id);
+                            navigate(`/tickets/${inv.ticket_id}`);
+                          } catch (err) {
+                            if (err.message?.includes("not found")) {
+                              alert("This ticket no longer exists.");
+                            } else {
+                              console.warn("Failed to load ticket:", err);
+                            }
+                          }
+                        }} title="View linked ticket"><Ticket className="h-3.5 w-3.5" /></Button>
+                      )}
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => printInvoice(inv)} title="Print"><Printer className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailInvoice(inv)} title="Email"><Mail className="h-3.5 w-3.5" /></Button>
                         <DropdownMenu>

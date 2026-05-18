@@ -154,7 +154,7 @@ export default function InvoiceDetail() {
         
         // Load linked ticket only if needed
         if (inv?.ticket_id) {
-          const t = await base44.entities.Ticket.get(inv.ticket_id).catch((err) => {
+          const t = await base44.entities.Ticket.filter({ id: inv.ticket_id }).then(results => results[0] || null).catch((err) => {
             // Ticket may have been deleted - silently handle
             if (err.message?.includes("not found") || err.message?.includes("Ticket")) {
               console.warn("Linked ticket was deleted, clearing reference");
