@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
-  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle
+  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X
 } from "lucide-react";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -120,6 +120,8 @@ export default function InvoiceDetail() {
   const [showManagePaymentsModal, setShowManagePaymentsModal] = useState(null);
   const [showRecurringModal, setShowRecurringModal] = useState(false);
   const [linkedTicket, setLinkedTicket] = useState(null);
+  const [showLinkTicketModal, setShowLinkTicketModal] = useState(false);
+  const [linkableTickets, setLinkableTickets] = useState([]);
   const scrollBodyRef = useRef(null);
   const [showMoreBtn, setShowMoreBtn] = useState(false);
 
@@ -169,6 +171,18 @@ export default function InvoiceDetail() {
     };
     loadData();
   }, [id]);
+
+  // Load linkable tickets when client is known
+  useEffect(() => {
+    if (!client?.id || showLinkTicketModal) return;
+    base44.entities.Ticket.filter({ client_id: client.id }).then(allTickets => {
+      const filtered = allTickets.filter(t => 
+        t.id !== invoice?.ticket_id &&
+        !["Resolved", "Closed", "Cancelled"].includes(t.status)
+      );
+      setLinkableTickets(filtered);
+    }).catch(() => {});
+  }, [client?.id, invoice?.ticket_id, showLinkTicketModal]);
 
   const save = async () => {
     if (!invoice) return;
@@ -338,6 +352,15 @@ export default function InvoiceDetail() {
             <Button onClick={() => setShowRecurringModal(true)} size="sm" variant="outline" className="border-orange-500 text-orange-600 hover:bg-orange-50">
               <RefreshCw className="h-3.5 w-3.5" /> Recurring
             </Button>
+            {linkedTicket ? (
+              <Button onClick={() => navigate(`/tickets/${linkedTicket.id}`)} size="sm" variant="outline" className="border-blue-500 text-blue-600 hover:bg-blue-50 gap-1.5">
+                <Ticket className="h-3.5 w-3.5" /> View Ticket
+              </Button>
+            ) : (
+              <Button onClick={() => setShowLinkTicketModal(true)} size="sm" variant="outline" className="border-blue-500 text-blue-600 hover:bg-blue-50 gap-1.5">
+                <Link2 className="h-3.5 w-3.5" /> Link Ticket
+              </Button>
+            )}
             <Button onClick={() => setShowEditModal(true)} size="sm" variant="outline" className="gap-1.5">
               Edit
             </Button>
@@ -556,6 +579,55 @@ export default function InvoiceDetail() {
           onClose={() => setShowRecurringModal(false)}
           onSave={() => { setShowRecurringModal(false); }}
         />
+      )}
+
+      {showLinkTicketModal && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b">
+              <h2 className="text-lg font-semibold">Link Ticket to Invoice</h2>
+              <button onClick={() => setShowLinkTicketModal(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              {linkableTickets.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  {client ? "No active tickets found for this client." : "Select a client first."}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {linkableTickets.map(ticket => (
+                    <button
+                      key={ticket.id}
+                      onClick={async () => {
+                        await base44.entities.Invoice.update(invoice.id, { ticket_id: ticket.id, source_type: "Ticket", source_id: ticket.id });
+                        setLinkedTicket(ticket);
+                        setShowLinkTicketModal(false);
+                      }}
+                      className="w-full text-left p-3 rounded-lg border border-border hover:bg-muted transition-colors"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-foreground">#{ticket.ticket_number || ticket.id.slice(0, 6)} — {ticket.title}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {ticket.status} · {ticket.priority}
+                          </p>
+                        </div>
+                        <span className={`text-xs px-2 py-1 rounded-full font-semibold ${
+                          ticket.status === "New" ? "bg-blue-100 text-blue-700" :
+                          ticket.status === "Assigned" ? "bg-purple-100 text-purple-700" :
+                          ticket.status === "In Diagnosis" ? "bg-orange-100 text-orange-700" :
+                          "bg-muted text-muted-foreground"
+                        }`}>{ticket.status}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
