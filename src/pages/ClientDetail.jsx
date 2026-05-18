@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import EmailDomainInput from "@/components/shared/EmailDomainInput";
 import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibleSection";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
+import { recordWindowStore } from "@/lib/recordWindowStore";
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -138,6 +139,15 @@ export default function ClientDetail() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Minimise to taskbar"
+              className="h-8 w-8 p-0 flex-shrink-0"
+              onClick={() => { recordWindowStore.open("Client", client); recordWindowStore.minimizeLatest(); navigate("/clients"); }}
+            >
+              <Minus className="h-4 w-4" />
+            </Button>
             {editing ? (
               <>
                 <Button variant="outline" onClick={handleCancel}><X className="h-4 w-4 mr-1" /> Cancel</Button>
