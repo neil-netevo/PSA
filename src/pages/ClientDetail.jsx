@@ -121,12 +121,21 @@ export default function ClientDetail() {
       {/* Header */}
       <div className="flex-shrink-0 border-b border-border bg-card px-6 py-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/clients")}>
+          <div className="flex items-center gap-3 min-w-0">
+            <Button variant="ghost" size="sm" onClick={() => navigate("/clients")} className="h-8 w-8 p-0 flex-shrink-0">
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <div>
-              <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Minimise to taskbar"
+              className="h-8 w-8 p-0 flex-shrink-0"
+              onClick={() => { recordWindowStore.open("Client", client); recordWindowStore.minimizeLatest(); navigate("/clients"); }}
+            >
+              <Minus className="h-4 w-4" />
+            </Button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap mb-0.5">
                 <h1 className="text-xl font-bold text-foreground">{client.company_name}</h1>
                 <StatusBadge status={client.status} />
                 {client.archived && (
@@ -138,16 +147,7 @@ export default function ClientDetail() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Minimise to taskbar"
-              className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => { recordWindowStore.open("Client", client); recordWindowStore.minimizeLatest(); navigate("/clients"); }}
-            >
-              <Minus className="h-4 w-4" />
-            </Button>
+          <div className="flex items-center gap-2 flex-shrink-0">
             {editing ? (
               <>
                 <Button variant="outline" onClick={handleCancel}><X className="h-4 w-4 mr-1" /> Cancel</Button>
