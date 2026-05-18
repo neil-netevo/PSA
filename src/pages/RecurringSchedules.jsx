@@ -86,7 +86,8 @@ export default function RecurringSchedules() {
     return s.line_items.reduce((sum, item) => {
       const qty = item.quantity || 1;
       const price = item.unit_price || item.sell_price || 0;
-      return sum + (qty * price);
+      const vatRate = item.vat_rate || 0;
+      return sum + (qty * price * (1 + vatRate / 100));
     }, 0);
   };
 
