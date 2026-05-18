@@ -331,19 +331,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
             )}
           </div>
 
-          {/* Connector line */}
-          <div className="w-6 h-px bg-border mt-3.5 flex-shrink-0" />
 
-          {/* Step 3 */}
-          <div className="flex flex-col items-center gap-1">
-            <div
-              className="flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border-2 border-orange-400 text-orange-600"
-              title="Create Parts Order via button above"
-            >
-              <ShoppingCart className="h-3 w-3" />
-            </div>
-            <span className="text-[10px] text-muted-foreground text-center leading-tight w-16">{linkedOrders.length > 0 ? "Add Parts Order" : "New Parts Order"}</span>
-          </div>
         </div>
       </div>
 
