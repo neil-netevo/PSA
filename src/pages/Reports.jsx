@@ -184,9 +184,9 @@ export default function Reports() {
   ).filter(p => inPeriod(p.payment_date, range));
 
   const dailySalesData = buildTimeSeries(
-    invoices.filter(i => inPeriod(i.invoice_date, range) && i.amount_paid > 0),
+    invoices.filter(i => inPeriod(i.invoice_date, range) && ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
     "invoice_date",
-    "amount_paid"
+    "total"
   );
 
   // Payment type breakdown from invoice payments
@@ -237,8 +237,8 @@ export default function Reports() {
 
 
 
-  const totalRevenue = filteredInvoices.filter(i => ["Paid", "Sent", "Partial"].includes(i.status)).reduce((s, i) => s + (i.total || 0), 0);
-  const prevYearTotalRevenue = prevYearInvoices.filter(i => ["Paid", "Sent", "Partial"].includes(i.status)).reduce((s, i) => s + (i.total || 0), 0);
+  const totalRevenue = filteredInvoices.filter(i => ["Paid", "Sent", "Partial", "New", "Overdue"].includes(i.status)).reduce((s, i) => s + (i.total || 0), 0);
+  const prevYearTotalRevenue = prevYearInvoices.filter(i => ["Paid", "Sent", "Partial", "New", "Overdue"].includes(i.status)).reduce((s, i) => s + (i.total || 0), 0);
   const totalSales = filteredSales.reduce((s, sale) => s + (sale.total || 0), 0);
   const openInvoices = invoices.filter(i => ["Sent", "Overdue", "Partial"].includes(i.status)).reduce((s, i) => s + ((i.total || 0) - (i.amount_paid || 0)), 0);
   const resolvedTickets = filteredTickets.filter(t => t.resolved_date).length;
@@ -488,17 +488,17 @@ export default function Reports() {
            .sort((a, b) => b.value - a.value);
 
          const filteredSalesChartData = buildTimeSeries(
-           salesFilteredInvoices.filter(i => i.amount_paid > 0),
-           "invoice_date",
-           "amount_paid"
-         );
+            salesFilteredInvoices.filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
+            "invoice_date",
+            "total"
+          );
 
          // Previous year sales data for comparison
-         const prevYearSalesChartData = showYoYComparison ? buildTimeSeries(
-           prevYearInvoices.filter(i => i.amount_paid > 0),
-           "invoice_date",
-           "amount_paid"
-         ) : null;
+          const prevYearSalesChartData = showYoYComparison ? buildTimeSeries(
+            prevYearInvoices.filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
+            "invoice_date",
+            "total"
+          ) : null;
 
          // Merge current + prev year data into single array for side-by-side bars
          const mergedSalesChartData = prevYearSalesChartData
@@ -511,9 +511,9 @@ export default function Reports() {
 
          const thisYear = new Date().getFullYear();
 
-         // Summary totals for filtered data
-         const filteredTotal = salesFilteredInvoices.filter(i => ["Paid","Sent","Partial"].includes(i.status)).reduce((s,i) => s + (i.total||0), 0);
-         const filteredPaid = salesFilteredInvoices.reduce((s,i) => s + (i.amount_paid||0), 0);
+         // Summary totals for filtered data — match totalRevenue calculation
+          const filteredTotal = salesFilteredInvoices.filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)).reduce((s,i) => s + (i.total||0), 0);
+          const filteredPaid = salesFilteredInvoices.filter(i => ["Paid","Partial"].includes(i.status)).reduce((s,i) => s + (i.amount_paid||0), 0);
 
          return (
          <div className="space-y-4">
