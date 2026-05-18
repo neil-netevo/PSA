@@ -11,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Pencil,
-  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X
+  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
@@ -68,25 +68,31 @@ const TYPE_CONFIG = {
 // Tabs shown in the composer (sms_reply is only for display in the log)
 const COMPOSER_TABS = ["private", "public", "sms", "email", "workflow"];
 
-/* ── Collapsible Section ── */
-function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children, scrollable = false, maxHeight = "max-h-96" }) {
+/* ── Draggable Collapsible Section ── */
+function CollapsibleSection({ sectionId, index, icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children, scrollable = false, maxHeight = "max-h-96" }) {
   const [open, setOpen] = useState(defaultOpen);
+  
   return (
     <div className="border-b border-border bg-background">
-      <button
-        onClick={() => setOpen(v => !v)}
-        className="w-full flex items-center gap-2 px-5 py-2 hover:bg-muted/40 transition-colors text-left"
-      >
-        <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
-        <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
-        {badge && (
-          <span className={`text-xs px-2 py-0.5 rounded-full mr-1 ${badgeGreen ? "text-green-600 bg-green-50 dark:bg-green-950/20 font-medium" : "text-muted-foreground bg-muted"}`}>{badge}</span>
-        )}
-        {open
-          ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-          : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
-      </button>
-      {open && <div className={`px-5 pb-1.5 pt-1.5 ${scrollable ? `${maxHeight} overflow-y-auto` : ""}`}>{children}</div>}
+      <div className="flex items-center">
+        <div className="w-8 h-8 flex items-center justify-center text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing">
+          <GripVertical className="h-4 w-4" />
+        </div>
+        <button
+          onClick={() => setOpen(v => !v)}
+          className="flex-1 flex items-center gap-2 px-5 py-2 hover:bg-muted/40 transition-colors text-left"
+        >
+          <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
+          <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
+          {badge && (
+            <span className={`text-xs px-2 py-0.5 rounded-full mr-1 ${badgeGreen ? "text-green-600 bg-green-50 dark:bg-green-950/20 font-medium" : "text-muted-foreground bg-muted"}`}>{badge}</span>
+          )}
+          {open
+            ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+            : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
+        </button>
+      </div>
+      {open && <div className={`px-5 pb-1.5 pt-1.5 pl-12 ${scrollable ? `${maxHeight} overflow-y-auto` : ""}`}>{children}</div>}
     </div>
   );
 }
