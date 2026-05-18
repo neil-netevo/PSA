@@ -163,25 +163,20 @@ function ContactPickerField({ clientId, value, onChange, onMakePrimary, original
 }
 
 /* ── Client Picker ── */
-function ClientPicker({ onSelect }) {
+function ClientPicker({ onSelect, allClients = [] }) {
   const [search, setSearch] = useState("");
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (!search.trim()) { setResults([]); return; }
-    setLoading(true);
-    base44.entities.Client.list().then(all => {
-      const q = search.toLowerCase();
-      setResults(all.filter(c =>
-        c.company_name?.toLowerCase().includes(q) ||
-        c.first_name?.toLowerCase().includes(q) ||
-        c.last_name?.toLowerCase().includes(q) ||
-        c.email?.toLowerCase().includes(q)
-      ).slice(0, 8));
-      setLoading(false);
-    });
-  }, [search]);
+  const results = search.trim()
+    ? allClients.filter(c => {
+        const q = search.toLowerCase();
+        return (
+          c.company_name?.toLowerCase().includes(q) ||
+          c.first_name?.toLowerCase().includes(q) ||
+          c.last_name?.toLowerCase().includes(q) ||
+          c.email?.toLowerCase().includes(q)
+        );
+      }).slice(0, 8)
+    : [];
 
   return (
     <div className="p-4 space-y-2">
@@ -193,11 +188,10 @@ function ClientPicker({ onSelect }) {
           placeholder="Search clients..."
           className="w-full bg-background border border-input text-foreground text-xs rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
         />
-        {(results.length > 0 || loading) && (
+        {results.length > 0 && (
           <div className="absolute z-20 mt-1 w-full bg-card border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
-            {loading && <p className="text-xs text-muted-foreground px-3 py-2">Searching...</p>}
             {results.map(c => (
-              <button key={c.id} onClick={() => { onSelect(c); setSearch(""); setResults([]); }}
+              <button key={c.id} onClick={() => { onSelect(c); setSearch(""); }}
                 className="w-full text-left px-3 py-2 hover:bg-muted transition-colors border-b border-border last:border-0">
                 <p className="text-xs font-medium text-foreground">{c.company_name}</p>
                 {(c.first_name || c.last_name) && <p className="text-[10px] text-muted-foreground">{c.first_name} {c.last_name}</p>}
@@ -211,7 +205,7 @@ function ClientPicker({ onSelect }) {
 }
 
 /* ── Left sidebar ── */
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId, allClients }) {
   const [changing, setChanging] = useState(false);
   const [recentTickets, setRecentTickets] = useState([]);
   const navigate = useNavigate();
@@ -236,7 +230,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
         {client && (
           <button onClick={() => setChanging(v => !v)} className="text-[10px] text-blue-500 hover:underline mb-1 block">{changing ? "Cancel" : "Change client"}</button>
         )}
-        {changing && <ClientPicker onSelect={c => { onAssignClient(c); setChanging(false); }} />}
+        {changing && <ClientPicker allClients={allClients} onSelect={c => { onAssignClient(c); setChanging(false); }} />}
         {client ? (
           <div className="space-y-1.5">
             <Link to={`/clients/${client.id}`} className="text-sm font-semibold text-blue-600 hover:underline block">{client.company_name}</Link>
@@ -279,7 +273,7 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
             {client.notes && <p className="text-xs text-muted-foreground pt-1 border-t border-border mt-1">{client.notes}</p>}
           </div>
         ) : (
-          <ClientPicker onSelect={c => { onAssignClient(c); }} />
+          <ClientPicker allClients={allClients} onSelect={c => { onAssignClient(c); }} />
         )}
       </div>
 
@@ -1171,6 +1165,7 @@ export default function TicketDetail() {
       <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
         <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority}
           ticketId={id}
+          allClients={allClients}
           linkedInvoices={linkedInvoices}
           onOpenInvoice={(inv) => setEditInvoice(inv)}
           onOpenAsset={(a) => { setSidebarAsset(a); setShowAssetModal(true); }}
