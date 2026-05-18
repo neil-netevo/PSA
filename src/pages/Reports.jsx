@@ -377,17 +377,46 @@ export default function Reports() {
 
       {tab === "sales" && (() => {
          // Derive cascading category options (3 levels)
-         const allCategoryOptions = [...new Set(products.map(p => { const c = categories.find(c => c.id === p.category_id); return c?.name || null; }).filter(Boolean))].sort();
-         // Sub-categories filtered by selected category
-         const subCatProducts = salesCategoryFilter
-           ? products.filter(p => categories.find(c => c.id === p.category_id)?.name === salesCategoryFilter)
+         // Only show top-level categories (no parent_id) in the first dropdown
+         const topLevelCategoryIds = new Set(categories.filter(c => !c.parent_id).map(c => c.id));
+         const allCategoryOptions = [...new Set(products.map(p => {
+           const c = categories.find(c => c.id === p.category_id);
+           if (!c) return null;
+           // Walk up to find the top-level ancestor
+           let cur = c;
+           while (cur.parent_id) { cur = categories.find(cc => cc.id === cur.parent_id) || cur; if (!cur.parent_id) break; }
+           return topLevelCategoryIds.has(cur.id) ? cur.name : null;
+         }).filter(Boolean))].sort();
+         // Sub-categories: children of the selected top-level category (from ProductCategory hierarchy)
+         const selectedTopCat = salesCategoryFilter ? categories.find(c => c.name === salesCategoryFilter && !c.parent_id) : null;
+         const subCategoryEntities = selectedTopCat ? categories.filter(c => c.parent_id === selectedTopCat.id) : [];
+         // Also include product sub_category field values for products in the selected top-level category
+         const subCatProductsForField = salesCategoryFilter
+           ? products.filter(p => {
+               let cat = categories.find(c => c.id === p.category_id);
+               while (cat) { if (cat.name === salesCategoryFilter) return true; cat = cat.parent_id ? categories.find(c => c.id === cat.parent_id) : null; }
+               return false;
+             })
            : products;
-         const allSubCategoryOptions = [...new Set(subCatProducts.map(p => p.sub_category).filter(Boolean))].sort();
-         // Sub-sub-categories filtered by selected category + sub-category
-         const subSubCatProducts = salesSubCategoryFilter
-           ? subCatProducts.filter(p => p.sub_category === salesSubCategoryFilter)
-           : subCatProducts;
-         const allSubSubCategoryOptions = [...new Set(subSubCatProducts.map(p => p.sub_sub_category).filter(Boolean))].sort();
+         // Merge: use ProductCategory children names + product.sub_category values
+         const allSubCategoryOptions = [...new Set([
+           ...subCategoryEntities.map(c => c.name),
+           ...subCatProductsForField.map(p => p.sub_category).filter(Boolean)
+         ])].sort();
+
+         // Sub-sub-categories: children of selected sub-category entity OR product.sub_sub_category
+         const selectedSubCatEntity = salesSubCategoryFilter ? categories.find(c => c.name === salesSubCategoryFilter) : null;
+         const subSubCategoryEntities = selectedSubCatEntity ? categories.filter(c => c.parent_id === selectedSubCatEntity.id) : [];
+         const subSubCatProductsForField = salesSubCategoryFilter
+           ? subCatProductsForField.filter(p => {
+               const cat = categories.find(c => c.id === p.category_id);
+               return cat?.name === salesSubCategoryFilter || p.sub_category === salesSubCategoryFilter;
+             })
+           : subCatProductsForField;
+         const allSubSubCategoryOptions = [...new Set([
+           ...subSubCategoryEntities.map(c => c.name),
+           ...subSubCatProductsForField.map(p => p.sub_sub_category).filter(Boolean)
+         ])].sort();
 
          const allVendorOptions = [...new Set(products.flatMap(p => [p.vendor, p.supplier].filter(Boolean)))].sort();
          const allProductTypeOptions = [...new Set(products.map(p => p.product_type).filter(Boolean))].sort();
@@ -421,9 +450,15 @@ export default function Reports() {
              if (salesProductFilter && key !== salesProductFilter) return false;
              if (salesProductTypeFilter && (prod?.product_type || item.product_type || "") !== salesProductTypeFilter) return false;
              if (salesCategoryFilter) {
-               const catName = categories.find(c => c.id === prod?.category_id)?.name || "";
-               if (catName !== salesCategoryFilter) return false;
-             }
+                // Match if the product's category or any ancestor matches the selected top-level category name
+                let cat = categories.find(c => c.id === prod?.category_id);
+                let matched = false;
+                while (cat) {
+                  if (cat.name === salesCategoryFilter) { matched = true; break; }
+                  cat = cat.parent_id ? categories.find(c => c.id === cat.parent_id) : null;
+                }
+                if (!matched) return false;
+              }
              if (salesSubCategoryFilter && (prod?.sub_category || "") !== salesSubCategoryFilter) return false;
              if (salesSubSubCategoryFilter && (prod?.sub_sub_category || "") !== salesSubSubCategoryFilter) return false;
              if (salesVendorFilter && prod?.vendor !== salesVendorFilter && prod?.supplier !== salesVendorFilter) return false;
