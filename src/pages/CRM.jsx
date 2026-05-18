@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CRMTaskFormModal from "@/components/crm/CRMTaskFormModal";
-import CallLogSidebar from "@/components/crm/CallLogSidebar";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
 
 const WORKING_DAYS_AHEAD = 5;
@@ -283,11 +282,6 @@ export default function CRM() {
           onSave={() => { setEditContract(null); loadData(); }}
         />
       )}
-      </div>
-
-      {/* Call Log Sidebar */}
-      <div className="w-72 flex-shrink-0 overflow-hidden">
-        <CallLogSidebar />
       </div>
     </div>
   );
