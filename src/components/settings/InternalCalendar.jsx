@@ -194,13 +194,13 @@ export default function InternalCalendar() {
         <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center justify-between mb-4">
             <Button variant="outline" size="sm" onClick={() => {
-              if (currentMonth === 0) { setCurrentMonth(11); setCurrentYear(y => y - 1); }
-              else setCurrentMonth(m => m - 1);
+              if (currentMonth === 0) { setCurrentMonth(11); setCurrentYear(currentYear - 1); }
+              else setCurrentMonth(currentMonth - 1);
             }}>← Previous</Button>
-            <h3 className="text-lg font-semibold">{monthNames[currentMonth]} {currentYear}</h3>
+            <h3 className="text-lg font-semibold">{monthNames[currentMonth || 0]} {currentYear || new Date().getFullYear()}</h3>
             <Button variant="outline" size="sm" onClick={() => {
-              if (currentMonth === 11) { setCurrentMonth(0); setCurrentYear(y => y + 1); }
-              else setCurrentMonth(m => m + 1);
+              if (currentMonth === 11) { setCurrentMonth(0); setCurrentYear(currentYear + 1); }
+              else setCurrentMonth(currentMonth + 1);
             }}>Next →</Button>
           </div>
           
