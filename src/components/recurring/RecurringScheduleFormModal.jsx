@@ -296,9 +296,43 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                       <p className="font-medium text-foreground truncate">{item.description}</p>
                       {item.short_description && <p className="text-muted-foreground truncate">{item.short_description}</p>}
                     </div>
-                    <div className="flex items-center gap-3 flex-shrink-0 ml-2">
-                      <span className="text-muted-foreground">×{item.qty}</span>
-                      <span className="font-medium text-foreground">£{(item.price * (item.qty || 1)).toFixed(2)}</span>
+                    <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => {
+                            const newItems = [...form.line_items];
+                            newItems[idx] = { ...item, qty: Math.max(1, (item.qty || 1) - 1) };
+                            set('line_items', newItems);
+                          }}
+                          className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs"
+                          title="Decrease quantity"
+                        >
+                          −
+                        </button>
+                        <Input
+                          type="number"
+                          min={1}
+                          value={item.qty || 1}
+                          onChange={e => {
+                            const newItems = [...form.line_items];
+                            newItems[idx] = { ...item, qty: parseInt(e.target.value) || 1 };
+                            set('line_items', newItems);
+                          }}
+                          className="h-6 w-12 text-xs text-center"
+                        />
+                        <button
+                          onClick={() => {
+                            const newItems = [...form.line_items];
+                            newItems[idx] = { ...item, qty: (item.qty || 1) + 1 };
+                            set('line_items', newItems);
+                          }}
+                          className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs"
+                          title="Increase quantity"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="font-medium text-foreground w-16 text-right">£{((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
                       <button
                         onClick={() => set('line_items', form.line_items.filter((_, i) => i !== idx))}
                         className="text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
