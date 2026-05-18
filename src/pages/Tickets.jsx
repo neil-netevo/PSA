@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
@@ -18,6 +18,7 @@ import TicketViewManager, { GROUP_OPTIONS, SORT_FIELDS } from "@/components/tick
 import GroupedTicketList from "@/components/tickets/GroupedTicketList";
 import { useTicketViews } from "@/hooks/useTicketViews";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
+import StatusMultiSelect from "@/components/tickets/StatusMultiSelect";
 
 const DEFAULT_TICKET_COLUMNS = [
   { key: "ticket_number", label: "#", width: 80 },
@@ -46,7 +47,7 @@ export default function Tickets() {
   const urlParams = new URLSearchParams(window.location.search);
   const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
   const [typeFilter, setTypeFilter] = useState(urlParams.get("type") || "All");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState([]); // empty = All
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [assigneeFilter, setAssigneeFilter] = useState("All"); // "All" | "me"
   const [view, setView] = useState("list");
@@ -163,7 +164,7 @@ export default function Tickets() {
     if (c.sortField) setSortField(c.sortField);
     if (c.sortDir) setSortDir(c.sortDir);
     if (c.typeFilter !== undefined) setTypeFilter(c.typeFilter);
-    if (c.statusFilter !== undefined) setStatusFilter(c.statusFilter);
+    if (c.statusFilter !== undefined) setStatusFilter(Array.isArray(c.statusFilter) ? c.statusFilter : (c.statusFilter === "All" ? [] : [c.statusFilter]));
     if (c.priorityFilter !== undefined) setPriorityFilter(c.priorityFilter);
     if (c.columns) applyColumns(c.columns);
   };
@@ -272,7 +273,7 @@ export default function Tickets() {
              getClientName(t.client_id).toLowerCase().includes(q);
     })
     .filter(t => typeFilter === "All" || t.ticket_type === typeFilter)
-    .filter(t => statusFilter === "All" || t.status === statusFilter)
+    .filter(t => statusFilter.length === 0 || statusFilter.includes(t.status))
     .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
     .filter(t => {
       if (assigneeFilter === "All") return true;
@@ -553,10 +554,7 @@ export default function Tickets() {
           <option value="All">All Types</option>
           {ticketTypes.map(t => <option key={t}>{t}</option>)}
         </select>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7 transition-all duration-200 ${statusFilter !== "All" ? "w-auto" : "w-24"}`}>
-          <option value="All">All Statuses</option>
-          {ALL_STATUSES.map(s => <option key={s}>{s}</option>)}
-        </select>
+        <StatusMultiSelect statuses={ALL_STATUSES} selected={statusFilter} onChange={setStatusFilter} />
         <button
           onClick={() => { const next = !showResolved; setShowResolved(next); load(next); }}
           className={`flex items-center gap-1 px-2 py-1 rounded border text-xs transition-colors h-7 ${showResolved ? "bg-green-500/10 border-green-500/30 text-green-600" : "bg-background border-input text-muted-foreground hover:text-foreground"}`}
@@ -564,7 +562,7 @@ export default function Tickets() {
           {showResolved ? "✓ All" : "Active"}
         </button>
         <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7">
-          {["All", "Critical", "High", "Normal", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
+          {["All", "Critical", "High", "Normal", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>
         <div className="flex rounded border border-input overflow-hidden text-xs h-7">
           <button onClick={() => setAssigneeFilter("All")} className={`px-2 transition-colors ${assigneeFilter === "All" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
