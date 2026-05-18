@@ -150,7 +150,7 @@ export default function Tickets() {
   const showResolved = ticketPrefs.showResolved || false;
   const setShowResolved = (v) => setTicketPref("showResolved", v);
 
-  const RESOLVED_STATUSES = ["Resolved", "Closed", "Ready for Collection"];
+  const RESOLVED_STATUSES = ["Resolved", "Closed", "Ready for Collection", "Cancelled"];
 
   const load = (includeResolved = showResolved) => {
     setLoading(true);
