@@ -475,10 +475,20 @@ export default function Invoices() {
       {selected.length > 0 && (
         <div className="flex items-center gap-3 px-4 py-2 bg-primary/10 border border-primary/30 rounded-lg flex-wrap">
           <span className="text-sm font-medium text-primary">{selected.length} selected</span>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Paid")}>Mark Paid</Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Sent")}>Mark Sent</Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Write-off")}>Mark Write-off</Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkUpdateStatus("Cancelled")}>Mark Cancelled</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
+                <Settings className="h-3.5 w-3.5" /> Change Status
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-44 bg-card z-50" style={{ zIndex: 9999 }}>
+              {["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"].map(status => (
+                <DropdownMenuItem key={status} onClick={() => bulkUpdateStatus(status)} className="text-foreground opacity-100">
+                  Mark {status}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
           <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
         </div>
