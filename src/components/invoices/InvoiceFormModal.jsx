@@ -228,7 +228,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
         source: "Auto - Email",
       }).catch(() => {});
     }
-    if (form.status === "Draft") {
+    if (form.status === "New") {
       await base44.entities.Invoice.update(invId, { status: "Sent" });
       setForm(f => ({ ...f, status: "Sent" }));
     }
