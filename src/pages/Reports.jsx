@@ -94,7 +94,7 @@ export default function Reports() {
       try {
         const s = await base44.entities.Sale.list("-created_date", 500);
         setSales(s);
-        const inv = await base44.entities.Invoice.list("-invoice_date", 500);
+        const inv = await base44.entities.Invoice.list("-invoice_date", 5000);
         setInvoices(inv);
         const t = await base44.entities.Ticket.list("-created_date", 100);
         setTickets(t);
