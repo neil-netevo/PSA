@@ -208,12 +208,14 @@ export default function Invoices() {
       if (!isInPeriod(i.invoice_date)) return false;
       if (filterPeriod === "custom" && !isInCustomRange(i.invoice_date)) return false;
       if (statusFilter !== "All") {
-        if (statusFilter === "Outstanding") {
-          const outstanding = (i.total || 0) - (i.amount_paid || 0);
-          if (outstanding <= 0) return false;
-        } else if (i.status !== statusFilter) {
-          return false;
-        }
+      if (statusFilter === "Outstanding") {
+        const excluded = ["Paid", "Cancelled", "Write-off"];
+        if (excluded.includes(i.status)) return false;
+        const outstanding = Math.round(((i.total || 0) - (i.amount_paid || 0)) * 100) / 100;
+        if (outstanding <= 0) return false;
+      } else if (i.status !== statusFilter) {
+        return false;
+      }
       }
       const amt = parseFloat(i.total) || 0;
       if (filterAmountMin !== "" && amt < parseFloat(filterAmountMin)) return false;
