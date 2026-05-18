@@ -545,7 +545,7 @@ export default function Tickets() {
         </div>
       )}
 
-      <div className="flex gap-2 flex-wrap items-center text-xs justify-end">
+      <div className="flex gap-2 flex-wrap items-center text-xs">
         <div className={`relative transition-all duration-200 ${search ? "flex-1 min-w-48" : "w-28 sm:w-36"}`}>
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder={search ? "Search..." : "Search..."} className="pl-8 h-7 text-xs" />
