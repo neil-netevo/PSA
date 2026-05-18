@@ -396,10 +396,9 @@ export default function InvoiceDetail() {
                   }));
                 }}
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                  {invoiceStatuses.length > 0 
-                    ? invoiceStatuses.map(s => <option key={s.id}>{s.name}</option>)
-                    : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"].map(s => <option key={s}>{s}</option>)
-                  }
+                  {invoiceStatuses.map(s => (
+                    <option key={s.id} value={s.name}>{s.name}</option>
+                  ))}
                 </select>
               </div>
               <div>

@@ -482,7 +482,7 @@ export default function Invoices() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-44 bg-card z-50" style={{ zIndex: 9999 }}>
-              {["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"].map(status => (
+              {(invoiceStatuses.length > 0 ? invoiceStatuses.map(s => s.name) : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"]).map(status => (
                 <DropdownMenuItem key={status} onClick={() => bulkUpdateStatus(status)} className="text-foreground opacity-100">
                   Mark {status}
                 </DropdownMenuItem>
