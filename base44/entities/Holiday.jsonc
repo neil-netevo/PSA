@@ -11,6 +11,11 @@
       "format": "date",
       "title": "Date"
     },
+    "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date (for date ranges)"
+    },
     "is_recurring": {
       "type": "boolean",
       "title": "Annual Recurring",
@@ -26,6 +31,7 @@
         "Shop Closure",
         "Training Day",
         "Company Event",
+        "Staff Holiday",
         "Other"
       ],
       "default": "Bank Holiday"

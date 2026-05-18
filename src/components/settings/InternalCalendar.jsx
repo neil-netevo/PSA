@@ -12,6 +12,7 @@ const EVENT_TYPE_CONFIG = {
   "Internal Holiday": { color: "bg-green-500/20 text-green-700 border-green-500/30", icon: Sun },
   "Training Day": { color: "bg-yellow-500/20 text-yellow-700 border-yellow-500/30", icon: GraduationCap },
   "Company Event": { color: "bg-pink-500/20 text-pink-700 border-pink-500/30", icon: Users },
+  "Staff Holiday": { color: "bg-teal-500/20 text-teal-700 border-teal-500/30", icon: Users },
   "Other": { color: "bg-slate-500/20 text-slate-700 border-slate-500/30", icon: CircleHelp },
 };
 
@@ -39,7 +40,7 @@ const UK_BANK_HOLIDAYS = [
 export default function InternalCalendar() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [newEvent, setNewEvent] = useState({ name: "", date: "", event_type: "Office Closure", description: "", affects_sla: true, is_recurring: false });
+  const [newEvent, setNewEvent] = useState({ name: "", date: "", end_date: "", event_type: "Staff Holiday", description: "", affects_sla: true, is_recurring: false });
   const [filter, setFilter] = useState("all");
   const [view, setView] = useState("list"); // "list" or "calendar"
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
@@ -60,7 +61,7 @@ export default function InternalCalendar() {
     if (!newEvent.name || !newEvent.date) return;
     const e = await base44.entities.Holiday.create(newEvent);
     setEvents(prev => [...prev, e]);
-    setNewEvent({ name: "", date: "", event_type: "Office Closure", description: "", affects_sla: true, is_recurring: false });
+    setNewEvent({ name: "", date: "", end_date: "", event_type: "Staff Holiday", description: "", affects_sla: true, is_recurring: false });
   };
 
   const deleteEvent = async (id) => {
@@ -101,6 +102,15 @@ export default function InternalCalendar() {
   // Calendar view helpers
   const getDaysInMonth = (year, month) => new Date(year, month + 1, 0).getDate();
   const getFirstDayOfMonth = (year, month) => new Date(year, month, 1).getDay();
+  
+  // Check if a date falls within an event's date range
+  const isEventOnDate = (event, dateStr) => {
+    if (!event.date) return false;
+    const eventStart = new Date(event.date);
+    const eventEnd = event.end_date ? new Date(event.end_date) : eventStart;
+    const checkDate = new Date(dateStr);
+    return checkDate >= eventStart && checkDate <= eventEnd;
+  };
 
   const calendarDays = useMemo(() => {
     const daysInMonth = getDaysInMonth(currentYear, currentMonth);
@@ -115,7 +125,7 @@ export default function InternalCalendar() {
     // Actual days
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const dayEvents = events.filter(e => e.date === dateStr);
+      const dayEvents = events.filter(e => isEventOnDate(e, dateStr));
       days.push({ type: "day", day, events: dayEvents, dateStr, key: dateStr });
     }
     
@@ -147,14 +157,18 @@ export default function InternalCalendar() {
       {/* Add new event */}
       <div className="bg-card border border-border rounded-xl p-4">
         <p className="text-sm font-medium text-foreground mb-3">Add New Event</p>
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+        <div className="grid grid-cols-1 md:grid-cols-7 gap-3 items-end">
           <div className="md:col-span-2">
             <label className="text-xs text-muted-foreground mb-1 block">Event Name</label>
-            <Input value={newEvent.name} onChange={(evt) => setNewEvent(prev => ({ ...prev, name: evt.target.value }))} placeholder="e.g. Office Party" className="text-sm" />
+            <Input value={newEvent.name} onChange={(evt) => setNewEvent(prev => ({ ...prev, name: evt.target.value }))} placeholder="e.g. Staff Holiday" className="text-sm" />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Date</label>
+            <label className="text-xs text-muted-foreground mb-1 block">From Date</label>
             <Input type="date" value={newEvent.date} onChange={(evt) => setNewEvent(prev => ({ ...prev, date: evt.target.value }))} className="text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">To Date</label>
+            <Input type="date" value={newEvent.end_date || ""} onChange={(evt) => setNewEvent(prev => ({ ...prev, end_date: evt.target.value || "" }))} placeholder="Optional" className="text-sm" />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Type</label>
@@ -269,10 +283,14 @@ export default function InternalCalendar() {
                               {e.is_recurring && (
                                 <Badge variant="outline" className="text-xs border-green-500/30 text-green-600">Annual</Badge>
                               )}
+                              {e.end_date && (
+                                <Badge variant="outline" className="text-xs border-teal-500/30 text-teal-600">Date Range</Badge>
+                              )}
                             </div>
                             {e.description && <p className="text-xs text-muted-foreground mt-0.5 truncate">{e.description}</p>}
                             <p className="text-xs text-muted-foreground mt-0.5">
                               {e.date ? new Date(e.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : ""}
+                              {e.end_date && ` - ${new Date(e.end_date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`}
                             </p>
                           </div>
                         </div>
