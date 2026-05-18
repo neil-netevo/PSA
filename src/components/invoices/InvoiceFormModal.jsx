@@ -372,7 +372,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                <select value={form.status} onChange={e => set("status", e.target.value)} disabled={isPaid} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 disabled:opacity-60 disabled:cursor-not-allowed">
                  {invoiceStatuses.length > 0 
                    ? invoiceStatuses.map(s => <option key={s.id}>{s.name}</option>)
-                   : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"].map(s => <option key={s}>{s}</option>)
+                   : ["New", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"].map(s => <option key={s}>{s}</option>)
                  }
                </select>
              </div>
