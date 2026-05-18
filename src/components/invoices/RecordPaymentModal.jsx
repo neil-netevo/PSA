@@ -11,7 +11,7 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
   const { dragHandleProps, modalStyle } = useDraggable();
   const [form, setForm] = useState({
     payment_type: "Cash",
-    amount: Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0)),
+    amount: (Math.round(Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0)) * 100) / 100).toFixed(2),
     payment_date: new Date().toISOString().split("T")[0],
     reference: "",
     notes: "",
@@ -22,7 +22,7 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
   const [applyCredit, setApplyCredit] = useState(false);
   const [creditAmountToApply, setCreditAmountToApply] = useState("");
   const [resolveTicketPrompt, setResolveTicketPrompt] = useState(null); // { ticketId, ticketNumber }
-  const balance = Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0));
+  const balance = Math.round(Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0)) * 100) / 100;
   const client = clients?.find(c => c.id === invoice.client_id);
 
   const totalAvailableCredit = availableCredits.reduce((sum, c) => sum + (c.amount - (c.amount_used || 0)), 0);
