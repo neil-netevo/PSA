@@ -326,21 +326,15 @@ export default function Tickets() {
     try { const s = localStorage.getItem(boardOrderKey); return s ? JSON.parse(s) : defaultBoardStatuses; } catch { return defaultBoardStatuses; }
   });
 
-  // Sync if statuses change (e.g. filter switch)
+  const [boardCardSort, setBoardCardSort] = useState(() => localStorage.getItem("board_card_sort") || "priority");
+  const [boardCardSortDir, setBoardCardSortDir] = useState(() => localStorage.getItem("board_card_sort_dir") || "asc");
+
+  // Sync if statuses change (e.g. filter switch) - preserve user drag order
   const orderedBoardStatuses = useMemo(() => {
     const order = boardColOrder.filter(s => defaultBoardStatuses.includes(s));
     const missing = defaultBoardStatuses.filter(s => !order.includes(s));
-    const all = [...order, ...missing];
-    // Sort: columns with tickets first (by ticket count desc), empty ones last
-    return [...all].sort((a, b) => {
-      const ac = filtered.filter(t => t.status === a).length;
-      const bc = filtered.filter(t => t.status === b).length;
-      if (ac === 0 && bc === 0) return 0;
-      if (ac === 0) return 1;
-      if (bc === 0) return -1;
-      return bc - ac;
-    });
-  }, [boardColOrder, boardStatusesKey, filtered]);
+    return [...order, ...missing];
+  }, [boardColOrder, boardStatusesKey]);
 
   const onBoardDragEnd = (result) => {
     if (!result.destination) return;
@@ -360,6 +354,21 @@ export default function Tickets() {
             <div className="flex rounded-lg border border-input overflow-hidden text-xs">
               <button onClick={() => setAssigneeFilter("All")} className={`px-3 py-1.5 transition-colors ${assigneeFilter === "All" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
               <button onClick={() => setAssigneeFilter("me")} className={`px-3 py-1.5 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>Assigned to Me</button>
+            </div>
+            <div className="flex items-center gap-1 text-xs">
+              <span className="text-muted-foreground">Sort cards</span>
+              <select value={boardCardSort} onChange={e => { setBoardCardSort(e.target.value); localStorage.setItem("board_card_sort", e.target.value); }}
+                className="bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7">
+                <option value="priority">Priority</option>
+                <option value="created_date">Created</option>
+                <option value="sla_due_date">SLA Due</option>
+                <option value="due_date">Due Date</option>
+                <option value="title">Title</option>
+              </select>
+              <button onClick={() => { const d = boardCardSortDir === "asc" ? "desc" : "asc"; setBoardCardSortDir(d); localStorage.setItem("board_card_sort_dir", d); }}
+                className="px-2 py-1 h-7 border border-input rounded bg-background text-muted-foreground hover:text-foreground transition-colors text-xs">
+                {boardCardSortDir === "asc" ? "↑" : "↓"}
+              </button>
             </div>
             <Button variant="outline" size="sm" onClick={() => setView("list")}>List View</Button>
             <Button size="sm" className="bg-primary text-primary-foreground">Kanban</Button>
@@ -437,15 +446,26 @@ export default function Tickets() {
                           {/* Cards */}
                           {!isHidden && !isMinimised && (
                             <div className="p-2 space-y-2 overflow-y-auto flex-1">
-                              {[...col].sort((a, b) => {
-                                const order = ["Critical", "High", "Normal", "Medium", "Low"];
-                                const pa = order.indexOf(a.priority) === -1 ? 99 : order.indexOf(a.priority);
-                                const pb = order.indexOf(b.priority) === -1 ? 99 : order.indexOf(b.priority);
-                                if (pa !== pb) return pa - pb;
-                                const da = new Date(a.custom_fields?.syncro_created_at || a.created_date || 0);
-                                const db = new Date(b.custom_fields?.syncro_created_at || b.created_date || 0);
-                                return da - db;
-                              }).map(t => (
+                             {[...col].sort((a, b) => {
+                               const PRIORITY_ORDER = ["Critical", "High", "Normal", "Medium", "Low"];
+                               let av, bv;
+                               if (boardCardSort === "priority") {
+                                 av = PRIORITY_ORDER.indexOf(a.priority); if (av === -1) av = 99;
+                                 bv = PRIORITY_ORDER.indexOf(b.priority); if (bv === -1) bv = 99;
+                                 return boardCardSortDir === "asc" ? av - bv : bv - av;
+                               } else if (boardCardSort === "created_date") {
+                                 av = new Date(a.custom_fields?.syncro_created_at || a.created_date || 0);
+                                 bv = new Date(b.custom_fields?.syncro_created_at || b.created_date || 0);
+                               } else {
+                                 av = new Date(a[boardCardSort] || 0);
+                                 bv = new Date(b[boardCardSort] || 0);
+                               }
+                               if (boardCardSort === "title") {
+                                 av = a.title || ""; bv = b.title || "";
+                                 return boardCardSortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
+                               }
+                               return boardCardSortDir === "asc" ? av - bv : bv - av;
+                             }).map(t => (
                                 <button key={t.id} onClick={() => navigate(`/tickets/${t.id}`)} className="w-full text-left block p-3 bg-muted rounded-lg hover:bg-accent transition-colors">
                                   <div className="flex items-start justify-between gap-2 mb-1">
                                     <span className="text-xs font-mono text-muted-foreground">#{t.ticket_number}</span>
