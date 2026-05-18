@@ -9,50 +9,39 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
-    // Get all notifications related to tickets
-    const ticketNotifications = await base44.entities.Notification.filter({
-      entity_type: "Ticket"
-    });
+    // Fetch resolved/closed tickets and ticket notifications in parallel
+    const [ticketNotifications, resolvedTickets, closedTickets] = await Promise.all([
+      base44.asServiceRole.entities.Notification.filter({ entity_type: "Ticket" }),
+      base44.asServiceRole.entities.Ticket.filter({ status: "Resolved" }),
+      base44.asServiceRole.entities.Ticket.filter({ status: "Closed" }),
+    ]);
 
     if (ticketNotifications.length === 0) {
       return Response.json({ cleared: 0, message: 'No ticket-related notifications found' });
     }
 
-    // Get all ticket IDs from notifications
-    const ticketIds = [...new Set(ticketNotifications.map(n => n.entity_id).filter(Boolean))];
-    
-    if (ticketIds.length === 0) {
-      return Response.json({ cleared: 0, message: 'No ticket IDs found in notifications' });
-    }
-
-    // Fetch only resolved/closed tickets (much smaller set)
-    const resolvedTickets = await base44.entities.Ticket.filter({
-      status: "Resolved"
-    });
-    const closedTickets = await base44.entities.Ticket.filter({
-      status: "Closed"
-    });
-    
     const resolvedTicketIds = new Set(
       [...resolvedTickets, ...closedTickets].map(t => t.id)
     );
 
-    // Find notifications for resolved tickets
-    const notificationsToClear = ticketNotifications.filter(n => 
-      n.entity_id && resolvedTicketIds.has(n.entity_id)
+    const notificationsToClear = ticketNotifications.filter(n =>
+      n.entity_id && resolvedTicketIds.has(n.entity_id) && !n.is_read
     );
 
     if (notificationsToClear.length === 0) {
-      return Response.json({ cleared: 0, message: 'No notifications found for resolved tickets' });
+      return Response.json({ cleared: 0, message: 'No unread notifications found for resolved tickets' });
     }
 
-    // Delete one at a time with a delay to avoid rate limiting
-    for (const n of notificationsToClear) {
-      await base44.entities.Notification.delete(n.id);
-      await new Promise(resolve => setTimeout(resolve, 200));
+    // Mark as read in batches of 10 (concurrent, no delay needed for updates)
+    const batchSize = 10;
+    for (let i = 0; i < notificationsToClear.length; i += batchSize) {
+      const batch = notificationsToClear.slice(i, i + batchSize);
+      await Promise.all(batch.map(n =>
+        base44.asServiceRole.entities.Notification.update(n.id, { is_read: true })
+      ));
     }
 
-    return Response.json({ 
+    return Response.json({
       cleared: notificationsToClear.length,
       message: `Cleared ${notificationsToClear.length} notifications for resolved tickets`
     });
