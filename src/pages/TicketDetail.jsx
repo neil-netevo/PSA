@@ -1012,10 +1012,25 @@ export default function TicketDetail() {
     if (!ticket?.ticket_type) return;
     base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
       .then(ws => {
-        const steps = ws[0]?.steps?.map(s => s.name).filter(Boolean) || [];
-        setWorkflowStatuses(steps);
+        if (ws[0]?.steps?.length) {
+          const stepNames = ws[0].steps.map(s => s.name);
+          // Ensure "Resolved" is always available as a final status
+          if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
+          setWorkflowStatuses(stepNames);
+        } else {
+          // Fallback to default statuses if no workflow configured
+          setWorkflowStatuses(ticket.ticket_type === "Workshop Repair"
+            ? ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"]
+            : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"]
+          );
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        setWorkflowStatuses(ticket.ticket_type === "Workshop Repair"
+          ? ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"]
+          : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"]
+        );
+      });
   }, [ticket?.ticket_type]);
 
   useEffect(() => {
@@ -1168,11 +1183,11 @@ export default function TicketDetail() {
   if (loading) return <div className="flex items-center justify-center h-full"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>;
   if (!ticket) return <div className="p-8 text-muted-foreground">Ticket not found.</div>;
 
-  // Use workflow step names as status options, with fallback defaults
-  const fallbackStatuses = ticket.ticket_type === "Workshop Repair"
-    ? ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"]
-    : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
-  const statuses = workflowStatuses.length > 0 ? workflowStatuses : fallbackStatuses;
+  // Use workflow step names as status options
+  const statuses = workflowStatuses.length > 0 ? workflowStatuses : (ticket.ticket_type === "Workshop Repair"
+    ? ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"]
+    : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"]
+  );
 
   // Ensure current status is always in the list
   const statusOptions = statuses.includes(ticket.status) ? statuses : [ticket.status, ...statuses];
