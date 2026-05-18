@@ -43,10 +43,12 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
 
   const computeStatus = (total, paid, dueDate, currentStatus) => {
     if (currentStatus === "Cancelled") return currentStatus;
-    const balance = Math.round((total - paid) * 100) / 100;
-    if (balance <= 0) return "Paid";
-    if (paid > 0) return "Partial";
-    if (dueDate && new Date(dueDate) < new Date()) return "Overdue";
+    const roundedTotal = Math.round((total || 0) * 100) / 100;
+    const roundedPaid = Math.round((paid || 0) * 100) / 100;
+    const balance = Math.round((roundedTotal - roundedPaid) * 100) / 100;
+    if (roundedTotal > 0 && balance <= 0) return "Paid";
+    if (roundedPaid > 0 && balance > 0) return "Partial";
+    if (dueDate && new Date(dueDate) < new Date() && balance > 0) return "Overdue";
     return currentStatus || "Sent";
   };
 
