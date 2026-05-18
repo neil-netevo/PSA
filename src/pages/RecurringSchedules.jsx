@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle } from "lucide-react";
+import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Checkbox } from "@/components/ui/checkbox";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
+import { useAuth } from "@/lib/AuthContext";
 
 const FREQ_COLORS = {
   Daily: "bg-purple-100 text-purple-700",
@@ -15,18 +18,53 @@ const FREQ_COLORS = {
 
 export default function RecurringSchedules() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [schedules, setSchedules] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editSchedule, setEditSchedule] = useState(null);
-  const [generatingInvoice, setGeneratingInvoice] = useState(null); // schedule being used to generate invoice
-  const [newInvoice, setNewInvoice] = useState(null); // newly created invoice to edit
-  const [editingTemplate, setEditingTemplate] = useState(null); // template invoice being edited
+  const [generatingInvoice, setGeneratingInvoice] = useState(null);
+  const [newInvoice, setNewInvoice] = useState(null);
+  const [editingTemplate, setEditingTemplate] = useState(null);
   const [sortField, setSortField] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
-  const [deleteConfirm, setDeleteConfirm] = useState(null); // schedule pending deletion confirmation
-  const [deletingScheduleId, setDeletingScheduleId] = useState(null); // schedule being deleted
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [deletingScheduleId, setDeletingScheduleId] = useState(null);
+  
+  const DEFAULT_COLUMNS = [
+    { key: "name", label: "Name", visible: true },
+    { key: "client_id", label: "Client", visible: true },
+    { key: "reference_entity_type", label: "Type", visible: true },
+    { key: "frequency", label: "Frequency", visible: true },
+    { key: "amount", label: "Amount", visible: true },
+    { key: "start_date", label: "Start Date", visible: true },
+    { key: "next_run_date", label: "Next Run", visible: true },
+    { key: "last_run_date", label: "Last Run", visible: false },
+    { key: "is_active", label: "Status", visible: true },
+  ];
+  
+  const [visibleColumns, setVisibleColumns] = useState(() => {
+    const saved = localStorage.getItem(`recurring_columns_${user?.id}`);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        return DEFAULT_COLUMNS.map(col => ({ ...col, visible: parsed.find(c => c.key === col.key)?.visible ?? true }));
+      } catch { return DEFAULT_COLUMNS; }
+    }
+    return DEFAULT_COLUMNS;
+  });
+  
+  const toggleColumn = (key) => {
+    const updated = visibleColumns.map(col => col.key === key ? { ...col, visible: !col.visible } : col);
+    setVisibleColumns(updated);
+    localStorage.setItem(`recurring_columns_${user?.id}`, JSON.stringify(updated));
+  };
+  
+  const resetColumns = () => {
+    setVisibleColumns(DEFAULT_COLUMNS);
+    localStorage.removeItem(`recurring_columns_${user?.id}`);
+  };
 
   const load = async () => {
     setLoading(true);
@@ -42,6 +80,15 @@ export default function RecurringSchedules() {
   };
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
+  
+  const calculateAmount = (s) => {
+    if (!s.line_items || s.line_items.length === 0) return 0;
+    return s.line_items.reduce((sum, item) => {
+      const qty = item.quantity || 1;
+      const price = item.unit_price || item.sell_price || 0;
+      return sum + (qty * price);
+    }, 0);
+  };
 
   const handleSort = (field) => {
     if (sortField === field) {
@@ -205,33 +252,48 @@ export default function RecurringSchedules() {
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <RefreshCw className="h-6 w-6 text-primary" /> Recurring Schedules
         </h1>
-        <Button size="sm" className="bg-primary hover:bg-primary/90"
-          onClick={() => { setEditSchedule(null); setShowModal(true); }}>
-          <Plus className="h-4 w-4 mr-1" /> New Schedule
-        </Button>
+        <div className="flex gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm">
+                <Settings2 className="h-4 w-4 mr-1" /> Columns
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground border-b">Visible Columns</div>
+              {visibleColumns.map(col => (
+                <DropdownMenuItem key={col.key} onClick={(e) => { e.preventDefault(); toggleColumn(col.key); }} className="cursor-pointer">
+                  <Checkbox checked={col.visible} className="mr-2" />
+                  {col.label}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={resetColumns} className="text-xs text-muted-foreground">Reset to Default</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button size="sm" className="bg-primary hover:bg-primary/90"
+            onClick={() => { setEditSchedule(null); setShowModal(true); }}>
+            <Plus className="h-4 w-4 mr-1" /> New Schedule
+          </Button>
+        </div>
       </div>
 
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <SortHeader field="name" label="Name" />
-              <SortHeader field="client_id" label="Client" />
-              <SortHeader field="reference_entity_type" label="Type" />
-              <SortHeader field="frequency" label="Frequency" />
-              <SortHeader field="start_date" label="Start Date" />
-              <SortHeader field="next_run_date" label="Next Run" />
-              <SortHeader field="last_run_date" label="Last Run" />
-              <SortHeader field="is_active" label="Status" />
+              {visibleColumns.filter(c => c.visible).map(col => (
+                <SortHeader key={col.key} field={col.key} label={col.label} />
+              ))}
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={visibleColumns.filter(c => c.visible).length + 1} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : schedules.length === 0 ? (
               <tr>
-                <td colSpan={9} className="text-center py-16">
+                <td colSpan={visibleColumns.filter(c => c.visible).length + 1} className="text-center py-16">
                   <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
                   <p className="text-muted-foreground">No recurring schedules yet</p>
                   <Button size="sm" className="mt-3 bg-primary hover:bg-primary/90"
@@ -243,26 +305,40 @@ export default function RecurringSchedules() {
             ) : sortedSchedules.map(s => (
               <tr key={s.id} className="border-b border-border hover:bg-muted/50 cursor-pointer"
                 onDoubleClick={() => { setEditSchedule(s); setShowModal(true); }}>
-                <td className="px-4 py-3 font-medium text-foreground">{s.name}</td>
-                <td className="px-4 py-3 text-muted-foreground text-sm cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/clients/${s.client_id}`)}>{getClientName(s.client_id)}</td>
-                <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.reference_entity_type === 'Invoice' ? 'bg-green-100 text-green-700' : 'bg-primary/10 text-primary'}`}>
-                    {s.reference_entity_type}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${FREQ_COLORS[s.frequency] || 'bg-muted text-muted-foreground'}`}>
-                    {s.interval > 1 ? `Every ${s.interval} ` : ''}{s.frequency}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">{s.start_date}</td>
-                <td className="px-4 py-3 text-foreground font-medium">{s.next_run_date}</td>
-                <td className="px-4 py-3 text-muted-foreground">{s.last_run_date || '—'}</td>
-                <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.is_active ? 'bg-green-100 text-green-700' : 'bg-muted text-muted-foreground'}`}>
-                    {s.is_active ? 'Active' : 'Paused'}
-                  </span>
-                </td>
+                {visibleColumns.filter(c => c.visible).map(col => {
+                  if (col.key === "name") return <td key={col.key} className="px-4 py-3 font-medium text-foreground">{s.name}</td>;
+                  if (col.key === "client_id") return <td key={col.key} className="px-4 py-3 text-muted-foreground text-sm cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/clients/${s.client_id}`)}>{getClientName(s.client_id)}</td>;
+                  if (col.key === "reference_entity_type") return (
+                    <td key={col.key} className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.reference_entity_type === 'Invoice' ? 'bg-green-100 text-green-700' : 'bg-primary/10 text-primary'}`}>
+                        {s.reference_entity_type}
+                      </span>
+                    </td>
+                  );
+                  if (col.key === "frequency") return (
+                    <td key={col.key} className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded text-xs font-medium ${FREQ_COLORS[s.frequency] || 'bg-muted text-muted-foreground'}`}>
+                        {s.interval > 1 ? `Every ${s.interval} ` : ''}{s.frequency}
+                      </span>
+                    </td>
+                  );
+                  if (col.key === "amount") return (
+                    <td key={col.key} className="px-4 py-3 text-foreground font-medium">
+                      £{calculateAmount(s).toFixed(2)}
+                    </td>
+                  );
+                  if (col.key === "start_date") return <td key={col.key} className="px-4 py-3 text-muted-foreground">{s.start_date}</td>;
+                  if (col.key === "next_run_date") return <td key={col.key} className="px-4 py-3 text-foreground font-medium">{s.next_run_date}</td>;
+                  if (col.key === "last_run_date") return <td key={col.key} className="px-4 py-3 text-muted-foreground">{s.last_run_date || '—'}</td>;
+                  if (col.key === "is_active") return (
+                    <td key={col.key} className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.is_active ? 'bg-green-100 text-green-700' : 'bg-muted text-muted-foreground'}`}>
+                        {s.is_active ? 'Active' : 'Paused'}
+                      </span>
+                    </td>
+                  );
+                  return null;
+                })}
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1">
                     <Button variant="ghost" size="sm" className="h-7 text-xs"
