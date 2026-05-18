@@ -19,7 +19,6 @@ export default function CallLogSidebar() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState("unknown");
 
   const load = async () => {
     setLoading(true);
@@ -37,7 +36,6 @@ export default function CallLogSidebar() {
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
   const filtered = logs
-    .filter(l => tab === "unknown" ? (!l.client_id || l.client_id === "unknown") : true)
     .filter(l => {
       if (!search) return true;
       const s = search.toLowerCase();
@@ -50,7 +48,7 @@ export default function CallLogSidebar() {
     });
 
   const unknownCount = logs.filter(l => !l.client_id || l.client_id === "unknown").length;
-  const allCount = logs.length;
+  const matchedCount = logs.filter(l => l.client_id && l.client_id !== "unknown").length;
 
   return (
     <div className="flex flex-col h-full border-l border-border bg-card">
@@ -67,32 +65,20 @@ export default function CallLogSidebar() {
         </div>
 
         {/* Mini stats */}
-        <div className="grid grid-cols-3 gap-1.5 text-center">
-          <div className="rounded-lg bg-amber-50 border border-amber-100 px-2 py-1.5">
-            <div className="text-lg font-bold text-amber-600">{unknownCount}</div>
-            <div className="text-[10px] text-muted-foreground leading-tight">Unknown</div>
-          </div>
-          <div className="rounded-lg bg-blue-50 border border-blue-100 px-2 py-1.5">
-            <div className="text-lg font-bold text-blue-600">{allCount}</div>
-            <div className="text-[10px] text-muted-foreground leading-tight">Total</div>
-          </div>
-          <div className="rounded-lg bg-green-50 border border-green-100 px-2 py-1.5">
-            <div className="text-lg font-bold text-green-600">{allCount - unknownCount}</div>
-            <div className="text-[10px] text-muted-foreground leading-tight">Matched</div>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex gap-1 bg-muted rounded-lg p-0.5">
-          <button onClick={() => setTab("unknown")}
-            className={`flex-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${tab === "unknown" ? "bg-card shadow text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-            Unknown {unknownCount > 0 && <span className="text-amber-600 font-bold">{unknownCount}</span>}
-          </button>
-          <button onClick={() => setTab("all")}
-            className={`flex-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${tab === "all" ? "bg-card shadow text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-            All <span className="text-muted-foreground">{allCount}</span>
-          </button>
-        </div>
+         <div className="grid grid-cols-3 gap-1.5 text-center">
+           <div className="rounded-lg bg-amber-50 border border-amber-100 px-2 py-1.5">
+             <div className="text-lg font-bold text-amber-600">{unknownCount}</div>
+             <div className="text-[10px] text-muted-foreground leading-tight">Unknown</div>
+           </div>
+           <div className="rounded-lg bg-blue-50 border border-blue-100 px-2 py-1.5">
+             <div className="text-lg font-bold text-blue-600">{logs.length}</div>
+             <div className="text-[10px] text-muted-foreground leading-tight">Total</div>
+           </div>
+           <div className="rounded-lg bg-green-50 border border-green-100 px-2 py-1.5">
+             <div className="text-lg font-bold text-green-600">{matchedCount}</div>
+             <div className="text-[10px] text-muted-foreground leading-tight">Matched</div>
+           </div>
+         </div>
 
         {/* Search */}
         <div className="relative">
