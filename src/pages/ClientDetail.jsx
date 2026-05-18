@@ -781,12 +781,12 @@ export default function ClientDetail() {
               </tr></thead>
               <tbody>
                 {(() => {
-                  const sortedInvoices = sortData(validInvoices, invoiceSort);
+                  const sortedInvoices = sortData(invoices, invoiceSort);
                   const visible = showAllInvoices ? sortedInvoices : sortedInvoices.slice(0, PAGE_SIZE);
-                  const hidden = validInvoices.length - PAGE_SIZE;
+                  const hidden = invoices.length - PAGE_SIZE;
                   return (
                     <>
-                      {validInvoices.length === 0
+                      {invoices.length === 0
                         ? <tr><td colSpan={8} className="text-center py-10 text-muted-foreground">No invoices</td></tr>
                         : visible.map((inv) => (
                         <tr key={inv.id} className={`border-b border-border hover:bg-muted/50 cursor-pointer ${!isWriteOff(inv.status) && inv.status === "Overdue" ? "bg-red-50/50 dark:bg-red-950/10" : ""}`} onClick={() => navigate(`/invoices/${inv.id}`)}>
