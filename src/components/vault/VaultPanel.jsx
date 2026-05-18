@@ -18,11 +18,21 @@ export default function VaultPanel({ clientId, ticketId, embedded = false }) {
   const load = async () => {
     setLoading(true);
     try {
-      let query = {};
-      if (ticketId) query.ticket_id = ticketId;
-      else if (clientId) query.client_id = clientId;
+      const creds = [];
+      const seen = new Set();
       
-      const creds = await base44.entities.SecureCredential.filter(query);
+      // Load credentials linked to ticket
+      if (ticketId) {
+        const ticketCreds = await base44.entities.SecureCredential.filter({ ticket_id: ticketId });
+        ticketCreds.forEach(c => { creds.push(c); seen.add(c.id); });
+      }
+      
+      // Load credentials linked to client (that aren't already loaded)
+      if (clientId) {
+        const clientCreds = await base44.entities.SecureCredential.filter({ client_id: clientId });
+        clientCreds.forEach(c => { if (!seen.has(c.id)) creds.push(c); });
+      }
+      
       setCredentials(creds);
     } catch (err) {
       console.error("Vault load error:", err);
