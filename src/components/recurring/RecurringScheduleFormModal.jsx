@@ -43,6 +43,8 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     line_items: schedule?.line_items || [],
     invoice_notes: schedule?.invoice_notes || "",
     payment_terms: schedule?.payment_terms || "",
+    discount_type: schedule?.discount_type || "none",
+    discount_value: schedule?.discount_value || 0,
     keep_prices_updated: schedule?.keep_prices_updated ?? false,
     frequency: schedule?.frequency || "Monthly",
     interval: schedule?.interval || 1,
@@ -148,13 +150,21 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     setLoadingInvoice(false);
   };
 
-  const calcTotals = (items) => {
+  const calcTotals = (items, discountType, discountValue) => {
     const subtotal = items.reduce((s, i) => s + (i.price * (i.qty || 1)), 0);
-    const vat = items.reduce((s, i) => s + (i.price * (i.qty || 1) * ((i.vat_rate || 20) / 100)), 0);
-    return { subtotal: Math.round(subtotal * 100) / 100, vat: Math.round(vat * 100) / 100, total: Math.round((subtotal + vat) * 100) / 100 };
+    const discountAmount = discountType === "percentage" ? (subtotal * (parseFloat(discountValue) || 0) / 100) : (discountType === "fixed" ? (parseFloat(discountValue) || 0) : 0);
+    const subtotalAfterDiscount = subtotal - discountAmount;
+    const vat = subtotalAfterDiscount * 0.20;
+    return { 
+      subtotal: Math.round(subtotal * 100) / 100, 
+      discount: Math.round(discountAmount * 100) / 100,
+      subtotal_after_discount: Math.round(subtotalAfterDiscount * 100) / 100,
+      vat: Math.round(vat * 100) / 100, 
+      total: Math.round((subtotalAfterDiscount + vat) * 100) / 100 
+    };
   };
 
-  const totals = calcTotals(form.line_items);
+  const totals = calcTotals(form.line_items, form.discount_type, form.discount_value);
 
   const save = async () => {
     if (!form.line_items.length) {
@@ -303,6 +313,45 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
               <div className="px-3 py-2 bg-muted/50 flex justify-end gap-4 text-xs text-muted-foreground border-t border-border">
                 <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
                 <span>VAT: £{totals.vat.toFixed(2)}</span>
+                <span className="font-bold text-foreground">Total: £{totals.total.toFixed(2)}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Discount Field */}
+          {form.line_items.length > 0 && (
+            <div className="border border-border rounded-lg p-3 space-y-3 bg-muted/30">
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium text-foreground">Discount</label>
+                <select
+                  value={form.discount_type}
+                  onChange={e => set('discount_type', e.target.value)}
+                  className="bg-background border border-input text-foreground text-sm rounded-md px-2 py-1.5 h-8"
+                >
+                  <option value="none">No Discount</option>
+                  <option value="percentage">Percentage %</option>
+                  <option value="fixed">Fixed Amount £</option>
+                </select>
+              </div>
+              {form.discount_type !== "none" && (
+                <div>
+                  <Input
+                    type="number"
+                    step={form.discount_type === "percentage" ? "0.1" : "0.01"}
+                    value={form.discount_value}
+                    onChange={e => set('discount_value', e.target.value)}
+                    placeholder={form.discount_type === "percentage" ? "Enter percentage" : "Enter amount"}
+                    className="h-9 text-sm"
+                  />
+                </div>
+              )}
+              <div className="flex justify-end gap-4 text-xs text-muted-foreground pt-2 border-t border-border">
+                <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
+                {form.discount_type !== "none" && (
+                  <span className="text-green-600">Discount: -£{totals.discount.toFixed(2)}</span>
+                )}
+                <span>After Discount: £{totals.subtotal_after_discount.toFixed(2)}</span>
+                <span>VAT (20%): £{totals.vat.toFixed(2)}</span>
                 <span className="font-bold text-foreground">Total: £{totals.total.toFixed(2)}</span>
               </div>
             </div>
