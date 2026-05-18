@@ -135,13 +135,8 @@ export default function PartsOrderList() {
   const createNewOrder = async (linkedTicketId = null) => {
     setCreating(true);
     try {
-      const allOrders = await base44.entities.PartsOrder.list('-created_date', 5000);
-      let max = 0;
-      allOrders.forEach(o => {
-        const m = o.order_number?.match(/^PO-(\d+)$/);
-        if (m) max = Math.max(max, parseInt(m[1], 10));
-      });
-      const orderNum = `PO-${String(max + 1).padStart(6, '0')}`;
+      const res = await base44.functions.invoke('getNextPartsOrderNumber', {});
+      const orderNum = res.data.order_number;
       const orderData = { order_number: orderNum, status: 'draft' };
       
       if (linkedTicketId) {
