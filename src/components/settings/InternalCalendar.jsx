@@ -150,22 +150,22 @@ export default function InternalCalendar() {
         <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
           <div className="md:col-span-2">
             <label className="text-xs text-muted-foreground mb-1 block">Event Name</label>
-            <Input value={newEvent.name} onChange={e => setNewEvent(e => ({ ...e, name: e.target.value }))} placeholder="e.g. Office Party" className="text-sm" />
+            <Input value={newEvent.name} onChange={(evt) => setNewEvent(prev => ({ ...prev, name: evt.target.value }))} placeholder="e.g. Office Party" className="text-sm" />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Date</label>
-            <Input type="date" value={newEvent.date} onChange={e => setNewEvent(e => ({ ...e, date: e.target.value }))} className="text-sm" />
+            <Input type="date" value={newEvent.date} onChange={(evt) => setNewEvent(prev => ({ ...prev, date: evt.target.value }))} className="text-sm" />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Type</label>
-            <select value={newEvent.event_type} onChange={e => setNewEvent(e => ({ ...e, event_type: e.target.value }))}
+            <select value={newEvent.event_type} onChange={(evt) => setNewEvent(prev => ({ ...prev, event_type: evt.target.value }))}
               className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
               {Object.keys(EVENT_TYPE_CONFIG).map(t => <option key={t}>{t}</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1.5 justify-end">
             <label className="flex items-center gap-1.5 text-xs text-foreground cursor-pointer">
-              <input type="checkbox" checked={newEvent.affects_sla} onChange={e => setNewEvent(e => ({ ...e, affects_sla: e.target.checked }))} className="rounded" />
+              <input type="checkbox" checked={newEvent.affects_sla} onChange={(evt) => setNewEvent(prev => ({ ...prev, affects_sla: evt.target.checked }))} className="rounded" />
               <span>Affects SLA</span>
             </label>
           </div>
@@ -175,7 +175,7 @@ export default function InternalCalendar() {
         </div>
         <div className="mt-3">
           <label className="text-xs text-muted-foreground mb-1 block">Description (optional)</label>
-          <Input value={newEvent.description} onChange={e => setNewEvent(e => ({ ...e, description: e.target.value }))} placeholder="Additional details..." className="text-sm" />
+          <Input value={newEvent.description} onChange={(evt) => setNewEvent(prev => ({ ...prev, description: evt.target.value }))} placeholder="Additional details..." className="text-sm" />
         </div>
       </div>
 
