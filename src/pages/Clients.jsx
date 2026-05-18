@@ -65,13 +65,13 @@ export default function Clients() {
       setClients(c);
       setLoading(false);
     });
-    // Load problem-map data sequentially to avoid rate limit
-    base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 2000)
+    // Load problem-map data sequentially with rate limiting
+    base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 500)
       .then(t => {
         setTickets(t);
-        return new Promise(res => setTimeout(res, 300));
+        return new Promise(res => setTimeout(res, 500));
       })
-      .then(() => base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 2000))
+      .then(() => base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 500))
       .then(inv => setInvoices(inv))
       .catch(() => {});
   };
