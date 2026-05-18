@@ -211,6 +211,34 @@ export default function NotificationsPage() {
     }
   };
 
+  const navigate = useNavigate();
+
+  const getNavigationPath = (n) => {
+    // Use the explicit link field if set
+    if (n.link) return n.link;
+    // Derive from entity_type + entity_id
+    if (n.entity_id) {
+      if (n.entity_type === "Ticket") return `/tickets/${n.entity_id}`;
+      if (n.entity_type === "Invoice") return `/invoices/${n.entity_id}`;
+      if (n.entity_type === "Client") return `/clients/${n.entity_id}`;
+      if (n.entity_type === "Quote") return `/quote/${n.entity_id}`;
+    }
+    // Fallback by notification type
+    if (n.type === "ticket_assigned" || n.type === "sla_breach") return "/tickets";
+    if (n.type === "inbound_sms" || n.type === "client_chat") return "/clients";
+    if (n.type === "rmm_alert") return "/rmm";
+    return null;
+  };
+
+  const handleDoubleClick = async (n) => {
+    const path = getNavigationPath(n);
+    // Mark as read on navigate
+    if (!n.is_read) {
+      base44.entities.Notification.update(n.id, { is_read: true }).catch(() => {});
+    }
+    if (path) navigate(path);
+  };
+
   const stats = {
     total: notifications.length,
     unread: notifications.filter(n => !n.is_read).length,
@@ -399,7 +427,8 @@ export default function NotificationsPage() {
                 return (
                   <div
                     key={n.id}
-                    className={`grid grid-cols-12 gap-4 px-4 py-3 hover:bg-muted/60 transition-colors ${!n.is_read ? "bg-blue-500/5" : ""} ${selectedIds.has(n.id) ? "bg-blue-500/10" : ""}`}
+                    onDoubleClick={() => handleDoubleClick(n)}
+                    className={`grid grid-cols-12 gap-4 px-4 py-3 hover:bg-muted/60 transition-colors ${!n.is_read ? "bg-blue-500/5" : ""} ${selectedIds.has(n.id) ? "bg-blue-500/10" : ""} ${getNavigationPath(n) ? "cursor-pointer" : ""}`}
                   >
                     <div className="col-span-1 flex items-center">
                       <input
