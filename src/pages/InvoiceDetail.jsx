@@ -5,6 +5,8 @@ import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { recordWindowStore } from "@/lib/recordWindowStore";
+import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibleSection";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
   RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X
@@ -124,8 +126,11 @@ export default function InvoiceDetail() {
   const [linkableTickets, setLinkableTickets] = useState([]);
   const scrollBodyRef = useRef(null);
   const [showMoreBtn, setShowMoreBtn] = useState(false);
+  const [user, setUser] = useState(null);
+  const { prefs: sectionPrefs } = useUserPreferences("invoice_detail_sections", user?.email, {});
 
   useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
     const loadData = async () => {
       try {
         const [inv, termSettings] = await Promise.all([
@@ -382,7 +387,7 @@ export default function InvoiceDetail() {
         <div ref={scrollBodyRef} className="flex-1 overflow-y-auto relative pb-[150vh]">
 
           {/* ── Invoice Details ── */}
-          <CollapsibleSection icon={FileText} title="Invoice Details" color="text-blue-500" defaultOpen={true}>
+          <DraggableCollapsibleSection sectionId="invoice_details" preferenceKey="invoice_detail_sections" userId={user?.email} icon={FileText} title="Invoice Details" color="text-blue-500" defaultOpen={true}>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
@@ -456,10 +461,10 @@ export default function InvoiceDetail() {
                 Fully paid — consider marking as <strong>Paid</strong>
               </div>
             )}
-          </CollapsibleSection>
+          </DraggableCollapsibleSection>
 
           {/* ── Line Items ── */}
-          <CollapsibleSection icon={FileText} title="Line Items" color="text-foreground" defaultOpen={true} badge={`${(invoice.items || []).length} items`}>
+          <DraggableCollapsibleSection sectionId="invoice_items" preferenceKey="invoice_detail_sections" userId={user?.email} icon={FileText} title="Line Items" color="text-foreground" defaultOpen={true} badge={`${(invoice.items || []).length} items`}>
             {invoice.items && invoice.items.length > 0 ? (
               <div className="space-y-2">
                 <div className="grid grid-cols-12 gap-2 text-xs font-medium text-muted-foreground border-b border-border pb-2">
@@ -501,10 +506,10 @@ export default function InvoiceDetail() {
             ) : (
               <p className="text-sm text-muted-foreground">No line items</p>
             )}
-          </CollapsibleSection>
+          </DraggableCollapsibleSection>
 
           {/* ── Payments ── */}
-          <CollapsibleSection icon={CreditCard} title="Payments" color="text-green-500" defaultOpen={true} badge={`${(invoice.payments || []).length} payment(s)`} badgeGreen={invoice.payments?.length > 0}>
+          <DraggableCollapsibleSection sectionId="invoice_payments" preferenceKey="invoice_detail_sections" userId={user?.email} icon={CreditCard} title="Payments" color="text-green-500" defaultOpen={true} badge={`${(invoice.payments || []).length} payment(s)`} badgeGreen={invoice.payments?.length > 0}>
             {invoice.payments && invoice.payments.length > 0 ? (
               <div className="space-y-2">
                 {invoice.payments.map((p, idx) => (
@@ -521,10 +526,10 @@ export default function InvoiceDetail() {
             ) : (
               <p className="text-sm text-muted-foreground">No payments recorded</p>
             )}
-          </CollapsibleSection>
+          </DraggableCollapsibleSection>
 
           {/* ── Notes ── */}
-          <CollapsibleSection icon={FileText} title="Notes" color="text-foreground" defaultOpen={false}>
+          <DraggableCollapsibleSection sectionId="invoice_notes" preferenceKey="invoice_detail_sections" userId={user?.email} icon={FileText} title="Notes" color="text-foreground" defaultOpen={false}>
             <textarea
               value={invoice.notes || ""}
               onChange={e => setInvoice(inv => ({ ...inv, notes: e.target.value }))}
@@ -532,7 +537,7 @@ export default function InvoiceDetail() {
               className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
               placeholder="Add notes..."
             />
-          </CollapsibleSection>
+          </DraggableCollapsibleSection>
 
         </div>
 

@@ -1,34 +1,13 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import EmailDomainInput from "@/components/shared/EmailDomainInput";
-
-/* ── Collapsible Section (same as TicketDetail) ── */
-function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children, scrollable = false, maxHeight = "max-h-96" }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="border-b border-border bg-background">
-      <button
-        onClick={() => setOpen(v => !v)}
-        className="w-full flex items-center gap-2 px-5 py-2 hover:bg-muted/40 transition-colors text-left"
-      >
-        <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
-        <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
-        {badge && (
-          <span className={`text-xs px-2 py-0.5 rounded-full mr-1 ${badgeGreen ? "text-green-600 bg-green-50 dark:bg-green-950/20 font-medium" : "text-muted-foreground bg-muted"}`}>{badge}</span>
-        )}
-        {open
-          ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-          : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
-      </button>
-      {open && <div className={`px-5 pb-3 pt-3 ${scrollable ? `${maxHeight} overflow-y-auto` : ""}`}>{children}</div>}
-    </div>
-  );
-}
+import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibleSection";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -40,6 +19,12 @@ export default function ClientDetail() {
   const [tickets, setTickets] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [editForm, setEditForm] = useState(null);
+  const [user, setUser] = useState(null);
+  const { prefs: sectionPrefs } = useUserPreferences("client_detail_sections", user?.email, {});
+
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (id) {
@@ -131,7 +116,10 @@ export default function ClientDetail() {
       {/* Content - Rollup sections with counts */}
       <div className="flex-1 overflow-y-auto">
         {/* Contacts Section */}
-        <CollapsibleSection
+        <DraggableCollapsibleSection
+          sectionId="client_contacts"
+          preferenceKey="client_detail_sections"
+          userId={user?.email}
           icon={User}
           title="Contacts"
           color="text-blue-500"
@@ -181,10 +169,13 @@ export default function ClientDetail() {
               ))}
             </div>
           )}
-        </CollapsibleSection>
+        </DraggableCollapsibleSection>
 
         {/* Tickets Section */}
-        <CollapsibleSection
+        <DraggableCollapsibleSection
+          sectionId="client_tickets"
+          preferenceKey="client_detail_sections"
+          userId={user?.email}
           icon={Ticket}
           title="Tickets"
           color="text-purple-500"
@@ -232,10 +223,13 @@ export default function ClientDetail() {
               </table>
             </div>
           )}
-        </CollapsibleSection>
+        </DraggableCollapsibleSection>
 
         {/* Invoices Section */}
-        <CollapsibleSection
+        <DraggableCollapsibleSection
+          sectionId="client_invoices"
+          preferenceKey="client_detail_sections"
+          userId={user?.email}
           icon={FileText}
           title="Invoices"
           color="text-green-500"
@@ -278,10 +272,13 @@ export default function ClientDetail() {
               </table>
             </div>
           )}
-        </CollapsibleSection>
+        </DraggableCollapsibleSection>
 
         {/* Client Details Section */}
-        <CollapsibleSection
+        <DraggableCollapsibleSection
+          sectionId="client_details"
+          preferenceKey="client_detail_sections"
+          userId={user?.email}
           icon={Building}
           title="Client Details"
           color="text-blue-600"
@@ -528,7 +525,7 @@ export default function ClientDetail() {
               )}
             </div>
           </div>
-        </CollapsibleSection>
+        </DraggableCollapsibleSection>
       </div>
     </div>
   );

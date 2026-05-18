@@ -25,7 +25,9 @@ import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSectio
 import { Link2 } from "lucide-react";
 import VaultPanel from "@/components/vault/VaultPanel";
 import TicketAttachments from "@/components/tickets/TicketAttachments";
+import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibleSection";
 import { logOutboundCall } from "@/lib/logOutboundCall";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -67,35 +69,6 @@ const TYPE_CONFIG = {
 
 // Tabs shown in the composer (sms_reply is only for display in the log)
 const COMPOSER_TABS = ["private", "public", "sms", "email", "workflow"];
-
-/* ── Draggable Collapsible Section ── */
-function CollapsibleSection({ sectionId, index, icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children, scrollable = false, maxHeight = "max-h-96" }) {
-  const [open, setOpen] = useState(defaultOpen);
-  
-  return (
-    <div className="border-b border-border bg-background">
-      <div className="flex items-center">
-        <div className="w-8 h-8 flex items-center justify-center text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing">
-          <GripVertical className="h-4 w-4" />
-        </div>
-        <button
-          onClick={() => setOpen(v => !v)}
-          className="flex-1 flex items-center gap-2 px-5 py-2 hover:bg-muted/40 transition-colors text-left"
-        >
-          <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
-          <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
-          {badge && (
-            <span className={`text-xs px-2 py-0.5 rounded-full mr-1 ${badgeGreen ? "text-green-600 bg-green-50 dark:bg-green-950/20 font-medium" : "text-muted-foreground bg-muted"}`}>{badge}</span>
-          )}
-          {open
-            ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-            : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
-        </button>
-      </div>
-      {open && <div className={`px-5 pb-1.5 pt-1.5 pl-12 ${scrollable ? `${maxHeight} overflow-y-auto` : ""}`}>{children}</div>}
-    </div>
-  );
-}
 
 /* ── Contact Picker Field ── */
 function ContactPickerField({ clientId, value, onChange, onMakePrimary, originalClientContact }) {
@@ -1012,6 +985,8 @@ export default function TicketDetail() {
   const [titleValue, setTitleValue] = useState("");
   const [notesCount, setNotesCount] = useState(0);
   const scrollBodyRef = useRef(null);
+  const [user, setUser] = useState(null);
+  const { prefs: sectionPrefs } = useUserPreferences("ticket_detail_sections", user?.email, {});
 
   // Load workflow steps as status options whenever ticket type changes
   useEffect(() => {
@@ -1040,6 +1015,7 @@ export default function TicketDetail() {
   }, [ticket?.ticket_type]);
 
   useEffect(() => {
+    base44.auth.me().then(setUser).catch(() => {});
     Promise.all([
       base44.entities.Ticket.get(id),
       base44.entities.Client.list('company_name', 2000)
@@ -1432,35 +1408,41 @@ export default function TicketDetail() {
           </div>
 
           {/* ── Parts & Services + Third-Party Repairs ── */}
-           {(() => {
-             const parts = ticket.parts || [];
-             const hasParts = parts.length > 0;
-             const totalCost = parts.reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0);
-             const partsText = hasParts ? `${parts.length} part${parts.length !== 1 ? "s" : ""} · £${totalCost.toFixed(2)}` : "No items";
+            {(() => {
+              const parts = ticket.parts || [];
+              const hasParts = parts.length > 0;
+              const totalCost = parts.reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0);
+              const partsText = hasParts ? `${parts.length} part${parts.length !== 1 ? "s" : ""} · £${totalCost.toFixed(2)}` : "No items";
 
-             return (
-               <CollapsibleSection
-                 icon={Package}
-                 title="Parts & Services"
-                 color="text-orange-500"
-                 defaultOpen={true}
-                 badge={partsText}
-                 badgeGreen={hasParts}
-               >
-                 <div className="space-y-4">
-                   <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
-                   <div className="border-t border-border pt-4">
-                     <h4 className="text-xs font-semibold text-foreground mb-3">Third-Party Repairs</h4>
-                     <ThirdPartyRepairSection ticket={ticket} />
-                   </div>
-                 </div>
-               </CollapsibleSection>
-               );
-               })()}
+              return (
+                <DraggableCollapsibleSection
+                  sectionId="ticket_parts"
+                  preferenceKey="ticket_detail_sections"
+                  userId={user?.email}
+                  icon={Package}
+                  title="Parts & Services"
+                  color="text-orange-500"
+                  defaultOpen={true}
+                  badge={partsText}
+                  badgeGreen={hasParts}
+                >
+                  <div className="space-y-4">
+                    <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
+                    <div className="border-t border-border pt-4">
+                      <h4 className="text-xs font-semibold text-foreground mb-3">Third-Party Repairs</h4>
+                      <ThirdPartyRepairSection ticket={ticket} />
+                    </div>
+                  </div>
+                </DraggableCollapsibleSection>
+                );
+                })()}
 
           {/* ── Intake Form (Workshop Repair only) ── */}
           {ticket.ticket_type === "Workshop Repair" && (
-            <CollapsibleSection
+            <DraggableCollapsibleSection
+              sectionId="ticket_intake"
+              preferenceKey="ticket_detail_sections"
+              userId={user?.email}
               icon={ClipboardList}
               title="Customer Intake Form"
               color="text-green-600"
@@ -1475,11 +1457,14 @@ export default function TicketDetail() {
                 asset={assets.find(a => a.id === ticket.asset_id) || null}
                 onRequestSign={() => setShowIntakeModal(true)}
               />
-            </CollapsibleSection>
+            </DraggableCollapsibleSection>
           )}
 
           {/* ── Communications & Notes ── */}
-          <CollapsibleSection
+          <DraggableCollapsibleSection
+            sectionId="ticket_comms"
+            preferenceKey="ticket_detail_sections"
+            userId={user?.email}
             icon={MessageSquare}
             title="Communications & Notes"
             color="text-green-500"
@@ -1488,10 +1473,13 @@ export default function TicketDetail() {
             badgeGreen={notesCount > 0}
           >
             <CommsSection ticketId={ticket.id} ticket={ticket} client={client} onStatusChange={v => set("status", v)} onNotesCountChange={setNotesCount} />
-          </CollapsibleSection>
+          </DraggableCollapsibleSection>
 
           {/* ── AI Recommendations ── */}
-          <CollapsibleSection
+          <DraggableCollapsibleSection
+            sectionId="ticket_ai"
+            preferenceKey="ticket_detail_sections"
+            userId={user?.email}
             icon={Zap}
             title="AI Recommendations"
             color="text-purple-500"
@@ -1499,10 +1487,13 @@ export default function TicketDetail() {
             badge="Click to expand"
           >
             <AISection ticket={ticket} />
-          </CollapsibleSection>
+          </DraggableCollapsibleSection>
 
           {/* ── File Attachments ── */}
-          <CollapsibleSection
+          <DraggableCollapsibleSection
+            sectionId="ticket_attachments"
+            preferenceKey="ticket_detail_sections"
+            userId={user?.email}
             icon={Paperclip}
             title="Attachments"
             color="text-purple-500"
@@ -1514,17 +1505,20 @@ export default function TicketDetail() {
               ticket={ticket}
               onChange={files => set("file_attachments", files)}
             />
-          </CollapsibleSection>
+          </DraggableCollapsibleSection>
 
           {/* ── Vault / Credentials ── */}
-          <CollapsibleSection
+          <DraggableCollapsibleSection
+            sectionId="ticket_vault"
+            preferenceKey="ticket_detail_sections"
+            userId={user?.email}
             icon={Lock}
             title="Vault"
             color="text-amber-600"
             defaultOpen={false}
           >
             <VaultPanel clientId={ticket.client_id} ticketId={ticket.id} embedded />
-          </CollapsibleSection>
+          </DraggableCollapsibleSection>
 
           </div>
 
