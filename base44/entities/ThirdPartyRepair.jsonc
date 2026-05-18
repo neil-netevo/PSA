@@ -54,6 +54,13 @@
     "notes": {
       "type": "string",
       "title": "Notes"
+    },
+    "attachments": {
+      "type": "array",
+      "title": "Attachments",
+      "items": {
+        "type": "object"
+      }
     }
   },
   "required": [

@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Loader2, AlertCircle, ChevronDown } from "lucide-react";
+import { Plus, Trash2, Loader2, ChevronDown, Paperclip, X, FileText, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function ThirdPartyRepairSection({ ticket }) {
@@ -14,6 +14,8 @@ export default function ThirdPartyRepairSection({ ticket }) {
   const [vendorSearch, setVendorSearch] = useState("");
   const [showNewVendorForm, setShowNewVendorForm] = useState(false);
   const [newVendor, setNewVendor] = useState({ name: "", phone: "" });
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (!ticket?.id) return;
@@ -93,6 +95,28 @@ export default function ThirdPartyRepairSection({ ticket }) {
   const filteredVendors = vendors.filter(v =>
     v.name.toLowerCase().includes(vendorSearch.toLowerCase())
   );
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingFile(true);
+    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    const attachment = { name: file.name, url: file_url, size: file.size, type: file.type };
+    setForm(f => ({ ...f, attachments: [...(f.attachments || []), attachment] }));
+    setUploadingFile(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const removeAttachment = (idx) => {
+    setForm(f => ({ ...f, attachments: (f.attachments || []).filter((_, i) => i !== idx) }));
+  };
+
+  const formatSize = (bytes) => {
+    if (!bytes) return "";
+    if (bytes < 1024) return `${bytes}B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+  };
 
   const totalThirdPartyCost = repairs.reduce((sum, r) => sum + (parseFloat(r.cost) || 0), 0);
 
@@ -248,6 +272,36 @@ export default function ThirdPartyRepairSection({ ticket }) {
               onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
               className="col-span-2 bg-background border border-input rounded px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none h-12"
             />
+
+            {/* Attachments */}
+            <div className="col-span-2 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs text-muted-foreground">Attachments</label>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingFile}
+                  className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                >
+                  {uploadingFile ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />}
+                  {uploadingFile ? "Uploading..." : "Attach File"}
+                </button>
+                <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} />
+              </div>
+              {(form.attachments || []).length > 0 && (
+                <div className="space-y-1">
+                  {(form.attachments || []).map((att, idx) => (
+                    <div key={idx} className="flex items-center gap-2 bg-muted rounded px-2 py-1 text-xs">
+                      <FileText className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                      <span className="flex-1 truncate text-foreground">{att.name}</span>
+                      {att.size && <span className="text-muted-foreground flex-shrink-0">{formatSize(att.size)}</span>}
+                      <a href={att.url} target="_blank" rel="noreferrer" className="text-blue-500 hover:text-blue-600 flex-shrink-0"><ExternalLink className="h-3 w-3" /></a>
+                      <button type="button" onClick={() => removeAttachment(idx)} className="text-muted-foreground hover:text-red-500 flex-shrink-0"><X className="h-3 w-3" /></button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={() => { setEditingId(null); setForm({}); }} className="h-7 text-xs">
@@ -289,6 +343,17 @@ export default function ThirdPartyRepairSection({ ticket }) {
                     {repair.expected_return_date && <span>Expected: {new Date(repair.expected_return_date).toLocaleDateString("en-GB")}</span>}
                     {repair.tracking_number && <span>Tracking: {repair.tracking_number}</span>}
                   </div>
+                  {(repair.attachments || []).length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {repair.attachments.map((att, idx) => (
+                        <a key={idx} href={att.url} target="_blank" rel="noreferrer"
+                          className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 bg-muted border border-border rounded hover:bg-accent transition-colors text-foreground">
+                          <FileText className="h-2.5 w-2.5 text-muted-foreground" />
+                          <span className="max-w-[100px] truncate">{att.name}</span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <span className="text-sm font-bold text-foreground">£{(repair.cost || 0).toFixed(2)}</span>
