@@ -1,11 +1,34 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Calendar, Ticket, Plus, Trash2, Pencil, Save, X } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import EmailDomainInput from "@/components/shared/EmailDomainInput";
+
+/* ── Collapsible Section (same as TicketDetail) ── */
+function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children, scrollable = false, maxHeight = "max-h-96" }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="border-b border-border bg-background">
+      <button
+        onClick={() => setOpen(v => !v)}
+        className="w-full flex items-center gap-2 px-5 py-2 hover:bg-muted/40 transition-colors text-left"
+      >
+        <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
+        <h3 className="text-sm font-semibold text-foreground flex-1">{title}</h3>
+        {badge && (
+          <span className={`text-xs px-2 py-0.5 rounded-full mr-1 ${badgeGreen ? "text-green-600 bg-green-50 dark:bg-green-950/20 font-medium" : "text-muted-foreground bg-muted"}`}>{badge}</span>
+        )}
+        {open
+          ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+          : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
+      </button>
+      {open && <div className={`px-5 pb-3 pt-3 ${scrollable ? `${maxHeight} overflow-y-auto` : ""}`}>{children}</div>}
+    </div>
+  );
+}
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -13,7 +36,6 @@ export default function ClientDetail() {
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
-  const [activeTab, setActiveTab] = useState("overview");
   const [contacts, setContacts] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [invoices, setInvoices] = useState([]);
@@ -69,13 +91,6 @@ export default function ClientDetail() {
     setEditing(false);
   };
 
-  const tabs = [
-    { id: "overview", label: "Overview", icon: User },
-    { id: "contacts", label: "Contacts", icon: UsersIcon, count: contacts.length },
-    { id: "tickets", label: "Tickets", icon: Ticket, count: tickets.length },
-    { id: "invoices", label: "Invoices", icon: FileText, count: invoices.length },
-  ];
-
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
       {/* Header */}
@@ -110,34 +125,170 @@ export default function ClientDetail() {
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-4 mt-4 border-b border-border">
-          {tabs.map(tab => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === tab.id
-                    ? "border-blue-500 text-blue-600"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {tab.label}
-                {tab.count !== undefined && (
-                  <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{tab.count}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+
       </div>
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto p-6">
-        {activeTab === "overview" && (
+      {/* Content - Rollup sections with counts */}
+      <div className="flex-1 overflow-y-auto">
+        {/* Contacts Section */}
+        <CollapsibleSection
+          icon={User}
+          title="Contacts"
+          color="text-blue-500"
+          defaultOpen={true}
+          badge={`${contacts.length} contact${contacts.length !== 1 ? "s" : ""}`}
+          badgeGreen={contacts.length > 0}
+        >
+          <div className="flex justify-end mb-3">
+            <Button variant="outline" size="sm" onClick={() => navigate(`/clients/${id}/contacts/new`)}>
+              <Plus className="h-4 w-4 mr-1" /> Add Contact
+            </Button>
+          </div>
+          {contacts.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No contacts added yet.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {contacts.map(contact => (
+                <div key={contact.id} className="bg-card border border-border rounded-xl p-4">
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="w-10 h-10 rounded-full bg-blue-600/20 flex items-center justify-center">
+                      <User className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(`/clients/${id}/contacts/${contact.id}`)}>
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                  <h4 className="text-sm font-semibold text-foreground">{[contact.first_name, contact.last_name].filter(Boolean).join(" ")}</h4>
+                  {contact.job_title && <p className="text-xs text-muted-foreground mt-0.5">{contact.job_title}</p>}
+                  <div className="space-y-1 mt-2 text-sm">
+                    {contact.email && (
+                      <a href={`mailto:${contact.email}`} className="text-blue-600 hover:underline flex items-center gap-1">
+                        <Mail className="h-3 w-3" />{contact.email}
+                      </a>
+                    )}
+                    {contact.phone && (
+                      <a href={`tel:${contact.phone}`} className="text-green-600 hover:underline flex items-center gap-1">
+                        <Phone className="h-3 w-3" />{contact.phone}
+                      </a>
+                    )}
+                    {contact.mobile && (
+                      <a href={`tel:${contact.mobile}`} className="text-green-600 hover:underline flex items-center gap-1">
+                        <Phone className="h-3 w-3" />{contact.mobile}
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CollapsibleSection>
+
+        {/* Tickets Section */}
+        <CollapsibleSection
+          icon={Ticket}
+          title="Tickets"
+          color="text-purple-500"
+          defaultOpen={true}
+          badge={`${tickets.length} ticket${tickets.length !== 1 ? "s" : ""}`}
+          badgeGreen={tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length > 0}
+        >
+          <div className="flex justify-end mb-3">
+            <Button variant="outline" size="sm" onClick={() => navigate(`/tickets/new?client_id=${id}`)}>
+              <Plus className="h-4 w-4 mr-1" /> New Ticket
+            </Button>
+          </div>
+          {tickets.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No tickets found.</p>
+          ) : (
+            <div className="bg-card border border-border rounded-xl overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-muted">
+                  <tr className="border-b border-border">
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Ticket #</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Title</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Priority</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Created</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tickets.map(ticket => (
+                    <tr key={ticket.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/tickets/${ticket.id}`)}>
+                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{ticket.ticket_number || ticket.id.slice(0, 6)}</td>
+                      <td className="px-4 py-3 text-foreground">{ticket.title}</td>
+                      <td className="px-4 py-3"><StatusBadge status={ticket.status} /></td>
+                      <td className="px-4 py-3">
+                        <span className={`text-xs px-2 py-0.5 rounded ${
+                          ticket.priority === "Critical" ? "bg-red-100 text-red-700" :
+                          ticket.priority === "High" ? "bg-orange-100 text-orange-700" :
+                          ticket.priority === "Low" ? "bg-slate-100 text-slate-700" :
+                          "bg-blue-100 text-blue-700"
+                        }`}>{ticket.priority}</span>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(ticket.created_date).toLocaleDateString("en-GB")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CollapsibleSection>
+
+        {/* Invoices Section */}
+        <CollapsibleSection
+          icon={FileText}
+          title="Invoices"
+          color="text-green-500"
+          defaultOpen={true}
+          badge={`${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}`}
+          badgeGreen={invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled")).length > 0}
+        >
+          <div className="flex justify-end mb-3">
+            <Button variant="outline" size="sm" onClick={() => navigate(`/invoices/new?client_id=${id}`)}>
+              <Plus className="h-4 w-4 mr-1" /> New Invoice
+            </Button>
+          </div>
+          {invoices.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No invoices found.</p>
+          ) : (
+            <div className="bg-card border border-border rounded-xl overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-muted">
+                  <tr className="border-b border-border">
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Invoice #</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Total</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Paid</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Due</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoices.map(invoice => (
+                    <tr key={invoice.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/invoices/${invoice.id}`)}>
+                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{invoice.invoice_number || "—"}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(invoice.invoice_date).toLocaleDateString("en-GB")}</td>
+                      <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
+                      <td className="px-4 py-3 text-foreground">£{(invoice.total || 0).toFixed(2)}</td>
+                      <td className="px-4 py-3 text-green-600">£{(invoice.amount_paid || 0).toFixed(2)}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{invoice.due_date ? new Date(invoice.due_date).toLocaleDateString("en-GB") : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CollapsibleSection>
+
+        {/* Client Details Section */}
+        <CollapsibleSection
+          icon={Building}
+          title="Client Details"
+          color="text-blue-600"
+          defaultOpen={true}
+          badge={client.status}
+          badgeGreen={client.status === "Active"}
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {/* Business Info */}
             <div className="bg-card border border-border rounded-xl p-4">
@@ -377,148 +528,8 @@ export default function ClientDetail() {
               )}
             </div>
           </div>
-        )}
-
-        {activeTab === "contacts" && (
-          <div className="space-y-4">
-            <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={() => navigate(`/clients/${id}/contacts/new`)}>
-                <Plus className="h-4 w-4 mr-1" /> Add Contact
-              </Button>
-            </div>
-            {contacts.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">No contacts added yet.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {contacts.map(contact => (
-                  <div key={contact.id} className="bg-card border border-border rounded-xl p-4">
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="w-10 h-10 rounded-full bg-blue-600/20 flex items-center justify-center">
-                        <User className="h-5 w-5 text-blue-600" />
-                      </div>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(`/clients/${id}/contacts/${contact.id}`)}>
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                    <h4 className="text-sm font-semibold text-foreground">{[contact.first_name, contact.last_name].filter(Boolean).join(" ")}</h4>
-                    {contact.job_title && <p className="text-xs text-muted-foreground mt-0.5">{contact.job_title}</p>}
-                    <div className="space-y-1 mt-2 text-sm">
-                      {contact.email && (
-                        <a href={`mailto:${contact.email}`} className="text-blue-600 hover:underline flex items-center gap-1">
-                          <Mail className="h-3 w-3" />{contact.email}
-                        </a>
-                      )}
-                      {contact.phone && (
-                        <a href={`tel:${contact.phone}`} className="text-green-600 hover:underline flex items-center gap-1">
-                          <Phone className="h-3 w-3" />{contact.phone}
-                        </a>
-                      )}
-                      {contact.mobile && (
-                        <a href={`tel:${contact.mobile}`} className="text-green-600 hover:underline flex items-center gap-1">
-                          <Phone className="h-3 w-3" />{contact.mobile}
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === "tickets" && (
-          <div className="space-y-4">
-            <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={() => navigate(`/tickets/new?client_id=${id}`)}>
-                <Plus className="h-4 w-4 mr-1" /> New Ticket
-              </Button>
-            </div>
-            {tickets.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">No tickets found.</p>
-            ) : (
-              <div className="bg-card border border-border rounded-xl overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted">
-                    <tr className="border-b border-border">
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Ticket #</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Title</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Priority</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tickets.map(ticket => (
-                      <tr key={ticket.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/tickets/${ticket.id}`)}>
-                        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{ticket.ticket_number || ticket.id.slice(0, 6)}</td>
-                        <td className="px-4 py-3 text-foreground">{ticket.title}</td>
-                        <td className="px-4 py-3"><StatusBadge status={ticket.status} /></td>
-                        <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded ${
-                            ticket.priority === "Critical" ? "bg-red-100 text-red-700" :
-                            ticket.priority === "High" ? "bg-orange-100 text-orange-700" :
-                            ticket.priority === "Low" ? "bg-slate-100 text-slate-700" :
-                            "bg-blue-100 text-blue-700"
-                          }`}>{ticket.priority}</span>
-                        </td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(ticket.created_date).toLocaleDateString("en-GB")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === "invoices" && (
-          <div className="space-y-4">
-            <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={() => navigate(`/invoices/new?client_id=${id}`)}>
-                <Plus className="h-4 w-4 mr-1" /> New Invoice
-              </Button>
-            </div>
-            {invoices.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">No invoices found.</p>
-            ) : (
-              <div className="bg-card border border-border rounded-xl overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted">
-                    <tr className="border-b border-border">
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Invoice #</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Total</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Paid</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Due</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invoices.map(invoice => (
-                      <tr key={invoice.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/invoices/${invoice.id}`)}>
-                        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{invoice.invoice_number || "—"}</td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(invoice.invoice_date).toLocaleDateString("en-GB")}</td>
-                        <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
-                        <td className="px-4 py-3 text-foreground">£{(invoice.total || 0).toFixed(2)}</td>
-                        <td className="px-4 py-3 text-green-600">£{(invoice.amount_paid || 0).toFixed(2)}</td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground">{invoice.due_date ? new Date(invoice.due_date).toLocaleDateString("en-GB") : "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
+        </CollapsibleSection>
       </div>
     </div>
-  );
-}
-
-function UsersIcon({ className }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-    </svg>
   );
 }
