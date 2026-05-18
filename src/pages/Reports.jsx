@@ -81,6 +81,11 @@ export default function Reports() {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [invoiceProductFilter, setInvoiceProductFilter] = useState("");
   const [salesProductFilter, setSalesProductFilter] = useState("");
+  const [salesCategoryFilter, setSalesCategoryFilter] = useState("");
+  const [salesSubCategoryFilter, setSalesSubCategoryFilter] = useState("");
+  const [salesVendorFilter, setSalesVendorFilter] = useState("");
+  const [salesProductTypeFilter, setSalesProductTypeFilter] = useState("");
+  const [salesClientFilter, setSalesClientFilter] = useState("");
   const [showYoYComparison, setShowYoYComparison] = useState(false);
 
   useEffect(() => {
@@ -370,7 +375,14 @@ export default function Reports() {
        {tab === "contracts" && <ContractPerformanceReport contracts={contracts} products={products} clients={clients} />}
 
       {tab === "sales" && (() => {
-         // Build product options for sales filter (use type field like throughout app)
+         // Derive filter options from products
+         const allCategoryOptions = [...new Set(products.map(p => { const c = categories.find(c => c.id === p.category_id); return c?.name || null; }).filter(Boolean))].sort();
+         const allSubCategoryOptions = [...new Set(products.map(p => p.sub_category).filter(Boolean))].sort();
+         const allVendorOptions = [...new Set(products.flatMap(p => [p.vendor, p.supplier].filter(Boolean)))].sort();
+         const allProductTypeOptions = [...new Set(products.map(p => p.product_type).filter(Boolean))].sort();
+         const allClientOptions = clients.filter(c => filteredInvoices.some(i => i.client_id === c.id)).sort((a,b) => a.company_name.localeCompare(b.company_name));
+
+         // Build product options for sales filter
          const salesProductOptions = [];
          const seenSalesProdKeys = new Set();
          filteredInvoices.forEach(inv => {
@@ -380,24 +392,35 @@ export default function Reports() {
              const typeVal = prod?.product_type || item.type || "";
              if (!key || seenSalesProdKeys.has(key)) return;
              seenSalesProdKeys.add(key);
-             salesProductOptions.push({ 
-               key, 
-               label: prod?.name || item.name || item.description || key,
-               type: typeVal
-             });
+             salesProductOptions.push({ key, label: prod?.name || item.name || item.description || key, type: typeVal });
            });
          });
          salesProductOptions.sort((a, b) => a.label.localeCompare(b.label));
 
-         // Filter invoices by selected product for sales charts
-         const salesFilteredInvoices = salesProductFilter
-           ? filteredInvoices.filter(inv =>
-               (inv.items || []).some(item => {
-                 const key = item.product_id || item.name || item.description;
-                 return key === salesProductFilter;
-               })
-             )
-           : filteredInvoices;
+         // Filter invoices by all selected filters
+         const salesFilteredInvoices = filteredInvoices.filter(inv => {
+           // Client filter
+           if (salesClientFilter && inv.client_id !== salesClientFilter) return false;
+           // Item-level filters
+           const items = inv.items || [];
+           if (!salesProductFilter && !salesCategoryFilter && !salesSubCategoryFilter && !salesVendorFilter && !salesProductTypeFilter) return true;
+           return items.some(item => {
+             const prod = products.find(p => p.id === item.product_id);
+             const key = item.product_id || item.name || item.description;
+             if (salesProductFilter && key !== salesProductFilter) return false;
+             if (salesProductTypeFilter && (prod?.product_type || item.product_type || "") !== salesProductTypeFilter) return false;
+             if (salesCategoryFilter) {
+               const catName = categories.find(c => c.id === prod?.category_id)?.name || "";
+               if (catName !== salesCategoryFilter) return false;
+             }
+             if (salesSubCategoryFilter && (prod?.sub_category || "") !== salesSubCategoryFilter) return false;
+             if (salesVendorFilter && prod?.vendor !== salesVendorFilter && prod?.supplier !== salesVendorFilter) return false;
+             return true;
+           });
+         });
+
+         const clearSalesFilters = () => { setSalesProductFilter(""); setSalesCategoryFilter(""); setSalesSubCategoryFilter(""); setSalesVendorFilter(""); setSalesProductTypeFilter(""); setSalesClientFilter(""); };
+         const hasSalesFilters = salesProductFilter || salesCategoryFilter || salesSubCategoryFilter || salesVendorFilter || salesProductTypeFilter || salesClientFilter;
 
          // Rebuild payments for filtered invoices
          const filteredPayments = salesFilteredInvoices.flatMap(inv =>
@@ -441,20 +464,75 @@ export default function Reports() {
 
          const thisYear = new Date().getFullYear();
 
+         // Summary totals for filtered data
+         const filteredTotal = salesFilteredInvoices.filter(i => ["Paid","Sent","Partial"].includes(i.status)).reduce((s,i) => s + (i.total||0), 0);
+         const filteredPaid = salesFilteredInvoices.reduce((s,i) => s + (i.amount_paid||0), 0);
+
          return (
          <div className="space-y-4">
-           <div className="flex items-center gap-3">
-             <label className="text-xs text-muted-foreground whitespace-nowrap">Filter by product:</label>
-             <select value={salesProductFilter} onChange={e => setSalesProductFilter(e.target.value)}
-               className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-8 flex-1 max-w-xs">
-               <option value="">All Products</option>
-               {salesProductOptions.map(p => (
-                 <option key={p.key} value={p.key}>
-                   {p.label} {p.type ? `(${p.type})` : ""}
-                 </option>
-               ))}
-             </select>
-             {salesProductFilter && <button onClick={() => setSalesProductFilter("")} className="text-xs text-muted-foreground hover:text-foreground underline">Clear</button>}
+           {/* Filters Panel */}
+           <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+             <div className="flex items-center justify-between">
+               <h3 className="text-sm font-semibold text-foreground">Filters</h3>
+               {hasSalesFilters && <button onClick={clearSalesFilters} className="text-xs text-primary hover:underline">Clear all</button>}
+             </div>
+             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Category</label>
+                 <select value={salesCategoryFilter} onChange={e => setSalesCategoryFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {allCategoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Sub-Category</label>
+                 <select value={salesSubCategoryFilter} onChange={e => setSalesSubCategoryFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {allSubCategoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Product Type</label>
+                 <select value={salesProductTypeFilter} onChange={e => setSalesProductTypeFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {allProductTypeOptions.map(t => <option key={t} value={t}>{t}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Vendor / Supplier</label>
+                 <select value={salesVendorFilter} onChange={e => setSalesVendorFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {allVendorOptions.map(v => <option key={v} value={v}>{v}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Product</label>
+                 <select value={salesProductFilter} onChange={e => setSalesProductFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {salesProductOptions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Client</label>
+                 <select value={salesClientFilter} onChange={e => setSalesClientFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {allClientOptions.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+                 </select>
+               </div>
+             </div>
+             {hasSalesFilters && (
+               <div className="flex gap-4 pt-1 text-xs text-muted-foreground border-t border-border">
+                 <span><span className="font-medium text-foreground">{salesFilteredInvoices.length}</span> invoices matched</span>
+                 <span>Total: <span className="font-medium text-green-600">£{filteredTotal.toFixed(2)}</span></span>
+                 <span>Paid: <span className="font-medium text-primary">£{filteredPaid.toFixed(2)}</span></span>
+               </div>
+             )}
            </div>
            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
              <div className="bg-card border border-border rounded-xl p-4">
