@@ -112,7 +112,6 @@ export default function InvoiceDetail() {
   const { statuses: invoiceStatuses } = useSystemStatuses("Invoice");
   const [invoice, setInvoice] = useState(null);
   const [client, setClient] = useState(null);
-  const [clients, setClients] = useState([]);
   const [paymentTermOptions, setPaymentTermOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -125,34 +124,45 @@ export default function InvoiceDetail() {
   const [showMoreBtn, setShowMoreBtn] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      base44.entities.Invoice.get(id),
-      base44.entities.Client.list(),
-      base44.entities.AppSetting.filter({ key: "payment_terms" }),
-    ]).then(async ([inv, allClients, termSettings]) => {
-      setClients(allClients);
-      setInvoice(inv);
-      if (termSettings[0]) {
-        try { setPaymentTermOptions(JSON.parse(termSettings[0].value || "[]")); } catch {}
-      } else {
-        setPaymentTermOptions([
-          { label: "Immediate", days: 0 },
-          { label: "7 Days", days: 7 },
-          { label: "14 Days", days: 14 },
-          { label: "30 Days", days: 30 },
-          { label: "60 Days", days: 60 },
+    const loadData = async () => {
+      try {
+        const [inv, termSettings] = await Promise.all([
+          base44.entities.Invoice.get(id),
+          base44.entities.AppSetting.filter({ key: "payment_terms" }),
         ]);
+        
+        setInvoice(inv);
+        if (termSettings[0]) {
+          try { setPaymentTermOptions(JSON.parse(termSettings[0].value || "[]")); } catch {}
+        } else {
+          setPaymentTermOptions([
+            { label: "Immediate", days: 0 },
+            { label: "7 Days", days: 7 },
+            { label: "14 Days", days: 14 },
+            { label: "30 Days", days: 30 },
+            { label: "60 Days", days: 60 },
+          ]);
+        }
+        
+        // Load client only if needed
+        if (inv?.client_id) {
+          const c = await base44.entities.Client.get(inv.client_id).catch(() => null);
+          setClient(c || null);
+        }
+        
+        // Load linked ticket only if needed
+        if (inv?.ticket_id) {
+          const t = await base44.entities.Ticket.get(inv.ticket_id).catch(() => null);
+          setLinkedTicket(t || null);
+        }
+        
+        setLoading(false);
+      } catch (err) {
+        console.error("Error loading invoice:", err);
+        setLoading(false);
       }
-      if (inv?.client_id) {
-        const c = allClients.find(cl => cl.id === inv.client_id) || await base44.entities.Client.get(inv.client_id).catch(() => null);
-        setClient(c || null);
-      }
-      if (inv?.ticket_id) {
-        const t = await base44.entities.Ticket.get(inv.ticket_id).catch(() => null);
-        setLinkedTicket(t || null);
-      }
-      setLoading(false);
-    });
+    };
+    loadData();
   }, [id]);
 
   const save = async () => {
@@ -508,7 +518,8 @@ export default function InvoiceDetail() {
       {showEditModal && (
         <InvoiceFormModal
           invoice={invoice}
-          clients={clients}
+          clients={client ? [client] : []}
+          client_id={invoice?.client_id}
           onClose={() => setShowEditModal(false)}
           onSave={() => { setShowEditModal(false); setInvoice(null); setTimeout(() => base44.entities.Invoice.get(id).then(setInvoice), 100); }}
         />
@@ -516,7 +527,7 @@ export default function InvoiceDetail() {
       {showPaymentModal && (
         <RecordPaymentModal
           invoice={showPaymentModal}
-          clients={clients}
+          clients={client ? [client] : []}
           onClose={() => setShowPaymentModal(null)}
           onSave={() => { setShowPaymentModal(null); base44.entities.Invoice.get(id).then(setInvoice); }}
         />
@@ -524,7 +535,7 @@ export default function InvoiceDetail() {
       {showManagePaymentsModal && (
         <ManagePaymentsModal
           invoice={showManagePaymentsModal}
-          clients={clients}
+          clients={client ? [client] : []}
           onClose={() => setShowManagePaymentsModal(null)}
           onSave={() => { setShowManagePaymentsModal(null); base44.entities.Invoice.get(id).then(setInvoice); }}
         />
