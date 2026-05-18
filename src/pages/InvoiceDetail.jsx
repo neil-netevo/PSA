@@ -152,7 +152,12 @@ export default function InvoiceDetail() {
         
         // Load linked ticket only if needed
         if (inv?.ticket_id) {
-          const t = await base44.entities.Ticket.get(inv.ticket_id).catch(() => null);
+          const t = await base44.entities.Ticket.get(inv.ticket_id).catch((err) => {
+            // Ticket may have been deleted - silently handle
+            if (err.message?.includes("not found")) return null;
+            console.warn("Failed to load linked ticket:", err);
+            return null;
+          });
           setLinkedTicket(t || null);
         }
         
