@@ -156,7 +156,10 @@ export default function InvoiceDetail() {
         if (inv?.ticket_id) {
           const t = await base44.entities.Ticket.get(inv.ticket_id).catch((err) => {
             // Ticket may have been deleted - silently handle
-            if (err.message?.includes("not found")) return null;
+            if (err.message?.includes("not found") || err.message?.includes("Ticket")) {
+              console.warn("Linked ticket was deleted, clearing reference");
+              return null;
+            }
             console.warn("Failed to load linked ticket:", err);
             return null;
           });
@@ -181,7 +184,11 @@ export default function InvoiceDetail() {
         !["Resolved", "Closed", "Cancelled"].includes(t.status)
       );
       setLinkableTickets(filtered);
-    }).catch(() => {});
+    }).catch((err) => {
+      if (!err.message?.includes("not found")) {
+        console.warn("Failed to load linkable tickets:", err);
+      }
+    });
   }, [client?.id, invoice?.ticket_id, showLinkTicketModal]);
 
   const save = async () => {
