@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil, MessageSquare, Mail, Send, Loader2, Ticket } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil, MessageSquare, Mail, Send, Loader2, Ticket, Eye } from "lucide-react";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 
 const TYPE_STYLES = {
@@ -58,6 +58,8 @@ export default function Calendar() {
   const [notifyModal, setNotifyModal] = useState(null); // { appt }
   const [notifyChannel, setNotifyChannel] = useState("both");
   const [notifySending, setNotifySending] = useState(false);
+  const [showInternalCalendar, setShowInternalCalendar] = useState(false);
+  const [internalEvents, setInternalEvents] = useState([]);
 
   const load = () => {
     setLoading(true);
@@ -71,7 +73,16 @@ export default function Calendar() {
     });
   };
 
-  useEffect(() => { load(); }, []);
+  const loadInternalEvents = () => {
+    base44.entities.Holiday.list().then(events => {
+      setInternalEvents(events);
+    }).catch(() => {});
+  };
+
+  useEffect(() => { 
+    load(); 
+    loadInternalEvents();
+  }, []);
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "";
 
@@ -96,6 +107,38 @@ export default function Calendar() {
     }
     return map;
   }, [filtered, current.year, current.month]);
+
+  const internalEventsByDay = useMemo(() => {
+    const map = {};
+    for (const e of internalEvents) {
+      if (!e.date) continue;
+      const startDate = new Date(e.date);
+      const endDate = e.end_date ? new Date(e.end_date) : startDate;
+      
+      // Check if event overlaps with current month
+      if (startDate.getFullYear() === current.year && startDate.getMonth() === current.month) {
+        const startKey = startDate.getDate();
+        const endKey = endDate.getDate();
+        for (let day = startKey; day <= endKey; day++) {
+          if (!map[day]) map[day] = [];
+          map[day].push(e);
+        }
+      }
+      // Handle multi-month events (simplified - just check start month)
+    }
+    return map;
+  }, [internalEvents, current.year, current.month]);
+
+  const INTERNAL_EVENT_STYLES = {
+    "Bank Holiday": { bg: "bg-blue-500/20", border: "border-blue-500", text: "text-blue-700 dark:text-blue-300", dot: "bg-blue-500" },
+    "Office Closure": { bg: "bg-purple-500/20", border: "border-purple-500", text: "text-purple-700 dark:text-purple-300", dot: "bg-purple-500" },
+    "Shop Closure": { bg: "bg-orange-500/20", border: "border-orange-500", text: "text-orange-700 dark:text-orange-300", dot: "bg-orange-500" },
+    "Internal Holiday": { bg: "bg-green-500/20", border: "border-green-500", text: "text-green-700 dark:text-green-300", dot: "bg-green-500" },
+    "Training Day": { bg: "bg-yellow-500/20", border: "border-yellow-500", text: "text-yellow-700 dark:text-yellow-300", dot: "bg-yellow-500" },
+    "Company Event": { bg: "bg-pink-500/20", border: "border-pink-500", text: "text-pink-700 dark:text-pink-300", dot: "bg-pink-500" },
+    "Staff Holiday": { bg: "bg-teal-500/20", border: "border-teal-500", text: "text-teal-700 dark:text-teal-300", dot: "bg-teal-500" },
+    "Other": { bg: "bg-slate-500/20", border: "border-slate-500", text: "text-slate-700 dark:text-slate-300", dot: "bg-slate-500" },
+  };
 
   const prevMonth = () => setCurrent(c => {
     if (c.month === 0) return { ...c, year: c.year - 1, month: 11 };
@@ -280,6 +323,9 @@ export default function Calendar() {
                 </button>
               ))}
             </div>
+            <Button size="sm" variant="outline" className="border-primary/30 text-primary hover:bg-primary/10" onClick={() => setShowInternalCalendar(!showInternalCalendar)}>
+              <Eye className="h-3.5 w-3.5 mr-1" /> {showInternalCalendar ? "Hide" : "Show"} Internal
+            </Button>
             <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={() => { setEditAppt(null); setDefaultStart(null); setShowModal(true); }}>
               <Plus className="h-3.5 w-3.5 mr-1" /> New Appointment
             </Button>
@@ -295,6 +341,17 @@ export default function Calendar() {
             </div>
           ))}
         </div>
+        {showInternalCalendar && (
+          <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground pt-2 border-t border-border mt-2">
+            <span className="font-semibold text-foreground">Internal:</span>
+            {Object.entries(INTERNAL_EVENT_STYLES).map(([type, s]) => (
+              <div key={type} className="flex items-center gap-1">
+                <div className={`h-2.5 w-2.5 rounded-sm ${s.dot}`} />
+                <span>{type}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Calendar Grid */}
@@ -336,6 +393,17 @@ export default function Calendar() {
                       {dayAppts.slice(0, 3).map(a => <AppointmentPill key={a.id} appt={a} compact draggable onDragStart={handleDragStart} onDragEnd={handleDragEnd} />)}
                       {dayAppts.length > 3 && (
                         <p className="text-[10px] text-muted-foreground pl-1">+{dayAppts.length - 3} more</p>
+                      )}
+                      {showInternalCalendar && (internalEventsByDay[day] || []).slice(0, 2).map(e => {
+                        const style = INTERNAL_EVENT_STYLES[e.event_type] || INTERNAL_EVENT_STYLES["Other"];
+                        return (
+                          <div key={e.id} className={`text-[9px] px-1 py-0.5 rounded border ${style.bg} ${style.border} ${style.text} truncate`}>
+                            {e.name}
+                          </div>
+                        );
+                      })}
+                      {showInternalCalendar && (internalEventsByDay[day] || []).length > 2 && (
+                        <p className="text-[10px] text-muted-foreground pl-1">+{(internalEventsByDay[day] || []).length - 2} more</p>
                       )}
                     </div>
                   </div>
