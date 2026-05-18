@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
+import { createContext, useState, useContext, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
 
@@ -11,14 +11,13 @@ export const AuthProvider = ({ children }) => {
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(true);
   const [authError, setAuthError] = useState(null);
-  const [appPublicSettings, setAppPublicSettings] = useState(null); // Contains only { id, public_settings }
+  const [appPublicSettings, setAppPublicSettings] = useState(null);
   const inactivityTimerRef = useRef(null);
 
   useEffect(() => {
     checkAppState();
   }, []);
 
-  // Setup inactivity tracking when user is authenticated
   useEffect(() => {
     if (!isAuthenticated) return;
 
@@ -32,7 +31,6 @@ export const AuthProvider = ({ children }) => {
     const events = ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
     events.forEach(event => window.addEventListener(event, resetTimer));
 
-    // Initial timer
     resetTimer();
 
     return () => {
@@ -46,7 +44,6 @@ export const AuthProvider = ({ children }) => {
       setIsLoadingPublicSettings(true);
       setAuthError(null);
       
-      // First, check app public settings (with token if available)
       try {
         const headers = { 'X-App-Id': appParams.appId };
         if (appParams.token) headers['Authorization'] = `Bearer ${appParams.token}`;
@@ -68,7 +65,6 @@ export const AuthProvider = ({ children }) => {
         }
         setAppPublicSettings(publicSettings);
         
-        // Always check if user is authenticated
         await checkUserAuth();
         setIsLoadingPublicSettings(false);
       } catch (appError) {
@@ -90,7 +86,6 @@ export const AuthProvider = ({ children }) => {
 
   const checkUserAuth = async () => {
     try {
-      // Now check if the user is authenticated
       setIsLoadingAuth(true);
       const currentUser = await base44.auth.me();
       setUser(currentUser);
