@@ -280,6 +280,10 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
         <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7 self-center">
           <Plus className="h-3.5 w-3.5" /> Add Line Manually
         </Button>
+        <Button size="sm" onClick={!creatingOrder ? createPartsOrder : undefined} disabled={creatingOrder} className="bg-orange-600 hover:bg-orange-700 text-white gap-1 text-xs h-7 self-center">
+          {creatingOrder ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          Create Parts Order
+        </Button>
 
         {/* Workflow steps */}
         <div className="flex items-start gap-1 ml-auto">
@@ -332,13 +336,12 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
 
           {/* Step 3 */}
           <div className="flex flex-col items-center gap-1">
-            <button
-              onClick={!creatingOrder ? createPartsOrder : undefined}
-              disabled={creatingOrder}
-              className="flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border-2 transition-colors border-orange-400 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20"
+            <div
+              className="flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border-2 border-orange-400 text-orange-600"
+              title="Create Parts Order via button above"
             >
-              {creatingOrder ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3 w-3" />}
-            </button>
+              <ShoppingCart className="h-3 w-3" />
+            </div>
             <span className="text-[10px] text-muted-foreground text-center leading-tight w-16">{linkedOrders.length > 0 ? "Add Parts Order" : "New Parts Order"}</span>
           </div>
         </div>
