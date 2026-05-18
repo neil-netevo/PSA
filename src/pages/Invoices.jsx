@@ -219,6 +219,16 @@ export default function Invoices() {
         if (excluded.includes(i.status)) return false;
         const outstanding = Math.round(((i.total || 0) - (i.amount_paid || 0)) * 100) / 100;
         if (outstanding <= 0) return false;
+      } else if (statusFilter === "Overdue") {
+        // Overdue = not fully paid AND past due date
+        const outstanding = Math.round(((i.total || 0) - (i.amount_paid || 0)) * 100) / 100;
+        if (outstanding <= 0) return false;
+        if (!i.due_date) return false;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const dueDate = new Date(i.due_date);
+        dueDate.setHours(0, 0, 0, 0);
+        if (dueDate >= today) return false;
       } else if (i.status !== statusFilter) {
         return false;
       }
