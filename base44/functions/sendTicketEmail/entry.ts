@@ -9,7 +9,7 @@ Deno.serve(async (req) => {
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { to, subject, body, ticket_id, client_id, invoice_id } = await req.json();
+  const { to, subject, body, ticket_id, client_id, invoice_id, attachment_urls } = await req.json();
 
   if (!to || !to.trim()) {
     return Response.json({ success: false, error: "No recipient email address provided." }, { status: 400 });
@@ -83,15 +83,32 @@ Deno.serve(async (req) => {
     return Response.json({ success: false, error: "Resend credentials not configured. Add RESEND_API_KEY and RESEND_FROM_EMAIL in Settings → Secrets." });
   }
 
+  // Build attachments array if file URLs provided
+  let attachments = [];
+  if (attachment_urls?.length) {
+    for (const url of attachment_urls) {
+      const fileName = url.split("/").pop()?.split("?")[0] || "attachment";
+      const fileRes = await fetch(url);
+      if (fileRes.ok) {
+        const buffer = await fileRes.arrayBuffer();
+        const base64 = btoa(String.fromCharCode(...new Uint8Array(buffer)));
+        attachments.push({ filename: fileName, content: base64 });
+      }
+    }
+  }
+
+  const emailPayload = {
+    from: fromEmail,
+    to: [to],
+    subject: finalSubject || "Ticket Update",
+    text: finalBody,
+  };
+  if (attachments.length > 0) emailPayload.attachments = attachments;
+
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: [to],
-      subject: finalSubject || "Ticket Update",
-      text: finalBody
-    })
+    body: JSON.stringify(emailPayload)
   });
 
   if (!res.ok) {

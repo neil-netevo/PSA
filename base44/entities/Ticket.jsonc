@@ -100,14 +100,12 @@
     "parts_approval_requested": {
       "type": "boolean",
       "title": "Parts Approval Requested",
-      "default": false,
-      "description": "Has approval been requested for parts"
+      "default": false
     },
     "parts_approval_received": {
       "type": "boolean",
       "title": "Parts Approval Received",
-      "default": false,
-      "description": "Has client approved parts with APPROVED keyword"
+      "default": false
     },
     "parts_approval_requested_date": {
       "type": "string",
@@ -160,6 +158,13 @@
     "recurring_schedule_id": {
       "type": "string",
       "title": "Recurring Schedule"
+    },
+    "file_attachments": {
+      "type": "array",
+      "title": "File Attachments",
+      "items": {
+        "type": "object"
+      }
     }
   },
   "required": [

@@ -11,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Pencil,
-  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle
+  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
@@ -23,6 +23,7 @@ import IntakeFormModal from "@/components/tickets/IntakeFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
 import VaultPanel from "@/components/vault/VaultPanel";
+import TicketAttachments from "@/components/tickets/TicketAttachments";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
@@ -1456,6 +1457,21 @@ export default function TicketDetail() {
             badge="Click to expand"
           >
             <AISection ticket={ticket} />
+          </CollapsibleSection>
+
+          {/* ── File Attachments ── */}
+          <CollapsibleSection
+            icon={Paperclip}
+            title="Attachments"
+            color="text-purple-500"
+            defaultOpen={false}
+            badge={ticket.file_attachments?.length > 0 ? `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` : undefined}
+            badgeGreen={ticket.file_attachments?.length > 0}
+          >
+            <TicketAttachments
+              ticket={ticket}
+              onChange={files => set("file_attachments", files)}
+            />
           </CollapsibleSection>
 
           {/* ── Vault / Credentials ── */}
