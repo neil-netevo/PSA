@@ -30,7 +30,7 @@ import { logOutboundCall } from "@/lib/logOutboundCall";
 const PRIORITY_COLORS = {
   Critical: "bg-red-500/15 text-red-500 border-red-500/30",
   High: "bg-orange-500/15 text-orange-500 border-orange-500/30",
-  Medium: "bg-yellow-500/15 text-yellow-600 border-yellow-500/30",
+  Normal: "bg-yellow-500/15 text-yellow-600 border-yellow-500/30",
   Low: "bg-blue-500/15 text-blue-500 border-blue-500/30",
 };
 
@@ -1293,7 +1293,7 @@ export default function TicketDetail() {
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Priority</label>
                 <select value={ticket.priority} onChange={e => set("priority", e.target.value)}
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                  {["Critical", "High", "Medium", "Low"].map(p => <option key={p}>{p}</option>)}
+                  {["Critical", "High", "Normal", "Low"].map(p => <option key={p}>{p}</option>)}
                 </select>
               </div>
               <div>
