@@ -844,7 +844,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [form, setForm] = useState(() => {
     const initial = ticket
       ? { ...ticket, notify_client_on_status_change: ticket.notify_client_on_status_change ?? false }
-      : { title: "", description: "", ticket_type: "Workshop Repair", status: "New", priority: "Normal", client_id: "", assigned_to: "", workflow_step: "", due_date: getDefault3WorkingDays(), notify_client_on_status_change: false };
+      : { title: "", description: "", ticket_type: "Workshop Repair", status: "New", priority: "Medium", client_id: "", assigned_to: "", workflow_step: "", due_date: getDefault3WorkingDays(), notify_client_on_status_change: false };
     formRef.current = initial;
     return initial;
   });
