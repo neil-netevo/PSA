@@ -11,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Pencil,
-  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip
+  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
@@ -22,6 +22,7 @@ import IntakeFormViewer from "@/components/tickets/IntakeFormViewer";
 import IntakeFormModal from "@/components/tickets/IntakeFormModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
+import { Link2 } from "lucide-react";
 import VaultPanel from "@/components/vault/VaultPanel";
 import TicketAttachments from "@/components/tickets/TicketAttachments";
 import { logOutboundCall } from "@/lib/logOutboundCall";
@@ -999,6 +1000,8 @@ export default function TicketDetail() {
   const [intakeFormKey, setIntakeFormKey] = useState(0);
   const [editInvoice, setEditInvoice] = useState(null);
   const [allClients, setAllClients] = useState([]);
+  const [showLinkInvoice, setShowLinkInvoice] = useState(false);
+  const [linkableInvoices, setLinkableInvoices] = useState([]);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState("");
   const [notesCount, setNotesCount] = useState(0);
@@ -1054,6 +1057,19 @@ export default function TicketDetail() {
       setLoading(false);
     });
   }, [id]);
+
+  // Load linkable invoices (same client, not cancelled/resolved, not already linked)
+  useEffect(() => {
+    if (!client?.id || !ticket?.id) return;
+    base44.entities.Invoice.filter({ client_id: client.id }).then(allInvs => {
+      const filtered = allInvs.filter(inv => 
+        inv.id !== ticket.id &&
+        !linkedInvoices.some(li => li.id === inv.id) &&
+        !["Cancelled", "Write-off", "Resolved"].includes(inv.status)
+      );
+      setLinkableInvoices(filtered);
+    }).catch(() => {});
+  }, [client?.id, ticket?.id, linkedInvoices]);
 
   const save = async () => {
     if (!ticket) return;
@@ -1122,6 +1138,13 @@ export default function TicketDetail() {
     setLinkedInvoices(prev => [...prev, inv]);
     setCreatingInvoice(false);
     setEditInvoice(inv);
+  };
+
+  const linkExistingInvoice = async (invoiceId) => {
+    await base44.entities.Invoice.update(invoiceId, { ticket_id: ticket.id, source_type: "Ticket", source_id: ticket.id });
+    const linked = await base44.entities.Invoice.filter({ ticket_id: ticket.id });
+    setLinkedInvoices(linked);
+    setShowLinkInvoice(false);
   };
 
   const set = (k, v) => setTicket(t => ({ ...t, [k]: v }));
@@ -1263,6 +1286,9 @@ export default function TicketDetail() {
             <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50">
               {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
               {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New Invoice" : "Create Invoice"}
+            </Button>
+            <Button onClick={() => setShowLinkInvoice(true)} disabled={!client} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50">
+              <Link2 className="h-3.5 w-3.5" /> Link Existing
             </Button>
           </div>
           <TicketPrintMenu ticket={ticket} clients={client} />
@@ -1531,6 +1557,51 @@ export default function TicketDetail() {
             setSidebarAsset(null);
           }}
         />
+      )}
+
+      {showLinkInvoice && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b">
+              <h2 className="text-lg font-semibold">Link Existing Invoice</h2>
+              <button onClick={() => setShowLinkInvoice(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              {linkableInvoices.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  {client ? "No available invoices to link for this client." : "Select a client first."}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {linkableInvoices.map(inv => (
+                    <button
+                      key={inv.id}
+                      onClick={() => linkExistingInvoice(inv.id)}
+                      className="w-full text-left p-3 rounded-lg border border-border hover:bg-muted transition-colors"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-foreground">{inv.invoice_number || `INV-${inv.id.slice(0,6)}`}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {new Date(inv.invoice_date).toLocaleDateString("en-GB")} · £{(inv.total || 0).toFixed(2)}
+                          </p>
+                        </div>
+                        <span className={`text-xs px-2 py-1 rounded-full font-semibold ${
+                          inv.status === "Paid" ? "bg-green-100 text-green-700" :
+                          inv.status === "Overdue" ? "bg-red-100 text-red-700" :
+                          inv.status === "Sent" ? "bg-blue-100 text-blue-700" :
+                          "bg-gray-100 text-gray-600"
+                        }`}>{inv.status}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
