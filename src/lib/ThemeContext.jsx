@@ -71,8 +71,6 @@ export function ThemeProvider({ children }) {
     }
   };
 
-  if (loading) return children;
-
   return (
     <ThemeContext.Provider value={{ theme, changeTheme, color, changeColor }}>
       {children}
