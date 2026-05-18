@@ -159,6 +159,12 @@ export default function Invoices() {
       const endOfWeek = new Date(y, m, d + (6 - day), 23, 59, 59);
       return [startOfWeek, endOfWeek];
     }
+    if (period === "last_week") {
+      const day = now.getDay(); // 0=Sun
+      const startOfLastWeek = new Date(y, m, d - day - 7);
+      const endOfLastWeek = new Date(y, m, d - day - 1, 23, 59, 59);
+      return [startOfLastWeek, endOfLastWeek];
+    }
     if (period === "this_month") return [new Date(y, m, 1), new Date(y, m + 1, 0, 23, 59, 59)];
     if (period === "last_month") return [new Date(y, m - 1, 1), new Date(y, m, 0, 23, 59, 59)];
     if (period === "this_quarter") {
@@ -477,19 +483,20 @@ export default function Invoices() {
       <div className="space-y-2">
         <div className="flex gap-2 flex-wrap items-center">
           {/* Period */}
-          <select value={filterPeriod} onChange={e => { setFilterPeriod(e.target.value); setFilterDateFrom(""); setFilterDateTo(""); }}
-            className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9">
-            <option value="all">All Time</option>
-            <option value="today">Today</option>
-            <option value="this_week">This Week</option>
-            <option value="this_month">This Month</option>
-            <option value="last_month">Last Month</option>
-            <option value="this_quarter">This Quarter</option>
-            <option value="last_quarter">Last Quarter</option>
-            <option value="this_year">This Year</option>
-            <option value="last_year">Last Year</option>
-            <option value="custom">Custom Range</option>
-          </select>
+           <select value={filterPeriod} onChange={e => { setFilterPeriod(e.target.value); setFilterDateFrom(""); setFilterDateTo(""); }}
+             className="rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9">
+             <option value="all">All Time</option>
+             <option value="today">Today</option>
+             <option value="this_week">This Week</option>
+             <option value="last_week">Last Week</option>
+             <option value="this_month">This Month</option>
+             <option value="last_month">Last Month</option>
+             <option value="this_quarter">This Quarter</option>
+             <option value="last_quarter">Last Quarter</option>
+             <option value="this_year">This Year</option>
+             <option value="last_year">Last Year</option>
+             <option value="custom">Custom Range</option>
+           </select>
           {/* Method (payments only) */}
           {view === "payments" && (
             <>
