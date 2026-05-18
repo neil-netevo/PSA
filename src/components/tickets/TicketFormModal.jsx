@@ -1013,15 +1013,36 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     resolveClient();
   }, [form.client_id]);
 
-  // Sync status when ticket type changes (new tickets stay "New", existing tickets reset only if invalid)
-  const statuses = form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES;
+  // Dynamically load statuses from workflow based on ticket type
+  const [workflowStatuses, setWorkflowStatuses] = useState([]);
   useEffect(() => {
+    if (!form.ticket_type) { setWorkflowStatuses([]); return; }
+    base44.entities.WorkflowTemplate.filter({ ticket_type: form.ticket_type, is_active: true })
+      .then(ws => {
+        if (ws[0]?.steps?.length) {
+          const stepNames = ws[0].steps.map(s => s.name);
+          // Ensure "Resolved" is always available as a final status
+          if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
+          setWorkflowStatuses(stepNames);
+        } else {
+          // Fallback to default statuses if no workflow configured
+          setWorkflowStatuses(form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES);
+        }
+      })
+      .catch(() => {
+        setWorkflowStatuses(form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES);
+      });
+  }, [form.ticket_type]);
+
+  // Sync status when ticket type changes (new tickets stay "New", existing tickets reset only if invalid)
+  useEffect(() => {
+    const statuses = workflowStatuses.length > 0 ? workflowStatuses : (form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES);
     if (!ticket && !statuses.includes(form.status)) {
       set("status", "New");
     } else if (ticket && !statuses.includes(form.status)) {
       set("status", statuses[0]);
     }
-  }, [form.ticket_type]);
+  }, [form.ticket_type, workflowStatuses]);
 
   const getNextTicketNumber = async () => {
     const res = await base44.functions.invoke("getNextTicketNumber", {});
@@ -1323,7 +1344,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
                   <select value={form.status} onChange={e => set("status", e.target.value)}
                     className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                    {statuses.map(v => <option key={v}>{v}</option>)}
+                    {(workflowStatuses.length > 0 ? workflowStatuses : (form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES)).map(v => <option key={v}>{v}</option>)}
                   </select>
                 </div>
                 <div>
