@@ -1,45 +1,72 @@
 import { useState, useCallback, useRef, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
 
 /**
- * Manages column visibility and widths for a list view, persisted per user.
- * @param {string} storageKey - unique key for this view
- * @param {Array} defaultColumns - array of { key, label, width?, visible? }
- * @param {string} userId - user id to scope settings per user
+ * Manages column visibility, widths and order for a list view.
+ * Persisted to AppSetting (DB) per user so settings survive logout/login.
+ * Falls back to localStorage for instant first render.
  */
 export function useColumnConfig(storageKey, defaultColumns, userId) {
   const key = userId ? `${userId}:${storageKey}` : storageKey;
-  const saveTimeoutRef = useRef(null);
+  const settingIdRef = useRef(null);
+  const saveTimerRef = useRef(null);
+  const pendingRef = useRef(null);
 
-  const load = () => {
+  const loadLocal = () => {
     try {
       const saved = localStorage.getItem(key);
       if (saved) {
         const parsed = JSON.parse(saved);
-        // Merge saved config with defaults (in case new columns were added)
         return defaultColumns.map(def => {
-          const saved_col = parsed.find(c => c.key === def.key);
-          return saved_col ? { ...def, ...saved_col } : def;
+          const savedCol = parsed.find(c => c.key === def.key);
+          return savedCol ? { ...def, ...savedCol } : def;
         });
       }
     } catch {}
     return defaultColumns;
   };
 
-  const [columns, setColumns] = useState(load);
+  const [columns, setColumns] = useState(loadLocal);
 
-  // Debounced storage write to batch multiple changes
-  const debouncedSave = useCallback((cols) => {
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => {
-      localStorage.setItem(key, JSON.stringify(cols));
-    }, 300);
-  }, [key]);
-
+  // Load from DB on mount
   useEffect(() => {
-    return () => {
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    };
-  }, []);
+    if (!userId) return;
+    const dbKey = `col_config_${key}`;
+    base44.entities.AppSetting.filter({ key: dbKey }).then(results => {
+      if (results[0]) {
+        settingIdRef.current = results[0].id;
+        try {
+          const parsed = JSON.parse(results[0].value);
+          const merged = defaultColumns.map(def => {
+            const savedCol = parsed.find(c => c.key === def.key);
+            return savedCol ? { ...def, ...savedCol } : def;
+          });
+          setColumns(merged);
+          localStorage.setItem(key, JSON.stringify(merged));
+        } catch {}
+      }
+    }).catch(() => {});
+  }, [userId, key]);
+
+  const debouncedSave = useCallback((cols) => {
+    pendingRef.current = cols;
+    localStorage.setItem(key, JSON.stringify(cols));
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(async () => {
+      const toSave = pendingRef.current;
+      if (!toSave || !userId) return;
+      const dbKey = `col_config_${key}`;
+      const payload = { key: dbKey, value: JSON.stringify(toSave) };
+      if (settingIdRef.current) {
+        await base44.entities.AppSetting.update(settingIdRef.current, payload).catch(() => {});
+      } else {
+        const created = await base44.entities.AppSetting.create(payload).catch(() => null);
+        if (created) settingIdRef.current = created.id;
+      }
+    }, 800);
+  }, [key, userId]);
+
+  useEffect(() => () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current); }, []);
 
   const toggleColumn = useCallback((colKey) => {
     setColumns(prev => {
@@ -60,7 +87,11 @@ export function useColumnConfig(storageKey, defaultColumns, userId) {
   const resetColumns = useCallback(() => {
     localStorage.removeItem(key);
     setColumns(defaultColumns);
-  }, [key, defaultColumns]);
+    if (settingIdRef.current && userId) {
+      const dbKey = `col_config_${key}`;
+      base44.entities.AppSetting.update(settingIdRef.current, { key: dbKey, value: JSON.stringify(defaultColumns) }).catch(() => {});
+    }
+  }, [key, defaultColumns, userId]);
 
   const reorderColumns = useCallback((fromIndex, toIndex) => {
     setColumns(prev => {
@@ -72,12 +103,12 @@ export function useColumnConfig(storageKey, defaultColumns, userId) {
     });
   }, [debouncedSave]);
 
-  const visibleColumns = columns.filter(c => c.visible !== false);
-
   const applyColumns = useCallback((cols) => {
     setColumns(cols);
     debouncedSave(cols);
   }, [debouncedSave]);
+
+  const visibleColumns = columns.filter(c => c.visible !== false);
 
   return { columns, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns, applyColumns };
 }

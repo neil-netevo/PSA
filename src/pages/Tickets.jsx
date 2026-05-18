@@ -19,6 +19,7 @@ import GroupedTicketList from "@/components/tickets/GroupedTicketList";
 import { useTicketViews } from "@/hooks/useTicketViews";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 import StatusMultiSelect from "@/components/tickets/StatusMultiSelect";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 
 const DEFAULT_TICKET_COLUMNS = [
   { key: "ticket_number", label: "#", width: 80 },
@@ -46,17 +47,35 @@ export default function Tickets() {
   const [search, setSearch] = useState("");
   const urlParams = new URLSearchParams(window.location.search);
   const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
-  const [typeFilter, setTypeFilter] = useState(urlParams.get("type") || "All");
+  const [typeFilter, _setTypeFilter] = useState(urlParams.get("type") || "All");
+  const setTypeFilter = (v) => { _setTypeFilter(v); setTicketPref("typeFilter", v); };
   const [statusFilter, setStatusFilter] = useState([]); // empty = All
-  const [priorityFilter, setPriorityFilter] = useState("All");
-  const [assigneeFilter, setAssigneeFilter] = useState("All"); // "All" | "me"
+  const [priorityFilter, _setPriorityFilter] = useState("All");
+  const setPriorityFilter = (v) => { _setPriorityFilter(v); setTicketPref("priorityFilter", v); };
+  const [assigneeFilter, _setAssigneeFilter] = useState("All"); // "All" | "me"
+  const setAssigneeFilter = (v) => { _setAssigneeFilter(v); setTicketPref("assigneeFilter", v); };
   const [view, setView] = useState("list");
-  const [sortField, setSortField] = useState(() => localStorage.getItem("tickets_sortField") || "created_date");
-  const [sortDir, setSortDir] = useState(() => localStorage.getItem("tickets_sortDir") || "desc");
-  const [groupBy, setGroupBy] = useState(() => localStorage.getItem("tickets_groupBy") || "none");
-  const [hiddenGroups, setHiddenGroups] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("tickets_hiddenGroups") || "[]"); } catch { return []; }
+  const { prefs: ticketPrefs, setPref: setTicketPref, prefsLoaded: prefsLoaded } = useUserPreferences("tickets_prefs", user?.id, {
+    sortField: "created_date",
+    sortDir: "desc",
+    groupBy: "none",
+    hiddenGroups: [],
+    showResolved: false,
+    typeFilter: "All",
+    priorityFilter: "All",
+    assigneeFilter: "All",
+    boardCardSort: "priority",
+    boardCardSortDir: "asc",
   });
+
+  const sortField = ticketPrefs.sortField;
+  const setSortField = (v) => setTicketPref("sortField", v);
+  const sortDir = ticketPrefs.sortDir;
+  const setSortDir = (fn) => setTicketPref("sortDir", typeof fn === "function" ? fn(ticketPrefs.sortDir) : fn);
+  const groupBy = ticketPrefs.groupBy;
+  const setGroupBy = (v) => setTicketPref("groupBy", v);
+  const hiddenGroups = ticketPrefs.hiddenGroups || [];
+  const setHiddenGroups = (fn) => setTicketPref("hiddenGroups", typeof fn === "function" ? fn(ticketPrefs.hiddenGroups || []) : fn);
   const setEditTicket = (t) => { if (t?.id) navigate(`/tickets/${t.id}`); else navigate(`/tickets/new`); };
   const setShowModal = (open) => { if (open) navigate(`/tickets/new`); };
   const [loading, setLoading] = useState(true);
@@ -77,10 +96,7 @@ export default function Tickets() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => { localStorage.setItem("tickets_sortField", sortField); }, [sortField]);
-  useEffect(() => { localStorage.setItem("tickets_sortDir", sortDir); }, [sortDir]);
-  useEffect(() => { localStorage.setItem("tickets_groupBy", groupBy); }, [groupBy]);
-  useEffect(() => { localStorage.setItem("tickets_hiddenGroups", JSON.stringify(hiddenGroups)); }, [hiddenGroups]);
+
 
   const toggleHideGroup = (key) => setHiddenGroups(h => h.includes(key) ? h.filter(k => k !== key) : [...h, key]);
   const [showImport, setShowImport] = useState(false);
@@ -131,7 +147,8 @@ export default function Tickets() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tickets.csv"; a.click();
   };
 
-  const [showResolved, setShowResolved] = useState(false);
+  const showResolved = ticketPrefs.showResolved || false;
+  const setShowResolved = (v) => setTicketPref("showResolved", v);
 
   const RESOLVED_STATUSES = ["Resolved", "Closed", "Ready for Collection"];
 
@@ -149,6 +166,16 @@ export default function Tickets() {
     base44.entities.Client.list().then(c => setClients(c));
   };
   
+  // Apply persisted prefs once loaded from DB (for local state that can't be derived inline)
+  const [prefsApplied, setPrefsApplied] = useState(false);
+  useEffect(() => {
+    if (!prefsLoaded || prefsApplied) return;
+    if (!urlParams.get("type") && ticketPrefs.typeFilter) _setTypeFilter(ticketPrefs.typeFilter);
+    if (ticketPrefs.priorityFilter) _setPriorityFilter(ticketPrefs.priorityFilter);
+    if (ticketPrefs.assigneeFilter) _setAssigneeFilter(ticketPrefs.assigneeFilter);
+    setPrefsApplied(true);
+  }, [prefsLoaded]);
+
   // Apply default view once views are loaded and tickets available
   const [defaultApplied, setDefaultApplied] = useState(false);
   useEffect(() => {
@@ -321,13 +348,14 @@ export default function Tickets() {
 
   const boardStatusesKey = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? "workshop" : "all";
   const defaultBoardStatuses = boardStatusesKey === "workshop" ? WORKSHOP_STATUSES : ALL_STATUSES;
-  const boardOrderKey = `board_col_order_${boardStatusesKey}`;
-  const [boardColOrder, setBoardColOrder] = useState(() => {
-    try { const s = localStorage.getItem(boardOrderKey); return s ? JSON.parse(s) : defaultBoardStatuses; } catch { return defaultBoardStatuses; }
-  });
+  const boardOrderPrefKey = `boardColOrder_${boardStatusesKey}`;
+  const boardColOrder = ticketPrefs[boardOrderPrefKey] || defaultBoardStatuses;
+  const setBoardColOrder = (v) => setTicketPref(boardOrderPrefKey, v);
 
-  const [boardCardSort, setBoardCardSort] = useState(() => localStorage.getItem("board_card_sort") || "priority");
-  const [boardCardSortDir, setBoardCardSortDir] = useState(() => localStorage.getItem("board_card_sort_dir") || "asc");
+  const boardCardSort = ticketPrefs.boardCardSort || "priority";
+  const setBoardCardSort = (v) => setTicketPref("boardCardSort", v);
+  const boardCardSortDir = ticketPrefs.boardCardSortDir || "asc";
+  const setBoardCardSortDir = (v) => setTicketPref("boardCardSortDir", v);
 
   // Sync if statuses change (e.g. filter switch) - preserve user drag order
   const orderedBoardStatuses = useMemo(() => {
@@ -342,7 +370,6 @@ export default function Tickets() {
     const [moved] = next.splice(result.source.index, 1);
     next.splice(result.destination.index, 0, moved);
     setBoardColOrder(next);
-    localStorage.setItem(boardOrderKey, JSON.stringify(next));
   };
 
   if (view === "board") {
@@ -357,7 +384,7 @@ export default function Tickets() {
             </div>
             <div className="flex items-center gap-1 text-xs">
               <span className="text-muted-foreground">Sort cards</span>
-              <select value={boardCardSort} onChange={e => { setBoardCardSort(e.target.value); localStorage.setItem("board_card_sort", e.target.value); }}
+              <select value={boardCardSort} onChange={e => { setBoardCardSort(e.target.value); }}
                 className="bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7">
                 <option value="priority">Priority</option>
                 <option value="created_date">Created</option>
@@ -365,7 +392,7 @@ export default function Tickets() {
                 <option value="due_date">Due Date</option>
                 <option value="title">Title</option>
               </select>
-              <button onClick={() => { const d = boardCardSortDir === "asc" ? "desc" : "asc"; setBoardCardSortDir(d); localStorage.setItem("board_card_sort_dir", d); }}
+              <button onClick={() => { setBoardCardSortDir(boardCardSortDir === "asc" ? "desc" : "asc"); }}
                 className="px-2 py-1 h-7 border border-input rounded bg-background text-muted-foreground hover:text-foreground transition-colors text-xs">
                 {boardCardSortDir === "asc" ? "↑" : "↓"}
               </button>
