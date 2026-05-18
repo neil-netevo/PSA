@@ -14,20 +14,15 @@ function timeAgo(dateStr) {
   return new Date(dateStr).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-export default function CallLogSidebar() {
+export default function CallLogSidebar({ clients = [] }) {
   const [logs, setLogs] = useState([]);
-  const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
   const load = async () => {
     setLoading(true);
-    const [l, c] = await Promise.all([
-      base44.entities.ClientCommsLog.filter({ channel: "Phone Call", direction: "Inbound" }, "-sent_at", 500),
-      base44.entities.Client.list("company_name", 2000),
-    ]);
+    const l = await base44.entities.ClientCommsLog.filter({ channel: "Phone Call", direction: "Inbound" }, "-sent_at", 200);
     setLogs(l);
-    setClients(c);
     setLoading(false);
   };
 

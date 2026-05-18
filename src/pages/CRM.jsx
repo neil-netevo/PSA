@@ -287,7 +287,7 @@ export default function CRM() {
 
       {/* Call Log Sidebar */}
       <div className="w-72 flex-shrink-0 overflow-hidden">
-        <CallLogSidebar />
+        <CallLogSidebar clients={clients} />
       </div>
     </div>
   );
