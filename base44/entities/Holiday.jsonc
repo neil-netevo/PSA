@@ -4,7 +4,7 @@
   "properties": {
     "name": {
       "type": "string",
-      "title": "Holiday Name"
+      "title": "Event Name"
     },
     "date": {
       "type": "string",
@@ -13,7 +13,32 @@
     },
     "is_recurring": {
       "type": "boolean",
-      "title": "Annual Recurring"
+      "title": "Annual Recurring",
+      "default": false
+    },
+    "event_type": {
+      "type": "string",
+      "title": "Event Type",
+      "enum": [
+        "Bank Holiday",
+        "Office Closure",
+        "Internal Holiday",
+        "Shop Closure",
+        "Training Day",
+        "Company Event",
+        "Other"
+      ],
+      "default": "Bank Holiday"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "affects_sla": {
+      "type": "boolean",
+      "title": "Affects SLA Calculations",
+      "default": true,
+      "description": "When enabled, this date is excluded from business hours calculations"
     }
   },
   "required": [

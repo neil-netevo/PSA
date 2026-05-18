@@ -28,7 +28,7 @@ import TicketTypeManager from "@/components/settings/TicketTypeManager";
 import SLAPolicyManager from "@/components/settings/SLAPolicyManager";
 import ProductTypeManager from "@/components/settings/ProductTypeManager";
 import PaymentTermsSettings from "@/components/settings/PaymentTermsSettings";
-import HolidaysSettings from "@/components/settings/HolidaysSettings";
+import InternalCalendar from "@/components/settings/InternalCalendar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -124,7 +124,7 @@ export default function Settings() {
     { key: "till_mode", label: "Till Mode", icon: Printer },
     { key: "epos_categories", label: "EPOS Categories", icon: ShoppingCart },
     { key: "printing", label: "Printing", icon: Printer },
-    { key: "holidays", label: "Holidays", icon: Calendar },
+    { key: "calendar", label: "Internal Calendar", icon: Calendar },
     { key: "device_db", label: "Device Database", icon: Server },
     { key: "rmm_servers", label: "RMM Servers", icon: Server },
     { key: "audit_logs", label: "Audit Logs", icon: Bookmark },
@@ -244,8 +244,8 @@ export default function Settings() {
           <PrintSettings />
         )}
 
-        {tab === "holidays" && (
-          <HolidaysSettings holidays={holidays} setHolidays={setHolidays} />
+        {tab === "calendar" && (
+          <InternalCalendar />
         )}
 
         {tab === "device_db" && (
