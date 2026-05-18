@@ -840,18 +840,13 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     return d.toISOString().slice(0, 16);
   };
 
+  const formRef = useRef(null); // always tracks latest form to avoid stale closure in autoSave
   const [form, setForm] = useState(() => {
-    if (ticket) {
-      return {
-        ...ticket,
-        notify_client_on_status_change: ticket.notify_client_on_status_change ?? false
-      };
-    }
-    return {
-      title: "", description: "", ticket_type: "Workshop Repair", status: "New",
-      priority: "Normal", client_id: "", assigned_to: "", workflow_step: "",
-      due_date: getDefault3WorkingDays(), notify_client_on_status_change: false
-    };
+    const initial = ticket
+      ? { ...ticket, notify_client_on_status_change: ticket.notify_client_on_status_change ?? false }
+      : { title: "", description: "", ticket_type: "Workshop Repair", status: "New", priority: "Normal", client_id: "", assigned_to: "", workflow_step: "", due_date: getDefault3WorkingDays(), notify_client_on_status_change: false };
+    formRef.current = initial;
+    return initial;
   });
   const [saving, setSaving] = useState(false);
   const [autoSaving, setAutoSaving] = useState(false);
@@ -964,16 +959,23 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   };
 
   const set = (k, v) => {
-    setForm(f => ({ ...f, [k]: v }));
+    setForm(f => {
+      const next = { ...f, [k]: v };
+      formRef.current = next;
+      return next;
+    });
     if (onDirtyChange) onDirtyChange(true);
   };
 
   const handleSelectClient = (c) => {
     setClient(c || null);
-    const newForm = { ...form, client_id: c?.id || "" };
-    setForm(newForm);
-    // Auto-save when client is selected (if title exists)
-    if (newForm.title?.trim()) autoSave(newForm);
+    setForm(f => {
+      const next = { ...f, client_id: c?.id || "" };
+      formRef.current = next;
+      // Auto-save when client is selected (if title exists)
+      if (next.title?.trim()) autoSave(next);
+      return next;
+    });
   };
 
   // Load client data when client_id changes
@@ -1239,7 +1241,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
                 <div className="col-span-2 md:col-span-3">
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Title *</label>
-                  <Input value={form.title} onChange={e => set("title", e.target.value)} onBlur={e => { if (e.target.value.trim()) autoSave({ ...form, title: e.target.value.trim() }); }} placeholder="Brief description of the issue" className="bg-background" />
+                  <Input value={form.title} onChange={e => set("title", e.target.value)} onBlur={e => { if (e.target.value.trim()) autoSave({ ...(formRef.current || form), title: e.target.value.trim() }); }} placeholder="Brief description of the issue" className="bg-background" />
                 </div>
                 <div>
                    <div className="flex items-center justify-between gap-2 mb-1">
