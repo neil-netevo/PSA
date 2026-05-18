@@ -346,7 +346,15 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               <span>Created from a support ticket</span>
             </div>
             <button
-              onClick={() => { onClose(); navigate(`/tickets/${form.ticket_id}`); }}
+              onClick={async () => {
+                try {
+                  await base44.entities.Ticket.get(form.ticket_id);
+                  onClose();
+                  navigate(`/tickets/${form.ticket_id}`);
+                } catch (err) {
+                  alert("This ticket no longer exists.");
+                }
+              }}
               className="text-xs font-medium text-blue-700 hover:text-blue-900 bg-blue-100 hover:bg-blue-200 px-3 py-1 rounded-md transition-colors"
             >
               View Ticket →
