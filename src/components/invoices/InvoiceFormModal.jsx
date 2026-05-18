@@ -33,7 +33,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   }));
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
     invoice_number: "",
-    client_id: "", client_po_ref: "", invoice_date: today, due_date: "", status: "Draft",
+    client_id: "", client_po_ref: "", invoice_date: today, due_date: "", status: "New",
     items: [], payments: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: "", invoice_email: ""
   });
   const [saving, setSaving] = useState(false);
