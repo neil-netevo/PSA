@@ -83,6 +83,7 @@ export default function Reports() {
   const [salesProductFilter, setSalesProductFilter] = useState("");
   const [salesCategoryFilter, setSalesCategoryFilter] = useState("");
   const [salesSubCategoryFilter, setSalesSubCategoryFilter] = useState("");
+  const [salesSubSubCategoryFilter, setSalesSubSubCategoryFilter] = useState("");
   const [salesVendorFilter, setSalesVendorFilter] = useState("");
   const [salesProductTypeFilter, setSalesProductTypeFilter] = useState("");
   const [salesClientFilter, setSalesClientFilter] = useState("");
@@ -375,9 +376,19 @@ export default function Reports() {
        {tab === "contracts" && <ContractPerformanceReport contracts={contracts} products={products} clients={clients} />}
 
       {tab === "sales" && (() => {
-         // Derive filter options from products
+         // Derive cascading category options (3 levels)
          const allCategoryOptions = [...new Set(products.map(p => { const c = categories.find(c => c.id === p.category_id); return c?.name || null; }).filter(Boolean))].sort();
-         const allSubCategoryOptions = [...new Set(products.map(p => p.sub_category).filter(Boolean))].sort();
+         // Sub-categories filtered by selected category
+         const subCatProducts = salesCategoryFilter
+           ? products.filter(p => categories.find(c => c.id === p.category_id)?.name === salesCategoryFilter)
+           : products;
+         const allSubCategoryOptions = [...new Set(subCatProducts.map(p => p.sub_category).filter(Boolean))].sort();
+         // Sub-sub-categories filtered by selected category + sub-category
+         const subSubCatProducts = salesSubCategoryFilter
+           ? subCatProducts.filter(p => p.sub_category === salesSubCategoryFilter)
+           : subCatProducts;
+         const allSubSubCategoryOptions = [...new Set(subSubCatProducts.map(p => p.sub_sub_category).filter(Boolean))].sort();
+
          const allVendorOptions = [...new Set(products.flatMap(p => [p.vendor, p.supplier].filter(Boolean)))].sort();
          const allProductTypeOptions = [...new Set(products.map(p => p.product_type).filter(Boolean))].sort();
          const allClientOptions = clients.filter(c => filteredInvoices.some(i => i.client_id === c.id)).sort((a,b) => a.company_name.localeCompare(b.company_name));
@@ -414,13 +425,14 @@ export default function Reports() {
                if (catName !== salesCategoryFilter) return false;
              }
              if (salesSubCategoryFilter && (prod?.sub_category || "") !== salesSubCategoryFilter) return false;
+             if (salesSubSubCategoryFilter && (prod?.sub_sub_category || "") !== salesSubSubCategoryFilter) return false;
              if (salesVendorFilter && prod?.vendor !== salesVendorFilter && prod?.supplier !== salesVendorFilter) return false;
              return true;
            });
          });
 
-         const clearSalesFilters = () => { setSalesProductFilter(""); setSalesCategoryFilter(""); setSalesSubCategoryFilter(""); setSalesVendorFilter(""); setSalesProductTypeFilter(""); setSalesClientFilter(""); };
-         const hasSalesFilters = salesProductFilter || salesCategoryFilter || salesSubCategoryFilter || salesVendorFilter || salesProductTypeFilter || salesClientFilter;
+         const clearSalesFilters = () => { setSalesProductFilter(""); setSalesCategoryFilter(""); setSalesSubCategoryFilter(""); setSalesSubSubCategoryFilter(""); setSalesVendorFilter(""); setSalesProductTypeFilter(""); setSalesClientFilter(""); };
+         const hasSalesFilters = salesProductFilter || salesCategoryFilter || salesSubCategoryFilter || salesSubSubCategoryFilter || salesVendorFilter || salesProductTypeFilter || salesClientFilter;
 
          // Rebuild payments for filtered invoices
          const filteredPayments = salesFilteredInvoices.flatMap(inv =>
@@ -476,10 +488,10 @@ export default function Reports() {
                <h3 className="text-sm font-semibold text-foreground">Filters</h3>
                {hasSalesFilters && <button onClick={clearSalesFilters} className="text-xs text-primary hover:underline">Clear all</button>}
              </div>
-             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
                <div>
                  <label className="text-xs text-muted-foreground block mb-1">Category</label>
-                 <select value={salesCategoryFilter} onChange={e => setSalesCategoryFilter(e.target.value)}
+                 <select value={salesCategoryFilter} onChange={e => { setSalesCategoryFilter(e.target.value); setSalesSubCategoryFilter(""); setSalesSubSubCategoryFilter(""); }}
                    className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
                    <option value="">All</option>
                    {allCategoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
@@ -487,10 +499,18 @@ export default function Reports() {
                </div>
                <div>
                  <label className="text-xs text-muted-foreground block mb-1">Sub-Category</label>
-                 <select value={salesSubCategoryFilter} onChange={e => setSalesSubCategoryFilter(e.target.value)}
-                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                 <select value={salesSubCategoryFilter} onChange={e => { setSalesSubCategoryFilter(e.target.value); setSalesSubSubCategoryFilter(""); }}
+                   className={`w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8 ${!salesCategoryFilter && allSubCategoryOptions.length === 0 ? "opacity-50" : ""}`}>
                    <option value="">All</option>
                    {allSubCategoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Sub-Sub-Category</label>
+                 <select value={salesSubSubCategoryFilter} onChange={e => setSalesSubSubCategoryFilter(e.target.value)}
+                   className={`w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8 ${!salesSubCategoryFilter && allSubSubCategoryOptions.length === 0 ? "opacity-50" : ""}`}>
+                   <option value="">All</option>
+                   {allSubSubCategoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
                  </select>
                </div>
                <div>
