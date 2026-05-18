@@ -4,13 +4,12 @@ import { useTheme } from "@/lib/ThemeContext";
 import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Palette } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
-import WorkflowManager from "@/components/settings/WorkflowManager";
+import UnifiedWorkflowStatusManager from "@/components/settings/UnifiedWorkflowStatusManager";
 import RMMSettings from "@/components/settings/RMMSettings";
 import CategoryManager from "@/components/settings/CategoryManager";
 import PrintSettings from "@/components/settings/PrintSettings";
 import SecuritySettings from "@/components/settings/SecuritySettings";
 import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings";
-import StatusManager from "@/components/settings/StatusManager";
 import AuditLogManager from "@/components/settings/AuditLogManager";
 import UserProfileSettings from "@/components/settings/UserProfileSettings";
 import DeviceDatabaseSettings from "@/components/settings/DeviceDatabaseSettings";
@@ -114,8 +113,7 @@ export default function Settings() {
   const tabs = [
     { key: "profile", label: "My Profile", icon: UserCircle },
     { key: "syncro", label: "Syncro Sync", icon: RefreshCw },
-    { key: "statuses", label: "Statuses", icon: Tag },
-    { key: "workflows", label: "Workflows", icon: Tag },
+    { key: "workflows", label: "Workflows & Statuses", icon: Tag },
     { key: "payment_methods", label: "Payment Methods", icon: Tag },
     { key: "payment_terms", label: "Payment Terms", icon: Tag },
     { key: "working_hours", label: "Working Hours", icon: Clock },
@@ -161,8 +159,8 @@ export default function Settings() {
           <UserProfileSettings />
         )}
 
-        {tab === "statuses" && (
-          <StatusManager statuses={statuses} setStatuses={setStatuses} />
+        {tab === "workflows" && (
+          <UnifiedWorkflowStatusManager />
         )}
 
         {tab === "working_hours" && (
@@ -208,10 +206,6 @@ export default function Settings() {
 
         {tab === "sla" && (
           <SLAPolicyManager policies={slaPolices} setPolicies={setSLAPolicies} />
-        )}
-
-        {tab === "workflows" && (
-          <WorkflowManager />
         )}
 
         {tab === "categories" && (
