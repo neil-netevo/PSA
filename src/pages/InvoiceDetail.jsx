@@ -127,7 +127,46 @@ export default function InvoiceDetail() {
   const scrollBodyRef = useRef(null);
   const [showMoreBtn, setShowMoreBtn] = useState(false);
   const [user, setUser] = useState(null);
-  const { prefs: sectionPrefs } = useUserPreferences("invoice_detail_sections", user?.email, {});
+  const { prefs: sectionPrefs, savePrefs } = useUserPreferences("invoice_detail_sections", user?.email, {});
+  const [draggedSection, setDraggedSection] = useState(null);
+  const [sectionOrder, setSectionOrder] = useState(() => {
+    if (sectionPrefs?.order) return sectionPrefs.order;
+    return ["invoice_details", "invoice_items", "invoice_payments", "invoice_notes"];
+  });
+
+  useEffect(() => {
+    if (sectionPrefs?.order && JSON.stringify(sectionPrefs.order) !== JSON.stringify(sectionOrder)) {
+      setSectionOrder(sectionPrefs.order);
+    }
+  }, [sectionPrefs?.order]);
+
+  const handleDragStart = (e, sectionId) => {
+    setDraggedSection(sectionId);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDragOver = (e, sectionId) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDrop = async (e, targetSectionId) => {
+    e.preventDefault();
+    if (!draggedSection || draggedSection === targetSectionId) return;
+    
+    const newOrder = [...sectionOrder];
+    const draggedIdx = newOrder.indexOf(draggedSection);
+    const targetIdx = newOrder.indexOf(targetSectionId);
+    newOrder.splice(draggedIdx, 1);
+    newOrder.splice(targetIdx, 0, draggedSection);
+    
+    setSectionOrder(newOrder);
+    setDraggedSection(null);
+    
+    if (user?.email) {
+      await savePrefs({ order: newOrder });
+    }
+  };
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -386,8 +425,184 @@ export default function InvoiceDetail() {
         {/* Scrollable body */}
         <div ref={scrollBodyRef} className="flex-1 overflow-y-auto relative pb-[150vh]">
 
-          {/* ── Invoice Details ── */}
-          <DraggableCollapsibleSection sectionId="invoice_details" preferenceKey="invoice_detail_sections" userId={user?.email} icon={FileText} title="Invoice Details" color="text-blue-500" defaultOpen={true}>
+          {/* ── Sections in user-defined order ── */}
+          {sectionOrder.map(sectionId => {
+            const config = {
+              invoice_details: { icon: FileText, title: "Invoice Details", color: "text-blue-500", defaultOpen: true },
+              invoice_items: { icon: FileText, title: "Line Items", color: "text-foreground", defaultOpen: true },
+              invoice_payments: { icon: CreditCard, title: "Payments", color: "text-green-500", defaultOpen: true },
+              invoice_notes: { icon: FileText, title: "Notes", color: "text-foreground", defaultOpen: false },
+            };
+            
+            const { icon: Icon, title, color, defaultOpen } = config[sectionId] || {};
+            if (!Icon) return null;
+
+            const badge = sectionId === "invoice_items" ? `${(invoice.items || []).length} items` :
+              sectionId === "invoice_payments" ? `${(invoice.payments || []).length} payment(s)` : undefined;
+            
+            const badgeGreen = (sectionId === "invoice_payments" && (invoice.payments || []).length > 0);
+
+            return (
+              <DraggableCollapsibleSection
+                key={sectionId}
+                sectionId={sectionId}
+                preferenceKey="invoice_detail_sections"
+                userId={user?.email}
+                onDragStart={handleDragStart}
+                onDragOver={handleDragOver}
+                onDrop={handleDrop}
+                isDragging={draggedSection === sectionId}
+                icon={Icon}
+                title={title}
+                color={color}
+                defaultOpen={defaultOpen}
+                badge={badge}
+                badgeGreen={badgeGreen}
+              >
+                {sectionId === "invoice_details" && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
+                      <select value={invoice.status} onChange={e => {
+                        const newStatus = e.target.value;
+                        const isNewWriteoff = newStatus.toLowerCase().trim().replace(/\s+/g, "") === "writeoff";
+                        setInvoice(inv => ({
+                          ...inv,
+                          status: newStatus,
+                          ...(isNewWriteoff ? { amount_paid: inv.total || 0 } : {})
+                        }));
+                      }}
+                        className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
+                        {invoiceStatuses.map(s => (
+                          <option key={s.id} value={s.name}>{s.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Invoice Date</label>
+                      <Input type="date" value={invoice.invoice_date} onChange={e => setInvoice(inv => ({ ...inv, invoice_date: e.target.value }))} className="h-8 text-sm" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Payment Terms</label>
+                      <select
+                        value={invoice.payment_terms || ""}
+                        onChange={e => {
+                          const selected = paymentTermOptions.find(t => t.label === e.target.value);
+                          const newTerm = e.target.value;
+                          let newDueDate = invoice.due_date || "";
+                          if (selected !== undefined && invoice.invoice_date) {
+                            const base = new Date(invoice.invoice_date);
+                            base.setDate(base.getDate() + selected.days);
+                            newDueDate = base.toISOString().split("T")[0];
+                          }
+                          setInvoice(inv => ({ ...inv, payment_terms: newTerm, due_date: newDueDate }));
+                        }}
+                        className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring h-8"
+                      >
+                        <option value="">— Select Terms —</option>
+                        {paymentTermOptions.map(t => (
+                          <option key={t.label} value={t.label}>{t.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Due Date</label>
+                      <Input type="date" value={invoice.due_date || ""} onChange={e => setInvoice(inv => ({ ...inv, due_date: e.target.value }))} className="h-8 text-sm" />
+                      {invoice.payment_terms && (
+                        <p className="text-xs text-muted-foreground mt-1">Terms: {invoice.payment_terms}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Client PO Ref</label>
+                      <Input value={invoice.client_po_ref || ""} onChange={e => setInvoice(inv => ({ ...inv, client_po_ref: e.target.value }))} className="h-8 text-sm" placeholder="Optional" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Amount Paid</label>
+                      <Input type="number" value={invoice.amount_paid || 0} onChange={e => setInvoice(inv => ({ ...inv, amount_paid: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
+                    </div>
+                  </div>
+                )}
+                {sectionId === "invoice_details" && !isWriteoff && !isPaid && outstanding > 0.005 && (
+                  <div className="mt-3 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-500/30 rounded-lg flex items-center gap-2 text-sm text-yellow-700 dark:text-yellow-400">
+                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                    Outstanding balance: <strong>£{outstanding.toFixed(2)}</strong>
+                  </div>
+                )}
+                {sectionId === "invoice_details" && !isWriteoff && outstanding <= 0 && invoice.status !== "Paid" && (
+                  <div className="mt-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
+                    <CheckCircle className="h-4 w-4 flex-shrink-0" />
+                    Fully paid — consider marking as <strong>Paid</strong>
+                  </div>
+                )}
+                {sectionId === "invoice_items" && (invoice.items && invoice.items.length > 0 ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-12 gap-2 text-xs font-medium text-muted-foreground border-b border-border pb-2">
+                      <div className="col-span-6">Description</div>
+                      <div className="col-span-1 text-right">Qty</div>
+                      <div className="col-span-2 text-right">Price</div>
+                      <div className="col-span-1 text-right">VAT%</div>
+                      <div className="col-span-2 text-right">Total</div>
+                    </div>
+                    {invoice.items.map((item, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-2 text-sm">
+                        <div className="col-span-6 text-foreground">
+                          <div className="font-medium">{item.description || item.name}</div>
+                          {item.short_description && <div className="text-xs text-muted-foreground mt-0.5">{item.short_description}</div>}
+                        </div>
+                        <div className="col-span-1 text-right text-muted-foreground">{item.qty || 1}</div>
+                        <div className="col-span-2 text-right text-foreground">£{(item.price || item.unit_price || 0).toFixed(2)}</div>
+                        <div className="col-span-1 text-right text-muted-foreground">{item.vat_rate || 20}%</div>
+                        <div className="col-span-2 text-right font-medium text-foreground">£{((item.price || item.unit_price || 0) * (item.qty || 1)).toFixed(2)}</div>
+                      </div>
+                    ))}
+                    
+                    {/* Totals underneath line items - like physical invoice */}
+                    <div className="mt-4 pt-4 border-t border-border flex flex-col items-end gap-2">
+                      <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
+                        <div className="text-right text-muted-foreground">Subtotal:</div>
+                        <div className="col-span-2 text-right text-foreground font-medium">£{(invoice.subtotal || 0).toFixed(2)}</div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
+                        <div className="text-right text-muted-foreground">VAT Amount:</div>
+                        <div className="col-span-2 text-right text-foreground font-medium">£{(invoice.vat_amount || 0).toFixed(2)}</div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-8 text-base font-bold w-full max-w-xs pt-2 border-t border-border">
+                        <div className="text-right text-foreground">Total:</div>
+                        <div className="col-span-2 text-right text-foreground">£{(invoice.total || 0).toFixed(2)}</div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No line items</p>
+                ))}
+                {sectionId === "invoice_payments" && (invoice.payments && invoice.payments.length > 0 ? (
+                  <div className="space-y-2">
+                    {invoice.payments.map((p, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg">
+                        <div>
+                          <div className="text-sm font-medium text-green-800 dark:text-green-300">£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}</div>
+                          <div className="text-xs text-green-600 dark:text-green-400">{p.payment_date || "No date"} · {p.payment_type || "Unknown"}</div>
+                          {p.reference && <div className="text-xs text-green-600 dark:text-green-400">Ref: {p.reference}</div>}
+                        </div>
+                        <Button size="sm" variant="outline" onClick={() => setShowManagePaymentsModal(invoice)} className="h-7 text-xs">Manage</Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No payments recorded</p>
+                ))}
+                {sectionId === "invoice_notes" && (
+                  <textarea
+                    value={invoice.notes || ""}
+                    onChange={e => setInvoice(inv => ({ ...inv, notes: e.target.value }))}
+                    rows={4}
+                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
+                    placeholder="Add notes..."
+                  />
+                )}
+              </DraggableCollapsibleSection>
+            );
+          })}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
@@ -461,82 +676,6 @@ export default function InvoiceDetail() {
                 Fully paid — consider marking as <strong>Paid</strong>
               </div>
             )}
-          </DraggableCollapsibleSection>
-
-          {/* ── Line Items ── */}
-          <DraggableCollapsibleSection sectionId="invoice_items" preferenceKey="invoice_detail_sections" userId={user?.email} icon={FileText} title="Line Items" color="text-foreground" defaultOpen={true} badge={`${(invoice.items || []).length} items`}>
-            {invoice.items && invoice.items.length > 0 ? (
-              <div className="space-y-2">
-                <div className="grid grid-cols-12 gap-2 text-xs font-medium text-muted-foreground border-b border-border pb-2">
-                  <div className="col-span-6">Description</div>
-                  <div className="col-span-1 text-right">Qty</div>
-                  <div className="col-span-2 text-right">Price</div>
-                  <div className="col-span-1 text-right">VAT%</div>
-                  <div className="col-span-2 text-right">Total</div>
-                </div>
-                {invoice.items.map((item, idx) => (
-                  <div key={idx} className="grid grid-cols-12 gap-2 text-sm">
-                    <div className="col-span-6 text-foreground">
-                      <div className="font-medium">{item.description || item.name}</div>
-                      {item.short_description && <div className="text-xs text-muted-foreground mt-0.5">{item.short_description}</div>}
-                    </div>
-                    <div className="col-span-1 text-right text-muted-foreground">{item.qty || 1}</div>
-                    <div className="col-span-2 text-right text-foreground">£{(item.price || item.unit_price || 0).toFixed(2)}</div>
-                    <div className="col-span-1 text-right text-muted-foreground">{item.vat_rate || 20}%</div>
-                    <div className="col-span-2 text-right font-medium text-foreground">£{((item.price || item.unit_price || 0) * (item.qty || 1)).toFixed(2)}</div>
-                  </div>
-                ))}
-                
-                {/* Totals underneath line items - like physical invoice */}
-                <div className="mt-4 pt-4 border-t border-border flex flex-col items-end gap-2">
-                  <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
-                    <div className="text-right text-muted-foreground">Subtotal:</div>
-                    <div className="col-span-2 text-right text-foreground font-medium">£{(invoice.subtotal || 0).toFixed(2)}</div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
-                    <div className="text-right text-muted-foreground">VAT Amount:</div>
-                    <div className="col-span-2 text-right text-foreground font-medium">£{(invoice.vat_amount || 0).toFixed(2)}</div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-8 text-base font-bold w-full max-w-xs pt-2 border-t border-border">
-                    <div className="text-right text-foreground">Total:</div>
-                    <div className="col-span-2 text-right text-foreground">£{(invoice.total || 0).toFixed(2)}</div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No line items</p>
-            )}
-          </DraggableCollapsibleSection>
-
-          {/* ── Payments ── */}
-          <DraggableCollapsibleSection sectionId="invoice_payments" preferenceKey="invoice_detail_sections" userId={user?.email} icon={CreditCard} title="Payments" color="text-green-500" defaultOpen={true} badge={`${(invoice.payments || []).length} payment(s)`} badgeGreen={invoice.payments?.length > 0}>
-            {invoice.payments && invoice.payments.length > 0 ? (
-              <div className="space-y-2">
-                {invoice.payments.map((p, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg">
-                    <div>
-                      <div className="text-sm font-medium text-green-800 dark:text-green-300">£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}</div>
-                      <div className="text-xs text-green-600 dark:text-green-400">{p.payment_date || "No date"} · {p.payment_type || "Unknown"}</div>
-                      {p.reference && <div className="text-xs text-green-600 dark:text-green-400">Ref: {p.reference}</div>}
-                    </div>
-                    <Button size="sm" variant="outline" onClick={() => setShowManagePaymentsModal(invoice)} className="h-7 text-xs">Manage</Button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No payments recorded</p>
-            )}
-          </DraggableCollapsibleSection>
-
-          {/* ── Notes ── */}
-          <DraggableCollapsibleSection sectionId="invoice_notes" preferenceKey="invoice_detail_sections" userId={user?.email} icon={FileText} title="Notes" color="text-foreground" defaultOpen={false}>
-            <textarea
-              value={invoice.notes || ""}
-              onChange={e => setInvoice(inv => ({ ...inv, notes: e.target.value }))}
-              rows={4}
-              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
-              placeholder="Add notes..."
-            />
           </DraggableCollapsibleSection>
 
         </div>

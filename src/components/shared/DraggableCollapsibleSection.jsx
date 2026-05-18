@@ -1,15 +1,17 @@
 import { useState, useEffect } from "react";
 import { GripVertical, ChevronRight, ChevronDown } from "lucide-react";
-import { useDraggable } from "@/hooks/useDraggable";
 
 /**
- * DraggableCollapsibleSection - A collapsible section with drag handle for visual reordering.
- * Section order is stored in user preferences.
+ * DraggableCollapsibleSection - A collapsible section with drag handle for reordering.
+ * Section order and open/closed state are stored in user preferences.
  * 
  * @param {string} sectionId - Unique identifier for this section (e.g., "ticket_parts", "invoice_payments")
  * @param {string} preferenceKey - Key in user preferences to store section order (e.g., "ticket_detail_sections")
  * @param {string} userId - Current user's email for preferences
- * @param {function} onReorder - Callback when section order changes (optional, for future drag-and-drop)
+ * @param {function} onDragStart - Callback when drag starts
+ * @param {function} onDragOver - Callback when dragging over
+ * @param {function} onDrop - Callback when dropped
+ * @param {boolean} isDragging - Whether this section is being dragged
  * @param {string} icon - Icon component
  * @param {string} title - Section title
  * @param {string} color - Icon color class
@@ -22,7 +24,10 @@ export default function DraggableCollapsibleSection({
   sectionId, 
   preferenceKey, 
   userId,
-  onReorder,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  isDragging,
   icon: IconComponent, 
   title, 
   color = "text-foreground", 
@@ -35,19 +40,23 @@ export default function DraggableCollapsibleSection({
     const saved = localStorage.getItem(`${preferenceKey}_${sectionId}_open`);
     return saved !== null ? JSON.parse(saved) : defaultOpen;
   });
-  const { dragHandleProps } = useDraggable();
 
   useEffect(() => {
     localStorage.setItem(`${preferenceKey}_${sectionId}_open`, JSON.stringify(open));
   }, [open, preferenceKey, sectionId]);
 
   return (
-    <div className="border-b border-border bg-background">
+    <div 
+      className={`border-b border-border bg-background ${isDragging ? 'opacity-50 bg-muted/50' : ''}`}
+      draggable
+      onDragStart={(e) => onDragStart && onDragStart(e, sectionId)}
+      onDragOver={(e) => onDragOver && onDragOver(e, sectionId)}
+      onDrop={(e) => onDrop && onDrop(e, sectionId)}
+    >
       <div className="flex items-center">
         <div 
           className="w-8 h-8 flex items-center justify-center text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing"
-          {...dragHandleProps}
-          title="Drag to reorder (coming soon)"
+          title="Drag to reorder"
         >
           <GripVertical className="h-4 w-4" />
         </div>

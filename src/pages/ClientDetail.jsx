@@ -20,11 +20,50 @@ export default function ClientDetail() {
   const [invoices, setInvoices] = useState([]);
   const [editForm, setEditForm] = useState(null);
   const [user, setUser] = useState(null);
-  const { prefs: sectionPrefs } = useUserPreferences("client_detail_sections", user?.email, {});
+  const { prefs: sectionPrefs, savePrefs } = useUserPreferences("client_detail_sections", user?.email, {});
+  const [draggedSection, setDraggedSection] = useState(null);
+  const [sectionOrder, setSectionOrder] = useState(() => {
+    if (sectionPrefs?.order) return sectionPrefs.order;
+    return ["client_contacts", "client_tickets", "client_invoices", "client_details"];
+  });
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (sectionPrefs?.order && JSON.stringify(sectionPrefs.order) !== JSON.stringify(sectionOrder)) {
+      setSectionOrder(sectionPrefs.order);
+    }
+  }, [sectionPrefs?.order]);
+
+  const handleDragStart = (e, sectionId) => {
+    setDraggedSection(sectionId);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDragOver = (e, sectionId) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDrop = async (e, targetSectionId) => {
+    e.preventDefault();
+    if (!draggedSection || draggedSection === targetSectionId) return;
+    
+    const newOrder = [...sectionOrder];
+    const draggedIdx = newOrder.indexOf(draggedSection);
+    const targetIdx = newOrder.indexOf(targetSectionId);
+    newOrder.splice(draggedIdx, 1);
+    newOrder.splice(targetIdx, 0, draggedSection);
+    
+    setSectionOrder(newOrder);
+    setDraggedSection(null);
+    
+    if (user?.email) {
+      await savePrefs({ order: newOrder });
+    }
+  };
 
   useEffect(() => {
     if (id) {
@@ -113,180 +152,177 @@ export default function ClientDetail() {
 
       </div>
 
-      {/* Content - Rollup sections with counts */}
+      {/* Content - Sections in user-defined order */}
       <div className="flex-1 overflow-y-auto">
-        {/* Contacts Section */}
-        <DraggableCollapsibleSection
-          sectionId="client_contacts"
-          preferenceKey="client_detail_sections"
-          userId={user?.email}
-          icon={User}
-          title="Contacts"
-          color="text-blue-500"
-          defaultOpen={true}
-          badge={`${contacts.length} contact${contacts.length !== 1 ? "s" : ""}`}
-          badgeGreen={contacts.length > 0}
-        >
-          <div className="flex justify-end mb-3">
-            <Button variant="outline" size="sm" onClick={() => navigate(`/clients/${id}/contacts/new`)}>
-              <Plus className="h-4 w-4 mr-1" /> Add Contact
-            </Button>
-          </div>
-          {contacts.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">No contacts added yet.</p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {contacts.map(contact => (
-                <div key={contact.id} className="bg-card border border-border rounded-xl p-4">
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="w-10 h-10 rounded-full bg-blue-600/20 flex items-center justify-center">
-                      <User className="h-5 w-5 text-blue-600" />
-                    </div>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(`/clients/${id}/contacts/${contact.id}`)}>
-                      <Pencil className="h-3.5 w-3.5" />
+        {sectionOrder.map(sectionId => {
+          const config = {
+            client_contacts: { icon: User, title: "Contacts", color: "text-blue-500", defaultOpen: true },
+            client_tickets: { icon: Ticket, title: "Tickets", color: "text-purple-500", defaultOpen: true },
+            client_invoices: { icon: FileText, title: "Invoices", color: "text-green-500", defaultOpen: true },
+            client_details: { icon: Building, title: "Client Details", color: "text-blue-600", defaultOpen: true },
+          };
+          
+          const { icon: Icon, title, color, defaultOpen } = config[sectionId] || {};
+          if (!Icon) return null;
+
+          const badge = sectionId === "client_contacts" ? `${contacts.length} contact${contacts.length !== 1 ? "s" : ""}` :
+            sectionId === "client_tickets" ? `${tickets.length} ticket${tickets.length !== 1 ? "s" : ""}` :
+            sectionId === "client_invoices" ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}` :
+            client.status;
+          
+          const badgeGreen = (sectionId === "client_contacts" && contacts.length > 0) ||
+            (sectionId === "client_tickets" && tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length > 0) ||
+            (sectionId === "client_invoices" && invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled")).length > 0) ||
+            (sectionId === "client_details" && client.status === "Active");
+
+          return (
+            <DraggableCollapsibleSection
+              key={sectionId}
+              sectionId={sectionId}
+              preferenceKey="client_detail_sections"
+              userId={user?.email}
+              onDragStart={handleDragStart}
+              onDragOver={handleDragOver}
+              onDrop={handleDrop}
+              isDragging={draggedSection === sectionId}
+              icon={Icon}
+              title={title}
+              color={color}
+              defaultOpen={defaultOpen}
+              badge={badge}
+              badgeGreen={badgeGreen}
+            >
+              {sectionId === "client_contacts" && (
+                <>
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" onClick={() => navigate(`/clients/${id}/contacts/new`)}>
+                      <Plus className="h-4 w-4 mr-1" /> Add Contact
                     </Button>
                   </div>
-                  <h4 className="text-sm font-semibold text-foreground">{[contact.first_name, contact.last_name].filter(Boolean).join(" ")}</h4>
-                  {contact.job_title && <p className="text-xs text-muted-foreground mt-0.5">{contact.job_title}</p>}
-                  <div className="space-y-1 mt-2 text-sm">
-                    {contact.email && (
-                      <a href={`mailto:${contact.email}`} className="text-blue-600 hover:underline flex items-center gap-1">
-                        <Mail className="h-3 w-3" />{contact.email}
-                      </a>
-                    )}
-                    {contact.phone && (
-                      <a href={`tel:${contact.phone}`} className="text-green-600 hover:underline flex items-center gap-1">
-                        <Phone className="h-3 w-3" />{contact.phone}
-                      </a>
-                    )}
-                    {contact.mobile && (
-                      <a href={`tel:${contact.mobile}`} className="text-green-600 hover:underline flex items-center gap-1">
-                        <Phone className="h-3 w-3" />{contact.mobile}
-                      </a>
-                    )}
+                  {contacts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No contacts added yet.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {contacts.map(contact => (
+                        <div key={contact.id} className="bg-card border border-border rounded-xl p-4">
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="w-10 h-10 rounded-full bg-blue-600/20 flex items-center justify-center">
+                              <User className="h-5 w-5 text-blue-600" />
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(`/clients/${id}/contacts/${contact.id}`)}>
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                          <h4 className="text-sm font-semibold text-foreground">{[contact.first_name, contact.last_name].filter(Boolean).join(" ")}</h4>
+                          {contact.job_title && <p className="text-xs text-muted-foreground mt-0.5">{contact.job_title}</p>}
+                          <div className="space-y-1 mt-2 text-sm">
+                            {contact.email && (
+                              <a href={`mailto:${contact.email}`} className="text-blue-600 hover:underline flex items-center gap-1">
+                                <Mail className="h-3 w-3" />{contact.email}
+                              </a>
+                            )}
+                            {contact.phone && (
+                              <a href={`tel:${contact.phone}`} className="text-green-600 hover:underline flex items-center gap-1">
+                                <Phone className="h-3 w-3" />{contact.phone}
+                              </a>
+                            )}
+                            {contact.mobile && (
+                              <a href={`tel:${contact.mobile}`} className="text-green-600 hover:underline flex items-center gap-1">
+                                <Phone className="h-3 w-3" />{contact.mobile}
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+              {sectionId === "client_tickets" && (
+                <>
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" onClick={() => navigate(`/tickets/new?client_id=${id}`)}>
+                      <Plus className="h-4 w-4 mr-1" /> New Ticket
+                    </Button>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </DraggableCollapsibleSection>
-
-        {/* Tickets Section */}
-        <DraggableCollapsibleSection
-          sectionId="client_tickets"
-          preferenceKey="client_detail_sections"
-          userId={user?.email}
-          icon={Ticket}
-          title="Tickets"
-          color="text-purple-500"
-          defaultOpen={true}
-          badge={`${tickets.length} ticket${tickets.length !== 1 ? "s" : ""}`}
-          badgeGreen={tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length > 0}
-        >
-          <div className="flex justify-end mb-3">
-            <Button variant="outline" size="sm" onClick={() => navigate(`/tickets/new?client_id=${id}`)}>
-              <Plus className="h-4 w-4 mr-1" /> New Ticket
-            </Button>
-          </div>
-          {tickets.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">No tickets found.</p>
-          ) : (
-            <div className="bg-card border border-border rounded-xl overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-muted">
-                  <tr className="border-b border-border">
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Ticket #</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Title</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Priority</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Created</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tickets.map(ticket => (
-                    <tr key={ticket.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/tickets/${ticket.id}`)}>
-                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{ticket.ticket_number || ticket.id.slice(0, 6)}</td>
-                      <td className="px-4 py-3 text-foreground">{ticket.title}</td>
-                      <td className="px-4 py-3"><StatusBadge status={ticket.status} /></td>
-                      <td className="px-4 py-3">
-                        <span className={`text-xs px-2 py-0.5 rounded ${
-                          ticket.priority === "Critical" ? "bg-red-100 text-red-700" :
-                          ticket.priority === "High" ? "bg-orange-100 text-orange-700" :
-                          ticket.priority === "Low" ? "bg-slate-100 text-slate-700" :
-                          "bg-blue-100 text-blue-700"
-                        }`}>{ticket.priority}</span>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(ticket.created_date).toLocaleDateString("en-GB")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </DraggableCollapsibleSection>
-
-        {/* Invoices Section */}
-        <DraggableCollapsibleSection
-          sectionId="client_invoices"
-          preferenceKey="client_detail_sections"
-          userId={user?.email}
-          icon={FileText}
-          title="Invoices"
-          color="text-green-500"
-          defaultOpen={true}
-          badge={`${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}`}
-          badgeGreen={invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled")).length > 0}
-        >
-          <div className="flex justify-end mb-3">
-            <Button variant="outline" size="sm" onClick={() => navigate(`/invoices/new?client_id=${id}`)}>
-              <Plus className="h-4 w-4 mr-1" /> New Invoice
-            </Button>
-          </div>
-          {invoices.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">No invoices found.</p>
-          ) : (
-            <div className="bg-card border border-border rounded-xl overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-muted">
-                  <tr className="border-b border-border">
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Invoice #</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Total</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Paid</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Due</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map(invoice => (
-                    <tr key={invoice.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/invoices/${invoice.id}`)}>
-                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{invoice.invoice_number || "—"}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(invoice.invoice_date).toLocaleDateString("en-GB")}</td>
-                      <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
-                      <td className="px-4 py-3 text-foreground">£{(invoice.total || 0).toFixed(2)}</td>
-                      <td className="px-4 py-3 text-green-600">£{(invoice.amount_paid || 0).toFixed(2)}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{invoice.due_date ? new Date(invoice.due_date).toLocaleDateString("en-GB") : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </DraggableCollapsibleSection>
-
-        {/* Client Details Section */}
-        <DraggableCollapsibleSection
-          sectionId="client_details"
-          preferenceKey="client_detail_sections"
-          userId={user?.email}
-          icon={Building}
-          title="Client Details"
-          color="text-blue-600"
-          defaultOpen={true}
-          badge={client.status}
-          badgeGreen={client.status === "Active"}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {tickets.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No tickets found.</p>
+                  ) : (
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted">
+                          <tr className="border-b border-border">
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Ticket #</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Title</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Priority</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Created</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {tickets.map(ticket => (
+                            <tr key={ticket.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/tickets/${ticket.id}`)}>
+                              <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{ticket.ticket_number || ticket.id.slice(0, 6)}</td>
+                              <td className="px-4 py-3 text-foreground">{ticket.title}</td>
+                              <td className="px-4 py-3"><StatusBadge status={ticket.status} /></td>
+                              <td className="px-4 py-3">
+                                <span className={`text-xs px-2 py-0.5 rounded ${
+                                  ticket.priority === "Critical" ? "bg-red-100 text-red-700" :
+                                  ticket.priority === "High" ? "bg-orange-100 text-orange-700" :
+                                  ticket.priority === "Low" ? "bg-slate-100 text-slate-700" :
+                                  "bg-blue-100 text-blue-700"
+                                }`}>{ticket.priority}</span>
+                              </td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(ticket.created_date).toLocaleDateString("en-GB")}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+              {sectionId === "client_invoices" && (
+                <>
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" onClick={() => navigate(`/invoices/new?client_id=${id}`)}>
+                      <Plus className="h-4 w-4 mr-1" /> New Invoice
+                    </Button>
+                  </div>
+                  {invoices.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No invoices found.</p>
+                  ) : (
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted">
+                          <tr className="border-b border-border">
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Invoice #</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Total</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Paid</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Due</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {invoices.map(invoice => (
+                            <tr key={invoice.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/invoices/${invoice.id}`)}>
+                              <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{invoice.invoice_number || "—"}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(invoice.invoice_date).toLocaleDateString("en-GB")}</td>
+                              <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
+                              <td className="px-4 py-3 text-foreground">£{(invoice.total || 0).toFixed(2)}</td>
+                              <td className="px-4 py-3 text-green-600">£{(invoice.amount_paid || 0).toFixed(2)}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{invoice.due_date ? new Date(invoice.due_date).toLocaleDateString("en-GB") : "—"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+              {sectionId === "client_details" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {/* Business Info */}
             <div className="bg-card border border-border rounded-xl p-4">
               <div className="flex items-center gap-2 mb-3">
@@ -524,8 +560,11 @@ export default function ClientDetail() {
                 </div>
               )}
             </div>
-          </div>
-        </DraggableCollapsibleSection>
+                </div>
+              )}
+            </DraggableCollapsibleSection>
+          );
+        })}
       </div>
     </div>
   );

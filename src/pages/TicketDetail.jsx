@@ -986,7 +986,46 @@ export default function TicketDetail() {
   const [notesCount, setNotesCount] = useState(0);
   const scrollBodyRef = useRef(null);
   const [user, setUser] = useState(null);
-  const { prefs: sectionPrefs } = useUserPreferences("ticket_detail_sections", user?.email, {});
+  const { prefs: sectionPrefs, savePrefs } = useUserPreferences("ticket_detail_sections", user?.email, {});
+  const [draggedSection, setDraggedSection] = useState(null);
+  const [sectionOrder, setSectionOrder] = useState(() => {
+    if (sectionPrefs?.order) return sectionPrefs.order;
+    return ["ticket_parts", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+  });
+
+  useEffect(() => {
+    if (sectionPrefs?.order && JSON.stringify(sectionPrefs.order) !== JSON.stringify(sectionOrder)) {
+      setSectionOrder(sectionPrefs.order);
+    }
+  }, [sectionPrefs?.order]);
+
+  const handleDragStart = (e, sectionId) => {
+    setDraggedSection(sectionId);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDragOver = (e, sectionId) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDrop = async (e, targetSectionId) => {
+    e.preventDefault();
+    if (!draggedSection || draggedSection === targetSectionId) return;
+    
+    const newOrder = [...sectionOrder];
+    const draggedIdx = newOrder.indexOf(draggedSection);
+    const targetIdx = newOrder.indexOf(targetSectionId);
+    newOrder.splice(draggedIdx, 1);
+    newOrder.splice(targetIdx, 0, draggedSection);
+    
+    setSectionOrder(newOrder);
+    setDraggedSection(null);
+    
+    if (user?.email) {
+      await savePrefs({ order: newOrder });
+    }
+  };
 
   // Load workflow steps as status options whenever ticket type changes
   useEffect(() => {
@@ -1419,6 +1458,10 @@ export default function TicketDetail() {
                   sectionId="ticket_parts"
                   preferenceKey="ticket_detail_sections"
                   userId={user?.email}
+                  onDragStart={handleDragStart}
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
+                  isDragging={draggedSection === "ticket_parts"}
                   icon={Package}
                   title="Parts & Services"
                   color="text-orange-500"
@@ -1437,88 +1480,81 @@ export default function TicketDetail() {
                 );
                 })()}
 
-          {/* ── Intake Form (Workshop Repair only) ── */}
-          {ticket.ticket_type === "Workshop Repair" && (
-            <DraggableCollapsibleSection
-              sectionId="ticket_intake"
-              preferenceKey="ticket_detail_sections"
-              userId={user?.email}
-              icon={ClipboardList}
-              title="Customer Intake Form"
-              color="text-green-600"
-              defaultOpen={true}
-              badge="Signature required"
-            >
-              <IntakeFormViewer
-                key={intakeFormKey}
-                ticketId={ticket.id}
-                ticket={ticket}
-                client={client}
-                asset={assets.find(a => a.id === ticket.asset_id) || null}
-                onRequestSign={() => setShowIntakeModal(true)}
-              />
-            </DraggableCollapsibleSection>
-          )}
+          {/* ── Sections in user-defined order ── */}
+          {sectionOrder.map(sectionId => {
+            if (sectionId === "ticket_intake" && ticket.ticket_type !== "Workshop Repair") return null;
+            
+            const config = {
+              ticket_parts: { icon: Package, title: "Parts & Services", color: "text-orange-500", defaultOpen: true },
+              ticket_intake: { icon: ClipboardList, title: "Customer Intake Form", color: "text-green-600", defaultOpen: true },
+              ticket_comms: { icon: MessageSquare, title: "Communications & Notes", color: "text-green-500", defaultOpen: true },
+              ticket_ai: { icon: Zap, title: "AI Recommendations", color: "text-purple-500", defaultOpen: false },
+              ticket_attachments: { icon: Paperclip, title: "Attachments", color: "text-purple-500", defaultOpen: false },
+              ticket_vault: { icon: Lock, title: "Vault", color: "text-amber-600", defaultOpen: false },
+            };
+            
+            const { icon, title, color, defaultOpen } = config[sectionId] || {};
+            if (!icon) return null;
 
-          {/* ── Communications & Notes ── */}
-          <DraggableCollapsibleSection
-            sectionId="ticket_comms"
-            preferenceKey="ticket_detail_sections"
-            userId={user?.email}
-            icon={MessageSquare}
-            title="Communications & Notes"
-            color="text-green-500"
-            defaultOpen={true}
-            badge={`${notesCount} note${notesCount !== 1 ? "s" : ""}`}
-            badgeGreen={notesCount > 0}
-          >
-            <CommsSection ticketId={ticket.id} ticket={ticket} client={client} onStatusChange={v => set("status", v)} onNotesCountChange={setNotesCount} />
-          </DraggableCollapsibleSection>
+            const badge = sectionId === "ticket_parts" ? 
+              `${(ticket.parts || []).length} part${(ticket.parts || []).length !== 1 ? "s" : ""} · £${(ticket.parts || []).reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0).toFixed(2)}` :
+              sectionId === "ticket_intake" ? "Signature required" :
+              sectionId === "ticket_comms" ? `${notesCount} note${notesCount !== 1 ? "s" : ""}` :
+              sectionId === "ticket_ai" ? "Click to expand" :
+              sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0 ?
+                `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` : undefined;
+            
+            const badgeGreen = (sectionId === "ticket_parts" && (ticket.parts || []).length > 0) ||
+              (sectionId === "ticket_comms" && notesCount > 0) ||
+              (sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0);
 
-          {/* ── AI Recommendations ── */}
-          <DraggableCollapsibleSection
-            sectionId="ticket_ai"
-            preferenceKey="ticket_detail_sections"
-            userId={user?.email}
-            icon={Zap}
-            title="AI Recommendations"
-            color="text-purple-500"
-            defaultOpen={false}
-            badge="Click to expand"
-          >
-            <AISection ticket={ticket} />
-          </DraggableCollapsibleSection>
-
-          {/* ── File Attachments ── */}
-          <DraggableCollapsibleSection
-            sectionId="ticket_attachments"
-            preferenceKey="ticket_detail_sections"
-            userId={user?.email}
-            icon={Paperclip}
-            title="Attachments"
-            color="text-purple-500"
-            defaultOpen={false}
-            badge={ticket.file_attachments?.length > 0 ? `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` : undefined}
-            badgeGreen={ticket.file_attachments?.length > 0}
-          >
-            <TicketAttachments
-              ticket={ticket}
-              onChange={files => set("file_attachments", files)}
-            />
-          </DraggableCollapsibleSection>
-
-          {/* ── Vault / Credentials ── */}
-          <DraggableCollapsibleSection
-            sectionId="ticket_vault"
-            preferenceKey="ticket_detail_sections"
-            userId={user?.email}
-            icon={Lock}
-            title="Vault"
-            color="text-amber-600"
-            defaultOpen={false}
-          >
-            <VaultPanel clientId={ticket.client_id} ticketId={ticket.id} embedded />
-          </DraggableCollapsibleSection>
+            return (
+              <DraggableCollapsibleSection
+                key={sectionId}
+                sectionId={sectionId}
+                preferenceKey="ticket_detail_sections"
+                userId={user?.email}
+                onDragStart={handleDragStart}
+                onDragOver={handleDragOver}
+                onDrop={handleDrop}
+                isDragging={draggedSection === sectionId}
+                icon={icon}
+                title={title}
+                color={color}
+                defaultOpen={defaultOpen}
+                badge={badge}
+                badgeGreen={badgeGreen}
+              >
+                {sectionId === "ticket_parts" && (
+                  <div className="space-y-4">
+                    <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
+                    <div className="border-t border-border pt-4">
+                      <h4 className="text-xs font-semibold text-foreground mb-3">Third-Party Repairs</h4>
+                      <ThirdPartyRepairSection ticket={ticket} />
+                    </div>
+                  </div>
+                )}
+                {sectionId === "ticket_intake" && (
+                  <IntakeFormViewer
+                    key={intakeFormKey}
+                    ticketId={ticket.id}
+                    ticket={ticket}
+                    client={client}
+                    asset={assets.find(a => a.id === ticket.asset_id) || null}
+                    onRequestSign={() => setShowIntakeModal(true)}
+                  />
+                )}
+                {sectionId === "ticket_comms" && (
+                  <CommsSection ticketId={ticket.id} ticket={ticket} client={client} onStatusChange={v => set("status", v)} onNotesCountChange={setNotesCount} />
+                )}
+                {sectionId === "ticket_ai" && <AISection ticket={ticket} />}
+                {sectionId === "ticket_attachments" && (
+                  <TicketAttachments ticket={ticket} onChange={files => set("file_attachments", files)} />
+                )}
+                {sectionId === "ticket_vault" && <VaultPanel clientId={ticket.client_id} ticketId={ticket.id} embedded />}
+              </DraggableCollapsibleSection>
+            );
+          })}
 
           </div>
 
