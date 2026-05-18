@@ -45,6 +45,20 @@ export default function InternalChat({ currentUser, chatPermission }) {
   const flashIntervalRef = useRef(null);
   const dragStartDockedRef = useRef(false);
 
+  // Read saved position synchronously so we can set it as the initial inline style,
+  // avoiding the flash/jump from default → saved position.
+  const initialFloatStyle = (() => {
+    if (typeof window === "undefined") return {};
+    const saved = localStorage.getItem("chatPosition");
+    if (saved) {
+      try {
+        const { left, top } = JSON.parse(saved);
+        if (left && top) return { left, top, bottom: "auto", right: "auto" };
+      } catch {}
+    }
+    return { bottom: 24, left: 24 };
+  })();
+
   const setDocked = (val) => {
     setDockedState(val);
     chatStore.setDocked(val);
@@ -656,7 +670,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
     <div
       ref={floatRef}
       className="fixed z-[9999] select-none"
-      style={{ bottom: 24, left: 24, width: minimised ? 220 : 480, height: minimised ? "auto" : 460 }}
+      style={{ ...initialFloatStyle, width: minimised ? 220 : 480, height: minimised ? "auto" : 460 }}
     >
       {minimised ? (
         <button
