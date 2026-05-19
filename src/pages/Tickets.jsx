@@ -60,7 +60,6 @@ export default function Tickets() {
     sortDir: "desc",
     groupBy: "none",
     hiddenGroups: [],
-    showResolved: false,
     typeFilter: "All",
     priorityFilter: "All",
     assigneeFilter: "All",
@@ -147,20 +146,16 @@ export default function Tickets() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tickets.csv"; a.click();
   };
 
-  const showResolved = ticketPrefs.showResolved || false;
-  const setShowResolved = (v) => setTicketPref("showResolved", v);
-
   const RESOLVED_STATUSES = ["Resolved", "Closed", "Ready for Collection", "Cancelled"];
 
-  const load = (includeResolved = showResolved) => {
+  const load = () => {
     setLoading(true);
-    const ticketPromise = includeResolved
-      ? base44.entities.Ticket.list("-created_date", 5000)
-      : base44.entities.Ticket.filter(
-          { status: { $nin: RESOLVED_STATUSES } },
-          "-created_date",
-          2000
-        );
+    // Always exclude resolved statuses by default (unless they're explicitly selected in the status filter)
+    const ticketPromise = base44.entities.Ticket.filter(
+      { status: { $nin: RESOLVED_STATUSES } },
+      "-created_date",
+      2000
+    );
     // Load tickets first so the list renders immediately, then clients arrive for name resolution
     ticketPromise.then(t => { setTickets(t); setLoading(false); });
     base44.entities.Client.list().then(c => setClients(c));
@@ -203,7 +198,7 @@ export default function Tickets() {
 
 
   useEffect(() => {
-    load(showResolved);
+    load();
     const unsubscribe = base44.entities.Ticket.subscribe((event) => {
       if (event.type === 'create') setTickets(prev => [event.data, ...prev]);
       else if (event.type === 'update') setTickets(prev => prev.map(t => t.id === event.id ? event.data : t));
@@ -218,13 +213,13 @@ export default function Tickets() {
   const bulkUpdate = async (patch) => {
     if (selected.length > 5 && !confirm(`You are about to update ${selected.length} tickets. Are you sure?`)) return;
     await Promise.all(selected.map(id => base44.entities.Ticket.update(id, patch)));
-    setSelected([]); load(showResolved);
+    setSelected([]); load();
   };
 
   const bulkDelete = async () => {
     if (!confirm(`Delete ${selected.length} ticket(s)? This cannot be undone.`)) return;
     await Promise.all(selected.map(id => base44.entities.Ticket.delete(id)));
-    setSelected([]); load(showResolved);
+    setSelected([]); load();
   };
 
   const getClientName = (id) => {
@@ -601,13 +596,12 @@ export default function Tickets() {
           <option value="All">All Types</option>
           {ticketTypes.map(t => <option key={t}>{t}</option>)}
         </select>
-        <StatusMultiSelect statuses={ALL_STATUSES} selected={statusFilter} onChange={setStatusFilter} />
-        <button
-          onClick={() => { const next = !showResolved; setShowResolved(next); load(next); }}
-          className={`flex items-center gap-1 px-2 py-1 rounded border text-xs transition-colors h-7 ${showResolved ? "bg-green-500/10 border-green-500/30 text-green-600" : "bg-background border-input text-muted-foreground hover:text-foreground"}`}
-        >
-          {showResolved ? "✓ All" : "Active"}
-        </button>
+        <StatusMultiSelect 
+          statuses={ALL_STATUSES} 
+          resolvedStatuses={RESOLVED_STATUSES}
+          selected={statusFilter} 
+          onChange={setStatusFilter} 
+        />
         <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)} className="bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7">
           {["All", "Critical", "High", "Normal", "Low"].map(p => <option key={p}>{p}</option>)}
         </select>

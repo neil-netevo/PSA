@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState } from "react";
 import { ChevronDown, Check } from "lucide-react";
 
-export default function StatusMultiSelect({ statuses, selected, onChange }) {
+export default function StatusMultiSelect({ statuses, selected, onChange, resolvedStatuses = [] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -18,6 +18,9 @@ export default function StatusMultiSelect({ statuses, selected, onChange }) {
       onChange([...selected, status]);
     }
   };
+
+  const activeStatuses = statuses.filter(s => !resolvedStatuses.includes(s));
+  const resolvedOnlyStatuses = statuses.filter(s => resolvedStatuses.includes(s));
 
   const label = selected.length === 0
     ? "All Statuses"
@@ -47,7 +50,7 @@ export default function StatusMultiSelect({ statuses, selected, onChange }) {
             {selected.length === 0 && <Check className="h-3 w-3 text-primary" />}
           </button>
           <div className="border-t border-border my-1" />
-          {statuses.map(status => (
+          {activeStatuses.map(status => (
             <button
               key={status}
               onClick={() => toggle(status)}
@@ -57,6 +60,22 @@ export default function StatusMultiSelect({ statuses, selected, onChange }) {
               {selected.includes(status) && <Check className="h-3 w-3 text-primary flex-shrink-0" />}
             </button>
           ))}
+          {resolvedOnlyStatuses.length > 0 && (
+            <>
+              <div className="border-t border-border my-1" />
+              <div className="px-3 py-1 text-xs text-muted-foreground bg-muted/40 font-medium">Resolved</div>
+              {resolvedOnlyStatuses.map(status => (
+                <button
+                  key={status}
+                  onClick={() => toggle(status)}
+                  className="w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-muted transition-colors text-left text-muted-foreground"
+                >
+                  <span>{status}</span>
+                  {selected.includes(status) && <Check className="h-3 w-3 text-primary flex-shrink-0" />}
+                </button>
+              ))}
+            </>
+          )}
         </div>
       )}
     </div>
