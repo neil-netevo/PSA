@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2, Trash2 } from "lucide-react";
+import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2, Trash2, ExternalLink } from "lucide-react";
+import { recordWindowStore } from "@/lib/recordWindowStore";
 import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import MergeClientsModal from "@/components/clients/MergeClientsModal";
@@ -370,6 +371,11 @@ export default function Clients() {
       </div>
 
       <BulkActionBar count={selected.length} onClear={() => setSelected([])} actions={[
+        { label: "Open in Taskbar", icon: ExternalLink, onClick: () => {
+          const sel = clients.filter(c => selected.includes(c.id));
+          sel.forEach(c => { recordWindowStore.open("Client", c); recordWindowStore.minimizeLatest(); });
+          setSelected([]);
+        }},
         { label: "Set Active", onClick: () => bulkSetStatus("Active") },
         { label: "Set Inactive", onClick: () => bulkSetStatus("Inactive") },
         { label: "Set Type", submenu: CLIENT_TYPES.map(t => ({ label: t, onClick: () => bulkSetClientType(t) })) },
