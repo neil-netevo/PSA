@@ -3,8 +3,8 @@ import { base44 } from "@/api/base44Client";
 import { ChevronDown, ChevronUp, Lock, RotateCcw, CheckSquare, Square, Pencil, Check, X, UserCog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MODULES, ROLES, ROLE_DEFAULTS } from "./RolePermissionsMatrix";
-import { ROLE_COLORS } from "./InviteUserPanel";
+import { MODULES, ROLES, ROLE_DEFAULTS } from "@/components/usermgmt/RolePermissionsMatrix";
+import { ROLE_COLORS } from "@/components/usermgmt/InviteUserPanel";
 
 const ROLE_ICONS = {
   "Super Admin": "⭐",
@@ -148,7 +148,7 @@ export default function UserCard({ user, permission, onRefresh, currentUserEmail
             onChange={e => handleRoleChange(e.target.value)}
             className={`rounded-lg text-xs font-medium px-2 py-1.5 border cursor-pointer ${ROLE_COLORS[role] || "bg-muted text-muted-foreground border-border"}`}
           >
-            {ROLES.map(r => <option key={r} value={r}>{ROLE_ICONS[r]} {r}</option>)}
+            {ROLES.map(r => <option key={r} value={r}>{(ROLE_ICONS[r] ? ROLE_ICONS[r] + " " : "") + r}</option>)}
           </select>
           <button
             onClick={() => setExpanded(p => !p)}

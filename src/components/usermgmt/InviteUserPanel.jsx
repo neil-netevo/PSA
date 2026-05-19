@@ -86,6 +86,7 @@ export default function InviteUserPanel({ onInvited }) {
           className="rounded-lg bg-background border border-input text-foreground text-sm px-3 py-2 min-w-36"
         >
           {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+
         </select>
         <Button onClick={handleInvite} disabled={loading || !email} className="bg-blue-600 hover:bg-blue-700 gap-2">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Mail className="h-4 w-4" /> Send Invite</>}
