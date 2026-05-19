@@ -21,7 +21,7 @@ export default function ClientDetail() {
   const [invoices, setInvoices] = useState([]);
   const [editForm, setEditForm] = useState(null);
   const [user, setUser] = useState(null);
-  const { prefs: sectionPrefs, savePrefs } = useUserPreferences("client_detail_sections", user?.email, {});
+  const { prefs: sectionPrefs, setPrefs: savePrefs } = useUserPreferences("client_detail_sections", user?.email, {});
   const [draggedSection, setDraggedSection] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
     if (sectionPrefs?.order) return sectionPrefs.order;
@@ -62,7 +62,7 @@ export default function ClientDetail() {
     setDraggedSection(null);
     
     if (user?.email) {
-      await savePrefs({ order: newOrder });
+      savePrefs({ order: newOrder });
     }
   };
 
