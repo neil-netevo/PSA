@@ -161,6 +161,7 @@ export default function ClientDetail() {
         <ClientFormModal
           client={client}
           allClients={[]}
+          initialContacts={contacts}
           onClose={handleCancel}
           onSave={handleSave}
         />

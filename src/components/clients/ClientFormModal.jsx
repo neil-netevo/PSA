@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
-export default function ClientFormModal({ client, allClients = [], onClose, onSave, embedded = false }) {
+export default function ClientFormModal({ client, allClients = [], onClose, onSave, embedded = false, initialContacts }) {
   const { dragHandleProps, modalStyle } = useDraggable();
   const [tab, setTab] = useState("details");
   const [form, setForm] = useState(client || {
@@ -21,7 +21,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
   const [parentSearch, setParentSearch] = useState(() => { const p = allClients.find(c => c.id === client?.parent_client_id); return p ? getClientDisplayName(p) : ""; });
   const [parentOpen, setParentOpen] = useState(false);
   const parentRef = useRef(null);
-  const [contacts, setContacts] = useState([]);
+  const [contacts, setContacts] = useState(initialContacts || []);
 
   useEffect(() => {
     const handler = (e) => { if (parentRef.current && !parentRef.current.contains(e.target)) setParentOpen(false); };
@@ -32,7 +32,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
   const [addingContact, setAddingContact] = useState(false);
 
   useEffect(() => {
-    if (client?.id) {
+    if (client?.id && !initialContacts) {
       base44.entities.ClientContact.filter({ client_id: client.id }).then(setContacts);
     }
   }, [client?.id]);
