@@ -6,12 +6,15 @@ import { restoreUserPreferences } from '@/components/settings/UserProfileSetting
 
 restoreUserPreferences()
 
-// Force hard reload if React hooks are broken (stale cache detection)
-if (import.meta.env.DEV && window.location.search.includes('hard-reload')) {
+// Detect and recover from stale React module cache
+if (typeof React?.useState !== 'function') {
+  sessionStorage.setItem('stale-cache-detected', 'true');
+  console.error('React hooks not available - clearing caches and reloading');
   caches.keys().then(names => names.forEach(name => caches.delete(name)));
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(reg => reg.unregister()));
   }
+  window.location.reload(true);
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
