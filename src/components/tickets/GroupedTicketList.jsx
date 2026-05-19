@@ -195,7 +195,10 @@ export default function GroupedTicketList({
       </td>
     );
     if (col.key === "due_date") return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>;
-    if (col.key === "created_date") return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{t.created_date ? new Date(t.created_date).toLocaleDateString("en-GB") : "-"}</td>;
+    if (col.key === "created_date") {
+      const displayDate = t.custom_fields?.created_date_override || t.custom_fields?.syncro_created_at || t.created_date;
+      return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{displayDate ? new Date(displayDate).toLocaleDateString("en-GB") : "-"}</td>;
+    }
     return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(t[col.key] ?? "-")}</td>;
   };
 
