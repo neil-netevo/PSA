@@ -102,7 +102,7 @@ export default function Reports() {
   const invoiceValue = (inv) => showVatInc ? (inv.total || 0) : (inv.subtotal || (inv.total || 0) - (inv.vat_amount || 0));
 
   const TAB_DATA_NEEDS = {
-    overview:       ["invoices", "tickets", "expenses"],
+    overview:       ["invoices", "tickets", "expenses", "products"],
     sales:          ["invoices", "products", "categories", "clients"],
     invoices:       ["invoices", "products"],
     tickets:        ["tickets"],
@@ -156,6 +156,8 @@ export default function Reports() {
     }
   };
 
+  // Always pre-load data needed for the global summary cards
+  useEffect(() => { loadTab("overview"); }, []);
   useEffect(() => { loadTab(tab); }, [tab]);
 
   const range = getPeriodRange(period);
