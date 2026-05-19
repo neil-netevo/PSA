@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import EmailDomainInput from "@/components/shared/EmailDomainInput";
 import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibleSection";
+import ClientFormModal from "@/components/clients/ClientFormModal";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 
@@ -106,14 +107,13 @@ export default function ClientDetail() {
     );
   }
 
-  const handleSave = async () => {
-    await base44.entities.Client.update(client.id, editForm);
-    setClient({ ...client, ...editForm });
+  const handleSave = (updated) => {
+    if (updated) setClient(prev => ({ ...prev, ...updated }));
+    else base44.entities.Client.get(id).then(setClient);
     setEditing(false);
   };
 
   const handleCancel = () => {
-    setEditForm({ ...client });
     setEditing(false);
   };
 
@@ -149,19 +149,22 @@ export default function ClientDetail() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            {editing ? (
-              <>
-                <Button variant="outline" onClick={handleCancel}><X className="h-4 w-4 mr-1" /> Cancel</Button>
-                <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700"><Save className="h-4 w-4 mr-1" /> Save</Button>
-              </>
-            ) : (
-              <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4 mr-1" /> Edit</Button>
-            )}
+            <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4 mr-1" /> Edit</Button>
           </div>
         </div>
 
 
       </div>
+
+      {/* Edit Modal */}
+      {editing && (
+        <ClientFormModal
+          client={client}
+          allClients={[]}
+          onClose={handleCancel}
+          onSave={handleSave}
+        />
+      )}
 
       {/* Content - Sections in user-defined order */}
       <div className="flex-1 overflow-y-auto">
