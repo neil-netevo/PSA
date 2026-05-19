@@ -218,7 +218,10 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
           {/* Signature pad */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <label className="text-base font-bold text-muted-foreground uppercase tracking-wide">Customer Signature</label>
+              <div className="flex items-center gap-3">
+                <label className="text-base font-bold text-muted-foreground uppercase tracking-wide">Customer Signature</label>
+                {signed && <span className="text-sm font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">Signed</span>}
+              </div>
               {signed && (
                 <button onClick={clearSignature} className="flex items-center gap-2 text-lg text-muted-foreground hover:text-foreground">
                   <RotateCcw className="h-5 w-5" /> Clear
