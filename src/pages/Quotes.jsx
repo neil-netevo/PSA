@@ -47,10 +47,10 @@ export default function QuotesDashboard() {
 
   const { data: quotes = [], isLoading } = useQuery({
     queryKey: ["quotes"],
-    queryFn: () => base44.entities.Quote.list("-created_date", 200),
+    queryFn: () => base44.entities.Quote.list("-created_date", 2000),
   });
 
-  const { data: clients = [] } = useQuery({
+  const { data: clients = [], isLoading: clientsLoading } = useQuery({
     queryKey: ["clients-for-quotes"],
     queryFn: () => base44.entities.Client.list("company_name", 2000),
   });
@@ -172,7 +172,7 @@ export default function QuotesDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {isLoading ? (
+                {isLoading || clientsLoading ? (
                   Array(4).fill(0).map((_, i) => (
                     <tr key={i}>{Array(7).fill(0).map((_, j) => <td key={j} className="px-6 py-4"><div className="h-4 bg-muted rounded animate-pulse" /></td>)}</tr>
                   ))
@@ -190,7 +190,7 @@ export default function QuotesDashboard() {
                           <Building2 className="w-4 h-4 text-primary" />
                         </div>
                         <div>
-                         <p className="font-semibold text-sm">{getClientDisplayName(clientMap[quote.client_id]) || "—"}</p>
+                         <p className="font-semibold text-sm">{clientMap[quote.client_id] ? getClientDisplayName(clientMap[quote.client_id]) : quote.client_id ? "Loading..." : "—"}</p>
                          {clientMap[quote.client_id]?.client_ref && (
                            <p className="text-xs text-muted-foreground font-mono">#{clientMap[quote.client_id].client_ref}</p>
                          )}
