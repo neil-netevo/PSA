@@ -67,6 +67,7 @@ export default function RecurringSchedules() {
   };
 
   const [invoiceTotals, setInvoiceTotals] = useState({});
+  const [showVatInc, setShowVatInc] = useState(() => localStorage.getItem("recurring_vat_inc") !== "false");
 
   const load = async () => {
     setLoading(true);
@@ -84,7 +85,7 @@ export default function RecurringSchedules() {
         const totalsMap = {};
         for (const id of invoiceIds) {
           const results = await base44.entities.Invoice.filter({ id });
-          if (results[0]) totalsMap[id] = results[0].total || 0;
+          if (results[0]) totalsMap[id] = { subtotal: results[0].subtotal || 0, total: results[0].total || 0 };
         }
         setInvoiceTotals(totalsMap);
       }
@@ -95,20 +96,32 @@ export default function RecurringSchedules() {
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
   
-  const calculateAmount = (s) => {
-    // Try line_items snapshot first
+  // Returns { exVat, incVat }
+  const calculateAmounts = (s) => {
     if (s.line_items && s.line_items.length > 0) {
-      const fromItems = s.line_items.reduce((sum, item) => {
-        const lineTotal = item.total_price ?? item.total ?? ((item.quantity || 1) * (item.unit_price || item.sell_price || item.price || 0));
-        return sum + lineTotal;
-      }, 0);
-      if (fromItems > 0) return fromItems;
+      let exVat = 0, incVat = 0;
+      for (const item of s.line_items) {
+        const qty = item.quantity || 1;
+        const unitPrice = item.unit_price || item.sell_price || item.price || 0;
+        const lineEx = item.total_price ?? (qty * unitPrice);
+        const vatRate = item.vat_rate ?? 20;
+        const lineInc = item.total_price_inc_vat ?? (lineEx * (1 + vatRate / 100));
+        exVat += lineEx;
+        incVat += lineInc;
+      }
+      if (exVat > 0 || incVat > 0) return { exVat, incVat };
     }
-    // Fall back to template invoice total
+    // Fall back to template invoice totals
     if (s.reference_entity_id && invoiceTotals[s.reference_entity_id]) {
-      return invoiceTotals[s.reference_entity_id];
+      const t = invoiceTotals[s.reference_entity_id];
+      return { exVat: t.subtotal || 0, incVat: t.total || 0 };
     }
-    return 0;
+    return { exVat: 0, incVat: 0 };
+  };
+
+  const calculateAmount = (s) => {
+    const { exVat, incVat } = calculateAmounts(s);
+    return showVatInc ? incVat : exVat;
   };
 
   // Convert a schedule's per-run amount to monthly equivalent
@@ -319,6 +332,16 @@ export default function RecurringSchedules() {
           <RefreshCw className="h-6 w-6 text-primary" /> Recurring Schedules
         </h1>
         <div className="flex gap-2">
+          <button
+            onClick={() => {
+              const next = !showVatInc;
+              setShowVatInc(next);
+              localStorage.setItem("recurring_vat_inc", String(next));
+            }}
+            className="text-xs px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted transition-colors font-medium text-muted-foreground"
+          >
+            {showVatInc ? "Inc. VAT" : "Ex. VAT"}
+          </button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">
@@ -348,12 +371,12 @@ export default function RecurringSchedules() {
         <div className="bg-card border border-border rounded-xl p-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Monthly Recurring Revenue</p>
           <p className="text-2xl font-bold text-foreground">£{totalMonthly.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          <p className="text-xs text-muted-foreground mt-1">Active schedules only</p>
+          <p className="text-xs text-muted-foreground mt-1">Active schedules · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
         </div>
         <div className="bg-card border border-border rounded-xl p-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Annual Recurring Revenue</p>
           <p className="text-2xl font-bold text-primary">£{totalAnnual.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          <p className="text-xs text-muted-foreground mt-1">Active schedules only</p>
+          <p className="text-xs text-muted-foreground mt-1">Active schedules · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
         </div>
       </div>
 
