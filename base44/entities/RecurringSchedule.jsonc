@@ -49,6 +49,21 @@
       "default": false,
       "description": "When true, re-fetch current product sell prices when generating each invoice. When false, use the prices captured at schedule creation."
     },
+    "discount_type": {
+      "type": "string",
+      "title": "Discount Type",
+      "enum": [
+        "none",
+        "percentage",
+        "fixed"
+      ],
+      "default": "none"
+    },
+    "discount_value": {
+      "type": "number",
+      "title": "Discount Value",
+      "default": 0
+    },
     "frequency": {
       "type": "string",
       "title": "Frequency",

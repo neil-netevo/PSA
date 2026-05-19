@@ -308,7 +308,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                       <Package className="h-3.5 w-3.5 text-blue-500" />
                       Line Items ({form.line_items.length})
                     </span>
-                    <span className="text-xs text-muted-foreground">Total: £{totals.total.toFixed(2)}</span>
+                    <span className="text-xs text-muted-foreground">Total: £{totals.total.toFixed(2)}{totals.discount > 0 ? ` (after discount)` : ""}</span>
                   </div>
                   <div className="divide-y divide-border max-h-48 overflow-y-auto">
                     {form.line_items.map((item, idx) => (
@@ -331,10 +331,40 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                       </div>
                     ))}
                   </div>
-                  <div className="px-3 py-2 bg-muted/50 flex justify-end gap-4 text-xs text-muted-foreground border-t border-border">
-                    <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
-                    <span>VAT: £{totals.vat.toFixed(2)}</span>
-                    <span className="font-bold text-foreground">Total: £{totals.total.toFixed(2)}</span>
+                  <div className="px-3 py-2 bg-muted/50 border-t border-border space-y-1.5">
+                    {/* Discount controls */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground w-20 flex-shrink-0">Discount</span>
+                      <select
+                        value={form.discount_type}
+                        onChange={e => set('discount_type', e.target.value)}
+                        className="bg-background border border-input text-foreground text-xs rounded px-2 py-1"
+                      >
+                        <option value="none">None</option>
+                        <option value="percentage">% Percentage</option>
+                        <option value="fixed">£ Fixed Amount</option>
+                      </select>
+                      {form.discount_type !== 'none' && (
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={form.discount_value || ""}
+                          onChange={e => set('discount_value', parseFloat(e.target.value) || 0)}
+                          placeholder={form.discount_type === 'percentage' ? "e.g. 10" : "e.g. 5.00"}
+                          className="h-7 w-24 text-xs"
+                        />
+                      )}
+                      {form.discount_type !== 'none' && totals.discount > 0 && (
+                        <span className="text-xs text-red-600 ml-auto">−£{totals.discount.toFixed(2)}</span>
+                      )}
+                    </div>
+                    <div className="flex justify-end gap-4 text-xs text-muted-foreground">
+                      <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
+                      {totals.discount > 0 && <span className="text-red-600">Discount: −£{totals.discount.toFixed(2)}</span>}
+                      <span>VAT: £{totals.vat.toFixed(2)}</span>
+                      <span className="font-bold text-foreground">Total: £{totals.total.toFixed(2)}</span>
+                    </div>
                   </div>
                 </div>
               )}
