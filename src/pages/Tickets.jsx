@@ -367,6 +367,15 @@ export default function Tickets() {
     setBoardColOrder(next);
   };
 
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
+        <div className="w-8 h-8 border-4 border-muted border-t-primary rounded-full animate-spin" />
+        <span className="text-sm font-medium">Fetching tickets...</span>
+      </div>
+    );
+  }
+
   if (view === "board") {
     return (
       <div className="p-4 space-y-3 h-full flex flex-col overflow-hidden">
