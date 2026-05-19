@@ -30,6 +30,11 @@
         "type": "object"
       }
     },
+    "ticket_template": {
+      "type": "object",
+      "title": "Ticket Template",
+      "description": "Template fields used when generating recurring tickets"
+    },
     "invoice_notes": {
       "type": "string",
       "title": "Invoice Notes"
@@ -102,9 +107,13 @@
       "title": "Send Email Notification",
       "default": false
     },
-    "notify_email": {
-      "type": "string",
-      "title": "Notification Email"
+    "notify_emails": {
+      "type": "array",
+      "title": "Notification Emails",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of email addresses to send notifications to (client contacts and/or manual addresses)"
     }
   },
   "required": [

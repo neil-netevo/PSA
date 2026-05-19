@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useDraggable } from "@/hooks/useDraggable";
 import { base44 } from "@/api/base44Client";
-import { X, RefreshCw, Mail, Package, AlertCircle, Trash2, Plus } from "lucide-react";
+import { X, RefreshCw, Mail, Package, AlertCircle, Trash2, Plus, FileText, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -38,7 +38,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
   const [form, setForm] = useState({
     name: schedule?.name || "",
     client_id: schedule?.client_id || "",
-    reference_entity_type: "Invoice",
+    reference_entity_type: schedule?.reference_entity_type || "Invoice",
     reference_entity_id: schedule?.reference_entity_id || "",
     line_items: schedule?.line_items || [],
     invoice_notes: schedule?.invoice_notes || "",
@@ -46,6 +46,14 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     discount_type: schedule?.discount_type || "none",
     discount_value: schedule?.discount_value || 0,
     keep_prices_updated: schedule?.keep_prices_updated ?? false,
+    // Ticket-specific fields
+    ticket_template: schedule?.ticket_template || {
+      title: "",
+      ticket_type: "Managed Services",
+      priority: "Normal",
+      description: "",
+      assigned_to: "",
+    },
     frequency: schedule?.frequency || "Monthly",
     interval: schedule?.interval || 1,
     start_date: schedule?.start_date || new Date().toISOString().split('T')[0],
@@ -76,12 +84,10 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           setForm(f => ({ ...f, notify_email: found.email }));
         }
       }
-      // If editing an existing schedule, load the source invoice for display
-      if (schedule?.reference_entity_id) {
+      if (schedule?.reference_entity_id && schedule?.reference_entity_type === "Invoice") {
         const existing = inv.find(i => i.id === schedule.reference_entity_id);
         if (existing) {
           setSourceInvoice(existing);
-          // Also snapshot the line items for display
           const snapshot = (existing.items || []).map(item => ({
             description: item.description || item.name || "",
             short_description: item.short_description || "",
@@ -98,6 +104,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
   }, []);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const setTicketField = (k, v) => setForm(f => ({ ...f, ticket_template: { ...f.ticket_template, [k]: v } }));
 
   const handleAddProduct = (product) => {
     const qty = manualQty || 1;
@@ -121,19 +128,13 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     ? form.day_of_week.filter(x => x !== d)
     : [...form.day_of_week, d]);
 
-  // When user picks a source invoice, capture its line items as snapshot
   const handleInvoiceSelect = async (invoiceId) => {
     set('reference_entity_id', invoiceId);
-    if (!invoiceId) {
-      setSourceInvoice(null);
-      set('line_items', []);
-      return;
-    }
+    if (!invoiceId) { setSourceInvoice(null); set('line_items', []); return; }
     setLoadingInvoice(true);
     const inv = invoices.find(i => i.id === invoiceId) || await base44.entities.Invoice.filter({ id: invoiceId }).then(r => r[0]);
     if (inv) {
       setSourceInvoice(inv);
-      // Snapshot the line items (with all price data)
       const snapshot = (inv.items || []).map(item => ({
         description: item.description || item.name || "",
         short_description: item.short_description || "",
@@ -155,20 +156,26 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     const discountAmount = discountType === "percentage" ? (subtotal * (parseFloat(discountValue) || 0) / 100) : (discountType === "fixed" ? (parseFloat(discountValue) || 0) : 0);
     const subtotalAfterDiscount = subtotal - discountAmount;
     const vat = subtotalAfterDiscount * 0.20;
-    return { 
-      subtotal: Math.round(subtotal * 100) / 100, 
+    return {
+      subtotal: Math.round(subtotal * 100) / 100,
       discount: Math.round(discountAmount * 100) / 100,
       subtotal_after_discount: Math.round(subtotalAfterDiscount * 100) / 100,
-      vat: Math.round(vat * 100) / 100, 
-      total: Math.round((subtotalAfterDiscount + vat) * 100) / 100 
+      vat: Math.round(vat * 100) / 100,
+      total: Math.round((subtotalAfterDiscount + vat) * 100) / 100
     };
   };
 
   const totals = calcTotals(form.line_items, form.discount_type, form.discount_value);
 
+  const isTicket = form.reference_entity_type === "Ticket";
+
   const save = async () => {
-    if (!form.line_items.length) {
+    if (!isTicket && !form.line_items.length) {
       alert("No line items — please select a source invoice first.");
+      return;
+    }
+    if (isTicket && !form.ticket_template?.title) {
+      alert("Please enter a ticket title.");
       return;
     }
     setSaving(true);
@@ -209,12 +216,31 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           {/* Schedule Name */}
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Schedule Name</label>
-            <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Monthly Hosting Invoice" />
+            <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Monthly Maintenance Check" />
+          </div>
+
+          {/* Type Selector */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-2 block">Schedule Type</label>
+            <div className="flex gap-2">
+              <button
+                onClick={() => set('reference_entity_type', 'Invoice')}
+                className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors ${!isTicket ? 'bg-blue-50 border-blue-400 text-blue-700 dark:bg-blue-900/20 dark:border-blue-500/60' : 'border-border text-muted-foreground hover:bg-muted'}`}
+              >
+                <FileText className="h-4 w-4" /> Recurring Invoice
+              </button>
+              <button
+                onClick={() => set('reference_entity_type', 'Ticket')}
+                className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors ${isTicket ? 'bg-orange-50 border-orange-400 text-orange-700 dark:bg-orange-900/20 dark:border-orange-500/60' : 'border-border text-muted-foreground hover:bg-muted'}`}
+              >
+                <Ticket className="h-4 w-4" /> Recurring Ticket
+              </button>
+            </div>
           </div>
 
           {/* Client */}
           <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Client (optional)</label>
             <ClientSearchPicker
               selectedClient={selectedClient}
               onSelect={c => {
@@ -228,197 +254,143 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
             />
           </div>
 
-          {/* Source Invoice Picker */}
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Source Invoice</label>
-            <p className="text-xs text-muted-foreground mb-1.5">Select an existing invoice — its line items will be used as the recurring template.</p>
-            <select
-              value={form.reference_entity_id}
-              onChange={e => handleInvoiceSelect(e.target.value)}
-              className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2"
-            >
-              <option value="">— Select invoice —</option>
-              {clientInvoices.map(inv => (
-                <option key={inv.id} value={inv.id}>
-                  {inv.invoice_number || inv.id.slice(-6)} — {inv.invoice_date} — £{(inv.total || 0).toFixed(2)}
-                  {inv.status ? ` (${inv.status})` : ""}
-                </option>
-              ))}
-            </select>
-            {loadingInvoice && <p className="text-xs text-blue-500 mt-1">Loading invoice...</p>}
-          </div>
-
-          {/* Add Product Button */}
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShowProductPicker(true)}
-              className="gap-1.5 text-xs"
-            >
-              <Plus className="h-3.5 w-3.5" /> Add Product
-            </Button>
-            <span className="text-xs text-muted-foreground">or select from categories</span>
-          </div>
-
-          {/* Manual qty/price inputs */}
-          {showProductPicker && (
-            <div className="border border-border rounded-lg p-3 bg-muted/30 space-y-2">
-              <p className="text-xs font-medium text-foreground">Select a product, then set quantity and optional custom price:</p>
-              <div className="flex gap-2">
-                <div className="flex-1">
-                  <label className="text-xs text-muted-foreground mb-1 block">Quantity</label>
-                  <Input type="number" min={1} value={manualQty} onChange={e => setManualQty(parseInt(e.target.value) || 1)} className="h-8 text-sm" />
-                </div>
-                <div className="flex-1">
-                  <label className="text-xs text-muted-foreground mb-1 block">Custom Price (optional)</label>
-                  <Input type="number" step="0.01" value={manualPrice || ""} onChange={e => setManualPrice(e.target.value ? parseFloat(e.target.value) : null)} placeholder="Uses product price if empty" className="h-8 text-sm" />
-                </div>
+          {/* ── INVOICE TYPE FIELDS ── */}
+          {!isTicket && (
+            <>
+              {/* Source Invoice Picker */}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Source Invoice</label>
+                <p className="text-xs text-muted-foreground mb-1.5">Select an existing invoice — its line items will be used as the recurring template.</p>
+                <select
+                  value={form.reference_entity_id}
+                  onChange={e => handleInvoiceSelect(e.target.value)}
+                  className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2"
+                >
+                  <option value="">— Select invoice —</option>
+                  {clientInvoices.map(inv => (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.invoice_number || inv.id.slice(-6)} — {inv.invoice_date} — £{(inv.total || 0).toFixed(2)}
+                      {inv.status ? ` (${inv.status})` : ""}
+                    </option>
+                  ))}
+                </select>
+                {loadingInvoice && <p className="text-xs text-blue-500 mt-1">Loading invoice...</p>}
               </div>
-            </div>
-          )}
 
-          {/* Line Items Preview */}
-          {form.line_items.length > 0 && (
-            <div className="border border-border rounded-lg overflow-hidden">
-              <div className="flex items-center justify-between px-3 py-2 bg-muted border-b border-border">
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <Package className="h-3.5 w-3.5 text-blue-500" />
-                  Line Items ({form.line_items.length})
-                </span>
-                <span className="text-xs text-muted-foreground">Total: £{totals.total.toFixed(2)}</span>
+              {/* Add Product Button */}
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowProductPicker(true)} className="gap-1.5 text-xs">
+                  <Plus className="h-3.5 w-3.5" /> Add Product
+                </Button>
+                <span className="text-xs text-muted-foreground">or select from categories</span>
               </div>
-              <div className="divide-y divide-border max-h-48 overflow-y-auto">
-                {form.line_items.map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between px-3 py-2 text-xs group">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-foreground truncate">{item.description}</p>
-                      {item.short_description && <p className="text-muted-foreground truncate">{item.short_description}</p>}
+
+              {showProductPicker && (
+                <div className="border border-border rounded-lg p-3 bg-muted/30 space-y-2">
+                  <p className="text-xs font-medium text-foreground">Select a product, then set quantity and optional custom price:</p>
+                  <div className="flex gap-2">
+                    <div className="flex-1">
+                      <label className="text-xs text-muted-foreground mb-1 block">Quantity</label>
+                      <Input type="number" min={1} value={manualQty} onChange={e => setManualQty(parseInt(e.target.value) || 1)} className="h-8 text-sm" />
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => {
-                            const newItems = [...form.line_items];
-                            newItems[idx] = { ...item, qty: Math.max(1, (item.qty || 1) - 1) };
-                            set('line_items', newItems);
-                          }}
-                          className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs"
-                          title="Decrease quantity"
-                        >
-                          −
-                        </button>
-                        <Input
-                          type="number"
-                          min={1}
-                          value={item.qty || 1}
-                          onChange={e => {
-                            const newItems = [...form.line_items];
-                            newItems[idx] = { ...item, qty: parseInt(e.target.value) || 1 };
-                            set('line_items', newItems);
-                          }}
-                          className="h-6 w-12 text-xs text-center"
-                        />
-                        <button
-                          onClick={() => {
-                            const newItems = [...form.line_items];
-                            newItems[idx] = { ...item, qty: (item.qty || 1) + 1 };
-                            set('line_items', newItems);
-                          }}
-                          className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs"
-                          title="Increase quantity"
-                        >
-                          +
-                        </button>
-                      </div>
-                      <span className="font-medium text-foreground w-16 text-right">£{((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
-                      <button
-                        onClick={() => set('line_items', form.line_items.filter((_, i) => i !== idx))}
-                        className="text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Remove item"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                    <div className="flex-1">
+                      <label className="text-xs text-muted-foreground mb-1 block">Custom Price (optional)</label>
+                      <Input type="number" step="0.01" value={manualPrice || ""} onChange={e => setManualPrice(e.target.value ? parseFloat(e.target.value) : null)} placeholder="Uses product price if empty" className="h-8 text-sm" />
                     </div>
                   </div>
-                ))}
-              </div>
-              <div className="px-3 py-2 bg-muted/50 flex justify-end gap-4 text-xs text-muted-foreground border-t border-border">
-                <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
-                <span>VAT: £{totals.vat.toFixed(2)}</span>
-                <span className="font-bold text-foreground">Total: £{totals.total.toFixed(2)}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Discount Field */}
-          {form.line_items.length > 0 && (
-            <div className="border border-border rounded-lg p-3 space-y-3 bg-muted/30">
-              <div className="flex items-center gap-2">
-                <label className="text-sm font-medium text-foreground">Discount</label>
-                <select
-                  value={form.discount_type}
-                  onChange={e => set('discount_type', e.target.value)}
-                  className="bg-background border border-input text-foreground text-sm rounded-md px-2 py-1.5 h-8"
-                >
-                  <option value="none">No Discount</option>
-                  <option value="percentage">Percentage %</option>
-                  <option value="fixed">Fixed Amount £</option>
-                </select>
-              </div>
-              {form.discount_type !== "none" && (
-                <div>
-                  <Input
-                    type="number"
-                    step={form.discount_type === "percentage" ? "0.1" : "0.01"}
-                    value={form.discount_value}
-                    onChange={e => set('discount_value', e.target.value)}
-                    placeholder={form.discount_type === "percentage" ? "Enter percentage" : "Enter amount"}
-                    className="h-9 text-sm"
-                  />
                 </div>
               )}
-              <div className="flex justify-end gap-4 text-xs text-muted-foreground pt-2 border-t border-border">
-                <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
-                {form.discount_type !== "none" && (
-                  <span className="text-green-600">Discount: -£{totals.discount.toFixed(2)}</span>
-                )}
-                <span>After Discount: £{totals.subtotal_after_discount.toFixed(2)}</span>
-                <span>VAT (20%): £{totals.vat.toFixed(2)}</span>
-                <span className="font-bold text-foreground">Total: £{totals.total.toFixed(2)}</span>
-              </div>
-            </div>
-          )}
 
-          {/* Keep Prices Updated toggle */}
-          {form.line_items.length > 0 && (
-            <div className={`border rounded-lg p-3 space-y-1 ${form.keep_prices_updated ? "border-amber-300 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-700/40" : "border-border bg-muted/30"}`}>
-              <div className="flex items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  id="keep_prices_updated"
-                  checked={form.keep_prices_updated}
-                  onChange={e => set('keep_prices_updated', e.target.checked)}
-                  className="rounded mt-0.5"
-                />
-                <div>
-                  <label htmlFor="keep_prices_updated" className="text-sm font-medium text-foreground cursor-pointer">
-                    Keep prices up to date
-                  </label>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {form.keep_prices_updated
-                      ? "Each generated invoice will use the current product sell price at that time."
-                      : "Each generated invoice will use the prices captured now (£" + totals.total.toFixed(2) + " total)."}
-                  </p>
-                </div>
-              </div>
-              {form.keep_prices_updated && (
-                <div className="flex items-start gap-1.5 mt-1">
-                  <AlertCircle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
-                  <p className="text-xs text-amber-700 dark:text-amber-400">Price changes in your product catalogue will automatically apply to future invoices from this schedule.</p>
+              {form.line_items.length > 0 && (
+                <div className="border border-border rounded-lg overflow-hidden">
+                  <div className="flex items-center justify-between px-3 py-2 bg-muted border-b border-border">
+                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <Package className="h-3.5 w-3.5 text-blue-500" />
+                      Line Items ({form.line_items.length})
+                    </span>
+                    <span className="text-xs text-muted-foreground">Total: £{totals.total.toFixed(2)}</span>
+                  </div>
+                  <div className="divide-y divide-border max-h-48 overflow-y-auto">
+                    {form.line_items.map((item, idx) => (
+                      <div key={idx} className="flex items-center justify-between px-3 py-2 text-xs group">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-foreground truncate">{item.description}</p>
+                          {item.short_description && <p className="text-muted-foreground truncate">{item.short_description}</p>}
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                          <div className="flex items-center gap-1">
+                            <button onClick={() => { const n = [...form.line_items]; n[idx] = { ...item, qty: Math.max(1, (item.qty || 1) - 1) }; set('line_items', n); }} className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs">−</button>
+                            <Input type="number" min={1} value={item.qty || 1} onChange={e => { const n = [...form.line_items]; n[idx] = { ...item, qty: parseInt(e.target.value) || 1 }; set('line_items', n); }} className="h-6 w-12 text-xs text-center" />
+                            <button onClick={() => { const n = [...form.line_items]; n[idx] = { ...item, qty: (item.qty || 1) + 1 }; set('line_items', n); }} className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs">+</button>
+                          </div>
+                          <span className="font-medium text-foreground w-16 text-right">£{((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
+                          <button onClick={() => set('line_items', form.line_items.filter((_, i) => i !== idx))} className="text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="px-3 py-2 bg-muted/50 flex justify-end gap-4 text-xs text-muted-foreground border-t border-border">
+                    <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
+                    <span>VAT: £{totals.vat.toFixed(2)}</span>
+                    <span className="font-bold text-foreground">Total: £{totals.total.toFixed(2)}</span>
+                  </div>
                 </div>
               )}
+
+              {form.line_items.length > 0 && (
+                <div className={`border rounded-lg p-3 space-y-1 ${form.keep_prices_updated ? "border-amber-300 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-700/40" : "border-border bg-muted/30"}`}>
+                  <div className="flex items-start gap-2.5">
+                    <input type="checkbox" id="keep_prices_updated" checked={form.keep_prices_updated} onChange={e => set('keep_prices_updated', e.target.checked)} className="rounded mt-0.5" />
+                    <div>
+                      <label htmlFor="keep_prices_updated" className="text-sm font-medium text-foreground cursor-pointer">Keep prices up to date</label>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {form.keep_prices_updated ? "Each generated invoice will use the current product sell price at that time." : `Each generated invoice will use the prices captured now (£${totals.total.toFixed(2)} total).`}
+                      </p>
+                    </div>
+                  </div>
+                  {form.keep_prices_updated && (
+                    <div className="flex items-start gap-1.5 mt-1">
+                      <AlertCircle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <p className="text-xs text-amber-700 dark:text-amber-400">Price changes in your product catalogue will automatically apply to future invoices from this schedule.</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ── TICKET TYPE FIELDS ── */}
+          {isTicket && (
+            <div className="border border-orange-200 dark:border-orange-700/40 rounded-lg p-4 space-y-3 bg-orange-50/50 dark:bg-orange-900/10">
+              <p className="text-xs font-semibold text-orange-700 dark:text-orange-400 flex items-center gap-1.5"><Ticket className="h-3.5 w-3.5" />Ticket Template</p>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Title *</label>
+                <Input value={form.ticket_template.title} onChange={e => setTicketField('title', e.target.value)} placeholder="e.g. Monthly Maintenance Check" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>
+                  <select value={form.ticket_template.ticket_type} onChange={e => setTicketField('ticket_type', e.target.value)} className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+                    {["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects", "Onboarding"].map(t => <option key={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Priority</label>
+                  <select value={form.ticket_template.priority} onChange={e => setTicketField('priority', e.target.value)} className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+                    {["Critical", "High", "Normal", "Low"].map(p => <option key={p}>{p}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Assigned To</label>
+                <Input value={form.ticket_template.assigned_to || ""} onChange={e => setTicketField('assigned_to', e.target.value)} placeholder="e.g. john@company.com" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Description / Instructions</label>
+                <textarea value={form.ticket_template.description || ""} onChange={e => setTicketField('description', e.target.value)} rows={3} placeholder="Describe what needs to be done..." className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2 resize-none" />
+              </div>
             </div>
           )}
 
@@ -426,8 +398,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Frequency</label>
-              <select value={form.frequency} onChange={e => set('frequency', e.target.value)}
-                className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+              <select value={form.frequency} onChange={e => set('frequency', e.target.value)} className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
                 {["Daily", "Weekly", "Monthly", "Annually"].map(f => <option key={f}>{f}</option>)}
               </select>
             </div>
@@ -463,15 +434,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Start Date</label>
               <div className="flex gap-2">
                 <Input type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} className="flex-1" />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => set('start_date', new Date().toISOString().split('T')[0])}
-                  className="text-xs"
-                >
-                  Today
-                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => set('start_date', new Date().toISOString().split('T')[0])} className="text-xs">Today</Button>
               </div>
             </div>
             <div>
@@ -490,18 +453,13 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
             <div className="flex items-center gap-2">
               <input type="checkbox" id="send_notification" checked={form.send_notification} onChange={e => set('send_notification', e.target.checked)} className="rounded" />
               <label htmlFor="send_notification" className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                <Mail className="h-3.5 w-3.5 text-blue-500" /> Send email to client when invoice is generated
+                <Mail className="h-3.5 w-3.5 text-blue-500" /> Send email notification when {isTicket ? "ticket is created" : "invoice is generated"}
               </label>
             </div>
             {form.send_notification && (
               <div>
                 <label className="text-xs font-medium text-muted-foreground block mb-1">Notification Email</label>
-                <Input
-                  type="email"
-                  value={form.notify_email}
-                  onChange={e => set('notify_email', e.target.value)}
-                  placeholder="client@example.com"
-                />
+                <Input type="email" value={form.notify_email} onChange={e => set('notify_email', e.target.value)} placeholder="client@example.com" />
               </div>
             )}
           </div>
@@ -512,7 +470,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
           <Button
             className="bg-blue-600 hover:bg-blue-700 text-white"
             onClick={save}
-            disabled={saving || !form.name || !form.line_items.length}
+            disabled={saving || !form.name || (!isTicket && !form.line_items.length) || (isTicket && !form.ticket_template?.title)}
           >
             {saving ? "Saving..." : "Save Schedule"}
           </Button>
@@ -520,10 +478,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
       </div>
 
       {showProductPicker && (
-        <ProductPickerModal
-          onSelect={handleAddProduct}
-          onClose={() => setShowProductPicker(false)}
-        />
+        <ProductPickerModal onSelect={handleAddProduct} onClose={() => setShowProductPicker(false)} />
       )}
     </div>
   );

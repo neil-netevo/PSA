@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2 } from "lucide-react";
+import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -201,6 +201,34 @@ export default function RecurringSchedules() {
     }
   };
 
+  const generateTicketFromSchedule = async (s) => {
+    if (s.reference_entity_type !== "Ticket") return;
+    const tmpl = s.ticket_template || {};
+    if (!tmpl.title) { alert("This schedule has no ticket template configured. Please edit the schedule."); return; }
+    setGeneratingInvoice(s.id); // reuse loading state
+    try {
+      const res = await base44.functions.invoke("getNextTicketNumber", {});
+      const ticketNumber = res.data?.ticket_number || `TKT-${Date.now().toString().slice(-6)}`;
+      await base44.entities.Ticket.create({
+        ticket_number: ticketNumber,
+        title: tmpl.title,
+        ticket_type: tmpl.ticket_type || "Managed Services",
+        priority: tmpl.priority || "Normal",
+        description: tmpl.description || "",
+        assigned_to: tmpl.assigned_to || "",
+        status: "New",
+        client_id: s.client_id || "",
+        is_recurring: true,
+        recurring_schedule_id: s.id,
+      });
+      await base44.entities.RecurringSchedule.update(s.id, { last_run_date: new Date().toISOString().split("T")[0] });
+      load();
+      alert(`Ticket "${tmpl.title}" created successfully.`);
+    } finally {
+      setGeneratingInvoice(null);
+    }
+  };
+
   const generateInvoiceFromSchedule = async (s) => {
     if (s.reference_entity_type !== "Invoice") {
       alert("Only Invoice-type schedules can generate invoices here.");
@@ -360,6 +388,15 @@ export default function RecurringSchedules() {
                           {generatingInvoice === s.id ? "..." : "Invoice"}
                         </Button>
                       </>
+                    )}
+                    {s.reference_entity_type === "Ticket" && (
+                      <Button variant="ghost" size="sm" className="h-7 text-xs text-orange-600 hover:text-orange-700"
+                        disabled={generatingInvoice === s.id}
+                        onClick={() => generateTicketFromSchedule(s)}
+                        title="Generate ticket from this template">
+                        <Ticket className="h-3.5 w-3.5 mr-1" />
+                        {generatingInvoice === s.id ? "..." : "Ticket"}
+                      </Button>
                     )}
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleActive(s)}>
                       {s.is_active
