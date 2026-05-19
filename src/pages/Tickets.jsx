@@ -150,14 +150,9 @@ export default function Tickets() {
 
   const load = () => {
     setLoading(true);
-    // Always exclude resolved statuses by default (unless they're explicitly selected in the status filter)
-    const ticketPromise = base44.entities.Ticket.filter(
-      { status: { $nin: RESOLVED_STATUSES } },
-      "-created_date",
-      2000
-    );
-    // Load tickets first so the list renders immediately, then clients arrive for name resolution
-    ticketPromise.then(t => { setTickets(t); setLoading(false); });
+    // Fetch all tickets, filter resolved client-side
+    base44.entities.Ticket.list("-created_date", 5000)
+      .then(t => { setTickets(t); setLoading(false); });
     base44.entities.Client.list().then(c => setClients(c));
   };
   
@@ -295,7 +290,7 @@ export default function Tickets() {
              getClientName(t.client_id).toLowerCase().includes(q);
     })
     .filter(t => typeFilter === "All" || t.ticket_type === typeFilter)
-    .filter(t => statusFilter.length === 0 || statusFilter.includes(t.status))
+    .filter(t => statusFilter.length === 0 ? !RESOLVED_STATUSES.includes(t.status) : statusFilter.includes(t.status))
     .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
     .filter(t => {
       if (assigneeFilter === "All") return true;
