@@ -52,7 +52,7 @@ export default function QuotesDashboard() {
 
   const { data: clients = [], isLoading: clientsLoading } = useQuery({
     queryKey: ["clients-for-quotes"],
-    queryFn: () => base44.entities.Client.list("company_name", 2000),
+    queryFn: () => base44.entities.Client.list("created_date", 5000),
   });
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
