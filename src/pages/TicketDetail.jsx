@@ -762,8 +762,8 @@ function CommsSection({ ticketId, ticket, client, onStatusChange, onNotesCountCh
           })}
         </div>
         <div className="p-3 space-y-2">
-          {/* Workflow stage selector - available in SMS, Email, and Workflow tabs */}
-          {(noteType === "sms" || noteType === "email" || noteType === "workflow") && (
+          {/* Workflow stage selector - available on all tabs */}
+          {(noteType === "sms" || noteType === "email" || noteType === "workflow" || noteType === "private" || noteType === "public") && (
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">Stage:</span>
               <select
