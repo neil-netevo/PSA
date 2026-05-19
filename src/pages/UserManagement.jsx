@@ -34,21 +34,26 @@ export default function UserManagement() {
     try {
       const me = await base44.auth.me();
       setCurrentUser(me);
-      const role = (me?.role || "").toLowerCase();
-      if (role !== "admin" && role !== "super admin") {
+      const platformRole = (me?.role || "").toLowerCase();
+
+      // Fetch permissions first so we can check the app-level role
+      const p = await base44.entities.UserPermission.list();
+      setPermissions(p);
+
+      const myPerm = p.find(x => x.user_email === me?.email);
+      const appRole = (myPerm?.role || "").toLowerCase();
+
+      // Allow access if platform admin OR app role is Admin/Super Admin
+      const allowed = platformRole === "admin" || appRole === "admin" || appRole === "super admin";
+      if (!allowed) {
         setUnauthorized(true);
         setLoading(false);
         return;
       }
-      // Fetch users and permissions in parallel; if User.list() fails (permissions), fall back to just current user
-      const [u, p] = await Promise.allSettled([
-        base44.entities.User.list(),
-        base44.entities.UserPermission.list(),
-      ]);
-      setUsers(u.status === "fulfilled" ? u.value : [me]);
-      setPermissions(p.status === "fulfilled" ? p.value : []);
+
+      const u = await base44.entities.User.list();
+      setUsers(u);
     } catch {
-      // Don't mark unauthorized — admin user should always see the page
       setUsers([]);
       setPermissions([]);
     }
