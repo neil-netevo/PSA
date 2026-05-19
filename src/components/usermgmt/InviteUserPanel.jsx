@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { ROLES, ROLE_DEFAULTS } from "./RolePermissionsMatrix";
 
 const ROLE_DESCRIPTIONS = {
+  "Super Admin": "Unrestricted access to everything — highest privilege level",
   Admin: "Full access to all modules and settings",
   Manager: "Access to most modules, no settings or security",
   Technician: "Clients, tickets, assets, RMM and security",
@@ -15,6 +16,7 @@ const ROLE_DESCRIPTIONS = {
 };
 
 const ROLE_COLORS = {
+  "Super Admin": "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
   Admin: "bg-red-500/10 text-red-600 border-red-500/20",
   Manager: "bg-purple-500/10 text-purple-600 border-purple-500/20",
   Technician: "bg-blue-500/10 text-blue-600 border-blue-500/20",
@@ -38,7 +40,7 @@ export default function InviteUserPanel({ onInvited }) {
     setLoading(true);
     setStatus(null);
     try {
-      await base44.users.inviteUser(email, role === "Admin" ? "admin" : "user");
+      await base44.users.inviteUser(email, (role === "Admin" || role === "Super Admin") ? "admin" : "user");
       await base44.entities.UserPermission.create({
         user_email: email,
         role,

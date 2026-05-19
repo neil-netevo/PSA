@@ -10,6 +10,7 @@
       "type": "string",
       "title": "Role",
       "enum": [
+        "Super Admin",
         "Admin",
         "Technician",
         "Manager",

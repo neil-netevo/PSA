@@ -10,6 +10,7 @@ import { ROLES } from "@/components/usermgmt/RolePermissionsMatrix";
 import { ROLE_COLORS } from "@/components/usermgmt/InviteUserPanel";
 
 const ROLE_STATS_CONFIG = [
+  { role: "Super Admin", color: "text-yellow-600", bg: "bg-yellow-500/10", border: "border-yellow-500/20" },
   { role: "Admin",      color: "text-red-600",    bg: "bg-red-500/10",    border: "border-red-500/20" },
   { role: "Manager",    color: "text-purple-600",  bg: "bg-purple-500/10", border: "border-purple-500/20" },
   { role: "Technician", color: "text-blue-600",    bg: "bg-blue-500/10",   border: "border-blue-500/20" },
@@ -34,7 +35,7 @@ export default function UserManagement() {
       const me = await base44.auth.me();
       setCurrentUser(me);
       const role = (me?.role || "").toLowerCase();
-      if (role !== "admin") {
+      if (role !== "admin" && role !== "super admin") {
         setUnauthorized(true);
         setLoading(false);
         return;
@@ -107,7 +108,7 @@ export default function UserManagement() {
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-6xl mx-auto px-6 py-6 space-y-6">
         {/* Role stats strip */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+        <div className="grid grid-cols-3 sm:grid-cols-7 gap-3">
           {ROLE_STATS_CONFIG.map(({ role, color, bg, border }) => (
             <button
               key={role}

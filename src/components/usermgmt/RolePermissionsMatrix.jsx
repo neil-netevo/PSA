@@ -25,9 +25,10 @@ const MODULES = [
   { key: "notifications", label: "Notifications" },
 ];
 
-const ROLES = ["Admin", "Manager", "Technician", "Billing", "ReadOnly", "EPOS"];
+const ROLES = ["Super Admin", "Admin", "Manager", "Technician", "Billing", "ReadOnly", "EPOS"];
 
 const ROLE_DEFAULTS = {
+  "Super Admin": { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:true, quotes:true, invoices:true, contracts:true, recurring:true, reports:true, security:true, settings:true, users:true, crm:true, vendors:true, parts_orders:true, calendar:true, missed_calls:true, campaigns:true, notifications:true },
   Admin:         { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:true, quotes:true, invoices:true, contracts:true, recurring:true, reports:true, security:true, settings:true, users:true, crm:true, vendors:true, parts_orders:true, calendar:true, missed_calls:true, campaigns:true, notifications:true },
   Manager:       { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:false, quotes:true, invoices:true, contracts:true, recurring:true, reports:true, security:false, settings:false, users:false, crm:true, vendors:true, parts_orders:true, calendar:true, missed_calls:true, campaigns:true, notifications:true },
   Technician:    { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:false, epos:false, quotes:false, invoices:false, contracts:false, recurring:false, reports:false, security:true, settings:false, users:false, crm:false, vendors:false, parts_orders:true, calendar:true, missed_calls:false, campaigns:false, notifications:true },

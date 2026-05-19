@@ -10,8 +10,8 @@ export function canAccessClient(user, userPermission, client) {
 
   const role = userPermission?.role || user.role || 'Technician';
 
-  // Admin, Manager, Technician can access all clients
-  if (['Admin', 'Manager', 'Technician'].includes(role)) {
+  // Super Admin, Admin, Manager, Technician can access all clients
+  if (['Super Admin', 'Admin', 'Manager', 'Technician'].includes(role)) {
     return true;
   }
 
