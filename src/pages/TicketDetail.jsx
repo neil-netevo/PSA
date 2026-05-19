@@ -26,6 +26,7 @@ import { Link2 } from "lucide-react";
 import VaultPanel from "@/components/vault/VaultPanel";
 import TicketAttachments from "@/components/tickets/TicketAttachments";
 import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibleSection";
+import AccessoriesField from "@/components/tickets/AccessoriesField";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 
@@ -991,7 +992,7 @@ export default function TicketDetail() {
   const [draggedSection, setDraggedSection] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
     if (sectionPrefs?.order) return sectionPrefs.order;
-    return ["ticket_parts", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+    return ["ticket_parts", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
   });
 
   useEffect(() => {
@@ -1457,10 +1458,11 @@ export default function TicketDetail() {
 
           {/* ── Sections in user-defined order ── */}
           {sectionOrder.map(sectionId => {
-            if (sectionId === "ticket_intake" && ticket.ticket_type !== "Workshop Repair") return null;
+            if ((sectionId === "ticket_intake" || sectionId === "ticket_accessories") && ticket.ticket_type !== "Workshop Repair") return null;
             
             const config = {
               ticket_parts: { icon: Package, title: "Parts & Services", color: "text-orange-500", defaultOpen: true },
+              ticket_accessories: { icon: Monitor, title: "Items Left with Asset", color: "text-blue-500", defaultOpen: true },
               ticket_intake: { icon: ClipboardList, title: "Customer Intake Form", color: "text-green-600", defaultOpen: true },
               ticket_comms: { icon: MessageSquare, title: "Communications & Notes", color: "text-green-500", defaultOpen: true },
               ticket_ai: { icon: Zap, title: "AI Recommendations", color: "text-purple-500", defaultOpen: false },
@@ -1471,8 +1473,10 @@ export default function TicketDetail() {
             const { icon, title, color, defaultOpen } = config[sectionId] || {};
             if (!icon) return null;
 
+            const accessoriesList = ticket.custom_fields?.accessories?.accessories || [];
             const badge = sectionId === "ticket_parts" ? 
               `${(ticket.parts || []).length} part${(ticket.parts || []).length !== 1 ? "s" : ""} · £${(ticket.parts || []).reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0).toFixed(2)}` :
+              sectionId === "ticket_accessories" ? (accessoriesList.length > 0 ? `${accessoriesList.length} item${accessoriesList.length !== 1 ? "s" : ""}` : "None") :
               sectionId === "ticket_intake" ? (intakeFormExists ? "Signed" : "Signature required") :
               sectionId === "ticket_comms" ? `${notesCount} note${notesCount !== 1 ? "s" : ""}` :
               sectionId === "ticket_ai" ? "Click to expand" :
@@ -1480,6 +1484,7 @@ export default function TicketDetail() {
                 `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` : undefined;
             
             const badgeGreen = (sectionId === "ticket_parts" && (ticket.parts || []).length > 0) ||
+              (sectionId === "ticket_accessories" && accessoriesList.length > 0) ||
               (sectionId === "ticket_intake" && intakeFormExists) ||
               (sectionId === "ticket_comms" && notesCount > 0) ||
               (sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0);
@@ -1509,6 +1514,12 @@ export default function TicketDetail() {
                       <ThirdPartyRepairSection ticket={ticket} />
                     </div>
                   </div>
+                )}
+                {sectionId === "ticket_accessories" && (
+                  <AccessoriesField
+                    value={ticket.custom_fields?.accessories || {}}
+                    onChange={val => set("custom_fields", { ...(ticket.custom_fields || {}), accessories: val })}
+                  />
                 )}
                 {sectionId === "ticket_intake" && (
                   <IntakeFormViewer
