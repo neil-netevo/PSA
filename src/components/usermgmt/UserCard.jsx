@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { ChevronDown, ChevronUp, Lock, RotateCcw, CheckSquare, Square, Pencil, Check, X, UserCog } from "lucide-react";
+import { ChevronDown, ChevronUp, Lock, RotateCcw, CheckSquare, Square, Pencil, Check, X, UserCog, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MODULES, ROLES, ROLE_DEFAULTS } from "@/components/usermgmt/RolePermissionsMatrix";
@@ -20,6 +20,7 @@ export default function UserCard({ user, permission, onRefresh, currentUserEmail
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingInfo, setEditingInfo] = useState(false);
+  const [expandedSubModules, setExpandedSubModules] = useState(null); // key of module whose sub-modules are shown
   const [infoVals, setInfoVals] = useState({
     full_name: user.full_name || "",
     username: user.username || "",
@@ -84,6 +85,22 @@ export default function UserCard({ user, permission, onRefresh, currentUserEmail
   };
 
   const allowedCount = MODULES.filter(m => modulePerms[m.key]).length;
+
+  const handleSubModuleToggle = async (subKey, value) => {
+    await updatePermission({ permissions: { ...modulePerms, [subKey]: value } });
+  };
+
+  const handleGrantAllSubModules = async (subModules) => {
+    const updates = {};
+    subModules.forEach(s => { updates[s.key] = true; });
+    await updatePermission({ permissions: { ...modulePerms, ...updates } });
+  };
+
+  const handleRevokeAllSubModules = async (subModules) => {
+    const updates = {};
+    subModules.forEach(s => { updates[s.key] = false; });
+    await updatePermission({ permissions: { ...modulePerms, ...updates } });
+  };
 
   const avatarColors = ["bg-blue-500", "bg-purple-500", "bg-green-500", "bg-orange-500", "bg-pink-500", "bg-cyan-500"];
   const avatarColor = avatarColors[user.email?.charCodeAt(0) % avatarColors.length] || "bg-blue-500";
@@ -182,19 +199,59 @@ export default function UserCard({ user, permission, onRefresh, currentUserEmail
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
             {MODULES.map(mod => {
               const allowed = modulePerms[mod.key] ?? (ROLE_DEFAULTS[role]?.[mod.key] ?? false);
+              const hasSubModules = mod.subModules && mod.subModules.length > 0;
+              const isSubExpanded = expandedSubModules === mod.key;
               return (
-                <button
-                  key={mod.key}
-                  onClick={() => handleModuleToggle(mod.key, !allowed)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border transition-all text-left ${
-                    allowed
-                      ? "bg-blue-500/10 border-blue-500/30 text-blue-600 hover:bg-blue-500/20"
-                      : "bg-background border-border text-muted-foreground hover:border-muted-foreground/40"
-                  }`}
-                >
-                  <div className={`h-2.5 w-2.5 rounded-full flex-shrink-0 ${allowed ? "bg-blue-500" : "bg-muted-foreground/30"}`} />
-                  {mod.label}
-                </button>
+                <div key={mod.key} className={hasSubModules && isSubExpanded ? "col-span-2 sm:col-span-3 lg:col-span-4 xl:col-span-5" : ""}>
+                  <button
+                    onClick={() => handleModuleToggle(mod.key, !allowed)}
+                    onDoubleClick={() => hasSubModules && setExpandedSubModules(isSubExpanded ? null : mod.key)}
+                    title={hasSubModules ? "Click to toggle · Double-click to manage sub-modules" : undefined}
+                    className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border transition-all text-left ${
+                      allowed
+                        ? "bg-blue-500/10 border-blue-500/30 text-blue-600 hover:bg-blue-500/20"
+                        : "bg-background border-border text-muted-foreground hover:border-muted-foreground/40"
+                    } ${isSubExpanded ? "rounded-b-none border-b-0" : ""}`}
+                  >
+                    <div className={`h-2.5 w-2.5 rounded-full flex-shrink-0 ${allowed ? "bg-blue-500" : "bg-muted-foreground/30"}`} />
+                    <span className="flex-1">{mod.label}</span>
+                    {hasSubModules && (
+                      <ChevronRight className={`h-3 w-3 flex-shrink-0 opacity-50 transition-transform ${isSubExpanded ? "rotate-90" : ""}`} />
+                    )}
+                  </button>
+
+                  {hasSubModules && isSubExpanded && (
+                    <div className="border border-blue-500/30 border-t-0 rounded-xl rounded-tl-none rounded-tr-none bg-blue-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-xs font-semibold text-blue-600 uppercase tracking-wider">{mod.label} — Sub-modules</p>
+                        <div className="flex gap-1">
+                          <button onClick={() => handleGrantAllSubModules(mod.subModules)} className="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 border border-blue-500/20">All</button>
+                          <button onClick={() => handleRevokeAllSubModules(mod.subModules)} className="text-xs px-2 py-0.5 rounded bg-background text-muted-foreground hover:bg-muted border border-border">None</button>
+                          <button onClick={() => setExpandedSubModules(null)} className="text-xs px-2 py-0.5 rounded bg-background text-muted-foreground hover:bg-muted border border-border">Close</button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-1.5">
+                        {mod.subModules.map(sub => {
+                          const subAllowed = modulePerms[sub.key] ?? true;
+                          return (
+                            <button
+                              key={sub.key}
+                              onClick={() => handleSubModuleToggle(sub.key, !subAllowed)}
+                              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all text-left ${
+                                subAllowed
+                                  ? "bg-blue-500/10 border-blue-500/30 text-blue-600 hover:bg-blue-500/20"
+                                  : "bg-background border-border text-muted-foreground hover:border-muted-foreground/40"
+                              }`}
+                            >
+                              <div className={`h-2 w-2 rounded-full flex-shrink-0 ${subAllowed ? "bg-blue-500" : "bg-muted-foreground/30"}`} />
+                              {sub.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
