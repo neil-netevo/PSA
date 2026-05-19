@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink } from "lucide-react";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link, useNavigate } from "react-router-dom";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
+import { recordWindowStore } from "@/lib/recordWindowStore";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
@@ -576,6 +577,13 @@ export default function Tickets() {
             {[...new Set(tickets.filter(t => t.assigned_to && t.assigned_to !== user?.full_name).map(t => t.assigned_to))].map(a => <option key={a} value={a}>{a}</option>)}
             <option value="_">— Unassign —</option>
           </select>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => {
+            const selectedTickets = filtered.filter(t => selected.includes(t.id));
+            selectedTickets.forEach(t => { recordWindowStore.open("Ticket", t); recordWindowStore.minimizeLatest(); });
+            setSelected([]);
+          }}>
+            <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open in Taskbar
+          </Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleBulkPrintLabels} disabled={printing}>
             <Printer className="h-3.5 w-3.5 mr-1" /> Print Labels
           </Button>

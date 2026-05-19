@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -23,6 +23,7 @@ export default function ClientDetail() {
   const [user, setUser] = useState(null);
   const { prefs: sectionPrefs, setPrefs: savePrefs } = useUserPreferences("client_detail_sections", user?.email, {});
   const [draggedSection, setDraggedSection] = useState(null);
+  const [selectedTicketIds, setSelectedTicketIds] = useState([]);
   const [sectionOrder, setSectionOrder] = useState(() => {
     if (sectionPrefs?.order) return sectionPrefs.order;
     return ["client_contacts", "client_tickets", "client_invoices", "client_details"];
@@ -250,7 +251,22 @@ export default function ClientDetail() {
               )}
               {sectionId === "client_tickets" && (
                 <>
-                  <div className="flex justify-end mb-3">
+                  <div className="flex justify-between items-center mb-3 gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      {selectedTicketIds.length > 0 && (
+                        <>
+                          <span className="text-xs text-muted-foreground">{selectedTicketIds.length} selected</span>
+                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => {
+                            const sel = tickets.filter(t => selectedTicketIds.includes(t.id));
+                            sel.forEach(t => { recordWindowStore.open("Ticket", t); recordWindowStore.minimizeLatest(); });
+                            setSelectedTicketIds([]);
+                          }}>
+                            <ExternalLink className="h-3.5 w-3.5" /> Open in Taskbar
+                          </Button>
+                          <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelectedTicketIds([])}>Clear</button>
+                        </>
+                      )}
+                    </div>
                     <Button variant="outline" size="sm" onClick={() => navigate(`/tickets/new?client_id=${id}`)}>
                       <Plus className="h-4 w-4 mr-1" /> New Ticket
                     </Button>
@@ -262,6 +278,11 @@ export default function ClientDetail() {
                       <table className="w-full text-sm">
                         <thead className="bg-muted">
                           <tr className="border-b border-border">
+                            <th className="px-4 py-3 w-8">
+                              <input type="checkbox" className="rounded"
+                                checked={tickets.length > 0 && selectedTicketIds.length === tickets.length}
+                                onChange={() => setSelectedTicketIds(s => s.length === tickets.length ? [] : tickets.map(t => t.id))} />
+                            </th>
                             <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Ticket #</th>
                             <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Title</th>
                             <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
@@ -272,6 +293,9 @@ export default function ClientDetail() {
                         <tbody>
                           {tickets.map(ticket => (
                             <tr key={ticket.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/tickets/${ticket.id}`)}>
+                              <td className="px-4 py-3 w-8" onClick={e => { e.stopPropagation(); setSelectedTicketIds(s => s.includes(ticket.id) ? s.filter(x => x !== ticket.id) : [...s, ticket.id]); }}>
+                                <input type="checkbox" className="rounded" checked={selectedTicketIds.includes(ticket.id)} onChange={() => {}} />
+                              </td>
                               <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{ticket.ticket_number || ticket.id.slice(0, 6)}</td>
                               <td className="px-4 py-3 text-foreground">{ticket.title}</td>
                               <td className="px-4 py-3"><StatusBadge status={ticket.status} /></td>
@@ -283,7 +307,7 @@ export default function ClientDetail() {
                                   "bg-blue-100 text-blue-700"
                                 }`}>{ticket.priority}</span>
                               </td>
-                              <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(ticket.created_date).toLocaleDateString("en-GB")}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(ticket.custom_fields?.created_date_override || ticket.custom_fields?.syncro_created_at || ticket.created_date).toLocaleDateString("en-GB")}</td>
                             </tr>
                           ))}
                         </tbody>
