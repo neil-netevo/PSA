@@ -116,7 +116,7 @@ export default function Reports() {
     managed:        [],
     builder:        [],
     contracts:      ["contracts", "products", "clients"],
-    expenses:       ["expenses", "tickets", "products"],
+    expenses:       ["expenses", "invoices", "products"],
   };
 
   const LOADERS = {
@@ -1012,23 +1012,22 @@ export default function Reports() {
       {!tabLoading && tab === "security" && <AcronisReport />}
 
       {!tabLoading && tab === "expenses" && (() => {
-        // Calculate parts cost from tickets in the period
-        const filteredTicketsForExpenses = tickets.filter(t => inPeriod(t.created_date, range));
+        // Calculate parts cost from invoice line items in the period
         const partsLines = [];
-        filteredTicketsForExpenses.forEach(ticket => {
-          (ticket.parts || []).forEach(part => {
-            const prod = products.find(p => p.id === part.product_id);
-            const costPrice = prod?.cost_price ?? part.cost_price ?? 0;
-            const qty = part.qty || part.quantity || 1;
-            const lineCost = costPrice * qty;
+        filteredInvoices.forEach(inv => {
+          (inv.items || []).forEach(item => {
+            if (!item.product_id) return;
+            const prod = products.find(p => p.id === item.product_id);
+            if (!prod?.cost_price) return;
+            const qty = item.qty || item.quantity || 1;
+            const lineCost = prod.cost_price * qty;
             if (lineCost > 0) {
               partsLines.push({
-                description: prod?.name || part.name || part.description || "Part",
-                ticket_number: ticket.ticket_number || ticket.id,
+                description: prod.name || item.name || item.description || "Part",
+                invoice_number: inv.invoice_number || inv.id,
                 qty,
-                cost_price: costPrice,
+                cost_price: prod.cost_price,
                 total: lineCost,
-                date: ticket.created_date,
               });
             }
           });
@@ -1048,7 +1047,7 @@ export default function Reports() {
             <div className="grid grid-cols-3 gap-3">
               {[
                 { label: "Recorded Expenses", value: totalExpensesOnly },
-                { label: "Parts Cost (Tickets)", value: totalPartsCost },
+                { label: "Parts Cost (Invoices)", value: totalPartsCost },
                 { label: "Total Expenses", value: grandTotalExpenses },
               ].map(({ label, value }) => (
                 <div key={label} className="bg-card border border-border rounded-xl p-3">
@@ -1094,14 +1093,14 @@ export default function Reports() {
             {partsLines.length > 0 && (
               <div className="bg-card border border-border rounded-xl overflow-hidden">
                 <div className="px-4 py-3 border-b border-border">
-                  <h3 className="text-sm font-semibold text-foreground">Parts Used on Tickets — Cost Breakdown</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Based on cost price × quantity for parts logged on tickets in this period</p>
+                  <h3 className="text-sm font-semibold text-foreground">Parts Used on Invoices — Cost Breakdown</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Based on product cost price × quantity for line items on invoices in this period</p>
                 </div>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-muted border-b border-border text-xs text-muted-foreground">
                       <th className="px-4 py-2 text-left">Part</th>
-                      <th className="px-4 py-2 text-left">Ticket</th>
+                      <th className="px-4 py-2 text-left">Invoice</th>
                       <th className="px-4 py-2 text-right">Qty</th>
                       <th className="px-4 py-2 text-right">Cost Price</th>
                       <th className="px-4 py-2 text-right">Total Cost</th>
@@ -1111,7 +1110,7 @@ export default function Reports() {
                     {partsLines.sort((a, b) => b.total - a.total).map((line, i) => (
                       <tr key={i} className="border-b border-border hover:bg-muted/50">
                         <td className="px-4 py-2.5 font-medium">{line.description}</td>
-                        <td className="px-4 py-2.5 text-muted-foreground text-xs">{line.ticket_number}</td>
+                        <td className="px-4 py-2.5 text-muted-foreground text-xs">{line.invoice_number}</td>
                         <td className="px-4 py-2.5 text-right">{line.qty}</td>
                         <td className="px-4 py-2.5 text-right">£{line.cost_price.toFixed(2)}</td>
                         <td className="px-4 py-2.5 text-right font-semibold text-red-500">£{line.total.toFixed(2)}</td>
