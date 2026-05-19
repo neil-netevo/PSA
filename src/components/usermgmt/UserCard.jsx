@@ -7,6 +7,7 @@ import { MODULES, ROLES, ROLE_DEFAULTS } from "./RolePermissionsMatrix";
 import { ROLE_COLORS } from "./InviteUserPanel";
 
 const ROLE_ICONS = {
+  "Super Admin": "⭐",
   Admin: "👑",
   Manager: "🔷",
   Technician: "🔧",
