@@ -66,6 +66,8 @@ export default function RecurringSchedules() {
     localStorage.removeItem(`recurring_columns_${user?.id}`);
   };
 
+  const [invoiceTotals, setInvoiceTotals] = useState({});
+
   const load = async () => {
     setLoading(true);
     try {
@@ -74,6 +76,18 @@ export default function RecurringSchedules() {
       const clientIds = [...new Set(data.map(s => s.client_id).filter(Boolean))];
       const cl = clientIds.length > 0 ? await base44.entities.Client.list() : [];
       setClients(cl);
+
+      // Load template invoice totals for Invoice-type schedules by fetching each template individually
+      const invoiceSchedules = data.filter(s => s.reference_entity_type === "Invoice" && s.reference_entity_id);
+      if (invoiceSchedules.length > 0) {
+        const invoiceIds = [...new Set(invoiceSchedules.map(s => s.reference_entity_id))];
+        const totalsMap = {};
+        for (const id of invoiceIds) {
+          const results = await base44.entities.Invoice.filter({ id });
+          if (results[0]) totalsMap[id] = results[0].total || 0;
+        }
+        setInvoiceTotals(totalsMap);
+      }
     } finally {
       setLoading(false);
     }
@@ -82,13 +96,19 @@ export default function RecurringSchedules() {
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
   
   const calculateAmount = (s) => {
-    if (!s.line_items || s.line_items.length === 0) return 0;
-    return s.line_items.reduce((sum, item) => {
-      const qty = item.quantity || 1;
-      const price = item.unit_price || item.sell_price || 0;
-      const vatRate = item.vat_rate || 0;
-      return sum + (qty * price * (1 + vatRate / 100));
-    }, 0);
+    // Try line_items snapshot first
+    if (s.line_items && s.line_items.length > 0) {
+      const fromItems = s.line_items.reduce((sum, item) => {
+        const lineTotal = item.total_price ?? item.total ?? ((item.quantity || 1) * (item.unit_price || item.sell_price || item.price || 0));
+        return sum + lineTotal;
+      }, 0);
+      if (fromItems > 0) return fromItems;
+    }
+    // Fall back to template invoice total
+    if (s.reference_entity_id && invoiceTotals[s.reference_entity_id]) {
+      return invoiceTotals[s.reference_entity_id];
+    }
+    return 0;
   };
 
   // Convert a schedule's per-run amount to monthly equivalent
