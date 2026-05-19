@@ -984,6 +984,7 @@ export default function TicketDetail() {
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleValue, setTitleValue] = useState("");
   const [notesCount, setNotesCount] = useState(0);
+  const [intakeFormExists, setIntakeFormExists] = useState(false);
   const scrollBodyRef = useRef(null);
   const [user, setUser] = useState(null);
   const { prefs: sectionPrefs, savePrefs } = useUserPreferences("ticket_detail_sections", user?.email, {});
@@ -1052,6 +1053,14 @@ export default function TicketDetail() {
         );
       });
   }, [ticket?.ticket_type]);
+
+  // Load intake form status
+  useEffect(() => {
+    if (!ticket?.id) return;
+    base44.entities.IntakeForm.filter({ ticket_id: ticket.id }, "-created_date", 1)
+      .then(forms => setIntakeFormExists(forms.length > 0))
+      .catch(() => setIntakeFormExists(false));
+  }, [ticket?.id, intakeFormKey]);
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -1464,13 +1473,14 @@ export default function TicketDetail() {
 
             const badge = sectionId === "ticket_parts" ? 
               `${(ticket.parts || []).length} part${(ticket.parts || []).length !== 1 ? "s" : ""} · £${(ticket.parts || []).reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0).toFixed(2)}` :
-              sectionId === "ticket_intake" ? "Signature required" :
+              sectionId === "ticket_intake" ? (intakeFormExists ? "Signed" : "Signature required") :
               sectionId === "ticket_comms" ? `${notesCount} note${notesCount !== 1 ? "s" : ""}` :
               sectionId === "ticket_ai" ? "Click to expand" :
               sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0 ?
                 `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` : undefined;
             
             const badgeGreen = (sectionId === "ticket_parts" && (ticket.parts || []).length > 0) ||
+              (sectionId === "ticket_intake" && intakeFormExists) ||
               (sectionId === "ticket_comms" && notesCount > 0) ||
               (sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0);
 
