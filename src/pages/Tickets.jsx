@@ -37,6 +37,7 @@ const DEFAULT_TICKET_COLUMNS = [
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
 const ALL_STATUSES = [...new Set([...WORKSHOP_STATUSES, ...RMM_STATUSES])];
+const RESOLVED_STATUSES = ["Resolved", "Closed", "Ready for Collection", "Cancelled"];
 
 export default function Tickets() {
   const { user } = useAuth();
@@ -145,8 +146,6 @@ export default function Tickets() {
     const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tickets.csv"; a.click();
   };
-
-  const RESOLVED_STATUSES = ["Resolved", "Closed", "Ready for Collection", "Cancelled"];
 
   const load = () => {
     setLoading(true);
