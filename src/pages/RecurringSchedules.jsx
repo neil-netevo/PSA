@@ -91,6 +91,23 @@ export default function RecurringSchedules() {
     }, 0);
   };
 
+  // Convert a schedule's per-run amount to monthly equivalent
+  const toMonthlyAmount = (s) => {
+    const amount = calculateAmount(s);
+    if (!s.is_active) return 0;
+    const interval = s.interval || 1;
+    switch (s.frequency) {
+      case "Daily":   return amount * (365 / 12) / interval;
+      case "Weekly":  return amount * (52 / 12) / interval;
+      case "Monthly": return amount / interval;
+      case "Annually": return amount / (12 * interval);
+      default: return 0;
+    }
+  };
+
+  const totalMonthly = schedules.filter(s => s.is_active).reduce((sum, s) => sum + toMonthlyAmount(s), 0);
+  const totalAnnual = totalMonthly * 12;
+
   const handleSort = (field) => {
     if (sortField === field) {
       setSortDir(sortDir === "asc" ? "desc" : "asc");
@@ -304,6 +321,19 @@ export default function RecurringSchedules() {
             onClick={() => { setEditSchedule(null); setShowModal(true); }}>
             <Plus className="h-4 w-4 mr-1" /> New Schedule
           </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="bg-card border border-border rounded-xl p-4">
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Monthly Recurring Revenue</p>
+          <p className="text-2xl font-bold text-foreground">£{totalMonthly.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+          <p className="text-xs text-muted-foreground mt-1">Active schedules only</p>
+        </div>
+        <div className="bg-card border border-border rounded-xl p-4">
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Annual Recurring Revenue</p>
+          <p className="text-2xl font-bold text-primary">£{totalAnnual.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+          <p className="text-xs text-muted-foreground mt-1">Active schedules only</p>
         </div>
       </div>
 
