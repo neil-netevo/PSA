@@ -73,7 +73,7 @@ export default function Reports() {
   const [contracts, setContracts] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [clients, setClients] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [topSellerSort, setTopSellerSort] = useState("qty");
@@ -88,34 +88,75 @@ export default function Reports() {
   const [salesProductTypeFilter, setSalesProductTypeFilter] = useState("");
   const [salesClientFilter, setSalesClientFilter] = useState("");
   const [showYoYComparison, setShowYoYComparison] = useState(false);
+  const [showVatInc, setShowVatInc] = useState(() => localStorage.getItem("reports_vat_inc") !== "false");
+  const [loadedTabs, setLoadedTabs] = useState({});
+  const [tabLoading, setTabLoading] = useState(false);
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const s = await base44.entities.Sale.list("-created_date", 500);
-        setSales(s);
-        const inv = await base44.entities.Invoice.list("-invoice_date", 5000);
-        setInvoices(inv);
-        const t = await base44.entities.Ticket.list("-created_date", 100);
-        setTickets(t);
-        const c = await base44.entities.Contract.list();
-        setContracts(c);
-        const exp = await base44.entities.Expense.list();
-        setExpenses(exp);
-        const cl = await base44.entities.Client.list();
-        setClients(cl);
-        const prod = await base44.entities.Product.list();
-        setProducts(prod);
-        const cats = await base44.entities.ProductCategory.list();
-        setCategories(cats);
-        setLoading(false);
-      } catch (err) {
-        console.error("Reports load error:", err);
-        setLoading(false);
-      }
-    };
-    load();
-  }, []);
+  const toggleVat = () => {
+    const next = !showVatInc;
+    setShowVatInc(next);
+    localStorage.setItem("reports_vat_inc", String(next));
+  };
+
+  // Returns the correct revenue figure from an invoice based on VAT preference
+  const invoiceValue = (inv) => showVatInc ? (inv.total || 0) : (inv.subtotal || (inv.total || 0) - (inv.vat_amount || 0));
+
+  const TAB_DATA_NEEDS = {
+    overview:       ["invoices", "tickets", "expenses"],
+    sales:          ["invoices", "products", "categories", "clients"],
+    invoices:       ["invoices", "products"],
+    tickets:        ["tickets"],
+    profitability:  ["invoices", "expenses", "clients"],
+    recurring:      ["contracts", "clients"],
+    forecast:       ["invoices", "contracts"],
+    topsellers:     ["invoices", "products", "categories"],
+    debtors:        [],
+    writeoffs:      [],
+    security:       [],
+    managed:        [],
+    builder:        [],
+    contracts:      ["contracts", "products", "clients"],
+    expenses:       ["expenses"],
+  };
+
+  const LOADERS = {
+    invoices:  () => base44.entities.Invoice.list("-invoice_date", 5000),
+    sales:     () => base44.entities.Sale.list("-created_date", 500),
+    tickets:   () => base44.entities.Ticket.list("-created_date", 500),
+    contracts: () => base44.entities.Contract.list(),
+    expenses:  () => base44.entities.Expense.list(),
+    clients:   () => base44.entities.Client.list(),
+    products:  () => base44.entities.Product.list(),
+    categories:() => base44.entities.ProductCategory.list(),
+  };
+
+  const SETTERS = {
+    invoices:   setInvoices,
+    sales:      setSales,
+    tickets:    setTickets,
+    contracts:  setContracts,
+    expenses:   setExpenses,
+    clients:    setClients,
+    products:   setProducts,
+    categories: setCategories,
+  };
+
+  const loadTab = async (t) => {
+    const needs = TAB_DATA_NEEDS[t] || [];
+    const missing = needs.filter(k => !loadedTabs[k]);
+    if (missing.length === 0) { setLoading(false); return; }
+    setTabLoading(true);
+    try {
+      const results = await Promise.all(missing.map(k => LOADERS[k]()));
+      missing.forEach((k, i) => SETTERS[k](results[i]));
+      setLoadedTabs(prev => { const next = { ...prev }; missing.forEach(k => { next[k] = true; }); return next; });
+    } finally {
+      setTabLoading(false);
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadTab(tab); }, [tab]);
 
   const range = getPeriodRange(period);
 
@@ -183,10 +224,14 @@ export default function Reports() {
     }))
   ).filter(p => inPeriod(p.payment_date, range));
 
+  // Inject vatAdjustedTotal so buildTimeSeries can use a single valueField
+  const invoicesWithAdjustedTotal = invoices.map(i => ({ ...i, _vatTotal: invoiceValue(i) }));
+  const filteredInvoicesAdj = filteredInvoices.map(i => ({ ...i, _vatTotal: invoiceValue(i) }));
+
   const dailySalesData = buildTimeSeries(
-    invoices.filter(i => inPeriod(i.invoice_date, range) && ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
+    invoicesWithAdjustedTotal.filter(i => inPeriod(i.invoice_date, range) && ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
     "invoice_date",
-    "total"
+    "_vatTotal"
   );
 
   // Payment type breakdown from invoice payments
@@ -237,10 +282,10 @@ export default function Reports() {
 
 
 
-  const totalRevenue = filteredInvoices.filter(i => ["Paid", "Sent", "Partial", "New", "Overdue"].includes(i.status)).reduce((s, i) => s + (i.total || 0), 0);
-  const prevYearTotalRevenue = prevYearInvoices.filter(i => ["Paid", "Sent", "Partial", "New", "Overdue"].includes(i.status)).reduce((s, i) => s + (i.total || 0), 0);
+  const totalRevenue = filteredInvoices.filter(i => ["Paid", "Sent", "Partial", "New", "Overdue"].includes(i.status)).reduce((s, i) => s + invoiceValue(i), 0);
+  const prevYearTotalRevenue = prevYearInvoices.filter(i => ["Paid", "Sent", "Partial", "New", "Overdue"].includes(i.status)).reduce((s, i) => s + invoiceValue(i), 0);
   const totalSales = filteredSales.reduce((s, sale) => s + (sale.total || 0), 0);
-  const openInvoices = invoices.filter(i => ["Sent", "Overdue", "Partial"].includes(i.status)).reduce((s, i) => s + ((i.total || 0) - (i.amount_paid || 0)), 0);
+  const openInvoices = invoices.filter(i => ["Sent", "Overdue", "Partial"].includes(i.status)).reduce((s, i) => s + (invoiceValue(i) - (i.amount_paid || 0)), 0);
   const resolvedTickets = filteredTickets.filter(t => t.resolved_date).length;
 
   // YoY comparison metrics
@@ -262,7 +307,7 @@ export default function Reports() {
   // Profitability by Client
   const profitByClient = clients.map(c => {
     const clientInvoices = filteredInvoices.filter(i => i.client_id === c.id && i.status === "Paid");
-    const clientRevenue = clientInvoices.reduce((s, i) => s + (i.total || 0), 0);
+    const clientRevenue = clientInvoices.reduce((s, i) => s + invoiceValue(i), 0);
     const clientExpenses = filteredExpenses.filter(e => {
       const invoiceWithExpense = filteredInvoices.find(inv => inv.id === e.invoice_id);
       return invoiceWithExpense && invoiceWithExpense.client_id === c.id;
@@ -286,17 +331,24 @@ export default function Reports() {
   const tooltipStyle = { background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" };
   const tickStyle = { fill: "hsl(215 16% 47%)", fontSize: 11 };
 
-  if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" /></div>;
+  if (loading && tabLoading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" /></div>;
 
   return (
     <div className="p-6 space-y-6 pb-32">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-primary" /> Reports</h1>
         <div className="flex items-center gap-3 flex-wrap">
+          <button
+            onClick={toggleVat}
+            className="text-xs px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted transition-colors font-medium text-muted-foreground"
+          >
+            {showVatInc ? "Inc. VAT" : "Ex. VAT"}
+          </button>
           <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
             <input type="checkbox" checked={showYoYComparison} onChange={e => setShowYoYComparison(e.target.checked)} className="rounded" />
             <span>Compare to Last Year</span>
           </label>
+          {tabLoading && <div className="animate-spin h-4 w-4 border-b-2 border-primary rounded-full" />}
           <div className="flex gap-1 flex-wrap">
             {PERIODS.map(p => (
               <button key={p.value} onClick={() => setPeriod(p.value)}
@@ -311,7 +363,7 @@ export default function Reports() {
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
          {[
            { 
-             label: "Total Revenue", 
+             label: `Total Revenue (${showVatInc ? "Inc. VAT" : "Ex. VAT"})`, 
              value: `£${totalRevenue.toFixed(2)}`, 
              subValue: showYoYComparison ? `£${prevYearTotalRevenue.toFixed(2)} (${revenueChangeFormatted})` : null,
              icon: TrendingUp, 
@@ -340,7 +392,13 @@ export default function Reports() {
          ))}
        </div>
 
-       {tab === "overview" && (
+       {tabLoading && (
+         <div className="flex items-center justify-center py-16">
+           <div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" />
+         </div>
+       )}
+
+       {!tabLoading && tab === "overview" && (
          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
            <div className="bg-card border border-border rounded-xl p-4">
              <h3 className="text-sm font-semibold text-foreground mb-4">Quick Summary</h3>
@@ -371,11 +429,11 @@ export default function Reports() {
          </div>
        )}
 
-       {tab === "managed" && <ManagedClientReport />}
-       {tab === "builder" && <ReportGenerator />}
-       {tab === "contracts" && <ContractPerformanceReport contracts={contracts} products={products} clients={clients} />}
+       {!tabLoading && tab === "managed" && <ManagedClientReport />}
+       {!tabLoading && tab === "builder" && <ReportGenerator />}
+       {!tabLoading && tab === "contracts" && <ContractPerformanceReport contracts={contracts} products={products} clients={clients} />}
 
-      {tab === "sales" && (() => {
+      {!tabLoading && tab === "sales" && (() => {
          // Derive cascading category options (3 levels)
          // Only show top-level categories (no parent_id) in the first dropdown
          const topLevelCategoryIds = new Set(categories.filter(c => !c.parent_id).map(c => c.id));
@@ -488,16 +546,16 @@ export default function Reports() {
            .sort((a, b) => b.value - a.value);
 
          const filteredSalesChartData = buildTimeSeries(
-            salesFilteredInvoices.filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
+            salesFilteredInvoices.map(i => ({ ...i, _vatTotal: invoiceValue(i) })).filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
             "invoice_date",
-            "total"
+            "_vatTotal"
           );
 
          // Previous year sales data for comparison
           const prevYearSalesChartData = showYoYComparison ? buildTimeSeries(
-            prevYearInvoices.filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
+            prevYearInvoices.map(i => ({ ...i, _vatTotal: invoiceValue(i) })).filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
             "invoice_date",
-            "total"
+            "_vatTotal"
           ) : null;
 
          // Merge current + prev year data into single array for side-by-side bars
@@ -512,8 +570,8 @@ export default function Reports() {
          const thisYear = new Date().getFullYear();
 
          // Summary totals for filtered data — match totalRevenue calculation
-          const filteredTotal = salesFilteredInvoices.filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)).reduce((s,i) => s + (i.total||0), 0);
-          const filteredPaid = salesFilteredInvoices.filter(i => ["Paid","Partial"].includes(i.status)).reduce((s,i) => s + (i.amount_paid||0), 0);
+          const filteredTotal = salesFilteredInvoices.filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)).reduce((s,i) => s + invoiceValue(i), 0);
+           const filteredPaid = salesFilteredInvoices.filter(i => ["Paid","Partial"].includes(i.status)).reduce((s,i) => s + (i.amount_paid||0), 0);
 
          return (
          <div className="space-y-4">
@@ -633,7 +691,7 @@ export default function Reports() {
          );
        })()}
 
-      {tab === "invoices" && (() => {
+      {!tabLoading && tab === "invoices" && (() => {
          // Build unique product list from all invoices for the filter dropdown (use type field like throughout app)
          const invoiceProductOptions = [];
          const seenProductKeys = new Set();
@@ -720,7 +778,7 @@ export default function Reports() {
          );
        })()}
 
-      {tab === "tickets" && (
+      {!tabLoading && tab === "tickets" && (
          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
            <div className="bg-card border border-border rounded-xl p-4">
              <h3 className="text-sm font-semibold text-foreground mb-4">Tickets by Type</h3>
@@ -753,7 +811,7 @@ export default function Reports() {
          </div>
        )}
 
-      {tab === "profitability" && (
+      {!tabLoading && tab === "profitability" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-card border border-border rounded-xl p-4">
@@ -794,7 +852,7 @@ export default function Reports() {
               <tbody>
                 {clients.map(c => {
                   const clientInvoices = filteredInvoices.filter(i => i.client_id === c.id && i.status === "Paid");
-                  const rev = clientInvoices.reduce((s, i) => s + (i.total || 0), 0);
+                  const rev = clientInvoices.reduce((s, i) => s + invoiceValue(i), 0);
                   return rev > 0 ? { id: c.id, name: c.company_name, rev } : null;
                 }).filter(Boolean).sort((a, b) => b.rev - a.rev).map(c => (
                   <tr key={c.id}
@@ -811,11 +869,11 @@ export default function Reports() {
         </div>
       )}
 
-      {tab === "recurring" && (
+      {!tabLoading && tab === "recurring" && (
         <RecurringRevenueReport contracts={contracts} clients={clients} />
       )}
 
-      {tab === "forecast" && (
+      {!tabLoading && tab === "forecast" && (
          <div className="bg-card border border-border rounded-xl p-4">
            <h3 className="text-sm font-semibold text-foreground mb-4">Revenue Forecast (Next 90 Days)</h3>
            <div className="grid grid-cols-3 gap-4 mb-6">
@@ -837,7 +895,7 @@ export default function Reports() {
          </div>
        )}
 
-      {tab === "topsellers" && (() => {
+      {!tabLoading && tab === "topsellers" && (() => {
         // Build category totals from invoice items
         const catTotals = {};
         filteredInvoices.forEach(inv => {
@@ -947,13 +1005,13 @@ export default function Reports() {
         );
       })()}
 
-      {tab === "debtors" && <AgedDebtorsReport />}
+      {!tabLoading && tab === "debtors" && <AgedDebtorsReport />}
 
-      {tab === "writeoffs" && <WriteoffReport />}
+      {!tabLoading && tab === "writeoffs" && <WriteoffReport />}
 
-      {tab === "security" && <AcronisReport />}
+      {!tabLoading && tab === "security" && <AcronisReport />}
 
-      {tab === "expenses" && (
+      {!tabLoading && tab === "expenses" && (
          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
            <div className="bg-card border border-border rounded-xl p-4">
              <h3 className="text-sm font-semibold text-foreground mb-4">Expenses by Category</h3>
