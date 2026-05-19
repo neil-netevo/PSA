@@ -84,13 +84,22 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
     if (!signed) { alert("Please have the customer sign the form."); return; }
     if (!termsAccepted) { alert("Please confirm the customer has accepted the terms."); return; }
     setSaving(true);
-    const signatureData = canvasRef.current.toDataURL("image/png");
+
+    // Upload signature as a file rather than storing base64 directly
+    const signatureUrl = await new Promise((resolve, reject) => {
+      canvasRef.current.toBlob(async (blob) => {
+        const file = new File([blob], "signature.png", { type: "image/png" });
+        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+        resolve(file_url);
+      }, "image/png");
+    });
+
     const form = await base44.entities.IntakeForm.create({
       ticket_id: ticket.id,
       client_id: ticket.client_id || "",
       asset_id: ticket.asset_id || "",
       customer_name: customerName,
-      customer_signature: signatureData,
+      customer_signature: signatureUrl,
       signed_at: new Date().toISOString(),
       device_description: asset ? `${asset.manufacturer || ""} ${asset.model || ""} ${asset.asset_type || ""}`.trim() : "",
       reported_issue: ticket.description || ticket.title || "",
