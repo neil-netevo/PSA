@@ -60,21 +60,18 @@ export default function Clients() {
   const { columns: clientCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("clients_columns", DEFAULT_CLIENT_COLUMNS, user?.id);
   const { py } = useRowHeight();
 
-  const load = () => {
-    // Load clients immediately
-    base44.entities.Client.list().then(c => {
-      setClients(c);
-      setLoading(false);
-    });
-    // Load problem-map data sequentially with rate limiting
-    base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 500)
-      .then(t => {
-        setTickets(t);
-        return new Promise(res => setTimeout(res, 500));
-      })
-      .then(() => base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 500))
-      .then(inv => setInvoices(inv))
-      .catch(() => {});
+  const load = async () => {
+    // Load clients first
+    const c = await base44.entities.Client.list();
+    setClients(c);
+    setLoading(false);
+    // Load problem-map data sequentially with delays to avoid rate limits
+    await new Promise(res => setTimeout(res, 400));
+    const t = await base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 200);
+    setTickets(t);
+    await new Promise(res => setTimeout(res, 400));
+    const inv = await base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 200);
+    setInvoices(inv);
   };
 
   // Lazy-load tenants only when the tenant modal is opened
