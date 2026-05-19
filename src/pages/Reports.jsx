@@ -116,7 +116,7 @@ export default function Reports() {
     managed:        [],
     builder:        [],
     contracts:      ["contracts", "products", "clients"],
-    expenses:       ["expenses"],
+    expenses:       ["expenses", "tickets", "products"],
   };
 
   const LOADERS = {
@@ -1011,37 +1011,125 @@ export default function Reports() {
 
       {!tabLoading && tab === "security" && <AcronisReport />}
 
-      {!tabLoading && tab === "expenses" && (
-         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-           <div className="bg-card border border-border rounded-xl p-4">
-             <h3 className="text-sm font-semibold text-foreground mb-4">Expenses by Category</h3>
-             <ResponsiveContainer width="100%" height={200}>
-               <PieChart>
-                 <Pie data={["Materials", "Labor", "Subcontractor", "Travel", "Equipment", "Software", "Other"].map(cat => ({
-                   name: cat, value: filteredExpenses.filter(e => e.category === cat).reduce((s, e) => s + (e.amount || 0), 0)
-                 })).filter(d => d.value > 0)} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                   {COLORS.map((color, i) => <Cell key={i} fill={color} />)}
-                 </Pie>
-                 <Tooltip formatter={v => [`£${v.toFixed(2)}`, ""]} />
-               </PieChart>
-             </ResponsiveContainer>
-           </div>
-           <div className="bg-card border border-border rounded-xl p-4">
-             <h3 className="text-sm font-semibold text-foreground mb-3">Recent Expenses</h3>
-             <div className="space-y-2 overflow-y-auto max-h-48">
-               {filteredExpenses.sort((a, b) => new Date(b.expense_date) - new Date(a.expense_date)).slice(0, 10).map(e => (
-                 <div key={e.id} className="flex justify-between items-center p-2 bg-muted rounded-lg">
-                   <div>
-                     <p className="text-sm font-medium text-foreground">{e.description || e.category}</p>
-                     <p className="text-xs text-muted-foreground">{new Date(e.expense_date).toLocaleDateString("en-GB")}</p>
-                   </div>
-                   <span className="text-sm font-bold text-red-500">-£{(e.amount || 0).toFixed(2)}</span>
-                 </div>
-               ))}
-             </div>
-           </div>
-         </div>
-       )}
+      {!tabLoading && tab === "expenses" && (() => {
+        // Calculate parts cost from tickets in the period
+        const filteredTicketsForExpenses = tickets.filter(t => inPeriod(t.created_date, range));
+        const partsLines = [];
+        filteredTicketsForExpenses.forEach(ticket => {
+          (ticket.parts || []).forEach(part => {
+            const prod = products.find(p => p.id === part.product_id);
+            const costPrice = prod?.cost_price ?? part.cost_price ?? 0;
+            const qty = part.qty || part.quantity || 1;
+            const lineCost = costPrice * qty;
+            if (lineCost > 0) {
+              partsLines.push({
+                description: prod?.name || part.name || part.description || "Part",
+                ticket_number: ticket.ticket_number || ticket.id,
+                qty,
+                cost_price: costPrice,
+                total: lineCost,
+                date: ticket.created_date,
+              });
+            }
+          });
+        });
+        const totalPartsCost = partsLines.reduce((s, p) => s + p.total, 0);
+        const totalExpensesOnly = filteredExpenses.reduce((s, e) => s + (e.amount || 0), 0);
+        const grandTotalExpenses = totalExpensesOnly + totalPartsCost;
+
+        const expenseCategoryData = ["Materials", "Labor", "Subcontractor", "Travel", "Equipment", "Software", "Other"].map(cat => ({
+          name: cat, value: filteredExpenses.filter(e => e.category === cat).reduce((s, e) => s + (e.amount || 0), 0)
+        })).filter(d => d.value > 0);
+        if (totalPartsCost > 0) expenseCategoryData.push({ name: "Parts (Cost)", value: totalPartsCost });
+
+        return (
+          <div className="space-y-4">
+            {/* Summary cards */}
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { label: "Recorded Expenses", value: totalExpensesOnly },
+                { label: "Parts Cost (Tickets)", value: totalPartsCost },
+                { label: "Total Expenses", value: grandTotalExpenses },
+              ].map(({ label, value }) => (
+                <div key={label} className="bg-card border border-border rounded-xl p-3">
+                  <p className="text-xs text-muted-foreground">{label}</p>
+                  <p className="text-lg font-bold text-red-500 mt-1">£{value.toFixed(2)}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-card border border-border rounded-xl p-4">
+                <h3 className="text-sm font-semibold text-foreground mb-4">Expenses by Category</h3>
+                {expenseCategoryData.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-12">No expenses for this period</p>
+                ) : (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <PieChart>
+                      <Pie data={expenseCategoryData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={85} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                        {expenseCategoryData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                      </Pie>
+                      <Tooltip formatter={v => [`£${v.toFixed(2)}`, ""]} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+              <div className="bg-card border border-border rounded-xl p-4">
+                <h3 className="text-sm font-semibold text-foreground mb-3">Recent Expenses</h3>
+                <div className="space-y-2 overflow-y-auto max-h-52">
+                  {filteredExpenses.sort((a, b) => new Date(b.expense_date) - new Date(a.expense_date)).slice(0, 10).map(e => (
+                    <div key={e.id} className="flex justify-between items-center p-2 bg-muted rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-foreground">{e.description || e.category}</p>
+                        <p className="text-xs text-muted-foreground">{new Date(e.expense_date).toLocaleDateString("en-GB")}</p>
+                      </div>
+                      <span className="text-sm font-bold text-red-500">-£{(e.amount || 0).toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Parts cost breakdown table */}
+            {partsLines.length > 0 && (
+              <div className="bg-card border border-border rounded-xl overflow-hidden">
+                <div className="px-4 py-3 border-b border-border">
+                  <h3 className="text-sm font-semibold text-foreground">Parts Used on Tickets — Cost Breakdown</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Based on cost price × quantity for parts logged on tickets in this period</p>
+                </div>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-muted border-b border-border text-xs text-muted-foreground">
+                      <th className="px-4 py-2 text-left">Part</th>
+                      <th className="px-4 py-2 text-left">Ticket</th>
+                      <th className="px-4 py-2 text-right">Qty</th>
+                      <th className="px-4 py-2 text-right">Cost Price</th>
+                      <th className="px-4 py-2 text-right">Total Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {partsLines.sort((a, b) => b.total - a.total).map((line, i) => (
+                      <tr key={i} className="border-b border-border hover:bg-muted/50">
+                        <td className="px-4 py-2.5 font-medium">{line.description}</td>
+                        <td className="px-4 py-2.5 text-muted-foreground text-xs">{line.ticket_number}</td>
+                        <td className="px-4 py-2.5 text-right">{line.qty}</td>
+                        <td className="px-4 py-2.5 text-right">£{line.cost_price.toFixed(2)}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold text-red-500">£{line.total.toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-muted/50 border-t border-border font-semibold text-sm">
+                      <td colSpan={4} className="px-4 py-2.5 text-right text-muted-foreground">Total Parts Cost:</td>
+                      <td className="px-4 py-2.5 text-right text-red-600">£{totalPartsCost.toFixed(2)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+      })()}
       </div>
       );
       }
