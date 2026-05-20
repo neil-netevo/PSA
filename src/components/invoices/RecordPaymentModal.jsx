@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
-import { X, CreditCard, Wallet, CheckCircle2, Ticket } from "lucide-react";
+import { X, CreditCard, Wallet, CheckCircle2, Ticket, Printer } from "lucide-react";
+import { printInvoiceReceipt } from "@/utils/invoiceReceiptPrint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
@@ -22,6 +23,7 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
   const [applyCredit, setApplyCredit] = useState(false);
   const [creditAmountToApply, setCreditAmountToApply] = useState("");
   const [resolveTicketPrompt, setResolveTicketPrompt] = useState(null); // { ticketId, ticketNumber }
+  const [savedInvoice, setSavedInvoice] = useState(null); // invoice state after save, for receipt printing
   const balance = Math.round(Math.max(0, (invoice.total || 0) - (invoice.amount_paid || 0)) * 100) / 100;
   const client = clients?.find(c => c.id === invoice.client_id);
 
@@ -120,6 +122,8 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
     const newStatus = computeStatus(invoice.total || 0, newAmountPaid, invoice.due_date, invoice.status);
 
     await base44.entities.Invoice.update(invoice.id, { payments, amount_paid: newAmountPaid, status: newStatus });
+    const updatedInvoice = { ...invoice, payments, amount_paid: newAmountPaid, status: newStatus };
+    setSavedInvoice(updatedInvoice);
 
     // If invoice is now fully paid and has a linked ticket, prompt to resolve it
     if (newStatus === "Paid" && invoice.ticket_id) {
@@ -291,10 +295,23 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
           )}
         </div>
         <div className="flex justify-end gap-2 p-4 border-t border-slate-200">
-          <Button variant="outline" onClick={onClose} className="border-slate-300 text-slate-700">Cancel</Button>
-          <Button onClick={save} disabled={saving} className="bg-green-600 hover:bg-green-700">
-            {saving ? "Saving..." : "Record Payment"}
-          </Button>
+          {savedInvoice ? (
+            <>
+              <Button variant="outline" onClick={() => printInvoiceReceipt(savedInvoice, client)} className="border-teal-600 text-teal-600 hover:bg-teal-50 gap-1.5">
+                <Printer className="h-4 w-4" /> Print Receipt
+              </Button>
+              <Button onClick={onSave} className="bg-green-600 hover:bg-green-700">
+                Done
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={onClose} className="border-slate-300 text-slate-700">Cancel</Button>
+              <Button onClick={save} disabled={saving} className="bg-green-600 hover:bg-green-700">
+                {saving ? "Saving..." : "Record Payment"}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
