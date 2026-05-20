@@ -1,134 +1,134 @@
 /**
  * Generates and prints a payment receipt for a paid/partial invoice.
- * Uses the "receipts" print job key from print settings.
+ * Matches the thermal receipt style used by EPOS.
  */
 import { printWithSettings } from "@/utils/printWithSettings";
+import { base44 } from "@/api/base44Client";
 
 export async function printInvoiceReceipt(invoice, client) {
+  // Fetch company settings for header
+  let companyName = "ClickIT Services";
+  let companyPhone = "";
+  let companyAddress = "";
+  let companyTaxId = "";
+  try {
+    const settings = await base44.entities.AppSetting.list('key', 200);
+    const get = (k) => settings.find(s => s.key === k)?.value || "";
+    companyName = get("company_name") || "ClickIT Services";
+    companyPhone = get("company_phone") || get("phone") || "";
+    companyAddress = get("company_address") || "";
+    companyTaxId = get("vat_number") || get("tax_id") || "";
+  } catch (_) {}
+
   const payments = invoice.payments || [];
   const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
   const balance = Math.max(0, (invoice.total || 0) - totalPaid);
 
   const formatDate = (d) => {
     if (!d) return "—";
-    const dt = new Date(d);
-    return dt.toLocaleDateString("en-GB");
+    return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   };
 
-  const formatCurrency = (n) => `£${(parseFloat(n) || 0).toFixed(2)}`;
+  const invoiceDate = invoice.invoice_date ? new Date(invoice.invoice_date) : new Date();
+  const dateStr = invoiceDate.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-  const paymentRows = payments.map(p => `
-    <tr>
-      <td>${formatDate(p.payment_date)}</td>
-      <td>${p.payment_type || "—"}</td>
-      <td>${p.reference || "—"}</td>
-      <td class="amount ${parseFloat(p.amount) < 0 ? "refund" : ""}">${parseFloat(p.amount) < 0 ? "-" : ""}${formatCurrency(Math.abs(parseFloat(p.amount) || 0))}</td>
-    </tr>
-  `).join("");
+  // Receipt number — use invoice number as the receipt identifier
+  const receiptNum = invoice.invoice_number || invoice.id?.slice(0, 8) || "";
 
-  const itemRows = (invoice.items || []).map(item => `
-    <tr>
-      <td>${item.description || item.name || "—"}</td>
-      <td class="amount">${item.qty || 1}</td>
-      <td class="amount">${formatCurrency(item.price || item.unit_price || 0)}</td>
-      <td class="amount">${formatCurrency((item.price || item.unit_price || 0) * (item.qty || 1))}</td>
-    </tr>
-  `).join("");
+  // Payment method — use last payment's type, or "Mixed" for multiple
+  const uniqueTypes = [...new Set(payments.map(p => p.payment_type).filter(Boolean))];
+  const paymentMethod = uniqueTypes.length === 0 ? "" : uniqueTypes.length === 1 ? uniqueTypes[0] : "Mixed";
 
-  const html = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8" />
-  <title>Receipt - ${invoice.invoice_number}</title>
+  const itemRows = (invoice.items || []).map(item => {
+    const qty = item.quantity || item.qty || 1;
+    const price = item.unit_price || item.price || 0;
+    const lineTotal = price * qty;
+    return `<tr>
+      <td style="padding:4px 0;vertical-align:top;font-size:11px">
+        ${item.description || item.name || "—"}
+        <div style="font-size:10px;color:#555;margin-top:1px">${qty} × £${Number(price).toFixed(2)}</div>
+      </td>
+      <td style="padding:4px 0;text-align:right;vertical-align:top;font-size:11px;white-space:nowrap">£${lineTotal.toFixed(2)}</td>
+    </tr>`;
+  }).join("");
+
+  const barcodeUrl = `https://barcodeapi.org/api/128/${encodeURIComponent(receiptNum)}`;
+
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: Arial, sans-serif; font-size: 12px; color: #111; background: #fff; padding: 10mm; }
-    .header { text-align: center; margin-bottom: 12px; }
-    .header h1 { font-size: 18px; font-weight: bold; margin-bottom: 2px; }
-    .header p { font-size: 11px; color: #555; }
-    .title { text-align: center; font-size: 14px; font-weight: bold; margin: 10px 0 4px; letter-spacing: 1px; text-transform: uppercase; }
-    .meta { margin: 8px 0; }
-    .meta table { width: 100%; }
-    .meta td { padding: 2px 0; font-size: 11px; }
-    .meta td:last-child { text-align: right; font-weight: 600; }
-    hr { border: none; border-top: 1px dashed #bbb; margin: 8px 0; }
-    table.items { width: 100%; border-collapse: collapse; margin: 8px 0; }
-    table.items th { font-size: 10px; text-align: left; border-bottom: 1px solid #ccc; padding: 3px 2px; color: #555; text-transform: uppercase; }
-    table.items th.amount, table.items td.amount { text-align: right; }
-    table.items td { padding: 4px 2px; font-size: 11px; border-bottom: 1px solid #eee; }
-    table.items td.refund { color: #dc2626; }
-    .totals { margin-top: 8px; }
-    .totals table { width: 100%; }
-    .totals td { padding: 2px 0; font-size: 12px; }
-    .totals td:last-child { text-align: right; font-weight: 600; }
-    .totals .total-row td { font-size: 14px; font-weight: bold; border-top: 1px solid #111; padding-top: 4px; }
-    .totals .paid-row td { color: #16a34a; }
-    .totals .balance-row td { color: ${balance > 0.005 ? "#dc2626" : "#16a34a"}; }
-    .footer { text-align: center; margin-top: 16px; font-size: 10px; color: #888; }
-    .status-badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: bold;
-      background: ${invoice.status === "Paid" ? "#dcfce7" : "#fef9c3"}; color: ${invoice.status === "Paid" ? "#166534" : "#854d0e"}; margin-top: 4px; }
+    @page { size: 80mm auto; margin: 4mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; width: 72mm; margin: 0 auto; padding: 0; color: #000; }
+    .center { text-align: center; }
+    .bold { font-weight: bold; }
+    .divider { border: none; border-top: 1px solid #000; margin: 6px 0; }
+    .divider-dash { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+    table { width: 100%; border-collapse: collapse; }
+    .col-head { font-size: 10px; font-weight: bold; border-bottom: 1px solid #000; padding-bottom: 3px; }
+    .summary-row { display: flex; justify-content: flex-end; gap: 8px; font-size: 11px; margin: 1px 0; }
+    .summary-label { text-align: right; min-width: 110px; }
+    .summary-val { text-align: right; min-width: 55px; }
+    .pay-total { font-size: 13px; font-weight: bold; }
+    .approved { font-size: 14px; font-weight: bold; letter-spacing: 1px; margin: 10px 0 6px; }
   </style>
-</head>
-<body>
-  <div class="header">
-    <h1>ClickIT Services</h1>
-    <p>Payment Receipt</p>
-  </div>
-  <hr>
-  <div class="title">Receipt</div>
-  <div class="meta">
-    <table>
-      <tr><td>Invoice #</td><td>${invoice.invoice_number || invoice.id?.slice(0, 6)}</td></tr>
-      <tr><td>Date</td><td>${formatDate(invoice.invoice_date)}</td></tr>
-      ${client ? `<tr><td>Client</td><td>${client.company_name || ""}</td></tr>` : ""}
-      ${invoice.client_po_ref ? `<tr><td>PO Reference</td><td>${invoice.client_po_ref}</td></tr>` : ""}
-      <tr><td>Status</td><td><span class="status-badge">${invoice.status}</span></td></tr>
+  </head><body>
+    <div class="center">
+      <div style="font-size:16px;font-weight:bold;letter-spacing:2px;margin:6px 0 4px">RECEIPT</div>
+      <div style="font-size:13px;font-weight:bold;margin:2px 0">${companyName}</div>
+      ${companyPhone ? `<div style="font-size:10px;margin:2px 0">${companyPhone}</div>` : ""}
+      ${companyAddress ? `<div style="font-size:10px">${companyAddress}</div>` : ""}
+      ${companyTaxId ? `<div style="font-size:10px">Tax ID: ${companyTaxId}</div>` : ""}
+    </div>
+
+    <hr class="divider" style="margin:8px 0"/>
+
+    <div class="center bold" style="font-size:12px;margin:4px 0">SALE</div>
+
+    <div class="center" style="margin:4px 0">
+      <div style="font-size:11px">Receipt Number: ${receiptNum}</div>
+      ${invoice.source_id && invoice.source_id !== receiptNum ? `<div style="font-size:10px;color:#555">Invoice: ${invoice.invoice_number || ""}</div>` : ""}
+      <div style="font-size:11px">Date: ${dateStr}</div>
+    </div>
+
+    <hr class="divider-dash"/>
+
+    ${client && client.company_name ? `<div style="margin:4px 0;font-size:11px">
+      <div class="bold">${client.company_name}</div>
+      ${client.email ? `<div>${client.email}</div>` : ""}
+      ${[client.address_line1, client.city, client.postcode].filter(Boolean).join(", ") ? `<div>${[client.address_line1, client.city, client.postcode].filter(Boolean).join(", ")}</div>` : ""}
+    </div>
+    <hr class="divider-dash"/>` : ""}
+
+    ${itemRows ? `<table>
+      <thead>
+        <tr>
+          <th class="col-head" style="text-align:left">Description</th>
+          <th class="col-head" style="text-align:right;width:60px">Total</th>
+        </tr>
+      </thead>
+      <tbody>${itemRows}</tbody>
     </table>
-  </div>
+    <hr class="divider-dash"/>` : ""}
 
-  ${itemRows ? `<hr>
-  <div style="font-size:10px;font-weight:bold;text-transform:uppercase;color:#555;margin-bottom:4px;">Items</div>
-  <table class="items">
-    <thead><tr>
-      <th>Description</th>
-      <th class="amount">Qty</th>
-      <th class="amount">Price</th>
-      <th class="amount">Total</th>
-    </tr></thead>
-    <tbody>${itemRows}</tbody>
-  </table>` : ""}
+    <div class="summary-row"><span class="summary-label">Subtotal:</span><span class="summary-val">£${Number(invoice.subtotal || 0).toFixed(2)}</span></div>
+    <div class="summary-row"><span class="summary-label">VAT:</span><span class="summary-val">£${Number(invoice.vat_amount || 0).toFixed(2)}</span></div>
+    <div class="summary-row" style="font-weight:bold"><span class="summary-label">Total:</span><span class="summary-val">£${Number(invoice.total || 0).toFixed(2)}</span></div>
 
-  <hr>
-  <div class="totals">
-    <table>
-      <tr><td>Subtotal</td><td>${formatCurrency(invoice.subtotal || 0)}</td></tr>
-      <tr><td>VAT</td><td>${formatCurrency(invoice.vat_amount || 0)}</td></tr>
-      <tr class="total-row"><td>Total</td><td>${formatCurrency(invoice.total || 0)}</td></tr>
-    </table>
-  </div>
+    <hr class="divider-dash"/>
 
-  ${payments.length > 0 ? `<hr>
-  <div style="font-size:10px;font-weight:bold;text-transform:uppercase;color:#555;margin-bottom:4px;">Payments Received</div>
-  <table class="items">
-    <thead><tr>
-      <th>Date</th>
-      <th>Method</th>
-      <th>Reference</th>
-      <th class="amount">Amount</th>
-    </tr></thead>
-    <tbody>${paymentRows}</tbody>
-  </table>
-  <div class="totals" style="margin-top:6px">
-    <table>
-      <tr class="paid-row"><td>Total Paid</td><td>${formatCurrency(totalPaid)}</td></tr>
-      <tr class="balance-row"><td>Balance Due</td><td>${formatCurrency(balance)}</td></tr>
-    </table>
-  </div>` : ""}
+    ${paymentMethod ? `<div class="summary-row"><span class="summary-label">Payment Method:</span><span class="summary-val">${paymentMethod}</span></div>` : ""}
+    <div class="summary-row pay-total"><span class="summary-label">Amount Paid:</span><span class="summary-val">£${Number(totalPaid).toFixed(2)}</span></div>
+    ${balance > 0.005 ? `<div class="summary-row" style="color:#dc2626"><span class="summary-label">Balance Due:</span><span class="summary-val">£${Number(balance).toFixed(2)}</span></div>` : ""}
 
-  <hr>
-  <div class="footer">Thank you for your business.</div>
-</body>
-</html>`;
+    <hr class="divider"/>
+
+    <div class="center approved">APPROVED - THANK YOU</div>
+
+    <div class="center" style="margin-top:8px">
+      <img src="${barcodeUrl}" style="max-width:100%;height:40px" alt="${receiptNum}" />
+      <div style="font-size:9px;margin-top:2px">${receiptNum}</div>
+    </div>
+  </body></html>`;
 
   await printWithSettings(html, "receipts");
 }
