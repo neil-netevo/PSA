@@ -50,5 +50,57 @@
     "ticket_id",
     "technician",
     "duration_minutes"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.technician": "{{user.full_name}}"
+        },
+        {
+          "data.technician": "{{user.email}}"
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.technician": "{{user.full_name}}"
+        },
+        {
+          "data.technician": "{{user.email}}"
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.technician": "{{user.full_name}}"
+        },
+        {
+          "data.technician": "{{user.email}}"
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }
