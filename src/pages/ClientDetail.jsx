@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -20,6 +20,7 @@ export default function ClientDetail() {
   const [contacts, setContacts] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const [assets, setAssets] = useState([]);
   const [editForm, setEditForm] = useState(null);
   const [user, setUser] = useState(null);
   const { prefs: sectionPrefs, setPrefs: savePrefs } = useUserPreferences("client_detail_sections", user?.email, {});
@@ -27,7 +28,7 @@ export default function ClientDetail() {
   const [selectedTicketIds, setSelectedTicketIds] = useState([]);
   const [sectionOrder, setSectionOrder] = useState(() => {
     if (sectionPrefs?.order) return sectionPrefs.order;
-    return ["client_contacts", "client_tickets", "client_invoices", "client_details"];
+    return ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_details"];
   });
 
   useEffect(() => {
@@ -85,6 +86,7 @@ export default function ClientDetail() {
       base44.entities.ClientContact.filter({ client_id: client.id }).then(setContacts);
       base44.entities.Ticket.filter({ client_id: client.id }, "-created_date", 50).then(setTickets);
       base44.entities.Invoice.filter({ client_id: client.id }, "-invoice_date", 50).then(setInvoices);
+      base44.entities.Asset.filter({ client_id: client.id }, "name", 200).then(setAssets);
     }
   }, [client?.id]);
 
@@ -174,6 +176,7 @@ export default function ClientDetail() {
             client_contacts: { icon: User, title: "Contacts", color: "text-blue-500", defaultOpen: true },
             client_tickets: { icon: Ticket, title: "Tickets", color: "text-purple-500", defaultOpen: true },
             client_invoices: { icon: FileText, title: "Invoices", color: "text-green-500", defaultOpen: true },
+            client_assets: { icon: Monitor, title: "Assets", color: "text-orange-500", defaultOpen: true },
             client_details: { icon: Building, title: "Client Details", color: "text-blue-600", defaultOpen: true },
           };
           
@@ -183,11 +186,13 @@ export default function ClientDetail() {
           const badge = sectionId === "client_contacts" ? `${contacts.length} contact${contacts.length !== 1 ? "s" : ""}` :
             sectionId === "client_tickets" ? `${tickets.length} ticket${tickets.length !== 1 ? "s" : ""}` :
             sectionId === "client_invoices" ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}` :
+            sectionId === "client_assets" ? `${assets.length} asset${assets.length !== 1 ? "s" : ""}` :
             client.status;
           
           const badgeGreen = (sectionId === "client_contacts" && contacts.length > 0) ||
             (sectionId === "client_tickets" && tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length > 0) ||
             (sectionId === "client_invoices" && invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled")).length > 0) ||
+            (sectionId === "client_assets" && assets.length > 0) ||
             (sectionId === "client_details" && client.status === "Active");
 
           return (
@@ -351,6 +356,51 @@ export default function ClientDetail() {
                               <td className="px-4 py-3 text-foreground">£{(invoice.total || 0).toFixed(2)}</td>
                               <td className="px-4 py-3 text-green-600">£{(invoice.amount_paid || 0).toFixed(2)}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">{invoice.due_date ? new Date(invoice.due_date).toLocaleDateString("en-GB") : "—"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+              {sectionId === "client_assets" && (
+                <>
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" onClick={() => navigate(`/assets?client_id=${id}`)}>
+                      <ExternalLink className="h-4 w-4 mr-1" /> View All Assets
+                    </Button>
+                  </div>
+                  {assets.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No assets found for this client.</p>
+                  ) : (
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted">
+                          <tr className="border-b border-border">
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Name</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Manufacturer / Model</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Serial #</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Warranty Expiry</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">OS</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {assets.map(asset => (
+                            <tr key={asset.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/assets?id=${asset.id}`)}>
+                              <td className="px-4 py-3 font-medium text-foreground">{asset.name}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{asset.asset_type || "—"}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">
+                                {[asset.manufacturer, asset.model].filter(Boolean).join(" / ") || "—"}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{asset.serial_number || "—"}</td>
+                              <td className="px-4 py-3"><StatusBadge status={asset.status} /></td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">
+                                {asset.warranty_expiry ? new Date(asset.warranty_expiry).toLocaleDateString("en-GB") : "—"}
+                              </td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{asset.os || "—"}</td>
                             </tr>
                           ))}
                         </tbody>
