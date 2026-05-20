@@ -695,7 +695,23 @@ export default function Invoices() {
       )}
       </div>
       {showExport && (
-        <ExportModal title="Invoices" columns={EXPORT_COLUMNS} rows={invoices} clients={clients} onClose={() => setShowExport(false)} />
+        <ExportModal
+          title="Invoices"
+          columns={EXPORT_COLUMNS}
+          rows={invoices}
+          clients={clients}
+          onClose={() => setShowExport(false)}
+          altTitle="Payments"
+          altRows={allPayments}
+          altColumns={[
+            { key: "payment_date", label: "Date" },
+            { key: "invoice_number", label: "Invoice #" },
+            { key: "client_name", label: "Client" },
+            { key: "payment_type", label: "Method" },
+            { key: "reference", label: "Reference" },
+            { key: "amount", label: "Amount" },
+          ]}
+        />
       )}
       {showImport && (
         <ImportCSVModal key={importKey} title="Invoices" fieldMap={INVOICE_FIELD_MAP} requiredFields={["invoice_number"]}

@@ -6,31 +6,37 @@ import { Input } from "@/components/ui/input";
 // columns: [{ key, label }]
 // rows: all data rows
 // clients: optional array for client lookup
-export default function ExportModal({ title, columns, rows, clients = [], onClose }) {
+// altRows / altColumns / altTitle: optional second dataset (e.g. payments)
+export default function ExportModal({ title, columns, rows, clients = [], onClose, altRows, altColumns, altTitle }) {
   const today = new Date().toISOString().split("T")[0];
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState(today);
   const [clientFilter, setClientFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [format, setFormat] = useState("csv");
+  const [dataType, setDataType] = useState("primary"); // "primary" | "alt"
+
+  const activeRows = (altRows && dataType === "alt") ? altRows : rows;
+  const activeColumns = (altColumns && dataType === "alt") ? altColumns : columns;
+  const activeTitle = (altTitle && dataType === "alt") ? altTitle : title;
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || id || "-";
 
   // Detect date field
-  const dateField = rows[0] ? (
-    ["invoice_date", "quote_date", "created_date", "date"].find(f => rows[0][f] !== undefined)
+  const dateField = activeRows[0] ? (
+    ["invoice_date", "payment_date", "quote_date", "created_date", "date"].find(f => activeRows[0][f] !== undefined)
   ) : null;
-  const statusField = rows[0] ? (
-    ["status"].find(f => rows[0][f] !== undefined)
+  const statusField = activeRows[0] ? (
+    ["status"].find(f => activeRows[0][f] !== undefined)
   ) : null;
-  const clientField = rows[0] ? (
-    ["client_id"].find(f => rows[0][f] !== undefined)
+  const clientField = activeRows[0] ? (
+    ["client_id"].find(f => activeRows[0][f] !== undefined)
   ) : null;
 
-  const uniqueStatuses = statusField ? [...new Set(rows.map(r => r[statusField]).filter(Boolean))] : [];
-  const uniqueClients = clientField ? [...new Set(rows.map(r => r[clientField]).filter(Boolean))] : [];
+  const uniqueStatuses = statusField ? [...new Set(activeRows.map(r => r[statusField]).filter(Boolean))] : [];
+  const uniqueClients = clientField ? [...new Set(activeRows.map(r => r[clientField]).filter(Boolean))] : [];
 
-  const filtered = rows.filter(r => {
+  const filtered = activeRows.filter(r => {
     if (dateField && dateFrom && r[dateField] < dateFrom) return false;
     if (dateField && dateTo && r[dateField] > dateTo) return false;
     if (clientFilter !== "All" && clientField && r[clientField] !== clientFilter) return false;
@@ -47,22 +53,22 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
 
   const exportData = () => {
     if (format === "csv") {
-      const headers = columns.map(c => c.label);
-      const rowsData = filtered.map(r => columns.map(c => `"${String(getValue(r, c)).replace(/"/g, '""')}"`).join(","));
+      const headers = activeColumns.map(c => c.label);
+      const rowsData = filtered.map(r => activeColumns.map(c => `"${String(getValue(r, c)).replace(/"/g, '""')}"`).join(","));
       const blob = new Blob([headers.join(",") + "\n" + rowsData.join("\n")], { type: "text/csv" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-      a.download = `${title.toLowerCase().replace(/\s+/g, "_")}_export_${today}.csv`; a.click();
+      a.download = `${activeTitle.toLowerCase().replace(/\s+/g, "_")}_export_${today}.csv`; a.click();
     } else {
       // Print/HTML export
       const w = window.open("", "_blank");
-      w.document.write(`<html><head><title>${title} Export</title>
+      w.document.write(`<html><head><title>${activeTitle} Export</title>
         <style>body{font-family:Arial,sans-serif;padding:30px;color:#333}h1{color:#1e40af;margin-bottom:5px}p{color:#666;margin:0 0 20px}table{width:100%;border-collapse:collapse;font-size:12px}th{background:#1e40af;color:white;padding:8px;text-align:left}td{padding:7px 8px;border-bottom:1px solid #e5e7eb}tr:nth-child(even){background:#f9fafb}.footer{margin-top:20px;font-size:11px;color:#9ca3af;text-align:right}</style>
       </head><body>
-        <h1>${title} Export</h1>
+        <h1>${activeTitle} Export</h1>
         <p>Generated: ${new Date().toLocaleString()} &nbsp;|&nbsp; ${filtered.length} records</p>
         <table>
-          <thead><tr>${columns.map(c => `<th>${c.label}</th>`).join("")}</tr></thead>
-          <tbody>${filtered.map(r => `<tr>${columns.map(c => `<td>${getValue(r, c)}</td>`).join("")}</tr>`).join("")}</tbody>
+          <thead><tr>${activeColumns.map(c => `<th>${c.label}</th>`).join("")}</tr></thead>
+          <tbody>${filtered.map(r => `<tr>${activeColumns.map(c => `<td>${getValue(r, c)}</td>`).join("")}</tr>`).join("")}</tbody>
         </table>
         <div class="footer">ClickIT ServiceDesk Pro</div>
       </body></html>`);
@@ -74,10 +80,26 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
       <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-xl">
         <div className="flex items-center justify-between p-4 border-b border-border">
-          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2"><Download className="h-5 w-5 text-blue-500" /> Export {title}</h2>
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2"><Download className="h-5 w-5 text-blue-500" /> Export {activeTitle}</h2>
           <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
         <div className="p-5 space-y-4">
+          {/* Data type toggle (only when alt data provided) */}
+          {altRows && altColumns && (
+            <div>
+              <label className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-2 block">Export Type</label>
+              <div className="flex gap-2">
+                <button onClick={() => { setDataType("primary"); setStatusFilter("All"); setClientFilter("All"); }}
+                  className={`flex-1 py-2 rounded-lg text-sm transition-colors border ${dataType === "primary" ? "bg-blue-600 border-blue-600 text-white" : "bg-muted border-border text-muted-foreground hover:bg-accent"}`}>
+                  {title}
+                </button>
+                <button onClick={() => { setDataType("alt"); setStatusFilter("All"); setClientFilter("All"); }}
+                  className={`flex-1 py-2 rounded-lg text-sm transition-colors border ${dataType === "alt" ? "bg-blue-600 border-blue-600 text-white" : "bg-muted border-border text-muted-foreground hover:bg-accent"}`}>
+                  {altTitle}
+                </button>
+              </div>
+            </div>
+          )}
           {/* Date range */}
           {dateField && (
             <div>
