@@ -27,6 +27,8 @@ const DEFAULT_CLIENT_COLUMNS = [
   { key: "status", label: "Status", width: 100 },
   { key: "netlock_tenant_id", label: "NetLock Tenant", width: 140 },
   { key: "city", label: "City", width: 120 },
+  { key: "created_date", label: "Date Created", width: 130, visible: false },
+  { key: "updated_date", label: "Date Modified", width: 130, visible: false },
   { key: "postcode", label: "Postcode", width: 100, visible: false },
   { key: "client_ref", label: "Client ID", width: 90, visible: false },
   { key: "payment_terms", label: "Payment Terms", width: 130, visible: false },
@@ -469,6 +471,8 @@ export default function Clients() {
                       );
                     }
                     if (col.key === "city") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{c.city || "-"}</td>;
+                    if (col.key === "created_date") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{c.created_date ? new Date(c.created_date).toLocaleDateString("en-GB") : "-"}</td>;
+                    if (col.key === "updated_date") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{c.updated_date ? new Date(c.updated_date).toLocaleDateString("en-GB") : "-"}</td>;
                     if (col.key === "postcode") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{c.postcode || "-"}</td>;
                     if (col.key === "client_ref") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground font-mono text-xs truncate`}>{c.client_ref || "-"}</td>;
                     if (col.key === "payment_terms") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{c.payment_terms || "-"}</td>;
