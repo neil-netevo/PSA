@@ -695,10 +695,11 @@ export default function EPOS() {
                 <button onClick={() => updateQty(idx, item.qty + 1)} className="w-10 h-10 rounded-lg bg-background border border-border text-foreground text-xl font-bold flex items-center justify-center active:scale-95 touch-manipulation">+</button>
                 <input
                   type="number"
-                  value={item.price.toFixed(2)}
-                  onChange={e => updatePrice(idx, e.target.value)}
+                  defaultValue={item.price.toFixed(2)}
+                  key={`price-${idx}-${item.price}`}
+                  onBlur={e => updatePrice(idx, e.target.value)}
                   step="0.01"
-                  onDoubleClick={() => setPriceKeypad({ idx, value: item.price.toFixed(2) })}
+                  onClick={() => setPriceKeypad({ idx, value: item.price.toFixed(2) })}
                   className="flex-1 bg-background border border-input rounded-lg px-3 py-3 text-base font-medium text-foreground min-w-0 cursor-pointer"
                 />
                 <span className="text-green-600 text-sm font-semibold">£{(item.price * item.qty).toFixed(2)}</span>
@@ -750,7 +751,10 @@ export default function EPOS() {
                 className="h-14 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xl font-semibold active:scale-95 touch-manipulation transition-transform">
                 .
               </button>
-              <button onClick={() => setPriceKeypad(p => ({ ...p, value: "0" }))}
+              <button onClick={() => setPriceKeypad(p => ({
+                  ...p,
+                  value: p.value === "0" ? "0" : p.value + "0"
+                }))}
                 className="h-14 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xl font-semibold active:scale-95 touch-manipulation transition-transform">
                 0
               </button>
