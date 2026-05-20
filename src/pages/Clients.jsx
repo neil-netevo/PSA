@@ -67,11 +67,11 @@ export default function Clients() {
     const c = await base44.entities.Client.list();
     setClients(c);
     setLoading(false);
-    // Load problem-map data sequentially with delays to avoid rate limits
-    await new Promise(res => setTimeout(res, 400));
+    // Load problem-map data sequentially with longer delays to avoid rate limits
+    await new Promise(res => setTimeout(res, 1000));
     const t = await base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 200);
     setTickets(t);
-    await new Promise(res => setTimeout(res, 400));
+    await new Promise(res => setTimeout(res, 1000));
     const inv = await base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 200);
     setInvoices(inv);
   };
