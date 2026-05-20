@@ -24,6 +24,29 @@
       "type": "string",
       "title": "Email Body (HTML)"
     },
+    "button_links": {
+      "type": "array",
+      "title": "Button Links",
+      "description": "Custom buttons to include in the email",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Button Label"
+          },
+          "url": {
+            "type": "string",
+            "title": "Button URL"
+          },
+          "color": {
+            "type": "string",
+            "title": "Button Color",
+            "default": "#1d4ed8"
+          }
+        }
+      }
+    },
     "auto_trigger_status": {
       "type": "string",
       "title": "Auto-Trigger on Ticket Status"
@@ -49,27 +72,5 @@
     "campaign_type",
     "subject",
     "body_html"
-  ],
-  "rls": {
-    "create": {
-      "user_condition": {
-        "role": "admin"
-      }
-    },
-    "read": {
-      "user_condition": {
-        "role": "admin"
-      }
-    },
-    "update": {
-      "user_condition": {
-        "role": "admin"
-      }
-    },
-    "delete": {
-      "user_condition": {
-        "role": "admin"
-      }
-    }
-  }
+  ]
 }

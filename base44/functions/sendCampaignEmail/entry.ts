@@ -76,7 +76,22 @@ Deno.serve(async (req) => {
     }
 
     const subject = replacePlaceholders(template.subject, vars);
-    const bodyHtml = replacePlaceholders(template.body_html, vars);
+    let bodyHtml = replacePlaceholders(template.body_html, vars);
+
+    // Append button links if defined
+    if (template.button_links && template.button_links.length > 0) {
+      const buttonsHtml = template.button_links
+        .filter(btn => btn.label && btn.url)
+        .map(btn => {
+          const url = replacePlaceholders(btn.url, vars);
+          const color = btn.color || '#1d4ed8';
+          return `<a href="${url}" style="display:inline-block;background:${color};color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;margin:6px 8px 6px 0;">${btn.label}</a>`;
+        })
+        .join('');
+      if (buttonsHtml) {
+        bodyHtml += `<p style="text-align:center;margin:24px 0;">${buttonsHtml}</p>`;
+      }
+    }
 
     const sendLog = await base44.asServiceRole.entities.CampaignSend.create({
       template_id,

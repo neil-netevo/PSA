@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Zap, Eye, Code } from "lucide-react";
+import { X, Zap, Eye, Code, Plus, Trash2, Link } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -65,6 +65,7 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
     campaign_type: "New Equipment Follow-up",
     subject: DEFAULT_SUBJECTS["New Equipment Follow-up"],
     body_html: DEFAULT_BODIES["New Equipment Follow-up"],
+    button_links: [],
     auto_trigger_status: "",
     auto_trigger_ticket_type: "",
     auto_trigger_delay_hours: 0,
@@ -188,6 +189,67 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
             {bodyView === "preview" && (
               <div className="border border-border rounded-md bg-white p-4 min-h-48 text-sm"
                 dangerouslySetInnerHTML={{ __html: form.body_html }} />
+            )}
+          </div>
+
+          {/* Button Links */}
+          <div className="bg-muted/60 border border-border rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <Link className="h-4 w-4 text-blue-500" /> Button Links
+              </div>
+              <Button size="sm" variant="outline" className="h-7 text-xs gap-1"
+                onClick={() => set("button_links", [...(form.button_links || []), { label: "", url: "", color: "#1d4ed8" }])}>
+                <Plus className="h-3 w-3" /> Add Button
+              </Button>
+            </div>
+            {(form.button_links || []).length === 0 ? (
+              <p className="text-xs text-muted-foreground">No buttons added. Click "Add Button" to insert a clickable link button into your email.</p>
+            ) : (
+              <div className="space-y-2">
+                {(form.button_links || []).map((btn, i) => (
+                  <div key={i} className="flex gap-2 items-center">
+                    <Input
+                      placeholder="Button label, e.g. Leave a Google Review"
+                      value={btn.label}
+                      onChange={e => {
+                        const updated = [...form.button_links];
+                        updated[i] = { ...updated[i], label: e.target.value };
+                        set("button_links", updated);
+                      }}
+                      className="flex-1 text-xs h-8"
+                    />
+                    <Input
+                      placeholder="https://..."
+                      value={btn.url}
+                      onChange={e => {
+                        const updated = [...form.button_links];
+                        updated[i] = { ...updated[i], url: e.target.value };
+                        set("button_links", updated);
+                      }}
+                      className="flex-1 text-xs h-8"
+                    />
+                    <input
+                      type="color"
+                      value={btn.color || "#1d4ed8"}
+                      onChange={e => {
+                        const updated = [...form.button_links];
+                        updated[i] = { ...updated[i], color: e.target.value };
+                        set("button_links", updated);
+                      }}
+                      className="h-8 w-8 rounded border border-input cursor-pointer p-0.5"
+                      title="Button colour"
+                    />
+                    <button onClick={() => {
+                      const updated = form.button_links.filter((_, idx) => idx !== i);
+                      set("button_links", updated);
+                    }} className="text-red-400 hover:text-red-600">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+                <p className="text-xs text-muted-foreground">These buttons will be appended to the bottom of your email body when sent.</p>
+              </div>
             )}
           </div>
 
