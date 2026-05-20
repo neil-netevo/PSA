@@ -9,8 +9,9 @@ import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibl
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
-  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X
+  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X, Printer
 } from "lucide-react";
+import { printInvoiceReceipt } from "@/utils/invoiceReceiptPrint";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
@@ -387,6 +388,11 @@ export default function InvoiceDetail() {
             {!isPaid && !isWriteoff && (
               <Button onClick={() => setShowPaymentModal(invoice)} size="sm" variant="outline" className="border-green-600 text-green-600 hover:bg-green-50">
                 <CreditCard className="h-3.5 w-3.5" /> Payment
+              </Button>
+            )}
+            {(isPaid || invoice.status === "Partial") && (
+              <Button onClick={() => printInvoiceReceipt(invoice, client)} size="sm" variant="outline" className="border-teal-600 text-teal-600 hover:bg-teal-50">
+                <Printer className="h-3.5 w-3.5" /> Receipt
               </Button>
             )}
             <Button onClick={downloadPDF} disabled={saving} size="sm" variant="outline" className="border-purple-600 text-purple-600 hover:bg-purple-50">

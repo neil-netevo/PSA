@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, CreditCard, Edit2, Trash2, RefreshCw, Save, AlertTriangle } from "lucide-react";
+import { X, CreditCard, Edit2, Trash2, RefreshCw, Save, AlertTriangle, Printer } from "lucide-react";
+import { printInvoiceReceipt } from "@/utils/invoiceReceiptPrint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
@@ -226,11 +227,16 @@ export default function ManagePaymentsModal({ invoice, clients, onClose, onSave 
                 </div>
 
         {/* Footer */}
-        <div className="flex justify-end gap-2 p-4 border-t border-slate-800 flex-shrink-0">
-          <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Discard</Button>
-          <Button onClick={persist} disabled={saving} className="bg-green-600 hover:bg-green-700">
-            {saving ? "Saving..." : "Save Changes"}
+        <div className="flex justify-between gap-2 p-4 border-t border-slate-800 flex-shrink-0">
+          <Button variant="outline" onClick={() => printInvoiceReceipt(invoice, client)} className="border-teal-600 text-teal-400 hover:bg-teal-500/10 gap-1.5">
+            <Printer className="h-4 w-4" /> Print Receipt
           </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose} className="border-slate-700 text-slate-300">Discard</Button>
+            <Button onClick={persist} disabled={saving} className="bg-green-600 hover:bg-green-700">
+              {saving ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
         </div>
       </div>
     </div>
