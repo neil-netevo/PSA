@@ -4,11 +4,11 @@ import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 
 const PRINT_OPTIONS = [
-  { key: "receipt",   label: "Ticket Receipt" },
-  { key: "label",     label: "Ticket Label" },
-  { key: "intake",    label: "Intake Form" },
-  { key: "diagnosis", label: "Diagnosis Sheet" },
-];
+{ key: "receipt", label: "Ticket Receipt" },
+{ key: "label", label: "Ticket Label" },
+{ key: "intake", label: "Intake Form" },
+{ key: "diagnosis", label: "Diagnosis Sheet" }];
+
 
 export async function printTicketDocument(type, ticket, client, asset) {
   const { printWithSettings } = await import("@/utils/printWithSettings.js");
@@ -31,13 +31,13 @@ export async function printTicketDocument(type, ticket, client, asset) {
     const intakeForm = intakeForms[0] || null;
 
     const accessories = intakeForm?.accessories || ticket.custom_fields?.accessories_info || {};
-    const signedAt = intakeForm?.signed_at
-      ? new Date(intakeForm.signed_at).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
-      : new Date().toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    const signedAt = intakeForm?.signed_at ?
+    new Date(intakeForm.signed_at).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) :
+    new Date().toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-    const signatureHtml = intakeForm?.customer_signature
-      ? `<img src="${intakeForm.customer_signature}" alt="Signature" style="max-height:80px;max-width:260px;display:block;margin-top:4px;" />`
-      : `<div style="border:1px solid #000;height:60px;margin-top:8px;"></div>`;
+    const signatureHtml = intakeForm?.customer_signature ?
+    `<img src="${intakeForm.customer_signature}" alt="Signature" style="max-height:80px;max-width:260px;display:block;margin-top:4px;" />` :
+    `<div style="border:1px solid #000;height:60px;margin-top:8px;"></div>`;
 
     const customerName = intakeForm?.customer_name || client?.company_name || "";
     const reportedIssue = intakeForm?.reported_issue || ticket.description || "";
@@ -159,9 +159,9 @@ export async function printTicketDocument(type, ticket, client, asset) {
  * Fetches asset for a ticket (if asset_id set) and the client from the provided clients list.
  */
 export async function resolveTicketPrintData(ticket, clientsOrClient) {
-  const client = Array.isArray(clientsOrClient)
-    ? clientsOrClient.find(c => c.id === ticket.client_id) || null
-    : clientsOrClient || null;
+  const client = Array.isArray(clientsOrClient) ?
+  clientsOrClient.find((c) => c.id === ticket.client_id) || null :
+  clientsOrClient || null;
 
   let asset = null;
   if (ticket.asset_id) {
@@ -192,40 +192,40 @@ export default function TicketPrintMenu({ ticket, clients, size = "sm", iconOnly
   };
 
   return (
-    <div className="relative" onClick={e => e.stopPropagation()}>
-      {iconOnly ? (
-        <button
-          onClick={() => setOpen(p => !p)}
-          disabled={loading}
-          title="Print"
-          className="text-xs px-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50"
-        >
+    <div className="relative" onClick={(e) => e.stopPropagation()}>
+      {iconOnly ?
+      <button
+        onClick={() => setOpen((p) => !p)}
+        disabled={loading}
+        title="Print"
+        className="text-xs px-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50">
+        
           <Printer className="h-3 w-3" />
-        </button>
-      ) : (
-        <Button size={size} variant="outline" onClick={() => setOpen(p => !p)} disabled={loading} className="gap-1.5">
+        </button> :
+
+      <Button size={size} variant="outline" onClick={() => setOpen((p) => !p)} disabled={loading} className="gap-1.5 px-3 py-2">
           <Printer className="h-3.5 w-3.5" />
           {loading ? "Printing..." : "Print"}
           <ChevronDown className="h-3 w-3" />
         </Button>
-      )}
+      }
 
-      {open && (
-        <div
-          className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg z-50 min-w-[160px] py-1"
-          onMouseLeave={() => setOpen(false)}
-        >
-          {PRINT_OPTIONS.map(opt => (
-            <button
-              key={opt.key}
-              onClick={() => handlePrint(opt.key)}
-              className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors"
-            >
+      {open &&
+      <div
+        className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg z-50 min-w-[160px] py-1"
+        onMouseLeave={() => setOpen(false)}>
+        
+          {PRINT_OPTIONS.map((opt) =>
+        <button
+          key={opt.key}
+          onClick={() => handlePrint(opt.key)}
+          className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors">
+          
               {opt.label}
             </button>
-          ))}
+        )}
         </div>
-      )}
-    </div>
-  );
+      }
+    </div>);
+
 }
