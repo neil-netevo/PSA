@@ -13,7 +13,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
   const [form, setForm] = useState(client || {
     company_name: "", first_name: "", last_name: "", email: "", phone: "", home_phone: "", mobile: "",
     address_line1: "", address_line2: "", city: "", county: "", postcode: "", country: "UK", location: "",
-    client_type: "Break/Fix", status: "Active", payment_terms: "30 Days", parent_client_id: "",
+    client_type: "Break/Fix", status: "Active", payment_terms: "Immediate", parent_client_id: "",
     sms_opt_in: false, email_opt_in: false, newsletter_opt_in: false, gdpr_consent: false,
     archived: false, tax_rate: "", notes: "", custom_notes: ""
   });
