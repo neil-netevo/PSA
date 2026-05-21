@@ -262,17 +262,27 @@ export default function EPOS() {
 
     // Create invoice first
     const invoiceNum = await base44.functions.invoke("getNextInvoiceNumber", {});
+    const today = new Date().toISOString().split("T")[0];
+    // Build payments array so the invoice shows up in the All Payments view
+    const invoicePayments = paymentSplits.map(sp => ({
+      payment_date: today,
+      amount: parseFloat(sp.amount) || 0,
+      payment_type: sp.type,
+      reference: saleNum,
+      notes: "EPOS Sale",
+    }));
     const invoice = await base44.entities.Invoice.create({
       invoice_number: invoiceNum?.data?.invoice_number || saleNum,
       client_id: effectiveClientId,
       status: "Paid",
-      invoice_date: new Date().toISOString().split("T")[0],
-      due_date: new Date().toISOString().split("T")[0],
+      invoice_date: today,
+      due_date: today,
       items: invoiceItems,
       subtotal,
       vat_amount: vatAmount,
       total,
       amount_paid: amountPaid,
+      payments: invoicePayments,
       payment_terms: "Immediate",
       source_type: "EPOS",
       source_id: saleNum,
