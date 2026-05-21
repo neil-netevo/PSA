@@ -368,20 +368,41 @@ export default function Invoices() {
 
   // Flatten all payments across all invoices for the "All Payments" view
   const allPayments = invoices
+    .filter(inv => !clientFilter || inv.client_id === clientFilter)
     .filter(inv => !filterProduct || (inv.items || []).some(item => {
       const prod = products.find(p => p.id === item.product_id);
       const name = prod?.name || item.name || item.description || "";
       return name.toLowerCase().includes(filterProduct.toLowerCase());
     }))
-    .flatMap(inv =>
-      (inv.payments || []).map(p => ({
-        ...p,
-        invoice_number: inv.invoice_number,
-        invoice_id: inv.id,
-        client_name: getClientName(inv.client_id),
-        invoice_total: inv.total,
-      }))
-    ).sort((a, b) => (b.payment_date || "").localeCompare(a.payment_date || ""));
+    .flatMap(inv => {
+      const payments = inv.payments || [];
+      // If invoice has explicit payment entries, use them
+      if (payments.length > 0) {
+        return payments.map(p => ({
+          ...p,
+          invoice_number: inv.invoice_number,
+          invoice_id: inv.id,
+          client_name: getClientName(inv.client_id),
+          invoice_total: inv.total,
+        }));
+      }
+      // Otherwise synthesize a payment from invoice-level amount_paid (covers EPOS and older invoices)
+      if ((inv.amount_paid || 0) > 0 && ["Paid", "Partial"].includes(inv.status)) {
+        return [{
+          payment_date: inv.invoice_date,
+          amount: inv.amount_paid,
+          payment_type: inv.notes?.includes("EPOS") ? (inv.notes.replace("EPOS Sale — ", "") || "EPOS") : "Unknown",
+          reference: inv.invoice_number,
+          notes: inv.notes || "",
+          invoice_number: inv.invoice_number,
+          invoice_id: inv.id,
+          client_name: getClientName(inv.client_id),
+          invoice_total: inv.total,
+        }];
+      }
+      return [];
+    })
+    .sort((a, b) => (b.payment_date || "").localeCompare(a.payment_date || ""));
 
   const allPaymentMethods = settingsPaymentMethods;
 
