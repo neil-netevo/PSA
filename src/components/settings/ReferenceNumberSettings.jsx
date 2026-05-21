@@ -6,8 +6,8 @@ import { Save, Hash } from "lucide-react";
 
 const COUNTERS = [
   { key: "ticket_counter", label: "Ticket Number", prefix: "", description: "Next ticket number to be issued (e.g. 24001)" },
-  { key: "invoice_counter", label: "Invoice Number", prefix: "INV", description: "Next invoice number — displayed as INV001, INV002, etc." },
-  { key: "receipt_counter", label: "EPOS Receipt Number", prefix: "EPOS", description: "Next EPOS receipt/sale number — displayed as EPOS000001" },
+  { key: "invoice_counter", label: "Invoice Number (shared)", prefix: "INV", description: "Shared invoice counter used by ALL sources — Tickets, EPOS, Manual, Recurring, etc. Next invoice will be INV001, INV002, etc." },
+  { key: "receipt_counter", label: "EPOS Receipt/Sale Number", prefix: "EPOS", description: "Internal EPOS sale reference only (e.g. EPOS000001). This is separate from the invoice number — EPOS invoices use the shared Invoice Number counter above." },
 ];
 
 export default function ReferenceNumberSettings() {
@@ -52,6 +52,7 @@ export default function ReferenceNumberSettings() {
     const n = parseInt(values[c.key]) || 0;
     if (c.prefix === "INV") return `INV${String(n).padStart(3, "0")}`;
     if (c.prefix === "EPOS") return `EPOS${String(n).padStart(6, "0")}`;
+    if (c.key === "ticket_counter") return `T${String(n).padStart(5, "0")}`;
     return String(n);
   };
 
