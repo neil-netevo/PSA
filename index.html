@@ -9,24 +9,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <script type="module">
-      // Aggressive cache clearing for stale Vite/React modules
-      (async () => {
-        if ('serviceWorker' in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          regs.forEach(reg => reg.unregister());
-          console.log('Service workers unregistered:', regs.length);
-        }
-        const cacheNames = await caches.keys();
-        cacheNames.forEach(name => caches.delete(name));
-        console.log('All caches cleared');
-        // Force reload if this is a stale cache scenario
-        if (sessionStorage.getItem('stale-cache-detected')) {
-          sessionStorage.removeItem('stale-cache-detected');
-          window.location.reload(true);
-        }
-      })();
-    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

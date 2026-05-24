@@ -4,20 +4,26 @@ import App from '@/App.jsx'
 import '@/index.css'
 import { restoreUserPreferences } from '@/components/settings/UserProfileSettings'
 
-restoreUserPreferences()
+async function boot() {
+  // Unregister any stale service workers first (they can cache old React chunks)
+  if ('serviceWorker' in navigator) {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(regs.map(reg => reg.unregister()));
+  }
 
-// Detect and recover from stale React module cache — guard before any render
-if (typeof React?.useState !== 'function') {
-  sessionStorage.setItem('stale-cache-detected', 'true');
-  console.error('React hooks not available - clearing caches and reloading');
-  Promise.all([
-    caches.keys().then(names => Promise.all(names.map(name => caches.delete(name)))),
-    'serviceWorker' in navigator
-      ? navigator.serviceWorker.getRegistrations().then(regs => Promise.all(regs.map(reg => reg.unregister())))
-      : Promise.resolve(),
-  ]).then(() => window.location.reload(true));
-} else {
+  // If React hooks are not available, the module cache is stale — clear and reload
+  if (typeof React?.useState !== 'function') {
+    const names = await caches.keys();
+    await Promise.all(names.map(name => caches.delete(name)));
+    window.location.reload(true);
+    return;
+  }
+
+  restoreUserPreferences();
+
   ReactDOM.createRoot(document.getElementById('root')).render(
     <App />
   );
 }
+
+boot();
