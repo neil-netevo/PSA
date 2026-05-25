@@ -48,11 +48,13 @@ export default function QuotesDashboard() {
   const { data: quotes = [], isLoading } = useQuery({
     queryKey: ["quotes"],
     queryFn: () => base44.entities.Quote.list("-created_date", 2000),
+    staleTime: 60_000,
   });
 
   const { data: clients = [], isLoading: clientsLoading } = useQuery({
     queryKey: ["clients-for-quotes"],
     queryFn: () => base44.entities.Client.list("created_date", 5000),
+    staleTime: 5 * 60_000,
   });
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
