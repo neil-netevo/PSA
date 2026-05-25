@@ -250,7 +250,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                             <tr key={item.id} className="hover:bg-muted/30 transition-colors">
                               <td className="px-4 py-3">
                                 <p className="font-medium text-foreground leading-snug">{stripHtml(item.name)}</p>
-                                {item.description && <p className="text-xs text-muted-foreground mt-0.5">{stripHtml(item.description)}</p>}
+                                {item.description && <p className="text-xs text-muted-foreground mt-0.5 break-words whitespace-normal">{stripHtml(item.description)}</p>}
                               </td>
                               <td className="px-4 py-3 text-right text-muted-foreground">{qty}</td>
                               <td className="px-4 py-3 text-right font-medium">£{unitEx.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</td>
