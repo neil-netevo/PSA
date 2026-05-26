@@ -19,7 +19,7 @@ async function loadDomains() {
  * Split email input: local-part text box + domain dropdown.
  * value / onChange work with a normal full email string.
  */
-export default function EmailDomainInput({ value = "", onChange, className = "", placeholder = "name" }) {
+export default function EmailDomainInput({ value = "", onChange, onBlur, className = "", placeholder = "name" }) {
   const [domains, setDomains] = useState([]);
   const [open, setOpen] = useState(false);
   const dropRef = useRef(null);
@@ -69,6 +69,7 @@ export default function EmailDomainInput({ value = "", onChange, className = "",
         type="text"
         value={localPart}
         onChange={handleLocalChange}
+        onBlur={onBlur ? (e) => onBlur({ ...e, target: { ...e.target, value } }) : undefined}
         placeholder={placeholder}
         className="flex-1 min-w-0 bg-transparent px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
       />

@@ -18,9 +18,38 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
     archived: false, tax_rate: "", notes: "", custom_notes: ""
   });
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [parentSearch, setParentSearch] = useState(() => { const p = allClients.find(c => c.id === client?.parent_client_id); return p ? getClientDisplayName(p) : ""; });
   const [parentOpen, setParentOpen] = useState(false);
   const parentRef = useRef(null);
+
+  const capitalise = (v) => v ? v.charAt(0).toUpperCase() + v.slice(1) : v;
+
+  const validateEmail = (v) => {
+    if (!v) return "";
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? "" : "Invalid email address";
+  };
+
+  const validatePhone = (v) => {
+    if (!v) return "";
+    const stripped = v.replace(/[\s\-().+]/g, "");
+    return /^\d{7,15}$/.test(stripped) ? "" : "Invalid phone number";
+  };
+
+  const handleNameBlur = (k) => (e) => {
+    const corrected = capitalise(e.target.value.trim());
+    if (corrected !== form[k]) set(k, corrected);
+  };
+
+  const handleEmailBlur = (e) => {
+    const err = validateEmail(e.target.value);
+    setFieldErrors(f => ({ ...f, email: err }));
+  };
+
+  const handlePhoneBlur = (k) => (e) => {
+    const err = validatePhone(e.target.value);
+    setFieldErrors(f => ({ ...f, [k]: err }));
+  };
   const [contacts, setContacts] = useState(initialContacts || []);
 
   useEffect(() => {
@@ -160,22 +189,34 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
               )}
               <div className="md:col-span-2">
                 <label className="text-xs text-muted-foreground mb-1 block">Business Name <span className="text-muted-foreground/60">(leave blank to use First &amp; Last Name)</span></label>
-                <Input value={form.company_name || ""} onChange={e => { set("company_name", e.target.value); setSaveError(""); }} className="text-sm" placeholder="e.g. Acme Ltd / John & Jane Smith" />
+                <Input value={form.company_name || ""} onChange={e => { set("company_name", e.target.value); setSaveError(""); }} onBlur={e => { const c = capitalise(e.target.value.trim()); if (c !== form.company_name) set("company_name", c); }} className="text-sm" placeholder="e.g. Acme Ltd / John & Jane Smith" />
               </div>
               {saveError && (
                 <div className="md:col-span-2">
                   <p className="text-sm text-red-400">{saveError}</p>
                 </div>
               )}
-              {[["first_name", "First Name"], ["last_name", "Last Name"], ["mobile", "Mobile"], ["home_phone", "Home No."], ["phone", "Business No."], ["website", "Website"]].map(([k, l]) => (
+              {[["first_name", "First Name"], ["last_name", "Last Name"]].map(([k, l]) => (
                 <div key={k}>
                   <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
-                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
+                  <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} onBlur={handleNameBlur(k)} className="text-sm" />
+                </div>
+              ))}
+              {[["mobile", "Mobile"], ["home_phone", "Home No."], ["phone", "Business No."]].map(([k, l]) => (
+                <div key={k}>
+                  <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
+                  <Input value={form[k] || ""} onChange={e => { set(k, e.target.value); setFieldErrors(f => ({ ...f, [k]: "" })); }} onBlur={handlePhoneBlur(k)} className={`text-sm ${fieldErrors[k] ? "border-red-400" : ""}`} />
+                  {fieldErrors[k] && <p className="text-xs text-red-400 mt-0.5">{fieldErrors[k]}</p>}
                 </div>
               ))}
               <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Website</label>
+                <Input value={form.website || ""} onChange={e => set("website", e.target.value)} className="text-sm" />
+              </div>
+              <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Email</label>
-                <EmailDomainInput value={form.email || ""} onChange={v => set("email", v)} />
+                <EmailDomainInput value={form.email || ""} onChange={v => { set("email", v); setFieldErrors(f => ({ ...f, email: "" })); }} onBlur={handleEmailBlur} />
+                {fieldErrors.email && <p className="text-xs text-red-400 mt-0.5">{fieldErrors.email}</p>}
               </div>
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Client Type</label>
@@ -332,7 +373,17 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                     {[["first_name", "First Name *"], ["last_name", "Last Name"], ["job_title", "Job Title"], ["email", "Email"], ["phone", "Phone"], ["mobile", "Mobile"]].map(([k, l]) => (
                       <div key={k}>
                         <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
-                        <Input value={newContact[k] || ""} onChange={e => setNewContact(n => ({ ...n, [k]: e.target.value }))} className="text-sm h-8" />
+                        <Input
+                          value={newContact[k] || ""}
+                          onChange={e => setNewContact(n => ({ ...n, [k]: e.target.value }))}
+                          onBlur={e => {
+                            if (k === "first_name" || k === "last_name") {
+                              const c = capitalise(e.target.value.trim());
+                              if (c !== newContact[k]) setNewContact(n => ({ ...n, [k]: c }));
+                            }
+                          }}
+                          className="text-sm h-8"
+                        />
                       </div>
                     ))}
                   </div>
