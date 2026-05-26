@@ -17,7 +17,6 @@ import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
-import DatePickerButton from "@/components/shared/DatePickerButton";
 
 export default function Invoices() {
   const location = useLocation();
@@ -578,9 +577,9 @@ export default function Invoices() {
         {filterPeriod === "custom" && (
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">From</span>
-            <DatePickerButton value={filterDateFrom} onChange={setFilterDateFrom} placeholder="From date" />
+            <Input type="date" value={filterDateFrom} onChange={e => setFilterDateFrom(e.target.value)} className="w-36 h-8 text-xs" />
             <span className="text-xs text-muted-foreground">To</span>
-            <DatePickerButton value={filterDateTo} onChange={setFilterDateTo} placeholder="To date" />
+            <Input type="date" value={filterDateTo} onChange={e => setFilterDateTo(e.target.value)} className="w-36 h-8 text-xs" />
           </div>
         )}
       </div>
