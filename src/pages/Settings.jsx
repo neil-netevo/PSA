@@ -20,6 +20,7 @@ import SyncroClientSyncPanel from "@/components/settings/SyncroClientSyncPanel.j
 import CLISettings from "@/components/settings/CLISettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
+import RMMTemplateManager from "@/components/rmm/RMMTemplateManager";
 import TillModeSettings from "@/components/settings/TillModeSettings";
 import EPOSCategorySettings from "@/components/settings/EPOSCategorySettings";
 import EmailDomainSettings from "@/components/settings/EmailDomainSettings";
@@ -132,6 +133,7 @@ export default function Settings() {
     { key: "cli", label: "CLI / Caller ID", icon: Phone },
     { key: "email_templates", label: "Email Templates", icon: Mail },
     { key: "sms_templates", label: "SMS Templates", icon: MessageSquare },
+    { key: "rmm_templates", label: "RMM Templates", icon: Server },
     { key: "email_domains", label: "Email Domains", icon: Mail },
     { key: "manufacturers", label: "Manufacturers", icon: Tag },
     { key: "ticket_types", label: "Ticket Types", icon: Tag },
@@ -268,6 +270,10 @@ export default function Settings() {
 
         {tab === "sms_templates" && (
           <SMSTemplateManager statuses={statuses} />
+        )}
+
+        {tab === "rmm_templates" && (
+          <RMMTemplateManager />
         )}
 
         {tab === "email_domains" && (

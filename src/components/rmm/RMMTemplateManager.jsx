@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { X, Send, FileText, Plus, Edit, Trash2 } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
-export default function RMMTemplateManager({ onClose }) {
+export default function RMMTemplateManager() {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -80,8 +80,7 @@ export default function RMMTemplateManager({ onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col">
+    <div className="space-y-4">
         <div className="flex items-center justify-between p-6 border-b border-slate-200">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
@@ -92,10 +91,8 @@ export default function RMMTemplateManager({ onClose }) {
               <p className="text-sm text-slate-500">Manage email templates for NetLock RMM installation</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={onClose}>
-              <X className="h-4 w-4" />
-            </Button>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>Configure email templates for NetLock RMM installation instructions</span>
           </div>
         </div>
 
@@ -212,7 +209,6 @@ export default function RMMTemplateManager({ onClose }) {
             </div>
           )}
         </div>
-      </div>
     </div>
   );
 }

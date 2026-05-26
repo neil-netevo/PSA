@@ -19,8 +19,7 @@ import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
 import NetLockAlertRules from "@/components/netlock/NetLockAlertRules";
 import { RefreshCw, ExternalLink, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import RMMTemplateManager from "@/components/rmm/RMMTemplateManager";
-import SendRMMInstructionsModal from "@/components/rmm/SendRMMInstructionsModal";
+
 
 const NETLOCK_URL = "https://agent.clickitservice.co.uk";
 
@@ -34,8 +33,7 @@ export default function RMM() {
   const [loading, setLoading] = useState(true);
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [showTemplateManager, setShowTemplateManager] = useState(false);
-  const [showSendInstructions, setShowSendInstructions] = useState(false);
+
 
   const loadData = async () => {
     setLoading(true);
@@ -86,12 +84,6 @@ export default function RMM() {
             <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={loadData} disabled={loading}>
               <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
               {loading ? "Loading..." : "Refresh"}
-            </Button>
-            <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={() => setShowTemplateManager(true)}>
-              <Mail className="h-3 w-3" /> Templates
-            </Button>
-            <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={() => setShowSendInstructions(true)}>
-              <Mail className="h-3 w-3" /> Send Instructions
             </Button>
             <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={() => window.open(NETLOCK_URL, "_blank")}>
               <ExternalLink className="h-3 w-3" /> Console
@@ -145,12 +137,6 @@ export default function RMM() {
 
       {selectedDevice && (
         <NetLockDeviceDetail device={selectedDevice} onClose={() => setSelectedDevice(null)} />
-      )}
-      {showTemplateManager && (
-        <RMMTemplateManager onClose={() => setShowTemplateManager(false)} />
-      )}
-      {showSendInstructions && (
-        <SendRMMInstructionsModal onClose={() => setShowSendInstructions(false)} />
       )}
     </div>
   );
