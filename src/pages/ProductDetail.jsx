@@ -41,6 +41,7 @@ export default function ProductDetail() {
   const [categories, setCategories] = useState([]);
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const scrollBodyRef = useRef(null);
   const [showMoreBtn, setShowMoreBtn] = useState(false);
@@ -56,33 +57,23 @@ export default function ProductDetail() {
   };
 
   useEffect(() => {
-    if (!id) {
+    // Fetch categories and vendors in parallel, independently of product
+    base44.entities.ProductCategory.list()
+      .then(c => { setCategories(c); setCategoriesLoading(false); })
+      .catch(() => setCategoriesLoading(false));
+    base44.entities.Vendor.list()
+      .then(v => setVendors(v))
+      .catch(() => {});
+
+    if (!id || id === "new") {
       setProduct(defaults);
       setLoading(false);
       return;
     }
     
-    (async () => {
-      try {
-        // Fetch product first
-        const p = id === "new" ? null : await base44.entities.Product.get(id);
-        setProduct(id === "new" ? defaults : p);
-        
-        // Stagger remaining requests to avoid rate limiting
-        await new Promise(resolve => setTimeout(resolve, 300));
-        const c = await base44.entities.ProductCategory.list();
-        setCategories(c);
-        
-        await new Promise(resolve => setTimeout(resolve, 300));
-        const v = await base44.entities.Vendor.list();
-        setVendors(v);
-        
-        setLoading(false);
-      } catch (err) {
-        console.error("Failed to load product data:", err);
-        setLoading(false);
-      }
-    })();
+    base44.entities.Product.get(id)
+      .then(p => { setProduct(p); setLoading(false); })
+      .catch(err => { console.error("Failed to load product:", err); setLoading(false); });
   }, [id]);
 
   const save = async (andClose = false) => {
@@ -347,7 +338,10 @@ export default function ProductDetail() {
                   {/* Category */}
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div className="col-span-2 space-y-2">
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1.5">
+                        Category
+                        {categoriesLoading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+                      </label>
                       {/* L1 */}
                       <select
                         value={selectedL1}
