@@ -10,9 +10,22 @@
       "type": "string",
       "title": "Email Subject"
     },
+    "content_type": {
+      "type": "string",
+      "title": "Content Type",
+      "enum": [
+        "html",
+        "text"
+      ],
+      "default": "html"
+    },
     "body_html": {
       "type": "string",
       "title": "Email Body (HTML)"
+    },
+    "body_text": {
+      "type": "string",
+      "title": "Email Body (Plain Text)"
     },
     "instructions": {
       "type": "string",
@@ -31,6 +44,6 @@
   "required": [
     "name",
     "subject",
-    "body_html"
+    "content_type"
   ]
 }

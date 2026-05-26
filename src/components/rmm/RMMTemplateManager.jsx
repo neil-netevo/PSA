@@ -10,10 +10,12 @@ export default function RMMTemplateManager() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState(null);
+  const [contentType, setContentType] = useState("html");
   const [form, setForm] = useState({
     name: "",
     subject: "",
     body_html: "",
+    body_text: "",
     instructions: "",
     attachment_file_url: ""
   });
@@ -35,24 +37,31 @@ export default function RMMTemplateManager() {
       alert("Please fill in required fields");
       return;
     }
+    const dataToSave = {
+      ...form,
+      content_type: contentType
+    };
     if (editingTemplate) {
-      await base44.entities.RMMTemplate.update(editingTemplate.id, form);
+      await base44.entities.RMMTemplate.update(editingTemplate.id, dataToSave);
     } else {
-      await base44.entities.RMMTemplate.create(form);
+      await base44.entities.RMMTemplate.create(dataToSave);
     }
     setShowForm(false);
     setEditingTemplate(null);
-    setForm({ name: "", subject: "", body_html: "", instructions: "", attachment_file_url: "" });
+    setForm({ name: "", subject: "", body_html: "", body_text: "", instructions: "", attachment_file_url: "" });
+    setContentType("html");
     setFile(null);
     loadTemplates();
   };
 
   const handleEdit = (template) => {
     setEditingTemplate(template);
+    setContentType((template.content_type || "html"));
     setForm({
       name: template.name || "",
       subject: template.subject || "",
       body_html: template.body_html || "",
+      body_text: template.body_text || "",
       instructions: template.instructions || "",
       attachment_file_url: template.attachment_file_url || ""
     });
@@ -166,15 +175,51 @@ export default function RMMTemplateManager() {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-slate-700 mb-1 block">Email Body (HTML)</label>
-                  <textarea
-                    value={form.body_html}
-                    onChange={e => setForm(f => ({ ...f, body_html: e.target.value }))}
-                    placeholder="<p>Dear Client,</p><p>We require you to install our security monitoring software...</p>"
-                    rows={6}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
+                  <label className="text-sm font-medium text-slate-700 mb-1 block">Content Type</label>
+                  <div className="flex items-center gap-4">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="radio"
+                        name="contentType"
+                        checked={contentType === "html"}
+                        onChange={() => setContentType("html")}
+                      />
+                      HTML
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="radio"
+                        name="contentType"
+                        checked={contentType === "text"}
+                        onChange={() => setContentType("text")}
+                      />
+                      Plain Text
+                    </label>
+                  </div>
                 </div>
+                {contentType === "html" ? (
+                  <div>
+                    <label className="text-sm font-medium text-slate-700 mb-1 block">Email Body (HTML)</label>
+                    <textarea
+                      value={form.body_html}
+                      onChange={e => setForm(f => ({ ...f, body_html: e.target.value }))}
+                      placeholder="<p>Dear Client,</p><p>We require you to install our security monitoring software...</p>"
+                      rows={6}
+                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="text-sm font-medium text-slate-700 mb-1 block">Email Body (Plain Text)</label>
+                    <textarea
+                      value={form.body_text}
+                      onChange={e => setForm(f => ({ ...f, body_text: e.target.value }))}
+                      placeholder="Dear Client,\n\nWe require you to install our security monitoring software..."
+                      rows={6}
+                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="text-sm font-medium text-slate-700 mb-1 block">Installation Instructions</label>
                   <textarea
