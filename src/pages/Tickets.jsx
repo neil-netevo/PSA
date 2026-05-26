@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink, Calendar } from "lucide-react";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
@@ -21,6 +21,8 @@ import { useTicketViews } from "@/hooks/useTicketViews";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 import StatusMultiSelect from "@/components/tickets/StatusMultiSelect";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 
 const DEFAULT_TICKET_COLUMNS = [
   { key: "ticket_number", label: "#", width: 80 },
@@ -654,9 +656,29 @@ export default function Tickets() {
         </select>
         {periodFilter === "custom" && (
           <>
-            <Input type="date" value={periodFrom} onChange={e => setPeriodFrom(e.target.value)} className="h-7 text-xs w-32" placeholder="From" />
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-7 text-xs px-2 gap-1">
+                  <Calendar className="h-3.5 w-3.5" />
+                  {periodFrom ? new Date(periodFrom).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "From"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="p-0 w-auto">
+                <CalendarComponent mode="single" selected={periodFrom ? new Date(periodFrom) : undefined} onSelect={d => setPeriodFrom(d ? d.toISOString().split("T")[0] : "")} />
+              </PopoverContent>
+            </Popover>
             <span className="text-muted-foreground">–</span>
-            <Input type="date" value={periodTo} onChange={e => setPeriodTo(e.target.value)} className="h-7 text-xs w-32" placeholder="To" />
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-7 text-xs px-2 gap-1">
+                  <Calendar className="h-3.5 w-3.5" />
+                  {periodTo ? new Date(periodTo).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "To"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="p-0 w-auto">
+                <CalendarComponent mode="single" selected={periodTo ? new Date(periodTo) : undefined} onSelect={d => setPeriodTo(d ? d.toISOString().split("T")[0] : "")} />
+              </PopoverContent>
+            </Popover>
           </>
         )}
       </div>
