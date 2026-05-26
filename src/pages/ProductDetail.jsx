@@ -234,6 +234,11 @@ export default function ProductDetail() {
                     {stockStatus.label}: {product.stock_quantity}
                   </span>
                 )}
+                {product.billing_period && (
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 font-medium">
+                    {product.billing_period}
+                  </span>
+                )}
               </div>
               <h1 className="text-base font-semibold text-foreground leading-tight truncate">{product.name || "New Product"}</h1>
             </div>
@@ -319,7 +324,7 @@ export default function ProductDetail() {
                     </div>
                   </div>
                   {/* Type & Condition */}
-                  <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div className="grid grid-cols-3 gap-3 pt-2">
                     <div>
                       <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
                       <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
@@ -332,6 +337,13 @@ export default function ProductDetail() {
                       <select value={product.condition || ""} onChange={e => setProduct(p => ({ ...p, condition: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
                         <option value="">— Select —</option>
                         {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Billing Period <span className="text-muted-foreground/60">(subscriptions/services)</span></label>
+                      <select value={product.billing_period || ""} onChange={e => setProduct(p => ({ ...p, billing_period: e.target.value || null }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                        <option value="">— None —</option>
+                        {["Daily", "Weekly", "Monthly", "Annually"].map(p => <option key={p}>{p}</option>)}
                       </select>
                     </div>
                   </div>
@@ -387,7 +399,19 @@ export default function ProductDetail() {
                     {generatingShortDesc ? "Generating..." : "AI from Description"}
                   </Button>
                 </div>
-                <Input value={product.short_description || ""} onChange={e => setProduct(p => ({ ...p, short_description: e.target.value }))} placeholder="Short summary for receipts..." className="h-8 text-sm" />
+                <div className="flex items-center gap-2">
+                  <Input value={product.short_description || ""} onChange={e => setProduct(p => ({ ...p, short_description: e.target.value }))} placeholder="Short summary for receipts..." className="h-8 text-sm flex-1" />
+                  {product.billing_period && (
+                    <span className="px-2 py-1 rounded-md bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 text-xs font-medium whitespace-nowrap flex-shrink-0">
+                      {product.billing_period}
+                    </span>
+                  )}
+                </div>
+                {product.billing_period && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Display: <span className="text-foreground font-medium">{product.name}{product.short_description ? ` — ${product.short_description}` : ""} · {product.billing_period}</span>
+                  </p>
+                )}
               </div>
 
               {/* Description - Full width under Photo */}
