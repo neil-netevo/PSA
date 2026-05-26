@@ -532,7 +532,7 @@ Current Status: ${ticket.status}`,
 
 
 /* ── Comms & Logs section ── */
-function CommsSection({ ticketId, ticket, client, onStatusChange, onNotesCountChange }) {
+function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange, onNotesCountChange }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
   const [noteType, setNoteType] = useState("private");
@@ -592,36 +592,59 @@ function CommsSection({ ticketId, ticket, client, onStatusChange, onNotesCountCh
   // Helper function to replace variables in template
   const replaceTemplateVariables = async (template) => {
     if (!template || !ticket || !client) return template;
-    
+
+    const clientName = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim() || '';
+
     const vars = {
       // Client variables
-      client_name: client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim() || '',
-      client_first_name: client.first_name || '',
+      client_name: clientName,
+      client_first_name: client.first_name || clientName,
       client_last_name: client.last_name || '',
       client_phone: client.phone || client.mobile || '',
       client_email: client.email || '',
-      
+      company_name: clientName,
+      contact_name: '',
+
       // Ticket variables
       ticket_number: ticket.ticket_number || ticket.id?.slice(0, 6) || '',
+      ticket_ref: ticket.ticket_number ? `#${ticket.ticket_number} - ${ticket.title || ''}` : ticket.title || '',
       ticket_title: ticket.title || '',
       ticket_status: ticket.status || '',
       ticket_priority: ticket.priority || '',
       ticket_description: ticket.description || '',
       due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
       assigned_to: ticket.assigned_to || 'Unassigned',
-      
-      // Asset variables (if linked)
+      ticket_url: `${window.location.origin}/tickets/${ticket.id}`,
+
+      // Asset variables (populated below if linked)
       asset_name: '',
       asset_type: '',
       asset_model: '',
       asset_serial: '',
+
+      // Invoice variables (populated below if linked)
+      invoice_number: '',
+      invoice_total: '',
+      invoice_due_date: '',
+      amount_outstanding: '',
     };
-    
+
+    // Fetch contact data if linked
+    if (ticket.contact_id) {
+      try {
+        const contacts = await base44.entities.ClientContact.filter({ id: ticket.contact_id });
+        const contact = contacts[0];
+        if (contact) {
+          vars.contact_name = `${contact.first_name || ''} ${contact.last_name || ''}`.trim();
+        }
+      } catch (e) {}
+    }
+
     // Fetch asset data if linked
     if (ticket.asset_id) {
       try {
-        const assets = await base44.entities.Asset.filter({ id: ticket.asset_id });
-        const asset = assets[0];
+        const linkedAssets = await base44.entities.Asset.filter({ id: ticket.asset_id });
+        const asset = linkedAssets[0];
         if (asset) {
           vars.asset_name = asset.name || '';
           vars.asset_type = asset.asset_type || '';
@@ -630,13 +653,23 @@ function CommsSection({ ticketId, ticket, client, onStatusChange, onNotesCountCh
         }
       } catch (e) {}
     }
-    
-    // Replace variables in template, highlight unpopulated ones with bold
+
+    // Fetch most recent linked invoice if any
+    if (linkedInvoices && linkedInvoices.length > 0) {
+      const inv = linkedInvoices[0];
+      vars.invoice_number = inv.invoice_number || inv.id?.slice(0, 6) || '';
+      vars.invoice_total = inv.total != null ? `£${Number(inv.total).toFixed(2)}` : '';
+      vars.invoice_due_date = inv.due_date ? new Date(inv.due_date).toLocaleDateString('en-GB') : '';
+      vars.amount_outstanding = inv.total != null && inv.amount_paid != null
+        ? `£${(inv.total - inv.amount_paid).toFixed(2)}` : vars.invoice_total;
+    }
+
+    // Replace all variables — leave unpopulated ones blank (don't show raw placeholder)
     let result = template;
     Object.entries(vars).forEach(([key, value]) => {
-      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value ? value : `**{{${key}}}**`);
+      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value || '');
     });
-    
+
     return result;
   };
 
@@ -837,32 +870,7 @@ function CommsSection({ ticketId, ticket, client, onStatusChange, onNotesCountCh
                   if (templateMessage) {
                     const refreshed = await replaceTemplateVariables(templateMessage);
                     // Only update unpopulated variables (still showing **{{var}}**), preserve user edits
-                    setContent(prev => {
-                      let updated = refreshed;
-                      // Find all variables that ARE populated in the fresh template
-                      const populatedVars = {};
-                      Object.entries({
-                        client_name: client?.company_name || `${client?.first_name || ''} ${client?.last_name || ''}`.trim() || '',
-                        client_first_name: client?.first_name || '',
-                        client_last_name: client?.last_name || '',
-                        client_phone: client?.phone || client?.mobile || '',
-                        client_email: client?.email || '',
-                        ticket_number: ticket?.ticket_number || ticket?.id?.slice(0, 6) || '',
-                        ticket_title: ticket?.title || '',
-                        ticket_status: ticket?.status || '',
-                        ticket_priority: ticket?.priority || '',
-                        ticket_description: ticket?.description || '',
-                        due_date: ticket?.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
-                        assigned_to: ticket?.assigned_to || 'Unassigned',
-                      }).forEach(([key, value]) => {
-                        if (value) populatedVars[key] = value;
-                      });
-                      // In current content, replace only the **{{var}}** placeholders with fresh data
-                      Object.entries(populatedVars).forEach(([key, value]) => {
-                        updated = updated.replace(new RegExp(`\\*\\*\\{\\{${key}\\}\\}\\*\\*`, 'g'), value);
-                      });
-                      return updated;
-                    });
+                    setContent(refreshed);
                   }
                 }
               }
@@ -1532,7 +1540,7 @@ export default function TicketDetail() {
                   />
                 )}
                 {sectionId === "ticket_comms" && (
-                  <CommsSection ticketId={ticket.id} ticket={ticket} client={client} onStatusChange={v => set("status", v)} onNotesCountChange={setNotesCount} />
+                  <CommsSection ticketId={ticket.id} ticket={ticket} client={client} linkedInvoices={linkedInvoices} onStatusChange={v => set("status", v)} onNotesCountChange={setNotesCount} />
                 )}
                 {sectionId === "ticket_ai" && <AISection ticket={ticket} />}
                 {sectionId === "ticket_attachments" && (
