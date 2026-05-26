@@ -355,10 +355,6 @@ export default function Invoices() {
         body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(inv.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
         pdf_url: file_url
       });
-      if (inv.status === "Draft") {
-        await base44.entities.Invoice.update(inv.id, { status: "Sent" });
-        load();
-      }
       alert("Invoice email sent!");
     } catch (error) {
       console.error("Email error:", error);
@@ -428,7 +424,7 @@ export default function Invoices() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      <div className="flex-shrink-0 px-6 pt-6 space-y-4">
+      <div className="flex-shrink-0 px-6 pt-6 space-y-4 sticky top-0 z-20 bg-background">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><PoundSterling className="h-6 w-6 text-primary" /> Invoices</h1>
