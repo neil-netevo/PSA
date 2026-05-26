@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor, Info, X, Filter, Trash2, Eye, RefreshCw } from "lucide-react";
+import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor, Info, X, Filter, Trash2, Eye, RefreshCw, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +27,8 @@ export default function NotificationsPage() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [currentUser, setCurrentUser] = useState(null);
   const [userFilter, setUserFilter] = useState("all"); // "all" | "mine" | email
+  const [sortField, setSortField] = useState("created_date");
+  const [sortDir, setSortDir] = useState("desc");
 
   const loadNotifications = async () => {
     try {
@@ -73,7 +75,20 @@ export default function NotificationsPage() {
     const userMatch = userFilter === "all" || 
       (userFilter === "mine" ? n.user_email === currentUser?.email : n.user_email === userFilter);
     return typeMatch && statusMatch && searchMatch && userMatch;
+  }).sort((a, b) => {
+    const av = a[sortField] ?? "";
+    const bv = b[sortField] ?? "";
+    return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
   });
+
+  const handleSort = (field) => {
+    if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
+    else { setSortField(field); setSortDir("desc"); }
+  };
+
+  const SortIcon = ({ field }) => sortField === field
+    ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3 inline ml-1" /> : <ChevronDown className="h-3 w-3 inline ml-1" />)
+    : <ChevronUp className="h-3 w-3 inline ml-1 opacity-20" />;
 
   const acknowledge = async (n, e) => {
     e?.stopPropagation();
@@ -408,10 +423,11 @@ export default function NotificationsPage() {
                 className="h-4 w-4 rounded border-input"
               />
             </div>
-            <div className="col-span-3">Type</div>
-            <div className="col-span-4">Title</div>
+            <div className="col-span-2 cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("type")}>Type <SortIcon field="type" /></div>
+            <div className="col-span-3 cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("title")}>Title <SortIcon field="title" /></div>
             <div className="col-span-2">Message</div>
-            <div className="col-span-1">Status</div>
+            <div className="col-span-2 cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("created_date")}>Created <SortIcon field="created_date" /></div>
+            <div className="col-span-1 cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("is_read")}>Status <SortIcon field="is_read" /></div>
             <div className="col-span-1 text-right">Actions</div>
           </div>
           <div className="divide-y divide-border max-h-[600px] overflow-y-auto">
@@ -438,21 +454,24 @@ export default function NotificationsPage() {
                         className="h-4 w-4 rounded border-input"
                       />
                     </div>
-                    <div className="col-span-3 flex items-center">
-                      <div className={`h-8 w-8 rounded-lg flex items-center justify-center ${cfg.bg}`}>
+                    <div className="col-span-2 flex items-center gap-2">
+                      <div className={`h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 ${cfg.bg}`}>
                         <Icon className={`h-4 w-4 ${cfg.color}`} />
                       </div>
+                      <span className="text-xs text-muted-foreground truncate">{cfg.label}</span>
                     </div>
-                    <div className="col-span-4 min-w-0">
+                    <div className="col-span-3 min-w-0 flex items-center">
                       <p className={`text-sm font-medium truncate ${!n.is_read ? "text-foreground" : "text-muted-foreground"}`}>
                         {n.title}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {format(new Date(n.created_date), "MMM d, yyyy HH:mm")}
-                      </p>
                     </div>
-                    <div className="col-span-2 min-w-0">
+                    <div className="col-span-2 min-w-0 flex items-center">
                       <p className="text-sm text-muted-foreground truncate">{n.message}</p>
+                    </div>
+                    <div className="col-span-2 flex items-center">
+                      <p className="text-xs text-muted-foreground">
+                        {n.created_date ? format(new Date(n.created_date), "dd/MM/yyyy HH:mm") : "—"}
+                      </p>
                     </div>
                     <div className="col-span-1 flex items-center gap-1">
                       <Badge variant={n.is_read ? "outline" : "default"} className="text-xs">
