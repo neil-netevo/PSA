@@ -16,6 +16,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
   const [approvingParts, setApprovingParts] = useState(false);
   const [checkingApproval, setCheckingApproval] = useState(false);
   const [approvalStatus, setApprovalStatus] = useState(null);
+  const [priceIncVat, setPriceIncVat] = useState(false);
 
   const handlePartsOrderSave = async (orderId) => {
     // Fetch all lines from all linked orders and merge into ticket parts
@@ -114,7 +115,15 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
     setLinkedOrders(prev => [...prev, order]);
   };
 
-  const update = (i, field, value) => onChange(parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
+  const update = (i, field, rawValue) => {
+    let value = rawValue;
+    if (field === "unit_price" && priceIncVat) {
+      const parsed = parseFloat(rawValue) || 0;
+      const vatRate = parseFloat(parts[i]?.vat_rate ?? 20) / 100;
+      value = Math.round((parsed / (1 + vatRate)) * 100) / 100;
+    }
+    onChange(parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
+  };
   const remove = (i) => onChange(parts.filter((_, idx) => idx !== i));
 
   const requestApproval = async () => {
@@ -199,7 +208,15 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
               <tr className="border-b border-border">
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2">Description</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-16">Qty</th>
-                <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-24">Unit Price</th>
+                <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-32">
+                  <div className="flex items-center gap-1.5">
+                    <span>Unit Price</span>
+                    <div className="flex rounded border border-border overflow-hidden text-[10px]">
+                      <button onClick={() => setPriceIncVat(false)} className={`px-1.5 py-0.5 transition-colors ${!priceIncVat ? "bg-slate-700 text-white" : "text-muted-foreground hover:bg-muted"}`}>Ex</button>
+                      <button onClick={() => setPriceIncVat(true)} className={`px-1.5 py-0.5 transition-colors ${priceIncVat ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"}`}>Inc</button>
+                    </div>
+                  </div>
+                </th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-20">VAT %</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-20">Total</th>
                 <th className="w-8" />
@@ -221,7 +238,11 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
                     </td>
                     <td className="pr-2 py-1.5">
-                      <input type="number" min="0" step="0.01" value={row.unit_price} onChange={e => update(i, "unit_price", e.target.value)}
+                      <input type="number" min="0" step="0.01"
+                        value={priceIncVat
+                          ? +((parseFloat(row.unit_price || 0)) * (1 + (parseFloat(row.vat_rate ?? 20) / 100))).toFixed(2)
+                          : (row.unit_price || 0)}
+                        onChange={e => update(i, "unit_price", e.target.value)}
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
                     </td>
                     <td className="pr-2 py-1.5">

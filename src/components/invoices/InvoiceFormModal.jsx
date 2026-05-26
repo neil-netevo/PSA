@@ -40,6 +40,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [showPicker, setShowPicker] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
   const [showRecurring, setShowRecurring] = useState(false);
+  const [priceIncVat, setPriceIncVat] = useState(false);
   const [productPopup, setProductPopup] = useState(null);
   const [savedInvoiceId, setSavedInvoiceId] = useState(invoice?.id || null);
   const [showRecurringPrompt, setShowRecurringPrompt] = useState(false);
@@ -128,7 +129,18 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
   const updateItem = (idx, field, val) => {
     setForm(f => {
-      const updatedItem = { ...f.items[idx], [field]: field === "price" ? (val ? parseFloat(val) : 0) : val };
+      let newVal = val;
+      if (field === "price") {
+        const parsed = val ? parseFloat(val) : 0;
+        // If entering inc-VAT, convert to ex-VAT for storage
+        if (priceIncVat) {
+          const vatRate = parseFloat(f.items[idx]?.vat_rate || 20) / 100;
+          newVal = Math.round((parsed / (1 + vatRate)) * 100) / 100;
+        } else {
+          newVal = parsed;
+        }
+      }
+      const updatedItem = { ...f.items[idx], [field]: newVal };
       const items = f.items.map((item, i) => i === idx ? updatedItem : item);
       return { ...f, items, ...calcTotals(items) };
     });
@@ -407,14 +419,21 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
             <label className="text-sm font-medium text-slate-700">Line Items</label>
-            {!isPaid && (
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} className="h-7 text-xs"><Package className="h-3 w-3 mr-1" /> From Products</Button>
-                <Button variant="outline" size="sm" onClick={addItem} className="h-7 text-xs"><Plus className="h-3 w-3 mr-1" /> Manual</Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* VAT entry mode toggle */}
+              <div className="flex items-center rounded-md border border-slate-200 overflow-hidden text-xs">
+                <button onClick={() => setPriceIncVat(false)} className={`px-2.5 py-1 transition-colors ${!priceIncVat ? "bg-slate-700 text-white" : "text-slate-500 hover:bg-slate-50"}`}>Ex VAT</button>
+                <button onClick={() => setPriceIncVat(true)} className={`px-2.5 py-1 transition-colors ${priceIncVat ? "bg-blue-600 text-white" : "text-slate-500 hover:bg-slate-50"}`}>Inc VAT</button>
               </div>
-            )}
+              {!isPaid && (
+                <>
+                  <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} className="h-7 text-xs"><Package className="h-3 w-3 mr-1" /> From Products</Button>
+                  <Button variant="outline" size="sm" onClick={addItem} className="h-7 text-xs"><Plus className="h-3 w-3 mr-1" /> Manual</Button>
+                </>
+              )}
+            </div>
             </div>
             <div className="space-y-2">
             {(form.items || []).map((item, idx) => (
@@ -426,7 +445,13 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                   <Input value={item.short_description || ""} onChange={e => updateItem(idx, "short_description", e.target.value)} placeholder="Short description (optional)" disabled={isPaid} className="bg-white border-slate-300 text-slate-600 text-xs h-7" />
                 </div>
                 <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                <Input type="number" step="0.01" value={item.price ?? item.unit_price ?? 0} onChange={e => updateItem(idx, "price", e.target.value)} placeholder="Price" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <Input type="number" step="0.01"
+                  value={priceIncVat
+                    ? +(( (parseFloat(item.price ?? item.unit_price ?? 0)) * (1 + (parseFloat(item.vat_rate || 20) / 100))).toFixed(2))
+                    : (item.price ?? item.unit_price ?? 0)}
+                  onChange={e => updateItem(idx, "price", e.target.value)}
+                  placeholder={priceIncVat ? "Price inc. VAT" : "Price ex. VAT"}
+                  disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
                 <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
                 <span className="col-span-1 text-green-700 text-sm text-right font-medium">£{(Math.round((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1) * 100) / 100).toFixed(2)}</span>
                 {!isPaid && <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-400 hover:text-red-500 flex justify-center"><Trash2 className="h-4 w-4" /></button>}
