@@ -21,7 +21,7 @@ import { useTicketViews } from "@/hooks/useTicketViews";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 import StatusMultiSelect from "@/components/tickets/StatusMultiSelect";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
-import DatePickerButton from "@/components/shared/DatePickerButton";
+
 
 const DEFAULT_TICKET_COLUMNS = [
   { key: "ticket_number", label: "#", width: 80 },
@@ -655,9 +655,9 @@ export default function Tickets() {
         </select>
         {periodFilter === "custom" && (
           <>
-            <DatePickerButton value={periodFrom} onChange={setPeriodFrom} placeholder="From" />
+            <Input type="date" value={periodFrom} onChange={e => setPeriodFrom(e.target.value)} className="w-32 h-7 text-xs" />
             <span className="text-muted-foreground">–</span>
-            <DatePickerButton value={periodTo} onChange={setPeriodTo} placeholder="To" />
+            <Input type="date" value={periodTo} onChange={e => setPeriodTo(e.target.value)} className="w-32 h-7 text-xs" />
           </>
         )}
       </div>
