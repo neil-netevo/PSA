@@ -1003,9 +1003,18 @@ export default function TicketDetail() {
     return ["ticket_parts", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
   });
 
+  const ALL_SECTIONS = ["ticket_parts", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+
   useEffect(() => {
-    if (sectionPrefs?.order && JSON.stringify(sectionPrefs.order) !== JSON.stringify(sectionOrder)) {
-      setSectionOrder(sectionPrefs.order);
+    if (sectionPrefs?.order) {
+      // Merge any new sections not yet in saved prefs (e.g. ticket_vault added after user saved prefs)
+      const merged = [
+        ...sectionPrefs.order,
+        ...ALL_SECTIONS.filter(s => !sectionPrefs.order.includes(s))
+      ];
+      if (JSON.stringify(merged) !== JSON.stringify(sectionOrder)) {
+        setSectionOrder(merged);
+      }
     }
   }, [sectionPrefs?.order]);
 
