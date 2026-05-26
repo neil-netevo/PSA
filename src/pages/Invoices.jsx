@@ -112,11 +112,11 @@ export default function Invoices() {
     { key: "status", label: "Status" }
   ];
 
-  const load = () => {
-    // Load invoices and clients together (needed for display), products deferred
+  const load = (reloadProducts = false) => {
+    // Load invoices and clients together (needed for display)
     Promise.all([
-      base44.entities.Invoice.list("-invoice_date"),
-      base44.entities.Client.list(),
+      base44.entities.Invoice.list("-invoice_date", 500),
+      base44.entities.Client.list("company_name", 2000),
     ]).then(([inv, cl]) => {
       setInvoices(inv);
       setClients(cl);
@@ -127,10 +127,12 @@ export default function Invoices() {
         navigate(`/invoices/${highlightId}`);
       }
     });
-    // Products only needed for filtering — load in background
-    base44.entities.Product.list().then(setProducts).catch(() => {});
+    // Products only needed for filtering — load once and cache
+    if (reloadProducts || products.length === 0) {
+      base44.entities.Product.list("name", 1000).then(setProducts).catch(() => {});
+    }
   };
-  useEffect(load, []);
+  useEffect(() => load(true), []);
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "-";
   
