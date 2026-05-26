@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, Package, Minus, Save, Loader2, ExternalLink, DollarSign, Tag,
-  Barcode, FileText, Image, MapPin, User, Building, Wand2, Plus, X,
+  Barcode, FileText, Image, MapPin, User, Building, Wand2, Plus, X as XIcon,
   ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Printer
 } from "lucide-react";
 import { printProductSheet } from "@/utils/productSheetPdf";
@@ -258,6 +258,9 @@ export default function ProductDetail() {
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save & Close"}
             </Button>
+            <Button variant="ghost" size="icon" onClick={() => navigate("/products")} className="h-8 w-8 p-0 flex-shrink-0">
+              <XIcon className="h-4 w-4" />
+            </Button>
           </div>
         </div>
 
@@ -455,7 +458,7 @@ export default function ProductDetail() {
                         <span key={idx} className="inline-flex items-center gap-1 px-2 py-1 bg-muted border border-border rounded text-xs">
                           {sn}
                           <button onClick={() => removeSerial(idx)} className="text-muted-foreground hover:text-red-500">
-                            <X className="h-3 w-3" />
+                            <XIcon className="h-3 w-3" />
                           </button>
                         </span>
                       ))}
