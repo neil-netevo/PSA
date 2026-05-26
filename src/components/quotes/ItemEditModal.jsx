@@ -10,6 +10,15 @@ import { Upload, Loader2, X, Image, Link, RefreshCw } from "lucide-react";
 
 export default function ItemEditModal({ item, onSave, onClose }) {
   const [form, setForm] = useState({ ...item });
+  // Raw string inputs so fields don't snap back to 0/1 while typing
+  const [raw, setRaw] = useState({
+    quantity: String(item.quantity ?? 1),
+    cost_price_ex_vat: String(item.cost_price_ex_vat ?? ""),
+    unit_price: String(item.unit_price ?? ""),
+    unit_price_inc_vat: String(item.unit_price_inc_vat ?? ""),
+    margin_percent: String(item.margin_percent ?? ""),
+  });
+  const setRawField = (field, val) => setRaw(r => ({ ...r, [field]: val }));
   const [uploading, setUploading] = useState(false);
   const [fetchingImage, setFetchingImage] = useState(false);
   const [fetchError, setFetchError] = useState("");
@@ -38,44 +47,46 @@ export default function ItemEditModal({ item, onSave, onClose }) {
     setFetchingImage(false);
   };
 
-  const set = (field, value) => setForm(p => {
-    const updated = { ...p, [field]: value };
-    if (["unit_price", "unit_price_inc_vat", "cost_price_ex_vat", "margin_percent", "quantity"].includes(field)) {
-      const qty = Number(field === "quantity" ? value : updated.quantity) || 1;
-      const cost = parseFloat(field === "cost_price_ex_vat" ? value : updated.cost_price_ex_vat) || 0;
+  const set = (field, value) => {
+    setForm(p => {
+      const updated = { ...p, [field]: value };
+      if (["unit_price", "unit_price_inc_vat", "cost_price_ex_vat", "margin_percent", "quantity"].includes(field)) {
+        const qty = Number(field === "quantity" ? value : updated.quantity) || 1;
+        const cost = parseFloat(field === "cost_price_ex_vat" ? value : updated.cost_price_ex_vat) || 0;
 
-      if (field === "unit_price") {
-        // Sell ex-VAT entered → calc inc-VAT and margin
-        const sell = parseFloat(value) || 0;
-        updated.unit_price_inc_vat = parseFloat((sell * 1.2).toFixed(2));
-        updated.margin_percent = sell > 0 ? parseFloat((((sell - cost) / sell) * 100).toFixed(2)) : 0;
-      } else if (field === "unit_price_inc_vat") {
-        // Sell inc-VAT entered → calc ex-VAT and margin
-        const incVat = parseFloat(value) || 0;
-        const sell = parseFloat((incVat / 1.2).toFixed(2));
-        updated.unit_price = sell;
-        updated.margin_percent = sell > 0 ? parseFloat((((sell - cost) / sell) * 100).toFixed(2)) : 0;
-      } else if (field === "margin_percent") {
-        // Margin entered → calc sell from cost
-        const margin = parseFloat(value) || 0;
-        if (cost > 0 && margin < 100) {
-          const sell = parseFloat((cost / (1 - margin / 100)).toFixed(2));
-          updated.unit_price = sell;
+        if (field === "unit_price") {
+          const sell = parseFloat(value) || 0;
           updated.unit_price_inc_vat = parseFloat((sell * 1.2).toFixed(2));
+          updated.margin_percent = sell > 0 ? parseFloat((((sell - cost) / sell) * 100).toFixed(2)) : 0;
+          setRaw(r => ({ ...r, unit_price_inc_vat: String(updated.unit_price_inc_vat), margin_percent: String(updated.margin_percent) }));
+        } else if (field === "unit_price_inc_vat") {
+          const incVat = parseFloat(value) || 0;
+          const sell = parseFloat((incVat / 1.2).toFixed(2));
+          updated.unit_price = sell;
+          updated.margin_percent = sell > 0 ? parseFloat((((sell - cost) / sell) * 100).toFixed(2)) : 0;
+          setRaw(r => ({ ...r, unit_price: String(sell), margin_percent: String(updated.margin_percent) }));
+        } else if (field === "margin_percent") {
+          const margin = parseFloat(value) || 0;
+          if (cost > 0 && margin < 100) {
+            const sell = parseFloat((cost / (1 - margin / 100)).toFixed(2));
+            updated.unit_price = sell;
+            updated.unit_price_inc_vat = parseFloat((sell * 1.2).toFixed(2));
+            setRaw(r => ({ ...r, unit_price: String(sell), unit_price_inc_vat: String(updated.unit_price_inc_vat) }));
+          }
+        } else if (field === "cost_price_ex_vat") {
+          const sell = parseFloat(updated.unit_price) || 0;
+          updated.margin_percent = sell > 0 ? parseFloat((((sell - (parseFloat(value) || 0)) / sell) * 100).toFixed(2)) : 0;
+          setRaw(r => ({ ...r, margin_percent: String(updated.margin_percent) }));
         }
-      } else if (field === "cost_price_ex_vat") {
-        // Cost changed → recalc margin only (keep sell price)
-        const sell = parseFloat(updated.unit_price) || 0;
-        updated.margin_percent = sell > 0 ? parseFloat((((sell - (parseFloat(value) || 0)) / sell) * 100).toFixed(2)) : 0;
-      }
 
-      const exVat = parseFloat(updated.unit_price) || 0;
-      const incVat = parseFloat(updated.unit_price_inc_vat) || 0;
-      updated.total_price = parseFloat((exVat * qty).toFixed(2));
-      updated.total_price_inc_vat = parseFloat((incVat * qty).toFixed(2));
-    }
-    return updated;
-  });
+        const exVat = parseFloat(updated.unit_price) || 0;
+        const incVat = parseFloat(updated.unit_price_inc_vat) || 0;
+        updated.total_price = parseFloat((exVat * qty).toFixed(2));
+        updated.total_price_inc_vat = parseFloat((incVat * qty).toFixed(2));
+      }
+      return updated;
+    });
+  };
 
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
@@ -159,12 +170,14 @@ export default function ItemEditModal({ item, onSave, onClose }) {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Quantity</Label>
-                <Input type="number" min="1" value={form.quantity || 1} onChange={e => set("quantity", parseFloat(e.target.value) || 1)} />
+                <Input type="number" min="1" value={raw.quantity}
+                  onChange={e => { setRawField("quantity", e.target.value); const v = parseFloat(e.target.value); if (v > 0) set("quantity", v); }}
+                  onBlur={e => { const v = parseFloat(e.target.value); if (!v || v <= 0) { setRawField("quantity", "1"); set("quantity", 1); } }} />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs text-amber-700">Buy Price (ex. VAT) £ <span className="text-muted-foreground font-normal">— cost</span></Label>
-                <Input type="number" step="0.01" min="0" value={form.cost_price_ex_vat || ""}
-                  onChange={e => set("cost_price_ex_vat", parseFloat(e.target.value) || 0)}
+                <Input type="number" step="0.01" min="0" value={raw.cost_price_ex_vat}
+                  onChange={e => { setRawField("cost_price_ex_vat", e.target.value); set("cost_price_ex_vat", parseFloat(e.target.value) || 0); }}
                   className="border-amber-200 focus:border-amber-400" />
               </div>
             </div>
@@ -172,20 +185,20 @@ export default function ItemEditModal({ item, onSave, onClose }) {
             <div className="grid grid-cols-3 gap-3 bg-background border border-border rounded-lg p-3">
               <div className="space-y-1.5">
                 <Label className="text-xs text-blue-700">Sell Price (ex. VAT) £</Label>
-                <Input type="number" step="0.01" min="0" value={form.unit_price || ""}
-                  onChange={e => set("unit_price", e.target.value)}
+                <Input type="number" step="0.01" min="0" value={raw.unit_price}
+                  onChange={e => { setRawField("unit_price", e.target.value); set("unit_price", e.target.value); }}
                   className="border-blue-200 focus:border-blue-500" />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs text-blue-700">Sell Price (inc. VAT) £</Label>
-                <Input type="number" step="0.01" min="0" value={form.unit_price_inc_vat || ""}
-                  onChange={e => set("unit_price_inc_vat", e.target.value)}
+                <Input type="number" step="0.01" min="0" value={raw.unit_price_inc_vat}
+                  onChange={e => { setRawField("unit_price_inc_vat", e.target.value); set("unit_price_inc_vat", e.target.value); }}
                   className="border-blue-200 focus:border-blue-500" />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs text-green-700">Margin %</Label>
-                <Input type="number" step="0.1" min="0" max="99" value={form.margin_percent || ""}
-                  onChange={e => set("margin_percent", e.target.value)}
+                <Input type="number" step="0.1" min="0" max="99" value={raw.margin_percent}
+                  onChange={e => { setRawField("margin_percent", e.target.value); set("margin_percent", e.target.value); }}
                   className="border-green-200 focus:border-green-500" />
               </div>
             </div>
