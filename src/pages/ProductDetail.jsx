@@ -85,17 +85,17 @@ export default function ProductDetail() {
     })();
   }, [id]);
 
-  const save = async () => {
+  const save = async (andClose = false) => {
     if (!product) return;
     setSaving(true);
     try {
       if (product.id) {
         await base44.entities.Product.update(product.id, product);
-        alert("Product saved!");
+        if (andClose) navigate("/products");
       } else {
         const created = await base44.entities.Product.create(product);
-        alert("Product created!");
-        navigate(`/products/${created.id}`);
+        if (andClose) navigate("/products");
+        else navigate(`/products/${created.id}`);
       }
     } catch (err) {
       alert("Error saving product: " + err.message);
@@ -254,9 +254,13 @@ export default function ProductDetail() {
                 Product Sheet
               </Button>
             )}
-            <Button onClick={save} disabled={saving || !product.name} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
+            <Button onClick={() => save(false)} disabled={saving || !product.name} size="sm" variant="outline" className="border-blue-500 text-blue-600 hover:bg-blue-50 gap-1.5 flex-shrink-0">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              {saving ? "Saving..." : id === "new" ? "Create Product" : "Save Changes"}
+              {saving ? "Saving..." : id === "new" ? "Create" : "Save"}
+            </Button>
+            <Button onClick={() => save(true)} disabled={saving || !product.name} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {saving ? "Saving..." : "Save & Close"}
             </Button>
           </div>
         </div>

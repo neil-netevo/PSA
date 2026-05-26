@@ -164,7 +164,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     return f.status || "Sent";
   };
 
-  const save = async () => {
+  const save = async (andClose = false) => {
     setSaving(true);
     const dataToSave = { ...form, status: computeStatus(form) };
     let savedId = invoice?.id;
@@ -180,9 +180,10 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     // Check for subscription items and prompt if found (only for new invoices or if not already recurring)
     if (!invoice?.is_recurring && hasSubscriptionItems(form.items)) {
       setShowRecurringPrompt(true);
-    } else {
+    } else if (andClose) {
       onSave();
     }
+    // If not andClose, just stay open (already saved)
   };
 
   const downloadPDF = async () => {
@@ -338,9 +339,14 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               </Button>
             )}
             {!isPaid && (
-              <Button onClick={save} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-                {saving ? "Saving..." : isTemplate ? "Save Template" : "Save"}
-              </Button>
+              <>
+                <Button onClick={() => save(false)} disabled={saving} variant="outline" className="border-blue-500 text-blue-600 hover:bg-blue-50">
+                  {saving ? "Saving..." : isTemplate ? "Save Template" : "Save"}
+                </Button>
+                <Button onClick={() => save(true)} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+                  {saving ? "Saving..." : "Save & Close"}
+                </Button>
+              </>
             )}
             <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
           </div>

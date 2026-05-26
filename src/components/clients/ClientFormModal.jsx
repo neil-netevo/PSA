@@ -70,7 +70,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
 
   const [saveError, setSaveError] = useState("");
 
-  const save = async ({ openNewTicket = false } = {}) => {
+  const save = async ({ openNewTicket = false, andClose = true } = {}) => {
     // Derive company_name from first/last if blank
     let company_name = form.company_name?.trim();
     if (!company_name) {
@@ -91,6 +91,8 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
     };
     if (client?.id) {
       await base44.entities.Client.update(client.id, sanitized);
+      setSaving(false);
+      if (andClose) onSave();
     } else {
       let ref = sanitized.client_ref;
       if (!ref) {
@@ -104,10 +106,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
       const created = await base44.entities.Client.create({ ...sanitized, client_ref: ref });
       setSaving(false);
       onSave(created, { openNewTicket });
-      return;
     }
-    setSaving(false);
-    onSave();
   };
 
   const saveContact = async () => {
@@ -160,8 +159,11 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                 {saving ? "Saving..." : "Save & New Ticket"}
               </Button>
             )}
-            <Button onClick={() => save()} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-              {saving ? "Saving..." : "Save Client"}
+            <Button onClick={() => save({ andClose: false })} disabled={saving} variant="outline" className="border-blue-500 text-blue-600 hover:bg-blue-50">
+              {saving ? "Saving..." : "Save"}
+            </Button>
+            <Button onClick={() => save({ andClose: true })} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+              {saving ? "Saving..." : "Save & Close"}
             </Button>
             <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
           </div>

@@ -1054,7 +1054,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     return res.data?.ticket_number || "24001";
   };
 
-  const save = async () => {
+  const save = async (andClose = false) => {
      setSaving(true);
      const data = { ...form };
      if (!data.ticket_number) data.ticket_number = await getNextTicketNumber();
@@ -1138,7 +1138,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
 
      setSaving(false);
      if (onDirtyChange) onDirtyChange(false);
-     onSave({ noClose: true });
+     onSave({ noClose: !andClose });
    };
 
   const createInvoice = async () => {
@@ -1189,7 +1189,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     setPendingComms(data);
   };
 
-  const handleSave = () => {
+  const handleSave = (andClose = false) => {
     if (pendingCommsRef.current?.content) {
       setPendingCommsDialog({ action: "save" });
       return;
@@ -1200,7 +1200,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       setShowNoInvoiceWarning(true);
       return;
     }
-    save();
+    save(andClose);
   };
 
   const handleClose = useCallback(() => {
@@ -1235,9 +1235,13 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
         {creatingInvoice ? "Creating..." : "Create Invoice"}
       </Button>
       <TicketPrintMenu ticket={form} clients={client ? [client] : []} />
-      <Button onClick={handleSave} disabled={saving || !form.title} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5">
+      <Button onClick={handleSave} disabled={saving || !form.title} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50">
         {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-        {saving ? "Saving..." : "Save Ticket"}
+        {saving ? "Saving..." : "Save"}
+      </Button>
+      <Button onClick={() => handleSave(true)} disabled={saving || !form.title} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5">
+        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+        Save & Close
       </Button>
       <Button variant="ghost" size="icon" onClick={handleClose} title="Close"><X className="h-4 w-4" /></Button>
     </div>
