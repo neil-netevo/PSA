@@ -200,7 +200,19 @@ export default function EPOS() {
     if (qty <= 0) { removeFromCart(idx); return; }
     setCart(prev => prev.map((i, n) => n === idx ? { ...i, qty } : i));
   };
-  const updatePrice = (idx, price) => setCart(prev => prev.map((i, n) => n === idx ? { ...i, price: parseFloat(price) || 0 } : i));
+  const updatePrice = (idx, rawPrice) => {
+    const parsed = parseFloat(rawPrice) || 0;
+    setCart(prev => prev.map((i, n) => {
+      if (n !== idx) return i;
+      // If Inc VAT mode, entered value is inc-VAT — convert to ex-VAT for storage
+      if (showVatInclusive) {
+        const vatRate = i.vat_rate || 0;
+        const exVat = vatRate > 0 ? Math.round((parsed / (1 + vatRate / 100)) * 100) / 100 : parsed;
+        return { ...i, price: exVat };
+      }
+      return { ...i, price: parsed };
+    }));
+  };
 
   const subtotal = cart.reduce((s, i) => s + (i.price * i.qty), 0);
   const vatAmount = cart.reduce((s, i) => s + (i.price * i.qty * ((i.vat_rate || 0) / 100)), 0);
@@ -705,14 +717,18 @@ export default function EPOS() {
                 <button onClick={() => updateQty(idx, item.qty + 1)} className="w-10 h-10 rounded-lg bg-background border border-border text-foreground text-xl font-bold flex items-center justify-center active:scale-95 touch-manipulation">+</button>
                 <input
                   type="number"
-                  defaultValue={item.price.toFixed(2)}
-                  key={`price-${idx}-${item.price}`}
-                  onBlur={e => updatePrice(idx, e.target.value)}
+                  value={showVatInclusive && item.vat_rate > 0
+                    ? +((item.price * (1 + item.vat_rate / 100)).toFixed(2))
+                    : item.price}
+                  key={`price-${idx}-${item.price}-${showVatInclusive}`}
+                  onChange={e => updatePrice(idx, e.target.value)}
                   step="0.01"
-                  onClick={() => setPriceKeypad({ idx, value: item.price.toFixed(2) })}
-                  className="flex-1 bg-background border border-input rounded-lg px-3 py-3 text-base font-medium text-foreground min-w-0 cursor-pointer"
+                  onClick={() => setPriceKeypad({ idx, value: showVatInclusive && item.vat_rate > 0
+                    ? ((item.price * (1 + item.vat_rate / 100)).toFixed(2))
+                    : item.price.toFixed(2) })}
+                  className="w-24 bg-background border border-input rounded-lg px-2 py-3 text-base font-medium text-foreground cursor-pointer text-right"
                 />
-                <span className="text-green-600 text-sm font-semibold">£{(item.price * item.qty).toFixed(2)}</span>
+                <span className="text-green-600 text-sm font-semibold whitespace-nowrap">£{(item.price * item.qty * (1 + (item.vat_rate || 0) / 100)).toFixed(2)}</span>
               </div>
             </div>
           ))}
@@ -738,7 +754,7 @@ export default function EPOS() {
       {priceKeypad !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-card border border-border rounded-2xl p-5 w-72 shadow-2xl">
-            <h3 className="text-foreground font-semibold mb-3 text-center">Set Price</h3>
+            <h3 className="text-foreground font-semibold mb-3 text-center">Set Price {showVatInclusive ? "(inc. VAT)" : "(ex. VAT)"}</h3>
             <div className="bg-muted rounded-xl px-4 py-3 text-right text-2xl font-bold text-foreground mb-4 min-h-[3rem]">
               £{priceKeypad.value || "0"}
             </div>
@@ -793,11 +809,16 @@ export default function EPOS() {
           <div className="bg-card border border-border rounded-xl p-4 w-72 shadow-xl">
             <h3 className="text-foreground font-semibold mb-3">Add Manual Item</h3>
             <Input value={manualItem.name} onChange={e => setManualItem(m => ({ ...m, name: e.target.value }))} placeholder="Item description" className="mb-2" />
-            <Input type="number" value={manualItem.price} onChange={e => setManualItem(m => ({ ...m, price: parseFloat(e.target.value) || 0 }))} placeholder="Price" className="mb-3" />
+            <Input type="number" value={manualItem.price} onChange={e => setManualItem(m => ({ ...m, price: parseFloat(e.target.value) || 0 }))}
+              placeholder={showVatInclusive ? "Price inc. VAT" : "Price ex. VAT"} className="mb-1" />
+            <p className="text-xs text-muted-foreground mb-3">{showVatInclusive ? "Price entered inc. VAT (20% assumed)" : "Price entered ex. VAT"}</p>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowManual(false)}>Cancel</Button>
               <Button className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => {
-                if (manualItem.name) { addToCart({ id: `manual-${Date.now()}`, name: manualItem.name, sell_price: manualItem.price, vat_rate: 20, product_type: "Service" }); }
+                if (manualItem.name) {
+                  const exVatPrice = showVatInclusive ? Math.round((manualItem.price / 1.2) * 100) / 100 : manualItem.price;
+                  addToCart({ id: `manual-${Date.now()}`, name: manualItem.name, sell_price: exVatPrice, vat_rate: 20, product_type: "Service" });
+                }
                 setManualItem({ name: "", price: 0 }); setShowManual(false);
               }}>Add</Button>
             </div>
