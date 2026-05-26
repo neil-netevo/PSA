@@ -55,6 +55,9 @@ export default function Tickets() {
   const [priorityFilter, _setPriorityFilter] = useState("All");
   const setPriorityFilter = (v) => { _setPriorityFilter(v); setTicketPref("priorityFilter", v); };
   const [assigneeFilter, _setAssigneeFilter] = useState("All"); // "All" | "me"
+  const [periodFilter, setPeriodFilter] = useState("all"); // "all" | "today" | "week" | "month" | "custom"
+  const [periodFrom, setPeriodFrom] = useState("");
+  const [periodTo, setPeriodTo] = useState("");
   const setAssigneeFilter = (v) => { _setAssigneeFilter(v); setTicketPref("assigneeFilter", v); };
   const [view, setView] = useState("list");
   const { prefs: ticketPrefs, setPref: setTicketPref, prefsLoaded: prefsLoaded } = useUserPreferences("tickets_prefs", user?.id, {
@@ -293,6 +296,28 @@ export default function Tickets() {
     .filter(t => statusFilter.length === 0 ? !RESOLVED_STATUSES.includes(t.status) : statusFilter.includes(t.status))
     .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
     .filter(t => {
+      if (periodFilter === "all") return true;
+      const created = new Date(t.custom_fields?.syncro_created_at || t.created_date || 0);
+      const now = new Date();
+      if (periodFilter === "today") {
+        return created.toDateString() === now.toDateString();
+      }
+      if (periodFilter === "week") {
+        const weekAgo = new Date(now); weekAgo.setDate(now.getDate() - 7);
+        return created >= weekAgo;
+      }
+      if (periodFilter === "month") {
+        const monthAgo = new Date(now); monthAgo.setMonth(now.getMonth() - 1);
+        return created >= monthAgo;
+      }
+      if (periodFilter === "custom") {
+        if (periodFrom && created < new Date(periodFrom)) return false;
+        if (periodTo) { const to = new Date(periodTo); to.setHours(23,59,59,999); if (created > to) return false; }
+        return true;
+      }
+      return true;
+    })
+    .filter(t => {
       if (assigneeFilter === "All") return true;
       if (assigneeFilter !== "me" || !t.assigned_to) return false;
       const assigned = t.assigned_to.toLowerCase();
@@ -312,7 +337,7 @@ export default function Tickets() {
         bv = b.custom_fields?.syncro_created_at || b.created_date || "";
       }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    }), [tickets, clients, search, clientFilter, typeFilter, statusFilter, priorityFilter, assigneeFilter, userProfile, user, sortField, sortDir]);
+    }), [tickets, clients, search, clientFilter, typeFilter, statusFilter, priorityFilter, assigneeFilter, periodFilter, periodFrom, periodTo, userProfile, user, sortField, sortDir]);
 
   const groupedData = useMemo(() => {
     if (groupBy === "none") return [{ key: "__all__", tickets: filtered }];
@@ -620,6 +645,20 @@ export default function Tickets() {
           <button onClick={() => setAssigneeFilter("All")} className={`px-2 transition-colors ${assigneeFilter === "All" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
           <button onClick={() => setAssigneeFilter("me")} className={`px-2 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:text-foreground"}`}>Mine</button>
         </div>
+        <select value={periodFilter} onChange={e => setPeriodFilter(e.target.value)} className={`bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7 ${periodFilter !== "all" ? "border-blue-400 text-blue-600" : ""}`}>
+          <option value="all">All Time</option>
+          <option value="today">Today</option>
+          <option value="week">Last 7 Days</option>
+          <option value="month">Last 30 Days</option>
+          <option value="custom">Custom Range</option>
+        </select>
+        {periodFilter === "custom" && (
+          <>
+            <Input type="date" value={periodFrom} onChange={e => setPeriodFrom(e.target.value)} className="h-7 text-xs w-32" placeholder="From" />
+            <span className="text-muted-foreground">–</span>
+            <Input type="date" value={periodTo} onChange={e => setPeriodTo(e.target.value)} className="h-7 text-xs w-32" placeholder="To" />
+          </>
+        )}
       </div>
 
       {/* Client filter banner */}
