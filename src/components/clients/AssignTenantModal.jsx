@@ -1,11 +1,32 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 
-export default function AssignTenantModal({ client, tenants, onClose, onSave }) {
+export default function AssignTenantModal({ client, tenants: initialTenants, onClose, onSave }) {
   const [selectedTenantId, setSelectedTenantId] = useState(client?.netlock_tenant_id || "");
   const [loading, setLoading] = useState(false);
+  const [tenants, setTenants] = useState(initialTenants || []);
+
+  useEffect(() => {
+    // If tenants were passed in, use them; otherwise fetch from database
+    if (initialTenants && initialTenants.length > 0) {
+      setTenants(initialTenants);
+    } else {
+      base44.entities.Client.filter({ netlock_tenant_id: { $exists: true, $ne: "" } })
+        .then(clients => {
+          const uniqueTenants = clients
+            .filter(c => c.netlock_tenant_id && c.company_name)
+            .map(c => ({ id: c.netlock_tenant_id, name: c.company_name }))
+            .reduce((acc, t) => {
+              if (!acc.find(x => x.id === t.id)) acc.push(t);
+              return acc;
+            }, []);
+          setTenants(uniqueTenants);
+        })
+        .catch(() => setTenants([]));
+    }
+  }, [initialTenants]);
 
   const handleSave = async () => {
     setLoading(true);
