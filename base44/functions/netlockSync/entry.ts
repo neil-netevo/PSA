@@ -46,8 +46,10 @@ Deno.serve(async (req) => {
       // Get existing clients to check for duplicates
       const existingClients = await base44.asServiceRole.entities.Client.filter({});
       const clientByNetlockId = {};
+      const clientByName = {};
       for (const c of existingClients) {
         if (c.netlock_tenant_id) clientByNetlockId[c.netlock_tenant_id] = c;
+        if (c.company_name) clientByName[c.company_name.toLowerCase().trim()] = c;
       }
 
       const results = { created: [], updated: [], skipped: [] };
@@ -78,9 +80,15 @@ Deno.serve(async (req) => {
           clientData.last_name = cleanName(parts.slice(1).join(" ") || "");
         }
 
-        if (clientByNetlockId[String(tenant.id)]) {
-          const existing = clientByNetlockId[String(tenant.id)];
-          await base44.asServiceRole.entities.Client.update(existing.id, clientData);
+        let existingClient = clientByNetlockId[String(tenant.id)];
+        // Fallback: check by company name if no netlock_tenant_id match
+        if (!existingClient) {
+          const normalisedName = name.toLowerCase().trim();
+          existingClient = clientByName[normalisedName];
+        }
+        
+        if (existingClient) {
+          await base44.asServiceRole.entities.Client.update(existingClient.id, clientData);
           results.updated.push(name);
         } else {
           await base44.asServiceRole.entities.Client.create(clientData);

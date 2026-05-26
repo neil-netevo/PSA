@@ -60,8 +60,10 @@ Deno.serve(async (req) => {
     const [locations] = await conn.query(`SELECT * FROM locations ORDER BY id`);
     const existingClients = await base44.asServiceRole.entities.Client.filter({});
     const clientByNetlockId = {};
+    const clientByName = {};
     for (const c of existingClients) {
       if (c.netlock_tenant_id) clientByNetlockId[c.netlock_tenant_id] = c;
+      if (c.company_name) clientByName[c.company_name.toLowerCase().trim()] = c;
     }
     const tenantResults = { created: [], updated: [] };
     for (const tenant of tenants) {
@@ -85,8 +87,15 @@ Deno.serve(async (req) => {
         clientData.first_name = cleanName(parts[0] || "");
         clientData.last_name = cleanName(parts.slice(1).join(" ") || "");
       }
-      if (clientByNetlockId[String(tenant.id)]) {
-        await base44.asServiceRole.entities.Client.update(clientByNetlockId[String(tenant.id)].id, clientData);
+      let existingClient = clientByNetlockId[String(tenant.id)];
+      // Fallback: check by company name if no netlock_tenant_id match
+      if (!existingClient) {
+        const normalisedName = name.toLowerCase().trim();
+        existingClient = clientByName[normalisedName];
+      }
+      
+      if (existingClient) {
+        await base44.asServiceRole.entities.Client.update(existingClient.id, clientData);
         tenantResults.updated.push(name);
       } else {
         const createdClient = await base44.asServiceRole.entities.Client.create(clientData);
