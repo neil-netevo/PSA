@@ -22,7 +22,7 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   useEffect(() => {
-    base44.entities.User.list().then(setUsers).catch(() => {});
+    base44.functions.invoke("getUsers", {}).then(res => setUsers(res.data || [])).catch(() => {});
   }, []);
 
   const save = async () => {
