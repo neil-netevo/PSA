@@ -655,9 +655,9 @@ export default function Tickets() {
         </select>
         {periodFilter === "custom" && (
           <>
-            <Input type="date" value={periodFrom} onChange={e => setPeriodFrom(e.target.value)} className="w-32 h-7 text-xs" />
+            <Input type="date" value={periodFrom} onChange={e => setPeriodFrom(e.target.value)} className="w-48 h-7 text-xs" />
             <span className="text-muted-foreground">–</span>
-            <Input type="date" value={periodTo} onChange={e => setPeriodTo(e.target.value)} className="w-32 h-7 text-xs" />
+            <Input type="date" value={periodTo} onChange={e => setPeriodTo(e.target.value)} className="w-48 h-7 text-xs" />
           </>
         )}
       </div>
