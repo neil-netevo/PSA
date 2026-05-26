@@ -851,10 +851,14 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
   const [saving, setSaving] = useState(false);
   const [autoSaving, setAutoSaving] = useState(false);
   const savedTicketIdRef = useRef(ticket?.id || null); // tracks the DB id after auto-create
+  const autoSaveInFlightRef = useRef(false); // prevents concurrent creates
 
   // Auto-save: create/update ticket silently when title + client are present
   const autoSave = useCallback(async (currentForm) => {
     if (!currentForm.title?.trim()) return;
+    // If a create is in flight, skip to prevent duplicate ticket creation
+    if (!savedTicketIdRef.current && autoSaveInFlightRef.current) return;
+    autoSaveInFlightRef.current = true;
     setAutoSaving(true);
     const data = {
       ticket_type: "Workshop Repair",
@@ -873,6 +877,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       saved = await base44.entities.Ticket.create(data);
       savedTicketIdRef.current = saved.id;
     }
+    autoSaveInFlightRef.current = false;
     setForm(f => ({ ...f, ticket_number: data.ticket_number, id: saved?.id || savedTicketIdRef.current }));
     if (onAutoSave) onAutoSave({ ...data, id: savedTicketIdRef.current });
     setAutoSaving(false);
