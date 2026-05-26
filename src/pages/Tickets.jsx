@@ -663,8 +663,8 @@ export default function Tickets() {
                   {periodFrom ? new Date(periodFrom).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "From"}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="p-0 w-auto bg-card/95 border-border/80">
-                <CalendarComponent mode="single" selected={periodFrom ? new Date(periodFrom) : undefined} onSelect={d => setPeriodFrom(d ? d.toISOString().split("T")[0] : "")} />
+              <PopoverContent align="start" className="p-0 w-auto bg-card/95 border-border/80" onOpenAutoFocus={e => e.preventDefault()}>
+                <CalendarComponent mode="single" selected={periodFrom ? new Date(periodFrom) : undefined} onSelect={d => { setPeriodFrom(d ? d.toISOString().split("T")[0] : ""); }} />
               </PopoverContent>
             </Popover>
             <span className="text-muted-foreground">–</span>
@@ -675,8 +675,8 @@ export default function Tickets() {
                   {periodTo ? new Date(periodTo).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "To"}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="p-0 w-auto bg-card/95 border-border/80">
-                <CalendarComponent mode="single" selected={periodTo ? new Date(periodTo) : undefined} onSelect={d => setPeriodTo(d ? d.toISOString().split("T")[0] : "")} />
+              <PopoverContent align="start" className="p-0 w-auto bg-card/95 border-border/80" onOpenAutoFocus={e => e.preventDefault()}>
+                <CalendarComponent mode="single" selected={periodTo ? new Date(periodTo) : undefined} onSelect={d => { setPeriodTo(d ? d.toISOString().split("T")[0] : ""); }} />
               </PopoverContent>
             </Popover>
           </>
