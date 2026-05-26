@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import RichTextEditor from "@/components/quotes/RichTextEditor";
 import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square, List, Trash2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
@@ -104,6 +104,35 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     onUpdate && onUpdate(recalc);
   };
 
+  // Local buffer so section title/description inputs don't lose cursor on every keystroke
+  const [sectionDrafts, setSectionDrafts] = useState({});
+
+  useEffect(() => {
+    // Sync drafts when sections change externally (e.g. initial load)
+    setSectionDrafts(prev => {
+      const next = {};
+      sections.forEach(s => {
+        next[s.id] = {
+          title: prev[s.id]?.title ?? s.title ?? "",
+          description: prev[s.id]?.description ?? s.description ?? "",
+        };
+      });
+      return next;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sections.length]);
+
+  const getDraft = (sectionId, field, fallback) =>
+    sectionDrafts[sectionId]?.[field] ?? fallback ?? "";
+
+  const setDraft = (sectionId, field, value) =>
+    setSectionDrafts(prev => ({ ...prev, [sectionId]: { ...prev[sectionId], [field]: value } }));
+
+  const flushDraft = (sectionId, field) => {
+    const value = getDraft(sectionId, field, "");
+    updateSectionField(sectionId, field, value);
+  };
+
   const getColClass = (layout) => {
     if (layout === 1) return "grid-cols-1";
     if (layout === 3) return "grid-cols-1 md:grid-cols-2 lg:grid-cols-3";
@@ -155,8 +184,13 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     {editing ? (
-                      <Input value={section.title || ""} onClick={e => e.stopPropagation()}
-                        onChange={e => updateSectionField(section.id, "title", e.target.value)} className="h-7 text-sm font-bold w-48" />
+                      <Input
+                        value={getDraft(section.id, "title", section.title)}
+                        onClick={e => e.stopPropagation()}
+                        onChange={e => setDraft(section.id, "title", e.target.value)}
+                        onBlur={() => flushDraft(section.id, "title")}
+                        className="h-7 text-sm font-bold w-48"
+                      />
                     ) : (
                       <h3 className="font-bold text-base">{section.title}</h3>
                     )}
@@ -189,9 +223,14 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
             {isOpen && (
               <div className="px-6 pb-6">
                 {editing ? (
-                  <Textarea value={section.description || ""} onClick={e => e.stopPropagation()}
-                    onChange={e => updateSectionField(section.id, "description", e.target.value)}
-                    className="mb-4 text-sm min-h-[60px]" placeholder="Section description..." />
+                  <Textarea
+                    value={getDraft(section.id, "description", section.description)}
+                    onClick={e => e.stopPropagation()}
+                    onChange={e => setDraft(section.id, "description", e.target.value)}
+                    onBlur={() => flushDraft(section.id, "description")}
+                    className="mb-4 text-sm min-h-[60px]"
+                    placeholder="Section description..."
+                  />
                 ) : section.description ? (
                   <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 mb-4 flex gap-2">
                     <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
