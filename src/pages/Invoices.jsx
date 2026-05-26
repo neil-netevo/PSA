@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw } from "lucide-react";
+import { formatDate } from "@/lib/utils";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import TakePaymentModal from "@/components/invoices/TakePaymentModal";
@@ -611,8 +612,8 @@ export default function Invoices() {
                      </td>
                      <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{inv.invoice_number}</td>
                      <td className={`px-4 ${py} text-foreground`} onClick={e => { e.stopPropagation(); navigate(`/clients/${inv.client_id}`); }}>{getClientName(inv.client_id)}</td>
-                    <td className={`px-4 ${py} text-muted-foreground`}>{inv.invoice_date}</td>
-                    <td className={`px-4 ${py} text-muted-foreground`}>{inv.due_date || "-"}</td>
+                    <td className={`px-4 ${py} text-muted-foreground`}>{formatDate(inv.invoice_date)}</td>
+                    <td className={`px-4 ${py} text-muted-foreground`}>{formatDate(inv.due_date)}</td>
                     <td className={`px-4 ${py} font-medium text-foreground`}>£{(inv.total || 0).toFixed(2)}</td>
                     <td className={`px-4 ${py} text-green-600`}>{inv.status === "Write-off" ? "-" : `£${(inv.amount_paid || 0).toFixed(2)}`}</td>
                     <td className={`px-4 ${py}`}>
@@ -678,7 +679,7 @@ export default function Invoices() {
                 ? <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">No payments found</td></tr>
                 : filteredPayments.map((p, i) => (
                     <tr key={i} className="border-b border-border hover:bg-muted/50 transition-colors">
-                      <td className={`px-4 ${py} text-muted-foreground`}>{p.payment_date || "-"}</td>
+                      <td className={`px-4 ${py} text-muted-foreground`}>{formatDate(p.payment_date)}</td>
                       <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{p.invoice_number}</td>
                       <td className={`px-4 ${py} text-foreground`}>{p.client_name}</td>
                       <td className={`px-4 ${py}`}>

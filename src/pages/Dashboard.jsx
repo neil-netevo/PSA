@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package } from "lucide-react";
+import { formatDate } from "@/lib/utils";
 import SecurityMetricsDashboard from "@/components/dashboard/SecurityMetricsDashboard";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -252,6 +253,7 @@ export default function Dashboard() {
             {isCompactView ? 'Normal' : 'Compact'}
           </Button>
           <span className="text-muted-foreground text-sm">{new Date().toLocaleDateString("en-GB", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>
+          {/* formatDate imported for use in overdue invoices */}
         </div>
       </div>
 
@@ -458,7 +460,7 @@ export default function Dashboard() {
                     <p className="text-xs text-foreground truncate">{t.title}</p>
                     <p className="text-xs text-muted-foreground">{client?.company_name || ""} • {t.task_type}</p>
                   </div>
-                  <span className="text-xs text-muted-foreground">{t.due_date}</span>
+                  <span className="text-xs text-muted-foreground">{formatDate(t.due_date)}</span>
                 </Link>
               );
             })}
@@ -519,7 +521,7 @@ export default function Dashboard() {
                     className="flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-accent transition-colors">
                     <div>
                       <p className="text-sm font-medium text-foreground">{client?.company_name || "Unknown"}</p>
-                      <p className="text-xs text-muted-foreground">#{inv.invoice_number} • Due {inv.due_date}</p>
+                      <p className="text-xs text-muted-foreground">#{inv.invoice_number} • Due {formatDate(inv.due_date)}</p>
                     </div>
                     <span className="text-sm font-semibold text-red-500">£{(inv.total || 0).toFixed(2)}</span>
                   </Link>

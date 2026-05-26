@@ -11,6 +11,7 @@ import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
   RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X, Printer
 } from "lucide-react";
+import { formatDate } from "@/lib/utils";
 import { printInvoiceReceipt } from "@/utils/invoiceReceiptPrint";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -587,7 +588,7 @@ export default function InvoiceDetail() {
                       <div key={idx} className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg">
                         <div>
                           <div className="text-sm font-medium text-green-800 dark:text-green-300">£{Math.abs(parseFloat(p.amount) || 0).toFixed(2)}</div>
-                          <div className="text-xs text-green-600 dark:text-green-400">{p.payment_date || "No date"} · {p.payment_type || "Unknown"}</div>
+                          <div className="text-xs text-green-600 dark:text-green-400">{formatDate(p.payment_date)} · {p.payment_type || "Unknown"}</div>
                           {p.reference && <div className="text-xs text-green-600 dark:text-green-400">Ref: {p.reference}</div>}
                         </div>
                         <Button size="sm" variant="outline" onClick={() => setShowManagePaymentsModal(invoice)} className="h-7 text-xs">Manage</Button>

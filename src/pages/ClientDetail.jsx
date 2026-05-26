@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor } from "lucide-react";
+import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -316,7 +317,7 @@ export default function ClientDetail() {
                                   "bg-blue-100 text-blue-700"
                                 }`}>{ticket.priority}</span>
                               </td>
-                              <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(ticket.custom_fields?.created_date_override || ticket.custom_fields?.syncro_created_at || ticket.created_date).toLocaleDateString("en-GB")}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(ticket.custom_fields?.created_date_override || ticket.custom_fields?.syncro_created_at || ticket.created_date)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -351,11 +352,11 @@ export default function ClientDetail() {
                           {invoices.map(invoice => (
                             <tr key={invoice.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/invoices/${invoice.id}`)}>
                               <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{invoice.invoice_number || "—"}</td>
-                              <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(invoice.invoice_date).toLocaleDateString("en-GB")}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(invoice.invoice_date)}</td>
                               <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
                               <td className="px-4 py-3 text-foreground">£{(invoice.total || 0).toFixed(2)}</td>
                               <td className="px-4 py-3 text-green-600">£{(invoice.amount_paid || 0).toFixed(2)}</td>
-                              <td className="px-4 py-3 text-xs text-muted-foreground">{invoice.due_date ? new Date(invoice.due_date).toLocaleDateString("en-GB") : "—"}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(invoice.due_date)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -397,9 +398,7 @@ export default function ClientDetail() {
                               </td>
                               <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{asset.serial_number || "—"}</td>
                               <td className="px-4 py-3"><StatusBadge status={asset.status} /></td>
-                              <td className="px-4 py-3 text-xs text-muted-foreground">
-                                {asset.warranty_expiry ? new Date(asset.warranty_expiry).toLocaleDateString("en-GB") : "—"}
-                              </td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(asset.warranty_expiry)}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">{asset.os || "—"}</td>
                             </tr>
                           ))}

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { formatDate } from "@/lib/utils";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff, GripVertical, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -191,13 +192,13 @@ export default function GroupedTicketList({
     if (col.key === "priority") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><PriorityBadge priority={t.priority} /></td>;
     if (col.key === "sla_due_date") return (
       <td key={col.key} style={style} className={`px-4 ${py} text-xs truncate`}>
-        {t.sla_due_date ? <span className={isSLABreached(t) ? "text-red-500" : "text-muted-foreground"}>{new Date(t.sla_due_date).toLocaleDateString("en-GB")}</span> : "-"}
+        {t.sla_due_date ? <span className={isSLABreached(t) ? "text-red-500" : "text-muted-foreground"}>{formatDate(t.sla_due_date)}</span> : "-"}
       </td>
     );
-    if (col.key === "due_date") return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{t.due_date ? new Date(t.due_date).toLocaleDateString("en-GB") : "-"}</td>;
+    if (col.key === "due_date") return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{formatDate(t.due_date)}</td>;
     if (col.key === "created_date") {
       const displayDate = t.custom_fields?.created_date_override || t.custom_fields?.syncro_created_at || t.created_date;
-      return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{displayDate ? new Date(displayDate).toLocaleDateString("en-GB") : "-"}</td>;
+      return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{formatDate(displayDate)}</td>;
     }
     return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(t[col.key] ?? "-")}</td>;
   };
