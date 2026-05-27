@@ -24,6 +24,7 @@ export default function Invoices() {
   const { statuses: invoiceStatuses } = useSystemStatuses("Invoice");
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
+  const [clientMap, setClientMap] = useState({});
   const [products, setProducts] = useState([]);
   const urlParams = new URLSearchParams(window.location.search);
   const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
@@ -120,6 +121,9 @@ export default function Invoices() {
     ]).then(([inv, cl]) => {
       setInvoices(inv);
       setClients(cl);
+      const map = {};
+      for (const c of cl) map[c.id] = c;
+      setClientMap(map);
       setLoading(false);
       // Navigate to highlighted invoice detail page
       const highlightId = new URLSearchParams(location.search).get("highlight");
@@ -135,7 +139,7 @@ export default function Invoices() {
   useEffect(() => load(true), []);
 
   const getClientName = (id) => {
-    const c = clients.find(c => c.id === id);
+    const c = clientMap[id];
     if (!c) return "-";
     return c.company_name || [c.first_name, c.last_name].filter(Boolean).join(" ") || "-";
   };
@@ -278,7 +282,7 @@ export default function Invoices() {
   const statusColors = { Draft: "slate", Sent: "blue", Paid: "green", Overdue: "red", Cancelled: "slate", Partial: "yellow", "Write-off": "purple" };
 
   const printInvoice = (inv) => {
-    const client = clients.find(c => c.id === inv.client_id);
+    const client = clientMap[inv.client_id];
     const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
     const w = window.open("", "_blank");
     w.document.write(`<html><head><title>Invoice ${inv.invoice_number}</title>
@@ -336,7 +340,7 @@ export default function Invoices() {
 
   const emailInvoice = async (inv) => {
     try {
-      const client = clients.find(c => c.id === inv.client_id);
+      const client = clientMap[inv.client_id];
       if (!client?.email) { alert("Client has no email address"); return; }
       
       const formatUKDate = (dateStr) => {
