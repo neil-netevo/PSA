@@ -195,15 +195,20 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
 
   useEffect(() => {
     const load = async () => {
+      if (!currentUser?.email) return;
       try {
-        const data = await base44.entities.Notification.list("-created_date", 50);
+        const data = await base44.entities.Notification.filter(
+          { user_email: currentUser.email },
+          "-created_date",
+          50
+        );
         setNotifications(data.filter(n => !n.acknowledged_by).slice(0, 10));
       } catch {}
     };
     load();
     const unsub = base44.entities.Notification.subscribe(load);
     return () => unsub();
-  }, []);
+  }, [currentUser?.email]);
 
   useEffect(() => {
     const load = async () => {

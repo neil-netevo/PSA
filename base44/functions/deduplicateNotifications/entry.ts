@@ -14,10 +14,10 @@ Deno.serve(async (req) => {
 
     const all = await base44.asServiceRole.entities.Notification.list('-created_date', 2000);
 
-    // Group by (user_email + type + entity_id)
+    // Group by (user_email + type + entity_id OR link)
     const groups = {};
     for (const n of all) {
-      const key = `${n.user_email}||${n.type}||${n.entity_id || ''}`;
+      const key = `${n.user_email}||${n.type}||${n.entity_id || n.link || ''}`;
       if (!groups[key]) groups[key] = [];
       groups[key].push(n);
     }
