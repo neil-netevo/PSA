@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
 import { X, Plus, Trash2, User, Link2, Eye, EyeOff, Ticket } from "lucide-react";
 import EmailDomainInput from "@/components/shared/EmailDomainInput";
+import TagInput from "@/components/shared/TagInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
@@ -275,6 +276,10 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
               <div className="md:col-span-2">
                 <label className="text-xs text-muted-foreground mb-1 block">Custom Notes</label>
                 <textarea value={form.custom_notes || ""} onChange={e => set("custom_notes", e.target.value)} rows={2} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Tags</label>
+                <TagInput entityType="client" value={form.tags || []} onChange={v => set("tags", v)} placeholder="Add tags..." />
               </div>
               <div>
                 <label className="flex items-center gap-2 cursor-pointer">

@@ -46,6 +46,8 @@ export default function Invoices() {
   const [deduping, setDeduping] = useState(false);
   const [view, setView] = useState("invoices"); // "invoices" | "payments"
   // Shared filters
+  const [tagFilter, setTagFilter] = useState("");
+  const [availableInvoiceTags, setAvailableInvoiceTags] = useState([]);
   const [filterPeriod, setFilterPeriod] = useState("this_month");
   const [filterMethod, setFilterMethod] = useState("all");
   const [filterSearch, setFilterSearch] = useState("");
@@ -138,6 +140,12 @@ export default function Invoices() {
   };
   useEffect(() => load(true), []);
 
+  useEffect(() => {
+    base44.entities.AppSetting.filter({ key: "tags_invoice" }).then(r => {
+      if (r[0]) { try { setAvailableInvoiceTags(JSON.parse(r[0].value || "[]")); } catch {} }
+    }).catch(() => {});
+  }, []);
+
   const getClientName = (id) => {
     const c = clientMap[id];
     if (!c) return "-";
@@ -212,15 +220,16 @@ export default function Invoices() {
 
   const clearFilters = () => {
     setFilterPeriod("this_month"); setFilterMethod("all"); setFilterSearch("");
-    setFilterAmountMin(""); setFilterAmountMax(""); setFilterDateFrom(""); setFilterDateTo(""); setFilterProduct("");
+    setFilterAmountMin(""); setFilterAmountMax(""); setFilterDateFrom(""); setFilterDateTo(""); setFilterProduct(""); setTagFilter("");
   };
 
-  const hasActiveFilters = filterPeriod !== "this_month" || filterMethod !== "all" || filterSearch || filterAmountMin || filterAmountMax || filterDateFrom || filterDateTo || filterProduct;
+  const hasActiveFilters = filterPeriod !== "this_month" || filterMethod !== "all" || filterSearch || filterAmountMin || filterAmountMax || filterDateFrom || filterDateTo || filterProduct || tagFilter;
 
 
 
   const filtered = invoices
     .filter(i => !clientFilter || i.client_id === clientFilter)
+    .filter(i => !tagFilter || (i.tags || []).includes(tagFilter))
     .filter(i => {
       if (!isInPeriod(i.invoice_date)) return false;
       if (filterPeriod === "custom" && !isInCustomRange(i.invoice_date)) return false;
@@ -558,6 +567,13 @@ export default function Invoices() {
           {/* Product search filter */}
           <Input value={filterProduct} onChange={e => setFilterProduct(e.target.value)}
             placeholder="Filter by product..." className="h-9 text-xs w-48" />
+          {/* Tag filter */}
+          {availableInvoiceTags.length > 0 && (
+            <select value={tagFilter} onChange={e => setTagFilter(e.target.value)} className={`rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9 ${tagFilter ? "border-primary text-primary" : ""}`}>
+              <option value="">All Tags</option>
+              {availableInvoiceTags.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          )}
           {/* Amount range */}
           <div className="flex items-center gap-1">
             <Input value={filterAmountMin} onChange={e => setFilterAmountMin(e.target.value)} placeholder="Min £" type="number" className="w-24 h-9 text-xs" />

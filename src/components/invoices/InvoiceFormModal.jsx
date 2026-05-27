@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
+import TagInput from "@/components/shared/TagInput";
 
 export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId, embedded = false, isTemplate = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
@@ -475,6 +476,10 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             </div>
           </div>
 
+          <div>
+            <label className="text-xs text-slate-500 mb-1 block">Tags</label>
+            <TagInput entityType="invoice" value={form.tags || []} onChange={v => set("tags", v)} disabled={isPaid} placeholder="Add tags..." />
+          </div>
           <div>
             <label className="text-xs text-slate-500 mb-1 block">Notes</label>
             <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} disabled={isPaid} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 resize-none disabled:opacity-60 disabled:cursor-not-allowed" />

@@ -28,6 +28,7 @@ import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
+import TagInput from "@/components/shared/TagInput";
 
 const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -1368,10 +1369,14 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                   <AssignToField value={form.assigned_to} onChange={v => set("assigned_to", v)} />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Due Date</label>
-                  <Input type="datetime-local" value={form.due_date || ""} onChange={e => set("due_date", e.target.value)} className="bg-background h-8 text-sm" />
-                </div>
-              </div>
+                     <label className="text-xs font-medium text-muted-foreground mb-1 block">Due Date</label>
+                     <Input type="datetime-local" value={form.due_date || ""} onChange={e => set("due_date", e.target.value)} className="bg-background h-8 text-sm" />
+                   </div>
+                   <div className="col-span-2 md:col-span-3">
+                     <label className="text-xs font-medium text-muted-foreground mb-1 block">Tags</label>
+                     <TagInput entityType="ticket" value={form.tags || []} onChange={v => set("tags", v)} placeholder="Add tags..." />
+                   </div>
+                 </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground block mb-1">Description / Issue Details</label>
                 <textarea value={form.description || ""} onChange={e => set("description", e.target.value)}

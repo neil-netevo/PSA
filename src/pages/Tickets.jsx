@@ -48,6 +48,8 @@ export default function Tickets() {
   const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState("");
+  const [tagFilter, setTagFilter] = useState("");
+  const [availableTicketTags, setAvailableTicketTags] = useState([]);
   const urlParams = new URLSearchParams(window.location.search);
   const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
   const [typeFilter, _setTypeFilter] = useState(urlParams.get("type") || "All");
@@ -197,6 +199,12 @@ export default function Tickets() {
 
 
   useEffect(() => {
+    base44.entities.AppSetting.filter({ key: "tags_ticket" }).then(r => {
+      if (r[0]) { try { setAvailableTicketTags(JSON.parse(r[0].value || "[]")); } catch {} }
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     load();
     const unsubscribe = base44.entities.Ticket.subscribe((event) => {
       if (event.type === 'create') setTickets(prev => [event.data, ...prev]);
@@ -318,6 +326,7 @@ export default function Tickets() {
       }
       return true;
     })
+    .filter(t => !tagFilter || (t.tags || []).includes(tagFilter))
     .filter(t => {
       if (assigneeFilter === "All") return true;
       if (assigneeFilter !== "me" || !t.assigned_to) return false;
@@ -338,7 +347,7 @@ export default function Tickets() {
         bv = b.custom_fields?.syncro_created_at || b.created_date || "";
       }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    }), [tickets, clients, search, clientFilter, typeFilter, statusFilter, priorityFilter, assigneeFilter, periodFilter, periodFrom, periodTo, userProfile, user, sortField, sortDir]);
+    }), [tickets, clients, search, clientFilter, typeFilter, statusFilter, priorityFilter, assigneeFilter, periodFilter, periodFrom, periodTo, userProfile, user, sortField, sortDir, tagFilter]);
 
   const groupedData = useMemo(() => {
     if (groupBy === "none") return [{ key: "__all__", tickets: filtered }];
@@ -659,6 +668,12 @@ export default function Tickets() {
             <span className="text-muted-foreground">–</span>
             <Input type="date" value={periodTo} onChange={e => setPeriodTo(e.target.value)} className="w-40 h-7 text-xs" />
           </>
+        )}
+        {availableTicketTags.length > 0 && (
+          <select value={tagFilter} onChange={e => setTagFilter(e.target.value)} className={`bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7 ${tagFilter ? "border-primary text-primary" : ""}`}>
+            <option value="">All Tags</option>
+            {availableTicketTags.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
         )}
       </div>
 

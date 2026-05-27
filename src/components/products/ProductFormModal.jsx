@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
 import { X, Upload, Plus, Download, Loader2, Info, Search } from "lucide-react";
+import TagInput from "@/components/shared/TagInput";
 import TargetProductPicker from "./TargetProductPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -525,6 +526,12 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                 })}
               </div>
             </div>
+          </div>
+
+          {/* Section: Tags */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Tags</p>
+            <TagInput entityType="product" value={form.tags || []} onChange={v => set("tags", v)} placeholder="Add tags..." />
           </div>
 
           {/* Section: Serial Numbers */}
