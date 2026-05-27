@@ -185,6 +185,12 @@ Deno.serve(async (req) => {
     const from = String(callerRaw).replace(/[\s\-]/g, "");
     console.log(`[incomingCall] from=${from} action=${action}`);
 
+    function normalizePhone(num) {
+      let n = String(num).replace(/\D/g, "");
+      if (n.startsWith("44") && n.length >= 12) n = "0" + n.slice(2);
+      return n;
+    }
+
     // Create CLIQueue record — CLIPopup component will handle UI display
     const received_at = new Date().toISOString();
     await base44.asServiceRole.entities.CLIQueue.create({ from, received_at });
@@ -192,11 +198,6 @@ Deno.serve(async (req) => {
 
     // Log to ClientCommsLog server-side using service role (no auth dependency)
     try {
-      function normalizePhone(num) {
-        let n = String(num).replace(/\D/g, "");
-        if (n.startsWith("44") && n.length >= 12) n = "0" + n.slice(2);
-        return n;
-      }
       const normFrom = normalizePhone(from);
       const clients = await base44.asServiceRole.entities.Client.list('company_name', 10000);
       const matched = clients.find(c =>
@@ -214,13 +215,14 @@ Deno.serve(async (req) => {
           source: "Auto - Phone",
         });
       } else {
+        // Unknown caller — log without client_id (client_id is now optional)
         await base44.asServiceRole.entities.ClientCommsLog.create({
           channel: "Phone Call",
           direction: "Inbound",
           subject: `Inbound call from unknown number: ${from}`,
           body: `Inbound call received from unrecognised number ${from}. No matching client found.`,
           sent_at: received_at,
-          contact_name: "Unknown Caller",
+          contact_name: `Unknown: ${from}`,
           source: "Auto - Phone",
         });
       }

@@ -14,8 +14,15 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const user = await base44.auth.me();
-    const changed_by = user?.email || 'system';
+    // Determine who made the change — try auth, fall back to data.created_by or 'system'
+    let changed_by = 'system';
+    try {
+      const user = await base44.auth.me();
+      if (user?.email) changed_by = user.email;
+    } catch (_) {
+      // No user auth context (e.g. called from automation) — use entity data
+      changed_by = data?.created_by || old_data?.created_by || 'system';
+    }
 
     // Determine changed fields for updates
     let changed_fields = [];
@@ -35,7 +42,7 @@ Deno.serve(async (req) => {
       summary = `Deleted ${event.entity_name}`;
     }
 
-    // Create audit log entry
+    // Create audit log entry using service role so it always works regardless of auth
     await base44.asServiceRole.entities.AuditLog.create({
       entity_type: event.entity_name,
       entity_id: event.entity_id,
