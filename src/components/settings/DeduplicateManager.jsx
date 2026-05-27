@@ -16,21 +16,34 @@ export default function DeduplicateManager() {
   const [mode, setMode] = useState("all");
   const [expanded, setExpanded] = useState({});
 
+  const [runningMode, setRunningMode] = useState(null); // which sub-mode is currently running
+
   const run = async () => {
     if (!confirm(`Run deduplication for: ${mode === 'all' ? 'Clients, Tickets & Invoices' : mode}?\n\nThis will permanently merge and delete duplicate records. Make sure you have a recent backup.`)) return;
     setRunning(true);
     setResults(null);
     setError(null);
-    try {
-      const res = await base44.functions.invoke('smartDeduplicate', { mode });
-      if (res.data?.success) {
-        setResults(res.data.results);
-      } else {
-        setError(res.data?.error || 'Unknown error');
+
+    const modesToRun = mode === 'all' ? ['clients', 'tickets', 'invoices'] : [mode];
+    const combined = {};
+
+    for (const m of modesToRun) {
+      setRunningMode(m);
+      try {
+        const res = await base44.functions.invoke('smartDeduplicate', { mode: m });
+        if (res.data?.success) {
+          Object.assign(combined, res.data.results);
+        } else {
+          setError(`${m}: ${res.data?.error || 'Unknown error'}`);
+        }
+      } catch (e) {
+        setError(`${m}: ${e.message}`);
+        break;
       }
-    } catch (e) {
-      setError(e.message);
     }
+
+    setResults(combined);
+    setRunningMode(null);
     setRunning(false);
   };
 
@@ -76,9 +89,9 @@ export default function DeduplicateManager() {
         <div className="flex items-center gap-3 pt-1">
           <Button onClick={run} disabled={running} className="gap-2">
             {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-            {running ? "Running..." : "Run Deduplication"}
+            {running ? `Processing ${runningMode}…` : "Run Deduplication"}
           </Button>
-          {running && <p className="text-xs text-muted-foreground">This may take a minute for large datasets…</p>}
+          {running && <p className="text-xs text-muted-foreground">Running {runningMode} deduplication — please wait…</p>}
         </div>
       </div>
 
