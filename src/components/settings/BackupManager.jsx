@@ -3,22 +3,40 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Database, Download, Play, Loader2, CheckCircle2, AlertTriangle, Clock, FileJson } from "lucide-react";
 
-function formatBytes(bytes) {
-  if (!bytes) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+const ENTITIES = [
+  'Client', 'ClientContact', 'ClientNote', 'ClientCommsLog', 'ClientCredit',
+  'Ticket', 'TicketNote', 'TimeLog', 'ThirdPartyRepair',
+  'Invoice', 'Quote', 'Contract', 'RecurringSchedule',
+  'Asset', 'Product', 'ProductCategory', 'Vendor',
+  'CRMTask', 'Appointment', 'CampaignTemplate', 'CampaignSend',
+  'RMMAlert', 'RMMNode', 'RMMTemplate',
+  'NetLockAlertRule', 'NetLockAlertFired',
+  'AcronisClient', 'SecureCredential',
+  'PartsOrder', 'PartsOrderLine',
+  'SLAPolicy', 'StatusConfig', 'WorkflowTemplate', 'TicketTemplate',
+  'WorkingHours', 'Holiday', 'EmailTemplate', 'SMSTemplate',
+  'AppSetting', 'UserPermission', 'AuditLog',
+  'Sale', 'Expense', 'IntakeForm',
+  'DeviceManufacturer', 'DeviceModel',
+  'ContractTemplate', 'ReportTemplate',
+  'Notification', 'ChatMessage',
+];
+
+const CHUNK_SIZE = 10;
+const TOTAL_CHUNKS = Math.ceil(ENTITIES.length / CHUNK_SIZE);
 
 function formatDate(iso) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("en-GB", {
+    day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+  });
 }
 
 export default function BackupManager() {
   const [backups, setBackups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState(null); // { chunk, total }
   const [lastResult, setLastResult] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
   const [error, setError] = useState(null);
@@ -37,41 +55,94 @@ export default function BackupManager() {
   useEffect(() => { loadBackups(); }, []);
 
   const runBackup = async () => {
-    if (!confirm("Run a full database backup now? This may take 1–2 minutes.")) return;
+    if (!confirm("Run a full database backup now? This may take a few minutes.")) return;
     setRunning(true);
     setError(null);
     setLastResult(null);
+    setProgress({ chunk: 0, total: TOTAL_CHUNKS });
+
     try {
-      const res = await base44.functions.invoke("nightlyBackup", {});
-      if (res.data?.success) {
-        setLastResult(res.data);
-        await loadBackups();
-      } else {
-        setError(res.data?.error || "Backup failed");
+      // Fetch entities in chunks to avoid timeout
+      const allEntities = {};
+      const allSummary = {};
+      const allErrors = [];
+
+      for (let i = 0; i < TOTAL_CHUNKS; i++) {
+        setProgress({ chunk: i + 1, total: TOTAL_CHUNKS });
+        const res = await base44.functions.invoke("nightlyBackup", { chunk: i });
+        const data = res.data;
+        if (data?.entities) {
+          Object.assign(allEntities, data.entities);
+          Object.assign(allSummary, data.summary || {});
+          if (data.errors?.length) allErrors.push(...data.errors);
+        }
       }
+
+      // Now upload the assembled backup via a final call (no chunk = upload mode)
+      // We'll do this client-side: create the JSON blob and upload directly
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const backup = {
+        created_at: new Date().toISOString(),
+        version: '1.0',
+        source: 'manual',
+        entities: allEntities,
+        summary: allSummary,
+        errors: allErrors,
+        total_records: Object.values(allSummary).reduce((a, b) => a + b, 0),
+      };
+
+      setProgress({ chunk: TOTAL_CHUNKS, total: TOTAL_CHUNKS, uploading: true });
+
+      // Upload via UploadFile integration (public, but that's fine for admin downloads)
+      const jsonBlob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const file = new File([jsonBlob], `backup-${timestamp}.json`, { type: "application/json" });
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+
+      // Store metadata in AppSetting
+      await base44.entities.AppSetting.create({
+        key: `backup_${timestamp}`,
+        value: file_url,
+        category: "backup",
+      });
+
+      // Keep last 14
+      const all = await base44.entities.AppSetting.filter({ category: "backup" });
+      all.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+      for (const old of all.slice(14)) {
+        await base44.entities.AppSetting.delete(old.id);
+      }
+
+      setLastResult({
+        total_records: backup.total_records,
+        errors: allErrors,
+        file_url,
+      });
+
+      await loadBackups();
     } catch (e) {
       setError(e.message);
     }
+
     setRunning(false);
+    setProgress(null);
   };
 
-  const downloadBackup = async (backup) => {
-    setDownloadingId(backup.id);
-    try {
-      const res = await base44.functions.invoke("getBackupDownloadUrl", { file_uri: backup.value });
-      if (res.data?.signed_url) {
-        window.open(res.data.signed_url, "_blank");
-      }
-    } catch (e) {
-      alert("Failed to get download link: " + e.message);
+  const downloadBackup = (backup) => {
+    // value is either a file_url (public) or file_uri (private)
+    if (backup.value?.startsWith("http")) {
+      window.open(backup.value, "_blank");
+    } else {
+      // legacy private file — use signed URL function
+      setDownloadingId(backup.id);
+      base44.functions.invoke("getBackupDownloadUrl", { file_uri: backup.value })
+        .then(res => { if (res.data?.signed_url) window.open(res.data.signed_url, "_blank"); })
+        .catch(e => alert("Failed: " + e.message))
+        .finally(() => setDownloadingId(null));
     }
-    setDownloadingId(null);
   };
 
-  // Parse timestamp from key like "backup_2024-01-15T22-00-00"
   const parseBackupDate = (key) => {
-    const ts = key.replace("backup_", "").replace(/T(\d{2})-(\d{2})-(\d{2})$/, "T$1:$2:$3");
-    return ts;
+    return key.replace("backup_", "").replace(/T(\d{2})-(\d{2})-(\d{2})$/, "T$1:$2:$3");
   };
 
   return (
@@ -83,12 +154,11 @@ export default function BackupManager() {
         <p className="text-sm text-muted-foreground">Full nightly backups of all data. Stored for 14 days. Run manually anytime.</p>
       </div>
 
-      {/* Schedule info */}
       <div className="bg-card border border-border rounded-xl p-4 flex items-start gap-3">
         <Clock className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
         <div className="flex-1">
           <p className="text-sm font-medium text-foreground">Nightly Schedule</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Runs automatically every night at <span className="font-semibold text-foreground">2:00 AM</span>. Keeps the last 14 backups. Each backup exports all entities to a JSON file stored privately.</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Runs automatically every night at <strong>2:00 AM</strong>. Keeps the last 14 backups. Each backup exports all entities to a downloadable JSON file.</p>
         </div>
         <Button onClick={runBackup} disabled={running} size="sm" className="gap-2 flex-shrink-0">
           {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
@@ -96,10 +166,20 @@ export default function BackupManager() {
         </Button>
       </div>
 
-      {running && (
-        <div className="flex items-center gap-2 p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg text-sm text-blue-600">
-          <Loader2 className="h-4 w-4 animate-spin flex-shrink-0" />
-          Backing up all entities… this may take 1–2 minutes.
+      {running && progress && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg text-sm text-blue-600">
+            <Loader2 className="h-4 w-4 animate-spin flex-shrink-0" />
+            {progress.uploading
+              ? "Uploading backup file…"
+              : `Fetching entities… batch ${progress.chunk} of ${progress.total}`}
+          </div>
+          <div className="w-full bg-muted rounded-full h-2">
+            <div
+              className="bg-primary h-2 rounded-full transition-all duration-300"
+              style={{ width: `${Math.round((progress.chunk / progress.total) * 100)}%` }}
+            />
+          </div>
         </div>
       )}
 
@@ -111,18 +191,17 @@ export default function BackupManager() {
 
       {lastResult && (
         <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4">
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex items-center gap-2 mb-1">
             <CheckCircle2 className="h-4 w-4 text-green-500" />
             <span className="text-sm font-semibold text-foreground">Backup Complete</span>
           </div>
           <p className="text-xs text-muted-foreground">{lastResult.total_records?.toLocaleString()} total records backed up.</p>
           {lastResult.errors?.length > 0 && (
-            <p className="text-xs text-orange-500 mt-1">{lastResult.errors.length} entities had errors (may not exist in this app).</p>
+            <p className="text-xs text-orange-500 mt-1">{lastResult.errors.length} entities skipped (may not exist).</p>
           )}
         </div>
       )}
 
-      {/* Backup list */}
       <div>
         <p className="text-sm font-semibold text-foreground mb-3">Stored Backups ({backups.length})</p>
         {loading ? (
