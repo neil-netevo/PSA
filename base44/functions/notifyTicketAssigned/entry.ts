@@ -18,6 +18,23 @@ Deno.serve(async (req) => {
       return Response.json({ ok: true, skipped: 'no change' });
     }
 
+    // Dedup: don't create if an unacknowledged ticket_assigned notification already exists for this ticket+user
+    const existing = await base44.asServiceRole.entities.Notification.filter({
+      entity_id: data.id,
+      type: 'ticket_assigned',
+      user_email: assignee,
+    }, '-created_date', 1);
+
+    if (existing.length > 0 && !existing[0].acknowledged_by) {
+      // Update the existing notification instead of creating a new one
+      await base44.asServiceRole.entities.Notification.update(existing[0].id, {
+        title: `Ticket Assigned: ${data.title || data.ticket_number || 'New Ticket'}`,
+        message: `You have been assigned ticket #${data.ticket_number || ''}: "${data.title}". Priority: ${data.priority || 'N/A'}.`,
+        is_read: false,
+      });
+      return Response.json({ ok: true, updated: true });
+    }
+
     await base44.asServiceRole.entities.Notification.create({
       user_email: assignee,
       type: 'ticket_assigned',

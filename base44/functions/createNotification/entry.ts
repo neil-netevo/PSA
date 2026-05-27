@@ -17,6 +17,22 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    // Dedup: if entity_id is provided, check for an existing unacknowledged notification of same type+entity+user
+    if (entity_id) {
+      const existing = await base44.asServiceRole.entities.Notification.filter({
+        entity_id,
+        type,
+        user_email,
+      }, '-created_date', 1);
+
+      if (existing.length > 0 && !existing[0].acknowledged_by) {
+        const updated = await base44.asServiceRole.entities.Notification.update(existing[0].id, {
+          title, message, link: link || null, is_read: false,
+        });
+        return Response.json({ notification: updated, deduplicated: true });
+      }
+    }
+
     const notification = await base44.asServiceRole.entities.Notification.create({
       user_email,
       type,
