@@ -227,7 +227,10 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
 
   const triggerFlash = (key) => {
     setFlashingSections(prev => ({ ...prev, [key]: true }));
-    setTimeout(() => setFlashingSections(prev => ({ ...prev, [key]: false })), 2000);
+  };
+
+  const clearFlash = (key) => {
+    setFlashingSections(prev => ({ ...prev, [key]: false }));
   };
 
   useEffect(() => { localStorage.setItem("rip_timers", JSON.stringify(timers)); }, [timers]);
@@ -318,7 +321,11 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   const acknowledgeNotif = async (id) => {
     try {
       await base44.entities.Notification.update(id, { acknowledged_by: currentUser?.email || "user" });
-      setNotifications(prev => prev.filter(n => n.id !== id));
+      setNotifications(prev => {
+        const next = prev.filter(n => n.id !== id);
+        if (next.length === 0) clearFlash("notifications");
+        return next;
+      });
     } catch {}
   };
 
