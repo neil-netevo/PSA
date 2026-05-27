@@ -31,6 +31,7 @@ import ProductTypeManager from "@/components/settings/ProductTypeManager";
 import PaymentTermsSettings from "@/components/settings/PaymentTermsSettings";
 import InternalCalendar from "@/components/settings/InternalCalendar";
 import ReferenceNumberSettings from "@/components/settings/ReferenceNumberSettings";
+import DeduplicateManager from "@/components/settings/DeduplicateManager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -139,6 +140,7 @@ export default function Settings() {
     { key: "ticket_types", label: "Ticket Types", icon: Tag },
     { key: "product_types", label: "Product Types", icon: Tag },
     { key: "ref_numbers", label: "Reference Numbers", icon: Hash },
+    { key: "deduplicate", label: "Deduplication", icon: Shield },
   ];
 
   const visibleTabs = hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile");
@@ -300,6 +302,10 @@ export default function Settings() {
 
         {tab === "ref_numbers" && (
           <ReferenceNumberSettings />
+        )}
+
+        {tab === "deduplicate" && (
+          <DeduplicateManager />
         )}
 
         {tab === "syncro" && (
