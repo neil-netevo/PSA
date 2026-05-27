@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Palette, Hash } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Palette, Hash, Database } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
 import UnifiedWorkflowStatusManager from "@/components/settings/UnifiedWorkflowStatusManager";
@@ -32,6 +32,7 @@ import PaymentTermsSettings from "@/components/settings/PaymentTermsSettings";
 import InternalCalendar from "@/components/settings/InternalCalendar";
 import ReferenceNumberSettings from "@/components/settings/ReferenceNumberSettings";
 import DeduplicateManager from "@/components/settings/DeduplicateManager";
+import BackupManager from "@/components/settings/BackupManager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -141,6 +142,7 @@ export default function Settings() {
     { key: "product_types", label: "Product Types", icon: Tag },
     { key: "ref_numbers", label: "Reference Numbers", icon: Hash },
     { key: "deduplicate", label: "Deduplication", icon: Shield },
+    { key: "backups", label: "Backups", icon: Database },
   ];
 
   const visibleTabs = hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile");
@@ -306,6 +308,10 @@ export default function Settings() {
 
         {tab === "deduplicate" && (
           <DeduplicateManager />
+        )}
+
+        {tab === "backups" && (
+          <BackupManager />
         )}
 
         {tab === "syncro" && (
