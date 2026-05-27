@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   ChevronRight, ChevronLeft, PhoneIncoming, Bell, Server,
-  ShieldAlert, MessageSquare, Timer, X, Clock, Wifi, WifiOff,
-  AlertTriangle, CheckCircle2, User, Ticket, ExternalLink
+  ShieldAlert, Timer, X, AlertTriangle, CheckCircle2,
+  ExternalLink, GripVertical
 } from "lucide-react";
-import { ticketWindowStore } from "@/lib/ticketWindowStore";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 
 function formatPhone(raw) {
   if (!raw) return raw;
@@ -26,30 +26,73 @@ function timeAgo(dateStr) {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
-// ── Section wrapper ────────────────────────────────────────────────────────
-function Section({ icon: Icon, title, count, color = "text-muted-foreground", children, defaultOpen = true }) {
-  const [open, setOpen] = useState(defaultOpen);
+// ── Resizable Section wrapper ───────────────────────────────────────────────
+function Section({ icon: Icon, title, count, color = "text-muted-foreground", children, height, onResize, dragHandleProps }) {
+  const [open, setOpen] = useState(true);
+  const resizing = useRef(false);
+  const startY = useRef(0);
+  const startH = useRef(0);
+
+  const onMouseDown = (e) => {
+    e.preventDefault();
+    resizing.current = true;
+    startY.current = e.clientY;
+    startH.current = height || 120;
+    const onMove = (ev) => {
+      if (!resizing.current) return;
+      const delta = ev.clientY - startY.current;
+      const newH = Math.max(60, Math.min(500, startH.current + delta));
+      onResize(newH);
+    };
+    const onUp = () => { resizing.current = false; window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
   return (
-    <div className="border-b border-border last:border-0">
-      <button
-        onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center gap-2 px-3 py-2 hover:bg-muted/50 transition-colors text-left"
-      >
-        <Icon className={`h-3.5 w-3.5 flex-shrink-0 ${color}`} />
-        <span className="flex-1 text-xs font-semibold text-foreground">{title}</span>
-        {count != null && count > 0 && (
-          <span className={`text-[10px] font-bold rounded-full min-w-[18px] h-4 flex items-center justify-center px-1 ${color.replace("text-", "bg-").replace("600", "100").replace("500", "100")} ${color}`}>
-            {count}
-          </span>
-        )}
-        <ChevronRight className={`h-3 w-3 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
-      </button>
-      {open && <div className="px-3 pb-2">{children}</div>}
+    <div className="border-b border-border last:border-0 flex flex-col">
+      {/* Header row */}
+      <div className="flex items-center gap-1 px-2 py-1.5 hover:bg-muted/40 transition-colors">
+        {/* Drag handle */}
+        <span {...dragHandleProps} className="cursor-grab text-muted-foreground hover:text-foreground flex-shrink-0" onClick={e => e.stopPropagation()}>
+          <GripVertical className="h-3.5 w-3.5" />
+        </span>
+        <button
+          onClick={() => setOpen(o => !o)}
+          className="flex items-center gap-1.5 flex-1 text-left"
+        >
+          <Icon className={`h-3.5 w-3.5 flex-shrink-0 ${color}`} />
+          <span className="flex-1 text-xs font-semibold text-foreground">{title}</span>
+          {count != null && count > 0 && (
+            <span className={`text-[10px] font-bold rounded-full min-w-[18px] h-4 flex items-center justify-center px-1 bg-muted ${color}`}>
+              {count}
+            </span>
+          )}
+          <ChevronRight className={`h-3 w-3 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
+        </button>
+      </div>
+      {/* Content */}
+      {open && (
+        <div
+          className="px-3 pb-2 overflow-y-auto flex-shrink-0"
+          style={{ height: height ? `${height}px` : undefined, minHeight: 60 }}
+        >
+          {children}
+        </div>
+      )}
+      {/* Resize handle */}
+      {open && (
+        <div
+          onMouseDown={onMouseDown}
+          className="h-1.5 bg-transparent hover:bg-primary/20 cursor-row-resize flex-shrink-0 transition-colors"
+          title="Drag to resize"
+        />
+      )}
     </div>
   );
 }
 
-// ── Timer item ─────────────────────────────────────────────────────────────
+// ── Timer item ──────────────────────────────────────────────────────────────
 function TimerItem({ timer, onStop }) {
   const [elapsed, setElapsed] = useState(Math.floor((Date.now() - timer.startedAt) / 1000));
   useEffect(() => {
@@ -71,11 +114,25 @@ function TimerItem({ timer, onStop }) {
   );
 }
 
+const DEFAULT_ORDER = ["notifications", "lastCalls", "rmmAlerts", "securityAlerts", "timers"];
+const DEFAULT_HEIGHTS = { notifications: 160, lastCalls: 120, rmmAlerts: 120, securityAlerts: 120, timers: 100 };
+
 export default function RightInfoPanel({ clients = [], currentUser }) {
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
 
-  // ── Data state ─────────────────────────────────────────────────────────
+  // Section order & heights — persisted
+  const [sectionOrder, setSectionOrder] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("rip_order") || "null") || DEFAULT_ORDER; } catch { return DEFAULT_ORDER; }
+  });
+  const [sectionHeights, setSectionHeights] = useState(() => {
+    try { return { ...DEFAULT_HEIGHTS, ...JSON.parse(localStorage.getItem("rip_heights") || "{}") }; } catch { return DEFAULT_HEIGHTS; }
+  });
+
+  useEffect(() => { localStorage.setItem("rip_order", JSON.stringify(sectionOrder)); }, [sectionOrder]);
+  useEffect(() => { localStorage.setItem("rip_heights", JSON.stringify(sectionHeights)); }, [sectionHeights]);
+
+  // Data
   const [notifications, setNotifications] = useState([]);
   const [rmmAlerts, setRmmAlerts] = useState([]);
   const [securityAlerts, setSecurityAlerts] = useState([]);
@@ -85,59 +142,51 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   });
   const [newTimerLabel, setNewTimerLabel] = useState("");
   const [showTimerInput, setShowTimerInput] = useState(false);
-  const [tick, setTick] = useState(0); // force re-render for timeAgo
 
-  // Persist timers
   useEffect(() => { localStorage.setItem("rip_timers", JSON.stringify(timers)); }, [timers]);
-
-  // Tick every 30s for timeAgo updates
-  useEffect(() => { const iv = setInterval(() => setTick(t => t + 1), 30000); return () => clearInterval(iv); }, []);
+  useEffect(() => { const iv = setInterval(() => {}, 30000); return () => clearInterval(iv); }, []);
 
   useEffect(() => {
-    // Load notifications
-    const loadNotifs = async () => {
+    const load = async () => {
       try {
         const data = await base44.entities.Notification.list("-created_date", 50);
         setNotifications(data.filter(n => !n.acknowledged_by).slice(0, 10));
       } catch {}
     };
-    loadNotifs();
-    const unsub = base44.entities.Notification.subscribe(loadNotifs);
+    load();
+    const unsub = base44.entities.Notification.subscribe(load);
     return () => unsub();
   }, []);
 
   useEffect(() => {
-    // Load RMM alerts
-    const loadRMM = async () => {
+    const load = async () => {
       try {
         const data = await base44.entities.RMMAlert.list("-created_date", 100);
         setRmmAlerts(data.filter(a => a.status !== "resolved" && a.status !== "dismissed").slice(0, 10));
       } catch {}
     };
-    loadRMM();
+    load();
   }, []);
 
   useEffect(() => {
-    // Load security / NetLock alerts
-    const loadSec = async () => {
+    const load = async () => {
       try {
         const data = await base44.entities.NetLockAlertFired.list("-created_date", 50);
         setSecurityAlerts(data.filter(a => a.status !== "resolved").slice(0, 5));
       } catch {}
     };
-    loadSec();
+    load();
   }, []);
 
   useEffect(() => {
-    // Load last 5 calls
-    const loadCalls = async () => {
+    const load = async () => {
       try {
         const data = await base44.entities.ClientCommsLog.filter({ channel: "Phone Call" }, "-sent_at", 5);
         setLastCalls(data);
       } catch {}
     };
-    loadCalls();
-    const unsub = base44.entities.CLIQueue.subscribe(loadCalls);
+    load();
+    const unsub = base44.entities.CLIQueue.subscribe(load);
     return () => unsub();
   }, []);
 
@@ -157,7 +206,148 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     } catch {}
   };
 
-  // Collapsed state — just show a narrow strip with icons + counts
+  const setHeight = (key, h) => setSectionHeights(prev => ({ ...prev, [key]: h }));
+
+  const onDragEnd = (result) => {
+    if (!result.destination) return;
+    const newOrder = [...sectionOrder];
+    const [moved] = newOrder.splice(result.source.index, 1);
+    newOrder.splice(result.destination.index, 0, moved);
+    setSectionOrder(newOrder);
+  };
+
+  // Section content map
+  const sectionContent = {
+    notifications: (dragHandleProps) => (
+      <Section key="notifications" icon={Bell} title="Notifications" count={notifications.length} color="text-blue-500"
+        height={sectionHeights.notifications} onResize={h => setHeight("notifications", h)} dragHandleProps={dragHandleProps}>
+        {notifications.length === 0 ? (
+          <p className="text-[11px] text-muted-foreground py-1">All clear</p>
+        ) : (
+          <div className="space-y-1.5">
+            {notifications.map(n => (
+              <div key={n.id} className="flex items-start gap-1.5 group">
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] font-medium text-foreground leading-tight truncate">{n.title}</p>
+                  <p className="text-[10px] text-muted-foreground truncate">{n.message}</p>
+                  <p className="text-[10px] text-muted-foreground">{timeAgo(n.created_date)}</p>
+                </div>
+                <button onClick={() => acknowledgeNotif(n.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground flex-shrink-0">
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+            <button onClick={() => navigate("/notifications")} className="text-[10px] text-primary hover:underline mt-1">View all →</button>
+          </div>
+        )}
+      </Section>
+    ),
+    lastCalls: (dragHandleProps) => (
+      <Section key="lastCalls" icon={PhoneIncoming} title="Last Calls" color="text-green-500"
+        height={sectionHeights.lastCalls} onResize={h => setHeight("lastCalls", h)} dragHandleProps={dragHandleProps}>
+        {lastCalls.length === 0 ? (
+          <p className="text-[11px] text-muted-foreground py-1">No recent calls</p>
+        ) : (
+          <div className="space-y-1.5">
+            {lastCalls.map(c => {
+              const client = c.client_id && c.client_id !== "unknown" ? clients.find(cl => cl.id === c.client_id) : null;
+              return (
+                <div key={c.id} className="flex items-start gap-1.5">
+                  <div className={`h-1.5 w-1.5 rounded-full mt-1.5 flex-shrink-0 ${c.direction === "Inbound" ? "bg-green-500" : "bg-blue-500"}`} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[11px] font-medium text-foreground truncate">
+                      {client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : (c.contact_name || "Unknown")}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">{c.direction} · {timeAgo(c.sent_at)}</p>
+                  </div>
+                  {client && (
+                    <button onClick={() => navigate(`/clients/${client.id}`)} className="text-muted-foreground hover:text-foreground flex-shrink-0">
+                      <ExternalLink className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Section>
+    ),
+    rmmAlerts: (dragHandleProps) => (
+      <Section key="rmmAlerts" icon={Server} title="RMM Warnings" count={rmmAlerts.length} color="text-orange-500"
+        height={sectionHeights.rmmAlerts} onResize={h => setHeight("rmmAlerts", h)} dragHandleProps={dragHandleProps}>
+        {rmmAlerts.length === 0 ? (
+          <div className="flex items-center gap-1.5 py-1">
+            <CheckCircle2 className="h-3 w-3 text-green-500" />
+            <p className="text-[11px] text-muted-foreground">All systems OK</p>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {rmmAlerts.slice(0, 5).map(a => (
+              <div key={a.id} className="flex items-start gap-1.5">
+                <AlertTriangle className="h-3 w-3 text-orange-500 flex-shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] font-medium text-foreground truncate">{a.device_name || a.node_id}</p>
+                  <p className="text-[10px] text-muted-foreground truncate">{a.message || a.alert_type}</p>
+                </div>
+              </div>
+            ))}
+            {rmmAlerts.length > 5 && (
+              <button onClick={() => navigate("/rmm")} className="text-[10px] text-primary hover:underline">+{rmmAlerts.length - 5} more →</button>
+            )}
+          </div>
+        )}
+      </Section>
+    ),
+    securityAlerts: (dragHandleProps) => (
+      <Section key="securityAlerts" icon={ShieldAlert} title="Security Alerts" count={securityAlerts.length} color="text-red-500"
+        height={sectionHeights.securityAlerts} onResize={h => setHeight("securityAlerts", h)} dragHandleProps={dragHandleProps}>
+        {securityAlerts.length === 0 ? (
+          <div className="flex items-center gap-1.5 py-1">
+            <CheckCircle2 className="h-3 w-3 text-green-500" />
+            <p className="text-[11px] text-muted-foreground">No active alerts</p>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {securityAlerts.map(a => (
+              <div key={a.id} className="flex items-start gap-1.5">
+                <ShieldAlert className="h-3 w-3 text-red-500 flex-shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] font-medium text-foreground truncate">{a.device_name || a.node_id}</p>
+                  <p className="text-[10px] text-muted-foreground truncate">{a.rule_name || a.message}</p>
+                  <p className="text-[10px] text-muted-foreground">{timeAgo(a.fired_at || a.created_date)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
+    ),
+    timers: (dragHandleProps) => (
+      <Section key="timers" icon={Timer} title="Timers" count={timers.length || undefined} color="text-purple-500"
+        height={sectionHeights.timers} onResize={h => setHeight("timers", h)} dragHandleProps={dragHandleProps}>
+        {timers.length === 0 && !showTimerInput && (
+          <p className="text-[11px] text-muted-foreground py-1">No active timers</p>
+        )}
+        {timers.map(t => <TimerItem key={t.id} timer={t} onStop={stopTimer} />)}
+        {showTimerInput ? (
+          <div className="flex items-center gap-1 mt-1">
+            <input
+              autoFocus
+              className="flex-1 text-xs border border-border rounded px-1.5 py-0.5 bg-background text-foreground outline-none"
+              placeholder="Label..."
+              value={newTimerLabel}
+              onChange={e => setNewTimerLabel(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") addTimer(); if (e.key === "Escape") { setShowTimerInput(false); setNewTimerLabel(""); } }}
+            />
+            <button onClick={addTimer} className="text-[10px] text-primary font-semibold hover:underline">Start</button>
+          </div>
+        ) : (
+          <button onClick={() => setShowTimerInput(true)} className="text-[10px] text-primary hover:underline mt-1">+ Start timer</button>
+        )}
+      </Section>
+    ),
+  };
+
   if (collapsed) {
     return (
       <div className="flex flex-col items-center gap-3 py-3 px-1.5 bg-card border-l border-border w-10 flex-shrink-0">
@@ -175,7 +365,6 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
 
   return (
     <div className="flex flex-col bg-card border-l border-border w-56 flex-shrink-0 overflow-hidden">
-      {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-border">
         <span className="text-xs font-semibold text-foreground">Info Panel</span>
         <button onClick={() => setCollapsed(true)} className="text-muted-foreground hover:text-foreground">
@@ -183,132 +372,32 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-
-        {/* ── Notifications ─────────────────────────────────────────────── */}
-        <Section icon={Bell} title="Notifications" count={notifications.length} color="text-blue-500">
-          {notifications.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground py-1">All clear</p>
-          ) : (
-            <div className="space-y-1.5">
-              {notifications.map(n => (
-                <div key={n.id} className="flex items-start gap-1.5 group">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-medium text-foreground leading-tight truncate">{n.title}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{n.message}</p>
-                    <p className="text-[10px] text-muted-foreground">{timeAgo(n.created_date)}</p>
-                  </div>
-                  <button onClick={() => acknowledgeNotif(n.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground flex-shrink-0">
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-              <button onClick={() => navigate("/notifications")} className="text-[10px] text-primary hover:underline mt-1">View all →</button>
-            </div>
-          )}
-        </Section>
-
-        {/* ── Last Calls ─────────────────────────────────────────────────── */}
-        <Section icon={PhoneIncoming} title="Last Calls" color="text-green-500">
-          {lastCalls.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground py-1">No recent calls</p>
-          ) : (
-            <div className="space-y-1.5">
-              {lastCalls.map(c => {
-                const client = c.client_id && c.client_id !== "unknown" ? clients.find(cl => cl.id === c.client_id) : null;
-                return (
-                  <div key={c.id} className="flex items-start gap-1.5">
-                    <div className={`h-1.5 w-1.5 rounded-full mt-1.5 flex-shrink-0 ${c.direction === "Inbound" ? "bg-green-500" : "bg-blue-500"}`} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[11px] font-medium text-foreground truncate">
-                        {client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : (c.contact_name || "Unknown")}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground">{c.direction} · {timeAgo(c.sent_at)}</p>
+      <DragDropContext onDragEnd={onDragEnd}>
+        <Droppable droppableId="rip-sections">
+          {(provided) => (
+            <div
+              ref={provided.innerRef}
+              {...provided.droppableProps}
+              className="flex-1 overflow-y-auto"
+            >
+              {sectionOrder.map((key, index) => (
+                <Draggable key={key} draggableId={key} index={index}>
+                  {(drag, snapshot) => (
+                    <div
+                      ref={drag.innerRef}
+                      {...drag.draggableProps}
+                      className={snapshot.isDragging ? "opacity-80 shadow-lg" : ""}
+                    >
+                      {sectionContent[key]?.(drag.dragHandleProps)}
                     </div>
-                    {client && (
-                      <button onClick={() => navigate(`/clients/${client.id}`)} className="text-muted-foreground hover:text-foreground flex-shrink-0">
-                        <ExternalLink className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Section>
-
-        {/* ── RMM Alerts ─────────────────────────────────────────────────── */}
-        <Section icon={Server} title="RMM Warnings" count={rmmAlerts.length} color="text-orange-500">
-          {rmmAlerts.length === 0 ? (
-            <div className="flex items-center gap-1.5 py-1">
-              <CheckCircle2 className="h-3 w-3 text-green-500" />
-              <p className="text-[11px] text-muted-foreground">All systems OK</p>
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              {rmmAlerts.slice(0, 5).map(a => (
-                <div key={a.id} className="flex items-start gap-1.5">
-                  <AlertTriangle className="h-3 w-3 text-orange-500 flex-shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-medium text-foreground truncate">{a.device_name || a.node_id}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{a.message || a.alert_type}</p>
-                  </div>
-                </div>
+                  )}
+                </Draggable>
               ))}
-              {rmmAlerts.length > 5 && (
-                <button onClick={() => navigate("/rmm")} className="text-[10px] text-primary hover:underline">+{rmmAlerts.length - 5} more →</button>
-              )}
+              {provided.placeholder}
             </div>
           )}
-        </Section>
-
-        {/* ── Security / NetLock Alerts ──────────────────────────────────── */}
-        <Section icon={ShieldAlert} title="Security Alerts" count={securityAlerts.length} color="text-red-500">
-          {securityAlerts.length === 0 ? (
-            <div className="flex items-center gap-1.5 py-1">
-              <CheckCircle2 className="h-3 w-3 text-green-500" />
-              <p className="text-[11px] text-muted-foreground">No active alerts</p>
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              {securityAlerts.map(a => (
-                <div key={a.id} className="flex items-start gap-1.5">
-                  <ShieldAlert className="h-3 w-3 text-red-500 flex-shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-medium text-foreground truncate">{a.device_name || a.node_id}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{a.rule_name || a.message}</p>
-                    <p className="text-[10px] text-muted-foreground">{timeAgo(a.fired_at || a.created_date)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Section>
-
-        {/* ── Timers ─────────────────────────────────────────────────────── */}
-        <Section icon={Timer} title="Timers" count={timers.length || undefined} color="text-purple-500" defaultOpen={true}>
-          {timers.length === 0 && !showTimerInput && (
-            <p className="text-[11px] text-muted-foreground py-1">No active timers</p>
-          )}
-          {timers.map(t => <TimerItem key={t.id} timer={t} onStop={stopTimer} />)}
-          {showTimerInput ? (
-            <div className="flex items-center gap-1 mt-1">
-              <input
-                autoFocus
-                className="flex-1 text-xs border border-border rounded px-1.5 py-0.5 bg-background text-foreground outline-none"
-                placeholder="Label..."
-                value={newTimerLabel}
-                onChange={e => setNewTimerLabel(e.target.value)}
-                onKeyDown={e => { if (e.key === "Enter") addTimer(); if (e.key === "Escape") { setShowTimerInput(false); setNewTimerLabel(""); } }}
-              />
-              <button onClick={addTimer} className="text-[10px] text-primary font-semibold hover:underline">Start</button>
-            </div>
-          ) : (
-            <button onClick={() => setShowTimerInput(true)} className="text-[10px] text-primary hover:underline mt-1">+ Start timer</button>
-          )}
-        </Section>
-
-      </div>
+        </Droppable>
+      </DragDropContext>
     </div>
   );
 }
