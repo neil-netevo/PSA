@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ChevronRight, ChevronLeft, PhoneIncoming, Bell, Server,
   ShieldAlert, Timer, X, AlertTriangle, CheckCircle2,
-  ExternalLink, GripVertical
+  ExternalLink, GripVertical, Phone, PhoneOutgoing, User, Clock
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
@@ -25,6 +25,52 @@ function timeAgo(dateStr) {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   return `${Math.floor(diff / 86400)}d ago`;
+}
+
+// ── Detail popup ────────────────────────────────────────────────────────────
+function DetailPopup({ item, onClose, onNavigate }) {
+  if (!item) return null;
+  const rows = item.rows || [];
+  return (
+    <div className="fixed inset-0 z-[300] flex items-center justify-center" onMouseDown={onClose}>
+      <div
+        className="bg-card border border-border rounded-xl shadow-2xl w-80 max-w-[90vw] overflow-hidden"
+        onMouseDown={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className={`flex items-center justify-between px-4 py-3 ${item.headerColor || "bg-muted"}`}>
+          <div className="flex items-center gap-2">
+            {item.headerIcon && <item.headerIcon className="h-4 w-4 text-white" />}
+            <span className="text-sm font-semibold text-white truncate">{item.title}</span>
+          </div>
+          <button onClick={onClose} className="text-white/70 hover:text-white"><X className="h-4 w-4" /></button>
+        </div>
+        {/* Body */}
+        <div className="px-4 py-3 space-y-2">
+          {rows.map((row, i) => (
+            <div key={i} className="flex gap-2">
+              <span className="text-[11px] text-muted-foreground w-20 flex-shrink-0">{row.label}</span>
+              <span className="text-[11px] text-foreground font-medium flex-1 break-words">{row.value || "—"}</span>
+            </div>
+          ))}
+        </div>
+        {/* Actions */}
+        {item.actions && item.actions.length > 0 && (
+          <div className="px-4 pb-3 flex gap-2 flex-wrap">
+            {item.actions.map((action, i) => (
+              <button
+                key={i}
+                onClick={() => { action.onClick(); onClose(); }}
+                className={`text-xs px-3 py-1.5 rounded-lg font-medium transition-colors ${action.primary ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-foreground hover:bg-muted/70"}`}
+              >
+                {action.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 // ── Resizable Section wrapper ───────────────────────────────────────────────
@@ -94,7 +140,7 @@ function Section({ icon: Icon, title, count, color = "text-muted-foreground", ch
 }
 
 // ── Timer item ──────────────────────────────────────────────────────────────
-function TimerItem({ timer, onStop }) {
+function TimerItem({ timer, onStop, onDoubleClick }) {
   const [elapsed, setElapsed] = useState(Math.floor((Date.now() - timer.startedAt) / 1000));
   useEffect(() => {
     const iv = setInterval(() => setElapsed(Math.floor((Date.now() - timer.startedAt) / 1000)), 1000);
@@ -105,12 +151,13 @@ function TimerItem({ timer, onStop }) {
   const s = elapsed % 60;
   const fmt = h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
   return (
-    <div className="flex items-center gap-2 py-1">
+    <div className="flex items-center gap-2 py-1 cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
+      onDoubleClick={() => onDoubleClick(timer, elapsed)}>
       <div className="flex-1 min-w-0">
         <p className="text-xs font-medium text-foreground truncate">{timer.label || "Timer"}</p>
         <p className="text-[11px] font-mono text-green-600 font-bold">{fmt}</p>
       </div>
-      <button onClick={() => onStop(timer.id)} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
+      <button onClick={(e) => { e.stopPropagation(); onStop(timer.id); }} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
     </div>
   );
 }
@@ -142,6 +189,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   });
   const [newTimerLabel, setNewTimerLabel] = useState("");
   const [showTimerInput, setShowTimerInput] = useState(false);
+  const [detail, setDetail] = useState(null); // { title, headerColor, headerIcon, rows, actions }
 
   useEffect(() => { localStorage.setItem("rip_timers", JSON.stringify(timers)); }, [timers]);
 
@@ -205,6 +253,82 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     } catch {}
   };
 
+  // ── Detail builders ──────────────────────────────────────────────────────
+  const openNotifDetail = (n) => setDetail({
+    title: n.title,
+    headerColor: "bg-blue-600",
+    headerIcon: Bell,
+    rows: [
+      { label: "Message", value: n.message },
+      { label: "Type", value: n.type },
+      { label: "Time", value: timeAgo(n.created_date) },
+    ],
+    actions: [
+      { label: "Dismiss", onClick: () => acknowledgeNotif(n.id) },
+      ...(n.link ? [{ label: "Open →", primary: true, onClick: () => navigate(n.link) }] : [{ label: "View All →", primary: true, onClick: () => navigate("/notifications") }]),
+    ],
+  });
+
+  const openCallDetail = (c, client) => setDetail({
+    title: client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : (c.contact_name || "Unknown"),
+    headerColor: c.direction === "Inbound" ? "bg-green-600" : "bg-blue-600",
+    headerIcon: c.direction === "Inbound" ? PhoneIncoming : PhoneOutgoing,
+    rows: [
+      { label: "Direction", value: c.direction },
+      { label: "Time", value: timeAgo(c.sent_at) },
+      { label: "Duration", value: c.call_duration ? `${Math.floor(c.call_duration / 60)}m ${c.call_duration % 60}s` : null },
+      { label: "Subject", value: c.subject },
+      { label: "Notes", value: c.body },
+      { label: "Extension", value: c.extension },
+    ].filter(r => r.value),
+    actions: client ? [{ label: "Open Client →", primary: true, onClick: () => navigate(`/clients/${client.id}`) }] : [],
+  });
+
+  const openRmmDetail = (a) => setDetail({
+    title: a.device_name || a.node_id || "RMM Alert",
+    headerColor: "bg-orange-500",
+    headerIcon: Server,
+    rows: [
+      { label: "Alert", value: a.message || a.alert_type },
+      { label: "Device", value: a.device_name },
+      { label: "Node", value: a.node_id },
+      { label: "Status", value: a.status },
+      { label: "Time", value: timeAgo(a.created_date) },
+    ].filter(r => r.value),
+    actions: [{ label: "Open RMM →", primary: true, onClick: () => navigate("/rmm") }],
+  });
+
+  const openSecDetail = (a) => setDetail({
+    title: a.device_name || a.node_id || "Security Alert",
+    headerColor: "bg-red-600",
+    headerIcon: ShieldAlert,
+    rows: [
+      { label: "Rule", value: a.rule_name },
+      { label: "Message", value: a.message },
+      { label: "Device", value: a.device_name },
+      { label: "Node", value: a.node_id },
+      { label: "Time", value: timeAgo(a.fired_at || a.created_date) },
+    ].filter(r => r.value),
+    actions: [{ label: "Open Security →", primary: true, onClick: () => navigate("/security") }],
+  });
+
+  const openTimerDetail = (t, elapsed) => {
+    const h = Math.floor(elapsed / 3600);
+    const m = Math.floor((elapsed % 3600) / 60);
+    const s = elapsed % 60;
+    const fmt = h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+    setDetail({
+      title: t.label || "Timer",
+      headerColor: "bg-purple-600",
+      headerIcon: Timer,
+      rows: [
+        { label: "Elapsed", value: fmt },
+        { label: "Started", value: timeAgo(t.startedAt) },
+      ],
+      actions: [{ label: "Stop Timer", onClick: () => stopTimer(t.id) }],
+    });
+  };
+
   const onDragEnd = (result) => {
     if (!result.destination) return;
     const newOrder = [...sectionOrder];
@@ -223,7 +347,8 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         ) : (
           <div className="space-y-1.5">
             {notifications.map(n => (
-              <div key={n.id} className="flex items-start gap-1.5 group">
+              <div key={n.id} className="flex items-start gap-1.5 group cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
+                onDoubleClick={() => openNotifDetail(n)}>
                 <div className="flex-1 min-w-0">
                   <p className="text-[11px] font-medium text-foreground leading-tight truncate">{n.title}</p>
                   <p className="text-[10px] text-muted-foreground truncate">{n.message}</p>
@@ -249,7 +374,8 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
             {lastCalls.map(c => {
               const client = c.client_id && c.client_id !== "unknown" ? clients.find(cl => cl.id === c.client_id) : null;
               return (
-                <div key={c.id} className="flex items-start gap-1.5">
+                <div key={c.id} className="flex items-start gap-1.5 cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
+                  onDoubleClick={() => openCallDetail(c, client)}>
                   <div className={`h-1.5 w-1.5 rounded-full mt-1.5 flex-shrink-0 ${c.direction === "Inbound" ? "bg-green-500" : "bg-blue-500"}`} />
                   <div className="flex-1 min-w-0">
                     <p className="text-[11px] font-medium text-foreground truncate">
@@ -280,7 +406,8 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         ) : (
           <div className="space-y-1.5">
             {rmmAlerts.slice(0, 5).map(a => (
-              <div key={a.id} className="flex items-start gap-1.5">
+              <div key={a.id} className="flex items-start gap-1.5 cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
+                onDoubleClick={() => openRmmDetail(a)}>
                 <AlertTriangle className="h-3 w-3 text-orange-500 flex-shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <p className="text-[11px] font-medium text-foreground truncate">{a.device_name || a.node_id}</p>
@@ -306,7 +433,8 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         ) : (
           <div className="space-y-1.5">
             {securityAlerts.map(a => (
-              <div key={a.id} className="flex items-start gap-1.5">
+              <div key={a.id} className="flex items-start gap-1.5 cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
+                onDoubleClick={() => openSecDetail(a)}>
                 <ShieldAlert className="h-3 w-3 text-red-500 flex-shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <p className="text-[11px] font-medium text-foreground truncate">{a.device_name || a.node_id}</p>
@@ -325,7 +453,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         {timers.length === 0 && !showTimerInput && (
           <p className="text-[11px] text-muted-foreground py-1">No active timers</p>
         )}
-        {timers.map(t => <TimerItem key={t.id} timer={t} onStop={stopTimer} />)}
+        {timers.map(t => <TimerItem key={t.id} timer={t} onStop={stopTimer} onDoubleClick={openTimerDetail} />)}
         {showTimerInput ? (
           <div className="flex items-center gap-1 mt-1">
             <input
@@ -361,6 +489,8 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   }
 
   return (
+    <>
+    <DetailPopup item={detail} onClose={() => setDetail(null)} onNavigate={navigate} />
     <div className="flex flex-col bg-card border-l border-border w-56 flex-shrink-0 overflow-hidden">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border">
         <span className="text-xs font-semibold text-foreground">Info Panel</span>
@@ -396,6 +526,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         </Droppable>
       </DragDropContext>
     </div>
+    </>
   );
 }
 
