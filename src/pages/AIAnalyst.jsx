@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import MessageBubble from "@/components/agents/MessageBubble";
 import { Button } from "@/components/ui/button";
-import { Send, Plus, Trash2, BrainCircuit } from "lucide-react";
+import { Send, Plus, Trash2, BrainCircuit, Pencil, Check, X } from "lucide-react";
 
 const SUGGESTED_PROMPTS = [
   "How many open tickets are there and who are they assigned to?",
@@ -22,6 +22,8 @@ export default function AIAnalyst() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingConvs, setLoadingConvs] = useState(true);
+  const [renamingId, setRenamingId] = useState(null);
+  const [renameValue, setRenameValue] = useState("");
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -96,6 +98,13 @@ export default function AIAnalyst() {
     loadConversations();
   };
 
+  const renameConversation = async (convId, newName) => {
+    if (!newName.trim()) return;
+    await base44.agents.updateConversation(convId, { metadata: { name: newName.trim() } });
+    setConversations(prev => prev.map(c => c.id === convId ? { ...c, metadata: { ...c.metadata, name: newName.trim() } } : c));
+    setRenamingId(null);
+  };
+
   const activeConv = conversations.find(c => c.id === activeConvId);
   const visibleConvs = conversations.filter(c => !c.metadata?.deleted);
 
@@ -120,16 +129,38 @@ export default function AIAnalyst() {
           ) : visibleConvs.map(conv => (
             <div
               key={conv.id}
-              onClick={() => openConversation(conv)}
+              onClick={() => renamingId !== conv.id && openConversation(conv)}
               className={`group flex items-center gap-1 px-2 py-1.5 rounded-lg cursor-pointer text-xs transition-colors ${activeConvId === conv.id ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted text-foreground"}`}
             >
-              <span className="flex-1 truncate">{conv.metadata?.name || "Untitled"}</span>
-              <button
-                onClick={(e) => deleteConversation(e, conv.id)}
-                className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
+              {renamingId === conv.id ? (
+                <>
+                  <input
+                    autoFocus
+                    value={renameValue}
+                    onChange={e => setRenameValue(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === "Enter") renameConversation(conv.id, renameValue);
+                      if (e.key === "Escape") setRenamingId(null);
+                    }}
+                    onClick={e => e.stopPropagation()}
+                    className="flex-1 bg-background border border-input rounded px-1 py-0.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  <button onClick={e => { e.stopPropagation(); renameConversation(conv.id, renameValue); }} className="text-green-600 hover:text-green-700"><Check className="h-3 w-3" /></button>
+                  <button onClick={e => { e.stopPropagation(); setRenamingId(null); }} className="text-muted-foreground hover:text-foreground"><X className="h-3 w-3" /></button>
+                </>
+              ) : (
+                <>
+                  <span className="flex-1 truncate">{conv.metadata?.name || "Untitled"}</span>
+                  <button
+                    onClick={e => { e.stopPropagation(); setRenamingId(conv.id); setRenameValue(conv.metadata?.name || ""); }}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-primary"
+                  ><Pencil className="h-3 w-3" /></button>
+                  <button
+                    onClick={(e) => deleteConversation(e, conv.id)}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                  ><Trash2 className="h-3 w-3" /></button>
+                </>
+              )}
             </div>
           ))}
         </div>
@@ -140,12 +171,41 @@ export default function AIAnalyst() {
         {/* Header */}
         <div className="border-b border-border px-6 py-3 bg-card flex items-center gap-3">
           <BrainCircuit className="h-5 w-5 text-primary" />
-          <div>
-            <h1 className="font-semibold text-sm text-foreground">
-              {activeConv ? (activeConv.metadata?.name || "Analysis") : "AI Data Analyst"}
-            </h1>
+          <div className="flex-1 min-w-0">
+            {activeConv && renamingId === activeConvId ? (
+              <div className="flex items-center gap-2">
+                <input
+                  autoFocus
+                  value={renameValue}
+                  onChange={e => setRenameValue(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") renameConversation(activeConvId, renameValue);
+                    if (e.key === "Escape") setRenamingId(null);
+                  }}
+                  className="flex-1 bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <button onClick={() => renameConversation(activeConvId, renameValue)} className="text-green-600 hover:text-green-700"><Check className="h-4 w-4" /></button>
+                <button onClick={() => setRenamingId(null)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <h1 className="font-semibold text-sm text-foreground truncate">
+                  {activeConv ? (activeConv.metadata?.name || "Analysis") : "AI Data Analyst"}
+                </h1>
+                {activeConv && (
+                  <button onClick={() => { setRenamingId(activeConvId); setRenameValue(activeConv.metadata?.name || ""); }} className="text-muted-foreground hover:text-primary flex-shrink-0">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">Ask questions about your business data or request reports</p>
           </div>
+          {activeConvId && (
+            <Button size="sm" variant="outline" onClick={newConversation} className="flex-shrink-0 gap-1.5">
+              <Plus className="h-3.5 w-3.5" /> New Thread
+            </Button>
+          )}
         </div>
 
         {/* Messages */}
