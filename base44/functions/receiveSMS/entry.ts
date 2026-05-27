@@ -127,18 +127,16 @@ Deno.serve(async (req) => {
     const message = body.substring(0, 100) + (body.length > 100 ? "..." : "");
 
     await Promise.all(users.map(async u => {
-      // Dedup: update existing unacknowledged SMS notification for this ticket+user instead of creating a new one
+      // Dedup: always update existing notification for this ticket+user (acknowledged or not)
       const existing = await base44.asServiceRole.entities.Notification.filter({
         user_email: u.email,
         type: "inbound_sms",
         link: `/tickets/${matchedNote.ticket_id}`,
       }, '-created_date', 1).catch(() => []);
 
-      if (existing.length > 0 && !existing[0].acknowledged_by) {
-        // Always update — deduplicates both same-message repeats and new replies on same ticket
+      if (existing.length > 0) {
         return base44.asServiceRole.entities.Notification.update(existing[0].id, {
-          title, message, is_read: false,
-          updated_date: new Date().toISOString(),
+          title, message, is_read: false, acknowledged_by: null,
         }).catch(() => {});
       }
 
