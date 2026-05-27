@@ -230,6 +230,12 @@ Deno.serve(async (req) => {
       console.error("[incomingCall] ClientCommsLog error:", e.message);
     }
 
+    // Return self-closing HTML page so HiHi's browser tab closes itself
+    if (action !== "simulate") {
+      return new Response(callHtml(from), {
+        headers: { "Content-Type": "text/html" }
+      });
+    }
     return Response.json({ ok: true });
   }
 
