@@ -23,7 +23,7 @@ export default function NewTicket() {
         ticket={presetClientId ? { client_id: presetClientId } : null}
         clients={clients}
         onClose={() => navigate("/tickets")}
-        onSave={() => navigate("/tickets")}
+        onSave={({ noClose } = {}) => { if (!noClose) navigate("/tickets"); }}
         embedded={true}
       />
     </div>
