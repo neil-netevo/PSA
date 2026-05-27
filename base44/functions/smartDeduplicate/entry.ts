@@ -2,7 +2,6 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-// Score a record by how much data it has (higher = more complete)
 function scoreClient(c) {
   const fields = ['email','mobile','phone','home_phone','address_line1','city','postcode','vat_number','website','notes','caller_id','company_number','account_number'];
   return fields.reduce((acc, f) => acc + (c[f] ? 1 : 0), 0) + (c.tags?.length || 0);
@@ -16,7 +15,6 @@ function scoreInvoice(inv) {
   return (inv.items?.length || 0) * 10 + (inv.payments?.length || 0) * 5 + (inv.notes?.length || 0);
 }
 
-// Merge two client objects, keeping the best data from each
 function mergeClients(primary, secondary) {
   const fields = [
     'email','mobile','phone','home_phone','address_line1','address_line2','city','county','postcode','country',
@@ -29,10 +27,8 @@ function mergeClients(primary, secondary) {
   for (const f of fields) {
     if (!merged[f] && secondary[f]) merged[f] = secondary[f];
   }
-  // Merge tags
   const tags = [...new Set([...(primary.tags || []), ...(secondary.tags || [])])];
   if (tags.length) merged.tags = tags;
-  // Merge booleans - true wins
   for (const f of ['sms_opt_in','email_opt_in','newsletter_opt_in','gdpr_consent']) {
     if (secondary[f] === true) merged[f] = true;
   }
@@ -61,22 +57,77 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const { mode = 'all' } = await req.json().catch(() => ({}));
-  const results = { clients: {}, tickets: {}, invoices: {} };
+  const body = await req.json().catch(() => ({}));
+  const { mode = 'clients', batch = 0, primaryId, secondaryIds } = body;
 
-  // ─── CLIENTS ──────────────────────────────────────────────────────────────
-  if (mode === 'all' || mode === 'clients') {
-    const allClients = await base44.asServiceRole.entities.Client.list();
-    
-    // Build duplicate groups by: same normalized company name, OR same email, OR same phone
+  // ─── PROCESS A SINGLE CLIENT MERGE BATCH ──────────────────────────────────
+  // Called from frontend after dry-run, one group at a time
+  if (mode === 'merge_client_batch' && primaryId && secondaryIds?.length) {
+    const entityTypes = [
+      'Ticket','Invoice','Asset','Contract','RecurringSchedule','Quote',
+      'ClientNote','ClientContact','ClientCommsLog','SecureCredential',
+      'ClientCredit','CRMTask','Appointment','AcronisClient',
+    ];
+    const errors = [];
+
+    // Get current primary and secondaries
+    const allToFetch = [primaryId, ...secondaryIds];
+    let primaryRecord = null;
+    const secondaryRecords = [];
+    for (const id of allToFetch) {
+      try {
+        const recs = await base44.asServiceRole.entities.Client.filter({ id });
+        if (id === primaryId) primaryRecord = recs[0];
+        else if (recs[0]) secondaryRecords.push(recs[0]);
+      } catch (_) {}
+    }
+
+    if (primaryRecord) {
+      // Merge data into primary
+      let mergedData = { ...primaryRecord };
+      for (const sec of secondaryRecords) {
+        mergedData = mergeClients(mergedData, sec);
+      }
+      try {
+        await base44.asServiceRole.entities.Client.update(primaryId, mergedData);
+      } catch (e) {
+        errors.push(`merge: ${e.message}`);
+      }
+
+      // Reassign related records
+      for (const sec of secondaryRecords) {
+        for (const entityType of entityTypes) {
+          try {
+            const records = await base44.asServiceRole.entities[entityType].filter({ client_id: sec.id });
+            for (const record of records) {
+              await base44.asServiceRole.entities[entityType].update(record.id, { client_id: primaryId });
+              await sleep(30);
+            }
+          } catch (_) {}
+        }
+        try {
+          await base44.asServiceRole.entities.Client.delete(sec.id);
+          await sleep(100);
+        } catch (e) {
+          errors.push(`delete ${sec.id}: ${e.message}`);
+        }
+      }
+    }
+
+    return Response.json({ success: true, errors });
+  }
+
+  // ─── CLIENTS DRY RUN — just find duplicates, no mutations ──────────────────
+  if (mode === 'clients') {
+    const allClients = await base44.asServiceRole.entities.Client.list('-created_date', 5000);
+
     const nameMap = {};
     const emailMap = {};
     const phoneMap = {};
-    const grouped = new Map(); // clientId -> groupId
+    const grouped = new Map();
     const groups = [];
 
     const getOrCreateGroup = (ids) => {
-      // Find any existing group containing these ids
       let existingGroup = null;
       for (const id of ids) {
         if (grouped.has(id)) {
@@ -120,69 +171,22 @@ Deno.serve(async (req) => {
       if (ids.length > 1) getOrCreateGroup(ids);
     }
 
-    const dupGroups = groups.filter(g => g.length > 1);
-    let clientsMerged = 0, clientsDeleted = 0;
-    const clientErrors = [];
+    const dupGroups = groups.filter(g => g.length > 1).map(g => {
+      g.sort((a, b) => scoreClient(b) - scoreClient(a));
+      return { primaryId: g[0].id, secondaryIds: g.slice(1).map(c => c.id) };
+    });
 
-    const entityTypes = [
-      'Ticket','Invoice','Asset','Contract','RecurringSchedule','Quote',
-      'ClientNote','ClientContact','ClientCommsLog','SecureCredential',
-      'ClientCredit','CRMTask','Appointment','AcronisClient',
-    ];
-
-    for (const group of dupGroups) {
-      // Sort by score descending — keep the most complete record
-      group.sort((a, b) => scoreClient(b) - scoreClient(a));
-      const primary = group[0];
-      const secondaries = group.slice(1);
-
-      // Merge all secondary data into primary
-      let mergedData = { ...primary };
-      for (const sec of secondaries) {
-        mergedData = mergeClients(mergedData, sec);
-      }
-
-      // Update primary
-      try {
-        await base44.asServiceRole.entities.Client.update(primary.id, mergedData);
-        clientsMerged++;
-      } catch (e) {
-        clientErrors.push(`merge ${primary.id}: ${e.message}`);
-      }
-
-      // Reassign all related records from secondaries to primary, then delete secondaries
-      for (const sec of secondaries) {
-        for (const entityType of entityTypes) {
-          try {
-            const records = await base44.asServiceRole.entities[entityType].filter({ client_id: sec.id });
-            for (const record of records) {
-              await base44.asServiceRole.entities[entityType].update(record.id, { client_id: primary.id });
-              await sleep(50);
-            }
-          } catch (_) {}
-        }
-        try {
-          await base44.asServiceRole.entities.Client.delete(sec.id);
-          clientsDeleted++;
-          await sleep(150);
-        } catch (e) {
-          clientErrors.push(`delete ${sec.id}: ${e.message}`);
-        }
-      }
-    }
-
-    results.clients = { duplicateGroups: dupGroups.length, merged: clientsMerged, deleted: clientsDeleted, errors: clientErrors };
+    return Response.json({ success: true, dupGroups, total: dupGroups.length });
   }
 
   // ─── TICKETS ──────────────────────────────────────────────────────────────
-  if (mode === 'all' || mode === 'tickets') {
-    const allTickets = await base44.asServiceRole.entities.Ticket.list();
+  if (mode === 'tickets') {
+    const allTickets = await base44.asServiceRole.entities.Ticket.list('-created_date', 5000);
     const byNumber = {};
     for (const t of allTickets) {
-      const key = t.ticket_number;
-      if (!key) continue;
-      if (!byNumber[key]) byNumber[key] = [];
-      byNumber[key].push(t);
+      if (!t.ticket_number) continue;
+      if (!byNumber[t.ticket_number]) byNumber[t.ticket_number] = [];
+      byNumber[t.ticket_number].push(t);
     }
 
     let ticketsDeleted = 0;
@@ -190,28 +194,24 @@ Deno.serve(async (req) => {
 
     for (const [, group] of Object.entries(byNumber)) {
       if (group.length <= 1) continue;
-      // Keep the one with the most data
       group.sort((a, b) => scoreTicket(b) - scoreTicket(a));
       const keep = group[0];
       const toDelete = group.slice(1);
 
-      // Migrate notes from duplicates to keeper
       for (const dup of toDelete) {
         try {
           const notes = await base44.asServiceRole.entities.TicketNote.filter({ ticket_id: dup.id }).catch(() => []);
           for (const note of notes) {
             await base44.asServiceRole.entities.TicketNote.update(note.id, { ticket_id: keep.id });
-            await sleep(50);
+            await sleep(30);
           }
-          // Merge parts if any
           if (dup.parts?.length) {
-            const existingParts = keep.parts || [];
-            const allParts = [...existingParts, ...dup.parts];
+            const allParts = [...(keep.parts || []), ...dup.parts];
             await base44.asServiceRole.entities.Ticket.update(keep.id, { parts: allParts });
           }
           await base44.asServiceRole.entities.Ticket.delete(dup.id);
           ticketsDeleted++;
-          await sleep(150);
+          await sleep(100);
         } catch (e) {
           ticketErrors.push(`${dup.id}: ${e.message}`);
         }
@@ -219,18 +219,17 @@ Deno.serve(async (req) => {
     }
 
     const dupGroups = Object.values(byNumber).filter(g => g.length > 1).length;
-    results.tickets = { duplicateGroups: dupGroups, deleted: ticketsDeleted, errors: ticketErrors };
+    return Response.json({ success: true, results: { tickets: { duplicateGroups: dupGroups, deleted: ticketsDeleted, errors: ticketErrors } } });
   }
 
   // ─── INVOICES ──────────────────────────────────────────────────────────────
-  if (mode === 'all' || mode === 'invoices') {
-    const allInvoices = await base44.asServiceRole.entities.Invoice.list();
+  if (mode === 'invoices') {
+    const allInvoices = await base44.asServiceRole.entities.Invoice.list('-created_date', 5000);
     const byNumber = {};
     for (const inv of allInvoices) {
-      const key = inv.invoice_number;
-      if (!key) continue;
-      if (!byNumber[key]) byNumber[key] = [];
-      byNumber[key].push(inv);
+      if (!inv.invoice_number) continue;
+      if (!byNumber[inv.invoice_number]) byNumber[inv.invoice_number] = [];
+      byNumber[inv.invoice_number].push(inv);
     }
 
     let invoicesDeleted = 0, paymentsDeduped = 0;
@@ -241,8 +240,6 @@ Deno.serve(async (req) => {
         group.sort((a, b) => scoreInvoice(b) - scoreInvoice(a));
         const keep = group[0];
         const toDelete = group.slice(1);
-
-        // Merge payments and items from duplicates into keeper
         let mergedPayments = [...(keep.payments || [])];
         let mergedItems = [...(keep.items || [])];
 
@@ -252,23 +249,20 @@ Deno.serve(async (req) => {
           try {
             await base44.asServiceRole.entities.Invoice.delete(dup.id);
             invoicesDeleted++;
-            await sleep(100);
+            await sleep(80);
           } catch (e) {
             invoiceErrors.push(`${dup.id}: ${e.message}`);
           }
         }
 
-        // Deduplicate merged payments
         const seen = new Set();
         const dedupedPayments = mergedPayments.filter(p => {
           const k = `${p.payment_date}|${p.amount}|${p.payment_type}`;
           if (seen.has(k)) { paymentsDeduped++; return false; }
           seen.add(k); return true;
         });
-
         await base44.asServiceRole.entities.Invoice.update(keep.id, { payments: dedupedPayments, items: mergedItems });
       } else {
-        // Still deduplicate payments on single invoices
         const inv = group[0];
         if (inv.payments?.length > 1) {
           const seen = new Set();
@@ -285,8 +279,8 @@ Deno.serve(async (req) => {
     }
 
     const dupGroups = Object.values(byNumber).filter(g => g.length > 1).length;
-    results.invoices = { duplicateGroups: dupGroups, deleted: invoicesDeleted, paymentsDeduped, errors: invoiceErrors };
+    return Response.json({ success: true, results: { invoices: { duplicateGroups: dupGroups, deleted: invoicesDeleted, paymentsDeduped, errors: invoiceErrors } } });
   }
 
-  return Response.json({ success: true, results });
+  return Response.json({ error: 'Unknown mode' }, { status: 400 });
 });

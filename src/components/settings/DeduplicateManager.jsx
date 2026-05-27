@@ -15,26 +15,62 @@ export default function DeduplicateManager() {
   const [error, setError] = useState(null);
   const [mode, setMode] = useState("all");
   const [expanded, setExpanded] = useState({});
+  const [statusMsg, setStatusMsg] = useState("");
 
-  const [runningMode, setRunningMode] = useState(null); // which sub-mode is currently running
+  const runClients = async () => {
+    setStatusMsg("Scanning for duplicate clients…");
+    // Phase 1: dry run — get duplicate groups
+    const dryRes = await base44.functions.invoke('smartDeduplicate', { mode: 'clients' });
+    if (!dryRes.data?.success) throw new Error(dryRes.data?.error || 'Client scan failed');
+
+    const dupGroups = dryRes.data.dupGroups || [];
+    let merged = 0, deleted = 0;
+    const errors = [];
+
+    // Phase 2: process each group individually
+    for (let i = 0; i < dupGroups.length; i++) {
+      const g = dupGroups[i];
+      setStatusMsg(`Merging client group ${i + 1} of ${dupGroups.length}…`);
+      try {
+        const res = await base44.functions.invoke('smartDeduplicate', {
+          mode: 'merge_client_batch',
+          primaryId: g.primaryId,
+          secondaryIds: g.secondaryIds,
+        });
+        if (res.data?.errors?.length) errors.push(...res.data.errors);
+        merged++;
+        deleted += g.secondaryIds.length;
+      } catch (e) {
+        errors.push(`group ${i + 1}: ${e.message}`);
+      }
+    }
+
+    return { clients: { duplicateGroups: dupGroups.length, merged, deleted, errors } };
+  };
 
   const run = async () => {
     if (!confirm(`Run deduplication for: ${mode === 'all' ? 'Clients, Tickets & Invoices' : mode}?\n\nThis will permanently merge and delete duplicate records. Make sure you have a recent backup.`)) return;
     setRunning(true);
     setResults(null);
     setError(null);
+    setStatusMsg("");
 
-    const modesToRun = mode === 'all' ? ['clients', 'tickets', 'invoices'] : [mode];
     const combined = {};
+    const modesToRun = mode === 'all' ? ['clients', 'tickets', 'invoices'] : [mode];
 
     for (const m of modesToRun) {
-      setRunningMode(m);
       try {
-        const res = await base44.functions.invoke('smartDeduplicate', { mode: m });
-        if (res.data?.success) {
-          Object.assign(combined, res.data.results);
+        if (m === 'clients') {
+          const clientResults = await runClients();
+          Object.assign(combined, clientResults);
         } else {
-          setError(`${m}: ${res.data?.error || 'Unknown error'}`);
+          setStatusMsg(`Processing ${m}…`);
+          const res = await base44.functions.invoke('smartDeduplicate', { mode: m });
+          if (res.data?.success) {
+            Object.assign(combined, res.data.results);
+          } else {
+            setError(`${m}: ${res.data?.error || 'Unknown error'}`);
+          }
         }
       } catch (e) {
         setError(`${m}: ${e.message}`);
@@ -43,7 +79,7 @@ export default function DeduplicateManager() {
     }
 
     setResults(combined);
-    setRunningMode(null);
+    setStatusMsg("");
     setRunning(false);
   };
 
@@ -58,7 +94,6 @@ export default function DeduplicateManager() {
         <p className="text-sm text-muted-foreground">Find and merge duplicate records, keeping the most complete data.</p>
       </div>
 
-      {/* Mode selector */}
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <p className="text-sm font-medium text-foreground">What to deduplicate:</p>
         <div className="flex flex-wrap gap-2">
@@ -73,7 +108,6 @@ export default function DeduplicateManager() {
           ))}
         </div>
 
-        {/* Info boxes */}
         <div className="space-y-2 mt-2">
           {MODES.filter(m => mode === 'all' || mode === m.key).map(m => (
             <div key={m.key} className="flex gap-2.5 p-3 bg-muted rounded-lg">
@@ -89,20 +123,18 @@ export default function DeduplicateManager() {
         <div className="flex items-center gap-3 pt-1">
           <Button onClick={run} disabled={running} className="gap-2">
             {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-            {running ? `Processing ${runningMode}…` : "Run Deduplication"}
+            {running ? "Running..." : "Run Deduplication"}
           </Button>
-          {running && <p className="text-xs text-muted-foreground">Running {runningMode} deduplication — please wait…</p>}
+          {running && statusMsg && <p className="text-xs text-muted-foreground">{statusMsg}</p>}
         </div>
       </div>
 
-      {/* Error */}
       {error && (
         <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-sm text-destructive">
           <AlertTriangle className="h-4 w-4 flex-shrink-0" /> {error}
         </div>
       )}
 
-      {/* Results */}
       {results && (
         <div className="space-y-3">
           <p className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -119,7 +151,7 @@ export default function DeduplicateManager() {
                   <span className="font-medium text-foreground text-sm">{m.label}</span>
                   <div className="flex gap-3 ml-auto text-xs text-muted-foreground">
                     <span className="text-orange-500 font-medium">{data.duplicateGroups} dup groups</span>
-                    <span className="text-red-500 font-medium">{data.deleted || data.merged} removed</span>
+                    <span className="text-red-500 font-medium">{data.deleted || data.merged || 0} removed</span>
                     {data.paymentsDeduped > 0 && <span className="text-blue-500 font-medium">{data.paymentsDeduped} payments deduped</span>}
                   </div>
                   {hasErrors && (
