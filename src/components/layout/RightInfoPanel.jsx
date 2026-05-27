@@ -185,7 +185,7 @@ if (typeof document !== "undefined" && !document.getElementById("rip-flash-style
 
 const DEFAULT_ORDER = ["notifications", "lastCalls", "rmmAlerts", "securityAlerts", "timers"];
 const DEFAULT_HEIGHTS = { notifications: 160, lastCalls: 120, rmmAlerts: 120, securityAlerts: 120, timers: 100 };
-const PREFS_DEFAULTS = { sectionOrder: DEFAULT_ORDER, sectionHeights: DEFAULT_HEIGHTS, collapsed: false };
+const PREFS_DEFAULTS = { sectionOrder: DEFAULT_ORDER, sectionHeights: DEFAULT_HEIGHTS, collapsed: false, notifScope: "mine" };
 
 export default function RightInfoPanel({ clients = [], currentUser }) {
   const navigate = useNavigate();
@@ -196,9 +196,12 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   const sectionOrder = prefs.sectionOrder ?? DEFAULT_ORDER;
   const sectionHeights = prefs.sectionHeights ?? DEFAULT_HEIGHTS;
 
+  const notifScope = prefs.notifScope ?? "mine";
+
   const setCollapsed = (val) => setPrefs({ collapsed: val });
   const setSectionOrder = (order) => setPrefs({ sectionOrder: order });
   const setHeight = (key, h) => setPrefs({ sectionHeights: { ...sectionHeights, [key]: h } });
+  const setNotifScope = (val) => setPrefs({ notifScope: val });
 
   // Data
   const [notifications, setNotifications] = useState([]);
@@ -239,12 +242,13 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     const load = async () => {
       if (!currentUser?.email) return;
       try {
-        const data = await base44.entities.Notification.filter(
-          { user_email: currentUser.email },
-          "-created_date",
-          50
-        );
-        const filtered = data.filter(n => !n.acknowledged_by).slice(0, 10);
+        let data;
+        if (notifScope === "mine") {
+          data = await base44.entities.Notification.filter({ user_email: currentUser.email }, "-created_date", 50);
+        } else {
+          data = await base44.entities.Notification.list("-created_date", 100);
+        }
+        const filtered = data.filter(n => !n.acknowledged_by).slice(0, 20);
         setNotifications(prev => {
           if (prev.length > 0 && filtered.length > prev.length) triggerFlash("notifications");
           else if (prev.length === 0 && filtered.length > 0 && prevCounts.current.notifications > 0) triggerFlash("notifications");
@@ -256,7 +260,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     load();
     const unsub = base44.entities.Notification.subscribe(load);
     return () => unsub();
-  }, [currentUser?.email]);
+  }, [currentUser?.email, notifScope]);
 
   useEffect(() => {
     const load = async () => {
@@ -581,9 +585,21 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     <div className="flex flex-col bg-card border-l border-border w-56 flex-shrink-0 overflow-hidden">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border">
         <span className="text-xs font-semibold text-foreground">Info Panel</span>
-        <button onClick={() => setCollapsed(true)} className="text-muted-foreground hover:text-foreground">
-          <ChevronRight className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <div className="flex items-center bg-muted rounded overflow-hidden text-[10px] font-medium">
+            <button
+              onClick={() => setNotifScope("mine")}
+              className={`px-1.5 py-0.5 transition-colors ${notifScope === "mine" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            >Mine</button>
+            <button
+              onClick={() => setNotifScope("all")}
+              className={`px-1.5 py-0.5 transition-colors ${notifScope === "all" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            >All</button>
+          </div>
+          <button onClick={() => setCollapsed(true)} className="text-muted-foreground hover:text-foreground">
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       <DragDropContext onDragEnd={onDragEnd}>
