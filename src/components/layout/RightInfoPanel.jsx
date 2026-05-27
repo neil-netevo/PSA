@@ -74,7 +74,7 @@ function DetailPopup({ item, onClose, onNavigate }) {
 }
 
 // ── Resizable Section wrapper ───────────────────────────────────────────────
-function Section({ icon: Icon, title, count, color = "text-muted-foreground", children, height, onResize, dragHandleProps }) {
+function Section({ icon: Icon, title, count, color = "text-muted-foreground", children, height, onResize, dragHandleProps, flashing, flashColor }) {
   const [open, setOpen] = useState(true);
   const resizing = useRef(false);
   const startY = useRef(0);
@@ -99,7 +99,14 @@ function Section({ icon: Icon, title, count, color = "text-muted-foreground", ch
   return (
     <div className="border-b border-border last:border-0 flex flex-col">
       {/* Header row */}
-      <div className="flex items-center gap-1 px-2 py-1.5 hover:bg-muted/40 transition-colors">
+      <div
+        key={flashing ? "flash" : "idle"}
+        className="flex items-center gap-1 px-2 py-1.5"
+        style={flashing && flashColor ? {
+          "--rip-flash-color": flashColor + "33",
+          animation: "ripFlash 2s ease-out forwards",
+        } : {}}
+      >
         {/* Drag handle */}
         <span {...dragHandleProps} className="cursor-grab text-muted-foreground hover:text-foreground flex-shrink-0" onClick={e => e.stopPropagation()}>
           <GripVertical className="h-3.5 w-3.5" />
@@ -108,8 +115,8 @@ function Section({ icon: Icon, title, count, color = "text-muted-foreground", ch
           onClick={() => setOpen(o => !o)}
           className="flex items-center gap-1.5 flex-1 text-left"
         >
-          <Icon className={`h-3.5 w-3.5 flex-shrink-0 ${color}`} />
-          <span className="flex-1 text-xs font-semibold text-foreground">{title}</span>
+          <Icon className={`h-3.5 w-3.5 flex-shrink-0 ${color}`} style={flashing && flashColor ? { color: flashColor } : {}} />
+          <span className="flex-1 text-xs font-semibold" style={flashing && flashColor ? { color: flashColor } : { color: undefined }}>{title}</span>
           {count != null && count > 0 && (
             <span className={`text-[10px] font-bold rounded-full min-w-[18px] h-4 flex items-center justify-center px-1 bg-muted ${color}`}>
               {count}
@@ -162,6 +169,20 @@ function TimerItem({ timer, onStop, onDoubleClick }) {
   );
 }
 
+// Inject flash keyframe once
+if (typeof document !== "undefined" && !document.getElementById("rip-flash-style")) {
+  const style = document.createElement("style");
+  style.id = "rip-flash-style";
+  style.textContent = `
+    @keyframes ripFlash {
+      0%   { background-color: var(--rip-flash-color, rgba(59,130,246,0.25)); }
+      40%  { background-color: var(--rip-flash-color, rgba(59,130,246,0.25)); }
+      100% { background-color: transparent; }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 const DEFAULT_ORDER = ["notifications", "lastCalls", "rmmAlerts", "securityAlerts", "timers"];
 const DEFAULT_HEIGHTS = { notifications: 160, lastCalls: 120, rmmAlerts: 120, securityAlerts: 120, timers: 100 };
 const PREFS_DEFAULTS = { sectionOrder: DEFAULT_ORDER, sectionHeights: DEFAULT_HEIGHTS, collapsed: false };
@@ -190,6 +211,24 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   const [newTimerLabel, setNewTimerLabel] = useState("");
   const [showTimerInput, setShowTimerInput] = useState(false);
   const [detail, setDetail] = useState(null); // { title, headerColor, headerIcon, rows, actions }
+  const [flashingSections, setFlashingSections] = useState({});
+  const [flashColor, setFlashColor] = useState("#3b82f6"); // default blue, overridden by user chat_color
+
+  // Load user's preferred highlight colour from UserPermission.chat_color
+  useEffect(() => {
+    if (!currentUser?.email) return;
+    base44.entities.UserPermission.filter({ user_email: currentUser.email }).then(res => {
+      if (res[0]?.chat_color) setFlashColor(res[0].chat_color);
+    }).catch(() => {});
+  }, [currentUser?.email]);
+
+  // Track previous counts to detect new arrivals
+  const prevCounts = useRef({ notifications: 0, lastCalls: 0, rmmAlerts: 0, securityAlerts: 0 });
+
+  const triggerFlash = (key) => {
+    setFlashingSections(prev => ({ ...prev, [key]: true }));
+    setTimeout(() => setFlashingSections(prev => ({ ...prev, [key]: false })), 2000);
+  };
 
   useEffect(() => { localStorage.setItem("rip_timers", JSON.stringify(timers)); }, [timers]);
 
@@ -202,7 +241,13 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
           "-created_date",
           50
         );
-        setNotifications(data.filter(n => !n.acknowledged_by).slice(0, 10));
+        const filtered = data.filter(n => !n.acknowledged_by).slice(0, 10);
+        setNotifications(prev => {
+          if (prev.length > 0 && filtered.length > prev.length) triggerFlash("notifications");
+          else if (prev.length === 0 && filtered.length > 0 && prevCounts.current.notifications > 0) triggerFlash("notifications");
+          prevCounts.current.notifications = filtered.length;
+          return filtered;
+        });
       } catch {}
     };
     load();
@@ -214,27 +259,46 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     const load = async () => {
       try {
         const data = await base44.entities.RMMAlert.list("-created_date", 100);
-        setRmmAlerts(data.filter(a => a.status !== "resolved" && a.status !== "dismissed").slice(0, 10));
+        const filtered = data.filter(a => a.status !== "resolved" && a.status !== "dismissed").slice(0, 10);
+        setRmmAlerts(prev => {
+          if (filtered.length > prev.length && prevCounts.current.rmmAlerts > 0) triggerFlash("rmmAlerts");
+          prevCounts.current.rmmAlerts = filtered.length;
+          return filtered;
+        });
       } catch {}
     };
     load();
+    const unsub = base44.entities.RMMAlert.subscribe(load);
+    return () => unsub();
   }, []);
 
   useEffect(() => {
     const load = async () => {
       try {
         const data = await base44.entities.NetLockAlertFired.list("-created_date", 50);
-        setSecurityAlerts(data.filter(a => a.status !== "resolved").slice(0, 5));
+        const filtered = data.filter(a => a.status !== "resolved").slice(0, 5);
+        setSecurityAlerts(prev => {
+          if (filtered.length > prev.length && prevCounts.current.securityAlerts > 0) triggerFlash("securityAlerts");
+          prevCounts.current.securityAlerts = filtered.length;
+          return filtered;
+        });
       } catch {}
     };
     load();
+    const unsub = base44.entities.NetLockAlertFired.subscribe(load);
+    return () => unsub();
   }, []);
 
   useEffect(() => {
     const load = async () => {
       try {
         const data = await base44.entities.ClientCommsLog.filter({ channel: "Phone Call" }, "-sent_at", 5);
-        setLastCalls(data);
+        setLastCalls(prev => {
+          if (data.length > 0 && prev.length > 0 && data[0]?.id !== prev[0]?.id) triggerFlash("lastCalls");
+          else if (data.length > prev.length && prevCounts.current.lastCalls > 0) triggerFlash("lastCalls");
+          prevCounts.current.lastCalls = data.length;
+          return data;
+        });
       } catch {}
     };
     load();
@@ -346,7 +410,8 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   const sectionContent = {
     notifications: (dragHandleProps) => (
       <Section key="notifications" icon={Bell} title="Notifications" count={notifications.length} color="text-blue-500"
-        height={sectionHeights.notifications} onResize={h => setHeight("notifications", h)} dragHandleProps={dragHandleProps}>
+        height={sectionHeights.notifications} onResize={h => setHeight("notifications", h)} dragHandleProps={dragHandleProps}
+        flashing={flashingSections.notifications} flashColor={flashColor}>
         {notifications.length === 0 ? (
           <p className="text-[11px] text-muted-foreground py-1">All clear</p>
         ) : (
@@ -371,7 +436,8 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     ),
     lastCalls: (dragHandleProps) => (
       <Section key="lastCalls" icon={PhoneIncoming} title="Last Calls" color="text-green-500"
-        height={sectionHeights.lastCalls} onResize={h => setHeight("lastCalls", h)} dragHandleProps={dragHandleProps}>
+        height={sectionHeights.lastCalls} onResize={h => setHeight("lastCalls", h)} dragHandleProps={dragHandleProps}
+        flashing={flashingSections.lastCalls} flashColor={flashColor}>
         {lastCalls.length === 0 ? (
           <p className="text-[11px] text-muted-foreground py-1">No recent calls</p>
         ) : (
@@ -402,7 +468,8 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     ),
     rmmAlerts: (dragHandleProps) => (
       <Section key="rmmAlerts" icon={Server} title="RMM Warnings" count={rmmAlerts.length} color="text-orange-500"
-        height={sectionHeights.rmmAlerts} onResize={h => setHeight("rmmAlerts", h)} dragHandleProps={dragHandleProps}>
+        height={sectionHeights.rmmAlerts} onResize={h => setHeight("rmmAlerts", h)} dragHandleProps={dragHandleProps}
+        flashing={flashingSections.rmmAlerts} flashColor={flashColor}>
         {rmmAlerts.length === 0 ? (
           <div className="flex items-center gap-1.5 py-1">
             <CheckCircle2 className="h-3 w-3 text-green-500" />
@@ -429,7 +496,8 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     ),
     securityAlerts: (dragHandleProps) => (
       <Section key="securityAlerts" icon={ShieldAlert} title="Security Alerts" count={securityAlerts.length} color="text-red-500"
-        height={sectionHeights.securityAlerts} onResize={h => setHeight("securityAlerts", h)} dragHandleProps={dragHandleProps}>
+        height={sectionHeights.securityAlerts} onResize={h => setHeight("securityAlerts", h)} dragHandleProps={dragHandleProps}
+        flashing={flashingSections.securityAlerts} flashColor={flashColor}>
         {securityAlerts.length === 0 ? (
           <div className="flex items-center gap-1.5 py-1">
             <CheckCircle2 className="h-3 w-3 text-green-500" />
