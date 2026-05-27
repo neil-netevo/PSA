@@ -39,6 +39,7 @@ import MissedCalls from "@/pages/MissedCalls";
 import Campaigns from "@/pages/Campaigns";
 import NewTicket from "@/pages/NewTicket";
 import Notifications from "@/pages/Notifications";
+import AIAnalyst from "@/pages/AIAnalyst";
 
 
 function AuthenticatedApp() {
@@ -109,6 +110,7 @@ function AuthenticatedApp() {
         <Route path="/missed-calls" element={<MissedCalls />} />
         <Route path="/campaigns" element={<Campaigns />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/ai-analyst" element={<AIAnalyst />} />
       </Route>
       <Route path="/cli-receive" element={<CLIReceive />} />
       <Route path="/view-quote/:id" element={<CustomerView />} />
