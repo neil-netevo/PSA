@@ -1,17 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-function closeHtml() {
-  return `<!DOCTYPE html><html><head><title>Incoming Call</title></head><body>
-<script>window.close();setTimeout(function(){history.back();},300);<\/script>
-</body></html>`;
-}
-
 function callHtml(from) {
-  return `<!DOCTYPE html><html><head><title>Incoming Call</title></head><body>
+  return `<!DOCTYPE html><html><head><title>OK</title>
+<meta http-equiv="refresh" content="0;url=about:blank">
+</head><body>
 <script>
 (function(){
+  try { open(location,'_self').close(); } catch(e) {}
+  try { window.open('','_self','');window.close(); } catch(e) {}
   try { window.close(); } catch(e) {}
-  window.location.replace('about:blank');
+  setTimeout(function(){
+    try { window.close(); } catch(e) {}
+    window.location.replace('about:blank');
+  }, 100);
 })();
 <\/script>
 </body></html>`;
