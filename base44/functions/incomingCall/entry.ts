@@ -158,7 +158,9 @@ Deno.serve(async (req) => {
       console.error("[incomingCall] completed log error:", e.message);
     }
 
-    return Response.json({ ok: true });
+    return new Response(callHtml(""), {
+      headers: { "Content-Type": "text/html" }
+    });
   }
 
   // ── Incoming call (from HiHi or simulate) ──────────────────────────────────
