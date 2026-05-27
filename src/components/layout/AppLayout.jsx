@@ -18,6 +18,7 @@ import InternalChat from "@/components/chat/InternalChat";
 import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
 import { Bell } from "lucide-react";
+import RightInfoPanel from "@/components/layout/RightInfoPanel";
 
 const defaultNavItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard", moduleKey: "dashboard" },
@@ -402,8 +403,9 @@ export default function AppLayout() {
         </div>
       </aside>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Main Content + Right Panel */}
+      <div className="flex-1 flex overflow-hidden min-w-0">
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <header className="bg-card border-b border-border px-4 py-2 flex items-center gap-3">
           <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={goBack} disabled={!canGoBack} title="Go back">
             <ArrowLeft className="h-4 w-4" />
@@ -466,7 +468,8 @@ export default function AppLayout() {
         <main className={`flex-1 overflow-y-auto bg-background ${hasWindows ? "pb-[38px]" : ""}`}>
           <Outlet />
         </main>
-        <RecordWindowManager />
+      </div>
+      <RightInfoPanel clients={clients} currentUser={currentUser} />
       </div>
       <TicketWindowManager clients={clients} />
       <CLIPopup clients={clients} />
