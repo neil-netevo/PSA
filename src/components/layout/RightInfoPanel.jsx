@@ -451,6 +451,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
           <div className="space-y-1.5">
             {lastCalls.map(c => {
               const client = c.client_id && c.client_id !== "unknown" ? clients.find(cl => cl.id === c.client_id) : null;
+              const copyPhone = (e, phone) => { e.stopPropagation(); navigator.clipboard.writeText(phone); };
               return (
                 <div key={c.id} className="flex items-start gap-1.5 cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
                   onDoubleClick={() => openCallDetail(c, client)}>
@@ -459,6 +460,12 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
                     <p className="text-[11px] font-medium text-foreground truncate">
                       {client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : (c.contact_name || "Unknown")}
                     </p>
+                    {(c.contact_name || client?.mobile || client?.phone) && (
+                      <p className="text-[10px] text-muted-foreground cursor-pointer hover:text-primary" 
+                        onDoubleClick={(e) => copyPhone(e, c.contact_name || client?.mobile || client?.phone || "")}>
+                        {formatPhone(c.contact_name || client?.mobile || client?.phone || "")}
+                      </p>
+                    )}
                     <p className="text-[10px] text-muted-foreground">{c.direction} · {timeAgo(c.sent_at)}</p>
                   </div>
                   {client && (
