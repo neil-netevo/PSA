@@ -339,16 +339,14 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                 <RefreshCw className="h-4 w-4 mr-1" /> Make Recurring
               </Button>
             )}
-            {!isPaid && (
-              <>
-                <Button onClick={() => save(false)} disabled={saving} variant="outline" className="border-blue-500 text-blue-600 hover:bg-blue-50">
-                  {saving ? "Saving..." : isTemplate ? "Save Template" : "Save"}
-                </Button>
-                <Button onClick={() => save(true)} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
-                  {saving ? "Saving..." : "Save & Close"}
-                </Button>
-              </>
-            )}
+            <>
+              <Button onClick={() => save(false)} disabled={saving} variant="outline" className="border-blue-500 text-blue-600 hover:bg-blue-50">
+                {saving ? "Saving..." : isTemplate ? "Save Template" : "Save"}
+              </Button>
+              <Button onClick={() => save(true)} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+                {saving ? "Saving..." : "Save & Close"}
+              </Button>
+            </>
             <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
           </div>
         </div>
@@ -478,11 +476,11 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
           <div>
             <label className="text-xs text-slate-500 mb-1 block">Tags</label>
-            <TagInput entityType="invoice" value={form.tags || []} onChange={v => set("tags", v)} disabled={isPaid} placeholder="Add tags..." />
+            <TagInput entityType="invoice" value={form.tags || []} onChange={v => set("tags", v)} placeholder="Add tags..." />
           </div>
           <div>
             <label className="text-xs text-slate-500 mb-1 block">Notes</label>
-            <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} disabled={isPaid} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 resize-none disabled:opacity-60 disabled:cursor-not-allowed" />
+            <textarea value={form.notes || ""} onChange={e => set("notes", e.target.value)} rows={2} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 resize-none" />
           </div>
         </div>
 
