@@ -7,6 +7,7 @@ import {
   ExternalLink, GripVertical
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 
 function formatPhone(raw) {
   if (!raw) return raw;
@@ -116,21 +117,20 @@ function TimerItem({ timer, onStop }) {
 
 const DEFAULT_ORDER = ["notifications", "lastCalls", "rmmAlerts", "securityAlerts", "timers"];
 const DEFAULT_HEIGHTS = { notifications: 160, lastCalls: 120, rmmAlerts: 120, securityAlerts: 120, timers: 100 };
+const PREFS_DEFAULTS = { sectionOrder: DEFAULT_ORDER, sectionHeights: DEFAULT_HEIGHTS, collapsed: false };
 
 export default function RightInfoPanel({ clients = [], currentUser }) {
-  const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
 
-  // Section order & heights — persisted
-  const [sectionOrder, setSectionOrder] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("rip_order") || "null") || DEFAULT_ORDER; } catch { return DEFAULT_ORDER; }
-  });
-  const [sectionHeights, setSectionHeights] = useState(() => {
-    try { return { ...DEFAULT_HEIGHTS, ...JSON.parse(localStorage.getItem("rip_heights") || "{}") }; } catch { return DEFAULT_HEIGHTS; }
-  });
+  const { prefs, setPrefs } = useUserPreferences("rip_prefs", currentUser?.email, PREFS_DEFAULTS);
 
-  useEffect(() => { localStorage.setItem("rip_order", JSON.stringify(sectionOrder)); }, [sectionOrder]);
-  useEffect(() => { localStorage.setItem("rip_heights", JSON.stringify(sectionHeights)); }, [sectionHeights]);
+  const collapsed = prefs.collapsed ?? false;
+  const sectionOrder = prefs.sectionOrder ?? DEFAULT_ORDER;
+  const sectionHeights = prefs.sectionHeights ?? DEFAULT_HEIGHTS;
+
+  const setCollapsed = (val) => setPrefs({ collapsed: val });
+  const setSectionOrder = (order) => setPrefs({ sectionOrder: order });
+  const setHeight = (key, h) => setPrefs({ sectionHeights: { ...sectionHeights, [key]: h } });
 
   // Data
   const [notifications, setNotifications] = useState([]);
@@ -144,7 +144,6 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   const [showTimerInput, setShowTimerInput] = useState(false);
 
   useEffect(() => { localStorage.setItem("rip_timers", JSON.stringify(timers)); }, [timers]);
-  useEffect(() => { const iv = setInterval(() => {}, 30000); return () => clearInterval(iv); }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -205,8 +204,6 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
       setNotifications(prev => prev.filter(n => n.id !== id));
     } catch {}
   };
-
-  const setHeight = (key, h) => setSectionHeights(prev => ({ ...prev, [key]: h }));
 
   const onDragEnd = (result) => {
     if (!result.destination) return;
