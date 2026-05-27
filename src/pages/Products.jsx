@@ -69,6 +69,8 @@ export default function Products() {
   const [showBulkCategory, setShowBulkCategory] = useState(false);
   const [showDisabled, setShowDisabled] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [tagFilter, setTagFilter] = useState("");
+  const [availableProductTags, setAvailableProductTags] = useState([]);
   const [showVatInc, setShowVatInc] = useState(false);
   const [importStatus, setImportStatus] = useState(null); // { total, done, errors, errorLog }
   const [vendorPopup, setVendorPopup] = useState(null);
@@ -177,6 +179,12 @@ export default function Products() {
   };
   useEffect(load, []);
 
+  useEffect(() => {
+    base44.entities.AppSetting.filter({ key: "tags_product" }).then(r => {
+      if (r[0]) { try { setAvailableProductTags(JSON.parse(r[0].value || "[]")); } catch {} }
+    }).catch(() => {});
+  }, []);
+
   // Auto-open new product modal from URL params (e.g. from EPOS "barcode not found" banner)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -254,6 +262,7 @@ export default function Products() {
     })
     .filter(p => typeFilter === "All" || p.product_type === typeFilter)
     .filter(p => !inStockOnly || (p.stock_quantity > 0))
+    .filter(p => !tagFilter || (p.tags || []).includes(tagFilter))
     .sort((a, b) => {
       const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
       if (typeof av === "number") return sortDir === "asc" ? av - bv : bv - av;
@@ -449,6 +458,13 @@ export default function Products() {
           <input type="checkbox" checked={showVatInc} onChange={e => setShowVatInc(e.target.checked)} className="rounded" />
           VAT Inc.
         </label>
+        {availableProductTags.length > 0 && (
+          <select value={tagFilter} onChange={e => setTagFilter(e.target.value)}
+            className={`rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9 flex-shrink-0 ${tagFilter ? "border-primary text-primary" : ""}`}>
+            <option value="">All Tags</option>
+            {availableProductTags.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
       </div>
       {/* Category buttons */}
       <div>

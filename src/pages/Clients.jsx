@@ -55,6 +55,8 @@ export default function Clients() {
   const [importKey, setImportKey] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
+  const [tagFilter, setTagFilter] = useState("");
+  const [availableClientTags, setAvailableClientTags] = useState([]);
   const [selected, setSelected] = useState([]);
   const [tenants, setTenants] = useState([]);
   const [showTenantModal, setShowTenantModal] = useState(false);
@@ -87,6 +89,12 @@ export default function Clients() {
       }).catch(() => {});
   };
   
+  useEffect(() => {
+    base44.entities.AppSetting.filter({ key: "tags_client" }).then(r => {
+      if (r[0]) { try { setAvailableClientTags(JSON.parse(r[0].value || "[]")); } catch {} }
+    }).catch(() => {});
+  }, []);
+
   useEffect(() => {
     load();
     const unsubscribe = base44.entities.Client.subscribe((event) => {
@@ -123,11 +131,12 @@ export default function Clients() {
         return (c.company_name?.toLowerCase().includes(q) || contact.includes(q) || c.email?.toLowerCase().includes(q) || c.phone?.includes(q));
       })
       .filter(c => filterType === "All" || c.client_type === filterType)
+      .filter(c => !tagFilter || (c.tags || []).includes(tagFilter))
       .sort((a, b) => {
         const av = a[sortField] || ""; const bv = b[sortField] || "";
         return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
       });
-  }, [clients, search, filterType, showArchived, sortField, sortDir]);
+  }, [clients, search, filterType, tagFilter, showArchived, sortField, sortDir]);
 
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 100;
@@ -395,6 +404,13 @@ export default function Clients() {
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${showArchived ? "bg-orange-500 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
           {showArchived ? "Archived" : "Active"}
         </button>
+        {availableClientTags.length > 0 && (
+          <select value={tagFilter} onChange={e => setTagFilter(e.target.value)}
+            className={`rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9 ${tagFilter ? "border-primary text-primary" : ""}`}>
+            <option value="">All Tags</option>
+            {availableClientTags.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
       </div>
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
