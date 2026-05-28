@@ -37,7 +37,25 @@ export default function MissedCalls() {
 
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
-  const filtered = logs
+  // Deduplicate: keep only the most recent call per unique phone number
+  const getPhone = (log) => {
+    // Try call_ref first, then extract from subject or body
+    if (log.call_ref) return log.call_ref;
+    const match = (log.subject || log.body || "").match(/(\+?[\d\s\-().]{7,})/);
+    return match ? match[1].replace(/\s/g, "") : log.id;
+  };
+
+  const dedupedLogs = (() => {
+    const seen = new Map();
+    // logs are already sorted by -sent_at so first occurrence is most recent
+    for (const log of logs) {
+      const key = getPhone(log);
+      if (!seen.has(key)) seen.set(key, log);
+    }
+    return Array.from(seen.values());
+  })();
+
+  const filtered = dedupedLogs
     .filter(l => tab === "unknown" ? !l.client_id : true)
     .filter(l => {
       if (!search) return true;
@@ -50,8 +68,8 @@ export default function MissedCalls() {
       );
     });
 
-  const unknownCount = logs.filter(l => !l.client_id).length;
-  const allCount = logs.length;
+  const unknownCount = dedupedLogs.filter(l => !l.client_id).length;
+  const allCount = dedupedLogs.length;
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
