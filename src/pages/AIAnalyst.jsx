@@ -36,8 +36,15 @@ export default function AIAnalyst() {
 
   useEffect(() => {
     if (!activeConvId) return;
+    // Load existing messages immediately
+    base44.agents.getConversation(activeConvId).then(full => {
+      setMessages(full.messages || []);
+    });
+    // Subscribe for live streaming updates
     const unsub = base44.agents.subscribeToConversation(activeConvId, (data) => {
       setMessages(data.messages || []);
+      // Clear loading spinner once agent starts responding
+      setLoading(false);
     });
     return () => unsub();
   }, [activeConvId]);
@@ -60,10 +67,10 @@ export default function AIAnalyst() {
     setMessages([]);
   };
 
-  const openConversation = async (conv) => {
+  const openConversation = (conv) => {
+    setMessages([]);
     setActiveConvId(conv.id);
-    const full = await base44.agents.getConversation(conv.id);
-    setMessages(full.messages || []);
+    // messages + subscription handled by the useEffect above
   };
 
   const deleteConversation = async (e, convId) => {
@@ -94,7 +101,7 @@ export default function AIAnalyst() {
     setLoading(true);
     const conv = await base44.agents.getConversation(convId);
     await base44.agents.addMessage(conv, { role: "user", content: msg });
-    setLoading(false);
+    // loading will be cleared by the subscription callback when agent responds
     loadConversations();
   };
 
