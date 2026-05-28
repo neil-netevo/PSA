@@ -146,7 +146,7 @@ export default function TicketNotes({ ticketId, ticket }) {
       ) : (
         <div className="space-y-2">
           {notes.map(note => (
-            <div key={note.id} className={`rounded-lg border p-3 space-y-1.5 ${note.is_public ? "bg-blue-900/20 border-blue-700/40" : "bg-slate-800 border-slate-700"}`}>
+            <div key={note.id} className={`rounded-lg border p-3 space-y-1.5 select-text ${note.is_public ? "bg-blue-900/20 border-blue-700/40" : "bg-slate-800 border-slate-700"}`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${note.is_public ? "bg-blue-500/20 text-blue-400" : "bg-slate-600/50 text-slate-400"}`}>
@@ -171,7 +171,7 @@ export default function TicketNotes({ ticketId, ticket }) {
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="text-sm text-slate-200 prose prose-sm prose-invert max-w-none [&_a]:text-blue-400" dangerouslySetInnerHTML={{ __html: note.content }} />
+              <div className="text-sm text-slate-200 prose prose-sm prose-invert max-w-none [&_a]:text-blue-400 select-text" dangerouslySetInnerHTML={{ __html: note.content }} />
             </div>
           ))}
         </div>
