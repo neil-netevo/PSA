@@ -74,6 +74,9 @@
 .ql-fill { fill: #444 !important; }
 .ql-container { border: 1px solid #ccc !important; border-top: 0; }
 .ql-editor { min-height: 140px; }
+/* Compact quill for invoice line item notes */
+.invoice-item-note .ql-editor { min-height: 60px; font-size: 12px; }
+.invoice-item-note .ql-snow.ql-toolbar { padding: 3px !important; }
 
 @layer base {
   .till-mode input[type="text"],

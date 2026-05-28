@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
 import TagInput from "@/components/shared/TagInput";
+import ReactQuill from "react-quill";
 
 export default function InvoiceFormModal({ invoice, clients: initialClients, onClose, onSave, client_id: initialClientId, embedded = false, isTemplate = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
@@ -106,7 +107,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const addProductAsItem = (p) => {
     const newItem = { 
       description: p.name, 
-      short_description: p.short_description || "", 
+      short_description: p.short_description || "",
+      notes: "",
       qty: 1, 
       price: Number(p.sell_price) || 0, 
       vat_rate: Number(p.vat_rate) || 20, 
@@ -448,7 +450,26 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                 title={item.product_id ? "Double-click to view product details" : ""}>
                 <div className="col-span-5 space-y-1">
                    <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                   <Input value={item.notes || ""} onChange={e => updateItem(idx, "notes", e.target.value)} placeholder="Notes (optional)" disabled={isPaid} className="bg-white border-slate-300 text-slate-600 text-xs h-7" />
+                   {item.short_description && (
+                     <div className="text-xs text-slate-500 px-1 italic">{item.short_description}</div>
+                   )}
+                   <div className={`invoice-item-note border border-slate-200 rounded text-xs ${isPaid ? "opacity-60 pointer-events-none" : ""}`}>
+                     <ReactQuill
+                       value={item.notes || ""}
+                       onChange={val => updateItem(idx, "notes", val === "<p><br></p>" ? "" : val)}
+                       readOnly={isPaid}
+                       theme="snow"
+                       modules={{
+                         toolbar: [
+                           ["bold", "italic", "underline"],
+                           [{ list: "ordered" }, { list: "bullet" }],
+                           [{ indent: "-1" }, { indent: "+1" }],
+                         ]
+                       }}
+                       style={{ fontSize: "12px" }}
+                       placeholder="Notes (optional)..."
+                     />
+                   </div>
                 </div>
                 <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
                 <Input type="number" step="0.01"
