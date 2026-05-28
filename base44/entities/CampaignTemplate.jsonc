@@ -61,6 +61,13 @@
       "title": "Delay (hours) after trigger",
       "default": 0
     },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    },
     "is_active": {
       "type": "boolean",
       "title": "Active",

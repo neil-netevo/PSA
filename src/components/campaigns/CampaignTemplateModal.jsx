@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Zap, Eye, Code, Plus, Trash2, Link } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import TagInput from "@/components/shared/TagInput";
+import { useTicketTypes } from "@/hooks/useTicketTypes";
 
 const CAMPAIGN_TYPES = [
   "New Equipment Follow-up",
@@ -11,15 +13,7 @@ const CAMPAIGN_TYPES = [
   "General Follow-up",
 ];
 
-const TICKET_TYPES = [
-  "",
-  "Managed Services",
-  "Break/Fix Onsite",
-  "Workshop Repair",
-  "Internal IT",
-  "Projects",
-  "Onboarding",
-];
+
 
 const PLACEHOLDERS = [
   { key: "{{client_name}}", desc: "Client / company name" },
@@ -60,6 +54,7 @@ const DEFAULT_BODIES = {
 };
 
 export default function CampaignTemplateModal({ template, onClose, onSave }) {
+  const { ticketTypes } = useTicketTypes();
   const [form, setForm] = useState({
     name: "",
     campaign_type: "New Equipment Follow-up",
@@ -270,7 +265,7 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
                 <select value={form.auto_trigger_ticket_type || ""} onChange={e => set("auto_trigger_ticket_type", e.target.value)}
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   <option value="">Any ticket type</option>
-                  {TICKET_TYPES.filter(t => t).map(t => <option key={t} value={t}>{t}</option>)}
+                  {ticketTypes.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
                 <p className="text-xs text-muted-foreground mt-1">Leave blank to trigger for all ticket types</p>
               </div>
@@ -281,6 +276,16 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
                 <p className="text-xs text-muted-foreground mt-1">Set to 0 to send immediately</p>
               </div>
             </div>
+          </div>
+
+          {/* Tags */}
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Tags</label>
+            <TagInput
+              entityType="campaign_template"
+              tags={form.tags || []}
+              onChange={tags => set("tags", tags)}
+            />
           </div>
 
           <label className="flex items-center gap-2 cursor-pointer">
