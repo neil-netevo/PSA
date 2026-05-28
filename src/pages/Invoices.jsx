@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
-import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw } from "lucide-react";
+import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw, Package } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -17,6 +17,7 @@ import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
+import PCPartPickerImportModal from "@/components/invoices/PCPartPickerImportModal";
 
 export default function Invoices() {
   const location = useLocation();
@@ -44,6 +45,7 @@ export default function Invoices() {
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [deduping, setDeduping] = useState(false);
+  const [showPCPP, setShowPCPP] = useState(false);
   const [view, setView] = useState("invoices"); // "invoices" | "payments"
   // Shared filters
   const [tagFilter, setTagFilter] = useState("");
@@ -488,6 +490,7 @@ export default function Invoices() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
+          <Button variant="outline" size="sm" onClick={() => setShowPCPP(true)} className="border-orange-500 text-orange-600 hover:bg-orange-50"><Package className="h-4 w-4 mr-1" /> PCPartPicker</Button>
           <Button variant="outline" size="sm" disabled={deduping} onClick={async () => {
             if (!confirm("This will remove duplicate invoices (keeping the newest of each number) and deduplicate payments. Continue?")) return;
             setDeduping(true);
@@ -761,6 +764,13 @@ export default function Invoices() {
         <ImportCSVModal key={importKey} title="Invoices" fieldMap={INVOICE_FIELD_MAP} requiredFields={["invoice_number"]}
           sampleRow={{ invoice_number: "INV-001", client_id: "", status: "Draft", invoice_date: "2024-01-15", due_date: "2024-02-15", subtotal: "100.00", vat_amount: "20.00", total: "120.00", amount_paid: "0", notes: "" }}
           onImport={handleImport} onClose={() => setShowImport(false)} />
+      )}
+      {showPCPP && (
+        <PCPartPickerImportModal
+          clients={clients}
+          onClose={() => setShowPCPP(false)}
+          onImported={(invoiceId) => { setShowPCPP(false); load(); navigate(`/invoices/${invoiceId}`); }}
+        />
       )}
       {showModal && <InvoiceFormModal invoice={editInvoice} clients={clients} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
       {paymentInvoice && <RecordPaymentModal invoice={paymentInvoice} clients={clients} onClose={() => setPaymentInvoice(null)} onSave={() => { setPaymentInvoice(null); load(); }} />}
