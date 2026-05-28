@@ -248,7 +248,16 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         } else {
           data = await base44.entities.Notification.list("-created_date", 100);
         }
-        const filtered = data.filter(n => !n.acknowledged_by).slice(0, 20);
+        // Deduplicate: for inbound_sms and similar, keep only one per entity_id/message combo
+        const seen = new Set();
+        const deduped = data.filter(n => {
+          if (n.acknowledged_by) return false;
+          const key = n.entity_id ? `${n.type}:${n.entity_id}` : `${n.type}:${n.message}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 20);
+        const filtered = deduped;
         setNotifications(prev => {
           if (prev.length > 0 && filtered.length > prev.length) triggerFlash("notifications");
           else if (prev.length === 0 && filtered.length > 0 && prevCounts.current.notifications > 0) triggerFlash("notifications");
