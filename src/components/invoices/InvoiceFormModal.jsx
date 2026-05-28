@@ -445,11 +445,11 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             </div>
             <div className="space-y-2">
             {(form.items || []).map((item, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 items-start group"
-                onDoubleClick={() => setProductPopup({ id: item.product_id, name: item.description })}
-                title={item.product_id ? "Double-click to view product details" : ""}>
+              <div key={idx} className="grid grid-cols-12 gap-2 items-start group">
                 <div className="col-span-5 space-y-1">
-                   <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                   <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm h-8"
+                     onDoubleClick={() => item.product_id && setProductPopup({ id: item.product_id, name: item.description })}
+                     title={item.product_id ? "Double-click to view product details" : ""} />
                    {item.short_description && (
                      <div className="text-xs text-slate-500 px-1 italic">{item.short_description}</div>
                    )}
