@@ -1093,8 +1093,12 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
      }
 
      const existingId = ticket?.id || savedTicketIdRef.current;
-     if (existingId) await base44.entities.Ticket.update(existingId, data);
-     else await base44.entities.Ticket.create(data);
+     if (existingId) {
+       await base44.entities.Ticket.update(existingId, data);
+     } else {
+       const created = await base44.entities.Ticket.create(data);
+       savedTicketIdRef.current = created.id;
+     }
 
      // Send SMS notification if status changed
      if (shouldSendSMS) {
@@ -1154,6 +1158,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       if (!data.ticket_number) data.ticket_number = await getNextTicketNumber();
       const created = await base44.entities.Ticket.create(data);
       ticketId = created.id;
+      savedTicketIdRef.current = created.id;
     } else {
       await base44.entities.Ticket.update(ticketId, { ...form });
     }
