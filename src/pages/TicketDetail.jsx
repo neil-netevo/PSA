@@ -146,41 +146,54 @@ function ContactPickerField({ clientId, value, onChange, onMakePrimary, original
 /* ── Client Picker ── */
 function ClientPicker({ onSelect, allClients = [] }) {
   const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
 
-  const results = search.trim()
+  const results = (search.trim() || typeFilter)
     ? allClients.filter(c => {
         const q = search.toLowerCase();
-        return (
+        const matchesSearch = !search.trim() || (
           c.company_name?.toLowerCase().includes(q) ||
           c.first_name?.toLowerCase().includes(q) ||
           c.last_name?.toLowerCase().includes(q) ||
           c.email?.toLowerCase().includes(q)
         );
-      }).slice(0, 8)
+        const matchesType = !typeFilter || c.client_type === typeFilter;
+        return matchesSearch && matchesType;
+      }).slice(0, 10)
     : [];
 
   return (
-    <div className="p-4 space-y-2">
-      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Assign Client</p>
-      <div className="relative">
-        <input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search clients..."
-          className="w-full bg-background border border-input text-foreground text-xs rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
-        />
-        {results.length > 0 && (
-          <div className="absolute z-20 mt-1 w-full bg-card border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
-            {results.map(c => (
-              <button key={c.id} onClick={() => { onSelect(c); setSearch(""); }}
-                className="w-full text-left px-3 py-2 hover:bg-muted transition-colors border-b border-border last:border-0">
-                <p className="text-xs font-medium text-foreground">{c.company_name}</p>
-                {(c.first_name || c.last_name) && <p className="text-[10px] text-muted-foreground">{c.first_name} {c.last_name}</p>}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+    <div className="space-y-2">
+      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Assign Client</p>
+      <input
+        value={search}
+        onChange={e => setSearch(e.target.value)}
+        placeholder="Search clients..."
+        autoFocus
+        className="w-full bg-background border border-input text-foreground text-xs rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
+      />
+      <select
+        value={typeFilter}
+        onChange={e => setTypeFilter(e.target.value)}
+        className="w-full bg-background border border-input text-foreground text-xs rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
+      >
+        <option value="">All Types</option>
+        {["Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"].map(t => (
+          <option key={t} value={t}>{t}</option>
+        ))}
+      </select>
+      {results.length > 0 && (
+        <div className="w-full bg-card border border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
+          {results.map(c => (
+            <button key={c.id} onClick={() => { onSelect(c); setSearch(""); setTypeFilter(""); }}
+              className="w-full text-left px-3 py-2 hover:bg-muted transition-colors border-b border-border last:border-0">
+              <p className="text-xs font-medium text-foreground">{c.company_name}</p>
+              {(c.first_name || c.last_name) && <p className="text-[10px] text-muted-foreground">{c.first_name} {c.last_name}</p>}
+              {c.client_type && <p className="text-[10px] text-muted-foreground">{c.client_type}</p>}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -211,7 +224,11 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
         {client && (
           <button onClick={() => setChanging(v => !v)} className="text-[10px] text-blue-500 hover:underline mb-1 block">{changing ? "Cancel" : "Change client"}</button>
         )}
-        {changing && <ClientPicker allClients={allClients} onSelect={c => { onAssignClient(c); setChanging(false); }} />}
+        {changing && (
+          <div className="mb-2">
+            <ClientPicker allClients={allClients} onSelect={c => { onAssignClient(c); setChanging(false); }} />
+          </div>
+        )}
         {client ? (
           <div className="space-y-1.5">
             <Link to={`/clients/${client.id}`} className="text-sm font-semibold text-blue-600 hover:underline block">{client.company_name}</Link>
