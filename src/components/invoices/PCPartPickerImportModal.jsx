@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Link, Loader2, CheckCircle2, Package, ShoppingCart, ClipboardPaste, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,13 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
   const [selectedParts, setSelectedParts] = useState({});
   const [creating, setCreating] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
+  const [globalMarkup, setGlobalMarkup] = useState(0);
+  const [hideNotes, setHideNotes] = useState(false);
+
+  // PCPartPicker prices are inc-VAT retail prices — convert to ex-VAT
+  const exVat = (incVatPrice) => Math.round((incVatPrice / 1.2) * 100) / 100;
+  // Apply markup to ex-VAT price
+  const withMarkup = (exVatPrice, markup) => Math.round((exVatPrice * (1 + (markup || 0) / 100)) * 100) / 100;
 
   const fetchParts = async () => {
     if (!url.trim() && !pastedText.trim()) return;
@@ -24,8 +31,6 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
 
     try {
       let html = "";
-
-      // If user pasted text/HTML, use that directly
       if (pastedText.trim().length > 100) {
         html = pastedText.trim();
       }
@@ -72,21 +77,26 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
 
     setCreating(true);
     try {
-      const items = chosenParts.map(p => ({
-        description: p.name,
-        short_description: p.component,
-        notes: p.vendor ? `Supplier: ${p.vendor}` : "",
-        qty: p.quantity || 1,
-        price: p.price || 0,
-        vat_rate: 20,
-      }));
+      const items = chosenParts.map(p => {
+        const exVatPrice = exVat(p.price || 0);
+        const finalPrice = withMarkup(exVatPrice, globalMarkup);
+        return {
+          description: p.name,
+          short_description: p.component,
+          notes: (!hideNotes && p.vendor) ? `Supplier: ${p.vendor}` : "",
+          hide_notes_from_pdf: hideNotes,
+          qty: p.quantity || 1,
+          price: finalPrice,
+          vat_rate: 20,
+          margin_percent: globalMarkup || 0,
+        };
+      });
 
       const totals = calcTotals(items);
-
       const numRes = await base44.functions.invoke("getNextInvoiceNumber", {});
       const invoiceNumber = numRes.data?.invoice_number || "";
-
       const today = new Date().toISOString().split("T")[0];
+
       const invoice = await base44.entities.Invoice.create({
         invoice_number: invoiceNumber,
         client_id: selectedClientId || "",
@@ -108,9 +118,16 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
   };
 
   const selectedCount = Object.values(selectedParts).filter(Boolean).length;
-  const selectedItems = parts ? parts.filter((_, i) => selectedParts[i]).map(p => ({ price: p.price || 0, qty: p.quantity || 1 })) : [];
-  const totals = selectedItems.length > 0 ? calcTotals(selectedItems) : null;
   const symbol = currency === "USD" ? "$" : "£";
+
+  // Compute preview totals with markup applied to ex-VAT prices
+  const totals = useMemo(() => {
+    if (!parts) return null;
+    const chosen = parts.filter((_, i) => selectedParts[i]);
+    if (chosen.length === 0) return null;
+    const items = chosen.map(p => ({ price: withMarkup(exVat(p.price || 0), globalMarkup), qty: p.quantity || 1 }));
+    return calcTotals(items);
+  }, [parts, selectedParts, globalMarkup]);
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -181,14 +198,39 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
 
           {parts && parts.length > 0 && (
             <>
-              {/* Client selector */}
-              <div>
-                <label className="text-xs text-slate-500 mb-1 block">Client (optional)</label>
-                <select value={selectedClientId} onChange={e => setSelectedClientId(e.target.value)}
-                  className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
-                  <option value="">— No client —</option>
-                  {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
-                </select>
+              {/* Client + options row */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-slate-500 mb-1 block">Client (optional)</label>
+                  <select value={selectedClientId} onChange={e => setSelectedClientId(e.target.value)}
+                    className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
+                    <option value="">— No client —</option>
+                    {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-slate-500 mb-1 block">Global Markup %</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={globalMarkup}
+                    onChange={e => setGlobalMarkup(parseFloat(e.target.value) || 0)}
+                    placeholder="e.g. 15"
+                    className="text-sm"
+                  />
+                </div>
+              </div>
+
+              {/* Hide notes toggle */}
+              <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                <input type="checkbox" checked={hideNotes} onChange={e => setHideNotes(e.target.checked)} className="rounded" />
+                Hide supplier notes on invoice & PDF
+              </label>
+
+              {/* Info banner */}
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg px-3 py-2">
+                Prices shown are <strong>ex-VAT</strong> (PCPartPicker prices ÷ 1.2){globalMarkup > 0 ? ` with ${globalMarkup}% markup applied` : ""}.
               </div>
 
               {/* Parts table */}
@@ -210,24 +252,34 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
                         <th className="px-3 py-2 text-left text-xs font-medium text-slate-500">Component</th>
                         <th className="px-3 py-2 text-left text-xs font-medium text-slate-500">Product</th>
                         <th className="px-3 py-2 text-left text-xs font-medium text-slate-500">Vendor</th>
-                        <th className="px-3 py-2 text-right text-xs font-medium text-slate-500">Price</th>
+                        <th className="px-3 py-2 text-right text-xs font-medium text-slate-500">Ex-VAT Price</th>
+                        {globalMarkup > 0 && <th className="px-3 py-2 text-right text-xs font-medium text-slate-500">With Markup</th>}
                       </tr>
                     </thead>
                     <tbody>
-                      {parts.map((p, i) => (
-                        <tr key={i} onClick={() => togglePart(i)}
-                          className={`border-b border-slate-100 cursor-pointer transition-colors ${selectedParts[i] ? "bg-blue-50" : "hover:bg-slate-50"}`}>
-                          <td className="px-3 py-2">
-                            <input type="checkbox" checked={!!selectedParts[i]} onChange={() => togglePart(i)} className="rounded" onClick={e => e.stopPropagation()} />
-                          </td>
-                          <td className="px-3 py-2 text-xs text-slate-500 font-medium whitespace-nowrap">{p.component}</td>
-                          <td className="px-3 py-2 text-slate-800 font-medium">{p.name}</td>
-                          <td className="px-3 py-2 text-xs text-slate-500">{p.vendor || "—"}</td>
-                          <td className="px-3 py-2 text-right font-medium text-slate-900">
-                            {p.price > 0 ? `${symbol}${(p.price).toFixed(2)}` : "—"}
-                          </td>
-                        </tr>
-                      ))}
+                      {parts.map((p, i) => {
+                        const exVatPrice = exVat(p.price || 0);
+                        const markedUp = withMarkup(exVatPrice, globalMarkup);
+                        return (
+                          <tr key={i} onClick={() => togglePart(i)}
+                            className={`border-b border-slate-100 cursor-pointer transition-colors ${selectedParts[i] ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+                            <td className="px-3 py-2">
+                              <input type="checkbox" checked={!!selectedParts[i]} onChange={() => togglePart(i)} className="rounded" onClick={e => e.stopPropagation()} />
+                            </td>
+                            <td className="px-3 py-2 text-xs text-slate-500 font-medium whitespace-nowrap">{p.component}</td>
+                            <td className="px-3 py-2 text-slate-800 font-medium">{p.name}</td>
+                            <td className="px-3 py-2 text-xs text-slate-500">{p.vendor || "—"}</td>
+                            <td className={`px-3 py-2 text-right font-medium ${globalMarkup > 0 ? "text-slate-400 line-through text-xs" : "text-slate-900"}`}>
+                              {p.price > 0 ? `${symbol}${exVatPrice.toFixed(2)}` : "—"}
+                            </td>
+                            {globalMarkup > 0 && (
+                              <td className="px-3 py-2 text-right font-medium text-green-700">
+                                {p.price > 0 ? `${symbol}${markedUp.toFixed(2)}` : "—"}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -236,9 +288,9 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
               {/* Totals */}
               {totals && selectedCount > 0 && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm space-y-1">
-                  <div className="flex justify-between text-slate-600"><span>Subtotal ({selectedCount} parts)</span><span>{symbol}{totals.subtotal.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-slate-600"><span>Subtotal ex-VAT ({selectedCount} parts)</span><span>{symbol}{totals.subtotal.toFixed(2)}</span></div>
                   <div className="flex justify-between text-slate-600"><span>VAT (20%)</span><span>{symbol}{totals.vat_amount.toFixed(2)}</span></div>
-                  <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-1 mt-1"><span>Total</span><span>{symbol}{totals.total.toFixed(2)}</span></div>
+                  <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-1 mt-1"><span>Total inc-VAT</span><span>{symbol}{totals.total.toFixed(2)}</span></div>
                 </div>
               )}
             </>

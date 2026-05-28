@@ -88,6 +88,11 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     }
   }, [invoice, initialClientId, initialClients]);
 
+  const applyMarkup = (basePrice, markupPct) => {
+    if (!markupPct) return basePrice;
+    return Math.round(basePrice * (1 + markupPct / 100) * 100) / 100;
+  };
+
   const calcTotals = (items) => {
     const subtotal = Math.round(items.reduce((s, i) => {
       const price = parseFloat(i.price ?? i.unit_price ?? 0) || 0;
@@ -428,7 +433,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
           <div>
             <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-            <label className="text-sm font-medium text-slate-700">Line Items</label>
+            <label className="text-sm font-medium text-slate-700">Line Items <span className="text-xs text-slate-400 font-normal">(Qty · Price ex-VAT · VAT% · Markup%)</span></label>
             <div className="flex items-center gap-2 flex-wrap">
               {/* VAT entry mode toggle */}
               <div className="flex items-center rounded-md border border-slate-200 overflow-hidden text-xs">
@@ -491,7 +496,27 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                   onChange={e => updateItem(idx, "price", e.target.value)}
                   placeholder={priceIncVat ? "Price inc. VAT" : "Price ex. VAT"}
                   disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                <div className="col-span-1 relative">
+                  <Input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={item.margin_percent || ""}
+                    onChange={e => {
+                      const pct = parseFloat(e.target.value) || 0;
+                      updateItem(idx, "margin_percent", pct);
+                      // If cost_price is set, recalculate sell price from markup
+                      if (item.cost_price && pct) {
+                        updateItem(idx, "price", applyMarkup(parseFloat(item.cost_price), pct));
+                      }
+                    }}
+                    placeholder="Markup%"
+                    disabled={isPaid}
+                    className="bg-white border-orange-300 text-slate-900 text-sm h-8 pr-5"
+                  />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">%</span>
+                </div>
                 <span className="col-span-1 text-green-700 text-sm text-right font-medium">£{(Math.round((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1) * 100) / 100).toFixed(2)}</span>
                 {!isPaid && <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-400 hover:text-red-500 flex justify-center"><Trash2 className="h-4 w-4" /></button>}
                 {isPaid && <span className="col-span-1" />}
@@ -507,6 +532,44 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               <div className="flex gap-8 text-lg font-bold text-slate-900"><span>Total</span><span>£{(form.total || 0).toFixed(2)}</span></div>
             </div>
           </div>
+
+          {/* Whole-invoice markup */}
+          {!isPaid && (
+            <div className="flex items-end gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
+              <div className="flex-1">
+                <label className="text-xs text-amber-700 font-medium mb-1 block">Apply Markup % to All Items</label>
+                <p className="text-xs text-amber-600">Sets sell price = cost × (1 + markup%). Only applies when you click the button.</p>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="e.g. 20"
+                  id="invoice-global-markup"
+                  className="w-24 text-sm bg-white border-amber-300"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pct = parseFloat(document.getElementById("invoice-global-markup").value) || 0;
+                    if (!pct) return;
+                    setForm(f => {
+                      const items = (f.items || []).map(item => {
+                        const base = parseFloat(item.cost_price || item.price || 0);
+                        const newPrice = Math.round(base * (1 + pct / 100) * 100) / 100;
+                        return { ...item, price: newPrice, margin_percent: pct };
+                      });
+                      return { ...f, items, ...calcTotals(items) };
+                    });
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-md transition-colors whitespace-nowrap"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="text-xs text-slate-500 mb-1 block">Tags</label>
