@@ -24,7 +24,18 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
   const load = async () => {
     try {
       const data = await base44.entities.Notification.list("-created_date", 100);
-      setNotifications(data.filter(n => !n.acknowledged_by));
+      const unacknowledged = data.filter(n => !n.acknowledged_by);
+      // Deduplicate: group by title+type, keep the most recent, attach a count
+      const seen = new Map();
+      unacknowledged.forEach(n => {
+        const key = `${n.type}__${n.title}__${n.entity_id || ""}`;
+        if (!seen.has(key)) {
+          seen.set(key, { ...n, _dupCount: 1 });
+        } else {
+          seen.get(key)._dupCount += 1;
+        }
+      });
+      setNotifications([...seen.values()]);
     } catch (error) {
       if (!error.message?.includes('Rate limit')) console.error(error);
     }
@@ -149,6 +160,9 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
                   <div className="flex items-start justify-between gap-2">
                     <p className={`text-sm font-medium leading-tight truncate ${!n.is_read ? "text-foreground" : "text-muted-foreground"}`}>
                       {n.title}
+                      {n._dupCount > 1 && (
+                        <span className="ml-1.5 text-[10px] font-bold bg-muted text-muted-foreground rounded-full px-1.5 py-0.5">{n._dupCount}x</span>
+                      )}
                     </p>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       {!n.is_read && (
