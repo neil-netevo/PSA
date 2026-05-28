@@ -448,7 +448,6 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                 title={item.product_id ? "Double-click to view product details" : ""}>
                 <div className="col-span-5 space-y-1">
                    <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Product name" disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                   <Input value={item.short_description || ""} onChange={e => updateItem(idx, "short_description", e.target.value)} placeholder="Short description (optional)" disabled={isPaid} className="bg-white border-slate-300 text-slate-600 text-xs h-7" />
                    <Input value={item.notes || ""} onChange={e => updateItem(idx, "notes", e.target.value)} placeholder="Notes (optional)" disabled={isPaid} className="bg-white border-slate-300 text-slate-600 text-xs h-7" />
                 </div>
                 <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />

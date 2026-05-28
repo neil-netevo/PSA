@@ -315,7 +315,7 @@ export default function Invoices() {
         ${(inv.items || []).map(item => {
           const shortDesc = item.product_id ? getProductShortDesc(item.product_id) : null;
           const fullDesc = item.name || item.description || "";
-          return `<tr><td>${fullDesc}${shortDesc ? `<div class="desc-note">${shortDesc}</div>` : ""}</td><td>${item.qty || 1}</td><td>£${(item.price || 0).toFixed(2)}</td><td>${item.vat_rate || 20}%</td><td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td></tr>`;
+          return `<tr><td>${fullDesc}${item.notes ? `<div class="desc-note">${item.notes}</div>` : ""}</td><td>${item.qty || 1}</td><td>£${(item.price || 0).toFixed(2)}</td><td>${item.vat_rate || 20}%</td><td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td></tr>`;
         }).join("")}
       </table>
       <div style="text-align:right;margin-top:20px">

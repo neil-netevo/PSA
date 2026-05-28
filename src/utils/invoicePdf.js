@@ -83,7 +83,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           </tr>
           ${(inv.items || []).map(item => `
             <tr>
-              <td>${item.name || item.description || ""}</td>
+              <td>${item.name || item.description || ""}${item.notes ? `<div class="desc-note">${item.notes}</div>` : ""}</td>
               <td>${item.qty || 1}</td>
               <td>£${(item.price || 0).toFixed(2)}</td>
               <td>${item.vat_rate || 20}%</td>
