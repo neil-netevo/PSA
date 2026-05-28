@@ -461,8 +461,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                        theme="snow"
                        modules={{
                          toolbar: [
-                           ["bold", "italic", "underline"],
-                           [{ list: "ordered" }, { list: "bullet" }],
+                           ["bold", "italic", "underline", "clean"],
+                           [{ list: "bullet" }],
                            [{ indent: "-1" }, { indent: "+1" }],
                          ]
                        }}
