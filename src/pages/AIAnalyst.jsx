@@ -52,7 +52,7 @@ export default function AIAnalyst() {
   const loadConversations = async () => {
     try {
       const convs = await base44.agents.listConversations({ agent_name: "data_analyst" });
-      setConversations(convs || []);
+      setConversations((convs || []).filter(c => c.metadata?.name !== "__deleted__" && !c.metadata?.deleted));
     } catch {}
     setLoadingConvs(false);
   };
@@ -75,10 +75,11 @@ export default function AIAnalyst() {
 
   const deleteConversation = async (e, convId) => {
     e.stopPropagation();
+    if (!confirm("Delete this analysis thread?")) return;
+    setConversations(prev => prev.filter(c => c.id !== convId));
+    if (activeConvId === convId) { setActiveConvId(null); setMessages([]); }
     try {
-      await base44.agents.updateConversation(convId, { metadata: { deleted: true } });
-      setConversations(prev => prev.filter(c => c.id !== convId));
-      if (activeConvId === convId) { setActiveConvId(null); setMessages([]); }
+      await base44.agents.updateConversation(convId, { metadata: { deleted: true, name: "__deleted__" } });
     } catch {}
   };
 
@@ -113,7 +114,7 @@ export default function AIAnalyst() {
   };
 
   const activeConv = conversations.find(c => c.id === activeConvId);
-  const visibleConvs = conversations.filter(c => !c.metadata?.deleted);
+  const visibleConvs = conversations.filter(c => !c.metadata?.deleted && c.metadata?.name !== "__deleted__");
 
   return (
     <div className="flex h-full bg-background">
