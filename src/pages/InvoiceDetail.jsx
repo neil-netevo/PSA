@@ -584,7 +584,7 @@ export default function InvoiceDetail() {
                       <div key={idx} className="grid grid-cols-12 gap-2 text-sm">
                         <div className="col-span-6 text-foreground">
                           <div className="font-medium">{item.description || item.name}</div>
-                          {item.short_description && <div className="text-xs text-muted-foreground mt-0.5">{item.short_description}</div>}
+                          {item.notes && <div className="text-xs text-muted-foreground mt-0.5">{item.notes}</div>}
                         </div>
                         <div className="col-span-1 text-right text-muted-foreground">{item.qty || 1}</div>
                         <div className="col-span-2 text-right text-foreground">£{(item.price || item.unit_price || 0).toFixed(2)}</div>
