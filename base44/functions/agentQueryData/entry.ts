@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     'Ticket', 'Client', 'Invoice', 'Quote', 'Asset', 'Product',
     'Contract', 'ClientCommsLog', 'TimeLog', 'Appointment',
     'RecurringSchedule', 'TicketNote', 'CRMTask', 'ClientContact',
-    'PartsOrder', 'Sale', 'RMMAlert', 'Expense'
+    'PartsOrder', 'Sale', 'RMMAlert', 'Expense', 'AppSetting'
   ];
 
   if (!entity || !ALLOWED_ENTITIES.includes(entity)) {
