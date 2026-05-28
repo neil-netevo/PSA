@@ -11,27 +11,20 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Please provide a valid PCPartPicker URL' }, { status: 400 });
     }
 
-    // Fetch the page HTML
-    const pageRes = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36' }
-    });
-    const html = await pageRes.text();
-
-    // Use LLM to extract structured data from HTML
+    // Use LLM with web search to extract parts from the live page
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
-      prompt: `You are extracting PC parts list data from PCPartPicker HTML. 
-      
-Extract ALL parts from the parts table in this HTML. For each part, extract:
+      model: "gemini_3_flash",
+      add_context_from_internet: true,
+      prompt: `Visit this PCPartPicker build/list URL and extract all the selected PC parts from it: ${url}
+
+For each part that has an actual product selected (skip placeholder rows like "Choose A CPU"), extract:
 - component: the category (e.g. CPU, GPU, Motherboard, Memory, Storage, Case, Power Supply, Monitor, etc.)
 - name: the full product name
-- price: the numeric price in GBP or USD (whichever is shown, as a number, no currency symbol). If no price is shown, use 0.
-- vendor: the retailer/merchant name shown in the "Where" column or availability column (e.g. Amazon, Overclockers, Scan, etc.)
+- price: the numeric price shown (as a number, no currency symbol). Use 0 if no price is listed.
+- vendor: the retailer/merchant name shown (e.g. Amazon, Overclockers, Scan, etc.)
 - quantity: the quantity (default 1 if not shown)
 
-Return ONLY parts that have an actual product selected (skip rows that say "Choose A CPU" etc.). 
-
-HTML:
-${html.substring(0, 40000)}`,
+Also extract the total price and currency (GBP or USD).`,
       response_json_schema: {
         type: "object",
         properties: {
