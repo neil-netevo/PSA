@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Link, Loader2, CheckCircle2, Package, ShoppingCart } from "lucide-react";
+import { X, Link, Loader2, CheckCircle2, Package, ShoppingCart, ClipboardPaste, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function PCPartPickerImportModal({ clients, onClose, onImported }) {
   const [url, setUrl] = useState("");
+  const [pastedText, setPastedText] = useState("");
+  const [showPaste, setShowPaste] = useState(false);
   const [loading, setLoading] = useState(false);
   const [parts, setParts] = useState(null);
   const [currency, setCurrency] = useState("GBP");
@@ -15,31 +17,30 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
   const [selectedClientId, setSelectedClientId] = useState("");
 
   const fetchParts = async () => {
-    if (!url.trim()) return;
+    if (!url.trim() && !pastedText.trim()) return;
     setLoading(true);
     setError("");
     setParts(null);
-    try {
-      // Fetch the page content client-side first (PCPartPicker blocks server-side fetches)
-      let markdown = "";
-      try {
-        const pageRes = await fetch(`https://r.jina.ai/${url.trim()}`, {
-          headers: { "Accept": "text/plain" }
-        });
-        if (pageRes.ok) {
-          markdown = await pageRes.text();
-        }
-      } catch {}
 
-      const res = await base44.functions.invoke("parsePCPartPicker", { url: url.trim(), markdown });
+    try {
+      let html = "";
+
+      // If user pasted text/HTML, use that directly
+      if (pastedText.trim().length > 100) {
+        html = pastedText.trim();
+      }
+
+      const res = await base44.functions.invoke("parsePCPartPicker", {
+        url: url.trim() || "https://pcpartpicker.com/list/",
+        html
+      });
       const data = res.data;
       if (data.error) throw new Error(data.error);
       if (!data.parts || data.parts.length === 0) {
-        setError("No parts found. Make sure the build has products selected.");
+        setError("No parts found. Try pasting the plain text from the PCPartPicker 'Plain Text' button.");
       } else {
         setParts(data.parts);
         setCurrency(data.currency || "GBP");
-        // Select all by default
         const sel = {};
         data.parts.forEach((p, i) => { sel[i] = true; });
         setSelectedParts(sel);
@@ -82,7 +83,6 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
 
       const totals = calcTotals(items);
 
-      // Get next invoice number
       const numRes = await base44.functions.invoke("getNextInvoiceNumber", {});
       const invoiceNumber = numRes.data?.invoice_number || "";
 
@@ -110,10 +110,11 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
   const selectedCount = Object.values(selectedParts).filter(Boolean).length;
   const selectedItems = parts ? parts.filter((_, i) => selectedParts[i]).map(p => ({ price: p.price || 0, qty: p.quantity || 1 })) : [];
   const totals = selectedItems.length > 0 ? calcTotals(selectedItems) : null;
+  const symbol = currency === "USD" ? "$" : "£";
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl">
+      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-slate-200">
           <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
@@ -136,9 +137,35 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
                 className="pl-9 text-sm"
               />
             </div>
-            <Button onClick={fetchParts} disabled={loading || !url.trim()} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={fetchParts} disabled={loading || (!url.trim() && !pastedText.trim())} className="bg-blue-600 hover:bg-blue-700">
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Fetch Parts"}
             </Button>
+          </div>
+
+          {/* Paste plain text toggle */}
+          <div>
+            <button
+              onClick={() => setShowPaste(v => !v)}
+              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 transition-colors"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" />
+              Paste plain text instead (more reliable)
+              {showPaste ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
+            {showPaste && (
+              <div className="mt-2 space-y-1.5">
+                <p className="text-xs text-slate-500">
+                  On PCPartPicker, click <strong>Markup → Plain Text</strong>, copy all, then paste below:
+                </p>
+                <textarea
+                  value={pastedText}
+                  onChange={e => setPastedText(e.target.value)}
+                  rows={5}
+                  placeholder="Paste PCPartPicker plain text here..."
+                  className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-xs px-3 py-2 resize-none font-mono"
+                />
+              </div>
+            )}
           </div>
 
           {error && (
@@ -148,7 +175,7 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
           {loading && (
             <div className="flex items-center justify-center py-12 gap-3 text-slate-500">
               <Loader2 className="h-5 w-5 animate-spin" />
-              <span className="text-sm">Fetching and parsing parts list...</span>
+              <span className="text-sm">Parsing parts list...</span>
             </div>
           )}
 
@@ -197,7 +224,7 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
                           <td className="px-3 py-2 text-slate-800 font-medium">{p.name}</td>
                           <td className="px-3 py-2 text-xs text-slate-500">{p.vendor || "—"}</td>
                           <td className="px-3 py-2 text-right font-medium text-slate-900">
-                            {p.price > 0 ? `${currency === "USD" ? "$" : "£"}${(p.price).toFixed(2)}` : "—"}
+                            {p.price > 0 ? `${symbol}${(p.price).toFixed(2)}` : "—"}
                           </td>
                         </tr>
                       ))}
@@ -209,9 +236,9 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
               {/* Totals */}
               {totals && selectedCount > 0 && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm space-y-1">
-                  <div className="flex justify-between text-slate-600"><span>Subtotal ({selectedCount} parts)</span><span>£{totals.subtotal.toFixed(2)}</span></div>
-                  <div className="flex justify-between text-slate-600"><span>VAT (20%)</span><span>£{totals.vat_amount.toFixed(2)}</span></div>
-                  <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-1 mt-1"><span>Total</span><span>£{totals.total.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-slate-600"><span>Subtotal ({selectedCount} parts)</span><span>{symbol}{totals.subtotal.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-slate-600"><span>VAT (20%)</span><span>{symbol}{totals.vat_amount.toFixed(2)}</span></div>
+                  <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-1 mt-1"><span>Total</span><span>{symbol}{totals.total.toFixed(2)}</span></div>
                 </div>
               )}
             </>

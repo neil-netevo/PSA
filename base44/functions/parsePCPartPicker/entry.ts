@@ -6,44 +6,62 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { url, markdown } = await req.json();
+    const { url, html } = await req.json();
     if (!url || !url.includes('pcpartpicker.com')) {
       return Response.json({ error: 'Please provide a valid PCPartPicker URL' }, { status: 400 });
     }
 
-    // If markdown content was provided by the frontend (fetched client-side), use it directly.
-    // Otherwise fall back to web search via LLM.
     let prompt;
-    if (markdown && markdown.length > 100) {
-      prompt = `Extract all selected PC components from this PCPartPicker page content.
+    let useWebSearch = false;
 
-For each part that has an actual product (skip "Choose A ..." placeholders), extract:
-- component: category (CPU, GPU, Motherboard, Memory, Storage, Case, Power Supply, Monitor, etc.)
-- name: full product name
-- price: numeric price in £ (0 if not shown)
-- vendor: retailer name (Amazon UK, Overclockers, Scan, Box Limited, Ebuyer, etc.) - empty string if not shown
-- quantity: numeric quantity (1 if not shown)
+    if (html && html.length > 100) {
+      // Use the content provided by the frontend (plain text or HTML)
+      let contentForLLM = html;
+      if (html.length > 80000) {
+        const tableStart = html.indexOf('partlist__tdname');
+        const altStart = html.indexOf('td__name');
+        const found = Math.min(
+          tableStart > -1 ? tableStart : html.length,
+          altStart > -1 ? altStart : html.length
+        );
+        const start = Math.max(0, found - 1000);
+        contentForLLM = html.substring(start, start + 80000);
+      }
+      prompt = `Extract all selected PC components from this PCPartPicker content (may be HTML or plain text).
 
-Also extract total and currency ("GBP").
+For each component that has an actual product selected (skip "Choose A ..." placeholders), extract:
+- component: category label (CPU, GPU, Motherboard, Memory, Storage, Case, Power Supply, Monitor, CPU Cooler, Operating System, etc.)
+- name: full product name exactly as shown
+- price: numeric price (use final/total price shown for the item, 0 if not available). For PCPartPicker plain text format like "£269.99 @ Overclockers" extract 269.99.
+- vendor: retailer name (e.g. "Amazon UK", "Overclockers.co.uk", "Box Limited", "Scan", "Ebuyer") — empty string if not found
+- quantity: numeric quantity (default 1 if not shown)
 
-Page content:
-${markdown.substring(0, 50000)}`;
+Also extract:
+- total: numeric total shown at bottom (0 if not found)
+- currency: "GBP" if £ symbols present, "USD" if $ symbols, default "GBP"
+
+Content:
+${contentForLLM}`;
     } else {
-      prompt = `Visit this PCPartPicker build URL and extract all selected PC components: ${url}
+      // Fall back to web search with Gemini
+      useWebSearch = true;
+      prompt = `Please visit this PCPartPicker URL and extract the complete parts list from the page: ${url}
 
-For each part that has an actual product (skip "Choose A ..." placeholders), extract:
-- component: category (CPU, GPU, Motherboard, Memory, Storage, Case, Power Supply, Monitor, etc.)
-- name: full product name
-- price: numeric price (0 if not shown)
-- vendor: retailer name - empty string if not shown
-- quantity: numeric quantity (1 if not shown)
+For each selected component (skip "Choose A..." placeholders):
+- component: category name (CPU, GPU, Motherboard, Memory, Storage, Case, Power Supply, CPU Cooler, etc.)
+- name: exact full product name as shown on the page
+- price: numeric price shown in the Price column (0 if not shown)
+- vendor: retailer name shown (empty string if not shown)
+- quantity: 1 unless otherwise specified
 
-Also extract total and currency ("GBP" or "USD").`;
+Also return:
+- total: numeric total at bottom of list (0 if not shown)
+- currency: "GBP" or "USD"`;
     }
 
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
-      model: markdown ? undefined : "gemini_3_flash",
-      add_context_from_internet: markdown ? false : true,
+      model: useWebSearch ? "gemini_3_flash" : undefined,
+      add_context_from_internet: useWebSearch,
       prompt,
       response_json_schema: {
         type: "object",
@@ -67,8 +85,8 @@ Also extract total and currency ("GBP" or "USD").`;
       }
     });
 
-    if (!result || !Array.isArray(result.parts)) {
-      return Response.json({ error: 'Could not extract parts from the page. Make sure the URL is a saved PCPartPicker build with parts selected.' }, { status: 400 });
+    if (!result || !Array.isArray(result.parts) || result.parts.length === 0) {
+      return Response.json({ error: 'Could not extract parts. Make sure the URL is a saved PCPartPicker build with parts selected.' }, { status: 400 });
     }
 
     return Response.json({ parts: result.parts, total: result.total || 0, currency: result.currency || "GBP" });
