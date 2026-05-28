@@ -166,11 +166,12 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   };
 
   const save = async (andClose = false) => {
+    if (saving) return;
     setSaving(true);
     const dataToSave = { ...form, status: computeStatus(form) };
-    let savedId = invoice?.id;
-    if (invoice?.id) {
-      await base44.entities.Invoice.update(invoice.id, dataToSave);
+    let savedId = savedInvoiceId || invoice?.id;
+    if (savedId) {
+      await base44.entities.Invoice.update(savedId, dataToSave);
     } else {
       const created = await base44.entities.Invoice.create(dataToSave);
       savedId = created.id;
