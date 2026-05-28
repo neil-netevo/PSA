@@ -229,7 +229,7 @@ export default function Invoices() {
 
   const filtered = invoices
     .filter(i => !clientFilter || i.client_id === clientFilter)
-    .filter(i => !tagFilter || (i.tags || []).includes(tagFilter))
+    .filter(i => !tagFilter || (i.tags || []).some(t => t.toLowerCase() === tagFilter.toLowerCase()))
     .filter(i => {
       if (!isInPeriod(i.invoice_date)) return false;
       if (filterPeriod === "custom" && !isInCustomRange(i.invoice_date)) return false;
