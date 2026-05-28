@@ -10,7 +10,7 @@ Deno.serve(async (req) => {
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
   const body = await req.json();
-  const { entity, filters = {}, sort = '-created_date', limit = 200 } = body;
+  const { entity, filters = {}, sort = '-created_date', limit = 5000 } = body;
 
   const ALLOWED_ENTITIES = [
     'Ticket', 'Client', 'Invoice', 'Quote', 'Asset', 'Product',
