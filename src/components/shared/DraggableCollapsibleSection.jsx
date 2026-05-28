@@ -48,8 +48,6 @@ export default function DraggableCollapsibleSection({
   return (
     <div 
       className={`border-b border-border bg-background ${isDragging ? 'opacity-50 bg-muted/50' : ''}`}
-      draggable
-      onDragStart={(e) => onDragStart && onDragStart(e, sectionId)}
       onDragOver={(e) => onDragOver && onDragOver(e, sectionId)}
       onDrop={(e) => onDrop && onDrop(e, sectionId)}
     >
@@ -57,6 +55,8 @@ export default function DraggableCollapsibleSection({
         <div 
           className="w-8 h-8 flex items-center justify-center text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing"
           title="Drag to reorder"
+          draggable
+          onDragStart={(e) => onDragStart && onDragStart(e, sectionId)}
         >
           <GripVertical className="h-4 w-4" />
         </div>
