@@ -27,7 +27,6 @@
     "button_links": {
       "type": "array",
       "title": "Button Links",
-      "description": "Custom buttons to include in the email",
       "items": {
         "type": "object",
         "properties": {
@@ -53,20 +52,19 @@
     },
     "auto_trigger_ticket_type": {
       "type": "string",
-      "title": "Auto-Trigger Ticket Type Filter",
-      "description": "Only trigger for this ticket type. Leave blank for all types."
+      "title": "Auto-Trigger Ticket Type Filter"
+    },
+    "auto_trigger_tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Auto-Trigger Ticket Tags Filter"
     },
     "auto_trigger_delay_hours": {
       "type": "number",
       "title": "Delay (hours) after trigger",
       "default": 0
-    },
-    "tags": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "title": "Tags"
     },
     "is_active": {
       "type": "boolean",

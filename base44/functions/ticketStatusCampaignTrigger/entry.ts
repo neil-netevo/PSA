@@ -36,6 +36,18 @@ Deno.serve(async (req) => {
       continue;
     }
 
+    // If template has tag filters, ticket must have ALL specified tags
+    if (template.auto_trigger_tags?.length > 0) {
+      const ticketTags = ticket.tags || [];
+      const hasAllTags = template.auto_trigger_tags.every(tag =>
+        ticketTags.some(t => t.toLowerCase() === tag.toLowerCase())
+      );
+      if (!hasAllTags) {
+        results.push({ template: template.name, skipped: true, reason: `Ticket tag mismatch` });
+        continue;
+      }
+    }
+
     const delayHours = template.auto_trigger_delay_hours || 0;
     if (delayHours > 0) {
       results.push({ template: template.name, skipped: true, reason: `Delay ${delayHours}h — send manually` });

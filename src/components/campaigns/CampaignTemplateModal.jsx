@@ -64,6 +64,7 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
     auto_trigger_status: "",
     auto_trigger_ticket_type: "",
     auto_trigger_delay_hours: 0,
+    auto_trigger_tags: [],
     is_active: true,
     ...template,
   });
@@ -275,17 +276,16 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
                   onChange={e => set("auto_trigger_delay_hours", Number(e.target.value))} />
                 <p className="text-xs text-muted-foreground mt-1">Set to 0 to send immediately</p>
               </div>
+              <div className="md:col-span-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Only for tickets with tag (optional)</label>
+                <TagInput
+                  entityType="ticket"
+                  tags={form.auto_trigger_tags || []}
+                  onChange={tags => set("auto_trigger_tags", tags)}
+                />
+                <p className="text-xs text-muted-foreground mt-1">Leave blank to trigger for any ticket regardless of tags</p>
+              </div>
             </div>
-          </div>
-
-          {/* Tags */}
-          <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Tags</label>
-            <TagInput
-              entityType="campaign_template"
-              tags={form.tags || []}
-              onChange={tags => set("tags", tags)}
-            />
           </div>
 
           <label className="flex items-center gap-2 cursor-pointer">
