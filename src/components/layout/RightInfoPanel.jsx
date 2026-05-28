@@ -299,12 +299,19 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   useEffect(() => {
     const load = async () => {
       try {
-        const data = await base44.entities.ClientCommsLog.filter({ channel: "Phone Call" }, "-sent_at", 5);
+        const data = await base44.entities.ClientCommsLog.filter({ channel: "Phone Call" }, "-sent_at", 50);
+        // Deduplicate by phone number — keep most recent call per unique caller
+        const seen = new Map();
+        for (const log of data) {
+          const key = log.call_ref || (log.subject || log.body || "").match(/(\+?[\d]{7,})/)?.[1] || log.id;
+          if (!seen.has(key)) seen.set(key, log);
+        }
+        const deduped = Array.from(seen.values()).slice(0, 5);
         setLastCalls(prev => {
-          if (data.length > 0 && prev.length > 0 && data[0]?.id !== prev[0]?.id) triggerFlash("lastCalls");
-          else if (data.length > prev.length && prevCounts.current.lastCalls > 0) triggerFlash("lastCalls");
-          prevCounts.current.lastCalls = data.length;
-          return data;
+          if (deduped.length > 0 && prev.length > 0 && deduped[0]?.id !== prev[0]?.id) triggerFlash("lastCalls");
+          else if (deduped.length > prev.length && prevCounts.current.lastCalls > 0) triggerFlash("lastCalls");
+          prevCounts.current.lastCalls = deduped.length;
+          return deduped;
         });
       } catch {}
     };
