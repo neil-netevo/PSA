@@ -82,6 +82,13 @@
       "type": "string",
       "title": "Notes"
     },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    },
     "source_type": {
       "type": "string",
       "title": "Source",
