@@ -1093,11 +1093,63 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
      }
 
      const existingId = ticket?.id || savedTicketIdRef.current;
+     const isNewTicket = !existingId;
+     let savedTicketId = existingId;
      if (existingId) {
        await base44.entities.Ticket.update(existingId, data);
      } else {
        const created = await base44.entities.Ticket.create(data);
        savedTicketIdRef.current = created.id;
+       savedTicketId = created.id;
+     }
+
+     // Send welcome SMS for new tickets if client has a mobile number
+     if (isNewTicket && client?.mobile) {
+       try {
+         // Fetch contact details from AppSettings
+         const settings = await base44.entities.AppSetting.filter({ category: "company" });
+         const getSetting = (key) => settings.find(s => s.key === key)?.value || "";
+         const companyPhone = getSetting("company_phone") || getSetting("phone") || "";
+         const companyEmail = getSetting("company_email") || getSetting("email") || "";
+         const companyName = getSetting("company_name") || getSetting("name") || "clickIT";
+         const companyWebsite = getSetting("company_website") || getSetting("website") || "";
+
+         // Build accessories summary
+         const accessoriesInfo = data.custom_fields?.accessories_info || {};
+         const accList = [
+           ...(accessoriesInfo.bags || []),
+           ...(accessoriesInfo.accessories || []),
+         ];
+         const accText = accList.length > 0 ? `\nItems left with us: ${accList.join(", ")}` : "";
+         if (accessoriesInfo.notes) {
+           // already appended via accList or add notes
+         }
+         const accNotes = accessoriesInfo.notes ? `\nNotes: ${accessoriesInfo.notes}` : "";
+
+         // Build parts summary
+         const parts = data.parts || [];
+         const partsText = parts.length > 0
+           ? `\nServices/Parts: ${parts.map(p => `${p.name}${p.qty && p.qty !== 1 ? ` x${p.qty}` : ""}`).join(", ")}`
+           : "";
+
+         const contactLine = [
+           companyPhone ? `📞 ${companyPhone}` : "",
+           companyEmail ? `✉ ${companyEmail}` : "",
+           companyWebsite ? `🌐 ${companyWebsite}` : "",
+         ].filter(Boolean).join("  ");
+
+         const firstName = client.first_name || client.company_name || "there";
+         const message = `Hi ${firstName}, thanks for bringing your device to ${companyName}! 🛠️\n\nTicket: #${data.ticket_number}\nDevice: ${data.title}${partsText}${accText}${accNotes}\n\nWe'll keep you updated on progress. Any questions, get in touch:\n${contactLine}\n\nThanks, ${companyName}`;
+
+         await base44.functions.invoke("sendTicketSMS", {
+           to: client.mobile,
+           message,
+           ticket_id: savedTicketId,
+           client_id: client.id,
+         });
+       } catch (err) {
+         console.warn("Welcome SMS failed:", err.message);
+       }
      }
 
      // Send SMS notification if status changed
