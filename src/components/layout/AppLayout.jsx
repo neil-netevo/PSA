@@ -469,6 +469,7 @@ export default function AppLayout() {
         <main className={`flex-1 overflow-y-auto bg-background ${hasWindows ? "pb-[38px]" : ""}`}>
           <Outlet />
         </main>
+        <RecordWindowManager />
       </div>
       <RightInfoPanel clients={clients} currentUser={currentUser} />
       </div>
