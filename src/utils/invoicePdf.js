@@ -86,7 +86,7 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
               <td>
                 ${item.name || item.description || ""}
                 ${item.short_description ? `<div class="desc-note">${item.short_description}</div>` : ""}
-                ${item.notes ? `<div class="desc-note" style="margin-top:4px;">${item.notes}</div>` : ""}
+                ${item.notes && !item.hide_notes_from_pdf ? `<div class="desc-note" style="margin-top:4px;">${item.notes}</div>` : ""}
               </td>
               <td>${item.qty || 1}</td>
               <td>£${(item.price || 0).toFixed(2)}</td>

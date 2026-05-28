@@ -470,6 +470,18 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                        placeholder="Notes (optional)..."
                      />
                    </div>
+                   {(item.notes && item.notes !== "<p><br></p>") && (
+                     <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer mt-1 select-none">
+                       <input
+                         type="checkbox"
+                         checked={!!item.hide_notes_from_pdf}
+                         onChange={e => updateItem(idx, "hide_notes_from_pdf", e.target.checked)}
+                         disabled={isPaid}
+                         className="rounded"
+                       />
+                       Hide notes from PDF
+                     </label>
+                   )}
                 </div>
                 <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
                 <Input type="number" step="0.01"

@@ -31,7 +31,7 @@ function getClients() {
   return _clientCachePromise;
 }
 
-export default function ClientSearchPicker({ selectedClient, onSelect, placeholder = "Search clients by name, email or phone..." }) {
+export default function ClientSearchPicker({ selectedClient, onSelect, placeholder = "Search clients by name, email or phone...", disabled = false }) {
   const [clients, setClients] = useState(_clientCache || []);
   const [clientSearch, setClientSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -123,9 +123,11 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
           {contactName && displayName !== contactName && <p className="text-xs text-green-700">{contactName}</p>}
           {email && <p className="text-xs text-green-600">{email}</p>}
         </div>
-        <button onClick={handleClear} className="text-green-600 hover:text-green-800 flex-shrink-0">
-          <X className="w-4 h-4" />
-        </button>
+        {!disabled && (
+          <button onClick={handleClear} className="text-green-600 hover:text-green-800 flex-shrink-0">
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
     );
   }
@@ -137,10 +139,11 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
         <Input
           ref={searchRef}
           value={clientSearch}
-          onChange={e => { setClientSearch(e.target.value); setShowDropdown(true); }}
-          onFocus={() => setShowDropdown(true)}
+          onChange={e => { if (!disabled) { setClientSearch(e.target.value); setShowDropdown(true); } }}
+          onFocus={() => { if (!disabled) setShowDropdown(true); }}
           placeholder={loading ? "Loading clients..." : placeholder}
           className="h-11 pl-9"
+          disabled={disabled}
         />
         {showDropdown && debouncedSearch.length > 0 && (
           <div ref={dropdownRef} className="absolute z-50 top-full mt-1 left-0 right-0 bg-card border border-border rounded-xl shadow-xl overflow-hidden max-h-72 overflow-y-auto">
