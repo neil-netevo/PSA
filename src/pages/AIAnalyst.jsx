@@ -17,6 +17,9 @@ const SUGGESTED_PROMPTS = [
 
 export default function AIAnalyst() {
   const [conversations, setConversations] = useState([]);
+  const [deletedIds, setDeletedIds] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem("ai_analyst_deleted") || "[]")); } catch { return new Set(); }
+  });
   const [activeConvId, setActiveConvId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -49,10 +52,11 @@ export default function AIAnalyst() {
     return () => unsub();
   }, [activeConvId]);
 
-  const loadConversations = async () => {
+  const loadConversations = async (currentDeletedIds) => {
     try {
+      const ids = currentDeletedIds || deletedIds;
       const convs = await base44.agents.listConversations({ agent_name: "data_analyst" });
-      setConversations((convs || []).filter(c => c.metadata?.name !== "__deleted__" && !c.metadata?.deleted));
+      setConversations((convs || []).filter(c => !ids.has(c.id) && c.metadata?.name !== "__deleted__" && !c.metadata?.deleted));
     } catch {}
     setLoadingConvs(false);
   };
@@ -76,6 +80,9 @@ export default function AIAnalyst() {
   const deleteConversation = async (e, convId) => {
     e.stopPropagation();
     if (!confirm("Delete this analysis thread?")) return;
+    const newDeleted = new Set([...deletedIds, convId]);
+    setDeletedIds(newDeleted);
+    localStorage.setItem("ai_analyst_deleted", JSON.stringify([...newDeleted]));
     setConversations(prev => prev.filter(c => c.id !== convId));
     if (activeConvId === convId) { setActiveConvId(null); setMessages([]); }
     try {
@@ -103,7 +110,7 @@ export default function AIAnalyst() {
     const conv = await base44.agents.getConversation(convId);
     await base44.agents.addMessage(conv, { role: "user", content: msg });
     // loading will be cleared by the subscription callback when agent responds
-    loadConversations();
+    loadConversations(deletedIds);
   };
 
   const renameConversation = async (convId, newName) => {
