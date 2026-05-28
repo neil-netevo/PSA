@@ -11,6 +11,7 @@ import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
   RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X, Printer
 } from "lucide-react";
+import TagInput from "@/components/shared/TagInput";
 import { formatDate } from "@/lib/utils";
 import { printInvoiceReceipt } from "@/utils/invoiceReceiptPrint";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
@@ -524,6 +525,10 @@ export default function InvoiceDetail() {
                     <div>
                       <label className="text-xs font-medium text-muted-foreground mb-1 block">Amount Paid</label>
                       <Input type="number" value={invoice.amount_paid || 0} onChange={e => setInvoice(inv => ({ ...inv, amount_paid: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
+                    </div>
+                    <div className="col-span-2 md:col-span-4">
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Tags</label>
+                      <TagInput entityType="invoice" value={invoice.tags || []} onChange={v => setInvoice(inv => ({ ...inv, tags: v }))} placeholder="Add tags..." />
                     </div>
                   </div>
                 )}
