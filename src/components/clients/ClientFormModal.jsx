@@ -93,7 +93,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
     if (client?.id) {
       await base44.entities.Client.update(client.id, sanitized);
       setSaving(false);
-      if (andClose) onSave();
+      onSave(null, { andClose });
     } else {
       let ref = sanitized.client_ref;
       if (!ref) {

@@ -110,10 +110,10 @@ export default function ClientDetail() {
     );
   }
 
-  const handleSave = (updated) => {
+  const handleSave = (updated, opts) => {
     if (updated) setClient(prev => ({ ...prev, ...updated }));
     else base44.entities.Client.get(id).then(setClient);
-    setEditing(false);
+    if (opts?.andClose !== false) setEditing(false);
   };
 
   const handleCancel = () => {

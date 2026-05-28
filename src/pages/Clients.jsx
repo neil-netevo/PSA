@@ -560,6 +560,10 @@ export default function Clients() {
           allClients={clients}
           onClose={() => setShowModal(false)}
           onSave={(created, opts) => {
+            if (opts?.andClose === false) {
+              load();
+              return;
+            }
             setShowModal(false);
             load();
             if (opts?.openNewTicket && created?.id) {
