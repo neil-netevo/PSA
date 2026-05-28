@@ -9,7 +9,7 @@ import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibl
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
-  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X, Printer
+  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X, Printer, Copy
 } from "lucide-react";
 import TagInput from "@/components/shared/TagInput";
 import { formatDate } from "@/lib/utils";
@@ -315,6 +315,30 @@ export default function InvoiceDetail() {
     alert("Invoice email sent with PDF!");
   };
 
+  const cloneInvoice = async () => {
+    if (!invoice) return;
+    setSaving(true);
+    const nextNumResult = await base44.functions.invoke("getNextInvoiceNumber", {}).catch(() => null);
+    const nextNum = nextNumResult?.data?.invoice_number || `INV${Date.now().toString().slice(-6)}`;
+    const cloned = await base44.entities.Invoice.create({
+      client_id: invoice.client_id,
+      invoice_number: nextNum,
+      invoice_date: new Date().toISOString().split("T")[0],
+      due_date: invoice.due_date,
+      status: "Draft",
+      items: invoice.items || [],
+      subtotal: invoice.subtotal || 0,
+      vat_amount: invoice.vat_amount || 0,
+      total: invoice.total || 0,
+      payment_terms: invoice.payment_terms || "",
+      notes: invoice.notes || "",
+      tags: invoice.tags || [],
+      source_type: invoice.source_type || "Manual",
+    });
+    setSaving(false);
+    navigate(`/invoices/${cloned.id}`);
+  };
+
   const checkScroll = useCallback(() => {
     const el = scrollBodyRef.current;
     if (!el) return;
@@ -418,6 +442,9 @@ export default function InvoiceDetail() {
                 <Link2 className="h-3.5 w-3.5" /> Link Ticket
               </Button>
             )}
+            <Button onClick={cloneInvoice} disabled={saving} size="sm" variant="outline" className="border-amber-500 text-amber-600 hover:bg-amber-50 gap-1.5">
+              <Copy className="h-3.5 w-3.5" /> Clone
+            </Button>
             <Button onClick={() => setShowEditModal(true)} size="sm" variant="outline" className="gap-1.5">
               Edit
             </Button>
