@@ -1300,7 +1300,7 @@ export default function TicketDetail() {
               size="sm"
               title="Minimise to taskbar"
               className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => { recordWindowStore.open("Ticket", ticket); recordWindowStore.minimizeLatest(); navigate("/tickets"); }}
+              onClick={() => { const winId = recordWindowStore.open("Ticket", ticket); recordWindowStore.minimize(winId); navigate("/tickets"); }}
             >
               <Minus className="h-4 w-4" />
             </Button>

@@ -385,7 +385,7 @@ export default function InvoiceDetail() {
               size="sm"
               title="Minimise to taskbar"
               className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => { recordWindowStore.open("Invoice", invoice); recordWindowStore.minimizeLatest(); navigate("/invoices"); }}
+              onClick={() => { const winId = recordWindowStore.open("Invoice", invoice); recordWindowStore.minimize(winId); navigate("/invoices"); }}
             >
               <Minus className="h-4 w-4" />
             </Button>

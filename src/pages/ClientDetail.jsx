@@ -134,7 +134,7 @@ export default function ClientDetail() {
               size="sm"
               title="Minimise to taskbar"
               className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => { recordWindowStore.open("Client", client); recordWindowStore.minimizeLatest(); navigate("/clients"); }}
+              onClick={() => { const winId = recordWindowStore.open("Client", client); recordWindowStore.minimize(winId); navigate("/clients"); }}
             >
               <Minus className="h-4 w-4" />
             </Button>
@@ -268,7 +268,7 @@ export default function ClientDetail() {
                           <span className="text-xs text-muted-foreground">{selectedTicketIds.length} selected</span>
                           <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => {
                             const sel = tickets.filter(t => selectedTicketIds.includes(t.id));
-                            sel.forEach(t => { recordWindowStore.open("Ticket", t); recordWindowStore.minimizeLatest(); });
+                            sel.forEach(t => { const wId = recordWindowStore.open("Ticket", t); recordWindowStore.minimize(wId); });
                             setSelectedTicketIds([]);
                           }}>
                             <ExternalLink className="h-3.5 w-3.5" /> Open in Taskbar
