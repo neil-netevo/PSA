@@ -20,7 +20,18 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
     setError("");
     setParts(null);
     try {
-      const res = await base44.functions.invoke("parsePCPartPicker", { url: url.trim() });
+      // Fetch the page content client-side first (PCPartPicker blocks server-side fetches)
+      let markdown = "";
+      try {
+        const pageRes = await fetch(`https://r.jina.ai/${url.trim()}`, {
+          headers: { "Accept": "text/plain" }
+        });
+        if (pageRes.ok) {
+          markdown = await pageRes.text();
+        }
+      } catch {}
+
+      const res = await base44.functions.invoke("parsePCPartPicker", { url: url.trim(), markdown });
       const data = res.data;
       if (data.error) throw new Error(data.error);
       if (!data.parts || data.parts.length === 0) {

@@ -6,25 +6,45 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { url } = await req.json();
+    const { url, markdown } = await req.json();
     if (!url || !url.includes('pcpartpicker.com')) {
       return Response.json({ error: 'Please provide a valid PCPartPicker URL' }, { status: 400 });
     }
 
-    // Use LLM with web search to extract parts from the live page
+    // If markdown content was provided by the frontend (fetched client-side), use it directly.
+    // Otherwise fall back to web search via LLM.
+    let prompt;
+    if (markdown && markdown.length > 100) {
+      prompt = `Extract all selected PC components from this PCPartPicker page content.
+
+For each part that has an actual product (skip "Choose A ..." placeholders), extract:
+- component: category (CPU, GPU, Motherboard, Memory, Storage, Case, Power Supply, Monitor, etc.)
+- name: full product name
+- price: numeric price in £ (0 if not shown)
+- vendor: retailer name (Amazon UK, Overclockers, Scan, Box Limited, Ebuyer, etc.) - empty string if not shown
+- quantity: numeric quantity (1 if not shown)
+
+Also extract total and currency ("GBP").
+
+Page content:
+${markdown.substring(0, 50000)}`;
+    } else {
+      prompt = `Visit this PCPartPicker build URL and extract all selected PC components: ${url}
+
+For each part that has an actual product (skip "Choose A ..." placeholders), extract:
+- component: category (CPU, GPU, Motherboard, Memory, Storage, Case, Power Supply, Monitor, etc.)
+- name: full product name
+- price: numeric price (0 if not shown)
+- vendor: retailer name - empty string if not shown
+- quantity: numeric quantity (1 if not shown)
+
+Also extract total and currency ("GBP" or "USD").`;
+    }
+
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
-      model: "gemini_3_flash",
-      add_context_from_internet: true,
-      prompt: `Visit this PCPartPicker build/list URL and extract all the selected PC parts from it: ${url}
-
-For each part that has an actual product selected (skip placeholder rows like "Choose A CPU"), extract:
-- component: the category (e.g. CPU, GPU, Motherboard, Memory, Storage, Case, Power Supply, Monitor, etc.)
-- name: the full product name
-- price: the numeric price shown (as a number, no currency symbol). Use 0 if no price is listed.
-- vendor: the retailer/merchant name shown (e.g. Amazon, Overclockers, Scan, etc.)
-- quantity: the quantity (default 1 if not shown)
-
-Also extract the total price and currency (GBP or USD).`,
+      model: markdown ? undefined : "gemini_3_flash",
+      add_context_from_internet: markdown ? false : true,
+      prompt,
       response_json_schema: {
         type: "object",
         properties: {
@@ -47,7 +67,11 @@ Also extract the total price and currency (GBP or USD).`,
       }
     });
 
-    return Response.json({ parts: result.parts || [], total: result.total || 0, currency: result.currency || "GBP" });
+    if (!result || !Array.isArray(result.parts)) {
+      return Response.json({ error: 'Could not extract parts from the page. Make sure the URL is a saved PCPartPicker build with parts selected.' }, { status: 400 });
+    }
+
+    return Response.json({ parts: result.parts, total: result.total || 0, currency: result.currency || "GBP" });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
