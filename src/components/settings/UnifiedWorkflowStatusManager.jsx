@@ -207,6 +207,92 @@ function StepDetailEditor({ step, onSave, onClose }) {
   );
 }
 
+function NewWorkflowModal({ workflows, onClose, onCreate }) {
+  const [mode, setMode] = useState("new"); // "new" | "clone"
+  const [name, setName] = useState("");
+  const [ticketType, setTicketType] = useState(TICKET_TYPES[0]);
+  const [cloneFrom, setCloneFrom] = useState(workflows[0]?.id || "");
+  const [saving, setSaving] = useState(false);
+
+  const handle = async () => {
+    if (!name.trim()) return;
+    setSaving(true);
+    let steps;
+    if (mode === "clone") {
+      const source = workflows.find(w => w.id === cloneFrom);
+      steps = (source?.steps || []).map(s => ({ ...s }));
+    } else {
+      steps = DEFAULT_STATUSES.map((status, i) => ({
+        order: i + 1, name: status.name, color: status.color,
+        pauses_sla: status.pauses_sla, is_closed: status.is_closed
+      }));
+    }
+    const w = await base44.entities.WorkflowTemplate.create({
+      name: name.trim(), ticket_type: ticketType, is_active: true, steps
+    });
+    setSaving(false);
+    onCreate(w);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-xl">
+        <div className="flex items-center justify-between p-4 border-b border-border">
+          <h2 className="text-base font-semibold text-foreground">New Workflow</h2>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="p-4 space-y-4">
+          {/* Mode toggle */}
+          <div className="flex gap-2">
+            <button onClick={() => setMode("new")}
+              className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${mode === "new" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:bg-muted"}`}>
+              <Plus className="h-4 w-4 inline mr-1.5" />Create New
+            </button>
+            <button onClick={() => setMode("clone")}
+              className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${mode === "clone" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:bg-muted"}`}>
+              <Copy className="h-4 w-4 inline mr-1.5" />Clone Existing
+            </button>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Workflow Name</label>
+            <Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Workshop Express Repair" autoFocus
+              onKeyDown={e => e.key === "Enter" && handle()} />
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>
+            <select value={ticketType} onChange={e => setTicketType(e.target.value)}
+              className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+              {TICKET_TYPES.map(t => <option key={t}>{t}</option>)}
+            </select>
+          </div>
+
+          {mode === "clone" && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Clone steps from</label>
+              <select value={cloneFrom} onChange={e => setCloneFrom(e.target.value)}
+                className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+                {workflows.map(w => <option key={w.id} value={w.id}>{w.name} ({w.ticket_type}) — {(w.steps||[]).length} steps</option>)}
+              </select>
+            </div>
+          )}
+
+          {mode === "new" && (
+            <p className="text-xs text-muted-foreground">Will be pre-populated with the default statuses (New, Assigned, In Progress…) which you can then customise.</p>
+          )}
+        </div>
+        <div className="p-4 border-t border-border flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handle} disabled={saving || !name.trim()} className="bg-primary hover:bg-primary/90">
+            {saving ? "Creating…" : mode === "clone" ? "Clone & Create" : "Create Workflow"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function UnifiedWorkflowStatusManager() {
   const [workflows, setWorkflows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -217,6 +303,7 @@ export default function UnifiedWorkflowStatusManager() {
   const [expandedDetails, setExpandedDetails] = useState({}); // key: `${workflowId}-${idx}`
   const [editingWorkflowName, setEditingWorkflowName] = useState(null);
   const [workflowNameValue, setWorkflowNameValue] = useState("");
+  const [showNewModal, setShowNewModal] = useState(false);
 
   const load = () => {
     base44.entities.WorkflowTemplate.list().then(w => {
@@ -346,16 +433,29 @@ export default function UnifiedWorkflowStatusManager() {
 
   return (
     <div className="space-y-4">
+      {showNewModal && (
+        <NewWorkflowModal
+          workflows={workflows}
+          onClose={() => setShowNewModal(false)}
+          onCreate={(w) => { setWorkflows(prev => [...prev, w]); setExpanded(w.id); setShowNewModal(false); }}
+        />
+      )}
+
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold text-foreground">Workflow & Status Manager</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Define workflows with custom statuses, colors, and conditions for each ticket type.</p>
         </div>
-        {missingTypes.length > 0 && (
-          <Button size="sm" className="bg-primary hover:bg-primary/90 gap-1" onClick={createDefaults}>
-            <Plus className="h-4 w-4" /> Create Default Workflows
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => setShowNewModal(true)}>
+            <Plus className="h-4 w-4" /> New Workflow
           </Button>
-        )}
+          {missingTypes.length > 0 && (
+            <Button size="sm" className="bg-primary hover:bg-primary/90 gap-1" onClick={createDefaults}>
+              <Plus className="h-4 w-4" /> Create Default Workflows
+            </Button>
+          )}
+        </div>
       </div>
 
       {missingTypes.length > 0 && (
