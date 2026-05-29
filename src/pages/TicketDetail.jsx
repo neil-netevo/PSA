@@ -1497,9 +1497,7 @@ export default function TicketDetail() {
           {sectionOrder.map(sectionId => {
             if ((sectionId === "ticket_intake" || sectionId === "ticket_accessories") && ticket.ticket_type !== "Workshop Repair") return null;
 
-            // Quote/build sections only for Projects type
-            const isProjectType = ["Projects", "Onboarding"].includes(ticket.ticket_type);
-            if (["ticket_quote", "ticket_supplier_orders", "ticket_build_test"].includes(sectionId) && !isProjectType) return null;
+            // (no type restriction — quote/build/supplier sections visible for all ticket types)
             
             const config = {
               ticket_quote: { icon: FileText, title: "Quote", color: "text-blue-500", defaultOpen: true },
@@ -1522,7 +1520,7 @@ export default function TicketDetail() {
             const badge = sectionId === "ticket_quote" ? (linkedQuoteIds.length > 0 ? `${linkedQuoteIds.length} quote${linkedQuoteIds.length !== 1 ? "s" : ""}` : "No quotes linked") :
               sectionId === "ticket_parts" ? 
               `${(ticket.parts || []).length} part${(ticket.parts || []).length !== 1 ? "s" : ""} · £${(ticket.parts || []).reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0).toFixed(2)}` :
-              sectionId === "ticket_supplier_orders" ? (linkedInvoices.length > 0 ? "Manage orders per supplier" : "Raise invoice first") :
+              sectionId === "ticket_supplier_orders" ? (linkedInvoices.length > 0 ? "Manage orders per supplier" : "No invoice yet") :
               sectionId === "ticket_build_test" ? (ticket.custom_fields?.build_phases ? "In progress" : "Not started") :
               sectionId === "ticket_accessories" ? (accessoriesList.length > 0 ? `${accessoriesList.length} item${accessoriesList.length !== 1 ? "s" : ""}` : "None") :
               sectionId === "ticket_intake" ? (intakeFormExists ? "Signed" : "Signature required") :
