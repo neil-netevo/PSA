@@ -236,6 +236,46 @@ Deno.serve(async (req) => {
 
       const createdInvoice = await base44.asServiceRole.entities.Invoice.create(newInvoice);
 
+      // Auto-apply available client credit if configured
+      if (schedule.auto_apply_credit && schedule.client_id && total > 0) {
+        try {
+          const [availCredits, partialCredits] = await Promise.all([
+            base44.asServiceRole.entities.ClientCredit.filter({ client_id: schedule.client_id, status: 'Available' }),
+            base44.asServiceRole.entities.ClientCredit.filter({ client_id: schedule.client_id, status: 'Partially Used' }),
+          ]);
+          const credits = [...availCredits, ...partialCredits].filter(c => (c.amount - (c.amount_used || 0)) > 0);
+          const totalAvailableCredit = credits.reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
+
+          if (totalAvailableCredit > 0) {
+            const creditToApply = Math.min(totalAvailableCredit, total);
+            const payments = [{ id: `pay_${Date.now()}_cr`, payment_type: 'Credit', amount: creditToApply, payment_date: today, reference: 'Auto-applied account credit (recurring schedule)' }];
+            const newAmountPaid = Math.round(creditToApply * 100) / 100;
+            const newStatus = newAmountPaid >= total ? 'Paid' : 'Partial';
+
+            await base44.asServiceRole.entities.Invoice.update(createdInvoice.id, { payments, amount_paid: newAmountPaid, status: newStatus });
+            createdInvoice.payments = payments;
+            createdInvoice.amount_paid = newAmountPaid;
+            createdInvoice.status = newStatus;
+
+            // Deduct from credit records oldest first
+            let remaining = creditToApply;
+            for (const cr of credits) {
+              if (remaining <= 0) break;
+              const crAvail = cr.amount - (cr.amount_used || 0);
+              const toDeduct = Math.min(remaining, crAvail);
+              const newUsed = (cr.amount_used || 0) + toDeduct;
+              await base44.asServiceRole.entities.ClientCredit.update(cr.id, {
+                amount_used: newUsed,
+                status: newUsed >= cr.amount ? 'Fully Used' : 'Partially Used',
+              });
+              remaining -= toDeduct;
+            }
+          }
+        } catch (creditErr) {
+          console.error('Failed to auto-apply credit:', creditErr.message);
+        }
+      }
+
       // Send email notification
       if (schedule.send_notification && schedule.notify_email) {
         try {

@@ -46,6 +46,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     discount_type: schedule?.discount_type || "none",
     discount_value: schedule?.discount_value || 0,
     keep_prices_updated: schedule?.keep_prices_updated ?? false,
+    auto_apply_credit: schedule?.auto_apply_credit ?? false,
     // Ticket-specific fields
     ticket_template: schedule?.ticket_template || {
       title: "",
@@ -370,20 +371,35 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
               )}
 
               {form.line_items.length > 0 && (
-                <div className={`border rounded-lg p-3 space-y-1 ${form.keep_prices_updated ? "border-amber-300 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-700/40" : "border-border bg-muted/30"}`}>
-                  <div className="flex items-start gap-2.5">
-                    <input type="checkbox" id="keep_prices_updated" checked={form.keep_prices_updated} onChange={e => set('keep_prices_updated', e.target.checked)} className="rounded mt-0.5" />
-                    <div>
-                      <label htmlFor="keep_prices_updated" className="text-sm font-medium text-foreground cursor-pointer">Keep prices up to date</label>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {form.keep_prices_updated ? "Each generated invoice will use the current product sell price at that time." : `Each generated invoice will use the prices captured now (£${totals.total.toFixed(2)} total).`}
-                      </p>
+                <div className="space-y-2">
+                  <div className={`border rounded-lg p-3 space-y-1 ${form.keep_prices_updated ? "border-amber-300 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-700/40" : "border-border bg-muted/30"}`}>
+                    <div className="flex items-start gap-2.5">
+                      <input type="checkbox" id="keep_prices_updated" checked={form.keep_prices_updated} onChange={e => set('keep_prices_updated', e.target.checked)} className="rounded mt-0.5" />
+                      <div>
+                        <label htmlFor="keep_prices_updated" className="text-sm font-medium text-foreground cursor-pointer">Keep prices up to date</label>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {form.keep_prices_updated ? "Each generated invoice will use the current product sell price at that time." : `Each generated invoice will use the prices captured now (£${totals.total.toFixed(2)} total).`}
+                        </p>
+                      </div>
                     </div>
+                    {form.keep_prices_updated && (
+                      <div className="flex items-start gap-1.5 mt-1">
+                        <AlertCircle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
+                        <p className="text-xs text-amber-700 dark:text-amber-400">Price changes in your product catalogue will automatically apply to future invoices from this schedule.</p>
+                      </div>
+                    )}
                   </div>
-                  {form.keep_prices_updated && (
-                    <div className="flex items-start gap-1.5 mt-1">
-                      <AlertCircle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <p className="text-xs text-amber-700 dark:text-amber-400">Price changes in your product catalogue will automatically apply to future invoices from this schedule.</p>
+                  {form.client_id && (
+                    <div className={`border rounded-lg p-3 ${form.auto_apply_credit ? "border-green-300 bg-green-50 dark:bg-green-900/10 dark:border-green-700/40" : "border-border bg-muted/30"}`}>
+                      <div className="flex items-start gap-2.5">
+                        <input type="checkbox" id="auto_apply_credit" checked={form.auto_apply_credit} onChange={e => set('auto_apply_credit', e.target.checked)} className="rounded mt-0.5" />
+                        <div>
+                          <label htmlFor="auto_apply_credit" className="text-sm font-medium text-foreground cursor-pointer">Auto-apply account credit</label>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {form.auto_apply_credit ? "Any available client credit will be automatically applied to each generated invoice, reducing the balance due." : "Generated invoices will not automatically use any available account credit."}
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>

@@ -49,6 +49,12 @@
       "default": false,
       "description": "When true, re-fetch current product sell prices when generating each invoice. When false, use the prices captured at schedule creation."
     },
+    "auto_apply_credit": {
+      "type": "boolean",
+      "title": "Auto-Apply Account Credit",
+      "default": false,
+      "description": "When true, any available client account credit will be automatically applied to each generated invoice."
+    },
     "discount_type": {
       "type": "string",
       "title": "Discount Type",
