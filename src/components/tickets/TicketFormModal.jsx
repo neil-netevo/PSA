@@ -33,6 +33,17 @@ import TagInput from "@/components/shared/TagInput";
 const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
 
+// Map ticket type to StatusConfig category
+const TICKET_TYPE_TO_STATUS_CATEGORY = {
+  "Workshop Repair": "Workshop",
+  "Managed Services": "RMM/Service",
+  "Break/Fix Onsite": "RMM/Service",
+  "Internal IT": "RMM/Service",
+  "Projects": "RMM/Service",
+  "Onboarding": "RMM/Service",
+  "Quote": "Quote",
+};
+
 const SERVICE_ICONS = [
   { key: "is_monitored",     label: "RMM",      icon: Wifi,        color: "text-blue-400" },
   { key: "managed_security", label: "Security",  icon: ShieldCheck, color: "text-red-400" },
@@ -1019,24 +1030,38 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     resolveClient();
   }, [form.client_id]);
 
-  // Dynamically load statuses from workflow based on ticket type
+  // Dynamically load statuses from workflow based on ticket type, falling back to StatusConfig
   const [workflowStatuses, setWorkflowStatuses] = useState([]);
   useEffect(() => {
     if (!form.ticket_type) { setWorkflowStatuses([]); return; }
+
+    const loadFallbackStatuses = async () => {
+      const category = TICKET_TYPE_TO_STATUS_CATEGORY[form.ticket_type];
+      if (category) {
+        const configs = await base44.entities.StatusConfig.filter({ category }).catch(() => []);
+        if (configs.length > 0) {
+          const sorted = [...configs].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+          return sorted.map(s => s.name);
+        }
+      }
+      // Final fallback to hardcoded lists
+      return form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES;
+    };
+
     base44.entities.WorkflowTemplate.filter({ ticket_type: form.ticket_type, is_active: true })
-      .then(ws => {
+      .then(async ws => {
         if (ws[0]?.steps?.length) {
           const stepNames = ws[0].steps.map(s => s.name);
-          // Ensure "Resolved" is always available as a final status
           if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
           setWorkflowStatuses(stepNames);
         } else {
-          // Fallback to default statuses if no workflow configured
-          setWorkflowStatuses(form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES);
+          const fallback = await loadFallbackStatuses();
+          setWorkflowStatuses(fallback);
         }
       })
-      .catch(() => {
-        setWorkflowStatuses(form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES);
+      .catch(async () => {
+        const fallback = await loadFallbackStatuses();
+        setWorkflowStatuses(fallback);
       });
   }, [form.ticket_type]);
 

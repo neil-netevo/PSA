@@ -1066,29 +1066,48 @@ export default function TicketDetail() {
     }
   };
 
+  const TICKET_TYPE_TO_STATUS_CATEGORY = {
+    "Workshop Repair": "Workshop",
+    "Managed Services": "RMM/Service",
+    "Break/Fix Onsite": "RMM/Service",
+    "Internal IT": "RMM/Service",
+    "Projects": "RMM/Service",
+    "Onboarding": "RMM/Service",
+    "Quote": "Quote",
+  };
+
   // Load workflow steps as status options whenever ticket type changes
   useEffect(() => {
     if (!ticket?.ticket_type) return;
+
+    const loadFallbackStatuses = async () => {
+      const category = TICKET_TYPE_TO_STATUS_CATEGORY[ticket.ticket_type];
+      if (category) {
+        const configs = await base44.entities.StatusConfig.filter({ category }).catch(() => []);
+        if (configs.length > 0) {
+          const sorted = [...configs].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+          return sorted.map(s => s.name);
+        }
+      }
+      return ticket.ticket_type === "Workshop Repair"
+        ? ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"]
+        : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
+    };
+
     base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
-      .then(ws => {
+      .then(async ws => {
         if (ws[0]?.steps?.length) {
           const stepNames = ws[0].steps.map(s => s.name);
-          // Ensure "Resolved" is always available as a final status
           if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
           setWorkflowStatuses(stepNames);
         } else {
-          // Fallback to default statuses if no workflow configured
-          setWorkflowStatuses(ticket.ticket_type === "Workshop Repair"
-            ? ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"]
-            : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"]
-          );
+          const fallback = await loadFallbackStatuses();
+          setWorkflowStatuses(fallback);
         }
       })
-      .catch(() => {
-        setWorkflowStatuses(ticket.ticket_type === "Workshop Repair"
-          ? ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"]
-          : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"]
-        );
+      .catch(async () => {
+        const fallback = await loadFallbackStatuses();
+        setWorkflowStatuses(fallback);
       });
   }, [ticket?.ticket_type]);
 
