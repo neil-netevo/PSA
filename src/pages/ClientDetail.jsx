@@ -13,6 +13,7 @@ import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibl
 import ClientFormModal from "@/components/clients/ClientFormModal";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { recordWindowStore } from "@/lib/recordWindowStore";
+import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -85,7 +86,7 @@ export default function ClientDetail() {
     created_date: a.created_date || "",
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
+    const all = ["client_contacts", "client_comms", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       return [...sectionPrefs.order, ...missing];
@@ -97,7 +98,7 @@ export default function ClientDetail() {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  const ALL_SECTIONS = ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
+  const ALL_SECTIONS = ["client_contacts", "client_comms", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -297,6 +298,7 @@ export default function ClientDetail() {
         {sectionOrder.map(sectionId => {
           const config = {
             client_contacts: { icon: User, title: "Contacts", color: "text-blue-500", defaultOpen: true },
+            client_comms: { icon: MessageSquare, title: "Communications", color: "text-cyan-500", defaultOpen: false },
             client_tickets: { icon: Ticket, title: "Tickets", color: "text-purple-500", defaultOpen: true },
             client_invoices: { icon: FileText, title: "Invoices", color: "text-green-500", defaultOpen: true },
             client_assets: { icon: Monitor, title: "Assets", color: "text-orange-500", defaultOpen: true },
@@ -312,6 +314,7 @@ export default function ClientDetail() {
             sectionId === "client_invoices" ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}` :
             sectionId === "client_assets" ? `${assets.length} asset${assets.length !== 1 ? "s" : ""}` :
             sectionId === "client_recurring" ? `${recurringSchedules.length} schedule${recurringSchedules.length !== 1 ? "s" : ""}` :
+            sectionId === "client_comms" ? "Communications log" :
             client.status;
           
           const badgeGreen = (sectionId === "client_contacts" && contacts.length > 0) ||
@@ -337,6 +340,9 @@ export default function ClientDetail() {
               badge={badge}
               badgeGreen={badgeGreen}
             >
+              {sectionId === "client_comms" && (
+                <ClientCommsLogTab clientId={client.id} />
+              )}
               {sectionId === "client_contacts" && (
                 <>
                   <div className="flex justify-end mb-3">

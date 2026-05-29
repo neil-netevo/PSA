@@ -92,7 +92,8 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
         note_id: note.id,
         workflow_status: workflowStatus,
         send_notification: sendNotification,
-        content: content.trim()
+        content: content.trim(),
+        client_id: client?.id || null,
       }).catch(err => console.error("Notification failed:", err));
     }
 
@@ -100,12 +101,27 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
     let sendResult = null;
     if (noteType !== "private" && sendAsSMS && recipient.address) {
       sendResult = await base44.functions.invoke("sendTicketSMS", {
-        to: recipient.address, message: content.trim(), ticket_id: ticketId || null, note_id: note.id
+        to: recipient.address, message: content.trim(), ticket_id: ticketId || null, note_id: note.id,
+        client_id: client?.id || null,
       });
     } else if (noteType !== "private" && sendAsEmail && recipient.address) {
       sendResult = await base44.functions.invoke("sendTicketEmail", {
-        to: recipient.address, subject: emailSubject, body: content.trim(), ticket_id: ticketId || null, note_id: note.id
+        to: recipient.address, subject: emailSubject, body: content.trim(), ticket_id: ticketId || null, note_id: note.id,
+        client_id: client?.id || null,
       });
+    } else if (noteType !== "private" && !sendAsSMS && !sendAsEmail && !ticketId && client?.id) {
+      // Public note with no ticket — log to ClientCommsLog directly
+      await base44.entities.ClientCommsLog.create({
+        client_id: client.id,
+        channel: "Other",
+        direction: "Outbound",
+        subject: "Note",
+        body: content.trim(),
+        sent_at: new Date().toISOString(),
+        related_entity_type: "None",
+        sent_by: user?.full_name || user?.email || "",
+        source: "Manual",
+      }).catch(() => {});
     }
 
     // Update note with send status

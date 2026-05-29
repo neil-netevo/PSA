@@ -55,9 +55,10 @@ ${ticket.parts.map(p => `• ${p.product_name || p.description}`).join('\n')}
     if ((send_notification === 'sms' || send_notification === 'both') && client.mobile) {
       try {
         await base44.functions.invoke('sendTicketSMS', {
-          ticket_id: ticket_id,
-          phone: client.mobile,
+          to: client.mobile,
           message: messageBody,
+          ticket_id: ticket_id,
+          client_id: ticket.client_id,
           note_id: note_id
         });
       } catch (err) {
@@ -69,10 +70,11 @@ ${ticket.parts.map(p => `• ${p.product_name || p.description}`).join('\n')}
     if ((send_notification === 'email' || send_notification === 'both') && client.email) {
       try {
         await base44.functions.invoke('sendTicketEmail', {
-          ticket_id: ticket_id,
-          email: client.email,
+          to: client.email,
           subject: emailSubject,
           body: messageBody,
+          ticket_id: ticket_id,
+          client_id: ticket.client_id,
           note_id: note_id
         });
       } catch (err) {
