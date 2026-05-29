@@ -217,10 +217,10 @@ export default function EmailTemplateManager({ statuses = [] }) {
               <input type="checkbox" checked={editing.is_active} onChange={e => setEditing(v => ({ ...v, is_active: e.target.checked }))} className="rounded" />
               Active
             </label>
-            {editing.template_type === "invoice" && (
+            {(editing.template_type === "invoice" || editing.template_type === "invoice_reminder") && (
               <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
                 <input type="checkbox" checked={!!editing.attach_invoice_pdf} onChange={e => setEditing(v => ({ ...v, attach_invoice_pdf: e.target.checked }))} className="rounded" />
-                Attach Invoice PDF to this email
+                Attach Invoice PDF(s) to this email
               </label>
             )}
           </div>
