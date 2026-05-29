@@ -36,6 +36,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [form, setForm] = useState(invoice ? { ...invoice, items: normaliseItems(invoice.items) } : {
     invoice_number: "",
     client_id: "", client_po_ref: "", invoice_date: today, due_date: "", status: "New",
+    payment_terms: "Immediate",
     items: [], payments: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: "", invoice_email: ""
   });
   const [saving, setSaving] = useState(false);
@@ -83,7 +84,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       const client = initialClients?.find(c => c.id === initialClientId);
       if (client) {
         setSelectedClient(client);
-        setForm(f => ({ ...f, client_id: client.id }));
+        setForm(f => ({ ...f, client_id: client.id, payment_terms: client.payment_terms || "Immediate" }));
       }
     }
   }, [invoice, initialClientId, initialClients]);
@@ -396,7 +397,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               <label className="text-xs text-slate-500 mb-1 block">Client</label>
               <ClientSearchPicker
                 selectedClient={selectedClient}
-                onSelect={c => { if (isPaid) return; setSelectedClient(c); set("client_id", c?.id || ""); }}
+                onSelect={c => { if (isPaid) return; setSelectedClient(c); set("client_id", c?.id || ""); if (c?.payment_terms) set("payment_terms", c.payment_terms); }}
                 disabled={isPaid}
               />
             </div>
@@ -420,6 +421,12 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Client PO Ref</label>
               <Input value={form.client_po_ref || ""} onChange={e => set("client_po_ref", e.target.value)} disabled={isPaid} className="bg-white border-slate-300 text-slate-900 text-sm" placeholder="Optional" />
+            </div>
+            <div>
+              <label className="text-xs text-slate-500 mb-1 block">Payment Terms</label>
+              <select value={form.payment_terms || "Immediate"} onChange={e => set("payment_terms", e.target.value)} disabled={isPaid} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                {["Immediate", "7 Days", "14 Days", "30 Days", "60 Days"].map(t => <option key={t}>{t}</option>)}
+              </select>
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Amount Paid</label>
