@@ -32,6 +32,7 @@ export default function ClientDetail() {
   const [invoiceSort, setInvoiceSort] = useState({ col: "invoice_date", dir: "desc" });
   const [assetSort, setAssetSort] = useState({ col: "name", dir: "asc" });
   const [showTakePayment, setShowTakePayment] = useState(false);
+  const [clientFinancials, setClientFinancials] = useState({ credit: 0, outstanding: 0 });
 
   const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
   const sortTickets = makeSort(setTicketSort);
@@ -137,8 +138,21 @@ export default function ClientDetail() {
     if (client?.id) {
       base44.entities.ClientContact.filter({ client_id: client.id }).then(setContacts);
       base44.entities.Ticket.filter({ client_id: client.id }, "-created_date", 50).then(setTickets);
-      base44.entities.Invoice.filter({ client_id: client.id }, "-invoice_date", 50).then(setInvoices);
+      base44.entities.Invoice.filter({ client_id: client.id }, "-invoice_date", 50).then(invs => {
+        setInvoices(invs);
+        const OPEN = ["New", "Sent", "Overdue", "Partial", "Draft"];
+        const outstanding = invs.filter(i => OPEN.includes(i.status))
+          .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
+        setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
+      });
       base44.entities.Asset.filter({ client_id: client.id }, "name", 200).then(setAssets);
+      Promise.all([
+        base44.entities.ClientCredit.filter({ client_id: client.id, status: "Available" }),
+        base44.entities.ClientCredit.filter({ client_id: client.id, status: "Partially Used" }),
+      ]).then(([av, pa]) => {
+        const credit = [...av, ...pa].reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
+        setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
+      });
     }
   }, [client?.id]);
 
@@ -197,9 +211,21 @@ export default function ClientDetail() {
                   <span className="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700">Archived</span>
                 )}
               </div>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                {client.client_type} • Client ID: {client.client_ref || "N/A"}
-              </p>
+                <div className="flex items-center gap-3 flex-wrap mt-0.5">
+                <p className="text-sm text-muted-foreground">
+                  {client.client_type} • Client ID: {client.client_ref || "N/A"}
+                </p>
+                {clientFinancials.credit > 0 && (
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700 border border-green-200">
+                    £{clientFinancials.credit.toFixed(2)} credit
+                  </span>
+                )}
+                {clientFinancials.outstanding > 0 && (
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
+                    £{clientFinancials.outstanding.toFixed(2)} outstanding
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -220,7 +246,20 @@ export default function ClientDetail() {
           onClose={() => setShowTakePayment(false)}
           onSave={() => {
             setShowTakePayment(false);
-            base44.entities.Invoice.filter({ client_id: client.id }, "-invoice_date", 50).then(setInvoices);
+            base44.entities.Invoice.filter({ client_id: client.id }, "-invoice_date", 50).then(invs => {
+              setInvoices(invs);
+              const OPEN = ["New", "Sent", "Overdue", "Partial", "Draft"];
+              const outstanding = invs.filter(i => OPEN.includes(i.status))
+                .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
+              setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
+            });
+            Promise.all([
+              base44.entities.ClientCredit.filter({ client_id: client.id, status: "Available" }),
+              base44.entities.ClientCredit.filter({ client_id: client.id, status: "Partially Used" }),
+            ]).then(([av, pa]) => {
+              const credit = [...av, ...pa].reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
+              setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
+            });
           }}
         />
       )}
