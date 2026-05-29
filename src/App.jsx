@@ -38,6 +38,7 @@ import Calendar from "@/pages/Calendar";
 import MissedCalls from "@/pages/MissedCalls";
 import Campaigns from "@/pages/Campaigns";
 import NewTicket from "@/pages/NewTicket";
+import NewInvoice from "@/pages/NewInvoice";
 import Notifications from "@/pages/Notifications";
 import AIAnalyst from "@/pages/AIAnalyst";
 
@@ -96,6 +97,7 @@ function AuthenticatedApp() {
         <Route path="/new-quote" element={<NewQuote />} />
         <Route path="/quote/:id" element={<QuoteEditor />} />
         <Route path="/invoices" element={<Invoices />} />
+        <Route path="/invoices/new" element={<NewInvoice />} />
         <Route path="/invoices/:id" element={<InvoiceDetail />} />
         <Route path="/contracts" element={<Contracts />} />
         <Route path="/crm" element={<CRM />} />

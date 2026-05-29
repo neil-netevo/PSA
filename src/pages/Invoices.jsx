@@ -506,7 +506,7 @@ export default function Invoices() {
             <Copy className="h-4 w-4 mr-1" />{deduping ? "Removing..." : "Remove Duplicates"}
           </Button>
           <Button variant="outline" size="sm" className="border-green-600 text-green-600 hover:bg-green-50" onClick={() => setShowTakePayment(true)}><Wallet className="h-4 w-4 mr-1" /> Take Payment</Button>
-          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { setEditInvoice(null); setShowModal(true); }}>
+          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => navigate("/invoices/new")}>
             <Plus className="h-4 w-4 mr-1" /> New Invoice
           </Button>
         </div>
