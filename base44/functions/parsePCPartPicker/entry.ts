@@ -7,14 +7,17 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { url, html } = await req.json();
-    if (!url || !url.includes('pcpartpicker.com')) {
+
+    // If pasting text directly, skip URL validation
+    const hasPastedText = html && html.length > 100;
+    if (!hasPastedText && (!url || !url.includes('pcpartpicker.com'))) {
       return Response.json({ error: 'Please provide a valid PCPartPicker URL' }, { status: 400 });
     }
 
     let prompt;
     let useWebSearch = false;
 
-    if (html && html.length > 100) {
+    if (hasPastedText) {
       // Use the content provided by the frontend (plain text or HTML)
       let contentForLLM = html;
       if (html.length > 80000) {
@@ -42,7 +45,7 @@ Also extract:
 
 Content:
 ${contentForLLM}`;
-    } else {
+    } else if (url) {
       // Fall back to web search with Gemini
       useWebSearch = true;
       prompt = `Please visit this PCPartPicker URL and extract the complete parts list from the page: ${url}
@@ -57,6 +60,8 @@ For each selected component (skip "Choose A..." placeholders):
 Also return:
 - total: numeric total at bottom of list (0 if not shown)
 - currency: "GBP" or "USD"`;
+    } else {
+      return Response.json({ error: 'Please provide a PCPartPicker URL or paste the parts list text.' }, { status: 400 });
     }
 
     const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
