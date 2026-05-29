@@ -84,17 +84,28 @@ export default function ClientDetail() {
     os: a.os || "",
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
-    if (sectionPrefs?.order) return sectionPrefs.order;
-    return ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
+    const all = ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
+    if (sectionPrefs?.order) {
+      const missing = all.filter(s => !sectionPrefs.order.includes(s));
+      return [...sectionPrefs.order, ...missing];
+    }
+    return all;
   });
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
+  const ALL_SECTIONS = ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
+
   useEffect(() => {
-    if (sectionPrefs?.order && JSON.stringify(sectionPrefs.order) !== JSON.stringify(sectionOrder)) {
-      setSectionOrder(sectionPrefs.order);
+    if (sectionPrefs?.order) {
+      const saved = sectionPrefs.order;
+      const missing = ALL_SECTIONS.filter(s => !saved.includes(s));
+      const merged = [...saved, ...missing];
+      if (JSON.stringify(merged) !== JSON.stringify(sectionOrder)) {
+        setSectionOrder(merged);
+      }
     }
   }, [sectionPrefs?.order]);
 
