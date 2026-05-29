@@ -6,20 +6,23 @@ export function useSystemStatuses(category) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const allStatuses = await base44.entities.StatusConfig.list("-updated_date");
-        if (category) {
-          setStatuses(allStatuses.filter(s => s.category === category));
-        } else {
-          setStatuses(allStatuses);
-        }
-      } catch (err) {
-        console.error("Error loading statuses:", err);
-      }
+    // Initial load
+    base44.entities.StatusConfig.list("-updated_date").then(allStatuses => {
+      setStatuses(category ? allStatuses.filter(s => s.category === category) : allStatuses);
       setLoading(false);
-    };
-    load();
+    }).catch(err => {
+      console.error("Error loading statuses:", err);
+      setLoading(false);
+    });
+
+    // Real-time subscription — push updates to all users instantly
+    const unsubscribe = base44.entities.StatusConfig.subscribe((event) => {
+      base44.entities.StatusConfig.list("-updated_date").then(allStatuses => {
+        setStatuses(category ? allStatuses.filter(s => s.category === category) : allStatuses);
+      });
+    });
+
+    return () => unsubscribe();
   }, [category]);
 
   return { statuses, loading };
@@ -32,10 +35,9 @@ export function getStatusStyle(statusName, statuses) {
   const status = statuses.find(s => s.name?.toLowerCase() === statusName.toLowerCase());
   if (!status) return { color: "#94a3b8", backgroundColor: "#f1f5f9" };
   
-  // Parse hex color and create lighter background
   const hex = status.color || "#3b82f6";
   return {
-    backgroundColor: `${hex}20`, // Add transparency
+    backgroundColor: `${hex}20`,
     color: hex,
     borderColor: hex
   };
