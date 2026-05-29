@@ -29,6 +29,7 @@ import AppointmentModal from "@/components/appointments/AppointmentModal";
 import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 import TagInput from "@/components/shared/TagInput";
+import QuoteLinkPanel from "@/components/tickets/QuoteLinkPanel";
 
 const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
@@ -1588,6 +1589,31 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                 </div>
               )}
             </div>
+
+            {/* Quotes Panel (Quote ticket type) */}
+            {form.ticket_type === "Quote" && (
+              <div className="border-b border-border px-5 bg-background">
+                <SectionHeading icon={FileText} title="Quotes" color="text-blue-500"
+                  isExpanded={expandedSections.quotes !== false}
+                  onToggle={() => setExpandedSections(s => ({ ...s, quotes: s.quotes === false ? true : false }))}
+                  badge={(form.custom_fields?.linked_quote_ids || []).length > 0 ? `${(form.custom_fields?.linked_quote_ids || []).length} quote(s)` : "No quotes linked"}
+                  badgeGreen={(form.custom_fields?.linked_quote_ids || []).length > 0}
+                />
+                {expandedSections.quotes !== false && (
+                  <div className="pb-3">
+                    {(ticket?.id || savedTicketIdRef.current) ? (
+                      <QuoteLinkPanel
+                        ticket={{ ...form, id: ticket?.id || savedTicketIdRef.current }}
+                        client={client}
+                        onTicketUpdate={(updates) => setForm(f => ({ ...f, ...updates }))}
+                      />
+                    ) : (
+                      <p className="text-xs text-muted-foreground bg-muted rounded-lg p-3">Save the ticket first to link quotes.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Parts & Services */}
              <div className="border-b border-border px-5 bg-background">
