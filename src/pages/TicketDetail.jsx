@@ -29,6 +29,9 @@ import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibl
 import AccessoriesField from "@/components/tickets/AccessoriesField";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
+import QuoteLinkPanel from "@/components/tickets/QuoteLinkPanel";
+import SupplierPartsOrderPanel from "@/components/tickets/SupplierPartsOrderPanel";
+import BuildTestPanel from "@/components/tickets/BuildTestPanel";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -1017,10 +1020,10 @@ export default function TicketDetail() {
   const [draggedSection, setDraggedSection] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
     if (sectionPrefs?.order) return sectionPrefs.order;
-    return ["ticket_parts", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+    return ["ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
   });
 
-  const ALL_SECTIONS = ["ticket_parts", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+  const ALL_SECTIONS = ["ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -1493,9 +1496,16 @@ export default function TicketDetail() {
           {/* ── Sections in user-defined order ── */}
           {sectionOrder.map(sectionId => {
             if ((sectionId === "ticket_intake" || sectionId === "ticket_accessories") && ticket.ticket_type !== "Workshop Repair") return null;
+
+            // Quote/build sections only for Projects type
+            const isProjectType = ["Projects", "Onboarding"].includes(ticket.ticket_type);
+            if (["ticket_quote", "ticket_supplier_orders", "ticket_build_test"].includes(sectionId) && !isProjectType) return null;
             
             const config = {
+              ticket_quote: { icon: FileText, title: "Quote", color: "text-blue-500", defaultOpen: true },
               ticket_parts: { icon: Package, title: "Parts & Services", color: "text-orange-500", defaultOpen: true },
+              ticket_supplier_orders: { icon: Package, title: "Supplier Parts Orders", color: "text-orange-600", defaultOpen: true },
+              ticket_build_test: { icon: CheckCircle2, title: "Build & Test", color: "text-purple-500", defaultOpen: false },
               ticket_accessories: { icon: Monitor, title: "Items Left with Asset", color: "text-blue-500", defaultOpen: true },
               ticket_intake: { icon: ClipboardList, title: "Customer Intake Form", color: "text-green-600", defaultOpen: true },
               ticket_comms: { icon: MessageSquare, title: "Communications & Notes", color: "text-green-500", defaultOpen: true },
@@ -1508,8 +1518,12 @@ export default function TicketDetail() {
             if (!icon) return null;
 
             const accessoriesList = ticket.custom_fields?.accessories?.accessories || [];
-            const badge = sectionId === "ticket_parts" ? 
+            const linkedQuoteIds = ticket.custom_fields?.linked_quote_ids || [];
+            const badge = sectionId === "ticket_quote" ? (linkedQuoteIds.length > 0 ? `${linkedQuoteIds.length} quote${linkedQuoteIds.length !== 1 ? "s" : ""}` : "No quotes linked") :
+              sectionId === "ticket_parts" ? 
               `${(ticket.parts || []).length} part${(ticket.parts || []).length !== 1 ? "s" : ""} · £${(ticket.parts || []).reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0).toFixed(2)}` :
+              sectionId === "ticket_supplier_orders" ? (linkedInvoices.length > 0 ? "Manage orders per supplier" : "Raise invoice first") :
+              sectionId === "ticket_build_test" ? (ticket.custom_fields?.build_phases ? "In progress" : "Not started") :
               sectionId === "ticket_accessories" ? (accessoriesList.length > 0 ? `${accessoriesList.length} item${accessoriesList.length !== 1 ? "s" : ""}` : "None") :
               sectionId === "ticket_intake" ? (intakeFormExists ? "Signed" : "Signature required") :
               sectionId === "ticket_comms" ? `${notesCount} note${notesCount !== 1 ? "s" : ""}` :
@@ -1517,7 +1531,10 @@ export default function TicketDetail() {
               sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0 ?
                 `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` : undefined;
             
-            const badgeGreen = (sectionId === "ticket_parts" && (ticket.parts || []).length > 0) ||
+            const badgeGreen = (sectionId === "ticket_quote" && linkedQuoteIds.length > 0) ||
+              (sectionId === "ticket_parts" && (ticket.parts || []).length > 0) ||
+              (sectionId === "ticket_supplier_orders" && linkedInvoices.some(i => i.status === "Paid")) ||
+              (sectionId === "ticket_build_test" && !!ticket.custom_fields?.build_phases) ||
               (sectionId === "ticket_accessories" && accessoriesList.length > 0) ||
               (sectionId === "ticket_intake" && intakeFormExists) ||
               (sectionId === "ticket_comms" && notesCount > 0) ||
@@ -1540,6 +1557,26 @@ export default function TicketDetail() {
                 badge={badge}
                 badgeGreen={badgeGreen}
               >
+                {sectionId === "ticket_quote" && (
+                  <QuoteLinkPanel
+                    ticket={ticket}
+                    client={client}
+                    onTicketUpdate={(updates) => setTicket(t => ({ ...t, ...updates }))}
+                  />
+                )}
+                {sectionId === "ticket_supplier_orders" && (
+                  <SupplierPartsOrderPanel
+                    ticket={ticket}
+                    linkedInvoices={linkedInvoices}
+                    onInvoiceCreate={createInvoice}
+                  />
+                )}
+                {sectionId === "ticket_build_test" && (
+                  <BuildTestPanel
+                    ticket={ticket}
+                    onTicketUpdate={(updates) => setTicket(t => ({ ...t, ...updates }))}
+                  />
+                )}
                 {sectionId === "ticket_parts" && (
                   <div className="space-y-4">
                     <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
