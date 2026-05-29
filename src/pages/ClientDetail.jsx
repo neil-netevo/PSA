@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown } from "lucide-react";
+import TakePaymentModal from "@/components/clients/TakePaymentModal";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,7 @@ export default function ClientDetail() {
   const [ticketSort, setTicketSort] = useState({ col: "created_date", dir: "desc" });
   const [invoiceSort, setInvoiceSort] = useState({ col: "invoice_date", dir: "desc" });
   const [assetSort, setAssetSort] = useState({ col: "name", dir: "asc" });
+  const [showTakePayment, setShowTakePayment] = useState(false);
 
   const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
   const sortTickets = makeSort(setTicketSort);
@@ -201,12 +203,27 @@ export default function ClientDetail() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
+            <Button variant="outline" onClick={() => setShowTakePayment(true)} className="border-green-600 text-green-700 hover:bg-green-50">
+              <CreditCard className="h-4 w-4 mr-1" /> Take Payment
+            </Button>
             <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4 mr-1" /> Edit</Button>
           </div>
         </div>
 
 
       </div>
+
+      {/* Take Payment Modal */}
+      {showTakePayment && (
+        <TakePaymentModal
+          client={client}
+          onClose={() => setShowTakePayment(false)}
+          onSave={() => {
+            setShowTakePayment(false);
+            base44.entities.Invoice.filter({ client_id: client.id }, "-invoice_date", 50).then(setInvoices);
+          }}
+        />
+      )}
 
       {/* Edit Modal */}
       {editing && (
