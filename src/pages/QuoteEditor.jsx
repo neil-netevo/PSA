@@ -4,13 +4,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Send, Copy, Eye, RefreshCw, Sparkles, Loader2, CheckCircle2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus } from "lucide-react";
+import { ArrowLeft, Send, Copy, Eye, RefreshCw, Sparkles, Loader2, CheckCircle2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus, ShoppingCart } from "lucide-react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
 import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
 import ApprovalSummary from "@/components/quotes/ApprovalSummary";
 import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";
+import PCPartPickerQuoteModal from "@/components/quotes/PCPartPickerQuoteModal";
 import { toast } from "sonner";
 
 export default function QuoteEditor() {
@@ -19,6 +20,7 @@ export default function QuoteEditor() {
   const [editing, setEditing] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [showClone, setShowClone] = useState(false);
+  const [showPCPartPicker, setShowPCPartPicker] = useState(false);
   const [editingValidUntil, setEditingValidUntil] = useState(false);
   const [validUntilDraft, setValidUntilDraft] = useState("");
   const [showSendDialog, setShowSendDialog] = useState(false);
@@ -298,6 +300,9 @@ Rules:
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-lg font-bold">Quote Preview</h2>
           <div className="flex gap-2">
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => setShowPCPartPicker(true)}>
+              <ShoppingCart className="w-3.5 h-3.5" /> PCPartPicker
+            </Button>
             <Button variant="outline" size="sm" className="gap-2" onClick={handleRegenerate} disabled={regenerating}>
               {regenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
               Regenerate Text
@@ -391,7 +396,24 @@ Rules:
           }} isStaff={true} />
       </div>
 
-      {showClone && <CloneQuoteDialog quote={quote} open={showClone} onClose={() => setShowClone(false)} />}
+      {showPCPartPicker && (
+    <PCPartPickerQuoteModal
+      onClose={() => setShowPCPartPicker(false)}
+      onImport={(newSection) => {
+        const base = localQuoteOverride || fetchedQuote;
+        const newSections = [...(base.sections || []), newSection];
+        const subtotal = parseFloat(newSections.reduce((s, sec) => s + (sec.section_total || 0), 0).toFixed(2));
+        const vat_amount = parseFloat((subtotal * 0.2).toFixed(2));
+        const total = parseFloat((subtotal + vat_amount).toFixed(2));
+        const merged = { ...base, sections: newSections, subtotal, vat_amount, total };
+        setLocalQuoteOverride(merged);
+        updateMutation.mutate({ sections: newSections, subtotal, vat_amount, total });
+        toast.success(`Added "${newSection.title}" section with ${newSection.items.length} parts`);
+      }}
+    />
+  )}
+
+  {showClone && <CloneQuoteDialog quote={quote} open={showClone} onClose={() => setShowClone(false)} />}
 
       {/* Send dialog */}
       {showSendDialog && (
