@@ -133,17 +133,47 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
   container.style.width = '1200px';
   document.body.appendChild(container);
 
-  const canvas = await html2canvas(container, { scale: 2, logging: false });
+  const canvas = await html2canvas(container, { scale: 2, logging: false, useCORS: true });
   document.body.removeChild(container);
 
   const pdf = new jsPDF('p', 'mm', 'a4');
   const pageWidth = 210;
+  const pageHeight = 297;
   const marginTop = 10;
   const marginSides = 15;
+  const marginBottom = 10;
+  const usableHeight = pageHeight - marginTop - marginBottom;
+
   const imgWidth = pageWidth - (marginSides * 2);
-  const imgHeight = (canvas.height * imgWidth) / canvas.width;
-  const imgData = canvas.toDataURL('image/png');
-  pdf.addImage(imgData, 'PNG', marginSides, marginTop, imgWidth, imgHeight);
+  // Total rendered height in mm
+  const totalImgHeight = (canvas.height * imgWidth) / canvas.width;
+
+  // Number of A4 pages needed
+  const totalPages = Math.ceil(totalImgHeight / usableHeight);
+
+  // Scale factor: canvas pixels per mm
+  const pxPerMm = canvas.width / imgWidth;
+
+  for (let page = 0; page < totalPages; page++) {
+    if (page > 0) pdf.addPage();
+
+    // Source Y offset in canvas pixels
+    const srcY = page * usableHeight * pxPerMm;
+    // Height of this slice in canvas pixels (may be less on last page)
+    const sliceHeightPx = Math.min(usableHeight * pxPerMm, canvas.height - srcY);
+    // Height of this slice in mm
+    const sliceHeightMm = sliceHeightPx / pxPerMm;
+
+    // Draw slice to a temporary canvas
+    const sliceCanvas = document.createElement('canvas');
+    sliceCanvas.width = canvas.width;
+    sliceCanvas.height = sliceHeightPx;
+    const ctx = sliceCanvas.getContext('2d');
+    ctx.drawImage(canvas, 0, srcY, canvas.width, sliceHeightPx, 0, 0, canvas.width, sliceHeightPx);
+
+    const sliceData = sliceCanvas.toDataURL('image/png');
+    pdf.addImage(sliceData, 'PNG', marginSides, marginTop, imgWidth, sliceHeightMm);
+  }
 
   return pdf;
 }
