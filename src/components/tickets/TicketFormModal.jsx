@@ -1048,21 +1048,31 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
       return form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES;
     };
 
-    base44.entities.WorkflowTemplate.filter({ ticket_type: form.ticket_type, is_active: true })
-      .then(async ws => {
-        if (ws[0]?.steps?.length) {
-          const stepNames = ws[0].steps.map(s => s.name);
-          if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
-          setWorkflowStatuses(stepNames);
-        } else {
-          const fallback = await loadFallbackStatuses();
-          setWorkflowStatuses(fallback);
-        }
-      })
-      .catch(async () => {
+    const findWorkflow = async () => {
+      // First try exact ticket_type match
+      let ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: form.ticket_type, is_active: true }).catch(() => []);
+      // If no match, try finding a workflow whose name matches the ticket type (e.g. "Quote" workflow tagged as another type)
+      if (!ws[0]?.steps?.length) {
+        const all = await base44.entities.WorkflowTemplate.filter({ is_active: true }).catch(() => []);
+        const nameMatch = all.find(w => w.name?.toLowerCase().includes(form.ticket_type.toLowerCase()) && w.steps?.length);
+        if (nameMatch) ws = [nameMatch];
+      }
+      return ws;
+    };
+
+    findWorkflow().then(async ws => {
+      if (ws[0]?.steps?.length) {
+        const stepNames = ws[0].steps.map(s => s.name);
+        if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
+        setWorkflowStatuses(stepNames);
+      } else {
         const fallback = await loadFallbackStatuses();
         setWorkflowStatuses(fallback);
-      });
+      }
+    }).catch(async () => {
+      const fallback = await loadFallbackStatuses();
+      setWorkflowStatuses(fallback);
+    });
   }, [form.ticket_type]);
 
   // Sync status when ticket type changes (new tickets stay "New", existing tickets reset only if invalid)

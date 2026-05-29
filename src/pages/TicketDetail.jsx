@@ -1094,21 +1094,29 @@ export default function TicketDetail() {
         : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
     };
 
-    base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
-      .then(async ws => {
-        if (ws[0]?.steps?.length) {
-          const stepNames = ws[0].steps.map(s => s.name);
-          if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
-          setWorkflowStatuses(stepNames);
-        } else {
-          const fallback = await loadFallbackStatuses();
-          setWorkflowStatuses(fallback);
-        }
-      })
-      .catch(async () => {
+    const findWorkflow = async () => {
+      let ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true }).catch(() => []);
+      if (!ws[0]?.steps?.length) {
+        const all = await base44.entities.WorkflowTemplate.filter({ is_active: true }).catch(() => []);
+        const nameMatch = all.find(w => w.name?.toLowerCase().includes(ticket.ticket_type.toLowerCase()) && w.steps?.length);
+        if (nameMatch) ws = [nameMatch];
+      }
+      return ws;
+    };
+
+    findWorkflow().then(async ws => {
+      if (ws[0]?.steps?.length) {
+        const stepNames = ws[0].steps.map(s => s.name);
+        if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
+        setWorkflowStatuses(stepNames);
+      } else {
         const fallback = await loadFallbackStatuses();
         setWorkflowStatuses(fallback);
-      });
+      }
+    }).catch(async () => {
+      const fallback = await loadFallbackStatuses();
+      setWorkflowStatuses(fallback);
+    });
   }, [ticket?.ticket_type]);
 
   // Load intake form status
