@@ -227,7 +227,7 @@ Deno.serve(async (req) => {
         total,
         amount_paid: 0,
         notes: schedule.invoice_notes || "",
-        payment_terms: schedule.payment_terms || "",
+        payment_terms: schedule.payment_terms || "Immediate",
         source_type: 'Recurring',
         source_id: schedule.id,
         is_recurring: true,
