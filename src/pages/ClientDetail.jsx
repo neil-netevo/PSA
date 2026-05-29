@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,55 @@ export default function ClientDetail() {
   const { prefs: sectionPrefs, setPrefs: savePrefs } = useUserPreferences("client_detail_sections", user?.email, {});
   const [draggedSection, setDraggedSection] = useState(null);
   const [selectedTicketIds, setSelectedTicketIds] = useState([]);
+  const [ticketSort, setTicketSort] = useState({ col: "created_date", dir: "desc" });
+  const [invoiceSort, setInvoiceSort] = useState({ col: "invoice_date", dir: "desc" });
+  const [assetSort, setAssetSort] = useState({ col: "name", dir: "asc" });
+
+  const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
+  const sortTickets = makeSort(setTicketSort);
+  const sortInvoices = makeSort(setInvoiceSort);
+  const sortAssets = makeSort(setAssetSort);
+
+  const SortIcon = ({ col, state }) => {
+    if (state.col !== col) return <ChevronUp className="h-3 w-3 opacity-20 inline ml-0.5" />;
+    return state.dir === "asc" ? <ChevronUp className="h-3 w-3 inline ml-0.5" /> : <ChevronDown className="h-3 w-3 inline ml-0.5" />;
+  };
+
+  const sortedData = (data, { col, dir }, getter) => [...data].sort((a, b) => {
+    const av = getter(a, col) ?? "";
+    const bv = getter(b, col) ?? "";
+    const cmp = typeof av === "number" && typeof bv === "number"
+      ? av - bv
+      : String(av).localeCompare(String(bv), undefined, { numeric: true });
+    return dir === "asc" ? cmp : -cmp;
+  });
+
+  const sortedTickets = sortedData(tickets, ticketSort, (t, col) => ({
+    ticket_number: t.ticket_number || "",
+    title: t.title || "",
+    status: t.status || "",
+    priority: { Critical: 4, High: 3, Normal: 2, Low: 1 }[t.priority] ?? 0,
+    created_date: t.created_date || "",
+  }[col]));
+
+  const sortedInvoices = sortedData(invoices, invoiceSort, (inv, col) => ({
+    invoice_number: inv.invoice_number || "",
+    invoice_date: inv.invoice_date || "",
+    status: inv.status || "",
+    total: inv.total || 0,
+    amount_paid: inv.amount_paid || 0,
+    due_date: inv.due_date || "",
+  }[col]));
+
+  const sortedAssets = sortedData(assets, assetSort, (a, col) => ({
+    name: a.name || "",
+    asset_type: a.asset_type || "",
+    manufacturer: [a.manufacturer, a.model].filter(Boolean).join(" "),
+    serial_number: a.serial_number || "",
+    status: a.status || "",
+    warranty_expiry: a.warranty_expiry || "",
+    os: a.os || "",
+  }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
     if (sectionPrefs?.order) return sectionPrefs.order;
     return ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_details"];
@@ -293,15 +342,15 @@ export default function ClientDetail() {
                                 checked={tickets.length > 0 && selectedTicketIds.length === tickets.length}
                                 onChange={() => setSelectedTicketIds(s => s.length === tickets.length ? [] : tickets.map(t => t.id))} />
                             </th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Ticket #</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Title</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Priority</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Created</th>
+                            {[["ticket_number","Ticket #"],["title","Title"],["status","Status"],["priority","Priority"],["created_date","Created"]].map(([col,label]) => (
+                              <th key={col} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => sortTickets(col)}>
+                                {label}<SortIcon col={col} state={ticketSort} />
+                              </th>
+                            ))}
                           </tr>
                         </thead>
                         <tbody>
-                          {tickets.map(ticket => (
+                          {sortedTickets.map(ticket => (
                             <tr key={ticket.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/tickets/${ticket.id}`)}>
                               <td className="px-4 py-3 w-8" onClick={e => { e.stopPropagation(); setSelectedTicketIds(s => s.includes(ticket.id) ? s.filter(x => x !== ticket.id) : [...s, ticket.id]); }}>
                                 <input type="checkbox" className="rounded" checked={selectedTicketIds.includes(ticket.id)} onChange={() => {}} />
@@ -340,16 +389,15 @@ export default function ClientDetail() {
                       <table className="w-full text-sm">
                         <thead className="bg-muted">
                           <tr className="border-b border-border">
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Invoice #</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Total</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Paid</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Due</th>
+                            {[["invoice_number","Invoice #"],["invoice_date","Date"],["status","Status"],["total","Total"],["amount_paid","Paid"],["due_date","Due"]].map(([col,label]) => (
+                              <th key={col} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => sortInvoices(col)}>
+                                {label}<SortIcon col={col} state={invoiceSort} />
+                              </th>
+                            ))}
                           </tr>
-                        </thead>
-                        <tbody>
-                          {invoices.map(invoice => (
+                          </thead>
+                          <tbody>
+                           {sortedInvoices.map(invoice => (
                             <tr key={invoice.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/invoices/${invoice.id}`)}>
                               <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{invoice.invoice_number || "—"}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(invoice.invoice_date)}</td>
@@ -379,17 +427,15 @@ export default function ClientDetail() {
                       <table className="w-full text-sm">
                         <thead className="bg-muted">
                           <tr className="border-b border-border">
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Name</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Manufacturer / Model</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Serial #</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Warranty Expiry</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">OS</th>
+                            {[["name","Name"],["asset_type","Type"],["manufacturer","Manufacturer / Model"],["serial_number","Serial #"],["status","Status"],["warranty_expiry","Warranty Expiry"],["os","OS"]].map(([col,label]) => (
+                              <th key={col} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer hover:text-foreground select-none" onClick={() => sortAssets(col)}>
+                                {label}<SortIcon col={col} state={assetSort} />
+                              </th>
+                            ))}
                           </tr>
-                        </thead>
-                        <tbody>
-                          {assets.map(asset => (
+                          </thead>
+                          <tbody>
+                           {sortedAssets.map(asset => (
                             <tr key={asset.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/assets?id=${asset.id}`)}>
                               <td className="px-4 py-3 font-medium text-foreground">{asset.name}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">{asset.asset_type || "—"}</td>
