@@ -54,9 +54,46 @@ const ROLE_DEFAULTS = {
   EPOS:       { dashboard:false, clients:false, tickets:false, assets:false, rmm:false, products:false, epos:true, quotes:false, invoices:false, contracts:false, parts_orders:false, crm:false, recurring:false, reports:false, calendar:false, vendors:false, campaigns:false, security:false, users:false, settings:false, ai_analyst:false },
 };
 
+const MIN_WIDTH = 56;
+const COLLAPSED_WIDTH = 56;
+const DEFAULT_WIDTH = 224; // w-56
+
 export default function AppLayout() {
   useTillMode(); // Applies till-mode CSS class to body when enabled
   const [collapsed, setCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = localStorage.getItem("sidebarWidth");
+    return saved ? parseInt(saved, 10) : DEFAULT_WIDTH;
+  });
+  const isResizing = useRef(false);
+  const startX = useRef(0);
+  const startWidth = useRef(0);
+
+  const handleResizeStart = useCallback((e) => {
+    if (collapsed) return;
+    isResizing.current = true;
+    startX.current = e.clientX;
+    startWidth.current = sidebarWidth;
+    document.body.style.cursor = "ew-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (e) => {
+      if (!isResizing.current) return;
+      const delta = e.clientX - startX.current;
+      const newWidth = Math.max(MIN_WIDTH + 10, Math.min(400, startWidth.current + delta));
+      setSidebarWidth(newWidth);
+    };
+    const onUp = () => {
+      isResizing.current = false;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      setSidebarWidth(w => { localStorage.setItem("sidebarWidth", w); return w; });
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }, [collapsed, sidebarWidth]);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const [currentUser, setCurrentUser] = useState(null);
   const [userPermissions, setUserPermissions] = useState(null); // null = not loaded yet
@@ -312,7 +349,10 @@ export default function AppLayout() {
   return (
     <div className="flex h-screen w-screen bg-background text-foreground overflow-hidden">
       {/* Sidebar */}
-      <aside className={`flex flex-col bg-card border-r border-border transition-all duration-300 ${collapsed ? "w-16" : "w-56"}`}>
+      <aside
+        className="flex flex-col bg-card border-r border-border relative flex-shrink-0"
+        style={{ width: collapsed ? COLLAPSED_WIDTH : sidebarWidth, transition: isResizing.current ? "none" : "width 0.3s" }}
+      >
         <div className="flex items-center justify-between px-3 py-4 border-b border-border">
           {!collapsed && (
             <div className="flex items-center gap-2">
@@ -402,6 +442,14 @@ export default function AppLayout() {
             {!collapsed && "Logout"}
           </Button>
         </div>
+        {/* Resize handle */}
+        {!collapsed && (
+          <div
+            onMouseDown={handleResizeStart}
+            className="absolute top-0 right-0 w-1.5 h-full cursor-ew-resize z-10 hover:bg-primary/30 transition-colors"
+            title="Drag to resize"
+          />
+        )}
       </aside>
 
       {/* Main Content + Right Panel */}
