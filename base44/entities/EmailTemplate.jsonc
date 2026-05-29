@@ -12,12 +12,23 @@
       "enum": [
         "general",
         "ticket_status",
-        "invoice"
+        "invoice",
+        "invoice_reminder"
       ]
     },
     "trigger_status": {
       "type": "string",
       "title": "Trigger Status (for ticket_status type)"
+    },
+    "reminder_days_after_due": {
+      "type": "number",
+      "title": "Days After Due Date",
+      "description": "For invoice_reminder type: send this reminder when an invoice is this many days overdue (e.g. 30)"
+    },
+    "reminder_repeat_every_days": {
+      "type": "number",
+      "title": "Repeat Every N Days",
+      "description": "Optional: after the initial reminder, repeat every N days while still unpaid (0 = no repeat)"
     },
     "subject": {
       "type": "string",

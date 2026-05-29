@@ -9,10 +9,13 @@ const TEMPLATE_TYPES = [
   { value: "general", label: "General", description: "Free-form templates for manual use (e.g. late payment, welcome)" },
   { value: "ticket_status", label: "Ticket Workflow Status", description: "Auto-sent when a ticket moves to a specific workflow step" },
   { value: "invoice", label: "Invoice", description: "Templates for invoice-related emails (e.g. overdue reminder)" },
+  { value: "invoice_reminder", label: "Invoice Reminder", description: "Automatically sent to clients with unpaid overdue invoices after a set number of days past due date. Runs daily." },
 ];
 
 const ALL_VARIABLES = [
   { var: "{{client_name}}", desc: "Client company name" },
+  { var: "{{invoice_list_html}}", desc: "HTML table of all qualifying overdue invoices (invoice_reminder only)" },
+  { var: "{{days_overdue}}", desc: "Number of days the invoice is overdue" },
   { var: "{{client_first_name}}", desc: "Client first name" },
   { var: "{{client_last_name}}", desc: "Client last name" },
   { var: "{{client_phone}}", desc: "Client phone number" },
@@ -42,7 +45,7 @@ function getVariables() {
   return ALL_VARIABLES;
 }
 
-const BLANK = { name: "", template_type: "general", trigger_status: "", subject: "", body: "", is_active: true, attach_invoice_pdf: false };
+const BLANK = { name: "", template_type: "general", trigger_status: "", subject: "", body: "", is_active: true, attach_invoice_pdf: false, reminder_days_after_due: 30, reminder_repeat_every_days: 0 };
 
 export default function EmailTemplateManager({ statuses = [] }) {
   const invoiceStatuses = statuses.filter(s => s.category === "Invoice");
@@ -134,6 +137,39 @@ export default function EmailTemplateManager({ statuses = [] }) {
                 ))}
               </select>
               <p className="text-xs text-muted-foreground mt-1">This email will be sent automatically when the status changes to this value.</p>
+            </div>
+          )}
+
+          {editing.template_type === "invoice_reminder" && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-4">
+              <p className="text-xs font-semibold text-blue-800">Reminder Schedule — runs automatically every day at 8am</p>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Send reminder <strong>N days after due date</strong></label>
+                  <Input
+                    type="number"
+                    min="1"
+                    value={editing.reminder_days_after_due ?? 30}
+                    onChange={e => setEditing(v => ({ ...v, reminder_days_after_due: parseInt(e.target.value) || 30 }))}
+                    className="bg-white"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">e.g. 30 = send when invoice is 30 days overdue</p>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Then repeat every <strong>N days</strong> (0 = no repeat)</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={editing.reminder_repeat_every_days ?? 0}
+                    onChange={e => setEditing(v => ({ ...v, reminder_repeat_every_days: parseInt(e.target.value) || 0 }))}
+                    className="bg-white"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">e.g. 14 = re-send every 14 days while still unpaid</p>
+                </div>
+              </div>
+              <p className="text-xs text-blue-700">
+                <strong>How it works:</strong> Every morning, the system checks all unpaid/overdue invoices. Clients with matching outstanding invoices receive one email listing all qualifying invoices. Use <code>{"{{invoice_list_html}}"}</code> in the body for a formatted table.
+              </p>
             </div>
           )}
 
@@ -278,6 +314,11 @@ export default function EmailTemplateManager({ statuses = [] }) {
                   <p className="text-sm font-medium text-foreground truncate">{t.name}</p>
                   {t.template_type === "ticket_status" && t.trigger_status && (
                     <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium flex-shrink-0">→ {t.trigger_status}</span>
+                  )}
+                  {t.template_type === "invoice_reminder" && (
+                    <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-xs font-medium flex-shrink-0">
+                      {t.reminder_days_after_due ?? 30}d overdue{t.reminder_repeat_every_days > 0 ? ` · every ${t.reminder_repeat_every_days}d` : ""}
+                    </span>
                   )}
                   {t.attach_invoice_pdf && <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-xs flex items-center gap-1 flex-shrink-0"><Paperclip className="h-3 w-3" />PDF</span>}
                   {!t.is_active && <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-xs">Inactive</span>}
