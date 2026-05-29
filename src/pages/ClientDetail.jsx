@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight } from "lucide-react";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
+import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,9 @@ export default function ClientDetail() {
   const [assetSort, setAssetSort] = useState({ col: "name", dir: "asc" });
   const [showTakePayment, setShowTakePayment] = useState(false);
   const [clientFinancials, setClientFinancials] = useState({ credit: 0, outstanding: 0 });
+  const [recurringSchedules, setRecurringSchedules] = useState([]);
+  const [showRecurringModal, setShowRecurringModal] = useState(false);
+  const [editingSchedule, setEditingSchedule] = useState(null);
 
   const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
   const sortTickets = makeSort(setTicketSort);
@@ -81,7 +85,7 @@ export default function ClientDetail() {
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
     if (sectionPrefs?.order) return sectionPrefs.order;
-    return ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_details"];
+    return ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
   });
 
   useEffect(() => {
@@ -146,6 +150,7 @@ export default function ClientDetail() {
         setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
       });
       base44.entities.Asset.filter({ client_id: client.id }, "name", 200).then(setAssets);
+      base44.entities.RecurringSchedule.filter({ client_id: client.id }, "name").then(setRecurringSchedules);
       Promise.all([
         base44.entities.ClientCredit.filter({ client_id: client.id, status: "Available" }),
         base44.entities.ClientCredit.filter({ client_id: client.id, status: "Partially Used" }),
@@ -283,6 +288,7 @@ export default function ClientDetail() {
             client_tickets: { icon: Ticket, title: "Tickets", color: "text-purple-500", defaultOpen: true },
             client_invoices: { icon: FileText, title: "Invoices", color: "text-green-500", defaultOpen: true },
             client_assets: { icon: Monitor, title: "Assets", color: "text-orange-500", defaultOpen: true },
+            client_recurring: { icon: RefreshCw, title: "Recurring Schedules", color: "text-teal-500", defaultOpen: true },
             client_details: { icon: Building, title: "Client Details", color: "text-blue-600", defaultOpen: true },
           };
           
@@ -293,6 +299,7 @@ export default function ClientDetail() {
             sectionId === "client_tickets" ? `${tickets.length} ticket${tickets.length !== 1 ? "s" : ""}` :
             sectionId === "client_invoices" ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}` :
             sectionId === "client_assets" ? `${assets.length} asset${assets.length !== 1 ? "s" : ""}` :
+            sectionId === "client_recurring" ? `${recurringSchedules.length} schedule${recurringSchedules.length !== 1 ? "s" : ""}` :
             client.status;
           
           const badgeGreen = (sectionId === "client_contacts" && contacts.length > 0) ||
@@ -507,6 +514,75 @@ export default function ClientDetail() {
                         </tbody>
                       </table>
                     </div>
+                  )}
+                </>
+              )}
+              {sectionId === "client_recurring" && (
+                <>
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" onClick={() => { setEditingSchedule(null); setShowRecurringModal(true); }}>
+                      <Plus className="h-4 w-4 mr-1" /> New Schedule
+                    </Button>
+                  </div>
+                  {recurringSchedules.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No recurring schedules for this client.</p>
+                  ) : (
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted">
+                          <tr className="border-b border-border">
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Name</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Frequency</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Next Run</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {recurringSchedules.map(s => (
+                            <tr key={s.id} className="border-b border-border hover:bg-muted/50">
+                              <td className="px-4 py-3 font-medium text-foreground">{s.name}</td>
+                              <td className="px-4 py-3">
+                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.reference_entity_type === 'Invoice' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+                                  {s.reference_entity_type || "Invoice"}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-muted-foreground text-xs">
+                                {s.interval > 1 ? `Every ${s.interval} ` : ""}{s.frequency}
+                              </td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{s.next_run_date || "—"}</td>
+                              <td className="px-4 py-3">
+                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.is_active ? 'bg-green-100 text-green-700' : 'bg-muted text-muted-foreground'}`}>
+                                  {s.is_active ? "Active" : "Paused"}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-1">
+                                  <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setEditingSchedule(s); setShowRecurringModal(true); }}>Edit</Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={async () => {
+                                    await base44.entities.RecurringSchedule.update(s.id, { is_active: !s.is_active });
+                                    base44.entities.RecurringSchedule.filter({ client_id: client.id }, "name").then(setRecurringSchedules);
+                                  }}>
+                                    {s.is_active ? <ToggleRight className="h-4 w-4 text-green-500" /> : <ToggleLeft className="h-4 w-4 text-muted-foreground" />}
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {showRecurringModal && (
+                    <RecurringScheduleFormModal
+                      schedule={editingSchedule ? editingSchedule : { client_id: client.id }}
+                      onClose={() => setShowRecurringModal(false)}
+                      onSave={() => {
+                        setShowRecurringModal(false);
+                        base44.entities.RecurringSchedule.filter({ client_id: client.id }, "name").then(setRecurringSchedules);
+                      }}
+                    />
                   )}
                 </>
               )}
