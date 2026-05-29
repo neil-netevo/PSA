@@ -31,7 +31,7 @@ export default function ClientDetail() {
   const [selectedTicketIds, setSelectedTicketIds] = useState([]);
   const [ticketSort, setTicketSort] = useState({ col: "created_date", dir: "desc" });
   const [invoiceSort, setInvoiceSort] = useState({ col: "invoice_date", dir: "desc" });
-  const [assetSort, setAssetSort] = useState({ col: "name", dir: "asc" });
+  const [assetSort, setAssetSort] = useState({ col: "created_date", dir: "desc" });
   const [showTakePayment, setShowTakePayment] = useState(false);
   const [clientFinancials, setClientFinancials] = useState({ credit: 0, outstanding: 0 });
   const [recurringSchedules, setRecurringSchedules] = useState([]);
@@ -82,6 +82,7 @@ export default function ClientDetail() {
     status: a.status || "",
     warranty_expiry: a.warranty_expiry || "",
     os: a.os || "",
+    created_date: a.created_date || "",
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
     const all = ["client_contacts", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
@@ -151,7 +152,7 @@ export default function ClientDetail() {
 
   useEffect(() => {
     if (client?.id) {
-      base44.entities.ClientContact.filter({ client_id: client.id }).then(setContacts);
+      base44.entities.ClientContact.filter({ client_id: client.id }, "-created_date").then(setContacts);
       base44.entities.Ticket.filter({ client_id: client.id }, "-created_date", 50).then(setTickets);
       base44.entities.Invoice.filter({ client_id: client.id }, "-invoice_date", 50).then(invs => {
         setInvoices(invs);
@@ -160,8 +161,8 @@ export default function ClientDetail() {
           .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
         setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
       });
-      base44.entities.Asset.filter({ client_id: client.id }, "name", 200).then(setAssets);
-      base44.entities.RecurringSchedule.filter({ client_id: client.id }, "name").then(setRecurringSchedules);
+      base44.entities.Asset.filter({ client_id: client.id }, "-created_date", 200).then(setAssets);
+      base44.entities.RecurringSchedule.filter({ client_id: client.id }, "-created_date").then(setRecurringSchedules);
       Promise.all([
         base44.entities.ClientCredit.filter({ client_id: client.id, status: "Available" }),
         base44.entities.ClientCredit.filter({ client_id: client.id, status: "Partially Used" }),
@@ -573,7 +574,7 @@ export default function ClientDetail() {
                                   <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setEditingSchedule(s); setShowRecurringModal(true); }}>Edit</Button>
                                   <Button variant="ghost" size="icon" className="h-7 w-7" onClick={async () => {
                                     await base44.entities.RecurringSchedule.update(s.id, { is_active: !s.is_active });
-                                    base44.entities.RecurringSchedule.filter({ client_id: client.id }, "name").then(setRecurringSchedules);
+                                    base44.entities.RecurringSchedule.filter({ client_id: client.id }, "-created_date").then(setRecurringSchedules);
                                   }}>
                                     {s.is_active ? <ToggleRight className="h-4 w-4 text-green-500" /> : <ToggleLeft className="h-4 w-4 text-muted-foreground" />}
                                   </Button>
@@ -591,7 +592,7 @@ export default function ClientDetail() {
                       onClose={() => setShowRecurringModal(false)}
                       onSave={() => {
                         setShowRecurringModal(false);
-                        base44.entities.RecurringSchedule.filter({ client_id: client.id }, "name").then(setRecurringSchedules);
+                        base44.entities.RecurringSchedule.filter({ client_id: client.id }, "-created_date").then(setRecurringSchedules);
                       }}
                     />
                   )}
