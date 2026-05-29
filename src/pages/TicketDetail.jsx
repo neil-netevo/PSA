@@ -1027,11 +1027,11 @@ export default function TicketDetail() {
 
   useEffect(() => {
     if (sectionPrefs?.order) {
-      // Merge any new sections not yet in saved prefs (e.g. ticket_vault added after user saved prefs)
-      const merged = [
-        ...sectionPrefs.order,
-        ...ALL_SECTIONS.filter(s => !sectionPrefs.order.includes(s))
-      ];
+      // New sections (not in saved prefs) go to the front so they're always visible
+      const newSections = ALL_SECTIONS.filter(s => !sectionPrefs.order.includes(s));
+      // Remove any stale sections no longer in ALL_SECTIONS
+      const validSaved = sectionPrefs.order.filter(s => ALL_SECTIONS.includes(s));
+      const merged = [...newSections, ...validSaved];
       if (JSON.stringify(merged) !== JSON.stringify(sectionOrder)) {
         setSectionOrder(merged);
       }

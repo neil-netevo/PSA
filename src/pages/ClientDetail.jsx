@@ -102,9 +102,9 @@ export default function ClientDetail() {
 
   useEffect(() => {
     if (sectionPrefs?.order) {
-      const saved = sectionPrefs.order;
-      const missing = ALL_SECTIONS.filter(s => !saved.includes(s));
-      const merged = [...saved, ...missing];
+      const newSections = ALL_SECTIONS.filter(s => !sectionPrefs.order.includes(s));
+      const validSaved = sectionPrefs.order.filter(s => ALL_SECTIONS.includes(s));
+      const merged = [...newSections, ...validSaved];
       if (JSON.stringify(merged) !== JSON.stringify(sectionOrder)) {
         setSectionOrder(merged);
       }
