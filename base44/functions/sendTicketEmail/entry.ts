@@ -31,6 +31,9 @@ Deno.serve(async (req) => {
         due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
         assigned_to: ticket.assigned_to || '',
         ticket_url: `https://app.base44.com/tickets/${ticket.id}`,
+        items_left: (ticket.parts && ticket.parts.length > 0)
+          ? ticket.parts.map(p => `• ${p.product_name || p.description || p.name || ''}`).join('\n')
+          : '',
       };
 
       if (ticket.client_id) {
@@ -50,7 +53,9 @@ Deno.serve(async (req) => {
             if (asset) {
               vars.asset_name = asset.name || '';
               vars.asset_type = asset.asset_type || '';
+              vars.asset_make = asset.manufacturer || asset.make || '';
               vars.asset_model = asset.model || '';
+              vars.asset_model_no = asset.model || '';
               vars.asset_serial = asset.serial_number || '';
             }
           }
