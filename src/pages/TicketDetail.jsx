@@ -1497,7 +1497,7 @@ export default function TicketDetail() {
           {sectionOrder.map(sectionId => {
             if ((sectionId === "ticket_intake" || sectionId === "ticket_accessories") && ticket.ticket_type !== "Workshop Repair") return null;
 
-            // (no type restriction — quote/build/supplier sections visible for all ticket types)
+            // (no type restriction — visible for all ticket types)
             
             const config = {
               ticket_quote: { icon: FileText, title: "Quote", color: "text-blue-500", defaultOpen: true },
