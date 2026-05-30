@@ -32,6 +32,7 @@ import { useUserPreferences } from "@/hooks/useUserPreferences";
 import QuoteLinkPanel from "@/components/tickets/QuoteLinkPanel";
 import SupplierPartsOrderPanel from "@/components/tickets/SupplierPartsOrderPanel";
 import BuildTestPanel from "@/components/tickets/BuildTestPanel";
+import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -1017,7 +1018,7 @@ export default function TicketDetail() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [newAssetData, setNewAssetData] = useState(null);
-  const [workflowStatuses, setWorkflowStatuses] = useState([]);
+
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [sidebarAsset, setSidebarAsset] = useState(null);
@@ -1087,58 +1088,8 @@ export default function TicketDetail() {
     }
   };
 
-  const TICKET_TYPE_TO_STATUS_CATEGORY = {
-    "Workshop Repair": "Workshop",
-    "Managed Services": "RMM/Service",
-    "Break/Fix Onsite": "RMM/Service",
-    "Internal IT": "RMM/Service",
-    "Projects": "RMM/Service",
-    "Onboarding": "RMM/Service",
-    "Quote": "Quote",
-  };
-
-  // Load workflow steps as status options whenever ticket type changes
-  useEffect(() => {
-    if (!ticket?.ticket_type) return;
-
-    const loadFallbackStatuses = async () => {
-      const category = TICKET_TYPE_TO_STATUS_CATEGORY[ticket.ticket_type];
-      if (category) {
-        const configs = await base44.entities.StatusConfig.filter({ category }).catch(() => []);
-        if (configs.length > 0) {
-          const sorted = [...configs].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-          return sorted.map(s => s.name);
-        }
-      }
-      return ticket.ticket_type === "Workshop Repair"
-        ? ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"]
-        : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
-    };
-
-    const findWorkflow = async () => {
-      let ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true }).catch(() => []);
-      if (!ws[0]?.steps?.length) {
-        const all = await base44.entities.WorkflowTemplate.filter({ is_active: true }).catch(() => []);
-        const nameMatch = all.find(w => w.name?.toLowerCase().includes(ticket.ticket_type.toLowerCase()) && w.steps?.length);
-        if (nameMatch) ws = [nameMatch];
-      }
-      return ws;
-    };
-
-    findWorkflow().then(async ws => {
-      if (ws[0]?.steps?.length) {
-        const stepNames = ws[0].steps.map(s => s.name);
-        if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
-        setWorkflowStatuses(stepNames);
-      } else {
-        const fallback = await loadFallbackStatuses();
-        setWorkflowStatuses(fallback);
-      }
-    }).catch(async () => {
-      const fallback = await loadFallbackStatuses();
-      setWorkflowStatuses(fallback);
-    });
-  }, [ticket?.ticket_type]);
+  // Use shared hook to load workflow-based statuses
+  const { statusOptions: workflowStatuses } = useWorkflowStatuses(ticket?.ticket_type, ticket?.status);
 
   // Load intake form status
   useEffect(() => {
@@ -1303,14 +1254,8 @@ export default function TicketDetail() {
   if (loading) return <div className="flex items-center justify-center h-full"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>;
   if (!ticket) return <div className="p-8 text-muted-foreground">Ticket not found.</div>;
 
-  // Use workflow step names as status options
-  const statuses = workflowStatuses.length > 0 ? workflowStatuses : (ticket.ticket_type === "Workshop Repair"
-    ? ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"]
-    : ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"]
-  );
-
-  // Ensure current status is always in the list
-  const statusOptions = statuses.includes(ticket.status) ? statuses : [ticket.status, ...statuses];
+  // statusOptions comes from useWorkflowStatuses hook (already includes current status)
+  const statusOptions = workflowStatuses;
 
   const priorityClass = PRIORITY_COLORS[ticket.priority] || "bg-muted text-muted-foreground border-border";
   const statusClass = STATUS_COLORS[ticket.status] || "bg-muted text-muted-foreground";

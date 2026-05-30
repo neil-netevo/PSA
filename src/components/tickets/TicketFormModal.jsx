@@ -28,22 +28,11 @@ import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
+import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 import TagInput from "@/components/shared/TagInput";
 import QuoteLinkPanel from "@/components/tickets/QuoteLinkPanel";
 
-const WORKSHOP_STATUSES = ["New", "Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Resolved"];
-const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
 
-// Map ticket type to StatusConfig category
-const TICKET_TYPE_TO_STATUS_CATEGORY = {
-  "Workshop Repair": "Workshop",
-  "Managed Services": "RMM/Service",
-  "Break/Fix Onsite": "RMM/Service",
-  "Internal IT": "RMM/Service",
-  "Projects": "RMM/Service",
-  "Onboarding": "RMM/Service",
-  "Quote": "Quote",
-};
 
 const SERVICE_ICONS = [
   { key: "is_monitored",     label: "RMM",      icon: Wifi,        color: "text-blue-400" },
@@ -1031,60 +1020,18 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
     resolveClient();
   }, [form.client_id]);
 
-  // Dynamically load statuses from workflow based on ticket type, falling back to StatusConfig
-  const [workflowStatuses, setWorkflowStatuses] = useState([]);
-  useEffect(() => {
-    if (!form.ticket_type) { setWorkflowStatuses([]); return; }
-
-    const loadFallbackStatuses = async () => {
-      const category = TICKET_TYPE_TO_STATUS_CATEGORY[form.ticket_type];
-      if (category) {
-        const configs = await base44.entities.StatusConfig.filter({ category }).catch(() => []);
-        if (configs.length > 0) {
-          const sorted = [...configs].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-          return sorted.map(s => s.name);
-        }
-      }
-      // Final fallback to hardcoded lists
-      return form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES;
-    };
-
-    const findWorkflow = async () => {
-      // First try exact ticket_type match
-      let ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: form.ticket_type, is_active: true }).catch(() => []);
-      // If no match, try finding a workflow whose name matches the ticket type (e.g. "Quote" workflow tagged as another type)
-      if (!ws[0]?.steps?.length) {
-        const all = await base44.entities.WorkflowTemplate.filter({ is_active: true }).catch(() => []);
-        const nameMatch = all.find(w => w.name?.toLowerCase().includes(form.ticket_type.toLowerCase()) && w.steps?.length);
-        if (nameMatch) ws = [nameMatch];
-      }
-      return ws;
-    };
-
-    findWorkflow().then(async ws => {
-      if (ws[0]?.steps?.length) {
-        const stepNames = ws[0].steps.map(s => s.name);
-        if (!stepNames.includes("Resolved")) stepNames.push("Resolved");
-        setWorkflowStatuses(stepNames);
-      } else {
-        const fallback = await loadFallbackStatuses();
-        setWorkflowStatuses(fallback);
-      }
-    }).catch(async () => {
-      const fallback = await loadFallbackStatuses();
-      setWorkflowStatuses(fallback);
-    });
-  }, [form.ticket_type]);
+  // Use shared hook to load workflow-based statuses
+  const { statusOptions: workflowStatuses } = useWorkflowStatuses(form.ticket_type, form.status);
 
   // Sync status when ticket type changes (new tickets stay "New", existing tickets reset only if invalid)
   useEffect(() => {
-    const statuses = workflowStatuses.length > 0 ? workflowStatuses : (form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES);
-    if (!ticket && !statuses.includes(form.status)) {
+    if (workflowStatuses.length === 0) return;
+    if (!ticket && !workflowStatuses.includes(form.status)) {
       set("status", "New");
-    } else if (ticket && !statuses.includes(form.status)) {
-      set("status", statuses[0]);
+    } else if (ticket && !workflowStatuses.includes(form.status)) {
+      set("status", workflowStatuses[0]);
     }
-  }, [form.ticket_type, workflowStatuses]);
+  }, [form.ticket_type, workflowStatuses.join(",")]);
 
   const getNextTicketNumber = async () => {
     const res = await base44.functions.invoke("getNextTicketNumber", {});
@@ -1447,7 +1394,7 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                   <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
                   <select value={form.status} onChange={e => set("status", e.target.value)}
                     className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                    {(workflowStatuses.length > 0 ? workflowStatuses : (form.ticket_type === "Workshop Repair" ? WORKSHOP_STATUSES : RMM_STATUSES)).map(v => <option key={v}>{v}</option>)}
+                    {workflowStatuses.map(v => <option key={v}>{v}</option>)}
                   </select>
                 </div>
                 <div>
