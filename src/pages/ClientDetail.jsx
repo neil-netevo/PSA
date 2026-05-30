@@ -622,6 +622,34 @@ export default function ClientDetail() {
                     <p className="text-foreground">{[client.first_name, client.last_name].filter(Boolean).join(" ")}</p>
                   </div>
                 ) : null}
+                {contacts.length > 0 && (
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Client Contact</p>
+                    {contacts.length === 1 ? (
+                      <div className="flex items-center gap-1.5 text-sm text-foreground">
+                        <User className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                        <span>{[contacts[0].first_name, contacts[0].last_name].filter(Boolean).join(" ")}</span>
+                        {contacts[0].job_title && <span className="text-xs text-muted-foreground">· {contacts[0].job_title}</span>}
+                      </div>
+                    ) : (
+                      <select
+                        className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2 py-1.5 h-8"
+                        defaultValue=""
+                        onChange={e => {
+                          const c = contacts.find(c => c.id === e.target.value);
+                          if (c) window.open(`/clients/${id}/contacts/${c.id}`, "_self");
+                        }}
+                      >
+                        <option value="" disabled>Select a contact…</option>
+                        {contacts.map(c => (
+                          <option key={c.id} value={c.id}>
+                            {[c.first_name, c.last_name].filter(Boolean).join(" ")}{c.job_title ? ` · ${c.job_title}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
                 <div>
                   <p className="text-xs text-muted-foreground">Client Type</p>
                   {editing ? (
