@@ -6,10 +6,11 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { url, html } = await req.json();
+    const { url, html, text } = await req.json();
+    const pastedContent = html || text;
 
     // If pasting text directly, skip URL validation
-    const hasPastedText = html && html.length > 100;
+    const hasPastedText = pastedContent && pastedContent.length > 100;
     if (!hasPastedText && (!url || !url.includes('pcpartpicker.com'))) {
       return Response.json({ error: 'Please provide a valid PCPartPicker URL' }, { status: 400 });
     }
@@ -19,16 +20,16 @@ Deno.serve(async (req) => {
 
     if (hasPastedText) {
       // Use the content provided by the frontend (plain text or HTML)
-      let contentForLLM = html;
-      if (html.length > 80000) {
-        const tableStart = html.indexOf('partlist__tdname');
-        const altStart = html.indexOf('td__name');
+      let contentForLLM = pastedContent;
+      if (pastedContent.length > 80000) {
+        const tableStart = pastedContent.indexOf('partlist__tdname');
+        const altStart = pastedContent.indexOf('td__name');
         const found = Math.min(
-          tableStart > -1 ? tableStart : html.length,
-          altStart > -1 ? altStart : html.length
+          tableStart > -1 ? tableStart : pastedContent.length,
+          altStart > -1 ? altStart : pastedContent.length
         );
         const start = Math.max(0, found - 1000);
-        contentForLLM = html.substring(start, start + 80000);
+        contentForLLM = pastedContent.substring(start, start + 80000);
       }
       prompt = `Extract all selected PC components from this PCPartPicker content (may be HTML or plain text).
 
