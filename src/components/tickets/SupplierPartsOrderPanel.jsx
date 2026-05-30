@@ -247,7 +247,7 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
     // Group items by assigned vendor
     const groups = {};
     for (const item of (section.items || [])) {
-      const vendor = itemVendorMap?.[item.id] || extractDomain(item.supplier_url) || "Unspecified";
+      const vendor = itemVendorMap?.[item.id] || item.vendor || extractDomain(item.supplier_url) || "Unspecified";
       if (!groups[vendor]) groups[vendor] = [];
       groups[vendor].push(item);
     }
@@ -435,7 +435,7 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-2">
               {(assigningSection.section.items || []).map((item) => {
-                const autoVendor = extractDomain(item.supplier_url);
+                const autoVendor = item.vendor || extractDomain(item.supplier_url);
                 const assigned = vendorAssignment[item.id] ?? autoVendor ?? "";
                 return (
                   <div key={item.id} className="flex items-center gap-3 p-2.5 rounded-lg border border-border bg-muted/30">
@@ -463,7 +463,7 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
             {(() => {
               const groups = {};
               for (const item of (assigningSection.section.items || [])) {
-                const v = vendorAssignment[item.id] ?? extractDomain(item.supplier_url) ?? "Unspecified";
+                const v = vendorAssignment[item.id] ?? item.vendor ?? extractDomain(item.supplier_url) ?? "Unspecified";
                 if (!groups[v]) groups[v] = [];
                 groups[v].push(item);
               }

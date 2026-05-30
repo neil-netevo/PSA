@@ -88,19 +88,37 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
     if (!selected.length) return;
     setCreating(true);
 
+    // Map vendor names to their website base URLs for supplier_url fallback
+    const vendorUrlMap = {
+      "amazon uk": "https://www.amazon.co.uk", "amazon": "https://www.amazon.co.uk",
+      "amazon us": "https://www.amazon.com",
+      "ebay uk": "https://www.ebay.co.uk", "ebay": "https://www.ebay.co.uk",
+      "scan": "https://www.scan.co.uk", "scan.co.uk": "https://www.scan.co.uk",
+      "ebuyer": "https://www.ebuyer.com", "ebuyer.com": "https://www.ebuyer.com",
+      "overclockers": "https://www.overclockers.co.uk", "overclockers.co.uk": "https://www.overclockers.co.uk",
+      "ccl online": "https://www.cclonline.com", "ccl": "https://www.cclonline.com",
+      "box": "https://www.box.co.uk", "box limited": "https://www.box.co.uk", "box.co.uk": "https://www.box.co.uk",
+      "ingram micro": "https://www.ingrammicro.com",
+      "tech data": "https://www.techdata.com",
+    };
+
     const items = selected.map(p => {
       const costIncVat = parseFloat(p.price) || 0;
       const costExVat = Math.round((costIncVat / 1.2) * 100) / 100;
       const sell = applyMarkup(costExVat);
+      // Use vendor from parsed data to derive supplier_url if no direct url
+      const vendorName = p.vendor || "";
+      const supplierUrl = p.url || vendorUrlMap[vendorName.toLowerCase()] || "";
       return {
         id: crypto.randomUUID(),
         name: p.name || p.part || "Part",
-        description: p.part_type || "",
-        supplier_url: p.url || "",
+        description: p.component || p.part_type || "",
+        supplier_url: supplierUrl,
+        vendor: vendorName,
         cost_price_ex_vat: costExVat,
         unit_price: sell,
         unit_price_inc_vat: Math.round(sell * 1.2 * 100) / 100,
-        quantity: 1,
+        quantity: p.quantity || 1,
         total_price: sell,
         total_price_inc_vat: Math.round(sell * 1.2 * 100) / 100,
       };
