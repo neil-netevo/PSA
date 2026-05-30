@@ -28,16 +28,10 @@ export function useWorkflowStatuses(ticketType, currentStatus) {
     setLoading(true);
 
     const load = async () => {
-      // 1. Try to find a matching WorkflowTemplate
+      // 1. Try to find a matching WorkflowTemplate by ticket_type only
       let workflowSteps = null;
       try {
-        let ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: ticketType, is_active: true });
-        if (!ws[0]?.steps?.length) {
-          // Try name-based match
-          const all = await base44.entities.WorkflowTemplate.filter({ is_active: true });
-          const nameMatch = all.find(w => w.name?.toLowerCase().includes(ticketType.toLowerCase()) && w.steps?.length);
-          if (nameMatch) ws = [nameMatch];
-        }
+        const ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: ticketType, is_active: true });
         if (ws[0]?.steps?.length) {
           workflowSteps = ws[0].steps.map(s => s.name);
         }
