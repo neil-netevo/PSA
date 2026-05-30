@@ -1499,42 +1499,39 @@ export default function TicketDetail() {
                 </div>
               )}
             </div>
-            {/* Asset — full width row with details to the right */}
-            <div className="flex items-start gap-3 mt-1">
-              <div className="w-56 flex-shrink-0">
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Asset</label>
-                <div className="flex items-center gap-1.5">
-                  <div className="flex-1">
-                    <AssetPickerField
-                      clientId={ticket.client_id}
-                      assetId={ticket.asset_id || ""}
-                      onAssetChange={(assetId, newAsset) => {
-                        set("asset_id", assetId || "");
-                        setNewAssetData(newAsset || null);
-                      }}
-                    />
-                  </div>
-                  {ticket.asset_id && !newAssetData && (
-                    <button
-                      onClick={() => setShowAssetModal(true)}
-                      className="flex-shrink-0 h-8 w-8 flex items-center justify-center rounded-md border border-input bg-background hover:bg-muted transition-colors"
-                      title="View asset"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
-                    </button>
-                  )}
+            {/* Asset row */}
+            <div className="mt-1">
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Asset</label>
+              <div className="flex items-center gap-1.5">
+                <div className="w-56 flex-shrink-0">
+                  <AssetPickerField
+                    clientId={ticket.client_id}
+                    assetId={ticket.asset_id || ""}
+                    onAssetChange={(assetId, newAsset) => {
+                      set("asset_id", assetId || "");
+                      setNewAssetData(newAsset || null);
+                    }}
+                  />
                 </div>
+                {ticket.asset_id && !newAssetData && (
+                  <button
+                    onClick={() => setShowAssetModal(true)}
+                    className="flex-shrink-0 h-8 w-8 flex items-center justify-center rounded-md border border-input bg-background hover:bg-muted transition-colors"
+                    title="View asset"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
+                  </button>
+                )}
               </div>
               {ticket.asset_id && !newAssetData && (() => {
                 const asset = assets.find(a => a.id === ticket.asset_id);
                 return asset ? (
-                  <div className="flex-1 mt-5 bg-muted/50 border border-border rounded-md px-3 py-1.5">
-                    <p className="text-xs font-semibold text-foreground">{asset.name}</p>
-                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-0.5">
-                      {asset.asset_type && <p className="text-xs text-muted-foreground">{asset.asset_type}</p>}
-                      {asset.serial_number && <p className="text-xs text-muted-foreground font-mono">S/N: {asset.serial_number}</p>}
-                      {asset.model && <p className="text-xs text-muted-foreground">{asset.model}</p>}
-                    </div>
+                  <div className="mt-1.5 flex items-center gap-3 px-3 py-1.5 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 rounded-md">
+                    <Monitor className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
+                    <span className="text-xs font-semibold text-foreground">{asset.name}</span>
+                    {asset.asset_type && <span className="text-xs text-muted-foreground">{asset.asset_type}</span>}
+                    {asset.model && <span className="text-xs text-muted-foreground">{asset.model}</span>}
+                    {asset.serial_number && <span className="text-xs text-muted-foreground font-mono">S/N: {asset.serial_number}</span>}
                   </div>
                 ) : null;
               })()}
