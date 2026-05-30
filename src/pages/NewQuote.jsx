@@ -24,6 +24,7 @@ export default function NewQuote() {
   const [selectedClient, setSelectedClient] = useState(null);
   const [valid_until, setValidUntil] = useState(format(addDays(new Date(), 30), "yyyy-MM-dd"));
   const [staffPrompt, setStaffPrompt] = useState("");
+  const [quoteTitle, setQuoteTitle] = useState("");
 
   // Auto-select client from URL param
   useEffect(() => {
@@ -152,6 +153,7 @@ Return JSON:
       await createMutation.mutateAsync({
         quote_number: generateQuoteNumber(),
         client_id: selectedClient.id,
+        title: quoteTitle.trim(),
         valid_until,
         staff_prompt: staffPrompt,
         pin: generatePin(),
@@ -212,6 +214,11 @@ Return JSON:
                 </div>
 
                 <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-sm font-semibold">Quote Title *</Label>
+                  <Input value={quoteTitle} onChange={e => setQuoteTitle(e.target.value)} placeholder="e.g. IT Equipment Upgrade 2026" className="h-11" />
+                </div>
+
+                <div className="space-y-2">
                   <Label className="flex items-center gap-2 text-sm font-semibold"><Calendar className="w-4 h-4 text-primary" /> Valid Until</Label>
                   <Input type="date" value={valid_until} onChange={e => setValidUntil(e.target.value)} className="h-11" />
                 </div>
@@ -226,7 +233,7 @@ Return JSON:
                   </div>
                 )}
 
-                <Button className="w-full h-11 gap-2 font-semibold rounded-xl" disabled={!selectedClient} onClick={() => setStep(2)}>
+                <Button className="w-full h-11 gap-2 font-semibold rounded-xl" disabled={!selectedClient || !quoteTitle.trim()} onClick={() => setStep(2)}>
                   Continue <ArrowRight className="w-4 h-4" />
                 </Button>
               </>
