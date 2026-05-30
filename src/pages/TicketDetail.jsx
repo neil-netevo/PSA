@@ -202,7 +202,7 @@ function ClientPicker({ onSelect, allClients = [] }) {
 }
 
 /* ── Left sidebar ── */
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId, allClients }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId, allClients, contactId, onContactChange, onMakePrimary, originalClientContact }) {
   const [changing, setChanging] = useState(false);
   const [recentTickets, setRecentTickets] = useState([]);
   const navigate = useNavigate();
@@ -261,6 +261,16 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
                 <span>{[client.address_line1, client.city, client.postcode].filter(Boolean).join(", ")}</span>
               </div>
             )}
+            <div className="pt-1">
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Contact</p>
+              <ContactPickerField
+                clientId={client.id}
+                value={contactId || ""}
+                onChange={onContactChange}
+                originalClientContact={originalClientContact}
+                onMakePrimary={onMakePrimary}
+              />
+            </div>
             {client.client_type && (
               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                 <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{client.client_type}</span>
@@ -1300,6 +1310,23 @@ export default function TicketDetail() {
           ticketId={id}
           allClients={allClients}
           linkedInvoices={linkedInvoices}
+          contactId={ticket.contact_id}
+          onContactChange={v => set("contact_id", v)}
+          originalClientContact={originalClientContact}
+          onMakePrimary={async (contact, isRevert = false) => {
+            if (!isRevert && !originalClientContact && client) {
+              setOriginalClientContact({ phone: client.phone, mobile: client.mobile, email: client.email });
+            }
+            if (isRevert) setOriginalClientContact(null);
+            const updates = {};
+            if (contact.phone !== undefined) updates.phone = contact.phone || "";
+            if (contact.mobile !== undefined) updates.mobile = contact.mobile || "";
+            if (contact.email !== undefined) updates.email = contact.email || "";
+            if (Object.keys(updates).length > 0) {
+              await base44.entities.Client.update(ticket.client_id, updates);
+              setClient(c => ({ ...c, ...updates }));
+            }
+          }}
           onOpenInvoice={(inv) => setEditInvoice(inv)}
           onOpenAsset={(a) => { setSidebarAsset(a); setShowAssetModal(true); }}
           onAssignClient={async (c) => {
@@ -1448,29 +1475,6 @@ export default function TicketDetail() {
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Time Spent (mins)</label>
                 <Input type="number" value={ticket.time_spent_minutes || ""} onChange={e => set("time_spent_minutes", Number(e.target.value))} className="h-8 text-sm" placeholder="0" />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Contact</label>
-                <ContactPickerField
-                  clientId={ticket.client_id}
-                  value={ticket.contact_id || ""}
-                  onChange={v => set("contact_id", v)}
-                  originalClientContact={originalClientContact}
-                  onMakePrimary={async (contact, isRevert = false) => {
-                    if (!isRevert && !originalClientContact && client) {
-                      setOriginalClientContact({ phone: client.phone, mobile: client.mobile, email: client.email });
-                    }
-                    if (isRevert) setOriginalClientContact(null);
-                    const updates = {};
-                    if (contact.phone !== undefined) updates.phone = contact.phone || "";
-                    if (contact.mobile !== undefined) updates.mobile = contact.mobile || "";
-                    if (contact.email !== undefined) updates.email = contact.email || "";
-                    if (Object.keys(updates).length > 0) {
-                      await base44.entities.Client.update(ticket.client_id, updates);
-                      setClient(c => ({ ...c, ...updates }));
-                    }
-                  }}
-                />
               </div>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Created Date</label>
