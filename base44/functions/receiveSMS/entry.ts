@@ -20,10 +20,12 @@ Deno.serve(async (req) => {
     body = json.Body;
   }
 
+  const twimlOk = new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
+    headers: { "Content-Type": "text/xml" }
+  });
+
   if (!from || !body) {
-    return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
-      headers: { "Content-Type": "text/xml" }
-    });
+    return twimlOk;
   }
 
   // Normalise to bare digits without leading 0 or 44
@@ -65,12 +67,24 @@ Deno.serve(async (req) => {
 
   if (!matchedNote) {
     console.log(`[receiveSMS] No outbound note found for ${from} — cannot match to a ticket.`);
-    return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
-      headers: { "Content-Type": "text/xml" }
-    });
+    return twimlOk;
   }
 
   console.log(`[receiveSMS] Matched to ticket ${matchedNote.ticket_id} via note ${matchedNote.id}`);
+
+  // Dedup guard: check if we already received this exact message from this number in the last 60 seconds
+  const recentReceived = await base44.asServiceRole.entities.TicketNote.filter({
+    ticket_id: matchedNote.ticket_id,
+    send_status: "received",
+  }, "-created_date", 5).catch(() => []);
+  const isDuplicate = recentReceived.some(n => {
+    const age = Date.now() - new Date(n.created_date).getTime();
+    return n.content === body && n.recipient_address === from && age < 60000;
+  });
+  if (isDuplicate) {
+    console.log(`[receiveSMS] Duplicate webhook detected for ${from} — skipping.`);
+    return twimlOk;
+  }
 
   // Create inbound SMS note on the matched ticket
   await base44.asServiceRole.entities.TicketNote.create({
@@ -155,7 +169,5 @@ Deno.serve(async (req) => {
 
   console.log(`[receiveSMS] Inbound SMS from ${from} logged on ticket ${matchedNote.ticket_id}${isApproval ? " — APPROVED" : ""}`);
 
-  return new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
-    headers: { "Content-Type": "text/xml" }
-  });
+  return twimlOk;
 });
