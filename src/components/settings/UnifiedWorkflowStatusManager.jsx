@@ -4,8 +4,7 @@ import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X,
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-
-const TICKET_TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects", "Onboarding"];
+import { useTicketTypes } from "@/hooks/useTicketTypes";
 
 const DEFAULT_STATUSES = [
   { name: "New", color: "#3b82f6", pauses_sla: false, is_closed: false },
@@ -207,10 +206,10 @@ function StepDetailEditor({ step, onSave, onClose }) {
   );
 }
 
-function NewWorkflowModal({ workflows, onClose, onCreate }) {
+function NewWorkflowModal({ workflows, onClose, onCreate, ticketTypes }) {
   const [mode, setMode] = useState("new"); // "new" | "clone"
   const [name, setName] = useState("");
-  const [ticketType, setTicketType] = useState(TICKET_TYPES[0]);
+  const [ticketType, setTicketType] = useState(ticketTypes[0] || "");
   const [cloneFrom, setCloneFrom] = useState(workflows[0]?.id || "");
   const [saving, setSaving] = useState(false);
 
@@ -264,7 +263,7 @@ function NewWorkflowModal({ workflows, onClose, onCreate }) {
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>
             <select value={ticketType} onChange={e => setTicketType(e.target.value)}
               className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-              {TICKET_TYPES.map(t => <option key={t}>{t}</option>)}
+              {ticketTypes.map(t => <option key={t}>{t}</option>)}
             </select>
           </div>
 
@@ -294,6 +293,7 @@ function NewWorkflowModal({ workflows, onClose, onCreate }) {
 }
 
 export default function UnifiedWorkflowStatusManager() {
+  const { ticketTypes } = useTicketTypes();
   const [workflows, setWorkflows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(null);
@@ -314,7 +314,7 @@ export default function UnifiedWorkflowStatusManager() {
   useEffect(load, []);
 
   const createDefaults = async () => {
-    for (const type of TICKET_TYPES) {
+    for (const type of ticketTypes) {
       const exists = workflows.find(w => w.ticket_type === type);
       if (!exists) {
         await base44.entities.WorkflowTemplate.create({
@@ -429,13 +429,14 @@ export default function UnifiedWorkflowStatusManager() {
 
   if (loading) return <div className="flex justify-center py-8"><div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 
-  const missingTypes = TICKET_TYPES.filter(t => !workflows.find(w => w.ticket_type === t));
+  const missingTypes = ticketTypes.filter(t => !workflows.find(w => w.ticket_type === t));
 
   return (
     <div className="space-y-4">
       {showNewModal && (
         <NewWorkflowModal
           workflows={workflows}
+          ticketTypes={ticketTypes}
           onClose={() => setShowNewModal(false)}
           onCreate={(w) => { setWorkflows(prev => [...prev, w]); setExpanded(w.id); setShowNewModal(false); }}
         />
@@ -472,7 +473,7 @@ export default function UnifiedWorkflowStatusManager() {
       )}
 
       <div className="space-y-3">
-        {TICKET_TYPES.map(type => {
+        {ticketTypes.map(type => {
           const typeWorkflows = workflows.filter(w => w.ticket_type === type);
           if (typeWorkflows.length === 0) return null;
           return typeWorkflows.map(workflow => (
