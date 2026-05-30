@@ -21,11 +21,11 @@ export default function AssignToField({ value, onChange }) {
   const myDisplayName = currentUser ? getDisplayName(currentUser) : null;
 
   return (
-    <div className="flex gap-1.5">
+    <div className="space-y-1">
       <select
         value={value || ""}
         onChange={e => onChange(e.target.value)}
-        className="flex-1 rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8 focus:outline-none focus:ring-1 focus:ring-ring"
+        className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8 focus:outline-none focus:ring-1 focus:ring-ring"
       >
         <option value="">— None —</option>
         {users.map(u => (
@@ -35,15 +35,13 @@ export default function AssignToField({ value, onChange }) {
         ))}
       </select>
       {myDisplayName && (
-        <Button
+        <button
           type="button"
-          size="sm"
-          variant="outline"
-          className="h-8 text-xs whitespace-nowrap px-2 flex-shrink-0"
+          className="text-[10px] text-blue-600 hover:underline"
           onClick={() => onChange(myDisplayName)}
         >
           Assign to Me
-        </Button>
+        </button>
       )}
     </div>
   );
