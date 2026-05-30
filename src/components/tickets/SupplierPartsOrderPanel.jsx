@@ -152,6 +152,17 @@ function OrderCard({ order, ticketId, onRefresh }) {
   );
 }
 
+// Extract domain from a URL for grouping
+function extractDomain(url) {
+  if (!url) return null;
+  try {
+    const host = new URL(url).hostname.replace("www.", "");
+    // Map common domains to friendly names
+    const aliases = { "amazon.co.uk": "Amazon UK", "amazon.com": "Amazon US", "ebay.co.uk": "eBay UK", "ebay.com": "eBay US", "scan.co.uk": "Scan", "ebuyer.com": "Ebuyer", "box.co.uk": "Box.co.uk", "overclockers.co.uk": "Overclockers", "cclonline.com": "CCL Online" };
+    return aliases[host] || host;
+  } catch { return null; }
+}
+
 export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvoiceCreate }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -161,6 +172,8 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
   const [linkedQuotes, setLinkedQuotes] = useState([]);
   const [showQuoteImporter, setShowQuoteImporter] = useState(false);
   const [newOrderSupplier, setNewOrderSupplier] = useState("");
+  const [assigningSection, setAssigningSection] = useState(null); // { quote, section }
+  const [vendorAssignment, setVendorAssignment] = useState({}); // { itemId: vendorName }
 
   const invoicePaid = linkedInvoices?.some(inv => inv.status === "Paid" || inv.status === "Partial");
   const hasInvoice = linkedInvoices?.length > 0;
@@ -204,35 +217,35 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
     setCreating(false);
   };
 
-  const createOrderFromQuote = async (quote, section) => {
+  const createOrderFromQuote = async (quote, section, itemVendorMap) => {
     setCreating(true);
 
-    // Group items by vendor/supplier
+    // Group items by assigned vendor
     const groups = {};
     for (const item of (section.items || [])) {
-      const vendor = item.vendor || item.supplier || "Unspecified";
+      const vendor = itemVendorMap?.[item.id] || extractDomain(item.supplier_url) || "Unspecified";
       if (!groups[vendor]) groups[vendor] = [];
       groups[vendor].push(item);
     }
 
-    const vendors = Object.keys(groups);
-    for (const vendor of vendors) {
+    for (const [vendor, items] of Object.entries(groups)) {
       const res = await base44.functions.invoke('getNextPartsOrderNumber', {});
       const orderNumber = res.data?.order_number || `PO-${Date.now().toString().slice(-6)}`;
       const order = await base44.entities.PartsOrder.create({
         order_number: orderNumber,
         supplier: vendor !== "Unspecified" ? vendor : undefined,
         status: "draft",
-        notes: `Parts order from Quote #${quote.quote_number} - ${section.title}${vendors.length > 1 ? ` (${vendor})` : ""}`,
+        notes: `Parts order from Quote #${quote.quote_number} - ${section.title}${Object.keys(groups).length > 1 ? ` (${vendor})` : ""}`,
         custom_fields: { source_quote_id: quote.id, source_section_id: section.id },
       });
 
-      const lineItems = groups[vendor].map(item => ({
+      const lineItems = items.map(item => ({
         order_id: order.id,
         product_name: item.name,
         quantity: item.quantity || 1,
         cost_price: item.cost_price_ex_vat || 0,
         sell_price: item.unit_price || 0,
+        product_url: item.supplier_url || "",
         linked_tickets: [ticket.id],
         received: false,
       }));
@@ -240,6 +253,8 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
     }
 
     setCreating(false);
+    setVendorAssignment({});
+    setAssigningSection(null);
     load();
   };
 
@@ -307,56 +322,25 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
                 </div>
               </div>
               {/* Show sections */}
-              {(quote.sections || []).map((section, idx) => {
-                // Group items by vendor for preview
-                const vendorGroups = {};
-                for (const item of (section.items || [])) {
-                  const v = item.vendor || item.supplier || "Unspecified";
-                  if (!vendorGroups[v]) vendorGroups[v] = [];
-                  vendorGroups[v].push(item);
-                }
-                const vendors = Object.keys(vendorGroups);
-                return (
-                  <div key={section.id || idx} className="border-t border-blue-200 dark:border-blue-700/30 pt-2 mt-2">
-                    <div className="flex items-center justify-between mb-2">
-                      <div>
-                        <p className="text-xs font-medium text-blue-700 dark:text-blue-300">{section.title}</p>
-                        <p className="text-xs text-blue-600 dark:text-blue-400">
-                          {(section.items || []).length} items · £{(section.section_total || 0).toFixed(2)}
-                          {vendors.length > 1 && <span className="ml-1 font-medium">· {vendors.length} vendors → {vendors.length} POs</span>}
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs bg-white border-blue-300 text-blue-700 hover:bg-blue-50"
-                        onClick={() => createOrderFromQuote(quote, section)}
-                        disabled={creating}
-                      >
-                        <Package className="h-3.5 w-3.5 mr-1" />
-                        {creating ? "Creating..." : vendors.length > 1 ? `Create ${vendors.length} Orders` : "Create Order"}
-                      </Button>
+              {(quote.sections || []).map((section, idx) => (
+                <div key={section.id || idx} className="border-t border-blue-200 dark:border-blue-700/30 pt-2 mt-2">
+                  <div className="flex items-center justify-between mb-2">
+                    <div>
+                      <p className="text-xs font-medium text-blue-700 dark:text-blue-300">{section.title}</p>
+                      <p className="text-xs text-blue-600 dark:text-blue-400">{(section.items || []).length} items · £{(section.section_total || 0).toFixed(2)}</p>
                     </div>
-                    {/* Preview by vendor */}
-                    <div className="space-y-1.5">
-                      {vendors.map(vendor => (
-                        <div key={vendor} className="bg-blue-100/50 dark:bg-blue-800/20 rounded px-2 py-1">
-                          <p className="text-xs font-medium text-blue-700 dark:text-blue-300 flex items-center gap-1">
-                            <Truck className="h-3 w-3" /> {vendor}
-                            <span className="font-normal text-blue-500">({vendorGroups[vendor].length} item{vendorGroups[vendor].length !== 1 ? "s" : ""})</span>
-                          </p>
-                          {vendorGroups[vendor].slice(0, 2).map((item, i) => (
-                            <p key={i} className="text-xs text-blue-600 dark:text-blue-400 truncate pl-4">• {item.name} (Qty: {item.quantity || 1})</p>
-                          ))}
-                          {vendorGroups[vendor].length > 2 && (
-                            <p className="text-xs text-blue-500 pl-4">+ {vendorGroups[vendor].length - 2} more...</p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs bg-white border-blue-300 text-blue-700 hover:bg-blue-50"
+                      onClick={() => { setAssigningSection({ quote, section }); setVendorAssignment({}); }}
+                      disabled={creating}
+                    >
+                      <Package className="h-3.5 w-3.5 mr-1" /> Assign Vendors & Create Orders
+                    </Button>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           ))}
         </div>
@@ -407,6 +391,83 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
           onClose={() => setNewOrderId(null)}
           onSave={() => { setNewOrderId(null); load(); }}
         />
+      )}
+
+      {/* Vendor Assignment Modal */}
+      {assigningSection && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-card border border-border rounded-xl w-full max-w-2xl shadow-xl flex flex-col max-h-[85vh]">
+            <div className="flex items-center justify-between p-4 border-b border-border">
+              <div>
+                <h3 className="text-base font-semibold text-foreground">Assign Vendors to Items</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">One Parts Order will be created per unique vendor.</p>
+              </div>
+              <button onClick={() => setAssigningSection(null)} className="text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {(assigningSection.section.items || []).map((item) => {
+                const autoVendor = extractDomain(item.supplier_url);
+                const assigned = vendorAssignment[item.id] ?? autoVendor ?? "";
+                return (
+                  <div key={item.id} className="flex items-center gap-3 p-2.5 rounded-lg border border-border bg-muted/30">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground truncate">{item.name}</p>
+                      <p className="text-xs text-muted-foreground">Qty: {item.quantity || 1} · £{(item.unit_price || 0).toFixed(2)}</p>
+                    </div>
+                    <input
+                      value={assigned}
+                      onChange={e => setVendorAssignment(prev => ({ ...prev, [item.id]: e.target.value }))}
+                      placeholder="Vendor name..."
+                      className="w-40 text-xs border border-input rounded px-2 py-1.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      list="vendor-suggestions"
+                    />
+                  </div>
+                );
+              })}
+              <datalist id="vendor-suggestions">
+                {["Amazon UK", "eBay UK", "Scan", "Ebuyer", "Overclockers", "CCL Online", "Box.co.uk", "Ingram Micro", "Tech Data"].map(v => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+            </div>
+            {/* Preview grouping */}
+            {(() => {
+              const groups = {};
+              for (const item of (assigningSection.section.items || [])) {
+                const v = vendorAssignment[item.id] ?? extractDomain(item.supplier_url) ?? "Unspecified";
+                if (!groups[v]) groups[v] = [];
+                groups[v].push(item);
+              }
+              const vendors = Object.keys(groups);
+              return (
+                <div className="px-4 pb-3 space-y-1.5">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Will create {vendors.length} Order{vendors.length !== 1 ? "s" : ""}:</p>
+                  {vendors.map(v => (
+                    <div key={v} className="flex items-center gap-2 text-xs text-foreground">
+                      <Truck className="h-3 w-3 text-orange-500 flex-shrink-0" />
+                      <span className="font-medium">{v}</span>
+                      <span className="text-muted-foreground">— {groups[v].length} item{groups[v].length !== 1 ? "s" : ""}</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+            <div className="p-4 border-t border-border flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setAssigningSection(null)}>Cancel</Button>
+              <Button
+                size="sm"
+                disabled={creating}
+                className="bg-orange-600 hover:bg-orange-700 gap-1.5"
+                onClick={() => createOrderFromQuote(assigningSection.quote, assigningSection.section, vendorAssignment)}
+              >
+                <Package className="h-3.5 w-3.5" />
+                {creating ? "Creating..." : "Create Orders"}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
