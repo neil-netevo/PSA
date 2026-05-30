@@ -168,8 +168,8 @@ export default function QuoteLinkPanel({ ticket, client, onTicketUpdate }) {
               <button key={q.id} onClick={() => linkExisting(q.id)}
                 className="w-full flex items-center justify-between px-3 py-2 hover:bg-muted text-left transition-colors">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{q.title || q.quote_number}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{q.quote_number} · {q.quote_date} · £{(q.total || 0).toFixed(2)}</p>
+                  <p className="text-sm font-medium text-foreground truncate">{q.quote_number} {q.title && <span className="text-muted-foreground">— {q.title}</span>}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{q.quote_date} · £{(q.total || 0).toFixed(2)}</p>
                 </div>
                 <span className={`text-xs px-1.5 py-0.5 rounded flex-shrink-0 ml-2 ${STATUS_COLORS[q.status] || "bg-muted text-muted-foreground"}`}>{q.status}</span>
               </button>
