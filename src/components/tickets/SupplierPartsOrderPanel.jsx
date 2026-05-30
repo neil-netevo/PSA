@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import {
   Package, Plus, Truck, CheckCircle, Clock, AlertCircle, ChevronDown, ChevronRight,
-  Trash2, ExternalLink, Edit2, Check, X
+  Trash2, ExternalLink, Edit2, Check, X, FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -158,9 +158,21 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
   const [showNewOrder, setShowNewOrder] = useState(false);
   const [newOrderId, setNewOrderId] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [linkedQuotes, setLinkedQuotes] = useState([]);
+  const [showQuoteImporter, setShowQuoteImporter] = useState(false);
 
   const invoicePaid = linkedInvoices?.some(inv => inv.status === "Paid" || inv.status === "Partial");
   const hasInvoice = linkedInvoices?.length > 0;
+
+  // Load linked quotes
+  useEffect(() => {
+    if (!ticket.id) return;
+    const quoteIds = ticket.custom_fields?.linked_quote_ids || [];
+    if (quoteIds.length === 0) return;
+    Promise.all(quoteIds.map(id => base44.entities.Quote.get(id).catch(() => null)))
+      .then(quotes => setLinkedQuotes(quotes.filter(Boolean)))
+      .catch(() => {});
+  }, [ticket.id]);
 
   const load = async () => {
     setLoading(true);
@@ -187,6 +199,33 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
     });
     setNewOrderId(order.id);
     setCreating(false);
+  };
+
+  const createOrderFromQuote = async (quote, section) => {
+    setCreating(true);
+    const orderNumber = `PO-${Date.now().toString().slice(-6)}`;
+    const order = await base44.entities.PartsOrder.create({
+      order_number: orderNumber,
+      status: "draft",
+      notes: `Parts order from Quote #${quote.quote_number} - ${section.title}`,
+      custom_fields: { source_quote_id: quote.id, source_section_id: section.id },
+    });
+    
+    // Create line items from quote section items
+    const lineItems = (section.items || []).map(item => ({
+      order_id: order.id,
+      product_name: item.name,
+      quantity: item.quantity || 1,
+      cost_price: item.cost_price_ex_vat || 0,
+      sell_price: item.unit_price || 0,
+      linked_tickets: ticket.id,
+      received: false,
+    }));
+    
+    await base44.entities.PartsOrderLine.bulkCreate(lineItems);
+    setNewOrderId(order.id);
+    setCreating(false);
+    load();
   };
 
   const pendingCount = orders.filter(o => !["received", "cancelled"].includes(o.status)).length;
@@ -230,6 +269,61 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
         <div className="flex items-center gap-2 p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700/30">
           <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0" />
           <p className="text-sm font-medium text-green-700 dark:text-green-400">All parts received — ready to build!</p>
+        </div>
+      )}
+
+      {/* Linked Quotes - Pull Parts */}
+      {linkedQuotes.filter(q => q.status === "approved").length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-blue-500" />
+            <p className="text-sm font-medium text-foreground">Approved Quotes</p>
+          </div>
+          {linkedQuotes.filter(q => q.status === "approved").map(quote => (
+            <div key={quote.id} className="border border-blue-200 dark:border-blue-700/30 rounded-lg bg-blue-50 dark:bg-blue-900/20 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-blue-700 dark:text-blue-300">
+                    Quote #{quote.quote_number || quote.id.slice(0,6)} - {quote.title}
+                  </p>
+                  <p className="text-xs text-blue-600 dark:text-blue-400">
+                    Total: £{(quote.total || 0).toFixed(2)} · Approved: {quote.approved_at ? new Date(quote.approved_at).toLocaleDateString("en-GB") : "N/A"}
+                  </p>
+                </div>
+              </div>
+              {/* Show sections */}
+              {(quote.sections || []).map((section, idx) => (
+                <div key={section.id || idx} className="border-t border-blue-200 dark:border-blue-700/30 pt-2 mt-2">
+                  <div className="flex items-center justify-between mb-2">
+                    <div>
+                      <p className="text-xs font-medium text-blue-700 dark:text-blue-300">{section.title}</p>
+                      <p className="text-xs text-blue-600 dark:text-blue-400">{(section.items || []).length} items · £{(section.section_total || 0).toFixed(2)}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs bg-white border-blue-300 text-blue-700 hover:bg-blue-50"
+                      onClick={() => createOrderFromQuote(quote, section)}
+                      disabled={creating}
+                    >
+                      <Package className="h-3.5 w-3.5 mr-1" /> Create Order
+                    </Button>
+                  </div>
+                  {/* Preview items */}
+                  <div className="space-y-1">
+                    {(section.items || []).slice(0, 3).map((item, i) => (
+                      <p key={i} className="text-xs text-blue-600 dark:text-blue-400 truncate">
+                        • {item.name} (Qty: {item.quantity || 1})
+                      </p>
+                    ))}
+                    {(section.items || []).length > 3 && (
+                      <p className="text-xs text-blue-600 dark:text-blue-400">+ {(section.items || []).length - 3} more...</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
         </div>
       )}
 
