@@ -1376,39 +1376,39 @@ export default function TicketDetail() {
               </button>
             </div>
           )}
-        </div>
 
-        {/* Fixed action buttons - top right */}
-        <div className="absolute top-3 right-5 z-30 flex items-center gap-1.5 bg-card/95 backdrop-blur-sm border border-border rounded-lg px-3 py-2">
-          {linkedInvoices.map(inv => (
-            <button
-              key={inv.id}
-              onClick={() => setEditInvoice(inv)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors flex-shrink-0"
-              title={`View Invoice #${inv.invoice_number}`}
-            >
-              <FileText className="h-3 w-3" />
-              {inv.invoice_number || inv.id.slice(0, 6)}
-              <span className={`ml-1 px-1 py-0 rounded text-[10px] font-semibold ${
-                inv.status === "Paid" ? "bg-green-100 text-green-700" :
-                inv.status === "Overdue" ? "bg-red-100 text-red-700" :
-                inv.status === "Sent" ? "bg-blue-100 text-blue-700" :
-                "bg-gray-100 text-gray-600"
-              }`}>{inv.status}</span>
-            </button>
-          ))}
-          <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50 h-7 text-xs">
-            {creatingInvoice ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
-            {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New" : "Create"}
-          </Button>
-          <Button onClick={() => setShowLinkInvoice(true)} disabled={!client} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50 h-7 text-xs">
-            <Link2 className="h-3 w-3" /> Link
-          </Button>
-          <TicketPrintMenu ticket={ticket} clients={client} />
-          <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 h-7 text-xs flex-shrink-0">
-            {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-            {saving ? "Saving..." : "Save"}
-          </Button>
+          {/* Row 3: Action buttons */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {linkedInvoices.map(inv => (
+              <button
+                key={inv.id}
+                onClick={() => setEditInvoice(inv)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors flex-shrink-0"
+                title={`View Invoice #${inv.invoice_number}`}
+              >
+                <FileText className="h-3 w-3" />
+                {inv.invoice_number || inv.id.slice(0, 6)}
+                <span className={`ml-1 px-1 py-0 rounded text-[10px] font-semibold ${
+                  inv.status === "Paid" ? "bg-green-100 text-green-700" :
+                  inv.status === "Overdue" ? "bg-red-100 text-red-700" :
+                  inv.status === "Sent" ? "bg-blue-100 text-blue-700" :
+                  "bg-gray-100 text-gray-600"
+                }`}>{inv.status}</span>
+              </button>
+            ))}
+            <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50 h-7 text-xs">
+              {creatingInvoice ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
+              {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New" : "Create"}
+            </Button>
+            <Button onClick={() => setShowLinkInvoice(true)} disabled={!client} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50 h-7 text-xs">
+              <Link2 className="h-3 w-3" /> Link
+            </Button>
+            <TicketPrintMenu ticket={ticket} clients={client} />
+            <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 h-7 text-xs flex-shrink-0">
+              {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+              {saving ? "Saving..." : "Save"}
+            </Button>
+          </div>
         </div>
 
         {/* Scrollable body */}
