@@ -34,7 +34,8 @@ export default function AssetPickerField({ clientId, assetId, onAssetChange }) {
   useEffect(() => {
     if (clientId) {
       base44.entities.Asset.filter({ client_id: clientId })
-        .then(a => {
+        .then(allAssets => {
+          const a = allAssets.filter(x => x.status !== "Retired" && x.status !== "Disposed");
           setAssets(a);
           if (assetId) {
             const found = a.find(x => x.id === assetId);
