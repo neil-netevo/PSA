@@ -1089,7 +1089,7 @@ export default function TicketDetail() {
   };
 
   // Use shared hook to load workflow-based statuses
-  const { statusOptions: workflowStatuses } = useWorkflowStatuses(ticket?.ticket_type, ticket?.status);
+  const { statusOptions: workflowStatuses, loading: statusLoading } = useWorkflowStatuses(ticket?.ticket_type, ticket?.status);
 
   // Load intake form status
   useEffect(() => {
@@ -1254,8 +1254,8 @@ export default function TicketDetail() {
   if (loading) return <div className="flex items-center justify-center h-full"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>;
   if (!ticket) return <div className="p-8 text-muted-foreground">Ticket not found.</div>;
 
-  // statusOptions comes from useWorkflowStatuses hook (already includes current status)
-  const statusOptions = workflowStatuses;
+  // statusOptions: use hook result; while loading just show the current status so the select isn't blank
+  const statusOptions = workflowStatuses.length > 0 ? workflowStatuses : (ticket.status ? [ticket.status] : []);
 
   const priorityClass = PRIORITY_COLORS[ticket.priority] || "bg-muted text-muted-foreground border-border";
   const statusClass = STATUS_COLORS[ticket.status] || "bg-muted text-muted-foreground";
