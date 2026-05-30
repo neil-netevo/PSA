@@ -1489,7 +1489,19 @@ export default function TicketDetail() {
                   className="h-8 text-sm"
                 />
               </div>
-              <div>
+              {ticket.sla_due_date && (
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">SLA Due</label>
+                  <div className={`flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-sm ${isSLABreached ? "border-red-300 bg-red-50 text-red-600 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-400" : "border-input bg-background text-foreground"}`}>
+                    <Clock className="h-3.5 w-3.5 flex-shrink-0" />
+                    {new Date(ticket.sla_due_date).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  </div>
+                </div>
+              )}
+            </div>
+            {/* Asset — full width row so details can spread right */}
+            <div className="flex items-center gap-3 mt-2">
+              <div className="w-56 flex-shrink-0">
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Asset</label>
                 <div className="flex items-center gap-1.5">
                   <div className="flex-1">
@@ -1513,15 +1525,6 @@ export default function TicketDetail() {
                   )}
                 </div>
               </div>
-              {ticket.sla_due_date && (
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">SLA Due</label>
-                  <div className={`flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-sm ${isSLABreached ? "border-red-300 bg-red-50 text-red-600 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-400" : "border-input bg-background text-foreground"}`}>
-                    <Clock className="h-3.5 w-3.5 flex-shrink-0" />
-                    {new Date(ticket.sla_due_date).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
-                  </div>
-                </div>
-              )}
             </div>
             <DescriptionFromComms ticketId={ticket.id} fallback={ticket.description} />
           </div>
