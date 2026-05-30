@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
       await sr.entities.AppSetting.create({ key: 'parts_order_counter', value: String(currentNum + 1), category: 'parts_ordering' });
     }
 
-    const order_number = String(currentNum + 1);
+    const order_number = `PO${String(currentNum).padStart(5, "0")}`;
     return Response.json({ order_number });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

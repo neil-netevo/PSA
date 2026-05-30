@@ -191,7 +191,8 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
 
   const createNewOrder = async () => {
     setCreating(true);
-    const orderNumber = `PO-${Date.now().toString().slice(-6)}`;
+    const res = await base44.functions.invoke('getNextPartsOrderNumber', {});
+    const orderNumber = res.data?.order_number || `PO-${Date.now().toString().slice(-6)}`;
     const order = await base44.entities.PartsOrder.create({
       order_number: orderNumber,
       status: "draft",
@@ -203,7 +204,8 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
 
   const createOrderFromQuote = async (quote, section) => {
     setCreating(true);
-    const orderNumber = `PO-${Date.now().toString().slice(-6)}`;
+    const res = await base44.functions.invoke('getNextPartsOrderNumber', {});
+    const orderNumber = res.data?.order_number || `PO-${Date.now().toString().slice(-6)}`;
     const order = await base44.entities.PartsOrder.create({
       order_number: orderNumber,
       status: "draft",
