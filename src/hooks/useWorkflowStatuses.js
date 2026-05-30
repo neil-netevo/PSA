@@ -29,11 +29,15 @@ export function useWorkflowStatuses(ticketType, currentStatus) {
 
     const load = async () => {
       // 1. Try to find a matching WorkflowTemplate by ticket_type only
+      // Pick the one with the most steps if multiple active workflows match
       let workflowSteps = null;
       try {
         const ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: ticketType, is_active: true });
-        if (ws[0]?.steps?.length) {
-          workflowSteps = ws[0].steps.map(s => s.name);
+        if (ws.length > 0) {
+          const best = ws.reduce((a, b) => (b.steps?.length || 0) > (a.steps?.length || 0) ? b : a);
+          if (best?.steps?.length) {
+            workflowSteps = best.steps.map(s => s.name);
+          }
         }
       } catch (_) {}
 
