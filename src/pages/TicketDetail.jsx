@@ -1649,7 +1649,7 @@ export default function TicketDetail() {
                     <PartsSection parts={ticket.parts || []} onChange={parts => set("parts", parts)} ticket={ticket} onSaveTicket={() => save()} />
                     <div className="border-t border-border pt-4">
                       <h4 className="text-xs font-semibold text-foreground mb-3">Third-Party Repairs</h4>
-                      <ThirdPartyRepairSection ticket={ticket} />
+                      <ThirdPartyRepairSection ticket={ticket} onTicketStatusChange={v => set("status", v)} />
                     </div>
                   </div>
                 )}

@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, Loader2, ChevronDown, Paperclip, X, FileText, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export default function ThirdPartyRepairSection({ ticket }) {
+export default function ThirdPartyRepairSection({ ticket, onTicketStatusChange }) {
   const [repairs, setRepairs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -59,6 +59,11 @@ export default function ThirdPartyRepairSection({ ticket }) {
     if (editingId === "new") {
       const created = await base44.entities.ThirdPartyRepair.create(form);
       setRepairs(prev => [...prev, created]);
+      // Auto-set ticket status to "At Third-Party" when item is sent
+      if ((form.status === "sent" || !form.status) && ticket?.id && onTicketStatusChange) {
+        await base44.entities.Ticket.update(ticket.id, { status: "At Third-Party" });
+        onTicketStatusChange("At Third-Party");
+      }
     } else {
       await base44.entities.ThirdPartyRepair.update(editingId, form);
       setRepairs(prev => prev.map(r => r.id === editingId ? { ...r, ...form } : r));
