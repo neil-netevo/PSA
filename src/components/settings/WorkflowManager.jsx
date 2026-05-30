@@ -4,8 +4,7 @@ import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X,
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-
-const TICKET_TYPES = ["Managed Services", "Break/Fix Onsite", "Workshop Repair", "Internal IT", "Projects", "Onboarding"];
+import { useTicketTypes } from "@/hooks/useTicketTypes";
 
 const DEFAULT_WORKFLOWS = {
   "Managed Services": ["New", "Assigned", "In Progress", "Waiting on Client", "Escalated", "Resolved"],
@@ -168,6 +167,7 @@ function StepDetailEditor({ step, onSave, onClose }) {
 }
 
 export default function WorkflowManager() {
+  const { ticketTypes: TICKET_TYPES } = useTicketTypes();
   const [workflows, setWorkflows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(null);
