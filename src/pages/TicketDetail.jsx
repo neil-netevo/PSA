@@ -1416,7 +1416,7 @@ export default function TicketDetail() {
 
           {/* ── Ticket Details ── */}
           <div className="border-b border-border bg-card px-5 py-2">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-2">
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
                 <select value={ticket.status} onChange={e => set("status", e.target.value)}
