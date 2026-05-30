@@ -11,10 +11,14 @@ async function boot() {
     await Promise.all(regs.map(reg => reg.unregister()));
   }
 
-  // If React hooks are not available, the module cache is stale — clear and reload
-  if (typeof React?.useState !== 'function') {
+  // Always clear ALL caches to prevent stale React module issues
+  if ('caches' in window) {
     const names = await caches.keys();
     await Promise.all(names.map(name => caches.delete(name)));
+  }
+
+  // If React hooks are not available, the module cache is stale — reload
+  if (typeof React?.useState !== 'function') {
     window.location.reload(true);
     return;
   }
