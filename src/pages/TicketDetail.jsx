@@ -33,6 +33,7 @@ import QuoteLinkPanel from "@/components/tickets/QuoteLinkPanel";
 import SupplierPartsOrderPanel from "@/components/tickets/SupplierPartsOrderPanel";
 import BuildTestPanel from "@/components/tickets/BuildTestPanel";
 import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
+import { useTicketTypes } from "@/hooks/useTicketTypes";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -1090,6 +1091,7 @@ export default function TicketDetail() {
 
   // Use shared hook to load workflow-based statuses
   const { statusOptions: workflowStatuses, loading: statusLoading } = useWorkflowStatuses(ticket?.ticket_type, ticket?.status);
+  const { ticketTypes } = useTicketTypes();
 
   // Load intake form status
   useEffect(() => {
@@ -1436,8 +1438,8 @@ export default function TicketDetail() {
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Ticket Type</label>
                 <select value={ticket.ticket_type || ""} onChange={e => set("ticket_type", e.target.value)}
-                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                  {["Managed Services","Break/Fix Onsite","Workshop Repair","Internal IT","Projects","Onboarding"].map(t => <option key={t}>{t}</option>)}
+                className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
+                {ticketTypes.map(t => <option key={t}>{t}</option>)}
                 </select>
               </div>
               <div>

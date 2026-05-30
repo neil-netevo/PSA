@@ -10,22 +10,16 @@ const DEFAULT_TICKET_TYPES = [
   "Onboarding",
 ];
 
-let cache = null;
-
 export function useTicketTypes() {
-  const [ticketTypes, setTicketTypes] = useState(cache || DEFAULT_TICKET_TYPES);
-  const [loading, setLoading] = useState(!cache);
+  const [ticketTypes, setTicketTypes] = useState(DEFAULT_TICKET_TYPES);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (cache) return;
     base44.entities.AppSetting.filter({ key: "ticket_types" })
       .then(settings => {
         if (settings.length > 0) {
           const parsed = JSON.parse(settings[0].value || "[]");
-          if (parsed.length > 0) {
-            cache = parsed;
-            setTicketTypes(parsed);
-          }
+          if (parsed.length > 0) setTicketTypes(parsed);
         }
       })
       .catch(() => {})
