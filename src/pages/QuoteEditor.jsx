@@ -418,18 +418,9 @@ Rules:
 
       {showPCPartPicker && (
     <PCPartPickerQuoteModal
+      clientId={quote?.client_id}
       onClose={() => setShowPCPartPicker(false)}
-      onImport={(newSection) => {
-        const base = localQuoteOverride || fetchedQuote;
-        const newSections = [...(base.sections || []), newSection];
-        const subtotal = parseFloat(newSections.reduce((s, sec) => s + (sec.section_total || 0), 0).toFixed(2));
-        const vat_amount = parseFloat((subtotal * 0.2).toFixed(2));
-        const total = parseFloat((subtotal + vat_amount).toFixed(2));
-        const merged = { ...base, sections: newSections, subtotal, vat_amount, total };
-        setLocalQuoteOverride(merged);
-        updateMutation.mutate({ sections: newSections, subtotal, vat_amount, total });
-        toast.success(`Added "${newSection.title}" section with ${newSection.items.length} parts`);
-      }}
+      onCreated={() => setShowPCPartPicker(false)}
     />
   )}
 
