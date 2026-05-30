@@ -220,7 +220,7 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
       quantity: item.quantity || 1,
       cost_price: item.cost_price_ex_vat || 0,
       sell_price: item.unit_price || 0,
-      linked_tickets: ticket.id,
+      linked_tickets: [ticket.id],
       received: false,
     }));
     
