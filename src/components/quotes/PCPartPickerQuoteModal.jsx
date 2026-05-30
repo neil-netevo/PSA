@@ -49,14 +49,15 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
     setCreating(true);
 
     const items = selected.map(p => {
-      const cost = parseFloat(p.price) || 0;
-      const sell = applyMarkup(cost);
+      const costIncVat = parseFloat(p.price) || 0;
+      const costExVat = Math.round((costIncVat / 1.2) * 100) / 100;
+      const sell = applyMarkup(costExVat);
       return {
         id: crypto.randomUUID(),
         name: p.name || p.part || "Part",
         description: p.part_type || "",
         supplier_url: p.url || "",
-        cost_price_ex_vat: cost,
+        cost_price_ex_vat: costExVat,
         unit_price: sell,
         unit_price_inc_vat: Math.round(sell * 1.2 * 100) / 100,
         quantity: 1,
@@ -94,7 +95,10 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
   };
 
   const selectedParts = (parts || []).filter(p => p.selected);
-  const subtotal = selectedParts.reduce((s, p) => s + applyMarkup(parseFloat(p.price) || 0), 0);
+  const subtotal = selectedParts.reduce((s, p) => {
+    const costExVat = Math.round((parseFloat(p.price) || 0) / 1.2 * 100) / 100;
+    return s + applyMarkup(costExVat);
+  }, 0);
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -162,8 +166,9 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
                   <span className="text-xs text-muted-foreground">{selectedParts.length} selected · Subtotal: £{subtotal.toFixed(2)}</span>
                 </div>
                 {parts.map((p, idx) => {
-                  const cost = parseFloat(p.price) || 0;
-                  const sell = applyMarkup(cost);
+                  const costIncVat = parseFloat(p.price) || 0;
+                  const costExVat = Math.round((costIncVat / 1.2) * 100) / 100;
+                  const sell = applyMarkup(costExVat);
                   return (
                     <div key={idx}
                       onClick={() => togglePart(idx)}
@@ -174,7 +179,7 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
                         {p.part_type && <p className="text-xs text-muted-foreground">{p.part_type}</p>}
                       </div>
                       <div className="text-right flex-shrink-0">
-                        <p className="text-xs text-muted-foreground">Cost: £{cost.toFixed(2)}</p>
+                        <p className="text-xs text-muted-foreground">Cost (ex VAT): £{costExVat.toFixed(2)}</p>
                         <p className="text-sm font-semibold text-foreground">Sell: £{sell.toFixed(2)}</p>
                       </div>
                     </div>
