@@ -1473,6 +1473,19 @@ export default function TicketDetail() {
                 />
               </div>
               <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Created Date</label>
+                <Input
+                  type="datetime-local"
+                  value={(() => {
+                    const d = ticket.custom_fields?.created_date_override || ticket.custom_fields?.syncro_created_at || ticket.created_date;
+                    if (!d) return "";
+                    return new Date(d).toISOString().slice(0, 16);
+                  })()}
+                  onChange={e => set("custom_fields", { ...(ticket.custom_fields || {}), created_date_override: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
+                  className="h-8 text-sm"
+                />
+              </div>
+              <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Asset</label>
                 <div className="flex items-center gap-1.5">
                   <div className="flex-1">
@@ -1505,19 +1518,6 @@ export default function TicketDetail() {
                   </div>
                 </div>
               )}
-              <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Created Date</label>
-                  <Input
-                    type="datetime-local"
-                    value={(() => {
-                      const d = ticket.custom_fields?.created_date_override || ticket.custom_fields?.syncro_created_at || ticket.created_date;
-                      if (!d) return "";
-                      return new Date(d).toISOString().slice(0, 16);
-                    })()}
-                    onChange={e => set("custom_fields", { ...(ticket.custom_fields || {}), created_date_override: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
-                    className="h-8 text-sm"
-                  />
-                </div>
             </div>
             <DescriptionFromComms ticketId={ticket.id} fallback={ticket.description} />
           </div>
