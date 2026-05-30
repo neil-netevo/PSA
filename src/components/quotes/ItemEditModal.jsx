@@ -137,6 +137,11 @@ export default function ItemEditModal({ item, onSave, onClose }) {
           </div>
 
           <div className="space-y-1.5">
+            <Label>Vendor / Supplier Name</Label>
+            <Input placeholder="e.g. Amazon UK, Scan, Ebuyer..." value={form.vendor || ""} onChange={e => set("vendor", e.target.value)} />
+          </div>
+
+          <div className="space-y-1.5">
             <Label>Product Image</Label>
             <div className="flex gap-3 items-start">
               {form.image_url ? (
