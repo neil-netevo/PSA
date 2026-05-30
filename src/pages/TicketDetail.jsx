@@ -1348,72 +1348,34 @@ export default function TicketDetail() {
             )}
           </div>
 
-          {/* Row 2: Title + Action buttons side by side */}
-          <div className="flex items-center gap-2">
-            {/* Title */}
-            <div className="flex-1 min-w-0">
-              {editingTitle ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    value={titleValue}
-                    onChange={e => setTitleValue(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === "Enter") saveTitle();
-                      if (e.key === "Escape") cancelTitleEdit();
-                    }}
-                    autoFocus
-                    className="flex-1 text-sm font-semibold text-foreground bg-background border border-input rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                  <Button size="sm" variant="ghost" onClick={saveTitle} className="h-7 w-7 p-0 flex-shrink-0">
-                    <CheckCircle className="h-3.5 w-3.5 text-green-500" />
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={cancelTitleEdit} className="h-7 w-7 p-0 flex-shrink-0">
-                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <h1 className="text-sm font-semibold text-foreground leading-tight truncate">{ticket.title}</h1>
-                  <button onClick={() => setEditingTitle(true)} className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Action buttons — right-aligned */}
-            <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap justify-end">
-              {linkedInvoices.map(inv => (
-                <button
-                  key={inv.id}
-                  onClick={() => setEditInvoice(inv)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors"
-                  title={`View Invoice #${inv.invoice_number}`}
-                >
-                  <FileText className="h-3 w-3" />
-                  {inv.invoice_number || inv.id.slice(0, 6)}
-                  <span className={`ml-1 px-1 py-0 rounded text-[10px] font-semibold ${
-                    inv.status === "Paid" ? "bg-green-100 text-green-700" :
-                    inv.status === "Overdue" ? "bg-red-100 text-red-700" :
-                    inv.status === "Sent" ? "bg-blue-100 text-blue-700" :
-                    "bg-gray-100 text-gray-600"
-                  }`}>{inv.status}</span>
-                </button>
-              ))}
-              <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50 h-7 text-xs">
-                {creatingInvoice ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
-                {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New" : "Create"}
+          {/* Row 2: Title (full width) */}
+          {editingTitle ? (
+            <div className="flex items-center gap-2">
+              <input
+                value={titleValue}
+                onChange={e => setTitleValue(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") saveTitle();
+                  if (e.key === "Escape") cancelTitleEdit();
+                }}
+                autoFocus
+                className="flex-1 text-sm font-semibold text-foreground bg-background border border-input rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              <Button size="sm" variant="ghost" onClick={saveTitle} className="h-7 w-7 p-0 flex-shrink-0">
+                <CheckCircle className="h-3.5 w-3.5 text-green-500" />
               </Button>
-              <Button onClick={() => setShowLinkInvoice(true)} disabled={!client} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50 h-7 text-xs">
-                <Link2 className="h-3 w-3" /> Link
-              </Button>
-              <TicketPrintMenu ticket={ticket} clients={client} />
-              <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 h-7 text-xs">
-                {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-                {saving ? "Saving..." : "Save"}
+              <Button size="sm" variant="ghost" onClick={cancelTitleEdit} className="h-7 w-7 p-0 flex-shrink-0">
+                <Trash2 className="h-3.5 w-3.5 text-red-500" />
               </Button>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm font-semibold text-foreground leading-tight flex-1">{ticket.title}</h1>
+              <button onClick={() => setEditingTitle(true)} className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Scrollable body */}
@@ -1525,6 +1487,39 @@ export default function TicketDetail() {
                 </div>
             </div>
             <DescriptionFromComms ticketId={ticket.id} fallback={ticket.description} />
+
+            {/* Action buttons — below description, right-aligned */}
+            <div className="flex items-center gap-1.5 flex-wrap justify-end mt-2">
+              {linkedInvoices.map(inv => (
+                <button
+                  key={inv.id}
+                  onClick={() => setEditInvoice(inv)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors"
+                  title={`View Invoice #${inv.invoice_number}`}
+                >
+                  <FileText className="h-3 w-3" />
+                  {inv.invoice_number || inv.id.slice(0, 6)}
+                  <span className={`ml-1 px-1 py-0 rounded text-[10px] font-semibold ${
+                    inv.status === "Paid" ? "bg-green-100 text-green-700" :
+                    inv.status === "Overdue" ? "bg-red-100 text-red-700" :
+                    inv.status === "Sent" ? "bg-blue-100 text-blue-700" :
+                    "bg-gray-100 text-gray-600"
+                  }`}>{inv.status}</span>
+                </button>
+              ))}
+              <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50 h-7 text-xs">
+                {creatingInvoice ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
+                {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New" : "Create"}
+              </Button>
+              <Button onClick={() => setShowLinkInvoice(true)} disabled={!client} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50 h-7 text.xs">
+                <Link2 className="h-3 w-3" /> Link
+              </Button>
+              <TicketPrintMenu ticket={ticket} clients={client} />
+              <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 h-7 text-xs flex-shrink-0">
+                {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                {saving ? "Saving..." : "Save"}
+              </Button>
+            </div>
           </div>
 
           {/* ── Sections in user-defined order ── */}
