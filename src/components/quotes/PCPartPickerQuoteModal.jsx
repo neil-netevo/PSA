@@ -5,6 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useNavigate } from "react-router-dom";
 
+function extractDomain(url) {
+  if (!url) return null;
+  try {
+    const host = new URL(url).hostname.replace("www.", "");
+    const aliases = { "amazon.co.uk": "Amazon UK", "amazon.com": "Amazon US", "ebay.co.uk": "eBay UK", "ebay.com": "eBay US", "scan.co.uk": "Scan", "ebuyer.com": "Ebuyer", "box.co.uk": "Box.co.uk", "overclockers.co.uk": "Overclockers", "cclonline.com": "CCL Online" };
+    return aliases[host] || host;
+  } catch { return null; }
+}
+
 export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, onCreated }) {
   const navigate = useNavigate();
   const [url, setUrl] = useState("");
@@ -43,6 +52,37 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
     return Math.round(costPrice * (1 + mp / 100) * 100) / 100;
   };
 
+  // Ensure a Vendor record exists for each vendor name; create basic one if missing
+  const ensureVendors = async (vendorNames) => {
+    const allVendors = await base44.entities.Vendor.list().catch(() => []);
+    for (const name of vendorNames) {
+      if (!name || name === "Unspecified") continue;
+      const exists = allVendors.some(v => v.name.toLowerCase() === name.toLowerCase());
+      if (!exists) {
+        // Derive website from known aliases
+        const websiteMap = {
+          "Amazon UK": "https://www.amazon.co.uk",
+          "Amazon US": "https://www.amazon.com",
+          "eBay UK": "https://www.ebay.co.uk",
+          "eBay US": "https://www.ebay.com",
+          "Scan": "https://www.scan.co.uk",
+          "Ebuyer": "https://www.ebuyer.com",
+          "Overclockers": "https://www.overclockers.co.uk",
+          "CCL Online": "https://www.cclonline.com",
+          "Box.co.uk": "https://www.box.co.uk",
+          "Ingram Micro": "https://www.ingrammicro.com",
+          "Tech Data": "https://www.techdata.com",
+        };
+        await base44.entities.Vendor.create({
+          name,
+          vendor_type: "Supplier",
+          website: websiteMap[name] || "",
+          notes: "Auto-created from PCPartPicker import",
+        }).catch(() => {});
+      }
+    }
+  };
+
   const createQuote = async () => {
     const selected = (parts || []).filter(p => p.selected);
     if (!selected.length) return;
@@ -65,6 +105,10 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
         total_price_inc_vat: Math.round(sell * 1.2 * 100) / 100,
       };
     });
+
+    // Ensure vendor records exist for all unique domains found in item URLs
+    const vendorNames = [...new Set(items.map(i => extractDomain(i.supplier_url)).filter(Boolean))];
+    await ensureVendors(vendorNames);
 
     const sectionTotal = items.reduce((s, i) => s + i.unit_price, 0);
     const q = await base44.entities.Quote.create({

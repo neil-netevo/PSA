@@ -217,6 +217,30 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
     setCreating(false);
   };
 
+  const ensureVendors = async (vendorNames) => {
+    const allVendors = await base44.entities.Vendor.list().catch(() => []);
+    const websiteMap = {
+      "Amazon UK": "https://www.amazon.co.uk", "Amazon US": "https://www.amazon.com",
+      "eBay UK": "https://www.ebay.co.uk", "eBay US": "https://www.ebay.com",
+      "Scan": "https://www.scan.co.uk", "Ebuyer": "https://www.ebuyer.com",
+      "Overclockers": "https://www.overclockers.co.uk", "CCL Online": "https://www.cclonline.com",
+      "Box.co.uk": "https://www.box.co.uk", "Ingram Micro": "https://www.ingrammicro.com",
+      "Tech Data": "https://www.techdata.com",
+    };
+    for (const name of vendorNames) {
+      if (!name || name === "Unspecified") continue;
+      const exists = allVendors.some(v => v.name.toLowerCase() === name.toLowerCase());
+      if (!exists) {
+        await base44.entities.Vendor.create({
+          name,
+          vendor_type: "Supplier",
+          website: websiteMap[name] || "",
+          notes: "Auto-created from parts order",
+        }).catch(() => {});
+      }
+    }
+  };
+
   const createOrderFromQuote = async (quote, section, itemVendorMap) => {
     setCreating(true);
 
@@ -227,6 +251,9 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
       if (!groups[vendor]) groups[vendor] = [];
       groups[vendor].push(item);
     }
+
+    // Ensure a Vendor record exists for each vendor before creating orders
+    await ensureVendors(Object.keys(groups));
 
     for (const [vendor, items] of Object.entries(groups)) {
       const res = await base44.functions.invoke('getNextPartsOrderNumber', {});
