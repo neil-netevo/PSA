@@ -1320,67 +1320,70 @@ export default function TicketDetail() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
 
         {/* Top header bar */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 gap-3">
+        <div className="px-5 py-3 border-b border-border bg-card flex-shrink-0 space-y-2">
+          {/* Row 1: Back, Minimize, Ticket ID + Badges + Title */}
           <div className="flex items-center gap-3 min-w-0">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/tickets")} className="h-8 w-8 p-0 flex-shrink-0">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Minimise to taskbar"
-              className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => { const winId = recordWindowStore.open("Ticket", ticket); recordWindowStore.minimize(winId); navigate("/tickets"); }}
-            >
-              <Minus className="h-4 w-4" />
-            </Button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                <span className="text-sm font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1"><Hash className="h-3.5 w-3.5" />{ticket.ticket_number || ticket.id?.slice(0, 6)}</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${priorityClass}`}>{ticket.priority}</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusClass}`}>{ticket.status}</span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{ticket.ticket_type}</span>
-                {isSLABreached && (
-                  <span className="flex items-center gap-1 text-xs text-red-500 bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded-full">
-                    <AlertTriangle className="h-3 w-3" /> SLA Breached
-                  </span>
-                )}
-              </div>
-              {editingTitle ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    value={titleValue}
-                    onChange={e => setTitleValue(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === "Enter") saveTitle();
-                      if (e.key === "Escape") cancelTitleEdit();
-                    }}
-                    autoFocus
-                    className="text-base font-semibold text-foreground bg-background border border-input rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                  <Button size="sm" variant="ghost" onClick={saveTitle} className="h-7 w-7 p-0">
-                    <CheckCircle className="h-3.5 w-3.5 text-green-500" />
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={cancelTitleEdit} className="h-7 w-7 p-0">
-                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <h1 className="text-base font-semibold text-foreground leading-tight truncate">{ticket.title}</h1>
-                  <button onClick={() => setEditingTitle(true)} className="text-muted-foreground hover:text-foreground transition-colors">
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Button variant="ghost" size="sm" onClick={() => navigate("/tickets")} className="h-8 w-8 p-0">
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Minimise to taskbar"
+                className="h-8 w-8 p-0"
+                onClick={() => { const winId = recordWindowStore.open("Ticket", ticket); recordWindowStore.minimize(winId); navigate("/tickets"); }}
+              >
+                <Minus className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <span className="text-xs font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1 flex-shrink-0"><Hash className="h-3 w-3" />{ticket.ticket_number || ticket.id?.slice(0, 6)}</span>
+              <span className={`text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0 ${priorityClass}`}>{ticket.priority}</span>
+              <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${statusClass}`}>{ticket.status}</span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">{ticket.ticket_type}</span>
+              {isSLABreached && (
+                <span className="flex items-center gap-1 text-xs text-red-500 bg-red-50 dark:bg-red-500/10 px-2 py-0.5 rounded-full flex-shrink-0">
+                  <AlertTriangle className="h-3 w-3" /> SLA Breached
+                </span>
               )}
             </div>
+            {editingTitle ? (
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <input
+                  value={titleValue}
+                  onChange={e => setTitleValue(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") saveTitle();
+                    if (e.key === "Escape") cancelTitleEdit();
+                  }}
+                  autoFocus
+                  className="text-sm font-semibold text-foreground bg-background border border-input rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-ring min-w-0"
+                />
+                <Button size="sm" variant="ghost" onClick={saveTitle} className="h-7 w-7 p-0 flex-shrink-0">
+                  <CheckCircle className="h-3.5 w-3.5 text-green-500" />
+                </Button>
+                <Button size="sm" variant="ghost" onClick={cancelTitleEdit} className="h-7 w-7 p-0 flex-shrink-0">
+                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="text-sm font-semibold text-foreground leading-tight truncate">{ticket.title}</h1>
+                <button onClick={() => setEditingTitle(true)} className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
+
+          {/* Row 2: Action buttons */}
+          <div className="flex items-center gap-1.5 flex-wrap">
             {linkedInvoices.map(inv => (
               <button
                 key={inv.id}
                 onClick={() => setEditInvoice(inv)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors flex-shrink-0"
                 title={`View Invoice #${inv.invoice_number}`}
               >
                 <FileText className="h-3 w-3" />
@@ -1393,19 +1396,19 @@ export default function TicketDetail() {
                 }`}>{inv.status}</span>
               </button>
             ))}
-            <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50">
-              {creatingInvoice ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-              {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New Invoice" : "Create Invoice"}
+            <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50 h-7 text-xs">
+              {creatingInvoice ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
+              {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New" : "Create"}
             </Button>
-            <Button onClick={() => setShowLinkInvoice(true)} disabled={!client} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50">
-              <Link2 className="h-3.5 w-3.5" /> Link Existing
+            <Button onClick={() => setShowLinkInvoice(true)} disabled={!client} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50 h-7 text-xs">
+              <Link2 className="h-3 w-3" /> Link
+            </Button>
+            <TicketPrintMenu ticket={ticket} clients={client} />
+            <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 h-7 text-xs flex-shrink-0">
+              {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+              {saving ? "Saving..." : "Save"}
             </Button>
           </div>
-          <TicketPrintMenu ticket={ticket} clients={client} />
-          <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-            {saving ? "Saving..." : "Save Changes"}
-          </Button>
         </div>
 
         {/* Scrollable body */}
