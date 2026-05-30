@@ -375,42 +375,45 @@ export default function InvoiceDetail() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
 
         {/* Top header bar */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/invoices")} className="h-8 w-8 p-0 flex-shrink-0">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Minimise to taskbar"
-              className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => { const winId = recordWindowStore.open("Invoice", invoice); recordWindowStore.minimize(winId); navigate("/invoices"); }}
-            >
-              <Minus className="h-4 w-4" />
-            </Button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                <span className="text-sm font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1">
-                  <FileText className="h-3.5 w-3.5" />#{invoice.invoice_number || invoice.id?.slice(0, 6)}
-                </span>
-                <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${statusClass}`}>{invoice.status}</span>
-                {invoice.ticket_id && linkedTicket && (
-                  <button
-                    onClick={() => navigate(`/tickets/${invoice.ticket_id}`)}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 text-xs font-medium transition-colors"
-                  >
-                    <Ticket className="h-3 w-3" />
-                    Ticket #{linkedTicket.ticket_number || linkedTicket.id?.slice(0, 6)}
-                  </button>
-                )}
-              </div>
-              <h1 className="text-base font-semibold text-foreground leading-tight truncate">
-                {client?.company_name || "Unknown Client"}
-              </h1>
+        <div className="px-5 py-3 border-b border-border bg-card flex-shrink-0 space-y-2">
+          {/* Row 1: Back, Minimize buttons + Badges */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Button variant="ghost" size="sm" onClick={() => navigate("/invoices")} className="h-8 w-8 p-0">
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Minimise to taskbar"
+                className="h-8 w-8 p-0"
+                onClick={() => { const winId = recordWindowStore.open("Invoice", invoice); recordWindowStore.minimize(winId); navigate("/invoices"); }}
+              >
+                <Minus className="h-4 w-4" />
+              </Button>
             </div>
+            <span className="text-xs font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1 flex-shrink-0">
+              <FileText className="h-3 w-3" />#{invoice.invoice_number || invoice.id?.slice(0, 6)}
+            </span>
+            <span className={`text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0 ${statusClass}`}>{invoice.status}</span>
+            {invoice.ticket_id && linkedTicket && (
+              <button
+                onClick={() => navigate(`/tickets/${invoice.ticket_id}`)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 text-xs font-medium transition-colors flex-shrink-0"
+              >
+                <Ticket className="h-3 w-3" />
+                Ticket #{linkedTicket.ticket_number || linkedTicket.id?.slice(0, 6)}
+              </button>
+            )}
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
+
+          {/* Row 2: Company name (full width) */}
+          <h1 className="text-sm font-semibold text-foreground leading-tight">
+            {client?.company_name || "Unknown Client"}
+          </h1>
+
+          {/* Row 3: Action buttons */}
+          <div className="flex items-center gap-1.5 flex-wrap">
             {!isPaid && !isWriteoff && (
               <Button onClick={() => setShowPaymentModal(invoice)} size="sm" variant="outline" className="border-green-600 text-green-600 hover:bg-green-50">
                 <CreditCard className="h-3.5 w-3.5" /> Payment

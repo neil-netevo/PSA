@@ -206,55 +206,50 @@ export default function ClientDetail() {
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
       {/* Header */}
-      <div className="flex-shrink-0 border-b border-border bg-card px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/clients")} className="h-8 w-8 p-0 flex-shrink-0">
+      <div className="flex-shrink-0 border-b border-border bg-card px-5 py-3 space-y-2">
+        {/* Row 1: Back, Minimize buttons + Status badges */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <Button variant="ghost" size="sm" onClick={() => navigate("/clients")} className="h-8 w-8 p-0">
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
               size="sm"
               title="Minimise to taskbar"
-              className="h-8 w-8 p-0 flex-shrink-0"
+              className="h-8 w-8 p-0"
               onClick={() => { const winId = recordWindowStore.open("Client", client); recordWindowStore.minimize(winId); navigate("/clients"); }}
             >
               <Minus className="h-4 w-4" />
             </Button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                <h1 className="text-xl font-bold text-foreground">{client.company_name}</h1>
-                <StatusBadge status={client.status} />
-                {client.archived && (
-                  <span className="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700">Archived</span>
-                )}
-              </div>
-                <div className="flex items-center gap-3 flex-wrap mt-0.5">
-                <p className="text-sm text-muted-foreground">
-                  {client.client_type} • Client ID: {client.client_ref || "N/A"}
-                </p>
-                {clientFinancials.credit > 0 && (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700 border border-green-200">
-                    £{clientFinancials.credit.toFixed(2)} credit
-                  </span>
-                )}
-                {clientFinancials.outstanding > 0 && (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
-                    £{clientFinancials.outstanding.toFixed(2)} outstanding
-                  </span>
-                )}
-              </div>
-            </div>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Button variant="outline" onClick={() => setShowTakePayment(true)} className="border-green-600 text-green-700 hover:bg-green-50">
-              <CreditCard className="h-4 w-4 mr-1" /> Take Payment
-            </Button>
-            <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4 mr-1" /> Edit</Button>
-          </div>
+          <StatusBadge status={client.status} />
+          {client.archived && (
+            <span className="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex-shrink-0">Archived</span>
+          )}
+          <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">{client.client_type}</span>
+          {clientFinancials.credit > 0 && (
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700 border border-green-200 flex-shrink-0">
+              £{clientFinancials.credit.toFixed(2)} credit
+            </span>
+          )}
+          {clientFinancials.outstanding > 0 && (
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200 flex-shrink-0">
+              £{clientFinancials.outstanding.toFixed(2)} outstanding
+            </span>
+          )}
         </div>
 
+        {/* Row 2: Company name (full width) */}
+        <h1 className="text-lg font-bold text-foreground">{client.company_name}</h1>
 
+        {/* Row 3: Action buttons */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Button variant="outline" onClick={() => setShowTakePayment(true)} className="border-green-600 text-green-700 hover:bg-green-50 h-7 text-xs">
+            <CreditCard className="h-3 w-3 mr-1" /> Payment
+          </Button>
+          <Button variant="outline" onClick={() => setEditing(true)} className="h-7 text-xs"><Pencil className="h-3 w-3 mr-1" /> Edit</Button>
+        </div>
       </div>
 
       {/* Take Payment Modal */}
