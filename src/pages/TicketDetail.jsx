@@ -1432,7 +1432,6 @@ export default function TicketDetail() {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Assigned To</label>
                 <AssignToField value={ticket.assigned_to} onChange={v => set("assigned_to", v)} />
               </div>
               <div>

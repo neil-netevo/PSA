@@ -22,6 +22,18 @@ export default function AssignToField({ value, onChange }) {
 
   return (
     <div className="space-y-1">
+      <div className="flex items-center justify-between gap-1">
+        <label className="text-xs font-medium text-muted-foreground">Assigned To</label>
+        {myDisplayName && (
+          <button
+            type="button"
+            className="text-[10px] text-blue-600 hover:underline flex-shrink-0"
+            onClick={() => onChange(myDisplayName)}
+          >
+            Assign to Me
+          </button>
+        )}
+      </div>
       <select
         value={value || ""}
         onChange={e => onChange(e.target.value)}
@@ -34,15 +46,6 @@ export default function AssignToField({ value, onChange }) {
           </option>
         ))}
       </select>
-      {myDisplayName && (
-        <button
-          type="button"
-          className="text-[10px] text-blue-600 hover:underline"
-          onClick={() => onChange(myDisplayName)}
-        >
-          Assign to Me
-        </button>
-      )}
     </div>
   );
 }
