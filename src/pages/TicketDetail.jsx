@@ -1210,8 +1210,9 @@ export default function TicketDetail() {
       vat_rate: parseFloat(r.vat_rate) || 0,
       total: (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0),
     }));
+    const invNumRes = await base44.functions.invoke('getNextInvoiceNumber', {}).catch(() => ({ data: {} }));
     const inv = await base44.entities.Invoice.create({
-      invoice_number: `INV${Date.now().toString().slice(-6)}`,
+      invoice_number: invNumRes.data?.invoice_number || `INV${Date.now().toString().slice(-6)}`,
       client_id: ticket.client_id,
       status: "Draft",
       invoice_date: new Date().toISOString().split("T")[0],

@@ -157,7 +157,8 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
       });
     }
     setResolveTicketPrompt(null);
-    onSave();
+    // Don't call onSave() here — let the user see the receipt print button first
+    // savedInvoice is already set so the modal will show Print Receipt + Done buttons
   };
 
   return (
