@@ -1348,6 +1348,35 @@ export default function TicketDetail() {
             )}
           </div>
 
+          {/* Row 2: Title (full width) */}
+          {editingTitle ? (
+            <div className="flex items-center gap-2">
+              <input
+                value={titleValue}
+                onChange={e => setTitleValue(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") saveTitle();
+                  if (e.key === "Escape") cancelTitleEdit();
+                }}
+                autoFocus
+                className="flex-1 text-sm font-semibold text-foreground bg-background border border-input rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              <Button size="sm" variant="ghost" onClick={saveTitle} className="h-7 w-7 p-0 flex-shrink-0">
+                <CheckCircle className="h-3.5 w-3.5 text-green-500" />
+              </Button>
+              <Button size="sm" variant="ghost" onClick={cancelTitleEdit} className="h-7 w-7 p-0 flex-shrink-0">
+                <Trash2 className="h-3.5 w-3.5 text-red-500" />
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm font-semibold text-foreground leading-tight flex-1">{ticket.title}</h1>
+              <button onClick={() => setEditingTitle(true)} className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Row 3: Action buttons — right-aligned */}
           <div className="flex items-center gap-1.5 flex-wrap justify-end">
             {linkedInvoices.map(inv => (
@@ -1380,35 +1409,6 @@ export default function TicketDetail() {
               {saving ? "Saving..." : "Save"}
             </Button>
           </div>
-
-          {/* Row 2: Title (full width) */}
-          {editingTitle ? (
-            <div className="flex items-center gap-2">
-              <input
-                value={titleValue}
-                onChange={e => setTitleValue(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === "Enter") saveTitle();
-                  if (e.key === "Escape") cancelTitleEdit();
-                }}
-                autoFocus
-                className="flex-1 text-sm font-semibold text-foreground bg-background border border-input rounded px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-ring"
-              />
-              <Button size="sm" variant="ghost" onClick={saveTitle} className="h-7 w-7 p-0 flex-shrink-0">
-                <CheckCircle className="h-3.5 w-3.5 text-green-500" />
-              </Button>
-              <Button size="sm" variant="ghost" onClick={cancelTitleEdit} className="h-7 w-7 p-0 flex-shrink-0">
-                <Trash2 className="h-3.5 w-3.5 text-red-500" />
-              </Button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-semibold text-foreground leading-tight flex-1">{ticket.title}</h1>
-              <button onClick={() => setEditingTitle(true)} className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Scrollable body */}
