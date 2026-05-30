@@ -160,6 +160,7 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
   const [creating, setCreating] = useState(false);
   const [linkedQuotes, setLinkedQuotes] = useState([]);
   const [showQuoteImporter, setShowQuoteImporter] = useState(false);
+  const [newOrderSupplier, setNewOrderSupplier] = useState("");
 
   const invoicePaid = linkedInvoices?.some(inv => inv.status === "Paid" || inv.status === "Partial");
   const hasInvoice = linkedInvoices?.length > 0;
@@ -189,12 +190,13 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
     load();
   }, [ticket.id]);
 
-  const createNewOrder = async () => {
+  const createNewOrder = async (supplierName = "") => {
     setCreating(true);
     const res = await base44.functions.invoke('getNextPartsOrderNumber', {});
     const orderNumber = res.data?.order_number || `PO-${Date.now().toString().slice(-6)}`;
     const order = await base44.entities.PartsOrder.create({
       order_number: orderNumber,
+      supplier: supplierName || undefined,
       status: "draft",
       notes: `Parts order for ticket #${ticket.ticket_number || ticket.id.slice(0,6)}`,
     });
@@ -204,28 +206,39 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
 
   const createOrderFromQuote = async (quote, section) => {
     setCreating(true);
-    const res = await base44.functions.invoke('getNextPartsOrderNumber', {});
-    const orderNumber = res.data?.order_number || `PO-${Date.now().toString().slice(-6)}`;
-    const order = await base44.entities.PartsOrder.create({
-      order_number: orderNumber,
-      status: "draft",
-      notes: `Parts order from Quote #${quote.quote_number} - ${section.title}`,
-      custom_fields: { source_quote_id: quote.id, source_section_id: section.id },
-    });
-    
-    // Create line items from quote section items
-    const lineItems = (section.items || []).map(item => ({
-      order_id: order.id,
-      product_name: item.name,
-      quantity: item.quantity || 1,
-      cost_price: item.cost_price_ex_vat || 0,
-      sell_price: item.unit_price || 0,
-      linked_tickets: [ticket.id],
-      received: false,
-    }));
-    
-    await base44.entities.PartsOrderLine.bulkCreate(lineItems);
-    setNewOrderId(order.id);
+
+    // Group items by vendor/supplier
+    const groups = {};
+    for (const item of (section.items || [])) {
+      const vendor = item.vendor || item.supplier || "Unspecified";
+      if (!groups[vendor]) groups[vendor] = [];
+      groups[vendor].push(item);
+    }
+
+    const vendors = Object.keys(groups);
+    for (const vendor of vendors) {
+      const res = await base44.functions.invoke('getNextPartsOrderNumber', {});
+      const orderNumber = res.data?.order_number || `PO-${Date.now().toString().slice(-6)}`;
+      const order = await base44.entities.PartsOrder.create({
+        order_number: orderNumber,
+        supplier: vendor !== "Unspecified" ? vendor : undefined,
+        status: "draft",
+        notes: `Parts order from Quote #${quote.quote_number} - ${section.title}${vendors.length > 1 ? ` (${vendor})` : ""}`,
+        custom_fields: { source_quote_id: quote.id, source_section_id: section.id },
+      });
+
+      const lineItems = groups[vendor].map(item => ({
+        order_id: order.id,
+        product_name: item.name,
+        quantity: item.quantity || 1,
+        cost_price: item.cost_price_ex_vat || 0,
+        sell_price: item.unit_price || 0,
+        linked_tickets: [ticket.id],
+        received: false,
+      }));
+      await base44.entities.PartsOrderLine.bulkCreate(lineItems);
+    }
+
     setCreating(false);
     load();
   };
@@ -294,36 +307,56 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
                 </div>
               </div>
               {/* Show sections */}
-              {(quote.sections || []).map((section, idx) => (
-                <div key={section.id || idx} className="border-t border-blue-200 dark:border-blue-700/30 pt-2 mt-2">
-                  <div className="flex items-center justify-between mb-2">
-                    <div>
-                      <p className="text-xs font-medium text-blue-700 dark:text-blue-300">{section.title}</p>
-                      <p className="text-xs text-blue-600 dark:text-blue-400">{(section.items || []).length} items · £{(section.section_total || 0).toFixed(2)}</p>
+              {(quote.sections || []).map((section, idx) => {
+                // Group items by vendor for preview
+                const vendorGroups = {};
+                for (const item of (section.items || [])) {
+                  const v = item.vendor || item.supplier || "Unspecified";
+                  if (!vendorGroups[v]) vendorGroups[v] = [];
+                  vendorGroups[v].push(item);
+                }
+                const vendors = Object.keys(vendorGroups);
+                return (
+                  <div key={section.id || idx} className="border-t border-blue-200 dark:border-blue-700/30 pt-2 mt-2">
+                    <div className="flex items-center justify-between mb-2">
+                      <div>
+                        <p className="text-xs font-medium text-blue-700 dark:text-blue-300">{section.title}</p>
+                        <p className="text-xs text-blue-600 dark:text-blue-400">
+                          {(section.items || []).length} items · £{(section.section_total || 0).toFixed(2)}
+                          {vendors.length > 1 && <span className="ml-1 font-medium">· {vendors.length} vendors → {vendors.length} POs</span>}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs bg-white border-blue-300 text-blue-700 hover:bg-blue-50"
+                        onClick={() => createOrderFromQuote(quote, section)}
+                        disabled={creating}
+                      >
+                        <Package className="h-3.5 w-3.5 mr-1" />
+                        {creating ? "Creating..." : vendors.length > 1 ? `Create ${vendors.length} Orders` : "Create Order"}
+                      </Button>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-xs bg-white border-blue-300 text-blue-700 hover:bg-blue-50"
-                      onClick={() => createOrderFromQuote(quote, section)}
-                      disabled={creating}
-                    >
-                      <Package className="h-3.5 w-3.5 mr-1" /> Create Order
-                    </Button>
+                    {/* Preview by vendor */}
+                    <div className="space-y-1.5">
+                      {vendors.map(vendor => (
+                        <div key={vendor} className="bg-blue-100/50 dark:bg-blue-800/20 rounded px-2 py-1">
+                          <p className="text-xs font-medium text-blue-700 dark:text-blue-300 flex items-center gap-1">
+                            <Truck className="h-3 w-3" /> {vendor}
+                            <span className="font-normal text-blue-500">({vendorGroups[vendor].length} item{vendorGroups[vendor].length !== 1 ? "s" : ""})</span>
+                          </p>
+                          {vendorGroups[vendor].slice(0, 2).map((item, i) => (
+                            <p key={i} className="text-xs text-blue-600 dark:text-blue-400 truncate pl-4">• {item.name} (Qty: {item.quantity || 1})</p>
+                          ))}
+                          {vendorGroups[vendor].length > 2 && (
+                            <p className="text-xs text-blue-500 pl-4">+ {vendorGroups[vendor].length - 2} more...</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  {/* Preview items */}
-                  <div className="space-y-1">
-                    {(section.items || []).slice(0, 3).map((item, i) => (
-                      <p key={i} className="text-xs text-blue-600 dark:text-blue-400 truncate">
-                        • {item.name} (Qty: {item.quantity || 1})
-                      </p>
-                    ))}
-                    {(section.items || []).length > 3 && (
-                      <p className="text-xs text-blue-600 dark:text-blue-400">+ {(section.items || []).length - 3} more...</p>
-                    )}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ))}
         </div>
@@ -343,10 +376,17 @@ export default function SupplierPartsOrderPanel({ ticket, linkedInvoices, onInvo
       )}
 
       {/* New order button */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          placeholder="Supplier / Vendor (optional)"
+          value={newOrderSupplier}
+          onChange={e => setNewOrderSupplier(e.target.value)}
+          className="h-8 text-xs w-48"
+          disabled={creating || !hasInvoice}
+        />
         <Button
           size="sm"
-          onClick={createNewOrder}
+          onClick={() => createNewOrder(newOrderSupplier)}
           disabled={creating || !hasInvoice}
           className="bg-orange-600 hover:bg-orange-700 gap-1.5 text-xs"
         >

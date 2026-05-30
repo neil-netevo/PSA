@@ -142,10 +142,22 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold">Parts Order {order?.order_number}</h2>
+          <div>
+            <h2 className="text-xl font-bold">Parts Order {order?.order_number}</h2>
+            <div className="flex items-center gap-2 mt-1">
+              <label className="text-xs text-muted-foreground whitespace-nowrap">Supplier:</label>
+              <input
+                value={order?.supplier || ""}
+                onChange={e => setOrder(o => ({ ...o, supplier: e.target.value }))}
+                placeholder="e.g. Amazon, eBay, Ingram..."
+                className="text-sm border border-input rounded px-2 py-1 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring w-48"
+              />
+            </div>
+          </div>
           <div className="flex items-center gap-2">
             <Button onClick={async () => {
               await base44.entities.PartsOrder.update(orderId, {
+                supplier: order?.supplier || undefined,
                 total_cost: totalCost,
                 total_sell_price: totalSellPrice,
               });

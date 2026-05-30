@@ -6,6 +6,10 @@
       "type": "string",
       "title": "Order Number"
     },
+    "supplier": {
+      "type": "string",
+      "title": "Supplier / Vendor"
+    },
     "status": {
       "type": "string",
       "title": "Status",
@@ -13,7 +17,9 @@
         "draft",
         "approved",
         "ordered",
-        "received"
+        "partially_received",
+        "received",
+        "cancelled"
       ],
       "default": "draft",
       "description": "Draft \u2192 Approved \u2192 Ordered \u2192 Received"
@@ -43,6 +49,10 @@
     "total_sell_price": {
       "type": "number",
       "title": "Total Sell Price (\u00a3)"
+    },
+    "custom_fields": {
+      "type": "object",
+      "title": "Custom Fields"
     }
   },
   "required": [
