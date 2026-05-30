@@ -116,13 +116,11 @@ function ContactPickerField({ clientId, value, onChange, onMakePrimary, original
               <div key={c.id} onClick={() => { onChange(c.id); setOpen(false); }} 
                 className={`px-3 py-2 cursor-pointer border-b hover:bg-accent ${value === c.id ? "bg-secondary" : ""}`}>
                 <div className="font-medium text-sm text-foreground">{[c.first_name, c.last_name].filter(Boolean).join(" ")}</div>
-                {(c.job_title || c.email || c.phone) && (
-                  <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
-                    {c.job_title && <div>{c.job_title}</div>}
-                    {c.email && <div>{c.email}</div>}
-                    {c.phone && <div>{c.phone}</div>}
-                  </div>
-                )}
+                <div className="text-xs text-muted-foreground mt-0.5 space-y-0.5">
+                  {c.job_title && <div>{c.job_title}</div>}
+                  {(c.phone || c.mobile) && <div className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" />{c.phone || c.mobile}{c.phone && c.mobile ? ` / ${c.mobile}` : ""}</div>}
+                  {c.email && <div className="flex items-center gap-1"><Mail className="h-2.5 w-2.5" />{c.email}</div>}
+                </div>
               </div>
             ))}
           </div>
@@ -202,10 +200,16 @@ function ClientPicker({ onSelect, allClients = [] }) {
 }
 
 /* ── Left sidebar ── */
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId, allClients, contactId, onContactChange, onMakePrimary, originalClientContact }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId, allClients, contactId, onContactChange, onMakePrimary, originalClientContact, selectedContact }) {
   const [changing, setChanging] = useState(false);
   const [recentTickets, setRecentTickets] = useState([]);
   const navigate = useNavigate();
+
+  // Use contact details if a contact is selected and has data, otherwise fall back to client
+  const displayPhone = selectedContact?.phone || client?.phone;
+  const displayMobile = selectedContact?.mobile || client?.mobile;
+  const displayEmail = selectedContact?.email || client?.email;
+  const displayName = selectedContact ? `${selectedContact.first_name || ""} ${selectedContact.last_name || ""}`.trim() : null;
 
   useEffect(() => {
     if (!client?.id) return;
@@ -235,24 +239,30 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
         {client ? (
           <div className="space-y-1.5">
             <Link to={`/clients/${client.id}`} className="text-sm font-semibold text-blue-600 hover:underline block">{client.company_name}</Link>
-            {(client.first_name || client.last_name) && (
+            {/* Show contact name if selected, otherwise client name */}
+            {displayName ? (
+              <div className="flex items-center gap-1.5 text-xs text-foreground font-medium">
+                <User className="h-3 w-3 text-muted-foreground" />{displayName}
+                <span className="text-[10px] text-muted-foreground">(contact)</span>
+              </div>
+            ) : (client.first_name || client.last_name) && (
               <div className="flex items-center gap-1.5 text-xs text-foreground">
                 <User className="h-3 w-3 text-muted-foreground" />{client.first_name} {client.last_name}
               </div>
             )}
-            {client.phone && (
-              <a href={`tel:${client.phone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.phone, client.company_name, ticketId)}>
-                <Phone className="h-3 w-3 text-muted-foreground" />{client.phone}
+            {displayPhone && (
+              <a href={`tel:${displayPhone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, displayPhone, client.company_name, ticketId)}>
+                <Phone className="h-3 w-3 text-muted-foreground" />{displayPhone}
               </a>
             )}
-            {client.mobile && (
-              <a href={`tel:${client.mobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, client.mobile, client.company_name, ticketId)}>
-                <Phone className="h-3 w-3 text-muted-foreground" />{client.mobile} <span className="text-muted-foreground">(mob)</span>
+            {displayMobile && (
+              <a href={`tel:${displayMobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, displayMobile, client.company_name, ticketId)}>
+                <Phone className="h-3 w-3 text-muted-foreground" />{displayMobile} <span className="text-muted-foreground">(mob)</span>
               </a>
             )}
-            {client.email && (
-              <a href={`mailto:${client.email}`} className="flex items-center gap-1.5 text-xs text-blue-500 hover:underline">
-                <Mail className="h-3 w-3" />{client.email}
+            {displayEmail && (
+              <a href={`mailto:${displayEmail}`} className="flex items-center gap-1.5 text-xs text-blue-500 hover:underline">
+                <Mail className="h-3 w-3" />{displayEmail}
               </a>
             )}
             {(client.address_line1 || client.city) && (
@@ -1013,6 +1023,7 @@ export default function TicketDetail() {
   const [sidebarAsset, setSidebarAsset] = useState(null);
   const [linkedInvoices, setLinkedInvoices] = useState([]);
   const [originalClientContact, setOriginalClientContact] = useState(null);
+  const [selectedContact, setSelectedContact] = useState(null);
   const [showMoreBtn, setShowMoreBtn] = useState(false);
   const [showIntakeModal, setShowIntakeModal] = useState(false);
   const [intakeFormKey, setIntakeFormKey] = useState(0);
@@ -1164,6 +1175,10 @@ export default function TicketDetail() {
           }
         }
       }
+      // Load contact if already set
+      if (t?.contact_id) {
+        base44.entities.ClientContact.filter({ id: t.contact_id }).then(cs => setSelectedContact(cs[0] || null)).catch(() => {});
+      }
       // Load all linked invoices — check by ticket_id first, then by syncro linked_invoice_id on ticket
       base44.entities.Invoice.filter({ ticket_id: id }).then(async invs => {
         const all = [...invs];
@@ -1311,7 +1326,15 @@ export default function TicketDetail() {
           allClients={allClients}
           linkedInvoices={linkedInvoices}
           contactId={ticket.contact_id}
-          onContactChange={v => set("contact_id", v)}
+          selectedContact={selectedContact}
+          onContactChange={v => {
+            set("contact_id", v);
+            if (!v) {
+              setSelectedContact(null);
+            } else {
+              base44.entities.ClientContact.filter({ id: v }).then(cs => setSelectedContact(cs[0] || null)).catch(() => {});
+            }
+          }}
           originalClientContact={originalClientContact}
           onMakePrimary={async (contact, isRevert = false) => {
             if (!isRevert && !originalClientContact && client) {
