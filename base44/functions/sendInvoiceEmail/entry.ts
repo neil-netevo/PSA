@@ -41,8 +41,13 @@ Deno.serve(async (req) => {
       }
     }
 
-    const finalSubject = replacePlaceholders(subject, vars);
+    let finalSubject = replacePlaceholders(subject, vars);
     const finalBody = replacePlaceholders(body, vars);
+
+    // Ensure the invoice number appears in the subject line
+    if (vars.invoice_number && !finalSubject.includes(vars.invoice_number)) {
+      finalSubject = `[Invoice #${vars.invoice_number}] ${finalSubject}`;
+    }
 
     const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
     const apiKey = Deno.env.get('RESEND_API_KEY');

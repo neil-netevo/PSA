@@ -78,8 +78,15 @@ Deno.serve(async (req) => {
   }
 
   // Replace variables in subject and body
-  const finalSubject = replacePlaceholders(subject, vars);
+  let finalSubject = replacePlaceholders(subject, vars);
   const finalBody = replacePlaceholders(body, vars);
+
+  // Ensure the reference number appears in the subject line
+  if (vars.ticket_number && !finalSubject.includes(vars.ticket_number)) {
+    finalSubject = `[Ticket #${vars.ticket_number}] ${finalSubject}`;
+  } else if (vars.invoice_number && !finalSubject.includes(vars.invoice_number)) {
+    finalSubject = `[Invoice #${vars.invoice_number}] ${finalSubject}`;
+  }
 
   const apiKey = Deno.env.get("RESEND_API_KEY");
   const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
@@ -105,7 +112,7 @@ Deno.serve(async (req) => {
   const emailPayload = {
     from: fromEmail,
     to: [to],
-    subject: finalSubject || "Ticket Update",
+    subject: finalSubject || (vars.ticket_number ? `[Ticket #${vars.ticket_number}] Update` : "Ticket Update"),
     text: finalBody,
   };
   if (attachments.length > 0) emailPayload.attachments = attachments;
@@ -132,7 +139,7 @@ Deno.serve(async (req) => {
         client_id: resolvedClientId,
         channel: "Email",
         direction: "Outbound",
-        subject: finalSubject || "Ticket Update",
+        subject: finalSubject,
         body: finalBody || "",
         sent_at: new Date().toISOString(),
         related_entity_type: ticket_id ? "Ticket" : "None",
@@ -153,7 +160,7 @@ Deno.serve(async (req) => {
           client_id: cid,
           channel: "Email",
           direction: "Outbound",
-          subject: finalSubject || "Ticket Update",
+          subject: finalSubject,
           body: finalBody || "",
           sent_at: new Date().toISOString(),
           related_entity_type: "Ticket",
