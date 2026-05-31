@@ -17,7 +17,8 @@ export default function NewInvoice() {
   return (
     <div className="flex h-full overflow-hidden bg-background">
       <InvoiceFormModal
-        invoice={presetClientId ? { client_id: presetClientId, status: "Draft" } : null}
+        invoice={null}
+        client_id={presetClientId || undefined}
         clients={clients}
         onClose={() => navigate("/invoices")}
         onSave={(result) => {
