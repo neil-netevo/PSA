@@ -51,13 +51,23 @@ export default function Contracts() {
 
   const emailContract = async (c) => {
     const client = clients.find(cl => cl.id === c.client_id);
-    if (!client?.email) { alert("Client has no email"); return; }
-    await base44.integrations.Core.SendEmail({
-      to: client.email,
-      subject: `Contract #${c.contract_number} - ${c.title}`,
-      body: `Dear ${client.contact_name || client.company_name},\n\nPlease find your service contract details:\n\nContract: ${c.title}\nStart: ${c.start_date}\nEnd: ${c.end_date}\nValue: £${c.value}/month\n\nThank you.\n\nClickIT Services`
-    });
-    alert("Contract email sent!");
+    if (!client?.email) { alert("Client has no email address on record."); return; }
+    if (!window.confirm(`Send contract details to ${client.email}?`)) return;
+    try {
+      const res = await base44.functions.invoke('sendInvoiceEmail', {
+        to: client.email,
+        from_name: 'ClickIT Services',
+        subject: `Contract #${c.contract_number} - ${c.title}`,
+        body: `Dear ${client.company_name},\n\nPlease find your service contract details below:\n\nContract: ${c.title}\nContract #: ${c.contract_number}\nStart Date: ${c.start_date || 'N/A'}\nEnd Date: ${c.end_date || 'N/A'}\nValue: £${(c.value || 0).toFixed(2)} (${c.billing_cycle || 'N/A'})\nStatus: ${c.status}\n\nIf you have any questions, please don't hesitate to get in touch.\n\nThank you.\n\nClickIT Services`,
+      });
+      if (res.data?.success) {
+        alert("Contract email sent successfully!");
+      } else {
+        alert("Failed to send email: " + (res.data?.error || "Unknown error"));
+      }
+    } catch (err) {
+      alert("Error sending email: " + err.message);
+    }
   };
 
   return (
