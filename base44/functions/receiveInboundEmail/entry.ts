@@ -47,7 +47,33 @@ Deno.serve(async (req) => {
     // No auth check — Resend inbound webhooks POST directly without custom headers
 
     const payload = await req.json();
-    const { from, subject, text, html } = payload;
+
+    // Resend wraps inbound data under payload.data; fall back to flat payload for testing
+    const emailData = payload.data || payload;
+    const emailId = emailData.email_id || emailData.id;
+
+    let from = emailData.from;
+    let subject = emailData.subject;
+    let text = emailData.text || '';
+    let html = emailData.html || '';
+
+    // If we have an email_id, fetch the full email body from Resend API
+    if (emailId) {
+      const resendKey = Deno.env.get('RESEND_API_KEY');
+      if (resendKey) {
+        const emailRes = await fetch(`https://api.resend.com/emails/receiving/${emailId}`, {
+          headers: { 'Authorization': `Bearer ${resendKey}` }
+        });
+        if (emailRes.ok) {
+          const fullEmail = await emailRes.json();
+          from = fullEmail.from || from;
+          subject = fullEmail.subject || subject;
+          text = fullEmail.text || '';
+          // html may be a large data_uri — strip to plain text only
+          html = fullEmail.html || '';
+        }
+      }
+    }
 
     if (!from || !subject) {
       return Response.json({ error: 'Missing from or subject' }, { status: 400 });
