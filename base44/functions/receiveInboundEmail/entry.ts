@@ -1,34 +1,28 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 /**
- * Inbound Email Webhook Handler
- * 
- * Accepts POST from Resend inbound webhook (or any service that sends JSON with):
- *   { from, to, subject, text, html }
+ * Inbound Email Webhook Handler (Resend)
  * 
  * Routing logic:
  * 1. Subject contains a ticket number (e.g. TKT-00123) → add as ticket note + notify
- * 2. No ticket number, but sender email matches a client with exactly 1 open ticket → add note + notify
- * 3. No ticket match, sender email matches a client → add to ClientCommsLog + notify
- * 4. No match at all → create a "Unknown Client" notification
+ * 2. No ticket number, sender email matches a client with exactly 1 open ticket → add note + notify
+ * 3. Sender email matches a client, 0 or multiple open tickets → log to ClientCommsLog + notify
+ * 4. No match → "Unknown Sender" notification
  */
 
-// Extract a ticket number from the subject (e.g. TKT-00123, TICK-00001, #00123)
 function extractTicketNumber(subject) {
   if (!subject) return null;
-  // Match patterns like TKT-00123, TICKET-00123, T-00123, or plain #00123
   const match = subject.match(/\b(?:TKT|TICK(?:ET)?|T)-?(\d{3,6})\b|#(\d{3,6})\b/i);
   if (match) return match[1] || match[2];
   return null;
 }
 
-// Notify all admin users
 async function notifyAdmins(base44, type, title, message, link, entity_type, entity_id) {
-  const users = await base44.asServiceRole.entities.User.list();
-  const admins = users.filter(u => u.role === 'admin' || u.role === 'user');
-  for (const admin of admins) {
-    await base44.asServiceRole.entities.Notification.create({
-      user_email: admin.email,
+  const users = await base44.entities.User.list();
+  const recipients = users.filter(u => u.role === 'admin' || u.role === 'user');
+  for (const user of recipients) {
+    await base44.entities.Notification.create({
+      user_email: user.email,
       type,
       title,
       message,
@@ -42,13 +36,12 @@ async function notifyAdmins(base44, type, title, message, link, entity_type, ent
 
 Deno.serve(async (req) => {
   try {
-    const base44 = createClientFromRequest(req);
-
-    // No auth check — Resend inbound webhooks POST directly without custom headers
+    // Use service role — this is an unauthenticated webhook endpoint
+    const base44 = createClientFromRequest(req).asServiceRole;
 
     const payload = await req.json();
 
-    // Resend wraps inbound data under payload.data; fall back to flat payload for testing
+    // Resend wraps inbound data under payload.data
     const emailData = payload.data || payload;
     const emailId = emailData.email_id || emailData.id;
 
@@ -56,8 +49,9 @@ Deno.serve(async (req) => {
     let subject = emailData.subject;
     let text = emailData.text || '';
     let html = emailData.html || '';
+    let messageId = emailData.message_id || emailId || null;
 
-    // If we have an email_id, fetch the full email body from Resend API
+    // Fetch full email body from Resend API using email_id
     if (emailId) {
       const resendKey = Deno.env.get('RESEND_API_KEY');
       if (resendKey) {
@@ -69,8 +63,8 @@ Deno.serve(async (req) => {
           from = fullEmail.from || from;
           subject = fullEmail.subject || subject;
           text = fullEmail.text || '';
-          // html may be a large data_uri — strip to plain text only
           html = fullEmail.html || '';
+          messageId = fullEmail.message_id || messageId;
         }
       }
     }
@@ -79,7 +73,14 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Missing from or subject' }, { status: 400 });
     }
 
-    // Extract sender email
+    // ─── DEDUPLICATION: check if we already processed this message_id ──────
+    if (messageId) {
+      const existing = await base44.entities.ClientCommsLog.filter({ call_ref: messageId });
+      if (existing.length > 0) {
+        return Response.json({ routed: 'duplicate', message_id: messageId });
+      }
+    }
+
     const senderEmail = (from.match(/<(.+?)>/) || [null, from])[1]?.trim().toLowerCase();
     const emailBody = text || (html ? html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
     const receivedAt = new Date().toISOString();
@@ -88,7 +89,7 @@ Deno.serve(async (req) => {
     // ─── ROUTE 1: Subject contains a ticket number ───────────────────────────
     const ticketNum = extractTicketNumber(subject);
     if (ticketNum) {
-      const tickets = await base44.asServiceRole.entities.Ticket.list();
+      const tickets = await base44.entities.Ticket.list();
       const ticket = tickets.find(t =>
         t.ticket_number && (
           t.ticket_number === ticketNum ||
@@ -97,8 +98,7 @@ Deno.serve(async (req) => {
       );
 
       if (ticket) {
-        // Add as a ticket note
-        await base44.asServiceRole.entities.TicketNote.create({
+        await base44.entities.TicketNote.create({
           ticket_id: ticket.id,
           content: noteContent,
           note_type: 'inbound_email',
@@ -107,9 +107,8 @@ Deno.serve(async (req) => {
           is_internal: false,
         });
 
-        // Log to comms if client exists
         if (ticket.client_id) {
-          await base44.asServiceRole.entities.ClientCommsLog.create({
+          await base44.entities.ClientCommsLog.create({
             client_id: ticket.client_id,
             channel: 'Email',
             direction: 'Inbound',
@@ -120,6 +119,7 @@ Deno.serve(async (req) => {
             related_entity_type: 'Ticket',
             related_entity_id: ticket.id,
             source: 'Auto - Email',
+            call_ref: messageId || null,
           });
         }
 
@@ -138,30 +138,27 @@ Deno.serve(async (req) => {
     }
 
     // ─── ROUTE 2 & 3: Match by sender email to a client ─────────────────────
-    const allClients = await base44.asServiceRole.entities.Client.list();
-    const allContacts = await base44.asServiceRole.entities.ClientContact.list();
+    const [allClients, allContacts] = await Promise.all([
+      base44.entities.Client.list(),
+      base44.entities.ClientContact.list(),
+    ]);
 
-    // Match client by email or contact email
     let matchedClient = allClients.find(c => c.email?.toLowerCase() === senderEmail);
     if (!matchedClient) {
       const contact = allContacts.find(c => c.email?.toLowerCase() === senderEmail);
-      if (contact) {
-        matchedClient = allClients.find(c => c.id === contact.client_id);
-      }
+      if (contact) matchedClient = allClients.find(c => c.id === contact.client_id);
     }
 
     if (matchedClient) {
-      // Check for open tickets for this client
-      const clientTickets = await base44.asServiceRole.entities.Ticket.filter({ client_id: matchedClient.id });
+      const clientTickets = await base44.entities.Ticket.filter({ client_id: matchedClient.id });
       const openTickets = clientTickets.filter(t =>
         !['Closed', 'Resolved', 'Cancelled', 'Complete', 'Completed'].includes(t.status)
       );
 
       if (openTickets.length === 1) {
-        // ROUTE 2: Exactly one open ticket — add note to it
         const ticket = openTickets[0];
 
-        await base44.asServiceRole.entities.TicketNote.create({
+        await base44.entities.TicketNote.create({
           ticket_id: ticket.id,
           content: noteContent,
           note_type: 'inbound_email',
@@ -170,7 +167,7 @@ Deno.serve(async (req) => {
           is_internal: false,
         });
 
-        await base44.asServiceRole.entities.ClientCommsLog.create({
+        await base44.entities.ClientCommsLog.create({
           client_id: matchedClient.id,
           channel: 'Email',
           direction: 'Inbound',
@@ -181,6 +178,7 @@ Deno.serve(async (req) => {
           related_entity_type: 'Ticket',
           related_entity_id: ticket.id,
           source: 'Auto - Email',
+          call_ref: messageId || null,
         });
 
         await notifyAdmins(
@@ -196,8 +194,7 @@ Deno.serve(async (req) => {
         return Response.json({ routed: 'ticket_by_client_single_open', ticket_id: ticket.id, client_id: matchedClient.id });
 
       } else {
-        // ROUTE 3: Client found but 0 or multiple open tickets — log to comms only
-        await base44.asServiceRole.entities.ClientCommsLog.create({
+        await base44.entities.ClientCommsLog.create({
           client_id: matchedClient.id,
           channel: 'Email',
           direction: 'Inbound',
@@ -207,10 +204,11 @@ Deno.serve(async (req) => {
           contact_name: from,
           related_entity_type: 'None',
           source: 'Auto - Email',
+          call_ref: messageId || null,
         });
 
         const multipleMsg = openTickets.length > 1
-          ? ` (${openTickets.length} open tickets found — please assign manually)`
+          ? ` (${openTickets.length} open tickets — please assign manually)`
           : ' (no open tickets found)';
 
         await notifyAdmins(
@@ -227,15 +225,26 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ─── ROUTE 4: No match found — Unknown client ────────────────────────────
+    // ─── ROUTE 4: No match ───────────────────────────────────────────────────
+    // Store a placeholder comms log to deduplicate future retries
+    await base44.entities.ClientCommsLog.create({
+      channel: 'Email',
+      direction: 'Inbound',
+      subject: subject,
+      body: emailBody,
+      sent_at: receivedAt,
+      contact_name: from,
+      related_entity_type: 'None',
+      source: 'Auto - Email',
+      call_ref: messageId || null,
+    });
+
     await notifyAdmins(
       base44,
       'general',
       `Inbound email from Unknown Sender`,
       `Email from ${senderEmail}: "${subject}" — no matching client or ticket found.`,
-      null,
-      null,
-      null
+      null, null, null
     );
 
     return Response.json({ routed: 'unknown', from: senderEmail });
