@@ -44,14 +44,7 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
-    // Allow unauthenticated webhook calls but verify a shared secret if set
-    const webhookSecret = Deno.env.get('INBOUND_EMAIL_WEBHOOK_SECRET');
-    if (webhookSecret) {
-      const authHeader = req.headers.get('x-webhook-secret') || req.headers.get('authorization');
-      if (!authHeader || authHeader.replace('Bearer ', '') !== webhookSecret) {
-        return Response.json({ error: 'Unauthorized' }, { status: 401 });
-      }
-    }
+    // No auth check — Resend inbound webhooks POST directly without custom headers
 
     const payload = await req.json();
     const { from, subject, text, html } = payload;
