@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Database, Download, Play, Loader2, CheckCircle2, AlertTriangle, Clock, FileJson, FileSpreadsheet, RefreshCw } from "lucide-react";
+import BackupRecovery from "@/components/settings/BackupRecovery";
 
 const ENTITIES = [
   'Client', 'ClientContact', 'ClientNote', 'ClientCommsLog', 'ClientCredit',
@@ -368,6 +369,11 @@ export default function BackupManager() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* CSV Recovery Section */}
+      <div className="border-t border-border pt-5">
+        <BackupRecovery />
       </div>
 
       {/* Work Logs Section */}
