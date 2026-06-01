@@ -114,6 +114,7 @@ export default function AppLayout() {
     }
     return defaultNavItems;
   });
+  const [pageLoading, setPageLoading] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const [editingOrder, setEditingOrder] = useState(false);
@@ -122,6 +123,13 @@ export default function AppLayout() {
   const [historyStack, setHistoryStack] = useState(() => [location.pathname + location.search]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const isNavigatingRef = useRef(false);
+
+  // Show loading overlay on route change
+  useEffect(() => {
+    setPageLoading(true);
+    const t = setTimeout(() => setPageLoading(false), 500);
+    return () => clearTimeout(t);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (isNavigatingRef.current) {
@@ -514,7 +522,15 @@ export default function AppLayout() {
             </Button>
           </div>
         </header>
-        <main className={`flex-1 overflow-y-auto bg-background ${hasWindows ? "pb-[38px]" : ""}`}>
+        <main className={`flex-1 overflow-y-auto bg-background relative ${hasWindows ? "pb-[38px]" : ""}`}>
+          {pageLoading && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-50">
+              <div className="flex flex-col items-center gap-3">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <span className="text-sm text-muted-foreground font-medium tracking-wide">Loading.....</span>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
         <RecordWindowManager />
