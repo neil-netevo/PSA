@@ -400,8 +400,8 @@ Deno.serve(async (req) => {
     }
   } catch (_) {}
 
-  // Email all admin users
-  const adminEmails = allUsers.filter(u => ['Admin', 'Super Admin'].includes(u.role)).map(u => u.user_email).filter(Boolean);
+  // Email all admin users + support@clickit-uk.com
+  const adminEmails = [...new Set([...allUsers.filter(u => ['Admin', 'Super Admin'].includes(u.role)).map(u => u.user_email).filter(Boolean), 'support@clickit-uk.com'])];
 
   const emailBody = `
 <h2 style="color:#1e40af">Daily Work Log — ${dayName} ${displayDate}</h2>

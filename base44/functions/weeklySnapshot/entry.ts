@@ -304,7 +304,7 @@ Deno.serve(async (req) => {
   });
 
   // Email admins
-  const adminEmails = allUsers.filter(u => ['Admin', 'Super Admin'].includes(u.role)).map(u => u.user_email).filter(Boolean);
+  const adminEmails = [...new Set([...allUsers.filter(u => ['Admin', 'Super Admin'].includes(u.role)).map(u => u.user_email).filter(Boolean), 'support@clickit-uk.com'])];
   const emailBody = `
 <h2 style="color:#1e40af">Weekly Snapshot — Monday ${displayDate}</h2>
 <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;margin-top:8px">
