@@ -50,7 +50,7 @@ export default function Invoices() {
   // Shared filters
   const [tagFilter, setTagFilter] = useState("");
   const [availableInvoiceTags, setAvailableInvoiceTags] = useState([]);
-  const [filterPeriod, setFilterPeriod] = useState("this_month");
+  const [filterPeriod, setFilterPeriod] = useState("all");
   const [filterMethod, setFilterMethod] = useState("all");
   const [filterSearch, setFilterSearch] = useState("");
   const [filterDateFrom, setFilterDateFrom] = useState("");
@@ -221,11 +221,11 @@ export default function Invoices() {
   };
 
   const clearFilters = () => {
-    setFilterPeriod("this_month"); setFilterMethod("all"); setFilterSearch("");
+    setFilterPeriod("all"); setFilterMethod("all"); setFilterSearch("");
     setFilterAmountMin(""); setFilterAmountMax(""); setFilterDateFrom(""); setFilterDateTo(""); setFilterProduct(""); setTagFilter("");
   };
 
-  const hasActiveFilters = filterPeriod !== "this_month" || filterMethod !== "all" || filterSearch || filterAmountMin || filterAmountMax || filterDateFrom || filterDateTo || filterProduct || tagFilter;
+  const hasActiveFilters = filterPeriod !== "all" || filterMethod !== "all" || filterSearch || filterAmountMin || filterAmountMax || filterDateFrom || filterDateTo || filterProduct || tagFilter;
 
 
 
