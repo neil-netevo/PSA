@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Palette, Hash, Database, Building2 } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Palette, Hash, Database, Building2, FileSpreadsheet } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
 import UnifiedWorkflowStatusManager from "@/components/settings/UnifiedWorkflowStatusManager";
@@ -34,6 +34,7 @@ import ReferenceNumberSettings from "@/components/settings/ReferenceNumberSettin
 import DeduplicateManager from "@/components/settings/DeduplicateManager";
 import BackupManager from "@/components/settings/BackupManager";
 import CompanySettings from "@/components/settings/CompanySettings";
+import OpsRegisterSettings from "@/components/settings/OpsRegisterSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -145,6 +146,7 @@ export default function Settings() {
     { key: "ref_numbers", label: "Reference Numbers", icon: Hash },
     { key: "deduplicate", label: "Deduplication", icon: Shield },
     { key: "backups", label: "Backups", icon: Database },
+    { key: "ops_register", label: "Ops Register", icon: FileSpreadsheet },
   ];
 
   const visibleTabs = hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile");
@@ -318,6 +320,10 @@ export default function Settings() {
 
         {tab === "backups" && (
           <BackupManager />
+        )}
+
+        {tab === "ops_register" && (
+          <OpsRegisterSettings />
         )}
 
         {tab === "syncro" && (

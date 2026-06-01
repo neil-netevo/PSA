@@ -41,7 +41,6 @@ import NewTicket from "@/pages/NewTicket";
 import NewInvoice from "@/pages/NewInvoice";
 import Notifications from "@/pages/Notifications";
 import AIAnalyst from "@/pages/AIAnalyst";
-import OperationsRegister from "@/pages/OperationsRegister";
 
 
 function AuthenticatedApp() {
@@ -114,7 +113,7 @@ function AuthenticatedApp() {
         <Route path="/campaigns" element={<Campaigns />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/ai-analyst" element={<AIAnalyst />} />
-        <Route path="/register" element={<OperationsRegister />} />
+
       </Route>
       <Route path="/cli-receive" element={<CLIReceive />} />
       <Route path="/view-quote/:id" element={<CustomerView />} />

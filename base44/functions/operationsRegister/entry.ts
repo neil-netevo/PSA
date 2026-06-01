@@ -22,6 +22,17 @@ function escape(val) {
   return s;
 }
 
+const DEFAULT_NOTIFY_EMAIL = 'backup@clickiservice.co.uk';
+
+async function getNotifyEmail(base44, override) {
+  if (override) return override;
+  try {
+    const settings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'ops_register_email' });
+    if (settings.length > 0 && settings[0].value) return settings[0].value;
+  } catch (_) {}
+  return DEFAULT_NOTIFY_EMAIL;
+}
+
 async function buildRows(base44, fromDt, toDt) {
   const [allTickets, allInvoices, allClients] = await Promise.all([
     base44.asServiceRole.entities.Ticket.list('-created_date', 2000),
@@ -141,7 +152,10 @@ Deno.serve(async (req) => {
     date_from,
     date_to,
     mode = 'manual', // 'eod' | 'manual' | 'merge'
+    notify_email: notifyEmailOverride,
   } = body;
+
+  const notifyEmail = await getNotifyEmail(base44, notifyEmailOverride);
 
   const from = date_from || todayStr;
   const to = date_to || todayStr;
@@ -246,6 +260,17 @@ Deno.serve(async (req) => {
     const file = new File([mergedCSV], filename, { type: 'text/csv' });
     const uploadRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });
 
+    // Email merged file
+    try {
+      await base44.asServiceRole.integrations.Core.SendEmail({
+        to: notifyEmail, from_name: 'ClickIT Ops Register',
+        subject: `Merged Register — ${todayStr}`,
+        body: `<h3 style="color:#7c3aed">Merged Operations Register — ${todayStr}</h3>
+<p style="font-family:Arial,sans-serif;font-size:13px">EOD snapshot merged with ${relevantHourly.length} hourly snapshot(s). ${newRows.length} new rows added.</p>
+<p><a href="${uploadRes.file_url}" style="background:#7c3aed;color:white;padding:8px 16px;border-radius:6px;text-decoration:none;font-family:Arial,sans-serif">Download Merged CSV</a></p>`,
+      });
+    } catch (_) {}
+
     return Response.json({
       success: true, mode: 'merge', date: todayStr,
       eod_date: eodMeta.date || todayStr,
@@ -299,6 +324,22 @@ Deno.serve(async (req) => {
       for (const old of all.slice(30)) await base44.asServiceRole.entities.AppSetting.delete(old.id);
     } catch (_) {}
   }
+
+  // Email the file
+  try {
+    const subject = mode === 'eod'
+      ? `EOD Operations Register — ${from}`
+      : `Operations Register — ${from}${from !== to ? ' to ' + to : ''}`;
+    const color = mode === 'eod' ? '#ea580c' : '#1d4ed8';
+    await base44.asServiceRole.integrations.Core.SendEmail({
+      to: notifyEmail, from_name: 'ClickIT Ops Register',
+      subject,
+      body: `<h3 style="color:${color}">${subject}</h3>
+<p style="font-family:Arial,sans-serif;font-size:13px">${rows.length} transactions captured.</p>
+<p><a href="${uploadRes.file_url}" style="background:${color};color:white;padding:8px 16px;border-radius:6px;text-decoration:none;font-family:Arial,sans-serif">Download CSV</a></p>
+<p style="color:#64748b;font-size:11px;margin-top:12px">Generated ${new Date().toLocaleString('en-GB')} — ClickIT Ops Register</p>`,
+    });
+  } catch (_) {}
 
   return Response.json({
     success: true, mode, date_from: from, date_to: to,

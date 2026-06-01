@@ -108,6 +108,26 @@ Deno.serve(async (req) => {
     category: 'hourly_snapshot',
   });
 
+  // Email the snapshot summary
+  try {
+    const emailSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'ops_register_email' });
+    const toEmail = (emailSettings.length > 0 && emailSettings[0].value) ? emailSettings[0].value : 'backup@clickiservice.co.uk';
+    const { counts } = snapshot;
+    await base44.asServiceRole.integrations.Core.SendEmail({
+      to: toEmail,
+      from_name: 'ClickIT Ops Register',
+      subject: `Hourly Snapshot ${String(now.getHours()).padStart(2,'0')}:00 — ${todayStr}`,
+      body: `<h3 style="color:#1e40af">Hourly Change Snapshot — ${String(now.getHours()).padStart(2,'0')}:00</h3>
+<p style="font-family:Arial,sans-serif;font-size:13px">Changes since last EOD (${new Date(baselineISO).toLocaleString('en-GB')}):</p>
+<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px">
+  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">Tickets changed</td><td style="padding:4px 12px">${counts.changed_tickets}</td></tr>
+  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">Invoices changed</td><td style="padding:4px 12px">${counts.changed_invoices}</td></tr>
+  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">New payments</td><td style="padding:4px 12px">${counts.new_payments}</td></tr>
+</table>
+<p style="color:#64748b;font-size:11px;margin-top:12px">Snapshot stored securely. Download the full merged register from Settings → Ops Register.</p>`,
+    });
+  } catch (_) {}
+
   // Prune — keep last 24
   try {
     const all = await base44.asServiceRole.entities.AppSetting.filter({ category: 'hourly_snapshot' });

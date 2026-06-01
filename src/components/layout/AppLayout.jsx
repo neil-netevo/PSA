@@ -39,7 +39,7 @@ const defaultNavItems = [
   { path: "/vendors", icon: Truck, label: "Vendors", moduleKey: "vendors" },
   { path: "/campaigns", icon: Mail, label: "Campaigns", moduleKey: "campaigns" },
   { path: "/ai-analyst", icon: Brain, label: "AI Analyst", moduleKey: "ai_analyst" },
-  { path: "/register", icon: BookOpen, label: "Ops Register", moduleKey: null },
+
   { path: "/notifications", icon: Bell, label: "Notifications", moduleKey: null },
   { path: "/security", icon: ShieldCheck, label: "Vault", moduleKey: "security" },
   { path: "/users", icon: Users, label: "Users", moduleKey: "users" },
