@@ -260,7 +260,9 @@ export default function Invoices() {
       if (filterAmountMax !== "" && amt > parseFloat(filterAmountMax)) return false;
       if (filterSearch) {
         const s = filterSearch.toLowerCase();
-        if (!i.invoice_number?.toLowerCase().includes(s) && !getClientName(i.client_id).toLowerCase().includes(s) && !i.notes?.toLowerCase().includes(s)) return false;
+        const c = clientMap[i.client_id];
+        const clientFullName = c ? [c.first_name, c.last_name].filter(Boolean).join(" ").toLowerCase() : "";
+        if (!i.invoice_number?.toLowerCase().includes(s) && !getClientName(i.client_id).toLowerCase().includes(s) && !clientFullName.includes(s) && !i.notes?.toLowerCase().includes(s)) return false;
       }
       if (filterProduct) {
         const fp = filterProduct.toLowerCase();
