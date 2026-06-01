@@ -67,8 +67,9 @@ export default function ContractFormModal({ contract, clients: initialClients, t
 
     if (recurringInvoice && form.client_id && form.value) {
       // Create a template invoice
+      const invNumRes = await base44.functions.invoke("getNextInvoiceNumber", {});
       const templateInvoice = await base44.entities.Invoice.create({
-        invoice_number: `${form.contract_number || saved.id?.slice(-6) || Date.now().toString().slice(-6)}-TMPL`,
+        invoice_number: invNumRes.data?.invoice_number || `INV-TMPL`,
         client_id: form.client_id,
         status: "Draft",
         invoice_date: form.start_date || new Date().toISOString().split("T")[0],
