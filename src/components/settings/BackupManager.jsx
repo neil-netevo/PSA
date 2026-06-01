@@ -40,6 +40,10 @@ export default function BackupManager() {
   const [worklogsLoading, setWorklogsLoading] = useState(true);
   const [runningWorklog, setRunningWorklog] = useState(false);
   const [worklogResult, setWorklogResult] = useState(null);
+  const [snapshots, setSnapshots] = useState([]);
+  const [snapshotsLoading, setSnapshotsLoading] = useState(true);
+  const [runningSnapshot, setRunningSnapshot] = useState(false);
+  const [snapshotResult, setSnapshotResult] = useState(null);
   const [progress, setProgress] = useState(null); // { chunk, total }
   const [lastResult, setLastResult] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
@@ -65,7 +69,16 @@ export default function BackupManager() {
     setWorklogsLoading(false);
   };
 
-  useEffect(() => { loadBackups(); loadWorklogs(); }, []);
+  const loadSnapshots = async () => {
+    try {
+      const settings = await base44.entities.AppSetting.filter({ category: "weekly_snapshot" });
+      settings.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+      setSnapshots(settings);
+    } catch (_) {}
+    setSnapshotsLoading(false);
+  };
+
+  useEffect(() => { loadBackups(); loadWorklogs(); loadSnapshots(); }, []);
 
   const runWorklog = async () => {
     setRunningWorklog(true);
@@ -78,6 +91,19 @@ export default function BackupManager() {
       setWorklogResult({ error: e.message });
     }
     setRunningWorklog(false);
+  };
+
+  const runSnapshot = async () => {
+    setRunningSnapshot(true);
+    setSnapshotResult(null);
+    try {
+      const res = await base44.functions.invoke("weeklySnapshot", {});
+      setSnapshotResult(res.data);
+      await loadSnapshots();
+    } catch (e) {
+      setSnapshotResult({ error: e.message });
+    }
+    setRunningSnapshot(false);
   };
 
   const runBackup = async () => {
@@ -266,6 +292,84 @@ export default function BackupManager() {
           </div>
         )}
       </div>
+      {/* Weekly Snapshots Section */}
+      <div className="border-t border-border pt-5 space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2 mb-1">
+            <FileSpreadsheet className="h-5 w-5 text-purple-600" /> Weekly Ticket Snapshots
+          </h2>
+          <p className="text-sm text-muted-foreground">Every <strong>Monday at 7:00 AM</strong> a snapshot of all open tickets is taken. Daily work logs then show exactly what changed during the week. Reports are plain-text — readable in any browser or text editor offline.</p>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-4 flex items-start gap-3">
+          <Clock className="h-5 w-5 text-purple-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="text-sm font-medium text-foreground">Monday Morning Baseline</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Captures all open tickets by tech, status and type. Each daily log this week will show new, resolved and status-changed tickets versus this baseline.</p>
+          </div>
+          <Button onClick={runSnapshot} disabled={runningSnapshot} size="sm" variant="outline" className="gap-2 flex-shrink-0 border-purple-600 text-purple-700 hover:bg-purple-50">
+            {runningSnapshot ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            {runningSnapshot ? "Taking Snapshot..." : "Run Now"}
+          </Button>
+        </div>
+
+        {snapshotResult && !snapshotResult.error && (
+          <div className="bg-purple-500/10 border border-purple-500/30 rounded-xl p-4 space-y-1">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-purple-500" />
+              <span className="text-sm font-semibold text-foreground">Snapshot Taken</span>
+            </div>
+            <p className="text-xs text-muted-foreground">{snapshotResult.open_tickets} open tickets captured.</p>
+            {snapshotResult.file_url && (
+              <a href={snapshotResult.file_url} target="_blank" rel="noreferrer" className="text-xs text-primary underline">Download Plain-Text Report</a>
+            )}
+          </div>
+        )}
+        {snapshotResult?.error && (
+          <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-sm text-destructive">
+            <AlertTriangle className="h-4 w-4 flex-shrink-0" /> {snapshotResult.error}
+          </div>
+        )}
+
+        <div>
+          <p className="text-sm font-semibold text-foreground mb-3">Stored Snapshots ({snapshots.length})</p>
+          {snapshotsLoading ? (
+            <div className="flex items-center justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+          ) : snapshots.length === 0 ? (
+            <div className="text-center py-8 border border-dashed border-border rounded-xl">
+              <FileSpreadsheet className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">No snapshots yet. Run one now or wait until Monday at 7am.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {snapshots.map((s, i) => {
+                let data = null;
+                try { data = JSON.parse(s.value); } catch {}
+                return (
+                  <div key={s.id} className="bg-card border border-border rounded-xl flex items-center gap-4 px-4 py-3">
+                    <FileSpreadsheet className="h-5 w-5 text-purple-600 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground">
+                        {i === 0 && <span className="text-xs bg-purple-500/20 text-purple-600 px-1.5 py-0.5 rounded mr-2 font-semibold">Current</span>}
+                        Snapshot — {data?.date || s.key.replace('snapshot_', '')}
+                      </p>
+                      {data?.open_count != null && (
+                        <p className="text-xs text-muted-foreground">{data.open_count} open tickets</p>
+                      )}
+                    </div>
+                    {data?.url && (
+                      <Button size="sm" variant="outline" onClick={() => window.open(data.url, "_blank")} className="gap-1.5 flex-shrink-0">
+                        <Download className="h-3.5 w-3.5" /> Download
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Work Logs Section */}
       <div className="border-t border-border pt-5 space-y-4">
         <div>

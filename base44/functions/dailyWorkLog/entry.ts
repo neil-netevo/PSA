@@ -1,23 +1,26 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-// Build a CSV string from an array of objects
-function toCsv(rows, columns) {
-  const header = columns.map(c => `"${c.label}"`).join(',');
-  const body = rows.map(row =>
-    columns.map(c => {
-      const val = row[c.key] ?? '';
-      return `"${String(val).replace(/"/g, '""')}"`;
-    }).join(',')
-  );
-  return [header, ...body].join('\n');
-}
-
 // Format a date string as DD/MM/YYYY
 function fmt(d) {
   if (!d) return '';
   const dt = new Date(d);
   if (isNaN(dt)) return d;
   return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}`;
+}
+
+// Pad a string to fixed width for plain-text tables
+function pad(str, len) {
+  const s = String(str ?? '');
+  return s.length >= len ? s.slice(0, len) : s + ' '.repeat(len - s.length);
+}
+
+function txtTable(rows, cols) {
+  if (rows.length === 0) return '  (none)\n';
+  const widths = cols.map(c => Math.max(c.label.length, ...rows.map(r => String(r[c.key] ?? '').length)));
+  const sep = '  ' + widths.map(w => '-'.repeat(w)).join('  ') + '\n';
+  const header = '  ' + cols.map((c, i) => pad(c.label, widths[i])).join('  ') + '\n';
+  const body = rows.map(r => '  ' + cols.map((c, i) => pad(r[c.key] ?? '', widths[i])).join('  ')).join('\n') + '\n';
+  return header + sep + body;
 }
 
 Deno.serve(async (req) => {
@@ -32,21 +35,27 @@ Deno.serve(async (req) => {
   } catch { /* scheduler */ }
 
   const now = new Date();
-  // Today's date range (UTC midnight to midnight covers UK working day)
-  const todayStr = now.toISOString().slice(0, 10); // YYYY-MM-DD
+  const todayStr = now.toISOString().slice(0, 10);
   const displayDate = fmt(todayStr);
+  const dayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][now.getDay()];
 
-  // Fetch today's data in parallel
-  const [allTickets, allInvoices, allClients, allUsers] = await Promise.all([
+  // Fetch data in parallel
+  const [allTickets, allInvoices, allClients, allUsers, snapshotSettings] = await Promise.all([
     base44.asServiceRole.entities.Ticket.list('-created_date', 2000),
     base44.asServiceRole.entities.Invoice.list('-invoice_date', 2000),
     base44.asServiceRole.entities.Client.list('company_name', 5000),
     base44.asServiceRole.entities.UserPermission.list('user_email', 100),
+    base44.asServiceRole.entities.AppSetting.filter({ category: 'weekly_snapshot' }),
   ]);
 
   // Build client map
   const clientMap = {};
   for (const c of allClients) clientMap[c.id] = c.company_name || `${c.first_name || ''} ${c.last_name || ''}`.trim() || c.id;
+
+  // Get the most recent Monday snapshot
+  snapshotSettings.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+  let snapshot = null;
+  try { if (snapshotSettings[0]) snapshot = JSON.parse(snapshotSettings[0].value); } catch (_) {}
 
   // Filter to today
   const todayTickets = allTickets.filter(t => (t.created_date || '').startsWith(todayStr));
@@ -56,7 +65,7 @@ Deno.serve(async (req) => {
   );
   const todayInvoices = allInvoices.filter(i => (i.invoice_date || '').startsWith(todayStr));
 
-  // Payments made today (check payments array on invoices)
+  // Payments made today
   const todayPayments = [];
   for (const inv of allInvoices) {
     for (const p of (inv.payments || [])) {
@@ -72,94 +81,193 @@ Deno.serve(async (req) => {
     }
   }
 
-  // Build CSVs
-  const ticketsCreatedCsv = toCsv(todayTickets.map(t => ({
-    ticket: t.ticket_number || t.id?.slice(-6),
-    title: t.title,
-    type: t.ticket_type,
-    client: clientMap[t.client_id] || '-',
-    priority: t.priority,
-    status: t.status,
-    assigned: t.assigned_to || '',
-  })), [
-    { key: 'ticket', label: 'Ticket #' },
-    { key: 'title', label: 'Title' },
-    { key: 'type', label: 'Type' },
-    { key: 'client', label: 'Client' },
-    { key: 'priority', label: 'Priority' },
-    { key: 'status', label: 'Status' },
-    { key: 'assigned', label: 'Assigned To' },
-  ]);
-
-  const ticketsUpdatedCsv = toCsv(todayUpdatedTickets.map(t => ({
-    ticket: t.ticket_number || t.id?.slice(-6),
-    title: t.title,
-    client: clientMap[t.client_id] || '-',
-    status: t.status,
-    assigned: t.assigned_to || '',
-  })), [
-    { key: 'ticket', label: 'Ticket #' },
-    { key: 'title', label: 'Title' },
-    { key: 'client', label: 'Client' },
-    { key: 'status', label: 'Status' },
-    { key: 'assigned', label: 'Assigned To' },
-  ]);
-
-  const invoicesCsv = toCsv(todayInvoices.map(i => ({
-    invoice: i.invoice_number || '',
-    client: clientMap[i.client_id] || '-',
-    total: `£${parseFloat(i.total || 0).toFixed(2)}`,
-    status: i.status,
-    due: fmt(i.due_date),
-  })), [
-    { key: 'invoice', label: 'Invoice #' },
-    { key: 'client', label: 'Client' },
-    { key: 'total', label: 'Total' },
-    { key: 'status', label: 'Status' },
-    { key: 'due', label: 'Due Date' },
-  ]);
-
-  const paymentsCsv = toCsv(todayPayments, [
-    { key: 'invoice_number', label: 'Invoice #' },
-    { key: 'client', label: 'Client' },
-    { key: 'amount', label: 'Amount' },
-    { key: 'method', label: 'Method' },
-    { key: 'reference', label: 'Reference' },
-  ]);
-
-  // Revenue total
   const totalRevenue = todayPayments.reduce((s, p) => s + parseFloat(p.amount.replace('£','') || 0), 0);
 
-  // Build combined CSV with sections
-  const fullCsv = [
-    `Daily Work Log - ${displayDate}`,
-    '',
-    `=== TICKETS CREATED TODAY (${todayTickets.length}) ===`,
-    ticketsCreatedCsv || '(none)',
-    '',
-    `=== TICKETS UPDATED TODAY (${todayUpdatedTickets.length}) ===`,
-    ticketsUpdatedCsv || '(none)',
-    '',
-    `=== INVOICES RAISED TODAY (${todayInvoices.length}) ===`,
-    invoicesCsv || '(none)',
-    '',
-    `=== PAYMENTS RECEIVED TODAY (${todayPayments.length}) ===`,
-    paymentsCsv || '(none)',
-    '',
-    `=== SUMMARY ===`,
-    `"Date","Tickets Created","Tickets Updated","Invoices Raised","Payments Received","Revenue"`,
-    `"${displayDate}","${todayTickets.length}","${todayUpdatedTickets.length}","${todayInvoices.length}","${todayPayments.length}","£${totalRevenue.toFixed(2)}"`,
-  ].join('\n');
+  // --- Diff vs Monday snapshot ---
+  let diffLines = [];
+  if (snapshot && snapshot.tickets) {
+    const snapshotIds = new Set(snapshot.ticket_ids || snapshot.tickets.map(t => t.id));
+    const snapshotMap = {};
+    for (const t of (snapshot.tickets || [])) snapshotMap[t.id] = t;
 
-  // Upload CSV
-  const csvFile = new File([fullCsv], `worklog-${todayStr}.csv`, { type: 'text/csv' });
-  const uploadRes = await base44.asServiceRole.integrations.Core.UploadFile({ file: csvFile });
-  const csvUrl = uploadRes.file_url;
+    // New tickets since snapshot
+    const newSinceMonday = allTickets.filter(t => !snapshotIds.has(t.id));
+    // Closed/resolved since snapshot (were in snapshot, now closed)
+    const CLOSED = ['Resolved', 'Closed', 'Cancelled', 'Complete', 'Completed', 'Done'];
+    const resolvedSinceMonday = allTickets.filter(t =>
+      snapshotIds.has(t.id) &&
+      CLOSED.some(s => (t.status || '').toLowerCase() === s.toLowerCase()) &&
+      !CLOSED.some(s => (snapshotMap[t.id]?.status || '').toLowerCase() === s.toLowerCase())
+    );
+    // Status changes since snapshot
+    const statusChanged = allTickets.filter(t => {
+      if (!snapshotIds.has(t.id)) return false;
+      if (CLOSED.some(s => (t.status || '').toLowerCase() === s.toLowerCase())) return false; // will appear in resolved list
+      return snapshotMap[t.id] && snapshotMap[t.id].status !== t.status;
+    });
 
-  // Store in AppSetting for download from UI
+    diffLines.push('');
+    diffLines.push('='.repeat(72));
+    diffLines.push(`  CHANGES SINCE MONDAY SNAPSHOT (${snapshot.date})`);
+    diffLines.push('='.repeat(72));
+    diffLines.push('');
+    diffLines.push(`  NEW TICKETS THIS WEEK (${newSinceMonday.length})`);
+    diffLines.push('');
+    diffLines.push(txtTable(newSinceMonday.map(t => ({
+      num: t.ticket_number || '',
+      title: (t.title || '').slice(0, 40),
+      client: (clientMap[t.client_id] || '-').slice(0, 25),
+      status: (t.status || '').slice(0, 20),
+      assigned: (t.assigned_to || '').slice(0, 20),
+    })), [
+      { key: 'num', label: 'Ticket #' },
+      { key: 'title', label: 'Title' },
+      { key: 'client', label: 'Client' },
+      { key: 'status', label: 'Status' },
+      { key: 'assigned', label: 'Assigned' },
+    ]));
+    diffLines.push(`  RESOLVED/CLOSED THIS WEEK (${resolvedSinceMonday.length})`);
+    diffLines.push('');
+    diffLines.push(txtTable(resolvedSinceMonday.map(t => ({
+      num: t.ticket_number || '',
+      title: (t.title || '').slice(0, 40),
+      client: (clientMap[t.client_id] || '-').slice(0, 25),
+      status: t.status || '',
+    })), [
+      { key: 'num', label: 'Ticket #' },
+      { key: 'title', label: 'Title' },
+      { key: 'client', label: 'Client' },
+      { key: 'status', label: 'Status' },
+    ]));
+    diffLines.push(`  STATUS CHANGES THIS WEEK (${statusChanged.length})`);
+    diffLines.push('');
+    diffLines.push(txtTable(statusChanged.map(t => ({
+      num: t.ticket_number || '',
+      title: (t.title || '').slice(0, 35),
+      client: (clientMap[t.client_id] || '-').slice(0, 22),
+      was: (snapshotMap[t.id]?.status || '').slice(0, 20),
+      now: (t.status || '').slice(0, 20),
+      assigned: (t.assigned_to || '').slice(0, 18),
+    })), [
+      { key: 'num', label: 'Ticket #' },
+      { key: 'title', label: 'Title' },
+      { key: 'client', label: 'Client' },
+      { key: 'was', label: 'Was' },
+      { key: 'now', label: 'Now' },
+      { key: 'assigned', label: 'Assigned' },
+    ]));
+  }
+
+  // Build plain-text report (readable in any text editor, browser, or printed)
+  const lines = [
+    '='.repeat(72),
+    `  DAILY WORK LOG — ${dayName.toUpperCase()} ${displayDate}`,
+    `  Generated: ${fmt(now.toISOString())} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
+    '='.repeat(72),
+    '',
+    '  SUMMARY',
+    '  -------',
+    `  Tickets Created Today  : ${todayTickets.length}`,
+    `  Tickets Updated Today  : ${todayUpdatedTickets.length}`,
+    `  Invoices Raised Today  : ${todayInvoices.length}`,
+    `  Payments Received      : ${todayPayments.length}`,
+    `  Revenue Today          : £${totalRevenue.toFixed(2)}`,
+    '',
+    '='.repeat(72),
+    `  TICKETS CREATED TODAY (${todayTickets.length})`,
+    '='.repeat(72),
+    '',
+    txtTable(todayTickets.map(t => ({
+      num: t.ticket_number || '',
+      title: (t.title || '').slice(0, 40),
+      client: (clientMap[t.client_id] || '-').slice(0, 25),
+      type: (t.ticket_type || '').slice(0, 20),
+      priority: t.priority || '',
+      status: (t.status || '').slice(0, 20),
+      assigned: (t.assigned_to || '').slice(0, 20),
+    })), [
+      { key: 'num', label: 'Ticket #' },
+      { key: 'title', label: 'Title' },
+      { key: 'client', label: 'Client' },
+      { key: 'type', label: 'Type' },
+      { key: 'priority', label: 'Priority' },
+      { key: 'status', label: 'Status' },
+      { key: 'assigned', label: 'Assigned To' },
+    ]),
+    '='.repeat(72),
+    `  TICKETS UPDATED TODAY (${todayUpdatedTickets.length})`,
+    '='.repeat(72),
+    '',
+    txtTable(todayUpdatedTickets.map(t => ({
+      num: t.ticket_number || '',
+      title: (t.title || '').slice(0, 40),
+      client: (clientMap[t.client_id] || '-').slice(0, 25),
+      status: (t.status || '').slice(0, 20),
+      assigned: (t.assigned_to || '').slice(0, 20),
+    })), [
+      { key: 'num', label: 'Ticket #' },
+      { key: 'title', label: 'Title' },
+      { key: 'client', label: 'Client' },
+      { key: 'status', label: 'Status' },
+      { key: 'assigned', label: 'Assigned To' },
+    ]),
+    '='.repeat(72),
+    `  INVOICES RAISED TODAY (${todayInvoices.length})`,
+    '='.repeat(72),
+    '',
+    txtTable(todayInvoices.map(i => ({
+      invoice: i.invoice_number || '',
+      client: (clientMap[i.client_id] || '-').slice(0, 30),
+      total: `£${parseFloat(i.total || 0).toFixed(2)}`,
+      status: i.status || '',
+      due: fmt(i.due_date),
+    })), [
+      { key: 'invoice', label: 'Invoice #' },
+      { key: 'client', label: 'Client' },
+      { key: 'total', label: 'Total' },
+      { key: 'status', label: 'Status' },
+      { key: 'due', label: 'Due Date' },
+    ]),
+    '='.repeat(72),
+    `  PAYMENTS RECEIVED TODAY (${todayPayments.length})`,
+    '='.repeat(72),
+    '',
+    txtTable(todayPayments, [
+      { key: 'invoice_number', label: 'Invoice #' },
+      { key: 'client', label: 'Client' },
+      { key: 'amount', label: 'Amount' },
+      { key: 'method', label: 'Method' },
+      { key: 'reference', label: 'Reference' },
+    ]),
+    ...diffLines,
+    '',
+    '='.repeat(72),
+    '  END OF DAILY WORK LOG',
+    '  This file can be printed or read offline in any text editor.',
+    '='.repeat(72),
+  ];
+
+  const reportText = lines.join('\n');
+
+  // Upload as plain .txt (readable everywhere, no special software needed)
+  const txtFile = new File([reportText], `worklog-${todayStr}.txt`, { type: 'text/plain' });
+  const uploadRes = await base44.asServiceRole.integrations.Core.UploadFile({ file: txtFile });
+  const fileUrl = uploadRes.file_url;
+
+  // Store in AppSetting
   await base44.asServiceRole.entities.AppSetting.create({
     key: `worklog_${todayStr}`,
-    value: JSON.stringify({ url: csvUrl, date: todayStr, summary: { tickets_created: todayTickets.length, tickets_updated: todayUpdatedTickets.length, invoices: todayInvoices.length, payments: todayPayments.length, revenue: totalRevenue.toFixed(2) } }),
+    value: JSON.stringify({
+      url: fileUrl,
+      date: todayStr,
+      summary: {
+        tickets_created: todayTickets.length,
+        tickets_updated: todayUpdatedTickets.length,
+        invoices: todayInvoices.length,
+        payments: todayPayments.length,
+        revenue: totalRevenue.toFixed(2),
+      },
+    }),
     category: 'worklog',
   });
 
@@ -175,8 +283,28 @@ Deno.serve(async (req) => {
   // Email all admin users
   const adminEmails = allUsers.filter(u => ['Admin', 'Super Admin'].includes(u.role)).map(u => u.user_email).filter(Boolean);
 
+  // Build diff HTML for email
+  let diffHtml = '';
+  if (snapshot) {
+    const snapshotIds = new Set(snapshot.ticket_ids || snapshot.tickets?.map(t => t.id) || []);
+    const snapshotMap = {};
+    for (const t of (snapshot.tickets || [])) snapshotMap[t.id] = t;
+    const CLOSED = ['Resolved', 'Closed', 'Cancelled', 'Complete', 'Completed', 'Done'];
+    const newSince = allTickets.filter(t => !snapshotIds.has(t.id));
+    const resolvedSince = allTickets.filter(t =>
+      snapshotIds.has(t.id) && CLOSED.some(s => (t.status || '').toLowerCase() === s.toLowerCase()) &&
+      !CLOSED.some(s => (snapshotMap[t.id]?.status || '').toLowerCase() === s.toLowerCase())
+    );
+    diffHtml = `
+<h3 style="color:#7c3aed;margin-top:20px">Changes Since Monday (${snapshot.date})</h3>
+<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px">
+  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">New Tickets This Week</td><td style="padding:4px 12px">${newSince.length}</td></tr>
+  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">Resolved This Week</td><td style="padding:4px 12px;color:#16a34a">${resolvedSince.length}</td></tr>
+</table>`;
+  }
+
   const emailBody = `
-<h2 style="color:#1e40af">Daily Work Log — ${displayDate}</h2>
+<h2 style="color:#1e40af">Daily Work Log — ${dayName} ${displayDate}</h2>
 <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">
   <tr><td style="padding:6px 12px;background:#f1f5f9;font-weight:bold">Tickets Created</td><td style="padding:6px 12px">${todayTickets.length}</td></tr>
   <tr><td style="padding:6px 12px;background:#f1f5f9;font-weight:bold">Tickets Updated</td><td style="padding:6px 12px">${todayUpdatedTickets.length}</td></tr>
@@ -184,30 +312,28 @@ Deno.serve(async (req) => {
   <tr><td style="padding:6px 12px;background:#f1f5f9;font-weight:bold">Payments Received</td><td style="padding:6px 12px">${todayPayments.length}</td></tr>
   <tr><td style="padding:6px 12px;background:#f1f5f9;font-weight:bold;color:#16a34a">Revenue Today</td><td style="padding:6px 12px;color:#16a34a;font-weight:bold">£${totalRevenue.toFixed(2)}</td></tr>
 </table>
+${diffHtml}
 <p style="margin-top:16px">
-  <a href="${csvUrl}" style="background:#1d4ed8;color:white;padding:8px 16px;border-radius:6px;text-decoration:none;font-family:Arial,sans-serif">Download Full Spreadsheet</a>
+  <a href="${fileUrl}" style="background:#1d4ed8;color:white;padding:8px 16px;border-radius:6px;text-decoration:none;font-family:Arial,sans-serif">Download Full Report (Plain Text)</a>
 </p>
-<p style="color:#64748b;font-size:12px;margin-top:12px">Generated at 17:30 — ClickIT Group Work Log System</p>
+<p style="color:#64748b;font-size:12px;margin-top:12px">Generated ${dayName} 17:30 — ClickIT Group Work Log System</p>
 `.trim();
 
-  const emailErrors = [];
   for (const email of adminEmails) {
     try {
       await base44.asServiceRole.integrations.Core.SendEmail({
         to: email,
         from_name: 'ClickIT Work Log',
-        subject: `Daily Work Log — ${displayDate}`,
+        subject: `Daily Work Log — ${dayName} ${displayDate}`,
         body: emailBody,
       });
-    } catch (e) {
-      emailErrors.push(`${email}: ${e.message}`);
-    }
+    } catch (_) {}
   }
 
   return Response.json({
     success: true,
     date: todayStr,
-    csv_url: csvUrl,
+    file_url: fileUrl,
     summary: {
       tickets_created: todayTickets.length,
       tickets_updated: todayUpdatedTickets.length,
@@ -216,6 +342,5 @@ Deno.serve(async (req) => {
       revenue: `£${totalRevenue.toFixed(2)}`,
     },
     emailed_to: adminEmails,
-    email_errors: emailErrors,
   });
 });
