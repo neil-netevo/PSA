@@ -186,14 +186,14 @@ export default function ItemEditModal({ item, onSave, onClose }) {
                     <Label className="text-xs">Monthly Price (inc. VAT) £</Label>
                     <Input type="number" step="0.01" min="0"
                       value={form.monthly_price_inc_vat ?? ""}
-                      onChange={e => setForm(p => ({ ...p, monthly_price_inc_vat: parseFloat(e.target.value) || 0 }))}
+                      onChange={e => setForm(p => ({ ...p, monthly_price_inc_vat: e.target.value === "" ? "" : parseFloat(e.target.value) || 0 }))}
                       placeholder="e.g. 9.99" className="border-blue-200 focus:border-blue-500" />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Annual Price (inc. VAT) £ <span className="text-muted-foreground font-normal">(discounted)</span></Label>
                     <Input type="number" step="0.01" min="0"
                       value={form.annual_price_inc_vat ?? ""}
-                      onChange={e => setForm(p => ({ ...p, annual_price_inc_vat: parseFloat(e.target.value) || 0 }))}
+                      onChange={e => setForm(p => ({ ...p, annual_price_inc_vat: e.target.value === "" ? "" : parseFloat(e.target.value) || 0 }))}
                       placeholder="e.g. 99.99" className="border-green-200 focus:border-green-500" />
                   </div>
                 </div>

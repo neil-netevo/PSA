@@ -15,10 +15,11 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
   const qty = Number(item.quantity || 1);
   const costExVat = Number(item.cost_price_ex_vat || 0);
   const margin = Number(item.margin_percent || 0);
-  const monthlyIncVat = Number(item.monthly_price_inc_vat || 0);
-  const annualIncVat = Number(item.annual_price_inc_vat || 0);
+  const monthlyIncVat = parseFloat(item.monthly_price_inc_vat) || 0;
+  const annualIncVat = parseFloat(item.annual_price_inc_vat) || 0;
   const monthlySaving = monthlyIncVat > 0 && annualIncVat > 0 ? (monthlyIncVat * 12) - annualIncVat : 0;
-  const savingPct = monthlyIncVat > 0 ? Math.round((monthlySaving / (monthlyIncVat * 12)) * 100) : 0;
+  const savingPct = monthlySaving > 0 && monthlyIncVat > 0 ? Math.round((monthlySaving / (monthlyIncVat * 12)) * 100) : 0;
+  const showRecurring = item.is_monthly_fee && monthlyIncVat > 0;
 
   if (compact) {
     return (
@@ -36,7 +37,7 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
             <span className="font-bold text-primary whitespace-nowrap">£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
           </div>
         </div>
-        {item.is_monthly_fee && monthlyIncVat > 0 && (
+        {showRecurring && (
           <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs space-y-0.5">
             <div className="flex items-center gap-1.5 text-blue-700 font-semibold">
               <CalendarDays className="w-3 h-3" /> Monthly: £{monthlyIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })} / mo
@@ -99,7 +100,7 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
           )}
         </div>
 
-        {item.is_monthly_fee && monthlyIncVat > 0 && (
+        {showRecurring && (
           <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs mb-3 space-y-1">
             <div className="flex items-center gap-1.5 text-blue-700 font-semibold">
               <CalendarDays className="w-3.5 h-3.5" /> Monthly: £{monthlyIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}<span className="font-normal text-blue-500"> / month</span>
