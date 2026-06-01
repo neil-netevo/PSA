@@ -1,10 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { jsPDF } from 'npm:jspdf@2.5.1';
 
-function buildInvoicePdfBase64(inv, client) {
+function buildInvoicePdfBase64(inv, client, company = {}) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageW = 210;
   let y = 20;
+
+  const companyName = company.company_name || 'ClickIT Group Ltd';
+  const companyAddress = (company.company_address || '11 Brook Square\nRugeley\nStaffs WS15 2DU').replace(/\n/g, ', ');
+  const regLine = [company.company_reg_number ? `REG No. ${company.company_reg_number}` : '', company.company_vat_number ? `VAT No. ${company.company_vat_number}` : ''].filter(Boolean).join(' | ');
 
   doc.setFontSize(22).setFont(undefined, 'bold').setTextColor(30, 64, 175);
   doc.text('INVOICE', pageW - 20, y, { align: 'right' });
@@ -12,9 +16,9 @@ function buildInvoicePdfBase64(inv, client) {
   doc.text(`#${inv.invoice_number || ''}`, pageW - 20, y + 8, { align: 'right' });
 
   doc.setFontSize(10).setFont(undefined, 'normal');
-  doc.text('ClickIT Group Ltd', 20, y);
-  doc.text('11 Brook Square, Rugeley, Staffs WS15 2DU', 20, y + 5);
-  doc.text('REG No. 13934056 | VAT No. GB314337722', 20, y + 10);
+  doc.text(companyName, 20, y);
+  doc.text(companyAddress, 20, y + 5);
+  if (regLine) doc.text(regLine, 20, y + 10);
 
   y += 22;
   doc.setDrawColor(50, 50, 50).setLineWidth(0.5).line(20, y, pageW - 20, y);
@@ -81,18 +85,27 @@ function buildInvoicePdfBase64(inv, client) {
   y = 260;
   doc.setDrawColor(50, 50, 50).line(20, y, pageW - 20, y);
   y += 5;
+  const bankParts = [
+    company.bank_name ? `Bank: ${company.bank_name}` : '',
+    company.bank_account_name ? `Account: ${company.bank_account_name}` : '',
+    company.bank_account_number ? `Acc No: ${company.bank_account_number}` : '',
+    company.bank_sort_code ? `Sort: ${company.bank_sort_code}` : '',
+  ].filter(Boolean).join(' | ') || 'Bank: Barclays | Account: Click IT Group Ltd | Acc No: 23904121 | Sort: 20-84-13';
+  const queriesText = company.invoice_queries_text || `Queries: ${company.company_email || 'contact@clickitgroup.co.uk'} | All goods remain property of ${companyName} until paid in full`;
   doc.setFontSize(8).setFont(undefined, 'bold').text('PAYMENT DETAILS:', 20, y);
   doc.setFont(undefined, 'normal');
-  doc.text('Bank: Barclays | Account: Click IT Group Ltd | Acc No: 23904121 | Sort: 20-84-13', 20, y + 4);
-  doc.text('Queries: contact@clickitgroup.co.uk | All goods remain property of ClickIT Group Ltd until paid in full', 20, y + 8);
+  doc.text(bankParts, 20, y + 4);
+  doc.text(queriesText.split('\n')[0], 20, y + 8);
 
   return doc.output('datauristring').split(',')[1];
 }
 
-async function sendInvoiceEmailWithPdf(invoice, client, schedule) {
+async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
-  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'noreply@clickitgroup.co.uk';
-  const pdfBase64 = buildInvoicePdfBase64(invoice, client);
+  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || company.company_email || 'noreply@clickitgroup.co.uk';
+  const companyName = company.company_name || 'ClickIT Group';
+  const contactEmail = company.company_email || 'contact@clickitgroup.co.uk';
+  const pdfBase64 = buildInvoicePdfBase64(invoice, client, company);
 
   const subject = `Invoice ${invoice.invoice_number || ''} – ${schedule.name}`;
   const body = `<p>Dear ${client?.company_name || 'Customer'},</p>
@@ -102,14 +115,14 @@ async function sendInvoiceEmailWithPdf(invoice, client, schedule) {
   <tr><td style="padding:4px 12px 4px 0;font-weight:bold;">Amount:</td><td>£${(invoice.total || 0).toFixed(2)}</td></tr>
   ${invoice.payment_terms ? `<tr><td style="padding:4px 12px 4px 0;font-weight:bold;">Payment Terms:</td><td>${invoice.payment_terms}</td></tr>` : ''}
 </table>
-<p>Please use the payment details on the invoice. Contact us at <a href="mailto:contact@clickitgroup.co.uk">contact@clickitgroup.co.uk</a> if you have any questions.</p>
-<p>Kind regards,<br><strong>ClickIT Group</strong></p>`;
+<p>Please use the payment details on the invoice. Contact us at <a href="mailto:${contactEmail}">${contactEmail}</a> if you have any questions.</p>
+<p>Kind regards,<br><strong>${companyName}</strong></p>`;
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: `ClickIT Group <${fromEmail}>`,
+      from: `${companyName} <${fromEmail}>`,
       to: schedule.notify_email,
       subject,
       html: body,
@@ -142,6 +155,11 @@ function calcNextRunDate(fromDate, schedule) {
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const today = new Date().toISOString().split('T')[0];
+
+  // Load company settings once for use in PDFs and emails
+  const companySettings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }).catch(() => []);
+  const company = {};
+  companySettings.forEach(s => { company[s.key] = s.value; });
 
   const schedules = await base44.asServiceRole.entities.RecurringSchedule.filter({ is_active: true });
   const due = schedules.filter(s => s.next_run_date && s.next_run_date <= today);
@@ -284,7 +302,7 @@ Deno.serve(async (req) => {
             const clients = await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id });
             client = clients[0] || null;
           }
-          await sendInvoiceEmailWithPdf(createdInvoice, client, schedule);
+          await sendInvoiceEmailWithPdf(createdInvoice, client, schedule, company);
         } catch (emailErr) {
           console.error('Failed to send invoice email:', emailErr.message);
         }
