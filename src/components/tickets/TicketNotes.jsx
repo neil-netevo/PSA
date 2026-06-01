@@ -3,10 +3,11 @@ import { base44 } from "@/api/base44Client";
 import { Lock, Globe, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactQuill from "react-quill";
+import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
 export default function TicketNotes({ ticketId, ticket }) {
   const [notes, setNotes] = useState([]);
-  const [content, setContent] = useState("");
+  const [content, setContent] = useState(() => ticketWindowStore.getDraftNote(ticketId));
   const [isPublic, setIsPublic] = useState(true);
   const [workflowStatus, setWorkflowStatus] = useState("");
   const [sendNotification, setSendNotification] = useState("both");
@@ -55,6 +56,7 @@ export default function TicketNotes({ ticketId, ticket }) {
     
     setNotes(prev => [note, ...prev]);
     setContent("");
+    ticketWindowStore.saveDraftNote(ticketId, "");
     setWorkflowStatus("");
     setSendNotification("both");
     setSaving(false);
@@ -76,7 +78,7 @@ export default function TicketNotes({ ticketId, ticket }) {
         <div className="rounded-md overflow-hidden [&_.ql-toolbar]:bg-slate-700 [&_.ql-toolbar]:border-slate-600 [&_.ql-container]:border-slate-600 [&_.ql-editor]:bg-slate-900 [&_.ql-editor]:text-white [&_.ql-editor]:min-h-[80px] [&_.ql-editor]:text-sm [&_.ql-stroke]:stroke-slate-300 [&_.ql-fill]:fill-slate-300 [&_.ql-picker-label]:text-slate-300">
           <ReactQuill
             value={content}
-            onChange={setContent}
+            onChange={(val) => { setContent(val); ticketWindowStore.saveDraftNote(ticketId, val); }}
             placeholder="Add a note..."
             modules={{
               toolbar: [

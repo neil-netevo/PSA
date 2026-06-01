@@ -22,7 +22,7 @@ export const ticketWindowStore = {
   // Open a ticket — returns the navigate path and adds to taskbar
   open(ticket = null) {
     const id = Date.now() + Math.random();
-    windows = [...windows, { id, ticket, minimised: false }];
+    windows = [...windows, { id, ticket, minimised: false, draftNote: "" }];
     notify();
     return id;
   },
@@ -45,6 +45,16 @@ export const ticketWindowStore = {
   updateTicket(id, ticket) {
     windows = windows.map(w => w.id === id ? { ...w, ticket } : w);
     notify();
+  },
+
+  saveDraftNote(ticketId, draft) {
+    windows = windows.map(w => w.ticket?.id === ticketId ? { ...w, draftNote: draft } : w);
+    // no notify needed — this is silent background persistence
+  },
+
+  getDraftNote(ticketId) {
+    const win = windows.find(w => w.ticket?.id === ticketId);
+    return win?.draftNote || "";
   },
 
   // Called when navigating to a ticket page to mark it as active
