@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Database, Download, Play, Loader2, CheckCircle2, AlertTriangle, Clock, FileJson } from "lucide-react";
+import { Database, Download, Play, Loader2, CheckCircle2, AlertTriangle, Clock, FileJson, FileSpreadsheet, RefreshCw } from "lucide-react";
 
 const ENTITIES = [
   'Client', 'ClientContact', 'ClientNote', 'ClientCommsLog', 'ClientCredit',
@@ -36,6 +36,10 @@ export default function BackupManager() {
   const [backups, setBackups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [worklogs, setWorklogs] = useState([]);
+  const [worklogsLoading, setWorklogsLoading] = useState(true);
+  const [runningWorklog, setRunningWorklog] = useState(false);
+  const [worklogResult, setWorklogResult] = useState(null);
   const [progress, setProgress] = useState(null); // { chunk, total }
   const [lastResult, setLastResult] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
@@ -52,7 +56,29 @@ export default function BackupManager() {
     setLoading(false);
   };
 
-  useEffect(() => { loadBackups(); }, []);
+  const loadWorklogs = async () => {
+    try {
+      const settings = await base44.entities.AppSetting.filter({ category: "worklog" });
+      settings.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+      setWorklogs(settings);
+    } catch (_) {}
+    setWorklogsLoading(false);
+  };
+
+  useEffect(() => { loadBackups(); loadWorklogs(); }, []);
+
+  const runWorklog = async () => {
+    setRunningWorklog(true);
+    setWorklogResult(null);
+    try {
+      const res = await base44.functions.invoke("dailyWorkLog", {});
+      setWorklogResult(res.data);
+      await loadWorklogs();
+    } catch (e) {
+      setWorklogResult({ error: e.message });
+    }
+    setRunningWorklog(false);
+  };
 
   const runBackup = async () => {
     if (!confirm("Run a full database backup now? This may take a few minutes.")) return;
@@ -239,6 +265,93 @@ export default function BackupManager() {
             ))}
           </div>
         )}
+      </div>
+      {/* Work Logs Section */}
+      <div className="border-t border-border pt-5 space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2 mb-1">
+            <FileSpreadsheet className="h-5 w-5 text-green-600" /> Daily Work Logs
+          </h2>
+          <p className="text-sm text-muted-foreground">CSV spreadsheet of each day's tickets, invoices and payments. Generated at <strong>5:30 PM</strong> Mon–Fri and emailed to admins. Stored for 30 days.</p>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-4 flex items-start gap-3">
+          <Clock className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="text-sm font-medium text-foreground">Weekday Schedule</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Runs automatically Monday–Friday at <strong>5:30 PM</strong>. Emailed to all admin users with a download link.</p>
+          </div>
+          <Button onClick={runWorklog} disabled={runningWorklog} size="sm" variant="outline" className="gap-2 flex-shrink-0 border-green-600 text-green-700 hover:bg-green-50">
+            {runningWorklog ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            {runningWorklog ? "Generating..." : "Run Now"}
+          </Button>
+        </div>
+
+        {worklogResult && !worklogResult.error && (
+          <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4 space-y-1">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              <span className="text-sm font-semibold text-foreground">Work Log Generated</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Tickets: {worklogResult.summary?.tickets_created} new, {worklogResult.summary?.tickets_updated} updated &nbsp;·&nbsp;
+              Invoices: {worklogResult.summary?.invoices} &nbsp;·&nbsp;
+              Payments: {worklogResult.summary?.payments} &nbsp;·&nbsp;
+              Revenue: {worklogResult.summary?.revenue}
+            </p>
+            {worklogResult.csv_url && (
+              <a href={worklogResult.csv_url} target="_blank" rel="noreferrer" className="text-xs text-primary underline">Download CSV</a>
+            )}
+          </div>
+        )}
+        {worklogResult?.error && (
+          <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-sm text-destructive">
+            <AlertTriangle className="h-4 w-4 flex-shrink-0" /> {worklogResult.error}
+          </div>
+        )}
+
+        <div>
+          <p className="text-sm font-semibold text-foreground mb-3">Stored Work Logs ({worklogs.length})</p>
+          {worklogsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : worklogs.length === 0 ? (
+            <div className="text-center py-8 border border-dashed border-border rounded-xl">
+              <FileSpreadsheet className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">No work logs yet. Run one now or wait for today at 5:30 PM.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {worklogs.map((w, i) => {
+                let summary = null;
+                let csvUrl = null;
+                try { const parsed = JSON.parse(w.value); summary = parsed.summary; csvUrl = parsed.url; } catch {}
+                return (
+                  <div key={w.id} className="bg-card border border-border rounded-xl flex items-center gap-4 px-4 py-3">
+                    <FileSpreadsheet className="h-5 w-5 text-green-600 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground">
+                        {i === 0 && <span className="text-xs bg-green-500/20 text-green-600 px-1.5 py-0.5 rounded mr-2 font-semibold">Latest</span>}
+                        Work Log — {w.key.replace("worklog_", "")}
+                      </p>
+                      {summary && (
+                        <p className="text-xs text-muted-foreground">
+                          {summary.tickets_created} tickets · {summary.invoices} invoices · {summary.payments} payments · £{summary.revenue}
+                        </p>
+                      )}
+                    </div>
+                    {csvUrl && (
+                      <Button size="sm" variant="outline" onClick={() => window.open(csvUrl, "_blank")} className="gap-1.5 flex-shrink-0">
+                        <Download className="h-3.5 w-3.5" /> Download
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
