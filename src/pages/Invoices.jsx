@@ -120,7 +120,7 @@ export default function Invoices() {
   const load = (reloadProducts = false) => {
     // Load invoices and clients together (needed for display)
     Promise.all([
-      base44.entities.Invoice.list("-invoice_date", 500),
+      base44.entities.Invoice.list("-invoice_date", 5000),
       base44.entities.Client.list("company_name", 5000),
     ]).then(([inv, cl]) => {
       setInvoices(inv);
