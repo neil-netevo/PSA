@@ -287,6 +287,10 @@ Deno.serve(async (req) => {
     summary: { by_status: statusCounts, by_type: typeCounts },
   };
 
+  // Upload snapshot JSON as a private file (too large for AppSetting.value)
+  const snapshotFile = new File([JSON.stringify(snapshotData)], `snapshot-${todayStr}.json`, { type: 'application/json' });
+  const snapshotUpload = await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file: snapshotFile });
+
   const existingSnapshots = await base44.asServiceRole.entities.AppSetting.filter({ category: 'weekly_snapshot' });
   existingSnapshots.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
   for (const old of existingSnapshots.slice(8)) {
@@ -295,7 +299,7 @@ Deno.serve(async (req) => {
 
   await base44.asServiceRole.entities.AppSetting.create({
     key: `snapshot_${todayStr}`,
-    value: JSON.stringify(snapshotData),
+    value: JSON.stringify({ date: todayStr, url: fileUrl, snapshot_uri: snapshotUpload.file_uri, open_count: snapshotData.open_count, outstanding_invoices: snapshotData.outstanding_invoices, overdue_invoices: snapshotData.overdue_invoices }),
     category: 'weekly_snapshot',
   });
 

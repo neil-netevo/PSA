@@ -53,10 +53,23 @@ Deno.serve(async (req) => {
   const clientMap = {};
   for (const c of allClients) clientMap[c.id] = c.company_name || `${c.first_name || ''} ${c.last_name || ''}`.trim() || c.id;
 
-  // Get the most recent Monday snapshot
+  // Get the most recent Monday snapshot (data stored as a private file)
   snapshotSettings.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
   let snapshot = null;
-  try { if (snapshotSettings[0]) snapshot = JSON.parse(snapshotSettings[0].value); } catch (_) {}
+  try {
+    if (snapshotSettings[0]) {
+      const meta = JSON.parse(snapshotSettings[0].value);
+      if (meta.snapshot_uri) {
+        // Fetch full snapshot data from private file
+        const signedRes = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({ file_uri: meta.snapshot_uri, expires_in: 300 });
+        const dataRes = await fetch(signedRes.signed_url);
+        snapshot = await dataRes.json();
+      } else if (meta.date) {
+        // Legacy: small snapshot stored inline
+        snapshot = meta;
+      }
+    }
+  } catch (_) {}
 
   // Filter to today
   const todayTickets = allTickets.filter(t => (t.created_date || '').startsWith(todayStr));
