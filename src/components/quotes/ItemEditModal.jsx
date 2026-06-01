@@ -169,18 +169,6 @@ export default function ItemEditModal({ item, onSave, onClose }) {
             </div>
           </div>
 
-          {/* Hide unit/total price toggle */}
-          <div className="flex items-center justify-between border border-border rounded-xl px-4 py-3 bg-muted/30">
-            <div>
-              <p className="text-sm font-semibold">Hide unit &amp; total prices</p>
-              <p className="text-xs text-muted-foreground">Customer won't see individual item pricing on the card</p>
-            </div>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" className="w-4 h-4 accent-primary" checked={!!form.hide_unit_price}
-                onChange={e => setForm(p => ({ ...p, hide_unit_price: e.target.checked }))} />
-            </label>
-          </div>
-
           {/* Monthly / Annual billing option */}
           <div className="border border-border rounded-xl p-4 space-y-3 bg-muted/30">
             <div className="flex items-center justify-between">
@@ -188,7 +176,7 @@ export default function ItemEditModal({ item, onSave, onClose }) {
               <label className="flex items-center gap-2 cursor-pointer">
                 <span className="text-xs text-muted-foreground">Monthly fee?</span>
                 <input type="checkbox" className="w-4 h-4 accent-primary" checked={!!form.is_monthly_fee}
-                  onChange={e => setForm(p => ({ ...p, is_monthly_fee: e.target.checked }))} />
+                  onChange={e => setForm(p => ({ ...p, is_monthly_fee: e.target.checked, hide_unit_price: e.target.checked ? true : p.hide_unit_price }))} />
               </label>
             </div>
             {form.is_monthly_fee && (

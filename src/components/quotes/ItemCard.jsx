@@ -20,7 +20,8 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
   const monthlySaving = monthlyIncVat > 0 && annualIncVat > 0 ? (monthlyIncVat * 12) - annualIncVat : 0;
   const savingPct = monthlySaving > 0 && monthlyIncVat > 0 ? Math.round((monthlySaving / (monthlyIncVat * 12)) * 100) : 0;
   const showRecurring = item.is_monthly_fee && monthlyIncVat > 0;
-  const hidePrices = !!item.hide_unit_price;
+  // Always hide unit prices when recurring billing is shown, or when explicitly hidden
+  const hidePrices = !!item.hide_unit_price || showRecurring;
 
   // ── COMPACT ──────────────────────────────────────────────────────────────
   if (compact) {
