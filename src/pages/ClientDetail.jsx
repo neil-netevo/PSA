@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText } from "lucide-react";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { formatDate } from "@/lib/utils";
@@ -38,6 +38,7 @@ export default function ClientDetail() {
   const [recurringSchedules, setRecurringSchedules] = useState([]);
   const [showRecurringModal, setShowRecurringModal] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState(null);
+  const [contracts, setContracts] = useState([]);
 
   const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
   const sortTickets = makeSort(setTicketSort);
@@ -86,7 +87,7 @@ export default function ClientDetail() {
     created_date: a.created_date || "",
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_contacts", "client_comms", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
+    const all = ["client_contacts", "client_comms", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       return [...sectionPrefs.order, ...missing];
@@ -98,7 +99,7 @@ export default function ClientDetail() {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  const ALL_SECTIONS = ["client_contacts", "client_comms", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_details"];
+  const ALL_SECTIONS = ["client_contacts", "client_comms", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -164,6 +165,7 @@ export default function ClientDetail() {
       });
       base44.entities.Asset.filter({ client_id: client.id }, "-created_date", 200).then(setAssets);
       base44.entities.RecurringSchedule.filter({ client_id: client.id }, "-created_date").then(setRecurringSchedules);
+      base44.entities.Contract.filter({ client_id: client.id }, "-created_date").then(setContracts);
       Promise.all([
         base44.entities.ClientCredit.filter({ client_id: client.id, status: "Available" }),
         base44.entities.ClientCredit.filter({ client_id: client.id, status: "Partially Used" }),
@@ -298,6 +300,7 @@ export default function ClientDetail() {
             client_invoices: { icon: FileText, title: "Invoices", color: "text-green-500", defaultOpen: true },
             client_assets: { icon: Monitor, title: "Assets", color: "text-orange-500", defaultOpen: true },
             client_recurring: { icon: RefreshCw, title: "Recurring Schedules", color: "text-teal-500", defaultOpen: true },
+            client_contracts: { icon: ScrollText, title: "Contracts", color: "text-indigo-500", defaultOpen: contracts.length > 0 },
             client_details: { icon: Building, title: "Client Details", color: "text-blue-600", defaultOpen: true },
           };
           
@@ -309,6 +312,7 @@ export default function ClientDetail() {
             sectionId === "client_invoices" ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}` :
             sectionId === "client_assets" ? `${assets.length} asset${assets.length !== 1 ? "s" : ""}` :
             sectionId === "client_recurring" ? `${recurringSchedules.length} schedule${recurringSchedules.length !== 1 ? "s" : ""}` :
+            sectionId === "client_contracts" ? `${contracts.length} contract${contracts.length !== 1 ? "s" : ""}` :
             sectionId === "client_comms" ? "Communications log" :
             client.status;
           
@@ -316,6 +320,7 @@ export default function ClientDetail() {
             (sectionId === "client_tickets" && tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length > 0) ||
             (sectionId === "client_invoices" && invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled")).length > 0) ||
             (sectionId === "client_assets" && assets.length > 0) ||
+            (sectionId === "client_contracts" && contracts.some(c => c.status === "Active")) ||
             (sectionId === "client_details" && client.status === "Active");
 
           return (
@@ -596,6 +601,54 @@ export default function ClientDetail() {
                         base44.entities.RecurringSchedule.filter({ client_id: client.id }, "-created_date").then(setRecurringSchedules);
                       }}
                     />
+                  )}
+                </>
+              )}
+              {sectionId === "client_contracts" && (
+                <>
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" onClick={() => navigate(`/contracts`)}>
+                      <ExternalLink className="h-4 w-4 mr-1" /> Manage Contracts
+                    </Button>
+                  </div>
+                  {contracts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No contracts found for this client.</p>
+                  ) : (
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted">
+                          <tr className="border-b border-border">
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Contract #</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Title</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Billing</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Value</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Start</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">End</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {contracts.map(c => (
+                            <tr key={c.id} className="border-b border-border hover:bg-muted/50">
+                              <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{c.contract_number || "—"}</td>
+                              <td className="px-4 py-3 font-medium text-foreground">{c.title}</td>
+                              <td className="px-4 py-3">
+                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                                  c.status === "Active" ? "bg-green-100 text-green-700" :
+                                  c.status === "Expired" || c.status === "Cancelled" ? "bg-red-100 text-red-700" :
+                                  c.status === "Pending Renewal" ? "bg-amber-100 text-amber-700" :
+                                  "bg-muted text-muted-foreground"
+                                }`}>{c.status}</span>
+                              </td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{c.billing_cycle || "—"}</td>
+                              <td className="px-4 py-3 text-foreground">£{(c.value || 0).toFixed(2)}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(c.start_date)}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(c.end_date)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </>
               )}

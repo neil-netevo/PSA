@@ -70,6 +70,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
   const [showProductPicker, setShowProductPicker] = useState(false);
   const [manualQty, setManualQty] = useState(1);
   const [manualPrice, setManualPrice] = useState(null);
+  const [contractWarnings, setContractWarnings] = useState([]);
 
   useEffect(() => {
     Promise.all([
@@ -106,6 +107,32 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const setTicketField = (k, v) => setForm(f => ({ ...f, ticket_template: { ...f.ticket_template, [k]: v } }));
+
+  // Check if any line items have products already covered by an active contract
+  useEffect(() => {
+    const clientId = form.client_id;
+    const productIds = form.line_items.map(i => i.product_id).filter(Boolean);
+    if (!clientId || productIds.length === 0) { setContractWarnings([]); return; }
+    base44.entities.Contract.filter({ client_id: clientId }).then(clientContracts => {
+      const active = clientContracts.filter(c => c.status === "Active" || c.status === "Draft");
+      const warnings = [];
+      active.forEach(contract => {
+        const linked = contract.linked_product_ids || [];
+        const overlapping = productIds.filter(pid => linked.includes(pid));
+        if (overlapping.length > 0) {
+          const matchedItems = form.line_items.filter(i => overlapping.includes(i.product_id));
+          warnings.push({
+            contractTitle: contract.title,
+            contractNumber: contract.contract_number,
+            contractStatus: contract.status,
+            items: matchedItems.map(i => i.description),
+          });
+        }
+      });
+      setContractWarnings(warnings);
+    }).catch(() => {});
+  }, [form.client_id, form.line_items]);
+
 
   const handleAddProduct = (product) => {
     const qty = manualQty || 1;
@@ -436,6 +463,27 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Description / Instructions</label>
                 <textarea value={form.ticket_template.description || ""} onChange={e => setTicketField('description', e.target.value)} rows={3} placeholder="Describe what needs to be done..." className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2 resize-none" />
+              </div>
+            </div>
+          )}
+
+          {/* Contract overlap warnings */}
+          {contractWarnings.length > 0 && (
+            <div className="border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700/40 rounded-lg p-3 space-y-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div className="space-y-1.5">
+                  <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Contract overlap detected</p>
+                  {contractWarnings.map((w, i) => (
+                    <div key={i} className="text-xs text-amber-700 dark:text-amber-400">
+                      <p>Client already has an <span className="font-semibold">{w.contractStatus}</span> contract <span className="font-semibold">"{w.contractTitle}"</span>{w.contractNumber ? ` (${w.contractNumber})` : ""} covering:</p>
+                      <ul className="list-disc list-inside mt-0.5 space-y-0.5">
+                        {w.items.map((item, j) => <li key={j}>{item}</li>)}
+                      </ul>
+                    </div>
+                  ))}
+                  <p className="text-xs text-amber-600 dark:text-amber-500">You may be creating a duplicate recurring charge. Please review before saving.</p>
+                </div>
               </div>
             </div>
           )}
