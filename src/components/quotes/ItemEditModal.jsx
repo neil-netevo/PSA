@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import RichTextEditor from "@/components/quotes/RichTextEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Upload, Loader2, X, Image, Link, RefreshCw } from "lucide-react";
+import { Upload, Loader2, X, Image, Link, RefreshCw, CalendarDays } from "lucide-react";
 
 export default function ItemEditModal({ item, onSave, onClose }) {
   const [form, setForm] = useState({ ...item });
@@ -167,6 +167,52 @@ export default function ItemEditModal({ item, onSave, onClose }) {
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
               </div>
             </div>
+          </div>
+
+          {/* Monthly / Annual billing option */}
+          <div className="border border-border rounded-xl p-4 space-y-3 bg-muted/30">
+            <div className="flex items-center justify-between">
+              <p className="font-semibold text-sm flex items-center gap-1.5"><CalendarDays className="w-4 h-4 text-primary" /> Recurring Billing</p>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <span className="text-xs text-muted-foreground">Monthly fee?</span>
+                <input type="checkbox" className="w-4 h-4 accent-primary" checked={!!form.is_monthly_fee}
+                  onChange={e => setForm(p => ({ ...p, is_monthly_fee: e.target.checked }))} />
+              </label>
+            </div>
+            {form.is_monthly_fee && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Monthly Price (inc. VAT) £</Label>
+                    <Input type="number" step="0.01" min="0"
+                      value={form.monthly_price_inc_vat ?? ""}
+                      onChange={e => setForm(p => ({ ...p, monthly_price_inc_vat: parseFloat(e.target.value) || 0 }))}
+                      placeholder="e.g. 9.99" className="border-blue-200 focus:border-blue-500" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Annual Price (inc. VAT) £ <span className="text-muted-foreground font-normal">(discounted)</span></Label>
+                    <Input type="number" step="0.01" min="0"
+                      value={form.annual_price_inc_vat ?? ""}
+                      onChange={e => setForm(p => ({ ...p, annual_price_inc_vat: parseFloat(e.target.value) || 0 }))}
+                      placeholder="e.g. 99.99" className="border-green-200 focus:border-green-500" />
+                  </div>
+                </div>
+                {form.monthly_price_inc_vat > 0 && form.annual_price_inc_vat > 0 && (() => {
+                  const monthly = Number(form.monthly_price_inc_vat);
+                  const annual = Number(form.annual_price_inc_vat);
+                  const monthlyYearly = monthly * 12;
+                  const saving = monthlyYearly - annual;
+                  const savingPct = ((saving / monthlyYearly) * 100).toFixed(0);
+                  return (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-xs space-y-1">
+                      <p className="font-semibold text-green-700">Annual deal preview (shown to customer):</p>
+                      <p className="text-green-600">Pay yearly: <strong>£{annual.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</strong> / yr</p>
+                      <p className="text-green-600">Saving: <strong>£{saving.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</strong> ({savingPct}% vs monthly)</p>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
           </div>
 
           <div className="border border-border rounded-xl p-4 space-y-3 bg-muted/30">
