@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import RichTextEditor from "@/components/quotes/RichTextEditor";
-import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square, List, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square, List, Trash2, Image, ImageOff } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,12 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
 
   const toggleCompactMode = (sectionId) => {
     const newSections = sections.map(s => s.id === sectionId ? { ...s, compact_mode: !s.compact_mode } : s);
+    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    onUpdate && onUpdate(recalc);
+  };
+
+  const toggleShowImages = (sectionId) => {
+    const newSections = sections.map(s => s.id === sectionId ? { ...s, show_images: s.show_images === false ? true : false } : s);
     const recalc = recalcTotals(newSections, q.vat_rate || 20);
     onUpdate && onUpdate(recalc);
   };
@@ -245,9 +251,13 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                        <Plus className="w-3.5 h-3.5" /> Add Product
                      </Button>}
                      <Button size="sm" variant={section.compact_mode ? "default" : "outline"} className="text-xs"
-                       onClick={() => toggleCompactMode(section.id)}>
-                       {section.compact_mode ? "Compact: ON" : "Compact: OFF"}
-                     </Button>
+                        onClick={() => toggleCompactMode(section.id)}>
+                        {section.compact_mode ? "Compact: ON" : "Compact: OFF"}
+                      </Button>
+                      <Button size="sm" variant={section.show_images === false ? "outline" : "default"} className="text-xs gap-1"
+                        onClick={() => toggleShowImages(section.id)}>
+                        {section.show_images === false ? <><ImageOff className="w-3 h-3" /> Images: OFF</> : <><Image className="w-3 h-3" /> Images: ON</>}
+                      </Button>
                      <div className="flex items-center gap-1 ml-auto">
                       <span className="text-xs text-muted-foreground mr-1">Layout:</span>
                       {[
@@ -318,7 +328,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                    <div className={`grid ${getColClass(section.layout ?? 2)} gap-4`}>
                      {(section.items || []).map(item => (
                        <div key={item.id} className="relative group">
-                         <ItemCard item={item} isStaff={isStaff} compact={section.compact_mode} />
+                         <ItemCard item={item} isStaff={isStaff} compact={section.compact_mode} showImage={section.show_images !== false} />
                         {editing && (
                           <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                             <button onClick={() => setEditingItem({ sectionId: section.id, itemId: item.id })}

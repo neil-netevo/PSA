@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Monitor, TrendingUp, ExternalLink } from "lucide-react";
 
-export default function ItemCard({ item, isStaff = false, compact = false }) {
+export default function ItemCard({ item, isStaff = false, compact = false, showImage = true }) {
   const [showSpecs, setShowSpecs] = useState(false);
 
   const specs = item.tech_specs
@@ -43,7 +43,7 @@ export default function ItemCard({ item, isStaff = false, compact = false }) {
 
   return (
     <div className="border border-border rounded-xl overflow-hidden bg-background hover:shadow-md transition-shadow">
-      {item.image_url ? (
+      {showImage && (item.image_url ? (
         <div className="h-36 bg-muted overflow-hidden flex items-center justify-center">
           <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-2"
             onError={e => { e.target.style.display = "none"; }} />
@@ -52,7 +52,7 @@ export default function ItemCard({ item, isStaff = false, compact = false }) {
         <div className="h-36 bg-muted flex items-center justify-center">
           <Monitor className="w-12 h-12 text-muted-foreground/30" />
         </div>
-      )}
+      ))}
 
       <div className="p-4">
         <div className="flex items-start justify-between gap-2 mb-2">
