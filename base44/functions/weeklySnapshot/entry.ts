@@ -1,6 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-// Format a date string as DD/MM/YYYY
 function fmt(d) {
   if (!d) return '';
   const dt = new Date(d);
@@ -15,7 +14,6 @@ function fmtDateTime(d) {
   return `${fmt(d)} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
 }
 
-// Pad a string to fixed width for plain-text tables
 function pad(str, len) {
   const s = String(str ?? '');
   return s.length >= len ? s.slice(0, len) : s + ' '.repeat(len - s.length);
@@ -33,7 +31,6 @@ function txtTable(rows, cols) {
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
-  // Allow scheduler (no user) or admin
   try {
     const user = await base44.auth.me();
     if (user && user.role !== 'admin') {
@@ -45,50 +42,84 @@ Deno.serve(async (req) => {
   const todayStr = now.toISOString().slice(0, 10);
   const displayDate = fmt(todayStr);
 
-  // Fetch all open/active tickets + clients + users in parallel
-  const [allTickets, allClients, allUsers] = await Promise.all([
+  // Fetch everything in parallel
+  const [allTickets, allInvoices, allRecurring, allClients, allUsers] = await Promise.all([
     base44.asServiceRole.entities.Ticket.list('-updated_date', 3000),
+    base44.asServiceRole.entities.Invoice.list('-invoice_date', 3000),
+    base44.asServiceRole.entities.RecurringSchedule.list('next_run_date', 1000),
     base44.asServiceRole.entities.Client.list('company_name', 5000),
     base44.asServiceRole.entities.UserPermission.list('user_email', 100),
   ]);
 
-  // Build client map
   const clientMap = {};
   for (const c of allClients) clientMap[c.id] = c.company_name || `${c.first_name || ''} ${c.last_name || ''}`.trim() || c.id;
 
-  // Capture ALL non-resolved, non-cancelled tickets as the week's baseline
-  const CLOSED_STATUSES = ['Resolved', 'Closed', 'Cancelled', 'Complete', 'Completed', 'Done', 'Won\'t Fix'];
-  const openTickets = allTickets.filter(t => !CLOSED_STATUSES.some(s => (t.status || '').toLowerCase() === s.toLowerCase()));
+  // --- TICKETS ---
+  const CLOSED = ['Resolved', 'Closed', 'Cancelled', 'Complete', 'Completed', 'Done', "Won't Fix"];
+  const openTickets = allTickets.filter(t => !CLOSED.some(s => (t.status || '').toLowerCase() === s.toLowerCase()));
 
-  // Build a plain-text snapshot report (easy to read offline / print)
+  // --- INVOICES: outstanding (not paid/cancelled/write-off) ---
+  const outstandingInvoices = allInvoices.filter(i => !['Paid', 'Cancelled', 'Write-off'].includes(i.status));
+  const outstandingTotal = outstandingInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
+
+  // Overdue invoices
+  const todayDate = new Date(todayStr);
+  const overdueInvoices = outstandingInvoices.filter(i => {
+    if (!i.due_date) return false;
+    return new Date(i.due_date) < todayDate;
+  });
+  const overdueTotal = overdueInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
+
+  // --- RECURRING SCHEDULES: active, due this week ---
+  const weekEnd = new Date(todayStr);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+  const activeRecurring = allRecurring.filter(r => r.is_active);
+  const dueThisWeek = activeRecurring.filter(r => {
+    if (!r.next_run_date) return false;
+    const d = new Date(r.next_run_date);
+    return d >= todayDate && d <= weekEnd;
+  });
+
+  // Build report
   const lines = [
     '='.repeat(72),
-    `  WEEKLY TICKET SNAPSHOT — Monday ${displayDate}`,
+    `  WEEKLY SNAPSHOT — Monday ${displayDate}`,
     `  Generated: ${fmtDateTime(now.toISOString())}`,
-    `  Open Tickets: ${openTickets.length}`,
+    '='.repeat(72),
+    '',
+    '  HEADLINES',
+    '  ---------',
+    `  Open Tickets           : ${openTickets.length}`,
+    `  Outstanding Invoices   : ${outstandingInvoices.length}  (£${outstandingTotal.toFixed(2)})`,
+    `  Overdue Invoices       : ${overdueInvoices.length}  (£${overdueTotal.toFixed(2)})`,
+    `  Active Recurring       : ${activeRecurring.length}`,
+    `  Recurring Due This Week: ${dueThisWeek.length}`,
+    '',
+
+    // ===== TICKETS =====
+    '='.repeat(72),
+    `  OPEN TICKETS BY TECHNICIAN (${openTickets.length})`,
     '='.repeat(72),
     '',
   ];
 
-  // Group by assigned tech
   const byTech = {};
   for (const t of openTickets) {
     const tech = t.assigned_to || 'Unassigned';
     if (!byTech[tech]) byTech[tech] = [];
     byTech[tech].push(t);
   }
-
   for (const [tech, tickets] of Object.entries(byTech).sort()) {
-    lines.push(`--- ${tech.toUpperCase()} (${tickets.length} open tickets) ---`);
+    lines.push(`  --- ${tech.toUpperCase()} (${tickets.length}) ---`);
     lines.push('');
     lines.push(txtTable(
       tickets.map(t => ({
-        num: t.ticket_number || t.id?.slice(-6) || '',
-        title: (t.title || '').slice(0, 40),
-        client: (clientMap[t.client_id] || '-').slice(0, 25),
-        type: (t.ticket_type || '').slice(0, 20),
+        num: t.ticket_number || '',
+        title: (t.title || '').slice(0, 38),
+        client: (clientMap[t.client_id] || '-').slice(0, 22),
+        type: (t.ticket_type || '').slice(0, 18),
         priority: t.priority || '',
-        status: (t.status || '').slice(0, 20),
+        status: (t.status || '').slice(0, 18),
         updated: fmt(t.updated_date),
       })),
       [
@@ -104,61 +135,159 @@ Deno.serve(async (req) => {
     lines.push('');
   }
 
-  // Summary by status
   const statusCounts = {};
-  for (const t of openTickets) {
-    statusCounts[t.status || 'Unknown'] = (statusCounts[t.status || 'Unknown'] || 0) + 1;
-  }
-
-  lines.push('--- SUMMARY BY STATUS ---');
-  lines.push('');
-  for (const [status, count] of Object.entries(statusCounts).sort((a, b) => b[1] - a[1])) {
-    lines.push(`  ${pad(status, 30)} ${count}`);
-  }
-  lines.push('');
-  lines.push('--- SUMMARY BY TYPE ---');
-  lines.push('');
   const typeCounts = {};
   for (const t of openTickets) {
+    statusCounts[t.status || 'Unknown'] = (statusCounts[t.status || 'Unknown'] || 0) + 1;
     typeCounts[t.ticket_type || 'Unknown'] = (typeCounts[t.ticket_type || 'Unknown'] || 0) + 1;
   }
-  for (const [type, count] of Object.entries(typeCounts).sort((a, b) => b[1] - a[1])) {
-    lines.push(`  ${pad(type, 30)} ${count}`);
+  lines.push('  Ticket Summary by Status:');
+  for (const [s, n] of Object.entries(statusCounts).sort((a, b) => b[1] - a[1])) lines.push(`    ${pad(s, 28)} ${n}`);
+  lines.push('');
+  lines.push('  Ticket Summary by Type:');
+  for (const [s, n] of Object.entries(typeCounts).sort((a, b) => b[1] - a[1])) lines.push(`    ${pad(s, 28)} ${n}`);
+  lines.push('');
+
+  // ===== INVOICES =====
+  lines.push('='.repeat(72));
+  lines.push(`  OUTSTANDING INVOICES (${outstandingInvoices.length})  —  Total Owed: £${outstandingTotal.toFixed(2)}`);
+  lines.push('='.repeat(72));
+  lines.push('');
+  lines.push(txtTable(
+    outstandingInvoices
+      .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
+      .map(i => ({
+        num: i.invoice_number || '',
+        client: (clientMap[i.client_id] || '-').slice(0, 28),
+        total: `£${(i.total || 0).toFixed(2)}`,
+        paid: `£${(i.amount_paid || 0).toFixed(2)}`,
+        balance: `£${Math.max(0, (i.total || 0) - (i.amount_paid || 0)).toFixed(2)}`,
+        status: i.status || '',
+        due: fmt(i.due_date),
+      })),
+    [
+      { key: 'num', label: 'Invoice #' },
+      { key: 'client', label: 'Client' },
+      { key: 'total', label: 'Total' },
+      { key: 'paid', label: 'Paid' },
+      { key: 'balance', label: 'Balance' },
+      { key: 'status', label: 'Status' },
+      { key: 'due', label: 'Due Date' },
+    ]
+  ));
+
+  if (overdueInvoices.length > 0) {
+    lines.push(`  *** OVERDUE (${overdueInvoices.length}) — Total: £${overdueTotal.toFixed(2)} ***`);
+    lines.push('');
+    lines.push(txtTable(
+      overdueInvoices
+        .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
+        .map(i => ({
+          num: i.invoice_number || '',
+          client: (clientMap[i.client_id] || '-').slice(0, 28),
+          balance: `£${Math.max(0, (i.total || 0) - (i.amount_paid || 0)).toFixed(2)}`,
+          due: fmt(i.due_date),
+          days: (() => { const d = Math.floor((todayDate - new Date(i.due_date)) / 86400000); return `${d}d overdue`; })(),
+        })),
+      [
+        { key: 'num', label: 'Invoice #' },
+        { key: 'client', label: 'Client' },
+        { key: 'balance', label: 'Balance' },
+        { key: 'due', label: 'Due Date' },
+        { key: 'days', label: 'Overdue By' },
+      ]
+    ));
   }
+
+  // ===== RECURRING SCHEDULES =====
+  lines.push('='.repeat(72));
+  lines.push(`  RECURRING SCHEDULES — ACTIVE (${activeRecurring.length})`);
+  lines.push('='.repeat(72));
+  lines.push('');
+
+  if (dueThisWeek.length > 0) {
+    lines.push(`  Due This Week (${dueThisWeek.length}):`);
+    lines.push('');
+    lines.push(txtTable(
+      dueThisWeek.map(r => ({
+        name: (r.name || '').slice(0, 35),
+        client: (clientMap[r.client_id] || '-').slice(0, 25),
+        freq: `${r.interval > 1 ? r.interval + 'x ' : ''}${r.frequency || ''}`,
+        type: r.reference_entity_type || '',
+        next: fmt(r.next_run_date),
+      })),
+      [
+        { key: 'name', label: 'Schedule Name' },
+        { key: 'client', label: 'Client' },
+        { key: 'freq', label: 'Frequency' },
+        { key: 'type', label: 'Type' },
+        { key: 'next', label: 'Next Run' },
+      ]
+    ));
+  }
+
+  lines.push('  All Active Schedules:');
+  lines.push('');
+  lines.push(txtTable(
+    activeRecurring
+      .sort((a, b) => (a.next_run_date || '').localeCompare(b.next_run_date || ''))
+      .map(r => ({
+        name: (r.name || '').slice(0, 35),
+        client: (clientMap[r.client_id] || '-').slice(0, 25),
+        freq: `${r.interval > 1 ? r.interval + 'x ' : ''}${r.frequency || ''}`,
+        type: r.reference_entity_type || '',
+        last: fmt(r.last_run_date),
+        next: fmt(r.next_run_date),
+      })),
+    [
+      { key: 'name', label: 'Schedule Name' },
+      { key: 'client', label: 'Client' },
+      { key: 'freq', label: 'Frequency' },
+      { key: 'type', label: 'Type' },
+      { key: 'last', label: 'Last Run' },
+      { key: 'next', label: 'Next Run' },
+    ]
+  ));
+
   lines.push('');
   lines.push('='.repeat(72));
-  lines.push('  END OF SNAPSHOT — This file can be read offline as plain text.');
+  lines.push('  END OF SNAPSHOT — Readable offline in any text editor or browser.');
   lines.push('='.repeat(72));
 
   const reportText = lines.join('\n');
 
-  // Upload as a plain .txt file (opens in any text editor / browser)
   const txtFile = new File([reportText], `weekly-snapshot-${todayStr}.txt`, { type: 'text/plain' });
   const uploadRes = await base44.asServiceRole.integrations.Core.UploadFile({ file: txtFile });
   const fileUrl = uploadRes.file_url;
 
-  // Store snapshot data as JSON so daily work logs can diff against it
+  // Store snapshot data (tickets + invoice IDs for weekly diff)
   const snapshotData = {
     date: todayStr,
     url: fileUrl,
     ticket_ids: openTickets.map(t => t.id),
     tickets: openTickets.map(t => ({
-      id: t.id,
-      ticket_number: t.ticket_number || '',
-      title: t.title || '',
-      status: t.status || '',
-      assigned_to: t.assigned_to || '',
-      client_id: t.client_id || '',
-      ticket_type: t.ticket_type || '',
-      priority: t.priority || '',
+      id: t.id, ticket_number: t.ticket_number || '',
+      title: t.title || '', status: t.status || '',
+      assigned_to: t.assigned_to || '', client_id: t.client_id || '',
+      ticket_type: t.ticket_type || '', priority: t.priority || '',
+    })),
+    invoice_ids: outstandingInvoices.map(i => i.id),
+    invoices: outstandingInvoices.map(i => ({
+      id: i.id, invoice_number: i.invoice_number || '',
+      client_id: i.client_id || '', total: i.total || 0,
+      amount_paid: i.amount_paid || 0, status: i.status || '',
+      due_date: i.due_date || '',
     })),
     open_count: openTickets.length,
+    outstanding_invoices: outstandingInvoices.length,
+    outstanding_total: outstandingTotal,
+    overdue_invoices: overdueInvoices.length,
+    overdue_total: overdueTotal,
+    active_recurring: activeRecurring.length,
     summary: { by_status: statusCounts, by_type: typeCounts },
   };
 
-  // Overwrite this week's snapshot key (so daily diff always compares to latest Monday)
   const existingSnapshots = await base44.asServiceRole.entities.AppSetting.filter({ category: 'weekly_snapshot' });
-  // Delete old ones (keep last 8 = 2 months)
   existingSnapshots.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
   for (const old of existingSnapshots.slice(8)) {
     await base44.asServiceRole.entities.AppSetting.delete(old.id);
@@ -173,11 +302,13 @@ Deno.serve(async (req) => {
   // Email admins
   const adminEmails = allUsers.filter(u => ['Admin', 'Super Admin'].includes(u.role)).map(u => u.user_email).filter(Boolean);
   const emailBody = `
-<h2 style="color:#1e40af">Weekly Ticket Snapshot — Monday ${displayDate}</h2>
-<p style="font-family:Arial,sans-serif;font-size:14px">This snapshot captures all <strong>${openTickets.length} open tickets</strong> as of Monday morning. Daily work logs this week will show what has changed since this baseline.</p>
-<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;margin-top:12px">
-  ${Object.entries(statusCounts).sort((a,b)=>b[1]-a[1]).map(([s,n]) => `<tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">${s}</td><td style="padding:4px 12px">${n}</td></tr>`).join('')}
-  <tr style="border-top:2px solid #e2e8f0"><td style="padding:6px 12px;background:#dbeafe;font-weight:bold">TOTAL OPEN</td><td style="padding:6px 12px;font-weight:bold;color:#1d4ed8">${openTickets.length}</td></tr>
+<h2 style="color:#1e40af">Weekly Snapshot — Monday ${displayDate}</h2>
+<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;margin-top:8px">
+  <tr><td style="padding:5px 12px;background:#f1f5f9;font-weight:bold">Open Tickets</td><td style="padding:5px 12px">${openTickets.length}</td></tr>
+  <tr><td style="padding:5px 12px;background:#f1f5f9;font-weight:bold">Outstanding Invoices</td><td style="padding:5px 12px">${outstandingInvoices.length} &nbsp;(£${outstandingTotal.toFixed(2)})</td></tr>
+  <tr><td style="padding:5px 12px;background:#fef2f2;font-weight:bold;color:#dc2626">Overdue Invoices</td><td style="padding:5px 12px;color:#dc2626;font-weight:bold">${overdueInvoices.length} &nbsp;(£${overdueTotal.toFixed(2)})</td></tr>
+  <tr><td style="padding:5px 12px;background:#f1f5f9;font-weight:bold">Active Recurring</td><td style="padding:5px 12px">${activeRecurring.length}</td></tr>
+  <tr><td style="padding:5px 12px;background:#fefce8;font-weight:bold;color:#ca8a04">Recurring Due This Week</td><td style="padding:5px 12px;color:#ca8a04;font-weight:bold">${dueThisWeek.length}</td></tr>
 </table>
 <p style="margin-top:16px">
   <a href="${fileUrl}" style="background:#1d4ed8;color:white;padding:8px 16px;border-radius:6px;text-decoration:none;font-family:Arial,sans-serif">Download Full Snapshot (Plain Text)</a>
@@ -188,20 +319,22 @@ Deno.serve(async (req) => {
   for (const email of adminEmails) {
     try {
       await base44.asServiceRole.integrations.Core.SendEmail({
-        to: email,
-        from_name: 'ClickIT Work Log',
-        subject: `Weekly Snapshot — ${openTickets.length} Open Tickets — ${displayDate}`,
+        to: email, from_name: 'ClickIT Work Log',
+        subject: `Weekly Snapshot — ${openTickets.length} Tickets · £${overdueTotal.toFixed(2)} Overdue — ${displayDate}`,
         body: emailBody,
       });
     } catch (_) {}
   }
 
   return Response.json({
-    success: true,
-    date: todayStr,
+    success: true, date: todayStr, file_url: fileUrl,
     open_tickets: openTickets.length,
-    file_url: fileUrl,
-    summary: { by_status: statusCounts, by_type: typeCounts },
+    outstanding_invoices: outstandingInvoices.length,
+    outstanding_total: outstandingTotal,
+    overdue_invoices: overdueInvoices.length,
+    overdue_total: overdueTotal,
+    active_recurring: activeRecurring.length,
+    recurring_due_this_week: dueThisWeek.length,
     emailed_to: adminEmails,
   });
 });

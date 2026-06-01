@@ -40,9 +40,10 @@ Deno.serve(async (req) => {
   const dayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][now.getDay()];
 
   // Fetch data in parallel
-  const [allTickets, allInvoices, allClients, allUsers, snapshotSettings] = await Promise.all([
+  const [allTickets, allInvoices, allRecurring, allClients, allUsers, snapshotSettings] = await Promise.all([
     base44.asServiceRole.entities.Ticket.list('-created_date', 2000),
     base44.asServiceRole.entities.Invoice.list('-invoice_date', 2000),
+    base44.asServiceRole.entities.RecurringSchedule.list('next_run_date', 1000),
     base44.asServiceRole.entities.Client.list('company_name', 5000),
     base44.asServiceRole.entities.UserPermission.list('user_email', 100),
     base44.asServiceRole.entities.AppSetting.filter({ category: 'weekly_snapshot' }),
@@ -83,79 +84,125 @@ Deno.serve(async (req) => {
 
   const totalRevenue = todayPayments.reduce((s, p) => s + parseFloat(p.amount.replace('£','') || 0), 0);
 
+  // Outstanding invoices (as of today)
+  const todayDate = new Date(todayStr);
+  const outstandingInvoices = allInvoices.filter(i => !['Paid', 'Cancelled', 'Write-off'].includes(i.status));
+  const overdueInvoices = outstandingInvoices.filter(i => i.due_date && new Date(i.due_date) < todayDate);
+  const overdueTotal = overdueInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
+
+  // Recurring schedules ran today + due this week
+  const weekEnd = new Date(todayStr);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+  const ranToday = allRecurring.filter(r => (r.last_run_date || '').startsWith(todayStr));
+  const dueThisWeek = allRecurring.filter(r => {
+    if (!r.next_run_date || !r.is_active) return false;
+    const d = new Date(r.next_run_date);
+    return d >= todayDate && d <= weekEnd;
+  });
+
   // --- Diff vs Monday snapshot ---
   let diffLines = [];
+  let diffHtmlRows = '';
   if (snapshot && snapshot.tickets) {
-    const snapshotIds = new Set(snapshot.ticket_ids || snapshot.tickets.map(t => t.id));
-    const snapshotMap = {};
-    for (const t of (snapshot.tickets || [])) snapshotMap[t.id] = t;
-
-    // New tickets since snapshot
-    const newSinceMonday = allTickets.filter(t => !snapshotIds.has(t.id));
-    // Closed/resolved since snapshot (were in snapshot, now closed)
     const CLOSED = ['Resolved', 'Closed', 'Cancelled', 'Complete', 'Completed', 'Done'];
-    const resolvedSinceMonday = allTickets.filter(t =>
-      snapshotIds.has(t.id) &&
+
+    // Ticket diff
+    const ticketSnapshotIds = new Set(snapshot.ticket_ids || snapshot.tickets.map(t => t.id));
+    const ticketSnapshotMap = {};
+    for (const t of (snapshot.tickets || [])) ticketSnapshotMap[t.id] = t;
+    const newTicketsSince = allTickets.filter(t => !ticketSnapshotIds.has(t.id));
+    const resolvedSince = allTickets.filter(t =>
+      ticketSnapshotIds.has(t.id) &&
       CLOSED.some(s => (t.status || '').toLowerCase() === s.toLowerCase()) &&
-      !CLOSED.some(s => (snapshotMap[t.id]?.status || '').toLowerCase() === s.toLowerCase())
+      !CLOSED.some(s => (ticketSnapshotMap[t.id]?.status || '').toLowerCase() === s.toLowerCase())
     );
-    // Status changes since snapshot
     const statusChanged = allTickets.filter(t => {
-      if (!snapshotIds.has(t.id)) return false;
-      if (CLOSED.some(s => (t.status || '').toLowerCase() === s.toLowerCase())) return false; // will appear in resolved list
-      return snapshotMap[t.id] && snapshotMap[t.id].status !== t.status;
+      if (!ticketSnapshotIds.has(t.id)) return false;
+      if (CLOSED.some(s => (t.status || '').toLowerCase() === s.toLowerCase())) return false;
+      return ticketSnapshotMap[t.id] && ticketSnapshotMap[t.id].status !== t.status;
     });
+
+    // Invoice diff
+    const invSnapshotIds = new Set(snapshot.invoice_ids || snapshot.invoices?.map(i => i.id) || []);
+    const invSnapshotMap = {};
+    for (const i of (snapshot.invoices || [])) invSnapshotMap[i.id] = i;
+    const newInvoicesSince = outstandingInvoices.filter(i => !invSnapshotIds.has(i.id));
+    const paidSince = allInvoices.filter(i =>
+      invSnapshotIds.has(i.id) && ['Paid', 'Write-off'].includes(i.status) &&
+      !['Paid', 'Write-off'].includes(invSnapshotMap[i.id]?.status || '')
+    );
+    const invDelta = outstandingInvoices.length - (snapshot.outstanding_invoices || invSnapshotIds.size);
 
     diffLines.push('');
     diffLines.push('='.repeat(72));
     diffLines.push(`  CHANGES SINCE MONDAY SNAPSHOT (${snapshot.date})`);
     diffLines.push('='.repeat(72));
     diffLines.push('');
-    diffLines.push(`  NEW TICKETS THIS WEEK (${newSinceMonday.length})`);
+    diffLines.push('  TICKET CHANGES');
+    diffLines.push(`  New Tickets This Week    : ${newTicketsSince.length}`);
+    diffLines.push(`  Resolved / Closed        : ${resolvedSince.length}`);
+    diffLines.push(`  Status Changes           : ${statusChanged.length}`);
     diffLines.push('');
-    diffLines.push(txtTable(newSinceMonday.map(t => ({
-      num: t.ticket_number || '',
-      title: (t.title || '').slice(0, 40),
-      client: (clientMap[t.client_id] || '-').slice(0, 25),
-      status: (t.status || '').slice(0, 20),
-      assigned: (t.assigned_to || '').slice(0, 20),
-    })), [
-      { key: 'num', label: 'Ticket #' },
-      { key: 'title', label: 'Title' },
-      { key: 'client', label: 'Client' },
-      { key: 'status', label: 'Status' },
-      { key: 'assigned', label: 'Assigned' },
-    ]));
-    diffLines.push(`  RESOLVED/CLOSED THIS WEEK (${resolvedSinceMonday.length})`);
+    if (newTicketsSince.length > 0) {
+      diffLines.push(`  New Tickets (${newTicketsSince.length}):`);
+      diffLines.push('');
+      diffLines.push(txtTable(newTicketsSince.map(t => ({
+        num: t.ticket_number || '', title: (t.title || '').slice(0, 38),
+        client: (clientMap[t.client_id] || '-').slice(0, 22),
+        status: (t.status || '').slice(0, 18), assigned: (t.assigned_to || '').slice(0, 18),
+      })), [
+        { key: 'num', label: 'Ticket #' }, { key: 'title', label: 'Title' },
+        { key: 'client', label: 'Client' }, { key: 'status', label: 'Status' }, { key: 'assigned', label: 'Assigned' },
+      ]));
+    }
+    if (resolvedSince.length > 0) {
+      diffLines.push(`  Resolved/Closed (${resolvedSince.length}):`);
+      diffLines.push('');
+      diffLines.push(txtTable(resolvedSince.map(t => ({
+        num: t.ticket_number || '', title: (t.title || '').slice(0, 38),
+        client: (clientMap[t.client_id] || '-').slice(0, 22), status: t.status || '',
+      })), [
+        { key: 'num', label: 'Ticket #' }, { key: 'title', label: 'Title' },
+        { key: 'client', label: 'Client' }, { key: 'status', label: 'Status' },
+      ]));
+    }
+    if (statusChanged.length > 0) {
+      diffLines.push(`  Status Changes (${statusChanged.length}):`);
+      diffLines.push('');
+      diffLines.push(txtTable(statusChanged.map(t => ({
+        num: t.ticket_number || '', title: (t.title || '').slice(0, 32),
+        client: (clientMap[t.client_id] || '-').slice(0, 20),
+        was: (ticketSnapshotMap[t.id]?.status || '').slice(0, 18), now: (t.status || '').slice(0, 18),
+      })), [
+        { key: 'num', label: 'Ticket #' }, { key: 'title', label: 'Title' },
+        { key: 'client', label: 'Client' }, { key: 'was', label: 'Was' }, { key: 'now', label: 'Now' },
+      ]));
+    }
+    diffLines.push('  INVOICE CHANGES');
+    diffLines.push(`  New Outstanding Since Mon : ${newInvoicesSince.length}`);
+    diffLines.push(`  Paid / Cleared This Week : ${paidSince.length}`);
+    diffLines.push(`  Outstanding Balance Δ    : ${invDelta >= 0 ? '+' : ''}${invDelta} invoices`);
     diffLines.push('');
-    diffLines.push(txtTable(resolvedSinceMonday.map(t => ({
-      num: t.ticket_number || '',
-      title: (t.title || '').slice(0, 40),
-      client: (clientMap[t.client_id] || '-').slice(0, 25),
-      status: t.status || '',
-    })), [
-      { key: 'num', label: 'Ticket #' },
-      { key: 'title', label: 'Title' },
-      { key: 'client', label: 'Client' },
-      { key: 'status', label: 'Status' },
-    ]));
-    diffLines.push(`  STATUS CHANGES THIS WEEK (${statusChanged.length})`);
-    diffLines.push('');
-    diffLines.push(txtTable(statusChanged.map(t => ({
-      num: t.ticket_number || '',
-      title: (t.title || '').slice(0, 35),
-      client: (clientMap[t.client_id] || '-').slice(0, 22),
-      was: (snapshotMap[t.id]?.status || '').slice(0, 20),
-      now: (t.status || '').slice(0, 20),
-      assigned: (t.assigned_to || '').slice(0, 18),
-    })), [
-      { key: 'num', label: 'Ticket #' },
-      { key: 'title', label: 'Title' },
-      { key: 'client', label: 'Client' },
-      { key: 'was', label: 'Was' },
-      { key: 'now', label: 'Now' },
-      { key: 'assigned', label: 'Assigned' },
-    ]));
+    if (paidSince.length > 0) {
+      diffLines.push(`  Paid/Cleared (${paidSince.length}):`);
+      diffLines.push('');
+      diffLines.push(txtTable(paidSince.map(i => ({
+        num: i.invoice_number || '', client: (clientMap[i.client_id] || '-').slice(0, 28),
+        total: `£${(i.total || 0).toFixed(2)}`, status: i.status || '',
+      })), [
+        { key: 'num', label: 'Invoice #' }, { key: 'client', label: 'Client' },
+        { key: 'total', label: 'Total' }, { key: 'status', label: 'Status' },
+      ]));
+    }
+
+    diffHtmlRows = `
+<h3 style="color:#7c3aed;margin-top:20px">Changes Since Monday (${snapshot.date})</h3>
+<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px">
+  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">New Tickets</td><td style="padding:4px 12px">${newTicketsSince.length}</td></tr>
+  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">Resolved/Closed</td><td style="padding:4px 12px;color:#16a34a">${resolvedSince.length}</td></tr>
+  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">New Invoices</td><td style="padding:4px 12px">${newInvoicesSince.length}</td></tr>
+  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">Invoices Paid/Cleared</td><td style="padding:4px 12px;color:#16a34a">${paidSince.length}</td></tr>
+</table>`;
   }
 
   // Build plain-text report (readable in any text editor, browser, or printed)
@@ -172,6 +219,10 @@ Deno.serve(async (req) => {
     `  Invoices Raised Today  : ${todayInvoices.length}`,
     `  Payments Received      : ${todayPayments.length}`,
     `  Revenue Today          : £${totalRevenue.toFixed(2)}`,
+    `  Outstanding Invoices   : ${outstandingInvoices.length}`,
+    `  Overdue Invoices       : ${overdueInvoices.length}  (£${overdueTotal.toFixed(2)})`,
+    `  Recurring Ran Today    : ${ranToday.length}`,
+    `  Recurring Due This Week: ${dueThisWeek.length}`,
     '',
     '='.repeat(72),
     `  TICKETS CREATED TODAY (${todayTickets.length})`,
@@ -239,6 +290,62 @@ Deno.serve(async (req) => {
       { key: 'method', label: 'Method' },
       { key: 'reference', label: 'Reference' },
     ]),
+    '='.repeat(72),
+    `  OVERDUE INVOICES (${overdueInvoices.length})  —  Total: £${overdueTotal.toFixed(2)}`,
+    '='.repeat(72),
+    '',
+    txtTable(
+      overdueInvoices
+        .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
+        .map(i => ({
+          num: i.invoice_number || '',
+          client: (clientMap[i.client_id] || '-').slice(0, 28),
+          balance: `£${Math.max(0, (i.total || 0) - (i.amount_paid || 0)).toFixed(2)}`,
+          due: fmt(i.due_date),
+          days: (() => { const d = Math.floor((todayDate - new Date(i.due_date)) / 86400000); return `${d}d`; })(),
+          status: i.status || '',
+        })),
+      [
+        { key: 'num', label: 'Invoice #' },
+        { key: 'client', label: 'Client' },
+        { key: 'balance', label: 'Balance' },
+        { key: 'due', label: 'Due Date' },
+        { key: 'days', label: 'Overdue' },
+        { key: 'status', label: 'Status' },
+      ]
+    ),
+    '='.repeat(72),
+    `  RECURRING SCHEDULES — RAN TODAY (${ranToday.length})  |  DUE THIS WEEK (${dueThisWeek.length})`,
+    '='.repeat(72),
+    '',
+    ranToday.length > 0 ? '  Ran Today:\n' + txtTable(
+      ranToday.map(r => ({
+        name: (r.name || '').slice(0, 35),
+        client: (clientMap[r.client_id] || '-').slice(0, 25),
+        type: r.reference_entity_type || '',
+        freq: `${r.interval > 1 ? r.interval + 'x ' : ''}${r.frequency || ''}`,
+      })),
+      [
+        { key: 'name', label: 'Schedule' },
+        { key: 'client', label: 'Client' },
+        { key: 'type', label: 'Type' },
+        { key: 'freq', label: 'Frequency' },
+      ]
+    ) : '  (none ran today)\n',
+    dueThisWeek.length > 0 ? '  Due This Week:\n' + txtTable(
+      dueThisWeek.map(r => ({
+        name: (r.name || '').slice(0, 35),
+        client: (clientMap[r.client_id] || '-').slice(0, 25),
+        type: r.reference_entity_type || '',
+        next: fmt(r.next_run_date),
+      })),
+      [
+        { key: 'name', label: 'Schedule' },
+        { key: 'client', label: 'Client' },
+        { key: 'type', label: 'Type' },
+        { key: 'next', label: 'Next Run' },
+      ]
+    ) : '  (none due this week)\n',
     ...diffLines,
     '',
     '='.repeat(72),
@@ -283,26 +390,6 @@ Deno.serve(async (req) => {
   // Email all admin users
   const adminEmails = allUsers.filter(u => ['Admin', 'Super Admin'].includes(u.role)).map(u => u.user_email).filter(Boolean);
 
-  // Build diff HTML for email
-  let diffHtml = '';
-  if (snapshot) {
-    const snapshotIds = new Set(snapshot.ticket_ids || snapshot.tickets?.map(t => t.id) || []);
-    const snapshotMap = {};
-    for (const t of (snapshot.tickets || [])) snapshotMap[t.id] = t;
-    const CLOSED = ['Resolved', 'Closed', 'Cancelled', 'Complete', 'Completed', 'Done'];
-    const newSince = allTickets.filter(t => !snapshotIds.has(t.id));
-    const resolvedSince = allTickets.filter(t =>
-      snapshotIds.has(t.id) && CLOSED.some(s => (t.status || '').toLowerCase() === s.toLowerCase()) &&
-      !CLOSED.some(s => (snapshotMap[t.id]?.status || '').toLowerCase() === s.toLowerCase())
-    );
-    diffHtml = `
-<h3 style="color:#7c3aed;margin-top:20px">Changes Since Monday (${snapshot.date})</h3>
-<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px">
-  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">New Tickets This Week</td><td style="padding:4px 12px">${newSince.length}</td></tr>
-  <tr><td style="padding:4px 12px;background:#f1f5f9;font-weight:bold">Resolved This Week</td><td style="padding:4px 12px;color:#16a34a">${resolvedSince.length}</td></tr>
-</table>`;
-  }
-
   const emailBody = `
 <h2 style="color:#1e40af">Daily Work Log — ${dayName} ${displayDate}</h2>
 <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">
@@ -311,8 +398,10 @@ Deno.serve(async (req) => {
   <tr><td style="padding:6px 12px;background:#f1f5f9;font-weight:bold">Invoices Raised</td><td style="padding:6px 12px">${todayInvoices.length}</td></tr>
   <tr><td style="padding:6px 12px;background:#f1f5f9;font-weight:bold">Payments Received</td><td style="padding:6px 12px">${todayPayments.length}</td></tr>
   <tr><td style="padding:6px 12px;background:#f1f5f9;font-weight:bold;color:#16a34a">Revenue Today</td><td style="padding:6px 12px;color:#16a34a;font-weight:bold">£${totalRevenue.toFixed(2)}</td></tr>
+  <tr><td style="padding:6px 12px;background:#fef2f2;font-weight:bold;color:#dc2626">Overdue Invoices</td><td style="padding:6px 12px;color:#dc2626;font-weight:bold">${overdueInvoices.length} (£${overdueTotal.toFixed(2)})</td></tr>
+  <tr><td style="padding:6px 12px;background:#fefce8;font-weight:bold;color:#ca8a04">Recurring Due This Week</td><td style="padding:6px 12px;color:#ca8a04;font-weight:bold">${dueThisWeek.length}</td></tr>
 </table>
-${diffHtml}
+${diffHtmlRows}
 <p style="margin-top:16px">
   <a href="${fileUrl}" style="background:#1d4ed8;color:white;padding:8px 16px;border-radius:6px;text-decoration:none;font-family:Arial,sans-serif">Download Full Report (Plain Text)</a>
 </p>
