@@ -53,7 +53,8 @@ export default function QuoteEditor() {
         sections: (fetchedQuote.sections || []).map((s, idx) => ({
           ...s,
           layout: s.layout ?? 2,
-          compact_mode: s.compact_mode || false
+          compact_mode: s.compact_mode || false,
+          show_images: s.show_images !== false,
         }))
       } : null);
 
@@ -92,7 +93,8 @@ export default function QuoteEditor() {
         ...savedQuote,
         sections: (savedQuote.sections || []).map((s, idx) => ({
           ...s,
-          ...(variables.sections?.[idx] || {})
+          ...(variables.sections?.[idx] || {}),
+          show_images: (variables.sections?.[idx]?.show_images) !== false,
         }))
       };
       queryClient.setQueryData(["quote", id], mergedQuote);
@@ -402,7 +404,8 @@ Rules:
               sections: merged.sections.map(s => ({
                 ...s,
                 layout: s.layout,
-                compact_mode: s.compact_mode
+                compact_mode: s.compact_mode,
+                show_images: s.show_images !== false,
               })),
               subtotal: merged.subtotal,
               vat_amount: merged.vat_amount,
