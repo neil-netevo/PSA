@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   FileSpreadsheet, Download, RefreshCw, Upload, Loader2,
-  CheckCircle2, AlertTriangle, Clock, Plus, History
+  CheckCircle2, AlertTriangle, Clock, Plus, History, Sunset, Merge, Zap
 } from "lucide-react";
 
 function formatDate(iso) {
@@ -12,49 +12,71 @@ function formatDate(iso) {
   return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-const ACTION_COLORS = {
-  NEW_TICKET: "bg-blue-100 text-blue-700",
-  UPDATE_TICKET: "bg-cyan-100 text-cyan-700",
-  NEW_INVOICE: "bg-green-100 text-green-700",
-  PAYMENT: "bg-emerald-100 text-emerald-700",
-  NEW_CLIENT: "bg-purple-100 text-purple-700",
-  NOTE: "bg-amber-100 text-amber-700",
-};
+function formatHour(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
 
 export default function OperationsRegister() {
   const [dateFrom, setDateFrom] = useState(new Date().toISOString().slice(0, 10));
   const [dateTo, setDateTo] = useState(new Date().toISOString().slice(0, 10));
   const [generating, setGenerating] = useState(false);
   const [genResult, setGenResult] = useState(null);
+  const [merging, setMerging] = useState(false);
+  const [mergeResult, setMergeResult] = useState(null);
   const [registers, setRegisters] = useState([]);
+  const [eodSnapshots, setEodSnapshots] = useState([]);
+  const [hourlySnapshots, setHourlySnapshots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
   const [syncFile, setSyncFile] = useState(null);
 
-  const loadRegisters = async () => {
+  const loadAll = async () => {
     try {
-      const settings = await base44.entities.AppSetting.filter({ category: "operations_register" });
-      settings.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
-      setRegisters(settings);
+      const [regs, eods, hourly] = await Promise.all([
+        base44.entities.AppSetting.filter({ category: "operations_register" }),
+        base44.entities.AppSetting.filter({ category: "eod_snapshot" }),
+        base44.entities.AppSetting.filter({ category: "hourly_snapshot" }),
+      ]);
+      regs.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+      eods.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+      hourly.sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+      setRegisters(regs);
+      setEodSnapshots(eods);
+      setHourlySnapshots(hourly);
     } catch (_) {}
     setLoading(false);
   };
 
-  useEffect(() => { loadRegisters(); }, []);
+  useEffect(() => { loadAll(); }, []);
 
   const generate = async () => {
     setGenerating(true);
     setGenResult(null);
     try {
-      const res = await base44.functions.invoke("operationsRegister", { date_from: dateFrom, date_to: dateTo });
+      const res = await base44.functions.invoke("operationsRegister", { date_from: dateFrom, date_to: dateTo, mode: "manual" });
       setGenResult(res.data);
       if (res.data?.file_url) window.open(res.data.file_url, "_blank");
-      await loadRegisters();
+      await loadAll();
     } catch (e) {
       setGenResult({ error: e.message });
     }
     setGenerating(false);
+  };
+
+  const runMerge = async () => {
+    setMerging(true);
+    setMergeResult(null);
+    try {
+      const res = await base44.functions.invoke("operationsRegister", { mode: "merge" });
+      setMergeResult(res.data);
+      if (res.data?.file_url) window.open(res.data.file_url, "_blank");
+    } catch (e) {
+      setMergeResult({ error: e.message });
+    }
+    setMerging(false);
   };
 
   const handleSyncFile = (e) => {
@@ -64,7 +86,7 @@ export default function OperationsRegister() {
 
   const syncBack = async () => {
     if (!syncFile) return;
-    if (!confirm("This will create new records in the app for any new rows added to the spreadsheet. Existing records (with a source_id) are not changed. Continue?")) return;
+    if (!confirm("This will create new records for any new rows added to the spreadsheet. Rows with a source_id are unchanged. Continue?")) return;
     setSyncing(true);
     setSyncResult(null);
     try {
@@ -78,6 +100,11 @@ export default function OperationsRegister() {
     setSyncing(false);
   };
 
+  const latestEOD = eodSnapshots[0] ? (() => { try { return JSON.parse(eodSnapshots[0].value); } catch { return null; } })() : null;
+  const todayHourly = hourlySnapshots.filter(h => {
+    try { return JSON.parse(h.value).date === new Date().toISOString().slice(0, 10); } catch { return false; }
+  });
+
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="max-w-3xl mx-auto space-y-6">
@@ -88,27 +115,76 @@ export default function OperationsRegister() {
             <FileSpreadsheet className="h-6 w-6 text-primary" /> Operations Register
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            A daily spreadsheet of all tickets, invoices and payments. Download it, work offline, add new rows for any jobs done during downtime — then sync back when the system is restored.
+            Automated daily snapshots keep a complete offline record of all activity. Download at any time, work offline, and sync back when reconnected.
           </p>
         </div>
 
-        {/* How it works */}
-        <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 space-y-2">
-          <p className="text-sm font-semibold text-blue-700">How it works</p>
-          <ol className="text-xs text-blue-700 space-y-1 list-decimal list-inside">
-            <li>Click <strong>Generate &amp; Download</strong> to get today's register as a CSV spreadsheet.</li>
-            <li>Open it in Excel or Google Sheets — all today's transactions are listed.</li>
-            <li>During downtime, add new rows at the bottom: set the <strong>action</strong> (NEW_TICKET, NEW_INVOICE, PAYMENT, NOTE), fill in client_name, title_description, status, amount etc. Leave <strong>source_id blank</strong> on new rows.</li>
-            <li>When the system is back, use <strong>Sync Register Back</strong> to import your new rows — tickets and invoices will be created automatically.</li>
-          </ol>
+        {/* Schedule info */}
+        <div className="grid grid-cols-3 gap-3">
+          <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <Clock className="h-4 w-4 text-blue-600" />
+              <p className="text-xs font-semibold text-blue-700">Hourly (8am–5pm)</p>
+            </div>
+            <p className="text-xs text-blue-600">Captures only new changes since last EOD — fast &amp; small.</p>
+            {todayHourly.length > 0 && (
+              <p className="text-xs text-blue-500 mt-1 font-medium">{todayHourly.length} taken today</p>
+            )}
+          </div>
+          <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <Zap className="h-4 w-4 text-orange-600" />
+              <p className="text-xs font-semibold text-orange-700">EOD Snapshot (6pm)</p>
+            </div>
+            <p className="text-xs text-orange-600">Full daily register — all transactions, ready for offline use.</p>
+            {latestEOD && (
+              <p className="text-xs text-orange-500 mt-1 font-medium">Last: {formatDate(latestEOD.generated_at)}</p>
+            )}
+          </div>
+          <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <RefreshCw className="h-4 w-4 text-purple-600" />
+              <p className="text-xs font-semibold text-purple-700">Merge</p>
+            </div>
+            <p className="text-xs text-purple-600">Combines last EOD + all hourly changes into one complete CSV.</p>
+          </div>
         </div>
 
-        {/* Generate */}
+        {/* Merge & download */}
+        <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+          <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <RefreshCw className="h-4 w-4 text-purple-500" /> Merge &amp; Download (Internet Down?)
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Merges the last 6pm EOD snapshot with all subsequent hourly changes into a single up-to-date CSV you can work from offline.
+          </p>
+          <Button onClick={runMerge} disabled={merging} variant="outline" className="gap-2 border-purple-300 text-purple-700 hover:bg-purple-50">
+            {merging ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            {merging ? "Merging…" : "Merge EOD + Hourly → Download"}
+          </Button>
+          {mergeResult && !mergeResult.error && (
+            <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 flex items-start gap-2">
+              <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  Merged — {mergeResult.hourly_snapshots_merged} hourly snapshots, {mergeResult.new_rows_added} new rows added
+                </p>
+                <a href={mergeResult.file_url} target="_blank" rel="noreferrer" className="text-xs text-primary underline">{mergeResult.filename}</a>
+              </div>
+            </div>
+          )}
+          {mergeResult?.error && (
+            <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-sm text-destructive">
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" /> {mergeResult.error}
+            </div>
+          )}
+        </div>
+
+        {/* Manual generate */}
         <div className="bg-card border border-border rounded-xl p-5 space-y-4">
-          <div className="flex items-center gap-2 mb-1">
-            <Clock className="h-4 w-4 text-primary" />
-            <p className="text-sm font-semibold text-foreground">Generate Register</p>
-          </div>
+          <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <Clock className="h-4 w-4 text-primary" /> Manual Generate
+          </p>
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[130px]">
               <label className="text-xs text-muted-foreground mb-1 block">From</label>
@@ -123,15 +199,12 @@ export default function OperationsRegister() {
               {generating ? "Generating…" : "Generate & Download"}
             </Button>
           </div>
-
           {genResult && !genResult.error && (
             <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 flex items-start gap-2">
               <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold text-foreground">Register generated — {genResult.row_count} transactions</p>
-                <a href={genResult.file_url} target="_blank" rel="noreferrer" className="text-xs text-primary underline">
-                  {genResult.filename}
-                </a>
+                <p className="text-sm font-semibold text-foreground">Generated — {genResult.row_count} transactions</p>
+                <a href={genResult.file_url} target="_blank" rel="noreferrer" className="text-xs text-primary underline">{genResult.filename}</a>
               </div>
             </div>
           )}
@@ -144,12 +217,11 @@ export default function OperationsRegister() {
 
         {/* Sync back */}
         <div className="bg-card border border-border rounded-xl p-5 space-y-4">
-          <div className="flex items-center gap-2 mb-1">
-            <RefreshCw className="h-4 w-4 text-primary" />
-            <p className="text-sm font-semibold text-foreground">Sync Register Back</p>
-          </div>
+          <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <Upload className="h-4 w-4 text-primary" /> Sync Offline Work Back
+          </p>
           <p className="text-xs text-muted-foreground">
-            Upload the spreadsheet after adding offline entries. Only rows with a <strong>blank source_id</strong> and a valid <strong>action</strong> + <strong>client_name</strong> will be imported as new records. Existing rows are untouched.
+            After adding new rows to the spreadsheet during downtime, upload it here. Only rows with a <strong>blank source_id</strong> and valid <strong>action</strong> + <strong>client_name</strong> are imported.
           </p>
           <div className="flex items-center gap-3">
             <label className="flex-1 cursor-pointer">
@@ -168,14 +240,13 @@ export default function OperationsRegister() {
               </Button>
             )}
           </div>
-
           {syncResult && !syncResult.error && (
             <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 text-xs space-y-1">
               <p className="text-green-700 font-semibold flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5" /> Sync complete — {syncResult.new_rows_found} new rows found
               </p>
               <p className="text-muted-foreground">
-                Tickets/notes created: {syncResult.created_tickets} · Invoices created: {syncResult.created_invoices} · Skipped: {syncResult.skipped}
+                Tickets created: {syncResult.created_tickets} · Invoices created: {syncResult.created_invoices} · Skipped: {syncResult.skipped}
               </p>
               {syncResult.errors?.length > 0 && (
                 <details>
@@ -194,48 +265,104 @@ export default function OperationsRegister() {
           )}
         </div>
 
-        {/* Stored registers */}
-        <div>
-          <p className="text-sm font-semibold text-foreground flex items-center gap-2 mb-3">
-            <History className="h-4 w-4 text-muted-foreground" /> Stored Registers ({registers.length})
-          </p>
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : registers.length === 0 ? (
-            <div className="text-center py-10 border border-dashed border-border rounded-xl">
-              <FileSpreadsheet className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-sm text-muted-foreground">No registers yet. Generate one above.</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {registers.map((r, i) => {
-                let data = null;
-                try { data = JSON.parse(r.value); } catch {}
-                return (
-                  <div key={r.id} className="bg-card border border-border rounded-xl flex items-center gap-4 px-4 py-3">
-                    <FileSpreadsheet className="h-5 w-5 text-primary flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">
-                        {i === 0 && <span className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded mr-2 font-semibold">Latest</span>}
-                        Register — {data?.date || r.key.replace('register_', '').slice(0, 10)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {data?.count != null ? `${data.count} transactions` : ''} · Generated {formatDate(r.created_date)}
-                      </p>
+        {/* Snapshot history */}
+        {loading ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* EOD snapshots */}
+            <div>
+              <p className="text-sm font-semibold text-foreground flex items-center gap-2 mb-2">
+                <Zap className="h-4 w-4 text-orange-500" /> EOD Snapshots ({eodSnapshots.length})
+              </p>
+              <div className="space-y-1.5">
+                {eodSnapshots.slice(0, 7).map((r, i) => {
+                  let data = null;
+                  try { data = JSON.parse(r.value); } catch {}
+                  return (
+                    <div key={r.id} className="bg-card border border-border rounded-lg flex items-center gap-3 px-4 py-2.5">
+                      <Zap className="h-4 w-4 text-orange-400 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-foreground">
+                          {i === 0 && <span className="text-xs bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded mr-2 font-semibold">Latest</span>}
+                          EOD — {data?.date || r.key.replace('eod_', '')}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{data?.count ?? '?'} rows · {formatDate(data?.generated_at || r.created_date)}</p>
+                      </div>
+                      {data?.url && (
+                        <Button size="sm" variant="outline" onClick={() => window.open(data.url, "_blank")} className="gap-1 text-xs flex-shrink-0">
+                          <Download className="h-3 w-3" /> CSV
+                        </Button>
+                      )}
                     </div>
-                    {data?.url && (
-                      <Button size="sm" variant="outline" onClick={() => window.open(data.url, "_blank")} className="gap-1.5 flex-shrink-0">
-                        <Download className="h-3.5 w-3.5" /> Download
-                      </Button>
-                    )}
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          )}
-        </div>
+
+            {/* Hourly snapshots for today */}
+            {todayHourly.length > 0 && (
+              <div>
+                <p className="text-sm font-semibold text-foreground flex items-center gap-2 mb-2">
+                  <Clock className="h-4 w-4 text-blue-500" /> Today's Hourly Snapshots ({todayHourly.length})
+                </p>
+                <div className="space-y-1.5">
+                  {todayHourly.map((r) => {
+                    let data = null;
+                    try { data = JSON.parse(r.value); } catch {}
+                    return (
+                      <div key={r.id} className="bg-card border border-border rounded-lg flex items-center gap-3 px-4 py-2.5">
+                        <Clock className="h-4 w-4 text-blue-400 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-foreground">
+                            {formatHour(data?.generated_at)} snapshot
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {data?.counts ? `${data.counts.changed_tickets} tickets · ${data.counts.changed_invoices} invoices · ${data.counts.new_payments} payments` : 'Changes captured'}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Manual registers */}
+            {registers.length > 0 && (
+              <div>
+                <p className="text-sm font-semibold text-foreground flex items-center gap-2 mb-2">
+                  <History className="h-4 w-4 text-muted-foreground" /> Manual Registers ({registers.length})
+                </p>
+                <div className="space-y-1.5">
+                  {registers.slice(0, 5).map((r, i) => {
+                    let data = null;
+                    try { data = JSON.parse(r.value); } catch {}
+                    return (
+                      <div key={r.id} className="bg-card border border-border rounded-lg flex items-center gap-3 px-4 py-2.5">
+                        <FileSpreadsheet className="h-4 w-4 text-primary flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-foreground">
+                            {i === 0 && <span className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded mr-2">Latest</span>}
+                            Register — {data?.date || r.key.replace('register_', '').slice(0, 10)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{data?.count ?? '?'} rows · {formatDate(r.created_date)}</p>
+                        </div>
+                        {data?.url && (
+                          <Button size="sm" variant="outline" onClick={() => window.open(data.url, "_blank")} className="gap-1 text-xs flex-shrink-0">
+                            <Download className="h-3 w-3" /> CSV
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
