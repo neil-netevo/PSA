@@ -1,5 +1,6 @@
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import { base44 } from "@/api/base44Client";
 
 async function fetchImageAsBase64(url) {
   try {
@@ -12,12 +13,53 @@ async function fetchImageAsBase64(url) {
       reader.readAsDataURL(blob);
     });
   } catch {
-    return url; // fallback to original URL
+    return url;
   }
 }
 
-export async function generateInvoicePDF(inv, client, logoUrl) {
-  const logoBase64 = await fetchImageAsBase64(logoUrl);
+async function loadCompanySettings() {
+  try {
+    const settings = await base44.entities.AppSetting.filter({ category: "company" });
+    const map = {};
+    settings.forEach(s => { map[s.key] = s.value; });
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export async function generateInvoicePDF(inv, client, logoUrlFallback) {
+  const company = await loadCompanySettings();
+
+  const logoUrl = company.company_logo_url || logoUrlFallback;
+  const logoBase64 = logoUrl ? await fetchImageAsBase64(logoUrl) : null;
+
+  const companyName = company.company_name || "ClickIT Group Ltd";
+  const companyAddress = (company.company_address || "11 Brook Square\nRugeley\nStaffs WS15 2DU")
+    .split("\n").join("<br>");
+  const companyReg = company.company_reg_number || "";
+  const companyVat = company.company_vat_number || "";
+
+  const bankName = company.bank_name || "";
+  const bankAccountName = company.bank_account_name || "";
+  const bankAccountNumber = company.bank_account_number || "";
+  const bankSortCode = company.bank_sort_code || "";
+  const bankSwift = company.bank_swift_bic || "";
+  const bankIban = company.bank_iban || "";
+  const paymentLink = company.payment_link || "";
+  const disclaimer = company.invoice_disclaimer || "Cleared payment for all hardware is required prior to the placement of any orders.";
+  const queriesText = company.invoice_queries_text || `Any queries or questions to be raised within 5 days of invoice - ${company.company_email || ""}\nAll goods remain the property of ${companyName} until payment has been received in full`;
+
+  const bankSection = (bankName || bankAccountName || bankAccountNumber) ? `
+    Bank Name: ${bankName}<br>
+    Account Name: ${bankAccountName}<br>
+    Account Number: ${bankAccountNumber}<br>
+    Sort Code: ${bankSortCode}<br>
+    ${bankSwift ? `SWIFTBIC: ${bankSwift}<br>` : ""}
+    ${bankIban ? `IBAN: ${bankIban}<br>` : ""}
+    ${paymentLink ? `<br>Direct Debit / GoCardless: <a href="${paymentLink}">${paymentLink}</a>` : ""}
+  ` : "";
+
   const htmlContent = `
     <html>
       <head>
@@ -33,8 +75,6 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
           .total { font-size: 20px; font-weight: bold; }
           .desc-note { font-size: 18px; color: #666; margin-top: 2px; }
           .company-info { font-size: 20px; color: #000; line-height: 1.4; }
-          .paid-stamp { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 120px; font-weight: bold; z-index: -1; white-space: nowrap; pointer-events: none; }
-          .paid-stamp.active { color: rgba(34, 197, 94, 0.2); }
           .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2px solid #000; font-size: 18px; line-height: 1.5; color: #000; }
           .invoice-title { color: #1e40af; font-weight: bold; font-size: 28px; }
           .footer-section p { margin: 0 0 8px 0; }
@@ -49,14 +89,12 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
 
         <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
           <div style="flex: 1;">
-            <img src="${logoBase64}" style="height: 120px; margin-bottom: 15px;" />
+            ${logoBase64 ? `<img src="${logoBase64}" style="height: 120px; margin-bottom: 15px;" />` : ""}
             <div class="company-info">
-              <strong style="font-size: 20px;">ClickIT Group Ltd</strong><br>
-              11 Brook Square<br>
-              Rugeley<br>
-              Staffs WS15 2DU<br><br>
-              REG No. 13934056<br>
-              VAT No. GB314337722
+              <strong style="font-size: 20px;">${companyName}</strong><br>
+              ${companyAddress}<br><br>
+              ${companyReg ? `REG No. ${companyReg}<br>` : ""}
+              ${companyVat ? `VAT No. ${companyVat}` : ""}
             </div>
           </div>
           <div style="text-align: right;">
@@ -106,21 +144,9 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
         </div>
         ${inv.notes ? `<div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd;"><p><strong>Notes:</strong> ${inv.notes}</p></div>` : ""}
         <div class="footer-section">
-          <p><strong>DISCLAIMER:</strong><br>Cleared payment for all hardware is required prior to the placement of any orders.</p>
-          <p><strong>PAYMENT DETAILS:</strong><br>
-          Bank Name: Barclays Bank<br>
-          Account Name: Click IT Group Ltd<br>
-          Account Number: 23904121<br>
-          Sort Code: 20-84-13<br>
-          SWIFTBIC: BUKBGB22<br>
-          IBAN: GB48 BUKB 2084 1323 9041 21<br><br>
-          Cheques made payable to Click IT Group Ltd<br>
-          or by Direct Debit using GoCardless service click on the link below to setup<br>
-          <a href="https://pay.gocardless.com/AL000052Y2Q9E7">https://pay.gocardless.com/AL000052Y2Q9E7</a><br>
-          You will then set up a direct debit agreement whereby we invoice via GoCardless then if you are happy with the invoice you agree to pay.</p>
-          <p><strong>Queries or Corrections:</strong><br>
-          Any queries or questions to be raised within 5 days of invoice - contact@clickitgroup.co.uk<br>
-          All goods remain the property of Click IT Group Ltd until payment has been received in full</p>
+          ${disclaimer ? `<p><strong>DISCLAIMER:</strong><br>${disclaimer}</p>` : ""}
+          ${bankSection ? `<p><strong>PAYMENT DETAILS:</strong><br>${bankSection}</p>` : ""}
+          ${queriesText ? `<p><strong>Queries or Corrections:</strong><br>${queriesText.split("\n").join("<br>")}</p>` : ""}
         </div>
       </body>
     </html>
@@ -145,26 +171,16 @@ export async function generateInvoicePDF(inv, client, logoUrl) {
   const usableHeight = pageHeight - marginTop - marginBottom;
 
   const imgWidth = pageWidth - (marginSides * 2);
-  // Total rendered height in mm
   const totalImgHeight = (canvas.height * imgWidth) / canvas.width;
-
-  // Number of A4 pages needed
   const totalPages = Math.ceil(totalImgHeight / usableHeight);
-
-  // Scale factor: canvas pixels per mm
   const pxPerMm = canvas.width / imgWidth;
 
   for (let page = 0; page < totalPages; page++) {
     if (page > 0) pdf.addPage();
-
-    // Source Y offset in canvas pixels
     const srcY = page * usableHeight * pxPerMm;
-    // Height of this slice in canvas pixels (may be less on last page)
     const sliceHeightPx = Math.min(usableHeight * pxPerMm, canvas.height - srcY);
-    // Height of this slice in mm
     const sliceHeightMm = sliceHeightPx / pxPerMm;
 
-    // Draw slice to a temporary canvas
     const sliceCanvas = document.createElement('canvas');
     sliceCanvas.width = canvas.width;
     sliceCanvas.height = sliceHeightPx;

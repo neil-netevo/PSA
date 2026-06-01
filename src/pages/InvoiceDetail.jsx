@@ -248,7 +248,9 @@ export default function InvoiceDetail() {
   const downloadPDF = async () => {
     if (!invoice || !client) return;
     setSaving(true);
-    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
+    const companySettings = await base44.entities.AppSetting.filter({ category: "company" }).catch(() => []);
+    const logoUrl = (companySettings.find(s => s.key === "company_logo_url")?.value) ||
+      "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
     const pdf = await generateInvoicePDF(invoice, client, logoUrl);
     pdf.save(`Invoice-${invoice.invoice_number}.pdf`);
     setSaving(false);
@@ -283,7 +285,14 @@ export default function InvoiceDetail() {
       return;
     }
     setSaving(true);
-    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
+
+    // Load company name from settings
+    const companySettings = await base44.entities.AppSetting.filter({ category: "company" }).catch(() => []);
+    const companyMap = {};
+    companySettings.forEach(s => { companyMap[s.key] = s.value; });
+    const companyName = companyMap.company_name || "ClickIT Services";
+    const logoUrl = companyMap.company_logo_url || "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
+
     const pdf = await generateInvoicePDF(invoice, client, logoUrl);
     const pdfBlob = pdf.output('blob');
     const file = new File([pdfBlob], `Invoice-${invoice.invoice_number}.pdf`, { type: 'application/pdf' });
@@ -300,9 +309,9 @@ export default function InvoiceDetail() {
     
     await base44.functions.invoke('sendInvoiceEmail', {
       to: client.email,
-      from_name: "ClickIT Services",
-      subject: `Invoice #${invoice.invoice_number} from ClickIT Services`,
-      body: `Dear ${client.company_name},\n\nPlease find attached your invoice #${invoice.invoice_number} for £${(invoice.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(invoice.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
+      from_name: companyName,
+      subject: `Invoice #${invoice.invoice_number} from ${companyName}`,
+      body: `Dear ${client.company_name},\n\nPlease find attached your invoice #${invoice.invoice_number} for £${(invoice.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(invoice.due_date)}\n\nThank you for your business.\n\n${companyName}`,
       pdf_url: file_url
     });
     
