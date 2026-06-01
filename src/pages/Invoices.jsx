@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
-import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw, Package } from "lucide-react";
+import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw, Package, Loader2 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -632,7 +632,7 @@ export default function Invoices() {
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+            {loading ? <tr><td colSpan={8} className="py-16"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="h-7 w-7 animate-spin text-primary" /><span className="text-sm font-medium">Loading invoices and client data.....</span></div></td></tr>
               : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No invoices found</td></tr>
                 : filtered.map(inv => (
                   <tr key={inv.id}
@@ -705,7 +705,7 @@ export default function Invoices() {
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+            {loading ? <tr><td colSpan={6} className="py-16"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="h-7 w-7 animate-spin text-primary" /><span className="text-sm font-medium">Loading payment data.....</span></div></td></tr>
               : filteredPayments.length === 0
                 ? <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">No payments found</td></tr>
                 : filteredPayments.map((p, i) => (
