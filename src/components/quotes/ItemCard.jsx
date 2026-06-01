@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Monitor, TrendingUp, ExternalLink, CalendarDays } from "lucide-react";
+import { ChevronDown, ChevronUp, TrendingUp, ExternalLink, CalendarDays } from "lucide-react";
 
 export default function ItemCard({ item, isStaff = false, compact = false, showImage = true }) {
   const [showSpecs, setShowSpecs] = useState(false);
@@ -20,7 +20,9 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
   const monthlySaving = monthlyIncVat > 0 && annualIncVat > 0 ? (monthlyIncVat * 12) - annualIncVat : 0;
   const savingPct = monthlySaving > 0 && monthlyIncVat > 0 ? Math.round((monthlySaving / (monthlyIncVat * 12)) * 100) : 0;
   const showRecurring = item.is_monthly_fee && monthlyIncVat > 0;
+  const hidePrices = !!item.hide_unit_price;
 
+  // ── COMPACT ──────────────────────────────────────────────────────────────
   if (compact) {
     return (
       <div className="border border-border rounded-xl bg-background p-4 hover:shadow-md transition-shadow">
@@ -32,24 +34,34 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
                 dangerouslySetInnerHTML={{ __html: item.description }} />
             )}
           </div>
-          <div className="flex items-center gap-4 flex-shrink-0 text-xs">
-            {qty > 1 && <span className="text-muted-foreground">×{qty}</span>}
-            <span className="font-bold text-primary whitespace-nowrap">£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
-          </div>
+          {!hidePrices && !showRecurring && (
+            <div className="flex items-center gap-2 flex-shrink-0 text-xs">
+              {qty > 1 && <span className="text-muted-foreground">×{qty}</span>}
+              <span className="font-bold text-primary whitespace-nowrap">£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+            </div>
+          )}
         </div>
+
         {showRecurring && (
-          <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs space-y-0.5">
-            <div className="flex items-center gap-1.5 text-blue-700 font-semibold">
-              <CalendarDays className="w-3 h-3" /> Monthly: £{monthlyIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })} / mo
+          <div className="mt-2 rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 px-3 py-2.5 text-xs space-y-1.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-blue-700 font-bold">
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>£{monthlyIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}<span className="font-normal text-blue-500"> / mo</span></span>
+              </div>
+              {annualIncVat > 0 && monthlySaving > 0 && (
+                <span className="bg-green-600 text-white font-bold px-2 py-0.5 rounded-full text-xs">Save {savingPct}%</span>
+              )}
             </div>
             {annualIncVat > 0 && (
-              <div className="text-green-700 font-medium">
-                Pay yearly: £{annualIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })} / yr
-                {monthlySaving > 0 && <span className="ml-1 text-green-600">(save £{monthlySaving.toLocaleString("en-GB", { minimumFractionDigits: 2 })} — {savingPct}%)</span>}
+              <div className="flex items-center justify-between text-green-700 font-semibold">
+                <span>Pay yearly: £{annualIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })} / yr</span>
+                {monthlySaving > 0 && <span className="text-green-600 font-normal">save £{monthlySaving.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>}
               </div>
             )}
           </div>
         )}
+
         {item.why_needed && (
           <p className="text-xs text-blue-600 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 mt-2">
             💡 {item.why_needed}
@@ -59,6 +71,7 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
     );
   }
 
+  // ── FULL CARD ─────────────────────────────────────────────────────────────
   return (
     <div className="border border-border rounded-xl overflow-hidden bg-background hover:shadow-md transition-shadow">
       {showImage && item.image_url && (
@@ -71,48 +84,65 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
       <div className="p-4">
         <div className="flex items-start justify-between gap-2 mb-2">
           <h4 className="font-bold text-sm leading-tight">{item.name}</h4>
-          {qty > 1 && <span className="text-xs text-muted-foreground flex-shrink-0">×{qty}</span>}
+          {qty > 1 && !hidePrices && !showRecurring && (
+            <span className="text-xs text-muted-foreground flex-shrink-0">×{qty}</span>
+          )}
         </div>
 
         <div className="text-xs text-muted-foreground leading-relaxed mb-3 prose prose-xs max-w-none [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_li]:my-0.5"
           dangerouslySetInnerHTML={{ __html: item.description || "" }} />
 
-        <div className="rounded-lg border border-border bg-muted/30 divide-y divide-border text-xs mb-3">
-          <div className="flex justify-between px-3 py-1.5">
-            <span className="text-muted-foreground">Unit (ex. VAT)</span>
-            <span className="font-semibold">£{exVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
-          </div>
-          <div className="flex justify-between px-3 py-1.5">
-            <span className="text-muted-foreground">Unit (inc. VAT)</span>
-            <span className="font-semibold">£{incVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
-          </div>
-          {qty > 1 && (
+        {/* Price table — hidden when hide_unit_price is set OR when recurring replaces it */}
+        {!hidePrices && !showRecurring && (
+          <div className="rounded-lg border border-border bg-muted/30 divide-y divide-border text-xs mb-3">
             <div className="flex justify-between px-3 py-1.5">
-              <span className="font-medium">Line total (inc. VAT)</span>
+              <span className="text-muted-foreground">Unit (ex. VAT)</span>
+              <span className="font-semibold">£{exVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div className="flex justify-between px-3 py-1.5">
+              <span className="text-muted-foreground">Unit (inc. VAT)</span>
+              <span className="font-semibold">£{incVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div className="flex justify-between px-3 py-1.5">
+              <span className="font-medium">{qty > 1 ? "Line total (inc. VAT)" : "Total (inc. VAT)"}</span>
               <span className="font-bold text-primary">£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
             </div>
-          )}
-          {qty === 1 && (
-            <div className="flex justify-between px-3 py-1.5">
-              <span className="font-medium">Total (inc. VAT)</span>
-              <span className="font-bold text-primary">£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
+        {/* Hidden price — just show total badge */}
+        {hidePrices && !showRecurring && (
+          <div className="flex justify-end mb-3">
+            <span className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 rounded-full px-3 py-1">
+              {qty > 1 ? `×${qty} · ` : ""}£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })} inc. VAT
+            </span>
+          </div>
+        )}
+
+        {/* Recurring billing block — clean card design */}
         {showRecurring && (
-          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs mb-3 space-y-1">
-            <div className="flex items-center gap-1.5 text-blue-700 font-semibold">
-              <CalendarDays className="w-3.5 h-3.5" /> Monthly: £{monthlyIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}<span className="font-normal text-blue-500"> / month</span>
+          <div className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 p-3.5 mb-3 space-y-2">
+            <div className="flex items-center gap-1.5 text-blue-600 text-xs font-semibold uppercase tracking-wide">
+              <CalendarDays className="w-3.5 h-3.5" /> Subscription Pricing
+            </div>
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="text-2xl font-bold text-blue-800">£{monthlyIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
+                <p className="text-xs text-blue-500">per month · inc. VAT</p>
+              </div>
+              {annualIncVat > 0 && monthlySaving > 0 && (
+                <span className="bg-green-600 text-white font-bold px-2.5 py-1 rounded-full text-xs">Save {savingPct}%</span>
+              )}
             </div>
             {annualIncVat > 0 && (
-              <div className="flex items-center justify-between">
-                <span className="text-green-700 font-semibold">Pay yearly: £{annualIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })} / yr</span>
-                {monthlySaving > 0 && (
-                  <span className="bg-green-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                    Save £{monthlySaving.toLocaleString("en-GB", { minimumFractionDigits: 2 })} ({savingPct}%)
-                  </span>
-                )}
+              <div className="border-t border-blue-200 pt-2 flex items-center justify-between text-xs">
+                <span className="text-slate-600">Pay annually</span>
+                <div className="text-right">
+                  <span className="font-bold text-green-700">£{annualIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })} / yr</span>
+                  {monthlySaving > 0 && (
+                    <span className="block text-green-600">save £{monthlySaving.toLocaleString("en-GB", { minimumFractionDigits: 2 })} vs monthly</span>
+                  )}
+                </div>
               </div>
             )}
           </div>
