@@ -17,6 +17,8 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
   const [added, setAdded] = useState(new Set());
   const [showCreateProduct, setShowCreateProduct] = useState(false);
   const [categories, setCategories] = useState([]);
+  // Inline add state: { productId, qty, price }
+  const [inlineAdd, setInlineAdd] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -40,7 +42,10 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
     return (p.name || "").toLowerCase().includes(q) || (p.short_description || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q);
   });
 
-  const handleAddProduct = (p) => {
+  const handleAddProduct = (p, qty = 1, customPrice = null) => {
+    const sellPrice = customPrice !== null ? Number(customPrice) : Number(p.sell_price || 0);
+    const totalEx = parseFloat((sellPrice * qty).toFixed(2));
+    const totalInc = parseFloat((totalEx * 1.2).toFixed(2));
     const item = {
       id: `i${Math.random().toString(36).slice(2, 8)}`,
       name: p.name || "",
@@ -50,18 +55,19 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
       image_url: p.photo_url || p.image_url || "",
       supplier_url: p.supplier_url || "",
       cost_price_ex_vat: Number(p.buy_price || p.cost_price || 0),
-      unit_price: Number(p.sell_price || 0),
-      unit_price_inc_vat: parseFloat(((Number(p.sell_price || 0)) * 1.2).toFixed(2)),
-      quantity: 1,
-      total_price: Number(p.sell_price || 0),
-      total_price_inc_vat: parseFloat(((Number(p.sell_price || 0)) * 1.2).toFixed(2)),
-      margin_percent: (p.sell_price > 0 && p.buy_price > 0)
-        ? parseFloat((((p.sell_price - p.buy_price) / p.sell_price) * 100).toFixed(2))
+      unit_price: sellPrice,
+      unit_price_inc_vat: parseFloat((sellPrice * 1.2).toFixed(2)),
+      quantity: qty,
+      total_price: totalEx,
+      total_price_inc_vat: totalInc,
+      margin_percent: (sellPrice > 0 && (p.buy_price || p.cost_price) > 0)
+        ? parseFloat((((sellPrice - Number(p.buy_price || p.cost_price || 0)) / sellPrice) * 100).toFixed(2))
         : 0,
       product_id: p.id,
     };
     onAdd(item);
     setAdded(prev => new Set([...prev, p.id]));
+    setInlineAdd(null);
   };
 
   const handleFetchUrl = async () => {
@@ -139,31 +145,67 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
                 )}
                 {filtered.map(p => {
                   const isAdded = added.has(p.id);
+                  const isExpanded = inlineAdd?.productId === p.id;
                   return (
-                    <div key={p.id}
-                      className="flex items-center gap-3 p-3 border border-border rounded-lg hover:bg-muted/40 transition-colors">
-                      {(p.photo_url || p.image_url) ? (
-                        <img src={p.photo_url || p.image_url} alt={p.name} className="w-10 h-10 object-contain rounded border border-border flex-shrink-0 bg-white" onError={e => e.target.style.display = "none"} />
-                      ) : (
-                        <div className="w-10 h-10 bg-muted rounded border border-border flex items-center justify-center flex-shrink-0">
-                          <Package className="w-5 h-5 text-muted-foreground/40" />
+                    <div key={p.id} className={`border rounded-lg transition-colors ${isExpanded ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}>
+                      <div className="flex items-center gap-3 p-3">
+                        {(p.photo_url || p.image_url) ? (
+                          <img src={p.photo_url || p.image_url} alt={p.name} className="w-10 h-10 object-contain rounded border border-border flex-shrink-0 bg-white" onError={e => e.target.style.display = "none"} />
+                        ) : (
+                          <div className="w-10 h-10 bg-muted rounded border border-border flex items-center justify-center flex-shrink-0">
+                            <Package className="w-5 h-5 text-muted-foreground/40" />
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold truncate">{p.name}</p>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
+                            {p.sku && <span>SKU: {p.sku}</span>}
+                            {p.sell_price > 0 && <span className="text-green-700 font-medium">£{Number(p.sell_price).toFixed(2)}</span>}
+                            {p.cost_price > 0 && <span className="text-amber-600">Cost: £{Number(p.cost_price).toFixed(2)}</span>}
+                            <span className={p.stock_quantity > 0 ? "text-green-600" : "text-orange-500"}>
+                              {p.stock_quantity > 0 ? `In stock (${p.stock_quantity})` : "Out of stock"}
+                            </span>
+                          </div>
+                        </div>
+                        {isAdded && !isExpanded ? (
+                          <Button size="sm" variant="outline" className="shrink-0 gap-1.5 text-green-600 border-green-300"
+                            onClick={() => setInlineAdd({ productId: p.id, qty: 1, price: p.sell_price || 0 })}>
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Add Again
+                          </Button>
+                        ) : !isExpanded ? (
+                          <Button size="sm" className="shrink-0 gap-1.5"
+                            onClick={() => setInlineAdd({ productId: p.id, qty: 1, price: p.sell_price || 0 })}>
+                            + Add
+                          </Button>
+                        ) : (
+                          <button onClick={() => setInlineAdd(null)} className="text-muted-foreground hover:text-foreground p-1">
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      {isExpanded && (
+                        <div className="px-3 pb-3 flex items-end gap-2 flex-wrap border-t border-primary/20 pt-2">
+                          <div>
+                            <label className="text-xs text-muted-foreground block mb-1">Qty</label>
+                            <Input type="number" min={1} value={inlineAdd.qty}
+                              onChange={e => setInlineAdd(a => ({ ...a, qty: parseInt(e.target.value) || 1 }))}
+                              className="h-8 w-20 text-sm" />
+                          </div>
+                          <div>
+                            <label className="text-xs text-muted-foreground block mb-1">Sale Price (ex. VAT)</label>
+                            <Input type="number" step="0.01" min={0} value={inlineAdd.price}
+                              onChange={e => setInlineAdd(a => ({ ...a, price: e.target.value }))}
+                              className="h-8 w-32 text-sm" />
+                          </div>
+                          <div className="text-xs text-muted-foreground pb-1">
+                            Total inc. VAT: <span className="font-semibold text-primary">£{(Number(inlineAdd.price || 0) * (inlineAdd.qty || 1) * 1.2).toFixed(2)}</span>
+                          </div>
+                          <Button size="sm" className="bg-green-600 hover:bg-green-700 gap-1.5 ml-auto"
+                            onClick={() => handleAddProduct(p, inlineAdd.qty, inlineAdd.price)}>
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Confirm Add
+                          </Button>
                         </div>
                       )}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold truncate">{p.name}</p>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-                          {p.sku && <span>SKU: {p.sku}</span>}
-                          {p.sell_price > 0 && <span className="text-green-700 font-medium">£{Number(p.sell_price).toFixed(2)}</span>}
-                          {p.buy_price > 0 && <span className="text-amber-600">Cost: £{Number(p.buy_price).toFixed(2)}</span>}
-                          <span className={p.stock_quantity > 0 ? "text-green-600" : "text-orange-500"}>
-                            {p.stock_quantity > 0 ? `In stock (${p.stock_quantity})` : "Out of stock"}
-                          </span>
-                        </div>
-                      </div>
-                      <Button size="sm" variant={isAdded ? "outline" : "default"} className="shrink-0 gap-1.5"
-                        onClick={() => handleAddProduct(p)}>
-                        {isAdded ? <><CheckCircle2 className="w-3.5 h-3.5 text-green-500" /> Added</> : "+ Add"}
-                      </Button>
                     </div>
                   );
                 })}
