@@ -26,10 +26,8 @@ export default function StockReorder() {
 
   const load = async () => {
     setLoading(true);
-    const [prods, cats] = await Promise.all([
-      base44.entities.Product.list(undefined, 5000),
-      base44.entities.ProductCategory.list(),
-    ]);
+    const prods = await base44.entities.Product.list(undefined, 5000);
+    const cats = await base44.entities.ProductCategory.list();
     setProducts(prods);
     setCategories(cats);
     setLoading(false);
