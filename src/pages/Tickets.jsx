@@ -359,7 +359,8 @@ export default function Tickets() {
     }
     // Sort groups: priority order, then alphabetical
     const PRIORITY_ORDER = ["Critical", "High", "Normal", "Medium", "Low"];
-    const entries = Object.entries(map);
+    // Only include groups that have tickets
+    const entries = Object.entries(map).filter(([, tickets]) => tickets.length > 0);
     if (groupBy === "priority") {
       entries.sort(([a], [b]) => {
         const ai = PRIORITY_ORDER.indexOf(a), bi = PRIORITY_ORDER.indexOf(b);
@@ -504,7 +505,7 @@ export default function Tickets() {
                 {...provided.droppableProps}
                 className="flex gap-4 overflow-x-auto pb-2 flex-1 min-h-0"
               >
-                {orderedBoardStatuses.map((status, index) => {
+                {orderedBoardStatuses.filter(status => baseFiltered.some(t => t.status === status)).map((status, index) => {
                   const col = baseFiltered.filter(t => t.status === status);
                   const sc = statusColors[status] || "slate";
                   const isEmpty = col.length === 0;
