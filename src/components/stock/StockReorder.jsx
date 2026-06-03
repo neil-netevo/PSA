@@ -375,13 +375,10 @@ export default function StockReorder() {
               <input type="checkbox" checked={selected.size === filtered.length && filtered.length > 0}
                 onChange={toggleAll} className="rounded" />
               <span className="text-xs text-muted-foreground">Select all ({filtered.length})</span>
-              {cardFilter === FILTER_VALUATION && (
-                <span className="ml-auto text-xs text-muted-foreground">
-                  Showing cost value: <span className="font-semibold text-foreground">
-                    £{filtered.reduce((s, p) => s + (p.stock_quantity || 0) * (p.cost_price || 0), 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                </span>
-              )}
+              <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+              <span>Cost: <span className="font-semibold text-foreground">£{filtered.reduce((s, p) => s + (p.stock_quantity || 0) * (p.cost_price || 0), 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></span>
+              <span>Sell: <span className="font-semibold text-violet-700">£{filtered.reduce((s, p) => s + (p.stock_quantity || 0) * (p.sell_price || 0), 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></span>
+            </span>
             </div>
 
             {filtered.map(p => {
