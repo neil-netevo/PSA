@@ -120,6 +120,7 @@ export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [editingOrder, setEditingOrder] = useState(false);
+  const [hoveredNav, setHoveredNav] = useState(null); // { label, y }
 
   // Page history tracking — use refs to avoid stale closures
   const historyStackRef = useRef([location.pathname + location.search]);
@@ -417,18 +418,13 @@ export default function AppLayout() {
             visibleNavItems.map(({ path, icon: Icon, label }) => {
               const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
               return (
-                <div key={path} className="relative group">
-                  <Link to={path}
-                    className={`flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
-                    {Icon && <Icon className="h-4 w-4 flex-shrink-0" />}
-                    {!collapsed && <span>{label}</span>}
-                  </Link>
-                  {collapsed && (
-                    <div className="absolute left-14 top-1/2 -translate-y-1/2 bg-muted text-foreground text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
-                      {label}
-                    </div>
-                  )}
-                </div>
+                <Link key={path} to={path}
+                  onMouseEnter={collapsed ? (e) => setHoveredNav({ label, y: e.currentTarget.getBoundingClientRect().top + e.currentTarget.getBoundingClientRect().height / 2 }) : undefined}
+                  onMouseLeave={collapsed ? () => setHoveredNav(null) : undefined}
+                  className={`flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
+                  {Icon && <Icon className="h-4 w-4 flex-shrink-0" />}
+                  {!collapsed && <span>{label}</span>}
+                </Link>
               );
             })
           )}
@@ -467,6 +463,15 @@ export default function AppLayout() {
             className="absolute top-0 right-0 w-1.5 h-full cursor-ew-resize z-10 hover:bg-primary/30 transition-colors"
             title="Drag to resize"
           />
+        )}
+        {/* Collapsed nav tooltip — fixed so overflow:hidden on nav doesn't clip it */}
+        {collapsed && hoveredNav && (
+          <div
+            className="fixed z-[9999] bg-foreground text-background text-xs px-2.5 py-1 rounded shadow-lg pointer-events-none whitespace-nowrap"
+            style={{ left: COLLAPSED_WIDTH + 8, top: hoveredNav.y, transform: "translateY(-50%)" }}
+          >
+            {hoveredNav.label}
+          </div>
         )}
       </aside>
 
