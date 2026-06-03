@@ -417,11 +417,18 @@ export default function AppLayout() {
             visibleNavItems.map(({ path, icon: Icon, label }) => {
               const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
               return (
-                <Link key={path} to={path} title={collapsed ? label : undefined}
-                  className={`flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
-                  {Icon && <Icon className="h-4 w-4 flex-shrink-0" />}
-                  {!collapsed && <span>{label}</span>}
-                </Link>
+                <div key={path} className="relative group">
+                  <Link to={path}
+                    className={`flex items-center gap-3 px-3 py-2 mx-1 rounded-md text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}>
+                    {Icon && <Icon className="h-4 w-4 flex-shrink-0" />}
+                    {!collapsed && <span>{label}</span>}
+                  </Link>
+                  {collapsed && (
+                    <div className="absolute left-14 top-1/2 -translate-y-1/2 bg-muted text-foreground text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
+                      {label}
+                    </div>
+                  )}
+                </div>
               );
             })
           )}
