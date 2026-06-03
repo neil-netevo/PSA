@@ -219,13 +219,17 @@ export default function Tickets() {
 
   const bulkUpdate = async (patch) => {
     if (selected.length > 5 && !confirm(`You are about to update ${selected.length} tickets. Are you sure?`)) return;
-    await Promise.all(selected.map(id => base44.entities.Ticket.update(id, patch)));
+    for (const id of selected) {
+      await base44.entities.Ticket.update(id, patch);
+    }
     setSelected([]); load();
   };
 
   const bulkDelete = async () => {
     if (!confirm(`Delete ${selected.length} ticket(s)? This cannot be undone.`)) return;
-    await Promise.all(selected.map(id => base44.entities.Ticket.delete(id)));
+    for (const id of selected) {
+      await base44.entities.Ticket.delete(id);
+    }
     setSelected([]); load();
   };
 
