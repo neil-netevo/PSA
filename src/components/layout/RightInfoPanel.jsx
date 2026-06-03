@@ -586,11 +586,11 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         <button onClick={() => setCollapsed(false)} className="text-muted-foreground hover:text-foreground">
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <IconBadge icon={Bell} count={notifications.length} color="text-blue-500" onClick={() => setCollapsed(false)} />
-        <IconBadge icon={PhoneIncoming} count={lastCalls.length} color="text-green-500" onClick={() => setCollapsed(false)} />
-        <IconBadge icon={Server} count={rmmAlerts.length} color="text-orange-500" onClick={() => setCollapsed(false)} />
-        <IconBadge icon={ShieldAlert} count={securityAlerts.length} color="text-red-500" onClick={() => setCollapsed(false)} />
-        <IconBadge icon={Timer} count={timers.length} color="text-purple-500" onClick={() => setCollapsed(false)} />
+        <IconBadge icon={Bell} count={notifications.length} color="text-blue-500" label="Notifications" onClick={() => setCollapsed(false)} />
+        <IconBadge icon={PhoneIncoming} count={lastCalls.length} color="text-green-500" label="Recent Calls" onClick={() => setCollapsed(false)} />
+        <IconBadge icon={Server} count={rmmAlerts.length} color="text-orange-500" label="RMM Alerts" onClick={() => setCollapsed(false)} />
+        <IconBadge icon={ShieldAlert} count={securityAlerts.length} color="text-red-500" label="Security Alerts" onClick={() => setCollapsed(false)} />
+        <IconBadge icon={Timer} count={timers.length} color="text-purple-500" label="Timers" onClick={() => setCollapsed(false)} />
       </div>
     );
   }
@@ -649,14 +649,29 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   );
 }
 
-function IconBadge({ icon: Icon, count, color, onClick }) {
+function IconBadge({ icon: Icon, count, color, label, onClick }) {
+  const [hovered, setHovered] = useState(false);
+  const [pos, setPos] = useState(0);
   return (
-    <button onClick={onClick} className="relative flex items-center justify-center">
+    <button
+      onClick={onClick}
+      onMouseEnter={(e) => { setHovered(true); setPos(e.currentTarget.getBoundingClientRect().top + e.currentTarget.getBoundingClientRect().height / 2); }}
+      onMouseLeave={() => setHovered(false)}
+      className="relative flex items-center justify-center"
+    >
       <Icon className={`h-4 w-4 ${color}`} />
       {count > 0 && (
         <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[9px] font-bold rounded-full min-w-[14px] h-3.5 flex items-center justify-center px-0.5">
           {count > 9 ? "9+" : count}
         </span>
+      )}
+      {hovered && label && (
+        <div
+          className="fixed z-[9999] bg-foreground text-background text-xs px-2.5 py-1 rounded shadow-lg pointer-events-none whitespace-nowrap"
+          style={{ right: 48, top: pos, transform: "translateY(-50%)" }}
+        >
+          {label}{count > 0 ? ` (${count})` : ""}
+        </div>
       )}
     </button>
   );
