@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, ShoppingCart, Package, CheckCircle2, Loader2, ExternalLink, RefreshCw, TrendingDown, XCircle, ChevronDown, ChevronRight, PoundSterling } from "lucide-react";
+import { Search, ShoppingCart, Package, CheckCircle2, Loader2, ExternalLink, RefreshCw, TrendingDown, XCircle, ChevronDown, ChevronRight, PoundSterling, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import StockColumnConfig, { loadColumns, saveColumns } from "./StockColumnConfig";
 
@@ -26,7 +26,17 @@ export default function StockReorder() {
   const [expandedVendors, setExpandedVendors] = useState({});
   const [salesStats, setSalesStats] = useState({});
   const [loadingStats, setLoadingStats] = useState(false);
-  const [sortBy, setSortBy] = useState("priority"); // "priority" | "sold30" | "daysLeft" | "name"
+  const [sortBy, setSortBy] = useState("priority"); // "priority" | "sold30" | "daysLeft" | "name" | col.id
+  const [sortDir, setSortDir] = useState("asc"); // "asc" | "desc"
+
+  const handleColSort = (colId) => {
+    if (sortBy === colId) {
+      setSortDir(d => d === "asc" ? "desc" : "asc");
+    } else {
+      setSortBy(colId);
+      setSortDir("asc");
+    }
+  };
   const [refreshingPrices, setRefreshingPrices] = useState(false);
   const [priceRefreshResult, setPriceRefreshResult] = useState(null); // { updated, skipped, errors }
   const [columns, setColumns] = useState(loadColumns);
@@ -127,10 +137,21 @@ export default function StockReorder() {
 
   const PRIORITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
   const filtered = [...baseFiltered].sort((a, b) => {
+    const dir = sortDir === "asc" ? 1 : -1;
     if (sortBy === "sold30") {
-      return (salesStats[b.id]?.qty30 || 0) - (salesStats[a.id]?.qty30 || 0);
+      return dir * ((salesStats[a.id]?.qty30 || 0) - (salesStats[b.id]?.qty30 || 0));
     }
-    if (sortBy === "daysLeft") {
+    if (sortBy === "sold90") {
+      return dir * ((salesStats[a.id]?.qty90 || 0) - (salesStats[b.id]?.qty90 || 0));
+    }
+    if (sortBy === "days_left") {
+      const rateA = (salesStats[a.id]?.qty30 || 0) / 30;
+      const rateB = (salesStats[b.id]?.qty30 || 0) / 30;
+      const dA = rateA > 0 ? (a.stock_quantity || 0) / rateA : 9999;
+      const dB = rateB > 0 ? (b.stock_quantity || 0) / rateB : 9999;
+      return dir * (dA - dB);
+    }
+    if (sortBy === "daysLeft") { // legacy dropdown value
       const rateA = (salesStats[a.id]?.qty30 || 0) / 30;
       const rateB = (salesStats[b.id]?.qty30 || 0) / 30;
       const dA = rateA > 0 ? (a.stock_quantity || 0) / rateA : 9999;
@@ -144,6 +165,16 @@ export default function StockReorder() {
       const pb = PRIORITY_ORDER[pB] ?? 9;
       return pa !== pb ? pa - pb : (b.stock_quantity || 0) - (a.stock_quantity || 0);
     }
+    if (sortBy === "stock") return dir * ((a.stock_quantity || 0) - (b.stock_quantity || 0));
+    if (sortBy === "reorder_at") return dir * ((a.reorder_at || 0) - (b.reorder_at || 0));
+    if (sortBy === "target") return dir * ((a.desired_stock_level || 0) - (b.desired_stock_level || 0));
+    if (sortBy === "order_qty") {
+      const dA = Math.max(0, (a.desired_stock_level || a.reorder_at || 1) - (a.stock_quantity || 0));
+      const dB = Math.max(0, (b.desired_stock_level || b.reorder_at || 1) - (b.stock_quantity || 0));
+      return dir * (dA - dB);
+    }
+    if (sortBy === "cost_val") return dir * (((a.stock_quantity || 0) * (a.cost_price || 0)) - ((b.stock_quantity || 0) * (b.cost_price || 0)));
+    if (sortBy === "supplier") return dir * (getEffectiveSupplier(a) || "").localeCompare(getEffectiveSupplier(b) || "");
     return (a.name || "").localeCompare(b.name || "");
   });
 
@@ -426,13 +457,23 @@ export default function StockReorder() {
                         onChange={toggleAll} className="rounded" />
                       <span className="flex-1">Product ({filtered.length})</span>
                       {visCols.map(col => {
+                        const isSorted = sortBy === col.id;
+                        const SortIcon = isSorted ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
                         if (col.id === "cost_val") return (
-                          <span key={col.id} className={`${col.width} text-right`}>
-                            Cost: <span className="text-foreground">£{costTotal.toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
-                          </span>
+                          <button key={col.id} onClick={() => handleColSort(col.id)}
+                            className={`${col.width} text-right flex items-center justify-end gap-0.5 hover:text-foreground transition-colors ${isSorted ? "text-primary" : ""}`}>
+                            <span>Cost: <span className="text-foreground">£{costTotal.toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span></span>
+                            <SortIcon className="h-3 w-3 flex-shrink-0" />
+                          </button>
                         );
-                        const titles = { sold30: "Units sold in last 30 days", sold90: "Units sold in last 90 days", days_left: "Est. days of stock left", priority: "Buy priority based on sales velocity vs stock" };
-                        return <span key={col.id} className={`${col.width} text-center`} title={titles[col.id]}>{col.label}</span>;
+                        const tooltips = { sold30: "Units sold in last 30 days", sold90: "Units sold in last 90 days", days_left: "Est. days of stock left", priority: "Buy priority based on sales velocity vs stock" };
+                        return (
+                          <button key={col.id} onClick={() => handleColSort(col.id)} title={tooltips[col.id]}
+                            className={`${col.width} flex items-center justify-center gap-0.5 hover:text-foreground transition-colors ${isSorted ? "text-primary" : ""}`}>
+                            <span>{col.label}</span>
+                            <SortIcon className="h-3 w-3 flex-shrink-0" />
+                          </button>
+                        );
                       })}
                       <span className="w-6"></span>
                     </div>
