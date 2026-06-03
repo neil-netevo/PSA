@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, ShoppingCart, Package, AlertTriangle, CheckCircle2, Loader2, ExternalLink, RefreshCw, TrendingDown, XCircle, ChevronDown, ChevronRight, PoundSterling } from "lucide-react";
+import { Search, ShoppingCart, Package, CheckCircle2, Loader2, ExternalLink, RefreshCw, TrendingDown, XCircle, ChevronDown, ChevronRight, PoundSterling } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import StockColumnConfig, { loadColumns, saveColumns } from "./StockColumnConfig";
 
 const FILTER_ALL       = "all";
 const FILTER_OUT       = "out";
@@ -28,6 +29,7 @@ export default function StockReorder() {
   const [sortBy, setSortBy] = useState("priority"); // "priority" | "sold30" | "daysLeft" | "name"
   const [refreshingPrices, setRefreshingPrices] = useState(false);
   const [priceRefreshResult, setPriceRefreshResult] = useState(null); // { updated, skipped, errors }
+  const [columns, setColumns] = useState(loadColumns);
 
   const load = async () => {
     setLoading(true);
@@ -374,6 +376,7 @@ export default function StockReorder() {
         <Button variant="outline" size="sm" onClick={load} className="gap-1.5 h-8 ml-auto">
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </Button>
+        <StockColumnConfig columns={columns} onChange={setColumns} />
         <Button variant="outline" size="sm" onClick={refreshSupplierPrices} disabled={refreshingPrices}
           className="gap-1.5 h-8 border-amber-400 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/20 whitespace-nowrap"
           title="Scrape supplier URLs to update cost prices">
@@ -413,94 +416,124 @@ export default function StockReorder() {
           ) : (
             <div className="bg-card border border-border rounded-xl overflow-hidden">
               {/* Table header */}
-              <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 border-b border-border text-xs text-muted-foreground font-medium sticky top-0 z-10">
-                <input type="checkbox" checked={selected.size === filtered.length && filtered.length > 0}
-                  onChange={toggleAll} className="rounded" />
-                <span className="flex-1">Product ({filtered.length})</span>
-                <span className="w-20 text-center">Supplier</span>
-                <span className="w-16 text-center">In Stock</span>
-                <span className="w-16 text-center">Reorder At</span>
-                <span className="w-14 text-center">Target</span>
-                <span className="w-16 text-center">Order Qty</span>
-                <span className="w-14 text-center" title="Units sold in last 30 days">Sold 30d</span>
-                <span className="w-14 text-center" title="Units sold in last 90 days">Sold 90d</span>
-                <span className="w-16 text-center" title="Estimated days of stock left based on 30-day sales rate">Days Left</span>
-                <span className="w-16 text-center" title="Buy priority based on sales velocity vs stock">Priority</span>
-                <span className="w-20 text-right">
-                  Cost: <span className="text-foreground">£{filtered.reduce((s, p) => s + (p.stock_quantity || 0) * (p.cost_price || 0), 0).toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
-                </span>
-                <span className="w-6"></span>
-              </div>
-
-              {filtered.map(p => {
-                const severity = getSeverity(p);
-                const styleKey = (p.stock_quantity || 0) > (p.reorder_at || 0) ? "ok" : severity;
-                const deficit = Math.max(0, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
-                const isSelected = selected.has(p.id);
+              {(() => {
+                const visCols = columns.filter(c => !c.hidden);
+                const costTotal = filtered.reduce((s, p) => s + (p.stock_quantity || 0) * (p.cost_price || 0), 0);
                 return (
-                  <div key={p.id}
-                    className={`flex items-center gap-2 px-3 py-1.5 border-b border-border/50 last:border-0 transition-colors ${SEVERITY_STYLES[styleKey]} ${isSelected ? "bg-blue-50/80 dark:bg-blue-900/20" : ""}`}>
-                    <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(p.id)} className="rounded flex-shrink-0" />
-                    {p.photo_url ? (
-                      <img src={p.photo_url} alt="" className="h-7 w-7 object-cover rounded flex-shrink-0"
-                        onError={e => e.target.style.display = "none"} />
-                    ) : (
-                      <div className="h-7 w-7 bg-muted rounded flex items-center justify-center flex-shrink-0">
-                        <Package className="h-3.5 w-3.5 text-muted-foreground/40" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="text-xs font-semibold truncate">{p.name}</p>
-                        {p.sku && <span className="text-[10px] text-muted-foreground font-mono flex-shrink-0">{p.sku}</span>}
-                        {(p.stock_quantity || 0) <= 0 && (
-                          <span className="text-[9px] font-bold bg-red-500 text-white px-1 py-0.5 rounded flex-shrink-0">OUT</span>
-                        )}
-                      </div>
-                      <p className="text-[10px] text-muted-foreground truncate">{getCatName(p.category_id)}</p>
+                  <>
+                    <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 border-b border-border text-xs text-muted-foreground font-medium sticky top-0 z-10">
+                      <input type="checkbox" checked={selected.size === filtered.length && filtered.length > 0}
+                        onChange={toggleAll} className="rounded" />
+                      <span className="flex-1">Product ({filtered.length})</span>
+                      {visCols.map(col => {
+                        if (col.id === "cost_val") return (
+                          <span key={col.id} className={`${col.width} text-right`}>
+                            Cost: <span className="text-foreground">£{costTotal.toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                          </span>
+                        );
+                        const titles = { sold30: "Units sold in last 30 days", sold90: "Units sold in last 90 days", days_left: "Est. days of stock left", priority: "Buy priority based on sales velocity vs stock" };
+                        return <span key={col.id} className={`${col.width} text-center`} title={titles[col.id]}>{col.label}</span>;
+                      })}
+                      <span className="w-6"></span>
                     </div>
-                    <span className="w-20 text-[10px] text-center text-muted-foreground truncate" title={p.suppliers?.length > 1 ? `${p.suppliers.length} suppliers` : undefined}>
-                      {getEffectiveSupplier(p) || "—"}
-                      {p.suppliers?.length > 1 && <span className="text-muted-foreground/60"> +{p.suppliers.length - 1}</span>}
-                    </span>
-                    <span className={`w-16 text-center text-sm font-bold ${(p.stock_quantity || 0) <= 0 ? "text-red-600" : (p.stock_quantity || 0) <= (p.reorder_at || 0) ? "text-orange-500" : "text-green-600"}`}>
-                      {p.stock_quantity || 0}
-                    </span>
-                    <span className="w-16 text-center text-sm text-muted-foreground">{typeof p.reorder_at === "number" ? p.reorder_at : "—"}</span>
-                    <span className="w-14 text-center text-sm text-blue-600">{p.desired_stock_level || "—"}</span>
-                    <span className={`w-16 text-center text-sm font-bold ${deficit > 0 ? "text-green-600" : "text-muted-foreground"}`}>{deficit > 0 ? deficit : "—"}</span>
-                    {(() => {
+
+                    {filtered.map(p => {
+                      const severity = getSeverity(p);
+                      const styleKey = (p.stock_quantity || 0) > (p.reorder_at || 0) ? "ok" : severity;
+                      const deficit = Math.max(0, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
+                      const isSelected = selected.has(p.id);
                       const stat = salesStats[p.id];
                       const qty30 = stat?.qty30 || 0;
                       const qty90 = stat?.qty90 || 0;
                       const dailyRate = qty30 / 30;
                       const daysLeft = dailyRate > 0 ? Math.round((p.stock_quantity || 0) / dailyRate) : null;
                       const priority = getPriority(p);
+                      const preferred = getPreferredSupplier(p);
+
+                      const renderCell = (col) => {
+                        switch (col.id) {
+                          case "supplier": return (
+                            <span key={col.id} className={`${col.width} text-[10px] text-center text-muted-foreground truncate`} title={p.suppliers?.length > 1 ? `${p.suppliers.length} suppliers` : undefined}>
+                              {getEffectiveSupplier(p) || "—"}
+                              {p.suppliers?.length > 1 && <span className="text-muted-foreground/60"> +{p.suppliers.length - 1}</span>}
+                            </span>
+                          );
+                          case "stock": return (
+                            <span key={col.id} className={`${col.width} text-center text-sm font-bold ${(p.stock_quantity || 0) <= 0 ? "text-red-600" : (p.stock_quantity || 0) <= (p.reorder_at || 0) ? "text-orange-500" : "text-green-600"}`}>
+                              {p.stock_quantity || 0}
+                            </span>
+                          );
+                          case "reorder_at": return (
+                            <span key={col.id} className={`${col.width} text-center text-sm text-muted-foreground`}>{typeof p.reorder_at === "number" ? p.reorder_at : "—"}</span>
+                          );
+                          case "target": return (
+                            <span key={col.id} className={`${col.width} text-center text-sm text-blue-600`}>{p.desired_stock_level || "—"}</span>
+                          );
+                          case "order_qty": return (
+                            <span key={col.id} className={`${col.width} text-center text-sm font-bold ${deficit > 0 ? "text-green-600" : "text-muted-foreground"}`}>{deficit > 0 ? deficit : "—"}</span>
+                          );
+                          case "sold30": return (
+                            <span key={col.id} className={`${col.width} text-center text-xs font-semibold ${qty30 > 0 ? "text-foreground" : "text-muted-foreground"}`}>
+                              {loadingStats ? "…" : qty30 > 0 ? qty30 : "—"}
+                            </span>
+                          );
+                          case "sold90": return (
+                            <span key={col.id} className={`${col.width} text-center text-xs ${qty90 > 0 ? "text-muted-foreground" : "text-muted-foreground/50"}`}>
+                              {loadingStats ? "…" : qty90 > 0 ? qty90 : "—"}
+                            </span>
+                          );
+                          case "days_left": return (
+                            <span key={col.id} className={`${col.width} text-center text-xs font-medium ${daysLeft !== null && daysLeft <= 7 ? "text-red-600" : daysLeft !== null && daysLeft <= 21 ? "text-orange-500" : "text-muted-foreground"}`}>
+                              {loadingStats ? "…" : daysLeft !== null ? `${daysLeft}d` : "—"}
+                            </span>
+                          );
+                          case "priority": return (
+                            <span key={col.id} className={`${col.width} text-center text-xs`}>
+                              {loadingStats ? "…" : priority ? PRIORITY_LABEL[priority] : "—"}
+                            </span>
+                          );
+                          case "cost_val": return (
+                            <span key={col.id} className={`${col.width} text-right text-xs text-muted-foreground`}>
+                              £{((p.stock_quantity || 0) * (p.cost_price || 0)).toFixed(2)}
+                            </span>
+                          );
+                          default: return null;
+                        }
+                      };
+
                       return (
-                        <>
-                          <span className={`w-14 text-center text-xs font-semibold ${qty30 > 0 ? "text-foreground" : "text-muted-foreground"}`}>
-                            {loadingStats ? "…" : qty30 > 0 ? qty30 : "—"}
-                          </span>
-                          <span className={`w-14 text-center text-xs ${qty90 > 0 ? "text-muted-foreground" : "text-muted-foreground/50"}`}>
-                            {loadingStats ? "…" : qty90 > 0 ? qty90 : "—"}
-                          </span>
-                          <span className={`w-16 text-center text-xs font-medium ${daysLeft !== null && daysLeft <= 7 ? "text-red-600" : daysLeft !== null && daysLeft <= 21 ? "text-orange-500" : "text-muted-foreground"}`}>
-                            {loadingStats ? "…" : daysLeft !== null ? `${daysLeft}d` : "—"}
-                          </span>
-                          <span className="w-16 text-center text-xs">
-                            {loadingStats ? "…" : priority ? PRIORITY_LABEL[priority] : "—"}
-                          </span>
-                        </>
+                        <div key={p.id}
+                          className={`flex items-center gap-2 px-3 py-1.5 border-b border-border/50 last:border-0 transition-colors ${SEVERITY_STYLES[styleKey]} ${isSelected ? "bg-blue-50/80 dark:bg-blue-900/20" : ""}`}>
+                          <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(p.id)} className="rounded flex-shrink-0" />
+                          {p.photo_url ? (
+                            <img src={p.photo_url} alt="" className="h-7 w-7 object-cover rounded flex-shrink-0"
+                              onError={e => e.target.style.display = "none"} />
+                          ) : (
+                            <div className="h-7 w-7 bg-muted rounded flex items-center justify-center flex-shrink-0">
+                              <Package className="h-3.5 w-3.5 text-muted-foreground/40" />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-xs font-semibold truncate">{p.name}</p>
+                              {p.sku && <span className="text-[10px] text-muted-foreground font-mono flex-shrink-0">{p.sku}</span>}
+                              {(p.stock_quantity || 0) <= 0 && (
+                                <span className="text-[9px] font-bold bg-red-500 text-white px-1 py-0.5 rounded flex-shrink-0">OUT</span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-muted-foreground truncate">{getCatName(p.category_id)}</p>
+                          </div>
+                          {visCols.map(col => renderCell(col))}
+                          <button onClick={() => navigate(`/products/${p.id}`)}
+                            className="w-6 text-primary hover:text-primary/70 flex-shrink-0">
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        </div>
                       );
-                    })()}
-                    <span className="w-20 text-right text-xs text-muted-foreground">£{((p.stock_quantity || 0) * (p.cost_price || 0)).toFixed(2)}</span>
-                    <button onClick={() => navigate(`/products/${p.id}`)}
-                      className="w-6 text-primary hover:text-primary/70 flex-shrink-0">
-                      <ExternalLink className="h-3 w-3" />
-                    </button>
-                  </div>
+                    })}
+                  </>
                 );
-              })}
+              })()}
             </div>
           )}
         </div>
