@@ -10,20 +10,21 @@ import { ChevronUp } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 
-const GROUP_COLORS = {
-  // Priority
+const PRIORITY_COLORS = {
   Critical: "text-red-500 bg-red-500/10 border-red-500/20",
   High: "text-orange-500 bg-orange-500/10 border-orange-500/20",
   Medium: "text-yellow-500 bg-yellow-500/10 border-yellow-500/20",
   Normal: "text-slate-500 bg-slate-500/10 border-slate-500/20",
   Low: "text-blue-500 bg-blue-500/10 border-blue-500/20",
-  // Status
-  New: "text-blue-500 bg-blue-500/10 border-blue-500/20",
-  Assigned: "text-purple-500 bg-purple-500/10 border-purple-500/20",
-  Resolved: "text-green-500 bg-green-500/10 border-green-500/20",
-  Escalated: "text-red-500 bg-red-500/10 border-red-500/20",
-  "Waiting on Client": "text-yellow-500 bg-yellow-500/10 border-yellow-500/20",
 };
+
+function hexToRgba(hex, alpha) {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
 
 export default function GroupedTicketList({
   groupedData, visibleColumns, py, selected, toggleSelect, toggleAll, filteredCount,
@@ -32,6 +33,7 @@ export default function GroupedTicketList({
   hiddenGroups, onToggleHideGroup
 }) {
   const navigate = useNavigate();
+  const [statusColors, setStatusColors] = useState({});
   const [collapsed, setCollapsed] = useState({});
   const [partsFilter, setPartsFilter] = useState({}); // groupKey -> boolean
   const [page, setPage] = useState(0);
@@ -44,6 +46,14 @@ export default function GroupedTicketList({
     try { return JSON.parse(localStorage.getItem(`tickets_groupSort_${groupBy}`) || "{}"); } catch { return {}; }
   });
   const PAGE_SIZE = 100;
+
+  useEffect(() => {
+    base44.entities.StatusConfig.list().then(configs => {
+      const map = {};
+      configs.forEach(c => { if (c.name && c.color) map[c.name] = c.color; });
+      setStatusColors(map);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders);
@@ -121,6 +131,21 @@ export default function GroupedTicketList({
     approved: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-blue-300 dark:border-blue-700",
     ordered: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300 border-yellow-300 dark:border-yellow-700",
     received: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 border-green-300 dark:border-green-700",
+  };
+
+  const getGroupBadgeStyle = (key) => {
+    const hex = statusColors[key];
+    if (hex) {
+      return {
+        style: { color: hex, backgroundColor: hexToRgba(hex, 0.1), borderColor: hexToRgba(hex, 0.3) },
+        className: "text-xs font-semibold px-2 py-0.5 rounded-full border",
+      };
+    }
+    const tailwind = PRIORITY_COLORS[key];
+    return {
+      style: {},
+      className: `text-xs font-semibold px-2 py-0.5 rounded-full border ${tailwind || "text-muted-foreground bg-muted border-border"}`,
+    };
   };
 
   const SortIcon = ({ field }) => sortField === field
@@ -253,9 +278,7 @@ export default function GroupedTicketList({
                                 {collapsed[group.key]
                                   ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                                   : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
-                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${GROUP_COLORS[group.key] || "text-muted-foreground bg-muted border-border"}`}>
-                                  {group.key || "Unassigned"}
-                                </span>
+                                {(() => { const b = getGroupBadgeStyle(group.key); return <span className={b.className} style={b.style}>{group.key || "Unassigned"}</span>; })()}
                                 <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
                                 {(() => {
                                   const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
@@ -397,12 +420,10 @@ export default function GroupedTicketList({
                         {collapsed[group.key]
                           ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                           : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
-                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${GROUP_COLORS[group.key] || "text-muted-foreground bg-muted border-border"}`}>
-                          {group.key || "Unassigned"}
-                        </span>
+                        {(() => { const b = getGroupBadgeStyle(group.key); return <span className={b.className} style={b.style}>{group.key || "Unassigned"}</span>; })()}
                         <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
                         {(() => {
-                           const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
+                          const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
                            if (totalParts > 0) {
                              const active = partsFilter[group.key];
                              return (
