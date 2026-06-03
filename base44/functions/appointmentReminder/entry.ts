@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
                 to: engineer.email,
                 subject: `Reminder: Appointment in 30 minutes — ${appt.title}`,
                 body: `<p>Hi ${engineer.full_name || appt.assigned_to},</p>
-<p>This is a reminder that you have an appointment starting at <strong>${startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</strong>.</p>
+<p>This is a reminder that you have an appointment starting at <strong>${startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz })}</strong>.</p>
 <h3 style="margin:12px 0 4px">${appt.title}</h3>
 <p><strong>Type:</strong> ${appt.appointment_type}</p>
 ${appt.address ? `<p><strong>Address:</strong> ${appt.address}</p>` : ''}
@@ -68,7 +68,7 @@ ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
           // Also create an in-app notification
           await base44.asServiceRole.entities.Notification.create({
             title: `Appointment in 30 mins: ${appt.title}`,
-            body: `${appt.appointment_type} at ${startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${appt.address ? ' — ' + appt.address : ''}`,
+            body: `${appt.appointment_type} at ${startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz })}${appt.address ? ' — ' + appt.address : ''}`,
             type: 'appointment',
             target_user: appt.assigned_to || '',
             related_entity_type: 'Appointment',
@@ -92,7 +92,7 @@ ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
             const client = clients[0];
 
             if (client) {
-              const apptTimeStr = startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+              const apptTimeStr = startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz });
               const message = `Hi ${client.first_name || client.company_name}, this is a reminder that your ${appt.appointment_type.toLowerCase()} appointment is today at ${apptTimeStr}.${appt.address ? ` Address: ${appt.address}.` : ''} If you need to reschedule, please contact us.`;
 
               // Create a TicketNote if there's a linked ticket
