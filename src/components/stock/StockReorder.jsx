@@ -54,15 +54,33 @@ export default function StockReorder() {
   // Stock tracked products only
   const tracked = products.filter(p => p.maintain_stock !== false && !p.disabled);
 
-  // Derive unique suppliers from tracked products
+  // Get the effective primary supplier name for a product (preferred from suppliers[], else legacy field)
+  const getEffectiveSupplier = (p) => {
+    const preferred = (p.suppliers || []).find(s => s.is_preferred) || (p.suppliers || [])[0];
+    return preferred?.name || p.supplier || p.vendor || null;
+  };
+
+  // Get the preferred supplier object for cost/part code lookups
+  const getPreferredSupplier = (p) => {
+    return (p.suppliers || []).find(s => s.is_preferred) || (p.suppliers || [])[0] || null;
+  };
+
+  // Derive unique suppliers from tracked products — include all supplier entries
   const allSuppliers = [...new Set(
-    tracked.map(p => p.supplier || p.vendor).filter(Boolean)
+    tracked.flatMap(p => {
+      if (p.suppliers?.length) return p.suppliers.map(s => s.name).filter(Boolean);
+      return [p.supplier || p.vendor].filter(Boolean);
+    })
   )].sort();
 
   // Apply search + category + supplier — cards reflect this scope
   const searchCatFiltered = tracked
     .filter(p => catFilter === "All" || p.category_id === catFilter)
-    .filter(p => supplierFilter === "All" || (p.supplier || p.vendor) === supplierFilter)
+    .filter(p => {
+      if (supplierFilter === "All") return true;
+      if (p.suppliers?.length) return p.suppliers.some(s => s.name === supplierFilter);
+      return (p.supplier || p.vendor) === supplierFilter;
+    })
     .filter(p => {
       const q = search.toLowerCase();
       return !q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q);
@@ -138,18 +156,22 @@ export default function StockReorder() {
 
   const selectedProducts = filtered.filter(p => selected.has(p.id));
   const vendorGroups = selectedProducts.reduce((groups, p) => {
-    const key = p.supplier || p.vendor || "No Supplier";
+    const key = getEffectiveSupplier(p) || "No Supplier";
     if (!groups[key]) groups[key] = [];
     groups[key].push(p);
     return groups;
   }, {});
 
-  const createOrderLine = (order, p) =>
-    base44.entities.PartsOrderLine.create({
+  const createOrderLine = (order, p) => {
+    const preferred = getPreferredSupplier(p);
+    const costPrice = preferred?.cost_price || p.cost_price || 0;
+    const partCode = preferred?.part_code || "";
+    const description = [partCode ? `Part: ${partCode}` : "", p.sku ? `SKU: ${p.sku}` : ""].filter(Boolean).join(" · ") || "";
+    return base44.entities.PartsOrderLine.create({
       order_id: order.id,
       product_name: p.name,
-      description: p.sku ? `SKU: ${p.sku}` : "",
-      cost_price: p.cost_price || 0,
+      description,
+      cost_price: costPrice,
       sell_price: p.sell_price || 0,
       margin_percent: p.margin_percent || 0,
       quantity: Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0)),
@@ -158,6 +180,7 @@ export default function StockReorder() {
       received: false,
       invoiced: false,
     });
+  };
 
   const createOrderForVendorItems = async (vendor, items) => {
     const res = await base44.functions.invoke("getNextPartsOrderNumber", {});
@@ -368,7 +391,10 @@ export default function StockReorder() {
                       </div>
                       <p className="text-[10px] text-muted-foreground truncate">{getCatName(p.category_id)}</p>
                     </div>
-                    <span className="w-20 text-[10px] text-center text-muted-foreground truncate">{p.supplier || p.vendor || "—"}</span>
+                    <span className="w-20 text-[10px] text-center text-muted-foreground truncate" title={p.suppliers?.length > 1 ? `${p.suppliers.length} suppliers` : undefined}>
+                      {getEffectiveSupplier(p) || "—"}
+                      {p.suppliers?.length > 1 && <span className="text-muted-foreground/60"> +{p.suppliers.length - 1}</span>}
+                    </span>
                     <span className={`w-16 text-center text-sm font-bold ${(p.stock_quantity || 0) <= 0 ? "text-red-600" : (p.stock_quantity || 0) <= (p.reorder_at || 0) ? "text-orange-500" : "text-green-600"}`}>
                       {p.stock_quantity || 0}
                     </span>
@@ -433,7 +459,8 @@ export default function StockReorder() {
                   const isOpen = expandedVendors[vendor] !== false;
                   const orderTotal = items.reduce((sum, p) => {
                     const qty = Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
-                    return sum + qty * (p.cost_price || 0);
+                    const preferred = getPreferredSupplier(p);
+                    return sum + qty * (preferred?.cost_price || p.cost_price || 0);
                   }, 0);
                   return (
                     <div key={vendor} className="bg-white dark:bg-card border border-blue-100 dark:border-border rounded-lg overflow-hidden">
