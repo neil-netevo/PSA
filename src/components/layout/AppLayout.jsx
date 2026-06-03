@@ -121,9 +121,10 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const [editingOrder, setEditingOrder] = useState(false);
 
-  // Page history tracking
-  const [historyStack, setHistoryStack] = useState(() => [location.pathname + location.search]);
-  const [historyIndex, setHistoryIndex] = useState(0);
+  // Page history tracking — use refs to avoid stale closures
+  const historyStackRef = useRef([location.pathname + location.search]);
+  const historyIndexRef = useRef(0);
+  const [, forceHistoryRender] = useState(0); // trigger re-render for button disabled state
   const isNavigatingRef = useRef(false);
 
   // Show loading overlay on route change
@@ -136,19 +137,19 @@ export default function AppLayout() {
   useEffect(() => {
     if (isNavigatingRef.current) {
       isNavigatingRef.current = false;
+      forceHistoryRender(n => n + 1);
       return;
     }
     const fullPath = location.pathname + location.search;
-    setHistoryStack(prev => {
-      const newStack = prev.slice(0, historyIndex + 1);
-      if (newStack[newStack.length - 1] === fullPath) return prev;
-      return [...newStack, fullPath];
-    });
-    setHistoryIndex(prev => {
-      const newStack = historyStack.slice(0, prev + 1);
-      if (newStack[newStack.length - 1] === fullPath) return prev;
-      return prev + 1;
-    });
+    const stack = historyStackRef.current;
+    const idx = historyIndexRef.current;
+    // Trim forward history, then push new entry
+    const newStack = stack.slice(0, idx + 1);
+    if (newStack[newStack.length - 1] === fullPath) return; // same page, no-op
+    newStack.push(fullPath);
+    historyStackRef.current = newStack;
+    historyIndexRef.current = newStack.length - 1;
+    forceHistoryRender(n => n + 1);
   }, [location.pathname, location.search]);
 
   // Filter nav items based on user permissions (null = show all)
@@ -159,23 +160,23 @@ export default function AppLayout() {
     return userPermissions[item.moduleKey] === true;
   });
 
-  const canGoBack = historyIndex > 0;
-  const canGoForward = historyIndex < historyStack.length - 1;
+  const canGoBack = historyIndexRef.current > 0;
+  const canGoForward = historyIndexRef.current < historyStackRef.current.length - 1;
 
   const goBack = () => {
     if (!canGoBack) return;
     isNavigatingRef.current = true;
-    const newIndex = historyIndex - 1;
-    setHistoryIndex(newIndex);
-    navigate(historyStack[newIndex]);
+    const newIndex = historyIndexRef.current - 1;
+    historyIndexRef.current = newIndex;
+    navigate(historyStackRef.current[newIndex]);
   };
 
   const goForward = () => {
     if (!canGoForward) return;
     isNavigatingRef.current = true;
-    const newIndex = historyIndex + 1;
-    setHistoryIndex(newIndex);
-    navigate(historyStack[newIndex]);
+    const newIndex = historyIndexRef.current + 1;
+    historyIndexRef.current = newIndex;
+    navigate(historyStackRef.current[newIndex]);
   };
 
   useEffect(() => {
