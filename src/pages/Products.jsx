@@ -16,6 +16,7 @@ import { useListViews } from "@/hooks/useListViews";
 import ListViewManager from "@/components/shared/ListViewManager";
 
 import VendorPopup from "@/components/vendors/VendorPopup";
+import BulkEditBar from "@/components/products/BulkEditBar";
 
 const DEFAULT_PRODUCT_COLUMNS = [
   { key: "photo", label: "Photo", width: 56 },
@@ -422,36 +423,19 @@ export default function Products() {
       )}
 
       {pageView === "list" && selected.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2 bg-blue-600/10 border border-blue-600/30 rounded-lg">
-          <span className="text-sm font-medium text-blue-600 mr-1">{selected.length} selected</span>
-          {selected.length === 1 && (
-            <Button size="sm" variant="outline" className="h-7 text-xs text-blue-600 border-blue-300 hover:bg-blue-50" onClick={cloneProduct}><Copy className="h-3.5 w-3.5 mr-1" /> Clone</Button>
-          )}
-          {/* Active */}
-          <Button size="sm" variant="outline" className="h-7 text-xs text-green-600 border-green-300 hover:bg-green-50" onClick={() => bulkSetActive(true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Activate</Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={() => bulkSetActive(false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Deactivate</Button>
-          {/* Disabled */}
-          <Button size="sm" variant="outline" className="h-7 text-xs text-orange-600 border-orange-300 hover:bg-orange-50" onClick={() => bulkDisable(true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Disable</Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs text-orange-600 border-orange-300 hover:bg-orange-50" onClick={() => bulkDisable(false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Enable</Button>
-          {/* Maintain Stock */}
-          <Button size="sm" variant="outline" className="h-7 text-xs text-cyan-600 border-cyan-300 hover:bg-cyan-50" onClick={() => bulkSetField("maintain_stock", true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Stock On</Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs text-cyan-600 border-cyan-300 hover:bg-cyan-50" onClick={() => bulkSetField("maintain_stock", false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Stock Off</Button>
-          {/* Can be Asset */}
-          <Button size="sm" variant="outline" className="h-7 text-xs text-violet-600 border-violet-300 hover:bg-violet-50" onClick={() => bulkSetField("can_be_asset", true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Asset ✓</Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs text-violet-600 border-violet-300 hover:bg-violet-50" onClick={() => bulkSetField("can_be_asset", false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> Asset ✗</Button>
-          {/* Can be RMM */}
-          <Button size="sm" variant="outline" className="h-7 text-xs text-indigo-600 border-indigo-300 hover:bg-indigo-50" onClick={() => bulkSetField("can_be_rmm", true)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> RMM ✓</Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs text-indigo-600 border-indigo-300 hover:bg-indigo-50" onClick={() => bulkSetField("can_be_rmm", false)}><ToggleLeft className="h-3.5 w-3.5 mr-1" /> RMM ✗</Button>
-          {/* Category / Type */}
-          <Button size="sm" variant="outline" className="h-7 text-xs text-purple-600 border-purple-300 hover:bg-purple-50" onClick={() => setShowBulkCategory(true)}><Tag className="h-3.5 w-3.5 mr-1" /> Set Category</Button>
-          <select onChange={e => { bulkSetType(e.target.value); e.target.value = ""; }} defaultValue=""
-            className="h-7 text-xs bg-background border border-input rounded-md px-2 text-foreground cursor-pointer">
-            <option value="" disabled>Set Type…</option>
-            {productTypes.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
-          <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
-        </div>
+        <BulkEditBar
+          selected={selected}
+          products={products}
+          onClone={cloneProduct}
+          onClear={() => setSelected([])}
+          onDelete={bulkDelete}
+          onSetActive={bulkSetActive}
+          onSetDisabled={bulkDisable}
+          onSetField={bulkSetField}
+          onSetCategory={() => setShowBulkCategory(true)}
+          onSetType={bulkSetType}
+          productTypes={productTypes}
+        />
       )}
 
       {pageView === "list" && (
