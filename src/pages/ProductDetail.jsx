@@ -7,9 +7,11 @@ import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, Package, Minus, Save, Loader2, ExternalLink, DollarSign, Tag,
   Barcode, FileText, Image, MapPin, User, Building, Wand2, Plus, X as XIcon,
-  ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Printer
+  ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Printer, ShieldCheck, Truck
 } from "lucide-react";
 import { printProductSheet } from "@/utils/productSheetPdf";
+import ProductSuppliers from "@/components/products/ProductSuppliers";
+import ProductWarrantyRMA from "@/components/products/ProductWarrantyRMA";
 
 /* ── Collapsible Section ── */
 function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children }) {
@@ -555,50 +557,36 @@ export default function ProductDetail() {
             </div>
           </CollapsibleSection>
 
-          {/* Vendor & Supplier */}
-          <CollapsibleSection icon={Building} title="Vendor & Supplier" color="text-purple-500" defaultOpen={false}>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Vendor</label>
-                <select
-                  value={product.vendor || ""}
-                  onChange={e => setProduct(p => ({ ...p, vendor: e.target.value }))}
-                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
-                >
-                  <option value="">— None —</option>
-                  {vendors.map(v => (
-                    <option key={v.id} value={v.name}>{v.name}</option>
-                  ))}
-                </select>
+          {/* Suppliers */}
+          <CollapsibleSection icon={Truck} title="Suppliers & Part Codes" color="text-purple-500" defaultOpen={false}
+            badge={product.suppliers?.length ? `${product.suppliers.length} supplier${product.suppliers.length !== 1 ? "s" : ""}` : undefined}>
+            <div className="space-y-3">
+              {/* Legacy single vendor/supplier fields */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Manufacturer / Vendor</label>
+                  <select value={product.vendor || ""} onChange={e => setProduct(p => ({ ...p, vendor: e.target.value }))}
+                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                    <option value="">— None —</option>
+                    {vendors.map(v => <option key={v.id} value={v.name}>{v.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">PDF / Datasheet URL</label>
+                  <Input value={product.pdf || ""} onChange={e => setProduct(p => ({ ...p, pdf: e.target.value }))} className="h-8 text-sm" />
+                </div>
               </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Supplier</label>
-                <select
-                  value={product.supplier || ""}
-                  onChange={e => setProduct(p => ({ ...p, supplier: e.target.value }))}
-                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
-                >
-                  <option value="">— None —</option>
-                  {vendors.map(v => (
-                    <option key={v.id} value={v.name}>{v.name}</option>
-                  ))}
-                </select>
+              <div className="border-t border-border pt-3">
+                <p className="text-xs font-semibold text-muted-foreground mb-2">Supplier List <span className="font-normal">(for ordering, part codes &amp; pricing)</span></p>
+                <ProductSuppliers product={product} setProduct={setProduct} vendors={vendors} />
               </div>
             </div>
           </CollapsibleSection>
 
-          {/* Additional Info */}
-          <CollapsibleSection icon={FileText} title="Additional Information" color="text-slate-500" defaultOpen={false}>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Warranty</label>
-                <Input value={product.warranty || ""} onChange={e => setProduct(p => ({ ...p, warranty: e.target.value }))} className="h-8 text-sm" />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">PDF / Datasheet URL</label>
-                <Input value={product.pdf || ""} onChange={e => setProduct(p => ({ ...p, pdf: e.target.value }))} className="h-8 text-sm" />
-              </div>
-            </div>
+          {/* Warranty & RMA */}
+          <CollapsibleSection icon={ShieldCheck} title="Warranty & RMA" color="text-green-500" defaultOpen={false}
+            badge={product.warranty_duration || product.warranty_type || undefined}>
+            <ProductWarrantyRMA product={product} setProduct={setProduct} />
           </CollapsibleSection>
 
 

@@ -137,7 +137,90 @@
     },
     "supplier": {
       "type": "string",
-      "title": "Supplier"
+      "title": "Primary Supplier"
+    },
+    "suppliers": {
+      "type": "array",
+      "title": "Supplier List",
+      "description": "Multiple suppliers with their part codes, pricing and lead times",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Supplier Name"
+          },
+          "part_code": {
+            "type": "string",
+            "title": "Supplier Part Code"
+          },
+          "cost_price": {
+            "type": "number",
+            "title": "Cost Price from Supplier"
+          },
+          "lead_time_days": {
+            "type": "number",
+            "title": "Lead Time (days)"
+          },
+          "min_order_qty": {
+            "type": "number",
+            "title": "Min Order Qty"
+          },
+          "url": {
+            "type": "string",
+            "title": "Supplier Product URL"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "is_preferred": {
+            "type": "boolean",
+            "title": "Preferred Supplier",
+            "default": false
+          }
+        }
+      }
+    },
+    "warranty_duration": {
+      "type": "string",
+      "title": "Warranty Duration",
+      "description": "e.g. 12 months, 3 years"
+    },
+    "warranty_type": {
+      "type": "string",
+      "title": "Warranty Type",
+      "enum": [
+        "Return to Base",
+        "On-Site",
+        "Collect & Return",
+        "NBD On-Site",
+        "No Warranty"
+      ]
+    },
+    "warranty_provider": {
+      "type": "string",
+      "title": "Warranty Provider"
+    },
+    "warranty_notes": {
+      "type": "string",
+      "title": "Warranty Notes"
+    },
+    "rma_process": {
+      "type": "string",
+      "title": "RMA Process Notes"
+    },
+    "rma_url": {
+      "type": "string",
+      "title": "RMA Portal URL"
+    },
+    "rma_phone": {
+      "type": "string",
+      "title": "RMA Contact Phone"
+    },
+    "rma_email": {
+      "type": "string",
+      "title": "RMA Contact Email"
     },
     "pdf": {
       "type": "string",

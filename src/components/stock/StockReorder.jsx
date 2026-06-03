@@ -457,11 +457,16 @@ export default function StockReorder() {
                         <div className="px-2.5 pb-2 space-y-1 border-t border-blue-50 dark:border-border pt-1.5">
                           {items.map(p => {
                             const qty = Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
+                            const preferred = (p.suppliers || []).find(s => s.is_preferred) || (p.suppliers || [])[0];
+                            const partCode = preferred?.part_code || p.sku || "";
                             return (
-                              <div key={p.id} className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                                <span className="font-medium text-foreground truncate flex-1">{p.name}</span>
+                              <div key={p.id} className="flex items-start gap-1.5 text-[10px] text-muted-foreground py-0.5">
+                                <div className="flex-1 min-w-0">
+                                  <span className="font-medium text-foreground truncate block">{p.name}</span>
+                                  {partCode && <span className="font-mono text-[9px] text-muted-foreground">{partCode}</span>}
+                                </div>
                                 <span className="flex-shrink-0">x{qty}</span>
-                                <span className="flex-shrink-0 font-semibold text-foreground">£{(qty * (p.cost_price || 0)).toFixed(2)}</span>
+                                <span className="flex-shrink-0 font-semibold text-foreground">£{(qty * (preferred?.cost_price || p.cost_price || 0)).toFixed(2)}</span>
                               </div>
                             );
                           })}
