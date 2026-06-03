@@ -292,7 +292,9 @@ export default function Tickets() {
     }
   };
 
-  const filtered = useMemo(() => tickets
+  // Base filters shared between list and board (everything except status filter)
+  // Shared base filters (no status filter) — used for board view so ALL statuses are visible
+  const baseFiltered = useMemo(() => tickets
     .filter(t => !clientFilter || t.client_id === clientFilter)
     .filter(t => {
       const q = search.toLowerCase();
@@ -302,23 +304,14 @@ export default function Tickets() {
              getClientName(t.client_id).toLowerCase().includes(q);
     })
     .filter(t => typeFilter === "All" || t.ticket_type === typeFilter)
-    .filter(t => statusFilter.length === 0 ? !RESOLVED_STATUSES.includes(t.status) : statusFilter.includes(t.status))
     .filter(t => priorityFilter === "All" || t.priority === priorityFilter)
     .filter(t => {
       if (periodFilter === "all") return true;
       const created = new Date(t.custom_fields?.syncro_created_at || t.created_date || 0);
       const now = new Date();
-      if (periodFilter === "today") {
-        return created.toDateString() === now.toDateString();
-      }
-      if (periodFilter === "week") {
-        const weekAgo = new Date(now); weekAgo.setDate(now.getDate() - 7);
-        return created >= weekAgo;
-      }
-      if (periodFilter === "month") {
-        const monthAgo = new Date(now); monthAgo.setMonth(now.getMonth() - 1);
-        return created >= monthAgo;
-      }
+      if (periodFilter === "today") return created.toDateString() === now.toDateString();
+      if (periodFilter === "week") { const weekAgo = new Date(now); weekAgo.setDate(now.getDate() - 7); return created >= weekAgo; }
+      if (periodFilter === "month") { const monthAgo = new Date(now); monthAgo.setMonth(now.getMonth() - 1); return created >= monthAgo; }
       if (periodFilter === "custom") {
         if (periodFrom && created < new Date(periodFrom)) return false;
         if (periodTo) { const to = new Date(periodTo); to.setHours(23,59,59,999); if (created > to) return false; }
@@ -331,14 +324,17 @@ export default function Tickets() {
       if (assigneeFilter === "All") return true;
       if (assigneeFilter !== "me" || !t.assigned_to) return false;
       const assigned = t.assigned_to.toLowerCase();
-      // Check username from all possible locations the SDK may return it
       const myUsername = (userProfile?.username || userProfile?.data?.username || user?.username || "").toLowerCase();
       const myFullName = (user?.full_name || "").toLowerCase();
       const myEmail = (user?.email || "").toLowerCase();
       return (myUsername && assigned === myUsername) ||
              (myFullName && assigned === myFullName) ||
              (myEmail && assigned === myEmail);
-    })
+    }), [tickets, clients, search, clientFilter, typeFilter, priorityFilter, assigneeFilter, periodFilter, periodFrom, periodTo, userProfile, user, tagFilter]);
+
+  // List view: additionally apply status filter (default hides resolved)
+  const filtered = useMemo(() => baseFiltered
+    .filter(t => statusFilter.length === 0 ? !RESOLVED_STATUSES.includes(t.status) : statusFilter.includes(t.status))
     .sort((a, b) => {
       let av = a[sortField] || "";
       let bv = b[sortField] || "";
@@ -347,7 +343,7 @@ export default function Tickets() {
         bv = b.custom_fields?.syncro_created_at || b.created_date || "";
       }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    }), [tickets, clients, search, clientFilter, typeFilter, statusFilter, priorityFilter, assigneeFilter, periodFilter, periodFrom, periodTo, userProfile, user, sortField, sortDir, tagFilter]);
+    }), [baseFiltered, statusFilter, sortField, sortDir]);
 
   const groupedData = useMemo(() => {
     if (groupBy === "none") return [{ key: "__all__", tickets: filtered }];
@@ -448,7 +444,7 @@ export default function Tickets() {
                 className="flex gap-4 overflow-x-auto pb-2 flex-1 min-h-0"
               >
                 {orderedBoardStatuses.map((status, index) => {
-                  const col = filtered.filter(t => t.status === status);
+                  const col = baseFiltered.filter(t => t.status === status);
                   const sc = statusColors[status] || "slate";
                   const isEmpty = col.length === 0;
                   const isHidden = hiddenGroups.includes(status);
