@@ -23,14 +23,27 @@ export default function StockReorder() {
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [cardFilter, setCardFilter] = useState(FILTER_ALL);
   const [expandedVendors, setExpandedVendors] = useState({});
+  const [salesStats, setSalesStats] = useState({});
+  const [loadingStats, setLoadingStats] = useState(false);
+  const [sortBy, setSortBy] = useState("priority"); // "priority" | "sold30" | "daysLeft" | "name"
 
   const load = async () => {
     setLoading(true);
-    const prods = await base44.entities.Product.list(undefined, 5000);
-    const cats = await base44.entities.ProductCategory.list();
+    const [prods, cats] = await Promise.all([
+      base44.entities.Product.list(undefined, 5000),
+      base44.entities.ProductCategory.list(),
+    ]);
     setProducts(prods);
     setCategories(cats);
     setLoading(false);
+    // Load sales velocity separately
+    setLoadingStats(true);
+    try {
+      const res = await base44.functions.invoke('getProductSalesVelocity', {});
+      setSalesStats(res.data.stats || {});
+    } finally {
+      setLoadingStats(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
@@ -68,11 +81,33 @@ export default function StockReorder() {
   const totalValuation = searchCatFiltered.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.cost_price || 0)), 0);
   const totalSellValue = searchCatFiltered.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.sell_price || 0)), 0);
 
-  const filtered = cardFilter === FILTER_OUT      ? outOfStock
-                 : cardFilter === FILTER_BELOW    ? needsReorder
-                 : cardFilter === FILTER_HEALTHY  ? healthy
-                 : cardFilter === FILTER_VALUATION ? searchCatFiltered
-                 : needsReorder;
+  const baseFiltered = cardFilter === FILTER_OUT      ? outOfStock
+                    : cardFilter === FILTER_BELOW    ? needsReorder
+                    : cardFilter === FILTER_HEALTHY  ? healthy
+                    : cardFilter === FILTER_VALUATION ? searchCatFiltered
+                    : needsReorder;
+
+  const PRIORITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
+  const filtered = [...baseFiltered].sort((a, b) => {
+    if (sortBy === "sold30") {
+      return (salesStats[b.id]?.qty30 || 0) - (salesStats[a.id]?.qty30 || 0);
+    }
+    if (sortBy === "daysLeft") {
+      const rateA = (salesStats[a.id]?.qty30 || 0) / 30;
+      const rateB = (salesStats[b.id]?.qty30 || 0) / 30;
+      const dA = rateA > 0 ? (a.stock_quantity || 0) / rateA : 9999;
+      const dB = rateB > 0 ? (b.stock_quantity || 0) / rateB : 9999;
+      return dA - dB;
+    }
+    if (sortBy === "priority") {
+      const pA = getPriority(a) ?? "zzz";
+      const pB = getPriority(b) ?? "zzz";
+      const pa = PRIORITY_ORDER[pA] ?? 9;
+      const pb = PRIORITY_ORDER[pB] ?? 9;
+      return pa !== pb ? pa - pb : (b.stock_quantity || 0) - (a.stock_quantity || 0);
+    }
+    return (a.name || "").localeCompare(b.name || "");
+  });
 
   const toggleSelect = (id) => setSelected(prev => {
     const next = new Set(prev);
@@ -138,6 +173,24 @@ export default function StockReorder() {
     } finally { setCreatingOrder(false); }
     navigate("/parts-orders");
   };
+
+  // Priority score: high sales + low stock = buy urgently
+  const getPriority = (p) => {
+    const stat = salesStats[p.id];
+    const qty30 = stat?.qty30 || 0;
+    const stock = p.stock_quantity || 0;
+    const reorder = p.reorder_at || 0;
+    if (!stat || qty30 === 0) return null;
+    // Days of stock remaining based on 30-day sell rate
+    const dailyRate = qty30 / 30;
+    const daysLeft = dailyRate > 0 ? stock / dailyRate : 999;
+    if (daysLeft <= 7) return "critical";
+    if (daysLeft <= 21) return "high";
+    if (daysLeft <= 45) return "medium";
+    return "low";
+  };
+
+  const PRIORITY_LABEL = { critical: "🔴 <7d", high: "🟠 <3w", medium: "🟡 <6w", low: "🟢 ok" };
 
   const getSeverity = (p) => {
     const qty = p.stock_quantity || 0;
@@ -238,6 +291,13 @@ export default function StockReorder() {
             Clear card filter
           </button>
         )}
+        <select value={sortBy} onChange={e => setSortBy(e.target.value)}
+          className="bg-background border border-input text-foreground text-sm rounded-lg px-3 h-8">
+          <option value="priority">Sort: Buy Priority</option>
+          <option value="sold30">Sort: Top Sellers (30d)</option>
+          <option value="daysLeft">Sort: Days Left (urgent first)</option>
+          <option value="name">Sort: Name</option>
+        </select>
         <Button variant="outline" size="sm" onClick={load} className="gap-1.5 h-8 ml-auto">
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </Button>
@@ -273,6 +333,10 @@ export default function StockReorder() {
                 <span className="w-16 text-center">Reorder At</span>
                 <span className="w-14 text-center">Target</span>
                 <span className="w-16 text-center">Order Qty</span>
+                <span className="w-14 text-center" title="Units sold in last 30 days">Sold 30d</span>
+                <span className="w-14 text-center" title="Units sold in last 90 days">Sold 90d</span>
+                <span className="w-16 text-center" title="Estimated days of stock left based on 30-day sales rate">Days Left</span>
+                <span className="w-16 text-center" title="Buy priority based on sales velocity vs stock">Priority</span>
                 <span className="w-20 text-right">
                   Cost: <span className="text-foreground">£{filtered.reduce((s, p) => s + (p.stock_quantity || 0) * (p.cost_price || 0), 0).toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
                 </span>
@@ -313,6 +377,30 @@ export default function StockReorder() {
                     <span className="w-16 text-center text-sm text-muted-foreground">{typeof p.reorder_at === "number" ? p.reorder_at : "—"}</span>
                     <span className="w-14 text-center text-sm text-blue-600">{p.desired_stock_level || "—"}</span>
                     <span className={`w-16 text-center text-sm font-bold ${deficit > 0 ? "text-green-600" : "text-muted-foreground"}`}>{deficit > 0 ? deficit : "—"}</span>
+                    {(() => {
+                      const stat = salesStats[p.id];
+                      const qty30 = stat?.qty30 || 0;
+                      const qty90 = stat?.qty90 || 0;
+                      const dailyRate = qty30 / 30;
+                      const daysLeft = dailyRate > 0 ? Math.round((p.stock_quantity || 0) / dailyRate) : null;
+                      const priority = getPriority(p);
+                      return (
+                        <>
+                          <span className={`w-14 text-center text-xs font-semibold ${qty30 > 0 ? "text-foreground" : "text-muted-foreground"}`}>
+                            {loadingStats ? "…" : qty30 > 0 ? qty30 : "—"}
+                          </span>
+                          <span className={`w-14 text-center text-xs ${qty90 > 0 ? "text-muted-foreground" : "text-muted-foreground/50"}`}>
+                            {loadingStats ? "…" : qty90 > 0 ? qty90 : "—"}
+                          </span>
+                          <span className={`w-16 text-center text-xs font-medium ${daysLeft !== null && daysLeft <= 7 ? "text-red-600" : daysLeft !== null && daysLeft <= 21 ? "text-orange-500" : "text-muted-foreground"}`}>
+                            {loadingStats ? "…" : daysLeft !== null ? `${daysLeft}d` : "—"}
+                          </span>
+                          <span className="w-16 text-center text-xs">
+                            {loadingStats ? "…" : priority ? PRIORITY_LABEL[priority] : "—"}
+                          </span>
+                        </>
+                      );
+                    })()}
                     <span className="w-20 text-right text-xs text-muted-foreground">£{((p.stock_quantity || 0) * (p.cost_price || 0)).toFixed(2)}</span>
                     <button onClick={() => navigate(`/products/${p.id}`)}
                       className="w-6 text-primary hover:text-primary/70 flex-shrink-0">
