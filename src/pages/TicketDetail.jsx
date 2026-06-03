@@ -1039,7 +1039,7 @@ export default function TicketDetail() {
   const [intakeFormExists, setIntakeFormExists] = useState(false);
   const scrollBodyRef = useRef(null);
   const [user, setUser] = useState(null);
-  const { prefs: sectionPrefs, savePrefs } = useUserPreferences("ticket_detail_sections", user?.email, {});
+  const { prefs: sectionPrefs, setPrefs: savePrefs } = useUserPreferences("ticket_detail_sections", user?.email, {});
   const [draggedSection, setDraggedSection] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
     if (sectionPrefs?.order) return sectionPrefs.order;
