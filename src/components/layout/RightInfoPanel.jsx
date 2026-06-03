@@ -650,14 +650,10 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
 }
 
 function IconBadge({ icon: Icon, count, color, label, onClick }) {
-  const [hovered, setHovered] = useState(false);
-  const [pos, setPos] = useState(0);
   return (
     <button
       onClick={onClick}
-      onMouseEnter={(e) => { setHovered(true); setPos(e.currentTarget.getBoundingClientRect().top + e.currentTarget.getBoundingClientRect().height / 2); }}
-      onMouseLeave={() => setHovered(false)}
-      className="relative flex items-center justify-center"
+      className="relative flex items-center justify-center group"
     >
       <Icon className={`h-4 w-4 ${color}`} />
       {count > 0 && (
@@ -665,11 +661,8 @@ function IconBadge({ icon: Icon, count, color, label, onClick }) {
           {count > 9 ? "9+" : count}
         </span>
       )}
-      {hovered && label && (
-        <div
-          className="fixed z-[9999] bg-foreground text-background text-xs px-2.5 py-1 rounded shadow-lg pointer-events-none whitespace-nowrap"
-          style={{ right: 48, top: pos, transform: "translateY(-50%)" }}
-        >
+      {label && (
+        <div className="absolute right-full mr-2 top-1/2 -translate-y-1/2 bg-foreground text-background text-xs px-2.5 py-1 rounded shadow-lg pointer-events-none whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-[9999]">
           {label}{count > 0 ? ` (${count})` : ""}
         </div>
       )}
