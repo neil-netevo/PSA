@@ -41,38 +41,34 @@ export default function StockReorder() {
   // Stock tracked products only
   const tracked = products.filter(p => p.maintain_stock !== false && !p.disabled);
 
-  const outOfStock   = tracked.filter(p => (p.stock_quantity || 0) <= 0);
-  const belowReorder = tracked.filter(p =>
-    typeof p.reorder_at === "number" &&
-    (p.stock_quantity || 0) > 0 &&
-    (p.stock_quantity || 0) <= p.reorder_at
-  );
-  const needsReorder = tracked.filter(p =>
-    typeof p.reorder_at === "number" &&
-    (p.stock_quantity || 0) <= p.reorder_at
-  ); // out + below combined
-  const healthy = tracked.filter(p =>
-    (p.stock_quantity || 0) > 0 &&
-    (typeof p.reorder_at !== "number" || (p.stock_quantity || 0) > p.reorder_at)
-  );
-
-  // Stock holding valuation
-  const totalValuation = tracked.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.cost_price || 0)), 0);
-  const totalSellValue = tracked.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.sell_price || 0)), 0);
-
-  // Which set to show based on card
-  const baseSet = cardFilter === FILTER_OUT     ? outOfStock
-                : cardFilter === FILTER_BELOW   ? needsReorder
-                : cardFilter === FILTER_HEALTHY  ? healthy
-                : cardFilter === FILTER_VALUATION ? tracked
-                : needsReorder; // default: show items needing reorder
-
-  const filtered = baseSet
+  // Apply search + category first — cards reflect this scope
+  const searchCatFiltered = tracked
     .filter(p => catFilter === "All" || p.category_id === catFilter)
     .filter(p => {
       const q = search.toLowerCase();
       return !q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q);
     });
+
+  const outOfStock   = searchCatFiltered.filter(p => (p.stock_quantity || 0) <= 0);
+  const needsReorder = searchCatFiltered.filter(p =>
+    typeof p.reorder_at === "number" &&
+    (p.stock_quantity || 0) <= p.reorder_at
+  );
+  const healthy = searchCatFiltered.filter(p =>
+    (p.stock_quantity || 0) > 0 &&
+    (typeof p.reorder_at !== "number" || (p.stock_quantity || 0) > p.reorder_at)
+  );
+
+  // Valuation from search+cat filtered set
+  const totalValuation = searchCatFiltered.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.cost_price || 0)), 0);
+  const totalSellValue = searchCatFiltered.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.sell_price || 0)), 0);
+
+  // Which set to show based on card filter
+  const filtered = cardFilter === FILTER_OUT      ? outOfStock
+                 : cardFilter === FILTER_BELOW    ? needsReorder
+                 : cardFilter === FILTER_HEALTHY  ? healthy
+                 : cardFilter === FILTER_VALUATION ? searchCatFiltered
+                 : needsReorder;
 
   const toggleSelect = (id) => setSelected(prev => {
     const next = new Set(prev);
