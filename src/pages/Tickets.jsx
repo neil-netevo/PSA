@@ -378,12 +378,36 @@ export default function Tickets() {
   const boardCardSortDir = ticketPrefs.boardCardSortDir || "asc";
   const setBoardCardSortDir = (v) => setTicketPref("boardCardSortDir", v);
 
-  // Sync if statuses change (e.g. filter switch) - preserve user drag order
+  // Which statuses are visible on the board (persisted) — default = all
+  const boardVisibleStatusesPrefKey = `boardVisibleStatuses_${boardStatusesKey}`;
+  const boardVisibleStatuses = ticketPrefs[boardVisibleStatusesPrefKey] || defaultBoardStatuses;
+  const setBoardVisibleStatuses = (v) => setTicketPref(boardVisibleStatusesPrefKey, v);
+  const [showBoardStatusPicker, setShowBoardStatusPicker] = useState(false);
+  const boardStatusPickerRef = useRef(null);
+
+  // Close picker on outside click
+  useEffect(() => {
+    if (!showBoardStatusPicker) return;
+    const handler = (e) => { if (boardStatusPickerRef.current && !boardStatusPickerRef.current.contains(e.target)) setShowBoardStatusPicker(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [showBoardStatusPicker]);
+
+  const toggleBoardStatus = (s) => {
+    if (boardVisibleStatuses.includes(s)) {
+      if (boardVisibleStatuses.length === 1) return; // keep at least one
+      setBoardVisibleStatuses(boardVisibleStatuses.filter(x => x !== s));
+    } else {
+      setBoardVisibleStatuses([...boardVisibleStatuses, s]);
+    }
+  };
+
+  // Sync if statuses change (e.g. filter switch) - preserve user drag order, respect visibility
   const orderedBoardStatuses = useMemo(() => {
-    const order = boardColOrder.filter(s => defaultBoardStatuses.includes(s));
-    const missing = defaultBoardStatuses.filter(s => !order.includes(s));
+    const order = boardColOrder.filter(s => defaultBoardStatuses.includes(s) && boardVisibleStatuses.includes(s));
+    const missing = defaultBoardStatuses.filter(s => !order.includes(s) && boardVisibleStatuses.includes(s));
     return [...order, ...missing];
-  }, [boardColOrder, boardStatusesKey]);
+  }, [boardColOrder, boardStatusesKey, boardVisibleStatuses]);
 
   const onBoardDragEnd = (result) => {
     if (!result.destination) return;
@@ -411,6 +435,37 @@ export default function Tickets() {
             <div className="flex rounded-lg border border-input overflow-hidden text-xs">
               <button onClick={() => setAssigneeFilter("All")} className={`px-3 py-1.5 transition-colors ${assigneeFilter === "All" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>All</button>
               <button onClick={() => setAssigneeFilter("me")} className={`px-3 py-1.5 transition-colors border-l border-input ${assigneeFilter === "me" ? "bg-blue-600 text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>Assigned to Me</button>
+            </div>
+            {/* Board status picker */}
+            <div className="relative" ref={boardStatusPickerRef}>
+              <button
+                onClick={() => setShowBoardStatusPicker(v => !v)}
+                className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 h-7 border border-input rounded bg-background text-foreground hover:bg-muted transition-colors"
+              >
+                <span>Columns ({boardVisibleStatuses.length}/{defaultBoardStatuses.length})</span>
+                <span className="text-muted-foreground">▾</span>
+              </button>
+              {showBoardStatusPicker && (
+                <div className="absolute right-0 top-full mt-1 z-50 bg-card border border-border rounded-lg shadow-xl p-2 min-w-[180px] space-y-0.5">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase px-1 pb-1">Show columns</p>
+                  {defaultBoardStatuses.map(s => (
+                    <label key={s} className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-muted cursor-pointer text-xs">
+                      <input
+                        type="checkbox"
+                        checked={boardVisibleStatuses.includes(s)}
+                        onChange={() => toggleBoardStatus(s)}
+                        className="rounded"
+                      />
+                      <span>{s}</span>
+                      <span className="ml-auto text-muted-foreground text-[10px]">{baseFiltered.filter(t => t.status === s).length}</span>
+                    </label>
+                  ))}
+                  <div className="border-t border-border mt-1 pt-1 flex gap-1">
+                    <button onClick={() => setBoardVisibleStatuses(defaultBoardStatuses)} className="text-[10px] text-primary hover:underline px-1">All</button>
+                    <button onClick={() => setBoardVisibleStatuses(defaultBoardStatuses.filter(s => baseFiltered.some(t => t.status === s)))} className="text-[10px] text-primary hover:underline px-1">Active only</button>
+                  </div>
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-1 text-xs">
               <span className="text-muted-foreground">Sort cards</span>
