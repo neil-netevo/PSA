@@ -18,10 +18,10 @@ export default function StockReorder() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("All");
+  const [supplierFilter, setSupplierFilter] = useState("All");
   const [selected, setSelected] = useState(new Set());
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [cardFilter, setCardFilter] = useState(FILTER_ALL);
-  // For vendor-grouped order view
   const [expandedVendors, setExpandedVendors] = useState({});
 
   const load = async () => {
@@ -41,9 +41,15 @@ export default function StockReorder() {
   // Stock tracked products only
   const tracked = products.filter(p => p.maintain_stock !== false && !p.disabled);
 
-  // Apply search + category first — cards reflect this scope
+  // Derive unique suppliers from tracked products
+  const allSuppliers = [...new Set(
+    tracked.map(p => p.supplier || p.vendor).filter(Boolean)
+  )].sort();
+
+  // Apply search + category + supplier — cards reflect this scope
   const searchCatFiltered = tracked
     .filter(p => catFilter === "All" || p.category_id === catFilter)
+    .filter(p => supplierFilter === "All" || (p.supplier || p.vendor) === supplierFilter)
     .filter(p => {
       const q = search.toLowerCase();
       return !q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q);
@@ -59,11 +65,9 @@ export default function StockReorder() {
     (typeof p.reorder_at !== "number" || (p.stock_quantity || 0) > p.reorder_at)
   );
 
-  // Valuation from search+cat filtered set
   const totalValuation = searchCatFiltered.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.cost_price || 0)), 0);
   const totalSellValue = searchCatFiltered.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.sell_price || 0)), 0);
 
-  // Which set to show based on card filter
   const filtered = cardFilter === FILTER_OUT      ? outOfStock
                  : cardFilter === FILTER_BELOW    ? needsReorder
                  : cardFilter === FILTER_HEALTHY  ? healthy
@@ -81,7 +85,6 @@ export default function StockReorder() {
     else setSelected(new Set(filtered.map(p => p.id)));
   };
 
-  // Group selected items by vendor/supplier for order creation
   const selectedProducts = filtered.filter(p => selected.has(p.id));
   const vendorGroups = selectedProducts.reduce((groups, p) => {
     const key = p.supplier || p.vendor || "No Supplier";
@@ -113,7 +116,6 @@ export default function StockReorder() {
       status: "draft",
       notes: `Re-order for ${items.length} product(s) below reorder threshold`,
     });
-    // Sequential to avoid rate limits
     for (const p of items) {
       await createOrderLine(order, p);
     }
@@ -121,11 +123,8 @@ export default function StockReorder() {
 
   const createPartsOrderForVendor = async (vendor, items) => {
     setCreatingOrder(true);
-    try {
-      await createOrderForVendorItems(vendor, items);
-    } finally {
-      setCreatingOrder(false);
-    }
+    try { await createOrderForVendorItems(vendor, items); }
+    finally { setCreatingOrder(false); }
     navigate("/parts-orders");
   };
 
@@ -136,9 +135,7 @@ export default function StockReorder() {
       for (const [vendor, items] of Object.entries(vendorGroups)) {
         await createOrderForVendorItems(vendor, items);
       }
-    } finally {
-      setCreatingOrder(false);
-    }
+    } finally { setCreatingOrder(false); }
     navigate("/parts-orders");
   };
 
@@ -150,289 +147,245 @@ export default function StockReorder() {
   };
 
   const SEVERITY_STYLES = {
-    critical: "border-red-300 bg-red-50 dark:bg-red-900/10 dark:border-red-700/50",
-    high: "border-orange-300 bg-orange-50 dark:bg-orange-900/10 dark:border-orange-700/50",
-    low: "border-amber-200 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-700/30",
-    ok: "border-green-200 bg-green-50 dark:bg-green-900/10 dark:border-green-700/30",
+    critical: "border-l-4 border-l-red-400 bg-red-50/60 dark:bg-red-900/10",
+    high:     "border-l-4 border-l-orange-400 bg-orange-50/60 dark:bg-orange-900/10",
+    low:      "border-l-4 border-l-amber-300 bg-amber-50/40 dark:bg-amber-900/10",
+    ok:       "border-l-4 border-l-green-300 bg-green-50/40 dark:bg-green-900/10",
   };
 
   const cardClass = (id) =>
-    `cursor-pointer rounded-xl px-4 py-3 border-2 transition-all select-none ${
+    `cursor-pointer rounded-lg px-3 py-2.5 border-2 transition-all select-none ${
       cardFilter === id ? "ring-2 ring-offset-1 scale-[1.02] shadow-md" : "hover:scale-[1.01] hover:shadow-sm"
     }`;
 
-  return (
-    <div className="flex flex-col h-full overflow-hidden px-6 py-4">
+  const hasOrders = selected.size > 0;
 
-      {/* Summary Cards */}
+  return (
+    <div className="flex flex-col h-full overflow-hidden px-4 py-3 gap-3">
+
+      {/* Summary Cards — compact single row */}
       {!loading && (
-        <div className="flex-shrink-0 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 mb-4">
-          {/* Out of Stock */}
-          <div
-            className={`${cardClass(FILTER_OUT)} bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-700/40 ${cardFilter === FILTER_OUT ? "ring-red-400" : ""}`}
-            onClick={() => setCardFilter(cardFilter === FILTER_OUT ? FILTER_ALL : FILTER_OUT)}
-          >
-            <div className="flex items-center gap-2 mb-1">
-              <XCircle className="h-4 w-4 text-red-500" />
+        <div className="flex-shrink-0 grid grid-cols-5 gap-2">
+          <div className={`${cardClass(FILTER_OUT)} bg-red-50 dark:bg-red-900/10 border-red-200 ${cardFilter === FILTER_OUT ? "ring-red-400" : ""}`}
+            onClick={() => setCardFilter(cardFilter === FILTER_OUT ? FILTER_ALL : FILTER_OUT)}>
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <XCircle className="h-3.5 w-3.5 text-red-500" />
               <p className="text-xs text-red-600 font-medium">Out of Stock</p>
             </div>
-            <p className="text-2xl font-bold text-red-700">{outOfStock.length}</p>
-            <p className="text-xs text-red-500 mt-0.5">items at zero</p>
+            <p className="text-xl font-bold text-red-700">{outOfStock.length}</p>
+            <p className="text-[10px] text-red-500">items at zero</p>
           </div>
 
-          {/* Below Reorder */}
-          <div
-            className={`${cardClass(FILTER_BELOW)} bg-orange-50 dark:bg-orange-900/10 border-orange-200 dark:border-orange-700/40 ${cardFilter === FILTER_BELOW ? "ring-orange-400" : ""}`}
-            onClick={() => setCardFilter(cardFilter === FILTER_BELOW ? FILTER_ALL : FILTER_BELOW)}
-          >
-            <div className="flex items-center gap-2 mb-1">
-              <TrendingDown className="h-4 w-4 text-orange-500" />
+          <div className={`${cardClass(FILTER_BELOW)} bg-orange-50 dark:bg-orange-900/10 border-orange-200 ${cardFilter === FILTER_BELOW ? "ring-orange-400" : ""}`}
+            onClick={() => setCardFilter(cardFilter === FILTER_BELOW ? FILTER_ALL : FILTER_BELOW)}>
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <TrendingDown className="h-3.5 w-3.5 text-orange-500" />
               <p className="text-xs text-orange-600 font-medium">Needs Reorder</p>
             </div>
-            <p className="text-2xl font-bold text-orange-700">{needsReorder.length}</p>
-            <p className="text-xs text-orange-500 mt-0.5">at/below threshold</p>
+            <p className="text-xl font-bold text-orange-700">{needsReorder.length}</p>
+            <p className="text-[10px] text-orange-500">at/below threshold</p>
           </div>
 
-          {/* Healthy */}
-          <div
-            className={`${cardClass(FILTER_HEALTHY)} bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-700/40 ${cardFilter === FILTER_HEALTHY ? "ring-green-400" : ""}`}
-            onClick={() => setCardFilter(cardFilter === FILTER_HEALTHY ? FILTER_ALL : FILTER_HEALTHY)}
-          >
-            <div className="flex items-center gap-2 mb-1">
-              <CheckCircle2 className="h-4 w-4 text-green-500" />
+          <div className={`${cardClass(FILTER_HEALTHY)} bg-green-50 dark:bg-green-900/10 border-green-200 ${cardFilter === FILTER_HEALTHY ? "ring-green-400" : ""}`}
+            onClick={() => setCardFilter(cardFilter === FILTER_HEALTHY ? FILTER_ALL : FILTER_HEALTHY)}>
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
               <p className="text-xs text-green-600 font-medium">In Stock</p>
             </div>
-            <p className="text-2xl font-bold text-green-700">{healthy.length}</p>
-            <p className="text-xs text-green-500 mt-0.5">healthy levels</p>
+            <p className="text-xl font-bold text-green-700">{healthy.length}</p>
+            <p className="text-[10px] text-green-500">healthy levels</p>
           </div>
 
-          {/* Stock Valuation (cost) */}
-          <div
-            className={`${cardClass(FILTER_VALUATION)} bg-blue-50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-700/40 ${cardFilter === FILTER_VALUATION ? "ring-blue-400" : ""}`}
-            onClick={() => setCardFilter(cardFilter === FILTER_VALUATION ? FILTER_ALL : FILTER_VALUATION)}
-          >
-            <div className="flex items-center gap-2 mb-1">
-              <PoundSterling className="h-4 w-4 text-blue-500" />
+          <div className={`${cardClass(FILTER_VALUATION)} bg-blue-50 dark:bg-blue-900/10 border-blue-200 ${cardFilter === FILTER_VALUATION ? "ring-blue-400" : ""}`}
+            onClick={() => setCardFilter(cardFilter === FILTER_VALUATION ? FILTER_ALL : FILTER_VALUATION)}>
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <PoundSterling className="h-3.5 w-3.5 text-blue-500" />
               <p className="text-xs text-blue-600 font-medium">Cost Value</p>
             </div>
-            <p className="text-xl font-bold text-blue-700">£{totalValuation.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-            <p className="text-xs text-blue-500 mt-0.5">holding at cost</p>
+            <p className="text-sm font-bold text-blue-700">£{totalValuation.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            <p className="text-[10px] text-blue-500">holding at cost</p>
           </div>
 
-          {/* Sell Valuation */}
-          <div
-            className={`${cardClass("sellval")} bg-violet-50 dark:bg-violet-900/10 border-violet-200 dark:border-violet-700/40`}
-            style={{ cursor: "default" }}
-          >
-            <div className="flex items-center gap-2 mb-1">
-              <PoundSterling className="h-4 w-4 text-violet-500" />
+          <div className="rounded-lg px-3 py-2.5 border-2 bg-violet-50 dark:bg-violet-900/10 border-violet-200">
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <PoundSterling className="h-3.5 w-3.5 text-violet-500" />
               <p className="text-xs text-violet-600 font-medium">Sell Value</p>
             </div>
-            <p className="text-xl font-bold text-violet-700">£{totalSellValue.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-            <p className="text-xs text-violet-500 mt-0.5">holding at sell price</p>
+            <p className="text-sm font-bold text-violet-700">£{totalSellValue.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            <p className="text-[10px] text-violet-500">holding at sell price</p>
           </div>
         </div>
       )}
 
-      {/* Active filter label */}
-      {cardFilter !== FILTER_ALL && (
-        <div className="flex-shrink-0 mb-3 flex items-center gap-2">
-          <span className="text-sm font-semibold text-primary">
-            {cardFilter === FILTER_OUT ? "Showing: Out of Stock items" :
-             cardFilter === FILTER_BELOW ? "Showing: Items needing reorder" :
-             cardFilter === FILTER_HEALTHY ? "Showing: Healthy stock items" :
-             cardFilter === FILTER_VALUATION ? "Showing: All stocked items (valuation)" : ""}
-          </span>
-          <button className="text-xs text-muted-foreground hover:text-foreground underline" onClick={() => setCardFilter(FILTER_ALL)}>
-            Clear filter
-          </button>
-        </div>
-      )}
-
-      {/* Controls */}
-      <div className="flex-shrink-0 flex items-center gap-3 flex-wrap mb-4">
-        <div className="relative flex-1 min-w-64">
+      {/* Filters row */}
+      <div className="flex-shrink-0 flex items-center gap-2 flex-wrap">
+        <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." className="pl-9" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." className="pl-9 h-8 text-sm" />
         </div>
         <select value={catFilter} onChange={e => setCatFilter(e.target.value)}
-          className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+          className="bg-background border border-input text-foreground text-sm rounded-lg px-3 h-8">
           <option value="All">All Categories</option>
           {l1Cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <Button variant="outline" size="sm" onClick={load} className="gap-1.5">
+        <select value={supplierFilter} onChange={e => setSupplierFilter(e.target.value)}
+          className="bg-background border border-input text-foreground text-sm rounded-lg px-3 h-8">
+          <option value="All">All Suppliers</option>
+          {allSuppliers.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+        {cardFilter !== FILTER_ALL && (
+          <button className="text-xs text-primary hover:underline whitespace-nowrap" onClick={() => setCardFilter(FILTER_ALL)}>
+            Clear card filter
+          </button>
+        )}
+        <Button variant="outline" size="sm" onClick={load} className="gap-1.5 h-8 ml-auto">
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </Button>
       </div>
 
-      {/* Vendor-grouped order panel — shown when items selected */}
-      {selected.size > 0 && (
-        <div className="flex-shrink-0 mb-4 border border-blue-200 bg-blue-50 dark:bg-blue-900/10 dark:border-blue-700/40 rounded-xl p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-blue-800 dark:text-blue-300">
-              {selected.size} item{selected.size !== 1 ? "s" : ""} selected — grouped by supplier
-            </p>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setSelected(new Set())}>Clear</Button>
-              <Button size="sm" className="h-7 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700" onClick={createAllOrders} disabled={creatingOrder}>
-                {creatingOrder ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShoppingCart className="h-3.5 w-3.5" />}
-                {creatingOrder ? "Creating..." : `Create ${Object.keys(vendorGroups).length} Order${Object.keys(vendorGroups).length !== 1 ? "s" : ""}`}
-              </Button>
+      {/* Main content: split pane when orders selected, full-width list otherwise */}
+      <div className="flex-1 overflow-hidden flex gap-3 min-h-0">
+
+        {/* Product list */}
+        <div className="flex-1 overflow-y-auto min-w-0">
+          {loading ? (
+            <div className="flex items-center gap-2 text-muted-foreground py-12 justify-center">
+              <Loader2 className="h-5 w-5 animate-spin" /> Loading stock levels...
             </div>
-          </div>
-
-          {/* Vendor groups */}
-          <div className="space-y-2">
-            {Object.entries(vendorGroups).map(([vendor, items]) => {
-              const isOpen = expandedVendors[vendor] !== false;
-              const orderTotal = items.reduce((sum, p) => {
-                const qty = Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
-                return sum + qty * (p.cost_price || 0);
-              }, 0);
-              return (
-                <div key={vendor} className="bg-white dark:bg-card border border-blue-100 dark:border-border rounded-lg overflow-hidden">
-                  <button
-                    className="w-full flex items-center justify-between px-3 py-2 hover:bg-muted/30 transition-colors"
-                    onClick={() => setExpandedVendors(prev => ({ ...prev, [vendor]: !isOpen }))}
-                  >
-                    <div className="flex items-center gap-2">
-                      {isOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
-                      <span className="font-semibold text-sm">{vendor}</span>
-                      <span className="text-xs text-muted-foreground bg-muted rounded-full px-2 py-0.5">{items.length} item{items.length !== 1 ? "s" : ""}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-muted-foreground">Est. cost: <span className="font-semibold text-foreground">£{orderTotal.toFixed(2)}</span></span>
-                      <Button size="sm" variant="outline" className="h-6 text-xs px-2 gap-1" onClick={e => { e.stopPropagation(); createPartsOrderForVendor(vendor, items); }} disabled={creatingOrder}>
-                        <ShoppingCart className="h-3 w-3" /> Order
-                      </Button>
-                    </div>
-                  </button>
-                  {isOpen && (
-                    <div className="px-3 pb-2 space-y-1 border-t border-blue-50 dark:border-border pt-2">
-                      {items.map(p => {
-                        const qty = Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
-                        return (
-                          <div key={p.id} className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <span className="font-medium text-foreground truncate flex-1">{p.name}</span>
-                            {p.sku && <span className="font-mono">{p.sku}</span>}
-                            <span>Qty: <span className="font-semibold text-foreground">{qty}</span></span>
-                            <span>@ £{(p.cost_price || 0).toFixed(2)}</span>
-                            <span className="text-foreground font-semibold">= £{(qty * (p.cost_price || 0)).toFixed(2)}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* List */}
-      <div className="flex-1 overflow-y-auto">
-        {loading ? (
-          <div className="flex items-center gap-2 text-muted-foreground py-12 justify-center">
-            <Loader2 className="h-5 w-5 animate-spin" /> Loading stock levels...
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-16 text-muted-foreground">
-            <CheckCircle2 className="h-12 w-12 mx-auto mb-3 text-green-400" />
-            <p className="font-semibold">
-              {cardFilter === FILTER_HEALTHY ? "No healthy stock items match your filters." :
-               cardFilter === FILTER_VALUATION ? "No stocked products found." :
-               "All stock levels are healthy!"}
-            </p>
-            <p className="text-sm mt-1">
-              {(cardFilter === FILTER_ALL || cardFilter === FILTER_OUT || cardFilter === FILTER_BELOW)
-                ? "No products are currently below their reorder threshold."
-                : "Try adjusting your search or category filter."}
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 px-1 pb-1">
-              <input type="checkbox" checked={selected.size === filtered.length && filtered.length > 0}
-                onChange={toggleAll} className="rounded" />
-              <span className="text-xs text-muted-foreground">Select all ({filtered.length})</span>
-              <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
-              <span>Cost: <span className="font-semibold text-foreground">£{filtered.reduce((s, p) => s + (p.stock_quantity || 0) * (p.cost_price || 0), 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></span>
-              <span>Sell: <span className="font-semibold text-violet-700">£{filtered.reduce((s, p) => s + (p.stock_quantity || 0) * (p.sell_price || 0), 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></span>
-            </span>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <CheckCircle2 className="h-10 w-10 mx-auto mb-3 text-green-400" />
+              <p className="font-semibold text-sm">
+                {cardFilter === FILTER_HEALTHY ? "No healthy stock items match your filters." :
+                 cardFilter === FILTER_VALUATION ? "No stocked products found." :
+                 "All stock levels are healthy!"}
+              </p>
             </div>
+          ) : (
+            <div className="bg-card border border-border rounded-xl overflow-hidden">
+              {/* Table header */}
+              <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 border-b border-border text-xs text-muted-foreground font-medium sticky top-0 z-10">
+                <input type="checkbox" checked={selected.size === filtered.length && filtered.length > 0}
+                  onChange={toggleAll} className="rounded" />
+                <span className="flex-1">Product ({filtered.length})</span>
+                <span className="w-20 text-center">Supplier</span>
+                <span className="w-16 text-center">In Stock</span>
+                <span className="w-16 text-center">Reorder At</span>
+                <span className="w-14 text-center">Target</span>
+                <span className="w-16 text-center">Order Qty</span>
+                <span className="w-20 text-right">
+                  Cost: <span className="text-foreground">£{filtered.reduce((s, p) => s + (p.stock_quantity || 0) * (p.cost_price || 0), 0).toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
+                </span>
+                <span className="w-6"></span>
+              </div>
 
-            {filtered.map(p => {
-              const severity = getSeverity(p);
-              const styleKey = (p.stock_quantity || 0) > (p.reorder_at || 0) ? "ok" : severity;
-              const deficit = Math.max(0, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
-              const lineValue = (p.stock_quantity || 0) * (p.cost_price || 0);
-              return (
-                <div key={p.id} className={`flex items-center gap-3 p-3 rounded-xl border ${SEVERITY_STYLES[styleKey]} transition-colors`}>
-                  <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleSelect(p.id)} className="rounded flex-shrink-0" />
-                  {p.photo_url ? (
-                    <img src={p.photo_url} alt="" className="h-10 w-10 object-cover rounded-lg border border-border flex-shrink-0 bg-white"
-                      onError={e => e.target.style.display = "none"} />
-                  ) : (
-                    <div className="h-10 w-10 bg-muted rounded-lg border border-border flex items-center justify-center flex-shrink-0">
-                      <Package className="h-5 w-5 text-muted-foreground/40" />
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-semibold truncate">{p.name}</p>
-                      {p.sku && <span className="text-xs text-muted-foreground font-mono">{p.sku}</span>}
-                      {(p.stock_quantity || 0) <= 0 && (
-                        <span className="text-[10px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
-                          <AlertTriangle className="h-2.5 w-2.5" /> OUT OF STOCK
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-4 mt-0.5 text-xs text-muted-foreground flex-wrap">
-                      <span>{getCatName(p.category_id)}</span>
-                      {p.location && <span>📍 {p.location}</span>}
-                      {(p.supplier || p.vendor) && <span className="font-medium text-foreground/70">{p.supplier || p.vendor}</span>}
-                    </div>
-                  </div>
-                  <div className="flex-shrink-0 text-right space-y-0.5">
-                    <div className="flex items-center gap-3 justify-end">
-                      <div className="text-center">
-                        <p className="text-xs text-muted-foreground">In Stock</p>
-                        <p className={`text-lg font-bold ${(p.stock_quantity || 0) <= 0 ? "text-red-600" : (p.stock_quantity || 0) <= (p.reorder_at || 0) ? "text-orange-500" : "text-green-600"}`}>{p.stock_quantity || 0}</p>
+              {filtered.map(p => {
+                const severity = getSeverity(p);
+                const styleKey = (p.stock_quantity || 0) > (p.reorder_at || 0) ? "ok" : severity;
+                const deficit = Math.max(0, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
+                const isSelected = selected.has(p.id);
+                return (
+                  <div key={p.id}
+                    className={`flex items-center gap-2 px-3 py-1.5 border-b border-border/50 last:border-0 transition-colors ${SEVERITY_STYLES[styleKey]} ${isSelected ? "bg-blue-50/80 dark:bg-blue-900/20" : ""}`}>
+                    <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(p.id)} className="rounded flex-shrink-0" />
+                    {p.photo_url ? (
+                      <img src={p.photo_url} alt="" className="h-7 w-7 object-cover rounded flex-shrink-0"
+                        onError={e => e.target.style.display = "none"} />
+                    ) : (
+                      <div className="h-7 w-7 bg-muted rounded flex items-center justify-center flex-shrink-0">
+                        <Package className="h-3.5 w-3.5 text-muted-foreground/40" />
                       </div>
-                      {typeof p.reorder_at === "number" && (
-                        <div className="text-center">
-                          <p className="text-xs text-muted-foreground">Reorder At</p>
-                          <p className="text-lg font-bold text-muted-foreground">{p.reorder_at}</p>
-                        </div>
-                      )}
-                      {p.desired_stock_level && (
-                        <div className="text-center">
-                          <p className="text-xs text-muted-foreground">Target</p>
-                          <p className="text-lg font-bold text-blue-600">{p.desired_stock_level}</p>
-                        </div>
-                      )}
-                      {cardFilter !== FILTER_HEALTHY && deficit > 0 && (
-                        <div className="text-center">
-                          <p className="text-xs text-muted-foreground">Order Qty</p>
-                          <p className="text-lg font-bold text-green-600">{deficit}</p>
-                        </div>
-                      )}
-                      {(cardFilter === FILTER_VALUATION || cardFilter === FILTER_HEALTHY || cardFilter === FILTER_ALL) && (
-                        <div className="text-center">
-                          <p className="text-xs text-muted-foreground">Value</p>
-                          <p className="text-sm font-bold text-blue-600">£{lineValue.toFixed(2)}</p>
-                        </div>
-                      )}
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-xs font-semibold truncate">{p.name}</p>
+                        {p.sku && <span className="text-[10px] text-muted-foreground font-mono flex-shrink-0">{p.sku}</span>}
+                        {(p.stock_quantity || 0) <= 0 && (
+                          <span className="text-[9px] font-bold bg-red-500 text-white px-1 py-0.5 rounded flex-shrink-0">OUT</span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground truncate">{getCatName(p.category_id)}</p>
                     </div>
+                    <span className="w-20 text-[10px] text-center text-muted-foreground truncate">{p.supplier || p.vendor || "—"}</span>
+                    <span className={`w-16 text-center text-sm font-bold ${(p.stock_quantity || 0) <= 0 ? "text-red-600" : (p.stock_quantity || 0) <= (p.reorder_at || 0) ? "text-orange-500" : "text-green-600"}`}>
+                      {p.stock_quantity || 0}
+                    </span>
+                    <span className="w-16 text-center text-sm text-muted-foreground">{typeof p.reorder_at === "number" ? p.reorder_at : "—"}</span>
+                    <span className="w-14 text-center text-sm text-blue-600">{p.desired_stock_level || "—"}</span>
+                    <span className={`w-16 text-center text-sm font-bold ${deficit > 0 ? "text-green-600" : "text-muted-foreground"}`}>{deficit > 0 ? deficit : "—"}</span>
+                    <span className="w-20 text-right text-xs text-muted-foreground">£{((p.stock_quantity || 0) * (p.cost_price || 0)).toFixed(2)}</span>
                     <button onClick={() => navigate(`/products/${p.id}`)}
-                      className="text-xs text-primary hover:underline flex items-center gap-1 ml-auto">
-                      <ExternalLink className="h-3 w-3" /> View
+                      className="w-6 text-primary hover:text-primary/70 flex-shrink-0">
+                      <ExternalLink className="h-3 w-3" />
                     </button>
                   </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Order panel — right side, only when items selected */}
+        {hasOrders && (
+          <div className="w-80 flex-shrink-0 flex flex-col gap-2 overflow-y-auto">
+            <div className="border border-blue-200 bg-blue-50 dark:bg-blue-900/10 dark:border-blue-700/40 rounded-xl p-3">
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-sm font-semibold text-blue-800 dark:text-blue-300">
+                  {selected.size} item{selected.size !== 1 ? "s" : ""} selected
+                </p>
+                <div className="flex gap-1.5">
+                  <Button size="sm" variant="outline" className="h-7 text-xs px-2" onClick={() => setSelected(new Set())}>Clear</Button>
+                  <Button size="sm" className="h-7 text-xs gap-1 bg-blue-600 hover:bg-blue-700 px-2" onClick={createAllOrders} disabled={creatingOrder}>
+                    {creatingOrder ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3 w-3" />}
+                    {creatingOrder ? "Creating..." : `Create ${Object.keys(vendorGroups).length} Order${Object.keys(vendorGroups).length !== 1 ? "s" : ""}`}
+                  </Button>
                 </div>
-              );
-            })}
+              </div>
+
+              <div className="space-y-2">
+                {Object.entries(vendorGroups).map(([vendor, items]) => {
+                  const isOpen = expandedVendors[vendor] !== false;
+                  const orderTotal = items.reduce((sum, p) => {
+                    const qty = Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
+                    return sum + qty * (p.cost_price || 0);
+                  }, 0);
+                  return (
+                    <div key={vendor} className="bg-white dark:bg-card border border-blue-100 dark:border-border rounded-lg overflow-hidden">
+                      <button
+                        className="w-full flex items-center justify-between px-2.5 py-2 hover:bg-muted/30 transition-colors"
+                        onClick={() => setExpandedVendors(prev => ({ ...prev, [vendor]: !isOpen }))}
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {isOpen ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />}
+                          <span className="font-semibold text-xs truncate">{vendor}</span>
+                          <span className="text-[10px] text-muted-foreground bg-muted rounded-full px-1.5 flex-shrink-0">{items.length}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <span className="text-[10px] text-muted-foreground">£{orderTotal.toFixed(2)}</span>
+                          <Button size="sm" variant="outline" className="h-5 text-[10px] px-1.5 gap-0.5" onClick={e => { e.stopPropagation(); createPartsOrderForVendor(vendor, items); }} disabled={creatingOrder}>
+                            <ShoppingCart className="h-2.5 w-2.5" /> Order
+                          </Button>
+                        </div>
+                      </button>
+                      {isOpen && (
+                        <div className="px-2.5 pb-2 space-y-1 border-t border-blue-50 dark:border-border pt-1.5">
+                          {items.map(p => {
+                            const qty = Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0));
+                            return (
+                              <div key={p.id} className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                                <span className="font-medium text-foreground truncate flex-1">{p.name}</span>
+                                <span className="flex-shrink-0">x{qty}</span>
+                                <span className="flex-shrink-0 font-semibold text-foreground">£{(qty * (p.cost_price || 0)).toFixed(2)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
       </div>
