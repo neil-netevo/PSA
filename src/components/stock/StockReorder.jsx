@@ -81,6 +81,22 @@ export default function StockReorder() {
   const totalValuation = searchCatFiltered.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.cost_price || 0)), 0);
   const totalSellValue = searchCatFiltered.reduce((sum, p) => sum + ((p.stock_quantity || 0) * (p.sell_price || 0)), 0);
 
+  // Priority score: high sales + low stock = buy urgently
+  const getPriority = (p) => {
+    const stat = salesStats[p.id];
+    const qty30 = stat?.qty30 || 0;
+    const stock = p.stock_quantity || 0;
+    if (!stat || qty30 === 0) return null;
+    const dailyRate = qty30 / 30;
+    const daysLeft = dailyRate > 0 ? stock / dailyRate : 999;
+    if (daysLeft <= 7) return "critical";
+    if (daysLeft <= 21) return "high";
+    if (daysLeft <= 45) return "medium";
+    return "low";
+  };
+
+  const PRIORITY_LABEL = { critical: "🔴 <7d", high: "🟠 <3w", medium: "🟡 <6w", low: "🟢 ok" };
+
   const baseFiltered = cardFilter === FILTER_OUT      ? outOfStock
                     : cardFilter === FILTER_BELOW    ? needsReorder
                     : cardFilter === FILTER_HEALTHY  ? healthy
@@ -173,24 +189,6 @@ export default function StockReorder() {
     } finally { setCreatingOrder(false); }
     navigate("/parts-orders");
   };
-
-  // Priority score: high sales + low stock = buy urgently
-  const getPriority = (p) => {
-    const stat = salesStats[p.id];
-    const qty30 = stat?.qty30 || 0;
-    const stock = p.stock_quantity || 0;
-    const reorder = p.reorder_at || 0;
-    if (!stat || qty30 === 0) return null;
-    // Days of stock remaining based on 30-day sell rate
-    const dailyRate = qty30 / 30;
-    const daysLeft = dailyRate > 0 ? stock / dailyRate : 999;
-    if (daysLeft <= 7) return "critical";
-    if (daysLeft <= 21) return "high";
-    if (daysLeft <= 45) return "medium";
-    return "low";
-  };
-
-  const PRIORITY_LABEL = { critical: "🔴 <7d", high: "🟠 <3w", medium: "🟡 <6w", low: "🟢 ok" };
 
   const getSeverity = (p) => {
     const qty = p.stock_quantity || 0;
