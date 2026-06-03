@@ -245,9 +245,15 @@ export default function NotificationsPage() {
     return null;
   };
 
+  const handleClick = async (n) => {
+    setSelectedNotif(n);
+    if (!n.is_read) {
+      base44.entities.Notification.update(n.id, { is_read: true }).catch(() => {});
+    }
+  };
+
   const handleDoubleClick = async (n) => {
     const path = getNavigationPath(n);
-    // Mark as read on navigate
     if (!n.is_read) {
       base44.entities.Notification.update(n.id, { is_read: true }).catch(() => {});
     }
@@ -443,8 +449,9 @@ export default function NotificationsPage() {
                 return (
                   <div
                     key={n.id}
+                    onClick={() => handleClick(n)}
                     onDoubleClick={() => handleDoubleClick(n)}
-                    className={`grid grid-cols-12 gap-4 px-4 py-3 hover:bg-muted/60 transition-colors ${!n.is_read ? "bg-blue-500/5" : ""} ${selectedIds.has(n.id) ? "bg-blue-500/10" : ""} ${getNavigationPath(n) ? "cursor-pointer" : ""}`}
+                    className={`grid grid-cols-12 gap-4 px-4 py-3 hover:bg-muted/60 transition-colors cursor-pointer ${!n.is_read ? "bg-blue-500/5" : ""} ${selectedIds.has(n.id) ? "bg-blue-500/10" : ""} ${selectedNotif?.id === n.id ? "ring-1 ring-inset ring-primary/40" : ""}`}
                   >
                     <div className="col-span-1 flex items-center">
                       <input
@@ -508,6 +515,54 @@ export default function NotificationsPage() {
           </div>
         </div>
       </div>
+
+      {/* Notification Detail Modal */}
+      {selectedNotif && (() => {
+        const cfg = TYPE_CONFIG[selectedNotif.type] || TYPE_CONFIG.general;
+        const Icon = cfg.icon;
+        const path = getNavigationPath(selectedNotif);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setSelectedNotif(null)}>
+            <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-lg mx-4 p-6" onClick={e => e.stopPropagation()}>
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className={`h-10 w-10 rounded-lg flex items-center justify-center flex-shrink-0 ${cfg.bg}`}>
+                    <Icon className={`h-5 w-5 ${cfg.color}`} />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">{cfg.label}</p>
+                    <h2 className="text-base font-semibold text-foreground">{selectedNotif.title}</h2>
+                  </div>
+                </div>
+                <button onClick={() => setSelectedNotif(null)} className="text-muted-foreground hover:text-foreground ml-4 flex-shrink-0">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="bg-muted/50 rounded-lg p-4 mb-4">
+                <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">{selectedNotif.message}</p>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-muted-foreground mb-4">
+                {selectedNotif.created_date && <span>{format(new Date(selectedNotif.created_date), "dd/MM/yyyy HH:mm")}</span>}
+                {selectedNotif.user_email && <span>To: {selectedNotif.user_email}</span>}
+                {selectedNotif.acknowledged_by && <span className="text-green-600">Acknowledged</span>}
+              </div>
+              <div className="flex items-center gap-2 justify-end">
+                {!selectedNotif.acknowledged_by && (
+                  <Button variant="outline" size="sm" onClick={() => { acknowledge(selectedNotif); setSelectedNotif(null); }}>
+                    <Check className="h-4 w-4 mr-1" /> Acknowledge
+                  </Button>
+                )}
+                {path && (
+                  <Button size="sm" onClick={() => { navigate(path); setSelectedNotif(null); }}>
+                    Open →
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" onClick={() => setSelectedNotif(null)}>Close</Button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
