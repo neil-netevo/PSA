@@ -94,32 +94,39 @@ export default function StockReorder() {
     return groups;
   }, {});
 
+  const createOrderLine = (order, p) =>
+    base44.entities.PartsOrderLine.create({
+      order_id: order.id,
+      product_name: p.name,
+      description: p.sku ? `SKU: ${p.sku}` : "",
+      cost_price: p.cost_price || 0,
+      sell_price: p.sell_price || 0,
+      margin_percent: p.margin_percent || 0,
+      quantity: Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0)),
+      photo_url: p.photo_url || "",
+      product_id: p.id,
+      received: false,
+      invoiced: false,
+    });
+
+  const createOrderForVendorItems = async (vendor, items) => {
+    const res = await base44.functions.invoke("getNextPartsOrderNumber", {});
+    const order = await base44.entities.PartsOrder.create({
+      order_number: res.data.order_number,
+      supplier: vendor === "No Supplier" ? "" : vendor,
+      status: "draft",
+      notes: `Re-order for ${items.length} product(s) below reorder threshold`,
+    });
+    // Sequential to avoid rate limits
+    for (const p of items) {
+      await createOrderLine(order, p);
+    }
+  };
+
   const createPartsOrderForVendor = async (vendor, items) => {
     setCreatingOrder(true);
     try {
-      const res = await base44.functions.invoke("getNextPartsOrderNumber", {});
-      const orderNum = res.data.order_number;
-      const order = await base44.entities.PartsOrder.create({
-        order_number: orderNum,
-        supplier: vendor === "No Supplier" ? "" : vendor,
-        status: "draft",
-        notes: `Re-order for ${items.length} product(s) below reorder threshold`,
-      });
-      await Promise.all(items.map(p =>
-        base44.entities.PartsOrderLine.create({
-          order_id: order.id,
-          product_name: p.name,
-          description: p.sku ? `SKU: ${p.sku}` : "",
-          cost_price: p.cost_price || 0,
-          sell_price: p.sell_price || 0,
-          margin_percent: p.margin_percent || 0,
-          quantity: Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0)),
-          photo_url: p.photo_url || "",
-          product_id: p.id,
-          received: false,
-          invoiced: false,
-        })
-      ));
+      await createOrderForVendorItems(vendor, items);
     } finally {
       setCreatingOrder(false);
     }
@@ -131,29 +138,7 @@ export default function StockReorder() {
     setCreatingOrder(true);
     try {
       for (const [vendor, items] of Object.entries(vendorGroups)) {
-        const res = await base44.functions.invoke("getNextPartsOrderNumber", {});
-        const orderNum = res.data.order_number;
-        const order = await base44.entities.PartsOrder.create({
-          order_number: orderNum,
-          supplier: vendor === "No Supplier" ? "" : vendor,
-          status: "draft",
-          notes: `Re-order for ${items.length} product(s)`,
-        });
-        await Promise.all(items.map(p =>
-          base44.entities.PartsOrderLine.create({
-            order_id: order.id,
-            product_name: p.name,
-            description: p.sku ? `SKU: ${p.sku}` : "",
-            cost_price: p.cost_price || 0,
-            sell_price: p.sell_price || 0,
-            margin_percent: p.margin_percent || 0,
-            quantity: Math.max(1, (p.desired_stock_level || p.reorder_at || 1) - (p.stock_quantity || 0)),
-            photo_url: p.photo_url || "",
-            product_id: p.id,
-            received: false,
-            invoiced: false,
-          })
-        ));
+        await createOrderForVendorItems(vendor, items);
       }
     } finally {
       setCreatingOrder(false);
