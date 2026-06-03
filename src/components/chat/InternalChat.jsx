@@ -507,7 +507,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
   );
 
   const floatingPanel = (
-    <div className="bg-card border border-border rounded-xl shadow-2xl flex overflow-hidden w-full h-full min-h-0">
+    <div className="bg-card border border-border rounded-xl shadow-2xl flex w-full h-full" style={{ overflow: "hidden", minHeight: 0 }}>
       {/* Sidebar: channel list for floating */}
       <div className="w-36 flex flex-col border-r border-border bg-muted/40 flex-shrink-0 overflow-y-auto">
         {chatHeader}
@@ -557,7 +557,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
       </div>
 
       {/* Full message area for floating */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-background overflow-hidden">
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, overflow: "hidden", background: "var(--background)" }}>
         <div className="px-3 py-2.5 border-b border-border bg-card flex-shrink-0 flex items-center gap-2">
           {!isGeneral && dmUser ? (
             <div className="relative flex-shrink-0">
@@ -573,7 +573,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
           {!isGeneral && <span className="text-xs text-green-500 font-medium">● online</span>}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 space-y-3 min-h-0">
+        <div style={{ flex: 1, overflowY: "auto", padding: "12px", display: "flex", flexDirection: "column", gap: "12px", minHeight: 0 }}>
           {messages.length === 0 && (
             <p className="text-center text-xs text-muted-foreground mt-6">
               {isGeneral ? "No messages yet. Say hello! 👋" : `Start a conversation 👋`}
@@ -699,7 +699,7 @@ export default function InternalChat({ currentUser, chatPermission }) {
           )}
         </button>
       ) : (
-        <div style={{ width: 480, height: 460, position: "absolute", bottom: 0, left: 0 }}>
+        <div style={{ width: 480, height: 460, position: "absolute", bottom: 0, left: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
           {floatingPanel}
         </div>
       )}
