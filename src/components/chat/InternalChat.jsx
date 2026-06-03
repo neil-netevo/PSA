@@ -458,8 +458,8 @@ export default function InternalChat({ currentUser, chatPermission }) {
   );
 
   const messageArea = (
-    <div className="flex-1 flex flex-col min-w-0 bg-background">
-      <div className="flex-1 overflow-y-auto p-2 space-y-2 min-h-0">
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "8px", display: "flex", flexDirection: "column", gap: "8px", minHeight: 0 }}>
         {messages.length === 0 && (
           <p className="text-center text-[10px] text-muted-foreground mt-2">
             {isGeneral ? "No messages yet 👋" : `Start conversation 👋`}
@@ -627,14 +627,13 @@ export default function InternalChat({ currentUser, chatPermission }) {
       // Collapsed docked bar — stays in sidebar, drag to undock
       return createPortal(
         <button
-          className="select-none w-full flex items-center gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing transition-all"
+          className="select-none w-full flex items-center gap-2 px-3 py-2.5 cursor-pointer transition-all"
           style={{
             backgroundColor: flashingSender ? (flashOn ? flashingSender.color : "#ffffff") : myColor,
             color: flashingSender && !flashOn ? flashingSender.color : "#ffffff",
             boxShadow: flashingSender && flashOn ? `0 0 12px 3px ${flashingSender.color}88` : undefined,
           }}
-          onMouseDown={onMouseDown}
-          onClick={() => { if (!dragMovedRef.current) setMinimised(false); }}
+          onClick={() => setMinimised(false)}
         >
           <GripHorizontal className="h-3.5 w-3.5 opacity-60 flex-shrink-0" />
           <MessageSquare className="h-3.5 w-3.5 flex-shrink-0" />
@@ -656,10 +655,12 @@ export default function InternalChat({ currentUser, chatPermission }) {
     }
 
     return createPortal(
-      <div className="select-none flex flex-col w-full h-full">
+      <div className="select-none flex flex-col w-full h-full overflow-hidden">
         {chatHeader}
         {channelList}
-        {messageArea}
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          {messageArea}
+        </div>
       </div>,
       dockTarget
     );
