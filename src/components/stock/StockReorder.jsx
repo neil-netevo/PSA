@@ -26,6 +26,8 @@ export default function StockReorder() {
   const [salesStats, setSalesStats] = useState({});
   const [loadingStats, setLoadingStats] = useState(false);
   const [sortBy, setSortBy] = useState("priority"); // "priority" | "sold30" | "daysLeft" | "name"
+  const [refreshingPrices, setRefreshingPrices] = useState(false);
+  const [priceRefreshResult, setPriceRefreshResult] = useState(null); // { updated, skipped, errors }
 
   const load = async () => {
     setLoading(true);
@@ -202,6 +204,56 @@ export default function StockReorder() {
     navigate("/parts-orders");
   };
 
+  // Refresh supplier prices by scraping each supplier's URL for products in current view
+  const refreshSupplierPrices = async () => {
+    setRefreshingPrices(true);
+    setPriceRefreshResult(null);
+    let updated = 0, skipped = 0, errors = 0;
+
+    // Collect all products with at least one supplier URL
+    const toRefresh = tracked.filter(p =>
+      (p.suppliers || []).some(s => s.url)
+    );
+
+    for (const p of toRefresh) {
+      const updatedSuppliers = [...(p.suppliers || [])];
+      let changed = false;
+
+      for (let i = 0; i < updatedSuppliers.length; i++) {
+        const s = updatedSuppliers[i];
+        if (!s.url) continue;
+        try {
+          const res = await base44.functions.invoke("scrapeProductUrl", { url: s.url });
+          const price = res.data?.data?.cost_price;
+          if (price && price > 0) {
+            updatedSuppliers[i] = { ...s, cost_price: price };
+            changed = true;
+          } else {
+            skipped++;
+          }
+        } catch {
+          errors++;
+        }
+      }
+
+      if (changed) {
+        // Also sync top-level cost_price to preferred supplier's price
+        const preferred = updatedSuppliers.find(s => s.is_preferred) || updatedSuppliers[0];
+        await base44.entities.Product.update(p.id, {
+          suppliers: updatedSuppliers,
+          cost_price: preferred?.cost_price || p.cost_price,
+        });
+        updated++;
+      }
+    }
+
+    setPriceRefreshResult({ updated, skipped, errors, total: toRefresh.length });
+    setRefreshingPrices(false);
+    // Reload products to reflect new prices
+    const prods = await base44.entities.Product.list(undefined, 5000);
+    setProducts(prods);
+  };
+
   const createAllOrders = async () => {
     if (!selectedProducts.length) return;
     setCreatingOrder(true);
@@ -322,7 +374,23 @@ export default function StockReorder() {
         <Button variant="outline" size="sm" onClick={load} className="gap-1.5 h-8 ml-auto">
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </Button>
+        <Button variant="outline" size="sm" onClick={refreshSupplierPrices} disabled={refreshingPrices}
+          className="gap-1.5 h-8 border-amber-400 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/20 whitespace-nowrap"
+          title="Scrape supplier URLs to update cost prices">
+          {refreshingPrices ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          {refreshingPrices ? "Refreshing prices..." : "Refresh Supplier Prices"}
+        </Button>
       </div>
+      {priceRefreshResult && (
+        <div className={`flex-shrink-0 flex items-center gap-3 px-3 py-2 rounded-lg text-xs border ${priceRefreshResult.errors > 0 ? "bg-red-50 border-red-200 text-red-700" : "bg-green-50 border-green-200 text-green-700"}`}>
+          <span className="font-medium">Price refresh complete:</span>
+          <span>{priceRefreshResult.updated} product{priceRefreshResult.updated !== 1 ? "s" : ""} updated</span>
+          {priceRefreshResult.skipped > 0 && <span className="text-muted-foreground">· {priceRefreshResult.skipped} no price found</span>}
+          {priceRefreshResult.errors > 0 && <span className="text-red-600">· {priceRefreshResult.errors} error{priceRefreshResult.errors !== 1 ? "s" : ""}</span>}
+          {priceRefreshResult.total === 0 && <span className="text-muted-foreground">— No products have supplier URLs set. Add URLs in the Suppliers section of each product.</span>}
+          <button onClick={() => setPriceRefreshResult(null)} className="ml-auto text-muted-foreground hover:text-foreground">✕</button>
+        </div>
+      )}
 
       {/* Main content: split pane when orders selected, full-width list otherwise */}
       <div className="flex-1 overflow-hidden flex gap-3 min-h-0">
