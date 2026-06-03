@@ -372,7 +372,9 @@ export default function Tickets() {
   }, [filtered, groupBy]);
 
   const boardStatusesKey = typeFilter !== "All" && ["Workshop Repair"].includes(typeFilter) ? "workshop" : "all";
-  const defaultBoardStatuses = boardStatusesKey === "workshop" ? WORKSHOP_STATUSES : ALL_STATUSES;
+  // Include any statuses on real tickets that aren't in the predefined list
+  const extraStatuses = [...new Set(tickets.map(t => t.status).filter(s => s && !ALL_STATUSES.includes(s)))];
+  const defaultBoardStatuses = boardStatusesKey === "workshop" ? WORKSHOP_STATUSES : [...ALL_STATUSES, ...extraStatuses];
   const boardOrderPrefKey = `boardColOrder_${boardStatusesKey}`;
   const boardColOrder = ticketPrefs[boardOrderPrefKey] || defaultBoardStatuses;
   const setBoardColOrder = (v) => setTicketPref(boardOrderPrefKey, v);
