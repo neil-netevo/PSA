@@ -41,6 +41,7 @@ import NewTicket from "@/pages/NewTicket";
 import NewInvoice from "@/pages/NewInvoice";
 import Notifications from "@/pages/Notifications";
 import AIAnalyst from "@/pages/AIAnalyst";
+import StockControl from "@/pages/StockControl";
 
 
 function AuthenticatedApp() {
@@ -113,6 +114,7 @@ function AuthenticatedApp() {
         <Route path="/campaigns" element={<Campaigns />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/ai-analyst" element={<AIAnalyst />} />
+        <Route path="/stock-control" element={<StockControl />} />
 
       </Route>
       <Route path="/cli-receive" element={<CLIReceive />} />
