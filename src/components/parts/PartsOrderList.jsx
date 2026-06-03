@@ -4,14 +4,16 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Plus, Edit2, CheckCircle2, Trash2, ChevronDown, ChevronUp, ExternalLink, Loader2, Package, TicketIcon } from 'lucide-react';
+import { Plus, Edit2, CheckCircle2, Trash2, ChevronDown, ChevronUp, ExternalLink, Loader2, Package, TicketIcon, PackageCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PartsOrderForm from './PartsOrderForm';
+import ReceivePartsModal from './ReceivePartsModal';
 
 const STATUS_COLORS = {
   draft: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
   approved: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
   ordered: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300',
+  partially_received: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300',
   received: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
 };
 const STATUS_STEPS = ['draft', 'approved', 'ordered', 'received'];
@@ -94,6 +96,7 @@ export default function PartsOrderList() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [autoCreated, setAutoCreated] = useState(false);
+  const [receivingOrderId, setReceivingOrderId] = useState(null);
 
   const loadOrders = useCallback(async () => {
     const data = await base44.entities.PartsOrder.list('-created_date', 200);
@@ -384,6 +387,12 @@ export default function PartsOrderList() {
                   onClick={() => { setSelectedOrderId(order.id); setShowForm(true); }}>
                   <Edit2 className="h-3.5 w-3.5" /> Edit Lines
                 </Button>
+                {['ordered', 'partially_received', 'received'].includes(order.status) && lines.length > 0 && (
+                  <Button variant="outline" size="sm" className="gap-1.5 text-green-700 border-green-300 hover:bg-green-50 dark:hover:bg-green-900/20"
+                    onClick={() => setReceivingOrderId(order.id)}>
+                    <PackageCheck className="h-3.5 w-3.5" /> Receive Parts
+                  </Button>
+                )}
                 <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground"
                   onClick={() => setExpandedMeta(m => ({ ...m, [order.id]: !m[order.id] }))}>
                   {isMetaExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -413,6 +422,20 @@ export default function PartsOrderList() {
           onSave={async () => { await loadOrders(); setShowForm(false); setSelectedOrderId(null); }}
         />
       )}
+
+      {receivingOrderId && (() => {
+        const order = orders.find(o => o.id === receivingOrderId);
+        const lines = orderLines[receivingOrderId] || [];
+        if (!order) return null;
+        return (
+          <ReceivePartsModal
+            order={order}
+            lines={lines}
+            onClose={() => setReceivingOrderId(null)}
+            onSaved={async () => { await loadOrders(); setReceivingOrderId(null); }}
+          />
+        );
+      })()}
     </div>
   );
 }
