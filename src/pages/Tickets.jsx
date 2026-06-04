@@ -517,6 +517,7 @@ export default function Tickets() {
                 {orderedBoardStatuses.filter(status => baseFiltered.some(t => t.status === status)).map((status, index) => {
                   const col = baseFiltered.filter(t => t.status === status);
                   const sc = statusColors[status] || "slate";
+                  const scHex = statusHexColors[status];
                   const isEmpty = col.length === 0;
                   const isHidden = hiddenGroups.includes(status);
                   const isMinimised = isEmpty && !isHidden;
@@ -541,8 +542,8 @@ export default function Tickets() {
                                   <GripVertical className="h-3 w-3" />
                                 </div>
                                 <span
-                                  className={`text-xs font-semibold text-${sc}-500`}
-                                  style={{ writingMode: "vertical-rl", textOrientation: "mixed", transform: "rotate(180deg)", whiteSpace: "nowrap", maxHeight: 110, overflow: "hidden" }}
+                                  className={`text-xs font-semibold ${scHex ? "" : `text-${sc}-500`}`}
+                                  style={{ writingMode: "vertical-rl", textOrientation: "mixed", transform: "rotate(180deg)", whiteSpace: "nowrap", maxHeight: 110, overflow: "hidden", ...(scHex ? { color: scHex } : {}) }}
                                 >
                                   {status}
                                 </span>
@@ -559,7 +560,7 @@ export default function Tickets() {
                                   <div {...drag.dragHandleProps} className="cursor-grab text-muted-foreground hover:text-foreground flex-shrink-0">
                                     <GripVertical className="h-3.5 w-3.5" />
                                   </div>
-                                  <span className={`text-xs font-semibold text-${sc}-500 truncate`}>{status}</span>
+                                  <span className={`text-xs font-semibold truncate ${scHex ? "" : `text-${sc}-500`}`} style={scHex ? { color: scHex } : {}}>{status}</span>
                                 </div>
                                 <div className="flex items-center gap-1 flex-shrink-0">
                                   <span className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{col.length}</span>

@@ -18,6 +18,24 @@ const PRIORITY_COLORS = {
   Low: "text-blue-500 bg-blue-500/10 border-blue-500/20",
 };
 
+const STATUS_FALLBACK_COLORS = {
+  New: "text-blue-600 bg-blue-500/10 border-blue-500/20",
+  Assigned: "text-purple-600 bg-purple-500/10 border-purple-500/20",
+  Resolved: "text-green-600 bg-green-500/10 border-green-500/20",
+  Closed: "text-slate-500 bg-slate-500/10 border-slate-500/20",
+  Escalated: "text-red-600 bg-red-500/10 border-red-500/20",
+  "Waiting on Client": "text-yellow-600 bg-yellow-500/10 border-yellow-500/20",
+  "Waiting for Client": "text-yellow-600 bg-yellow-500/10 border-yellow-500/20",
+  "Waiting for Parts": "text-purple-600 bg-purple-500/10 border-purple-500/20",
+  "In Diagnosis": "text-orange-600 bg-orange-500/10 border-orange-500/20",
+  "Repair in Progress": "text-purple-600 bg-purple-500/10 border-purple-500/20",
+  "QC Testing": "text-cyan-600 bg-cyan-500/10 border-cyan-500/20",
+  "Ready for Collection": "text-green-600 bg-green-500/10 border-green-500/20",
+  "Awaiting Parts": "text-yellow-600 bg-yellow-500/10 border-yellow-500/20",
+  "Awaiting Device": "text-slate-500 bg-slate-500/10 border-slate-500/20",
+  "In Progress": "text-blue-600 bg-blue-500/10 border-blue-500/20",
+};
+
 function hexToRgba(hex, alpha) {
   const h = hex.replace("#", "");
   const r = parseInt(h.substring(0, 2), 16);
@@ -133,7 +151,7 @@ export default function GroupedTicketList({
         className: "text-xs font-semibold px-2 py-0.5 rounded-full border",
       };
     }
-    const tailwind = PRIORITY_COLORS[key];
+    const tailwind = PRIORITY_COLORS[key] || STATUS_FALLBACK_COLORS[key];
     return {
       style: {},
       className: `text-xs font-semibold px-2 py-0.5 rounded-full border ${tailwind || "text-muted-foreground bg-muted border-border"}`,
@@ -217,7 +235,7 @@ export default function GroupedTicketList({
     if (col.key === "ticket_type") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{t.ticket_type}</span></td>;
     if (col.key === "client_id") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{getClientName(t.client_id)}</td>;
     if (col.key === "assigned_to") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{t.assigned_to || "-"}</td>;
-    if (col.key === "status") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><StatusBadge status={t.status} /></td>;
+    if (col.key === "status") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><StatusBadge status={t.status} hexColor={statusColors[t.status]} /></td>;
     if (col.key === "priority") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><PriorityBadge priority={t.priority} /></td>;
     if (col.key === "sla_due_date") return (
       <td key={col.key} style={style} className={`px-4 ${py} text-xs truncate`}>

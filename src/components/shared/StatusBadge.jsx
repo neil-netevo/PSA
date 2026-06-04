@@ -35,7 +35,16 @@ export const PriorityBadge = React.memo(({ priority }) => {
   );
 });
 
-export const StatusBadge = React.memo(({ status }) => {
+export const StatusBadge = React.memo(({ status, hexColor }) => {
+  if (hexColor) {
+    const r = parseInt(hexColor.slice(1,3),16), g = parseInt(hexColor.slice(3,5),16), b = parseInt(hexColor.slice(5,7),16);
+    return (
+      <span style={{ backgroundColor: `rgba(${r},${g},${b},0.15)`, color: hexColor, border: `1px solid rgba(${r},${g},${b},0.3)` }}
+        className="px-2 py-0.5 rounded text-xs font-medium">
+        {status}
+      </span>
+    );
+  }
   const color = statusColors[status] || 'slate';
   return (
     <span className={`px-2 py-0.5 rounded text-xs bg-${color}-500/20 text-${color}-600`}>
