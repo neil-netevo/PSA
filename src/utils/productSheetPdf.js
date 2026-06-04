@@ -17,12 +17,13 @@ export async function printProductSheet(product, categoryName, logoUrl) {
     product.vendor       ? ['Vendor',     product.vendor]       : null,
     product.sku          ? ['SKU',        product.sku]          : null,
     product.barcode      ? ['Barcode',    product.barcode]      : null,
+    product.location     ? ['Location',   product.location]     : null,
   ].filter(Boolean);
 
   const metaHtml = metaRows.map(([label, value]) => `
     <tr>
-      <td style="color:#6b7280; padding:8px 0; border-bottom:1px solid #e5e7eb; font-size:14px; width:40%;">${label}</td>
-      <td style="font-weight:600; padding:8px 0; border-bottom:1px solid #e5e7eb; font-size:14px; color:#111;">${value}</td>
+      <td style="color:#6b7280; padding:6px 0; border-bottom:1px solid #e5e7eb; font-size:13px; width:38%;">${label}</td>
+      <td style="font-weight:600; padding:6px 0; border-bottom:1px solid #e5e7eb; font-size:13px; color:#111827;">${value}</td>
     </tr>
   `).join('');
 
@@ -38,38 +39,144 @@ export async function printProductSheet(product, categoryName, logoUrl) {
       body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       @page { margin: 0; size: A4 portrait; }
     }
-    .page { width: 210mm; min-height: 297mm; display: flex; flex-direction: column; }
-    .header { background: #1e3a8a; padding: 24px 36px; display: flex; justify-content: space-between; align-items: center; }
+    .page {
+      width: 210mm;
+      height: 297mm;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    /* ── Header ── */
+    .header {
+      background: #1e3a8a;
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .company-name { color: #fff; font-size: 18px; font-weight: bold; margin-bottom: 3px; }
+    .company-sub  { color: #bfdbfe; font-size: 11px; line-height: 1.5; }
     .header-right { text-align: right; }
-    .company-name { color: #fff; font-size: 20px; font-weight: bold; margin-bottom: 4px; }
-    .company-sub { color: #bfdbfe; font-size: 12px; line-height: 1.6; }
-    .sheet-label { color: #bfdbfe; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
-    .sheet-date { color: #bfdbfe; font-size: 12px; }
-    .name-bar { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 20px 36px; }
-    .product-name { font-size: 26px; font-weight: bold; color: #1e3a8a; margin-bottom: 8px; }
-    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
-    .badge { font-size: 12px; padding: 3px 12px; border-radius: 20px; font-weight: 600; }
+    .sheet-label  { color: #bfdbfe; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 3px; }
+    .sheet-date   { color: #fff; font-size: 12px; font-weight: 600; }
+    .sheet-ref    { color: #bfdbfe; font-size: 11px; margin-top: 3px; }
+    /* ── Name bar ── */
+    .name-bar {
+      background: #f8fafc;
+      border-bottom: 2px solid #1e3a8a;
+      padding: 12px 28px;
+      flex-shrink: 0;
+    }
+    .product-name { font-size: 22px; font-weight: bold; color: #1e3a8a; margin-bottom: 6px; line-height: 1.2; }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .badge { font-size: 11px; padding: 2px 10px; border-radius: 20px; font-weight: 600; }
     .badge-blue { background: #dbeafe; color: #1e40af; }
     .badge-grey { background: #f1f5f9; color: #475569; }
-    .body { display: flex; flex: 1; }
-    .left { width: 200px; flex-shrink: 0; padding: 28px 24px 28px 36px; border-right: 1px solid #e2e8f0; }
-    .product-img { width: 100%; height: 180px; object-fit: contain; border-radius: 8px; border: 1px solid #e5e7eb; background: #f9fafb; display: block; }
-    .img-placeholder { width: 100%; height: 180px; border-radius: 8px; border: 1px solid #e5e7eb; background: #f3f4f6; display: flex; align-items: center; justify-content: center; color: #9ca3af; font-size: 13px; }
-    .price-box { margin-top: 20px; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
-    .price-header { background: #1e3a8a; padding: 8px 14px; color: #bfdbfe; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
-    .price-body { padding: 14px; background: #fff; }
-    .price-ex { font-size: 38px; font-weight: bold; color: #111; line-height: 1; }
-    .price-ex-label { color: #9ca3af; font-size: 12px; margin-top: 4px; }
-    .price-inc-row { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
-    .price-inc-label { color: #6b7280; font-size: 12px; }
-    .price-inc-val { font-size: 17px; font-weight: 600; color: #374151; }
-    .right { flex: 1; padding: 28px 36px 28px 24px; }
-    .section-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #9ca3af; margin-bottom: 10px; }
-    .description { font-size: 14px; color: #374151; line-height: 1.8; margin-bottom: 28px; }
+    /* ── Body ── */
+    .body { display: flex; flex: 1; overflow: hidden; }
+    /* Left column */
+    .left {
+      width: 185px;
+      flex-shrink: 0;
+      padding: 20px 18px 20px 28px;
+      border-right: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .product-img {
+      width: 100%;
+      height: 155px;
+      object-fit: contain;
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      display: block;
+    }
+    .img-placeholder {
+      width: 100%;
+      height: 155px;
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
+      background: #f3f4f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #9ca3af;
+      font-size: 12px;
+    }
+    /* Price box */
+    .price-box { border: 1.5px solid #1e3a8a; border-radius: 8px; overflow: hidden; }
+    .price-header {
+      background: #1e3a8a;
+      padding: 6px 12px;
+      color: #bfdbfe;
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .price-body { padding: 12px; background: #fff; }
+    .price-ex {
+      font-size: 30px;
+      font-weight: bold;
+      color: #111827;
+      line-height: 1;
+      letter-spacing: -0.5px;
+    }
+    .price-ex-label { color: #6b7280; font-size: 11px; margin-top: 3px; }
+    .price-divider { border: none; border-top: 1px solid #e5e7eb; margin: 10px 0; }
+    .price-inc-label { color: #6b7280; font-size: 11px; margin-bottom: 2px; }
+    .price-inc-val { font-size: 18px; font-weight: 700; color: #1e3a8a; }
+    .price-vat-note { font-size: 10px; color: #9ca3af; margin-top: 2px; }
+    /* Stock info */
+    .stock-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px 12px;
+      background: #f8fafc;
+    }
+    .stock-label { font-size: 10px; color: #9ca3af; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .stock-val { font-size: 16px; font-weight: 700; color: #111827; }
+    .stock-unit { font-size: 11px; color: #6b7280; font-weight: 400; }
+    /* Right column */
+    .right {
+      flex: 1;
+      padding: 20px 28px 20px 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #9ca3af;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 4px;
+    }
+    .description {
+      font-size: 13px;
+      color: #374151;
+      line-height: 1.7;
+    }
     .specs-table { width: 100%; border-collapse: collapse; }
-    .footer { border-top: 3px solid #1e3a8a; padding: 12px 36px; display: flex; justify-content: space-between; align-items: center; background: #f8fafc; }
-    .footer-text { color: #6b7280; font-size: 11px; }
-    .footer-url { color: #1e3a8a; font-size: 11px; font-weight: 600; }
+    /* Footer */
+    .footer {
+      border-top: 3px solid #1e3a8a;
+      padding: 10px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+      flex-shrink: 0;
+    }
+    .footer-text { color: #6b7280; font-size: 10px; }
+    .footer-url  { color: #1e3a8a; font-size: 11px; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -77,7 +184,9 @@ export async function printProductSheet(product, categoryName, logoUrl) {
     <!-- Header -->
     <div class="header">
       <div>
-        ${logoUrl ? `<img src="${logoUrl}" style="height:60px; display:block; margin-bottom:8px;" />` : `<div class="company-name">ClickIT Group Ltd</div>`}
+        ${logoUrl
+          ? `<img src="${logoUrl}" style="height:48px; display:block; margin-bottom:6px;" />`
+          : `<div class="company-name">ClickIT Group Ltd</div>`}
         <div class="company-sub">
           11 Brook Square, Rugeley, Staffs WS15 2DU<br>
           Tel: 01543 755 030 &nbsp;·&nbsp; contact@clickitgroup.co.uk
@@ -86,7 +195,7 @@ export async function printProductSheet(product, categoryName, logoUrl) {
       <div class="header-right">
         <div class="sheet-label">Product Sheet</div>
         <div class="sheet-date">${today}</div>
-        ${product.product_id ? `<div style="color:#bfdbfe; font-size:12px; margin-top:4px;">Ref: ${product.product_id}</div>` : ''}
+        ${product.product_id ? `<div class="sheet-ref">Ref: ${product.product_id}</div>` : ''}
       </div>
     </div>
 
@@ -102,35 +211,45 @@ export async function printProductSheet(product, categoryName, logoUrl) {
 
     <!-- Body -->
     <div class="body">
-      <!-- Left col -->
+      <!-- Left column -->
       <div class="left">
         ${product.photo_url
           ? `<img src="${product.photo_url}" class="product-img" />`
-          : `<div class="img-placeholder">No Image</div>`
-        }
-        <!-- Price -->
+          : `<div class="img-placeholder">No Image</div>`}
+
+        <!-- Price box -->
         <div class="price-box">
           <div class="price-header">Sell Price</div>
           <div class="price-body">
             <div class="price-ex">£${sellPrice.toFixed(2)}</div>
             <div class="price-ex-label">ex. VAT</div>
-            <div class="price-inc-row">
-              <span class="price-inc-label">Inc. VAT (${vatRate}%)</span>
-              <span class="price-inc-val">£${priceIncVat.toFixed(2)}</span>
-            </div>
+            <hr class="price-divider" />
+            <div class="price-inc-label">Inc. VAT (${vatRate}%)</div>
+            <div class="price-inc-val">£${priceIncVat.toFixed(2)}</div>
+            <div class="price-vat-note">VAT @ ${vatRate}% = £${(priceIncVat - sellPrice).toFixed(2)}</div>
           </div>
         </div>
+
+        ${product.maintain_stock !== false && product.stock_quantity !== undefined ? `
+        <div class="stock-box">
+          <div class="stock-label">Stock</div>
+          <div class="stock-val">${product.stock_quantity ?? 0} <span class="stock-unit">in stock</span></div>
+        </div>` : ''}
       </div>
 
-      <!-- Right col -->
+      <!-- Right column -->
       <div class="right">
         ${description ? `
-          <div class="section-label">Description</div>
-          <div class="description">${description}</div>
+          <div>
+            <div class="section-label">Description</div>
+            <div class="description">${description}</div>
+          </div>
         ` : ''}
         ${metaHtml ? `
-          <div class="section-label">Specifications</div>
-          <table class="specs-table">${metaHtml}</table>
+          <div>
+            <div class="section-label">Specifications</div>
+            <table class="specs-table">${metaHtml}</table>
+          </div>
         ` : ''}
       </div>
     </div>
@@ -147,6 +266,5 @@ export async function printProductSheet(product, categoryName, logoUrl) {
   const win = window.open('', '_blank');
   win.document.write(html);
   win.document.close();
-  // Auto-trigger print dialog after content loads
   win.onload = () => win.print();
 }
