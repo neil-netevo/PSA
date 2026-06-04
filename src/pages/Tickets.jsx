@@ -251,7 +251,7 @@ export default function Tickets() {
   const [thirdPartyRepairTicketIds, setThirdPartyRepairTicketIds] = useState(new Set());
 
   useEffect(() => {
-    base44.entities.StatusConfig.list().then(configs => {
+    base44.entities.StatusConfig.filter({ category: { $in: ["Workshop", "RMM/Service"] } }).then(configs => {
       const map = {};
       configs.forEach(c => { if (c.name && c.color) map[c.name] = c.color; });
       setStatusHexColors(map);
