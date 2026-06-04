@@ -6,6 +6,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <link rel="manifest" href="/manifest.json" />
     <title>Base44 APP</title>
+    <!-- Unregister stale service workers and clear caches BEFORE any module loads.
+         A cached SW can serve old React chunks, causing "Cannot read properties of null (reading 'useState')". -->
+    <script>
+      (function() {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function(regs) {
+            regs.forEach(function(reg) { reg.unregister(); });
+          });
+        }
+        if ('caches' in window) {
+          caches.keys().then(function(names) {
+            names.forEach(function(name) { caches.delete(name); });
+          });
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
