@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     const companyWebsite = co.company_website || '';
     const companyReg = co.company_reg_number || '';
     const companyVat = co.company_vat_number || '';
-    const logoUrl = co.company_logo_url || '';
+    const logoUrl = co.company_logo_url || 'https://clickitgroup.co.uk/design24/wp-content/uploads/2024/06/x240x120-logo-01.png.pagespeed.ic.7yR2hw3HY6.png';
 
     // Sort invoices by date descending
     invoices.sort((a, b) => (b.invoice_date || '').localeCompare(a.invoice_date || ''));
@@ -85,9 +85,7 @@ Deno.serve(async (req) => {
 
     const statementDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
-    const logoHtml = logoUrl
-      ? `<img src="${logoUrl}" alt="Logo" style="max-height:60px;max-width:180px;object-fit:contain;display:block;" />`
-      : `<div style="font-size:22px;font-weight:800;color:#1e3a5f;">${companyName}</div>`;
+    const logoHtml = `<img src="${logoUrl}" alt="${companyName}" style="max-height:70px;max-width:200px;object-fit:contain;display:block;" />`;
 
     const html = `<!DOCTYPE html>
 <html>
