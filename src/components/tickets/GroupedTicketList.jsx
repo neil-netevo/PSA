@@ -30,10 +30,10 @@ export default function GroupedTicketList({
   groupedData, visibleColumns, py, selected, toggleSelect, toggleAll, filteredCount,
   sortField, sortDir, handleSort, getClientName, isSLABreached, setWidth,
   setEditTicket, setShowModal, clients, loading, groupBy,
-  hiddenGroups, onToggleHideGroup
+  hiddenGroups, onToggleHideGroup, statusHexColors = {}
 }) {
   const navigate = useNavigate();
-  const [statusColors, setStatusColors] = useState({});
+  const statusColors = statusHexColors;
   const [collapsed, setCollapsed] = useState({});
   const [partsFilter, setPartsFilter] = useState({}); // groupKey -> boolean
   const [page, setPage] = useState(0);
@@ -46,14 +46,6 @@ export default function GroupedTicketList({
     try { return JSON.parse(localStorage.getItem(`tickets_groupSort_${groupBy}`) || "{}"); } catch { return {}; }
   });
   const PAGE_SIZE = 100;
-
-  useEffect(() => {
-    base44.entities.StatusConfig.list().then(configs => {
-      const map = {};
-      configs.forEach(c => { if (c.name && c.color) map[c.name] = c.color; });
-      setStatusColors(map);
-    }).catch(() => {});
-  }, []);
 
   useEffect(() => {
     base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders);
@@ -264,7 +256,7 @@ export default function GroupedTicketList({
                   <Draggable key={group.key} draggableId={group.key} index={index}>
                     {(drag, snapshot) => (
                       <>
-                        <tr key={`group-${group.key}`} className={`border-b border-border ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-400/50" : ""}`} ref={drag.innerRef} {...drag.draggableProps}>
+                        <tr key={`group-${group.key}`} className={`border-b border-border ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-400/50" : ""}`} ref={drag.innerRef} {...drag.draggableProps} style={{ ...drag.draggableProps.style }}>
                           <td className="px-4 py-1.5 w-10" style={getGroupFirstCellStyle(group.key)} onClick={e => e.stopPropagation()}>
                             <input
                               type="checkbox"

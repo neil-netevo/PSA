@@ -246,6 +246,15 @@ export default function Tickets() {
 
   const priorityColors = { Critical: "red", High: "orange", Normal: "slate", Medium: "yellow", Low: "blue" };
   const statusColors = { New: "blue", Assigned: "purple", Resolved: "green", Escalated: "red", "Waiting on Client": "yellow", "In Diagnosis": "orange", "Repair in Progress": "purple", "QC Testing": "cyan", "Ready for Collection": "green", "Awaiting Parts": "yellow", "Awaiting Device": "slate" };
+  const [statusHexColors, setStatusHexColors] = useState({});
+
+  useEffect(() => {
+    base44.entities.StatusConfig.list().then(configs => {
+      const map = {};
+      configs.forEach(c => { if (c.name && c.color) map[c.name] = c.color; });
+      setStatusHexColors(map);
+    }).catch(() => {});
+  }, []);
 
   const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
 
@@ -800,6 +809,7 @@ export default function Tickets() {
           groupBy={groupBy}
           hiddenGroups={hiddenGroups}
           onToggleHideGroup={toggleHideGroup}
+          statusHexColors={statusHexColors}
         />
       </div>
       </div>
