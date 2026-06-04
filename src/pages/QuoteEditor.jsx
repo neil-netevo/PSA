@@ -89,13 +89,18 @@ export default function QuoteEditor() {
     },
     onSuccess: (savedQuote, variables) => {
       // Merge savedQuote with the variables we sent to preserve nested properties (layout, compact_mode)
+      // Use id-based matching so newly added items are never dropped
+      const varSectionsById = Object.fromEntries((variables.sections || []).map(s => [s.id, s]));
       const mergedQuote = {
         ...savedQuote,
-        sections: (savedQuote.sections || []).map((s, idx) => ({
-          ...s,
-          ...(variables.sections?.[idx] || {}),
-          show_images: (variables.sections?.[idx]?.show_images) !== false,
-        }))
+        sections: (savedQuote.sections || []).map((s) => {
+          const varSec = varSectionsById[s.id];
+          return {
+            ...s,
+            ...(varSec || {}),
+            show_images: varSec ? varSec.show_images !== false : s.show_images !== false,
+          };
+        })
       };
       queryClient.setQueryData(["quote", id], mergedQuote);
       setLocalQuoteOverride(mergedQuote);
