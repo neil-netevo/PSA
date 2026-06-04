@@ -17,10 +17,19 @@ async function boot() {
     await Promise.all(names.map(name => caches.delete(name)));
   }
 
-  // If React hooks are not available, the module cache is stale — reload
-  if (typeof React?.useState !== 'function') {
-    window.location.reload(true);
-    return;
+  // If React or its hooks are not available, the module cache is stale — hard reload once
+  const reactBroken = !React || typeof React.useState !== 'function' || typeof React.useEffect !== 'function';
+  if (reactBroken) {
+    const alreadyReloaded = sessionStorage.getItem('__react_reload');
+    if (!alreadyReloaded) {
+      sessionStorage.setItem('__react_reload', '1');
+      window.location.reload(true);
+      return;
+    }
+    // If still broken after reload, clear the flag and continue (don't infinite loop)
+    sessionStorage.removeItem('__react_reload');
+  } else {
+    sessionStorage.removeItem('__react_reload');
   }
 
   restoreUserPreferences();
