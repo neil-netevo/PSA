@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, Loader2 } from "lucide-react";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { formatDate } from "@/lib/utils";
@@ -34,6 +34,7 @@ export default function ClientDetail() {
   const [invoiceSort, setInvoiceSort] = useState({ col: "invoice_date", dir: "desc" });
   const [assetSort, setAssetSort] = useState({ col: "created_date", dir: "desc" });
   const [showTakePayment, setShowTakePayment] = useState(false);
+  const [generatingStatement, setGeneratingStatement] = useState(false);
   const [clientFinancials, setClientFinancials] = useState({ credit: 0, outstanding: 0 });
   const [recurringSchedules, setRecurringSchedules] = useState([]);
   const [showRecurringModal, setShowRecurringModal] = useState(false);
@@ -247,6 +248,17 @@ export default function ClientDetail() {
 
         {/* Row 3: Action buttons */}
         <div className="flex items-center gap-1.5 flex-wrap">
+          <Button variant="outline" disabled={generatingStatement} onClick={async () => {
+            setGeneratingStatement(true);
+            const res = await base44.functions.invoke("generateInvoiceStatement", { client_id: client.id });
+            setGeneratingStatement(false);
+            const link = document.createElement("a");
+            link.href = res.data.pdf_data;
+            link.download = `statement-${client.company_name?.replace(/\s+/g, "-") || client.id}.pdf`;
+            link.click();
+          }} className="h-7 text-xs">
+            {generatingStatement ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Download className="h-3 w-3 mr-1" />} Statement
+          </Button>
           <Button variant="outline" onClick={() => setShowTakePayment(true)} className="border-green-600 text-green-700 hover:bg-green-50 h-7 text-xs">
             <CreditCard className="h-3 w-3 mr-1" /> Payment
           </Button>
