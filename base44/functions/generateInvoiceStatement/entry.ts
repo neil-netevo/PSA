@@ -33,9 +33,13 @@ Deno.serve(async (req) => {
 
     const companyName = co.company_name || 'Your Company';
     const companyAddress = (co.company_address || '').replace(/\n/g, '<br>');
+    const companyPostcode = co.company_postcode || '';
     const companyPhone = co.company_phone || '';
     const companyEmail = co.company_email || '';
+    const companySupportEmail = co.company_support_email || companyEmail;
     const companyWebsite = co.company_website || '';
+    const companyFacebook = co.company_facebook || '';
+    const companyLinkedIn = co.company_linkedin || '';
     const companyReg = co.company_reg_number || '';
     const companyVat = co.company_vat_number || '';
     const logoUrl = co.company_logo_url || 'https://clickitgroup.co.uk/design24/wp-content/uploads/2024/06/x240x120-logo-01.png.pagespeed.ic.7yR2hw3HY6.png';
@@ -105,10 +109,11 @@ Deno.serve(async (req) => {
       ${logoHtml}
       <div style="margin-top:10px;color:#94a3b8;font-size:11px;line-height:1.7;">
         ${companyAddress ? `<div>${companyAddress}</div>` : ''}
+        ${companyPostcode ? `<div>${companyPostcode}</div>` : ''}
         ${companyPhone ? `<div>Tel: ${companyPhone}</div>` : ''}
-        ${companyEmail ? `<div>${companyEmail}</div>` : ''}
+        ${companySupportEmail ? `<div>${companySupportEmail}</div>` : ''}
         ${companyWebsite ? `<div>${companyWebsite}</div>` : ''}
-        ${companyReg ? `<div>Reg: ${companyReg}</div>` : ''}
+        ${companyReg ? `<div>Co. Reg: ${companyReg}</div>` : ''}
         ${companyVat ? `<div>VAT: ${companyVat}</div>` : ''}
       </div>
     </div>
@@ -165,12 +170,19 @@ Deno.serve(async (req) => {
   </div>
 
   <!-- Footer -->
-  <div style="margin:0 36px;padding:16px 0;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
-    <div style="font-size:10px;color:#9ca3af;">
-      This statement was generated on ${statementDate}. Please contact us if you have any queries.
-    </div>
-    <div style="font-size:10px;color:#9ca3af;">
-      ${companyEmail || companyPhone || ''}
+  <div style="margin:0 36px;padding:16px 0;border-top:1px solid #e5e7eb;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
+      <div style="font-size:10px;color:#9ca3af;line-height:1.7;">
+        <div>This statement was generated on ${statementDate}. Please contact us if you have any queries.</div>
+        ${companySupportEmail ? `<div>Support: ${companySupportEmail}</div>` : ''}
+        ${companyWebsite ? `<div>${companyWebsite}</div>` : ''}
+      </div>
+      <div style="font-size:10px;color:#9ca3af;text-align:right;line-height:1.7;">
+        ${companyReg ? `<div>Co. Reg: ${companyReg}</div>` : ''}
+        ${companyVat ? `<div>VAT No: ${companyVat}</div>` : ''}
+        ${companyFacebook ? `<div>Facebook: ${companyFacebook}</div>` : ''}
+        ${companyLinkedIn ? `<div>LinkedIn: ${companyLinkedIn}</div>` : ''}
+      </div>
     </div>
   </div>
 

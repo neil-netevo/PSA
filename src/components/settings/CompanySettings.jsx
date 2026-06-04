@@ -7,12 +7,16 @@ import { Textarea } from "@/components/ui/textarea";
 
 const FIELDS = [
   { key: "company_name", label: "Company Name", placeholder: "e.g. ClickIT Group Ltd" },
+  { key: "company_address", label: "Address (multi-line)", placeholder: "e.g. 11 Brook Square\nRugeley\nStaffs", multiline: true },
+  { key: "company_postcode", label: "Postcode", placeholder: "e.g. WS15 2DU" },
   { key: "company_phone", label: "Phone Number", placeholder: "e.g. 01234 567890" },
-  { key: "company_email", label: "Email Address", placeholder: "e.g. info@clickit.co.uk" },
+  { key: "company_email", label: "General Email Address", placeholder: "e.g. info@clickit.co.uk" },
+  { key: "company_support_email", label: "Support Email Address", placeholder: "e.g. support@clickit.co.uk" },
   { key: "company_website", label: "Website", placeholder: "e.g. www.clickit.co.uk" },
-  { key: "company_address", label: "Address (multi-line)", placeholder: "e.g. 11 Brook Square\nRugeley\nStaffs WS15 2DU", multiline: true },
-  { key: "company_reg_number", label: "Company Reg. Number", placeholder: "e.g. 13934056" },
-  { key: "company_vat_number", label: "VAT Number", placeholder: "e.g. GB314337722" },
+  { key: "company_facebook", label: "Facebook URL", placeholder: "e.g. https://facebook.com/clickitgroup" },
+  { key: "company_linkedin", label: "LinkedIn URL", placeholder: "e.g. https://linkedin.com/company/clickitgroup" },
+  { key: "company_reg_number", label: "Company No.", placeholder: "e.g. 13934056" },
+  { key: "company_vat_number", label: "VAT Ref", placeholder: "e.g. GB314337722" },
   { key: "company_logo_url", label: "Logo URL (for PDF)", placeholder: "https://..." },
 ];
 

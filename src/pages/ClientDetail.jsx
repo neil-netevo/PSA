@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, Loader2 } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download } from "lucide-react";
+import StatementActionModal from "@/components/clients/StatementActionModal";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { formatDate } from "@/lib/utils";
@@ -34,7 +35,7 @@ export default function ClientDetail() {
   const [invoiceSort, setInvoiceSort] = useState({ col: "invoice_date", dir: "desc" });
   const [assetSort, setAssetSort] = useState({ col: "created_date", dir: "desc" });
   const [showTakePayment, setShowTakePayment] = useState(false);
-  const [generatingStatement, setGeneratingStatement] = useState(false);
+  const [showStatementModal, setShowStatementModal] = useState(false);
   const [clientFinancials, setClientFinancials] = useState({ credit: 0, outstanding: 0 });
   const [recurringSchedules, setRecurringSchedules] = useState([]);
   const [showRecurringModal, setShowRecurringModal] = useState(false);
@@ -270,16 +271,8 @@ export default function ClientDetail() {
 
         {/* Row 3: Action buttons */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <Button variant="outline" disabled={generatingStatement} onClick={async () => {
-            setGeneratingStatement(true);
-            const res = await base44.functions.invoke("generateInvoiceStatement", { client_id: client.id });
-            setGeneratingStatement(false);
-            const win = window.open("", "_blank");
-            win.document.write(res.data.html);
-            win.document.close();
-            win.onload = () => win.print();
-          }} className="h-7 text-xs">
-            {generatingStatement ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Download className="h-3 w-3 mr-1" />} Statement
+          <Button variant="outline" onClick={() => setShowStatementModal(true)} className="h-7 text-xs">
+            <Download className="h-3 w-3 mr-1" /> Statement
           </Button>
           <Button variant="outline" onClick={() => setShowTakePayment(true)} className="border-green-600 text-green-700 hover:bg-green-50 h-7 text-xs">
             <CreditCard className="h-3 w-3 mr-1" /> Payment
@@ -287,6 +280,11 @@ export default function ClientDetail() {
           <Button variant="outline" onClick={() => setEditing(true)} className="h-7 text-xs"><Pencil className="h-3 w-3 mr-1" /> Edit</Button>
         </div>
       </div>
+
+      {/* Statement Modal */}
+      {showStatementModal && (
+        <StatementActionModal client={client} onClose={() => setShowStatementModal(false)} />
+      )}
 
       {/* Take Payment Modal */}
       {showTakePayment && (
