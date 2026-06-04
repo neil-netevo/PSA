@@ -151,11 +151,9 @@ export default function GroupedTicketList({
   const getGroupRowStyle = (key) => {
     const hex = statusColors[key];
     if (hex) {
-      return {
-        style: { borderLeft: `3px solid ${hex}`, backgroundColor: hexToRgba(hex, 0.05) },
-      };
+      return { borderLeft: `4px solid ${hex}`, backgroundColor: hexToRgba(hex, 0.08) };
     }
-    return { style: {} };
+    return {};
   };
 
   const SortIcon = ({ field }) => sortField === field
@@ -262,7 +260,7 @@ export default function GroupedTicketList({
                   <Draggable key={group.key} draggableId={group.key} index={index}>
                     {(drag, snapshot) => (
                       <>
-                        <tr key={`group-${group.key}`} className={`border-b border-border ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-400/50" : ""}`} ref={drag.innerRef} {...drag.draggableProps} style={{ ...getGroupRowStyle(group.key).style, ...(drag.draggableProps.style || {}) }}>
+                        <tr key={`group-${group.key}`} className={`border-b border-border ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-400/50" : ""}`} ref={drag.innerRef} {...drag.draggableProps} style={{ ...getGroupRowStyle(group.key), ...(drag.draggableProps.style || {}) }}>
                           <td className="px-4 py-1.5 w-10" onClick={e => e.stopPropagation()}>
                             <input
                               type="checkbox"
@@ -407,7 +405,7 @@ export default function GroupedTicketList({
           ) : paginatedGroups.map(group => (
             <>
               {groupBy !== "none" && (
-                <tr key={`group-${group.key}`} className="border-b border-border" style={getGroupRowStyle(group.key).style}>
+                <tr key={`group-${group.key}`} className="border-b border-border" style={getGroupRowStyle(group.key)}>
                   <td className="px-4 py-1.5 w-10" onClick={e => e.stopPropagation()}>
                     <input
                       type="checkbox"
