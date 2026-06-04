@@ -154,27 +154,49 @@ export default function ClientDetail() {
   }, [id]);
 
   useEffect(() => {
-    if (client?.id) {
-      base44.entities.ClientContact.filter({ client_id: client.id }, "-created_date").then(setContacts);
-      base44.entities.Ticket.filter({ client_id: client.id }, "-created_date", 50).then(setTickets);
-      base44.entities.Invoice.filter({ client_id: client.id }, "-invoice_date", 50).then(invs => {
-        setInvoices(invs);
-        const OPEN = ["New", "Sent", "Overdue", "Partial", "Draft"];
-        const outstanding = invs.filter(i => OPEN.includes(i.status))
-          .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
-        setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
-      });
-      base44.entities.Asset.filter({ client_id: client.id }, "-created_date", 200).then(setAssets);
-      base44.entities.RecurringSchedule.filter({ client_id: client.id }, "-created_date").then(setRecurringSchedules);
-      base44.entities.Contract.filter({ client_id: client.id }, "-created_date").then(setContracts);
-      Promise.all([
-        base44.entities.ClientCredit.filter({ client_id: client.id, status: "Available" }),
-        base44.entities.ClientCredit.filter({ client_id: client.id, status: "Partially Used" }),
-      ]).then(([av, pa]) => {
-        const credit = [...av, ...pa].reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
-        setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
-      });
-    }
+    if (!client?.id) return;
+    const cid = client.id;
+    const delay = (ms) => new Promise(r => setTimeout(r, ms));
+
+    const loadData = async () => {
+      // Batch 1: most important data first
+      const [contacts, tickets] = await Promise.all([
+        base44.entities.ClientContact.filter({ client_id: cid }, "-created_date"),
+        base44.entities.Ticket.filter({ client_id: cid }, "-created_date", 50),
+      ]);
+      setContacts(contacts);
+      setTickets(tickets);
+
+      await delay(200);
+
+      // Batch 2
+      const [invs, assets] = await Promise.all([
+        base44.entities.Invoice.filter({ client_id: cid }, "-invoice_date", 50),
+        base44.entities.Asset.filter({ client_id: cid }, "-created_date", 200),
+      ]);
+      setInvoices(invs);
+      setAssets(assets);
+      const OPEN = ["New", "Sent", "Overdue", "Partial", "Draft"];
+      const outstanding = invs.filter(i => OPEN.includes(i.status))
+        .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
+      setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
+
+      await delay(200);
+
+      // Batch 3
+      const [schedules, contracts, creditsAv, creditsPa] = await Promise.all([
+        base44.entities.RecurringSchedule.filter({ client_id: cid }, "-created_date"),
+        base44.entities.Contract.filter({ client_id: cid }, "-created_date"),
+        base44.entities.ClientCredit.filter({ client_id: cid, status: "Available" }),
+        base44.entities.ClientCredit.filter({ client_id: cid, status: "Partially Used" }),
+      ]);
+      setRecurringSchedules(schedules);
+      setContracts(contracts);
+      const credit = [...creditsAv, ...creditsPa].reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
+      setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
+    };
+
+    loadData();
   }, [client?.id]);
 
   if (loading) {
