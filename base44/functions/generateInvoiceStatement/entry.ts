@@ -1,5 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { jsPDF } from 'npm:jspdf@4.0.0';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
 Deno.serve(async (req) => {
   try {
@@ -17,136 +16,178 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Missing client_id' }, { status: 400 });
     }
 
-    // Fetch client and all their invoices
-    const [client, invoices] = await Promise.all([
-      base44.entities.Client.get(client_id).catch(() => null),
-      base44.entities.Invoice.filter({ client_id }),
+    // Fetch client, invoices and company settings in parallel
+    const [client, invoices, companySettings] = await Promise.all([
+      base44.asServiceRole.entities.Client.get(client_id).catch(() => null),
+      base44.asServiceRole.entities.Invoice.filter({ client_id }),
+      base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }),
     ]);
 
     if (!client) {
       return Response.json({ error: 'Client not found' }, { status: 404 });
     }
 
-    // Generate PDF statement
-    const pdf = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4',
-    });
+    // Map company settings
+    const co = {};
+    companySettings.forEach(s => { co[s.key] = s.value; });
 
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
-    const margin = 15;
-    let yPosition = margin;
+    const companyName = co.company_name || 'Your Company';
+    const companyAddress = (co.company_address || '').replace(/\n/g, '<br>');
+    const companyPhone = co.company_phone || '';
+    const companyEmail = co.company_email || '';
+    const companyWebsite = co.company_website || '';
+    const companyReg = co.company_reg_number || '';
+    const companyVat = co.company_vat_number || '';
+    const logoUrl = co.company_logo_url || '';
 
-    // Header
-    pdf.setFontSize(20);
-    pdf.text('INVOICE STATEMENT', margin, yPosition);
-    yPosition += 10;
+    // Sort invoices by date descending
+    invoices.sort((a, b) => (b.invoice_date || '').localeCompare(a.invoice_date || ''));
 
-    // Client info
-    pdf.setFontSize(11);
-    pdf.text(`Client: ${client.company_name || 'Unknown'}`, margin, yPosition);
-    yPosition += 6;
-    if (client.address_line1) {
-      pdf.setFontSize(9);
-      const address = [client.address_line1, client.address_line2, client.city, client.postcode].filter(Boolean).join(', ');
-      pdf.text(address, margin, yPosition);
-      yPosition += 5;
-    }
-    if (client.email) {
-      pdf.setFontSize(9);
-      pdf.text(`Email: ${client.email}`, margin, yPosition);
-      yPosition += 5;
-    }
-    if (client.phone) {
-      pdf.setFontSize(9);
-      pdf.text(`Phone: ${client.phone}`, margin, yPosition);
-      yPosition += 5;
-    }
-
-    yPosition += 5;
-    pdf.setFontSize(10);
-    pdf.text(`Statement Date: ${new Date().toLocaleDateString('en-GB')}`, margin, yPosition);
-    yPosition += 10;
-
-    // Table header
-    pdf.setFontSize(10);
-    pdf.setTextColor(0);
-    const columnPositions = {
-      invoiceNumber: margin,
-      date: margin + 30,
-      dueDate: margin + 50,
-      amount: margin + 70,
-      paid: margin + 95,
-      outstanding: margin + 120,
-    };
-
-    pdf.text('Invoice #', columnPositions.invoiceNumber, yPosition);
-    pdf.text('Date', columnPositions.date, yPosition);
-    pdf.text('Due Date', columnPositions.dueDate, yPosition);
-    pdf.text('Amount', columnPositions.amount, yPosition);
-    pdf.text('Paid', columnPositions.paid, yPosition);
-    pdf.text('Outstanding', columnPositions.outstanding, yPosition);
-    yPosition += 6;
-
-    // Divider line
-    pdf.setDrawColor(200);
-    pdf.line(margin, yPosition, pageWidth - margin, yPosition);
-    yPosition += 3;
-
-    // Invoice rows
-    pdf.setFontSize(9);
     let totalAmount = 0;
     let totalPaid = 0;
     let totalOutstanding = 0;
 
-    invoices.forEach((inv) => {
-      if (yPosition > pageHeight - 20) {
-        pdf.addPage();
-        yPosition = margin;
-      }
-
+    const rows = invoices.map(inv => {
       const amount = parseFloat(inv.total) || 0;
       const paid = parseFloat(inv.amount_paid) || 0;
       const outstanding = amount - paid;
-
-      pdf.text(inv.invoice_number || inv.id.slice(0, 8), columnPositions.invoiceNumber, yPosition);
-      pdf.text(inv.invoice_date || '—', columnPositions.date, yPosition);
-      pdf.text(inv.due_date || '—', columnPositions.dueDate, yPosition);
-      pdf.text(`£${amount.toFixed(2)}`, columnPositions.amount, yPosition);
-      pdf.text(`£${paid.toFixed(2)}`, columnPositions.paid, yPosition);
-      pdf.text(`£${outstanding.toFixed(2)}`, columnPositions.outstanding, yPosition);
-
       totalAmount += amount;
       totalPaid += paid;
       totalOutstanding += outstanding;
-      yPosition += 5;
-    });
 
-    // Divider line
-    pdf.setDrawColor(200);
-    pdf.line(margin, yPosition, pageWidth - margin, yPosition);
-    yPosition += 4;
+      const isOverdue = inv.status === 'Overdue' || (
+        inv.due_date && new Date(inv.due_date) < new Date() && !['Paid', 'Cancelled', 'Write-off'].includes(inv.status)
+      );
+      const isPaid = inv.status === 'Paid';
 
-    // Totals
-    pdf.setFontSize(10);
-    pdf.setFont(undefined, 'bold');
-    pdf.text('TOTALS', columnPositions.invoiceNumber, yPosition);
-    pdf.text(`£${totalAmount.toFixed(2)}`, columnPositions.amount, yPosition);
-    pdf.text(`£${totalPaid.toFixed(2)}`, columnPositions.paid, yPosition);
-    pdf.text(`£${totalOutstanding.toFixed(2)}`, columnPositions.outstanding, yPosition);
+      const statusColor = isPaid ? '#16a34a' : isOverdue ? '#dc2626' : inv.status === 'Partial' ? '#d97706' : '#2563eb';
+      const rowBg = isOverdue ? '#fff7f7' : 'white';
 
-    // Generate base64 PDF
-    const pdfBase64 = pdf.output('datauristring');
+      const fmt = (v) => v ? new Date(v).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+      const fmtMoney = (n) => `£${n.toFixed(2)}`;
 
+      return `
+        <tr style="background:${rowBg};border-bottom:1px solid #e5e7eb;">
+          <td style="padding:8px 10px;font-family:monospace;font-size:12px;color:#374151">${inv.invoice_number || inv.id.slice(0,8)}</td>
+          <td style="padding:8px 10px;font-size:12px;color:#374151">${fmt(inv.invoice_date)}</td>
+          <td style="padding:8px 10px;font-size:12px;color:${isOverdue ? '#dc2626' : '#374151'}">${fmt(inv.due_date)}</td>
+          <td style="padding:8px 10px;font-size:12px;color:#374151;text-align:right">${fmtMoney(amount)}</td>
+          <td style="padding:8px 10px;font-size:12px;color:#16a34a;text-align:right">${fmtMoney(paid)}</td>
+          <td style="padding:8px 10px;font-size:13px;font-weight:600;color:${outstanding > 0 ? (isOverdue ? '#dc2626' : '#1d4ed8') : '#16a34a'};text-align:right">${fmtMoney(outstanding)}</td>
+          <td style="padding:8px 10px;text-align:center">
+            <span style="display:inline-block;padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:600;color:${statusColor};background:${statusColor}18;border:1px solid ${statusColor}40">${inv.status || 'Unknown'}</span>
+          </td>
+        </tr>`;
+    }).join('');
+
+    const clientAddr = [client.address_line1, client.address_line2, client.city, client.county, client.postcode]
+      .filter(Boolean).join(', ');
+
+    const statementDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const logoHtml = logoUrl
+      ? `<img src="${logoUrl}" alt="Logo" style="max-height:60px;max-width:180px;object-fit:contain;display:block;" />`
+      : `<div style="font-size:22px;font-weight:800;color:#1e3a5f;">${companyName}</div>`;
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #1f2937; background: white; }
+</style>
+</head>
+<body>
+
+  <!-- Header band -->
+  <div style="background:#1e3a5f;padding:28px 36px 20px;display:flex;justify-content:space-between;align-items:flex-start;">
+    <div>
+      ${logoHtml}
+      <div style="margin-top:10px;color:#94a3b8;font-size:11px;line-height:1.7;">
+        ${companyAddress ? `<div>${companyAddress}</div>` : ''}
+        ${companyPhone ? `<div>Tel: ${companyPhone}</div>` : ''}
+        ${companyEmail ? `<div>${companyEmail}</div>` : ''}
+        ${companyWebsite ? `<div>${companyWebsite}</div>` : ''}
+        ${companyReg ? `<div>Reg: ${companyReg}</div>` : ''}
+        ${companyVat ? `<div>VAT: ${companyVat}</div>` : ''}
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div style="color:white;font-size:26px;font-weight:700;letter-spacing:-0.5px;">STATEMENT</div>
+      <div style="color:#94a3b8;font-size:11px;margin-top:6px;">Date: ${statementDate}</div>
+    </div>
+  </div>
+
+  <!-- Client info bar -->
+  <div style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:18px 36px;display:flex;justify-content:space-between;align-items:flex-start;">
+    <div>
+      <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Prepared For</div>
+      <div style="font-size:16px;font-weight:700;color:#1e3a5f;">${client.company_name || 'Unknown'}</div>
+      ${clientAddr ? `<div style="font-size:11px;color:#64748b;margin-top:3px;">${clientAddr}</div>` : ''}
+      ${client.email ? `<div style="font-size:11px;color:#64748b;">${client.email}</div>` : ''}
+      ${client.phone ? `<div style="font-size:11px;color:#64748b;">${client.phone}</div>` : ''}
+      ${client.vat_number ? `<div style="font-size:11px;color:#64748b;">VAT: ${client.vat_number}</div>` : ''}
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Account Summary</div>
+      <div style="font-size:22px;font-weight:800;color:${totalOutstanding > 0 ? '#dc2626' : '#16a34a'};">£${totalOutstanding.toFixed(2)}</div>
+      <div style="font-size:10px;color:#64748b;margin-top:2px;">Total Outstanding</div>
+    </div>
+  </div>
+
+  <!-- Invoices table -->
+  <div style="padding:24px 36px;">
+    <table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
+      <thead>
+        <tr style="background:#1e3a5f;">
+          <th style="padding:10px 10px;text-align:left;font-size:11px;color:#e2e8f0;font-weight:600;letter-spacing:0.04em;">INVOICE #</th>
+          <th style="padding:10px 10px;text-align:left;font-size:11px;color:#e2e8f0;font-weight:600;letter-spacing:0.04em;">DATE</th>
+          <th style="padding:10px 10px;text-align:left;font-size:11px;color:#e2e8f0;font-weight:600;letter-spacing:0.04em;">DUE DATE</th>
+          <th style="padding:10px 10px;text-align:right;font-size:11px;color:#e2e8f0;font-weight:600;letter-spacing:0.04em;">AMOUNT</th>
+          <th style="padding:10px 10px;text-align:right;font-size:11px;color:#e2e8f0;font-weight:600;letter-spacing:0.04em;">PAID</th>
+          <th style="padding:10px 10px;text-align:right;font-size:11px;color:#e2e8f0;font-weight:600;letter-spacing:0.04em;">OUTSTANDING</th>
+          <th style="padding:10px 10px;text-align:center;font-size:11px;color:#e2e8f0;font-weight:600;letter-spacing:0.04em;">STATUS</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows || `<tr><td colspan="7" style="padding:24px;text-align:center;color:#9ca3af;">No invoices found for this client.</td></tr>`}
+      </tbody>
+      <tfoot>
+        <tr style="background:#f1f5f9;border-top:2px solid #1e3a5f;">
+          <td colspan="3" style="padding:10px 10px;font-size:12px;font-weight:700;color:#1e3a5f;">TOTALS</td>
+          <td style="padding:10px 10px;font-size:13px;font-weight:700;color:#1f2937;text-align:right;">£${totalAmount.toFixed(2)}</td>
+          <td style="padding:10px 10px;font-size:13px;font-weight:700;color:#16a34a;text-align:right;">£${totalPaid.toFixed(2)}</td>
+          <td style="padding:10px 10px;font-size:14px;font-weight:800;color:${totalOutstanding > 0 ? '#dc2626' : '#16a34a'};text-align:right;">£${totalOutstanding.toFixed(2)}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <!-- Footer -->
+  <div style="margin:0 36px;padding:16px 0;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
+    <div style="font-size:10px;color:#9ca3af;">
+      This statement was generated on ${statementDate}. Please contact us if you have any queries.
+    </div>
+    <div style="font-size:10px;color:#9ca3af;">
+      ${companyEmail || companyPhone || ''}
+    </div>
+  </div>
+
+</body>
+</html>`;
+
+    // Use browser print to generate PDF via data URL of HTML
     return Response.json({
       success: true,
-      pdf_data: pdfBase64,
+      html,
       client_name: client.company_name,
       invoice_count: invoices.length,
       total_outstanding: totalOutstanding,
     });
+
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

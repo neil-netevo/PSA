@@ -252,10 +252,10 @@ export default function ClientDetail() {
             setGeneratingStatement(true);
             const res = await base44.functions.invoke("generateInvoiceStatement", { client_id: client.id });
             setGeneratingStatement(false);
-            const link = document.createElement("a");
-            link.href = res.data.pdf_data;
-            link.download = `statement-${client.company_name?.replace(/\s+/g, "-") || client.id}.pdf`;
-            link.click();
+            const win = window.open("", "_blank");
+            win.document.write(res.data.html);
+            win.document.close();
+            win.onload = () => win.print();
           }} className="h-7 text-xs">
             {generatingStatement ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Download className="h-3 w-3 mr-1" />} Statement
           </Button>
