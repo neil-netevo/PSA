@@ -91,30 +91,45 @@ export default function Products() {
     setSelected([]);
   };
 
+  // Sequential batch update to avoid rate limits
+  const batchUpdate = async (ids, patch) => {
+    const BATCH = 5;
+    for (let i = 0; i < ids.length; i += BATCH) {
+      const chunk = ids.slice(i, i + BATCH);
+      await Promise.all(chunk.map(id => base44.entities.Product.update(id, patch)));
+      if (i + BATCH < ids.length) await new Promise(r => setTimeout(r, 300));
+    }
+  };
+
   const bulkDelete = async () => {
     if (!confirm(`Delete ${selected.length} products?`)) return;
-    await Promise.all(selected.map(id => base44.entities.Product.delete(id)));
+    const BATCH = 5;
+    for (let i = 0; i < selected.length; i += BATCH) {
+      const chunk = selected.slice(i, i + BATCH);
+      await Promise.all(chunk.map(id => base44.entities.Product.delete(id)));
+      if (i + BATCH < selected.length) await new Promise(r => setTimeout(r, 300));
+    }
     setSelected([]); load();
   };
 
   const bulkSetActive = async (val) => {
-    await Promise.all(selected.map(id => base44.entities.Product.update(id, { is_active: val })));
+    await batchUpdate(selected, { is_active: val });
     setSelected([]); load();
   };
 
   const bulkDisable = async (val) => {
-    await Promise.all(selected.map(id => base44.entities.Product.update(id, { disabled: val })));
+    await batchUpdate(selected, { disabled: val });
     setSelected([]); load();
   };
 
   const bulkSetField = async (field, val) => {
-    await Promise.all(selected.map(id => base44.entities.Product.update(id, { [field]: val })));
+    await batchUpdate(selected, { [field]: val });
     setSelected([]); load();
   };
 
   const bulkSetType = async (type) => {
     if (!type) return;
-    await Promise.all(selected.map(id => base44.entities.Product.update(id, { product_type: type })));
+    await batchUpdate(selected, { product_type: type });
     setSelected([]); load();
   };
 
