@@ -150,10 +150,14 @@ export default function GroupedTicketList({
 
   const getGroupRowStyle = (key) => {
     const hex = statusColors[key];
-    if (hex) {
-      return { borderLeft: `4px solid ${hex}`, backgroundColor: hexToRgba(hex, 0.08) };
-    }
-    return {};
+    if (!hex) return {};
+    return { backgroundColor: hexToRgba(hex, 0.1) };
+  };
+
+  const getGroupFirstCellStyle = (key) => {
+    const hex = statusColors[key];
+    if (!hex) return {};
+    return { backgroundColor: hexToRgba(hex, 0.1), borderLeft: `4px solid ${hex}` };
   };
 
   const SortIcon = ({ field }) => sortField === field
@@ -260,8 +264,8 @@ export default function GroupedTicketList({
                   <Draggable key={group.key} draggableId={group.key} index={index}>
                     {(drag, snapshot) => (
                       <>
-                        <tr key={`group-${group.key}`} className={`border-b border-border ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-400/50" : ""}`} ref={drag.innerRef} {...drag.draggableProps} style={{ ...getGroupRowStyle(group.key), ...(drag.draggableProps.style || {}) }}>
-                          <td className="px-4 py-1.5 w-10" onClick={e => e.stopPropagation()}>
+                        <tr key={`group-${group.key}`} className={`border-b border-border ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-400/50" : ""}`} ref={drag.innerRef} {...drag.draggableProps}>
+                          <td className="px-4 py-1.5 w-10" style={getGroupFirstCellStyle(group.key)} onClick={e => e.stopPropagation()}>
                             <input
                               type="checkbox"
                               className="rounded"
@@ -277,7 +281,7 @@ export default function GroupedTicketList({
                               }}
                             />
                           </td>
-                          <td colSpan={visibleColumns.length + 1} className="px-1 py-1.5">
+                          <td colSpan={visibleColumns.length + 1} className="px-1 py-1.5" style={getGroupRowStyle(group.key)}>
                             <div className="flex items-center gap-2 w-full">
                               <div {...drag.dragHandleProps} className="cursor-grab text-muted-foreground hover:text-foreground flex-shrink-0">
                                 <GripVertical className="h-3.5 w-3.5" />
@@ -405,24 +409,24 @@ export default function GroupedTicketList({
           ) : paginatedGroups.map(group => (
             <>
               {groupBy !== "none" && (
-                <tr key={`group-${group.key}`} className="border-b border-border" style={getGroupRowStyle(group.key)}>
-                  <td className="px-4 py-1.5 w-10" onClick={e => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      className="rounded"
-                      checked={group.tickets.length > 0 && group.tickets.every(t => selected.includes(t.id))}
-                      onChange={() => {
-                        const allSelected = group.tickets.every(t => selected.includes(t.id));
-                        const ids = group.tickets.map(t => t.id);
-                        if (allSelected) {
-                          ids.forEach(id => selected.includes(id) && toggleSelect(id));
-                        } else {
-                          ids.forEach(id => !selected.includes(id) && toggleSelect(id));
-                        }
-                      }}
-                    />
-                  </td>
-                  <td colSpan={visibleColumns.length + 1} className="px-1 py-1.5">
+                <tr key={`group-${group.key}`} className="border-b border-border">
+                 <td className="px-4 py-1.5 w-10" style={getGroupFirstCellStyle(group.key)} onClick={e => e.stopPropagation()}>
+                   <input
+                     type="checkbox"
+                     className="rounded"
+                     checked={group.tickets.length > 0 && group.tickets.every(t => selected.includes(t.id))}
+                     onChange={() => {
+                       const allSelected = group.tickets.every(t => selected.includes(t.id));
+                       const ids = group.tickets.map(t => t.id);
+                       if (allSelected) {
+                         ids.forEach(id => selected.includes(id) && toggleSelect(id));
+                       } else {
+                         ids.forEach(id => !selected.includes(id) && toggleSelect(id));
+                       }
+                     }}
+                   />
+                 </td>
+                 <td colSpan={visibleColumns.length + 1} className="px-1 py-1.5" style={getGroupRowStyle(group.key)}>
                     <div className="flex items-center gap-2 w-full">
                       <button onClick={() => toggleGroup(group.key)} className="flex items-center gap-2 text-left flex-1">
                         {collapsed[group.key]
