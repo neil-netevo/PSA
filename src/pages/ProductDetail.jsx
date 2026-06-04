@@ -524,6 +524,79 @@ export default function ProductDetail() {
                   Profit: £{(product.sell_price - product.cost_price).toFixed(2)} per unit · Margin: {product.margin_percent?.toFixed(1)}%
                 </div>
               )}
+
+              {/* Scheduled Price Increase */}
+              <div className="col-span-2 md:col-span-4 border border-dashed border-amber-300 dark:border-amber-600/50 rounded-lg p-3 space-y-2 bg-amber-50/50 dark:bg-amber-900/10">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5" /> Scheduled Price Increase
+                  </p>
+                  {product.custom_fields?.price_increase && (
+                    <button
+                      onClick={() => setProduct(p => ({ ...p, custom_fields: { ...(p.custom_fields || {}), price_increase: null } }))}
+                      className="text-xs text-red-500 hover:text-red-700 hover:underline"
+                    >
+                      Cancel schedule
+                    </button>
+                  )}
+                </div>
+                {product.custom_fields?.price_increase?.applied ? (
+                  <p className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1.5">
+                    <CheckCircle className="h-3.5 w-3.5" />
+                    Price increase applied on {new Date(product.custom_fields.price_increase.effective_date).toLocaleDateString("en-GB")} — new price: £{product.custom_fields.price_increase.new_sell_price?.toFixed(2)}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">New Sell Price (£)</label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="e.g. 99.99"
+                        value={product.custom_fields?.price_increase?.new_sell_price ?? ""}
+                        onChange={e => setProduct(p => ({
+                          ...p,
+                          custom_fields: {
+                            ...(p.custom_fields || {}),
+                            price_increase: {
+                              ...(p.custom_fields?.price_increase || {}),
+                              new_sell_price: parseFloat(e.target.value) || null,
+                              applied: false,
+                            }
+                          }
+                        }))}
+                        className="h-8 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Effective Date</label>
+                      <Input
+                        type="date"
+                        value={product.custom_fields?.price_increase?.effective_date ?? ""}
+                        onChange={e => setProduct(p => ({
+                          ...p,
+                          custom_fields: {
+                            ...(p.custom_fields || {}),
+                            price_increase: {
+                              ...(p.custom_fields?.price_increase || {}),
+                              effective_date: e.target.value,
+                              applied: false,
+                            }
+                          }
+                        }))}
+                        className="h-8 text-sm"
+                      />
+                    </div>
+                    {product.custom_fields?.price_increase?.new_sell_price && product.custom_fields?.price_increase?.effective_date && (
+                      <div className="flex items-end">
+                        <p className="text-xs text-amber-700 dark:text-amber-400 pb-1">
+                          Price will change from <span className="font-semibold">£{(product.sell_price || 0).toFixed(2)}</span> to <span className="font-semibold">£{parseFloat(product.custom_fields.price_increase.new_sell_price).toFixed(2)}</span> on <span className="font-semibold">{new Date(product.custom_fields.price_increase.effective_date).toLocaleDateString("en-GB")}</span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </CollapsibleSection>
 
