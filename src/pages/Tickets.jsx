@@ -247,6 +247,8 @@ export default function Tickets() {
   const priorityColors = { Critical: "red", High: "orange", Normal: "slate", Medium: "yellow", Low: "blue" };
   const statusColors = { New: "blue", Assigned: "purple", Resolved: "green", Escalated: "red", "Waiting on Client": "yellow", "In Diagnosis": "orange", "Repair in Progress": "purple", "QC Testing": "cyan", "Ready for Collection": "green", "Awaiting Parts": "yellow", "Awaiting Device": "slate" };
   const [statusHexColors, setStatusHexColors] = useState({});
+  const [partsOrders, setPartsOrders] = useState([]);
+  const [thirdPartyRepairTicketIds, setThirdPartyRepairTicketIds] = useState(new Set());
 
   useEffect(() => {
     base44.entities.StatusConfig.list().then(configs => {
@@ -254,6 +256,19 @@ export default function Tickets() {
       configs.forEach(c => { if (c.name && c.color) map[c.name] = c.color; });
       setStatusHexColors(map);
     }).catch(() => {});
+
+    base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders);
+    const unsubParts = base44.entities.PartsOrder.subscribe((event) => {
+      if (event.type === 'create') setPartsOrders(prev => [event.data, ...prev]);
+      else if (event.type === 'update') setPartsOrders(prev => prev.map(o => o.id === event.id ? event.data : o));
+      else if (event.type === 'delete') setPartsOrders(prev => prev.filter(o => o.id !== event.id));
+    });
+
+    base44.entities.ThirdPartyRepair.filter({ status: { $nin: ["returned", "cancelled"] } }, null, 2000)
+      .then(repairs => setThirdPartyRepairTicketIds(new Set(repairs.map(r => r.ticket_id))))
+      .catch(() => {});
+
+    return () => unsubParts();
   }, []);
 
   const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
@@ -811,6 +826,8 @@ export default function Tickets() {
           hiddenGroups={hiddenGroups}
           onToggleHideGroup={toggleHideGroup}
           statusHexColors={statusHexColors}
+          partsOrders={partsOrders}
+          thirdPartyRepairTicketIds={thirdPartyRepairTicketIds}
         />
       </div>
       </div>

@@ -3,7 +3,6 @@ import { formatDate } from "@/lib/utils";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff, GripVertical, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { base44 } from "@/api/base44Client";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import ResizableTh from "@/components/shared/ResizableTh";
 import { ChevronUp } from "lucide-react";
@@ -48,15 +47,14 @@ export default function GroupedTicketList({
   groupedData, visibleColumns, py, selected, toggleSelect, toggleAll, filteredCount,
   sortField, sortDir, handleSort, getClientName, isSLABreached, setWidth,
   setEditTicket, setShowModal, clients, loading, groupBy,
-  hiddenGroups, onToggleHideGroup, statusHexColors = {}
+  hiddenGroups, onToggleHideGroup, statusHexColors = {},
+  partsOrders = [], thirdPartyRepairTicketIds = new Set()
 }) {
   const navigate = useNavigate();
   const statusColors = statusHexColors;
   const [collapsed, setCollapsed] = useState({});
   const [partsFilter, setPartsFilter] = useState({}); // groupKey -> boolean
   const [page, setPage] = useState(0);
-  const [partsOrders, setPartsOrders] = useState([]);
-  const [thirdPartyRepairTicketIds, setThirdPartyRepairTicketIds] = useState(new Set());
   const [groupOrder, setGroupOrder] = useState(() => {
     try { return JSON.parse(localStorage.getItem(`tickets_groupOrder_${groupBy}`) || "[]"); } catch { return []; }
   });
@@ -65,19 +63,7 @@ export default function GroupedTicketList({
   });
   const PAGE_SIZE = 100;
 
-  useEffect(() => {
-    base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders);
-    const unsub = base44.entities.PartsOrder.subscribe((event) => {
-      if (event.type === 'create') setPartsOrders(prev => [event.data, ...prev]);
-      else if (event.type === 'update') setPartsOrders(prev => prev.map(o => o.id === event.id ? event.data : o));
-      else if (event.type === 'delete') setPartsOrders(prev => prev.filter(o => o.id !== event.id));
-    });
-    // Load third-party repair ticket IDs (only active/not-returned)
-    base44.entities.ThirdPartyRepair.filter({ status: { $nin: ["returned", "cancelled"] } }, null, 2000)
-      .then(repairs => setThirdPartyRepairTicketIds(new Set(repairs.map(r => r.ticket_id))))
-      .catch(() => {});
-    return () => unsub();
-  }, []);
+
 
   useEffect(() => { setPage(0); }, [filteredCount, groupBy]);
   
