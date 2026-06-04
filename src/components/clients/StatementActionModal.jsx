@@ -36,11 +36,9 @@ export default function StatementActionModal({ client, onClose }) {
   const handleEmail = async () => {
     if (!emailTo) return;
     setSending(true);
-    const html = await generate();
-    await base44.integrations.Core.SendEmail({
-      to: emailTo,
-      subject: `Account Statement — ${client.company_name}`,
-      body: html,
+    await base44.functions.invoke("sendStatementEmail", {
+      client_id: client.id,
+      email_to: emailTo,
     });
     setSending(false);
     setSent(true);
