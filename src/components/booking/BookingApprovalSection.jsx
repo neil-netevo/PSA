@@ -1,10 +1,45 @@
 import { useState } from 'react';
-import { CheckCircle2, Edit2, Lock, ChevronDown, ChevronUp } from 'lucide-react';
+import { CheckCircle2, Edit2, Lock, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 const CONDITION_OPTIONS = ['Excellent', 'Good', 'Fair', 'Damaged', 'Faulty'];
 const PRIORITY_OPTIONS = ['Normal', 'High', 'Urgent'];
+
+function DeviceSectionContent({ booking }) {
+  const [showPw, setShowPw] = useState(false);
+  return (
+    <div className="space-y-1 text-sm">
+      <div className="flex gap-2 flex-wrap">
+        {booking.asset_name && <span className="font-semibold text-foreground">{booking.asset_name}</span>}
+        {booking.asset_make && <span className="text-muted-foreground">{booking.asset_make}</span>}
+        {booking.asset_model && <span className="text-muted-foreground">{booking.asset_model}</span>}
+      </div>
+      {booking.asset_serial && <p className="font-mono text-xs text-muted-foreground">S/N: {booking.asset_serial}</p>}
+      {booking.asset_condition && <span className="inline-block px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-700">{booking.asset_condition}</span>}
+      {(booking.damage_items || []).length > 0 && (
+        <div className="flex gap-1 flex-wrap mt-1">
+          {booking.damage_items.map(d => <span key={d} className="px-2 py-0.5 rounded text-xs bg-red-50 text-red-700 border border-red-200">{d}</span>)}
+        </div>
+      )}
+      {booking.damage_notes && <p className="text-muted-foreground italic">{booking.damage_notes}</p>}
+      {booking.device_password && (
+        <div className="flex items-center gap-2 mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
+          <span className="text-xs font-semibold text-amber-700">🔐 Password:</span>
+          <span className="font-mono text-sm text-amber-900">{showPw ? booking.device_password : '••••••••'}</span>
+          <button type="button" onClick={() => setShowPw(v => !v)} className="text-amber-500 hover:text-amber-700 ml-1">
+            {showPw ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+      )}
+      {(booking.damage_photos || []).length > 0 && (
+        <div className="flex gap-2 flex-wrap mt-2">
+          {booking.damage_photos.map((url, i) => <img key={i} src={url} className="h-16 w-16 object-cover rounded-lg border" />)}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function SectionContent({ section, booking }) {
   switch (section.id) {
@@ -15,28 +50,7 @@ function SectionContent({ section, booking }) {
         </div>
       );
     case 'device':
-      return (
-        <div className="space-y-1 text-sm">
-          <div className="flex gap-2 flex-wrap">
-            {booking.asset_name && <span className="font-semibold text-foreground">{booking.asset_name}</span>}
-            {booking.asset_make && <span className="text-muted-foreground">{booking.asset_make}</span>}
-            {booking.asset_model && <span className="text-muted-foreground">{booking.asset_model}</span>}
-          </div>
-          {booking.asset_serial && <p className="font-mono text-xs text-muted-foreground">S/N: {booking.asset_serial}</p>}
-          {booking.asset_condition && <span className="inline-block px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-700">{booking.asset_condition}</span>}
-          {(booking.damage_items || []).length > 0 && (
-            <div className="flex gap-1 flex-wrap mt-1">
-              {booking.damage_items.map(d => <span key={d} className="px-2 py-0.5 rounded text-xs bg-red-50 text-red-700 border border-red-200">{d}</span>)}
-            </div>
-          )}
-          {booking.damage_notes && <p className="text-muted-foreground italic">{booking.damage_notes}</p>}
-          {(booking.damage_photos || []).length > 0 && (
-            <div className="flex gap-2 flex-wrap mt-2">
-              {booking.damage_photos.map((url, i) => <img key={i} src={url} className="h-16 w-16 object-cover rounded-lg border" />)}
-            </div>
-          )}
-        </div>
-      );
+      return <DeviceSectionContent booking={booking} />;
     case 'accessories':
       return (
         <div className="flex flex-wrap gap-1.5">
@@ -80,7 +94,7 @@ function SectionEditForm({ section, booking, onSave, onCancel }) {
     const toSave = {};
     if (section.id === 'problem') toSave.problem_description = form.problem_description;
     if (section.id === 'device') {
-      ['asset_name', 'asset_type', 'asset_make', 'asset_model', 'asset_serial', 'asset_condition', 'damage_notes'].forEach(k => { toSave[k] = form[k]; });
+      ['asset_name', 'asset_type', 'asset_make', 'asset_model', 'asset_serial', 'asset_condition', 'damage_notes', 'device_password'].forEach(k => { toSave[k] = form[k]; });
     }
     if (section.id === 'customer') {
       ['customer_name', 'customer_phone', 'customer_email', 'customer_address'].forEach(k => { toSave[k] = form[k]; });
@@ -117,6 +131,10 @@ function SectionEditForm({ section, booking, onSave, onCancel }) {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="col-span-2">
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">🔐 Device Password / PIN (stored in vault)</label>
+            <Input value={form.device_password || ''} onChange={e => setForm(f => ({ ...f, device_password: e.target.value }))} className="h-9 font-mono" placeholder="Optional" />
           </div>
         </div>
       )}

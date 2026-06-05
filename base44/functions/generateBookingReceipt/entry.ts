@@ -42,12 +42,13 @@ Deno.serve(async (req) => {
       : booking.booking_ref || booking.id;
 
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(scanUrl)}`;
-    // Barcode (Code 128 via barcode.tec-it.com)
-    const barcodeUrl = `https://barcode.tec-it.com/barcode.ashx?data=${encodeURIComponent(booking.booking_ref || booking.id)}&code=Code128&dpi=96&unit=Min&width=200&height=50`;
+    // Barcode (Code 128 via bwipjs CDN — inline SVG approach via chart API)
+    const barcodeData = encodeURIComponent(booking.booking_ref || booking.id);
+    const barcodeUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${barcodeData}&scale=2&height=10&includetext&textxalign=center`;
 
     const codeImageHtml = receiptCodeType === 'barcode'
-      ? `<img src="${barcodeUrl}" style="max-width:180px;height:50px;object-fit:contain;" />
-         <div style="font-size:9px;color:#94a3b8;margin-top:2px;text-align:center;">${booking.booking_ref || booking.id}</div>`
+      ? `<img src="${barcodeUrl}" style="max-width:220px;height:60px;display:block;" />
+         <div style="font-size:9px;color:#333;margin-top:2px;text-align:center;font-family:monospace;">${booking.booking_ref || booking.id}</div>`
       : `<img src="${qrUrl}" style="width:100px;height:100px;" />
          <div style="font-size:9px;color:#94a3b8;margin-top:2px;text-align:center;">Scan for status</div>`;
 

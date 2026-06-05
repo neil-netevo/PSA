@@ -124,7 +124,21 @@ Deno.serve(async (req) => {
       await base44.asServiceRole.entities.Ticket.update(ticket.id, { asset_id });
     }
 
-    // 5. Lock booking
+    // 5. Save device password to vault if provided
+    if (booking.device_password && client_id) {
+      await base44.asServiceRole.entities.SecureCredential.create({
+        client_id,
+        ticket_id: ticket.id,
+        asset_id: asset_id || undefined,
+        name: `Device Password - ${booking.asset_name || 'Device'} (${booking.booking_ref || ''})`,
+        credential_type: 'Login',
+        username: '',
+        encrypted_password: booking.device_password,
+        notes: `Auto-saved from booking ${booking.booking_ref || booking.id}`,
+      });
+    }
+
+    // 6. Lock booking
     await base44.asServiceRole.entities.BookingIn.update(booking.id, {
       status: 'processed',
       ticket_id: ticket.id,

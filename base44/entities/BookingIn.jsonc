@@ -60,6 +60,10 @@
         "Faulty"
       ]
     },
+    "device_password": {
+      "type": "string",
+      "title": "Device Password / PIN"
+    },
     "damage_items": {
       "type": "array",
       "items": {

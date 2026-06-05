@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, Upload, X, Camera, ChevronDown } from 'lucide-react';
+import { Search, Upload, X, Camera, ChevronDown, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { base44 } from '@/api/base44Client';
@@ -25,6 +25,8 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
   const makeRef = useRef(null);
   const assetTimer = useRef(null);
 
+  const [devicePassword, setDevicePassword] = useState(data.device_password || '');
+  const [showPassword, setShowPassword] = useState(false);
   const [damageTypes, setDamageTypes] = useState(settings?.damage_types || []);
 
   // Re-sync when settings arrive asynchronously
@@ -100,6 +102,7 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
       damage_items: damageItems,
       damage_notes: damageNotes,
       damage_photos: photos,
+      device_password: devicePassword,
     });
   };
 
@@ -186,6 +189,24 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
             <label className="text-sm font-medium text-slate-600 mb-1 block">Serial Number (if known)</label>
             <Input value={serial} onChange={e => setSerial(e.target.value)}
               placeholder="Optional" className="h-12 rounded-xl border-2 font-mono" />
+          </div>
+          <div className="col-span-2">
+            <label className="text-sm font-medium text-slate-600 mb-1 block flex items-center gap-2">
+              🔐 Device Password / PIN <span className="text-xs text-slate-400 font-normal">(stored securely in vault)</span>
+            </label>
+            <div className="relative">
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                value={devicePassword}
+                onChange={e => setDevicePassword(e.target.value)}
+                placeholder="Optional — leave blank if not applicable"
+                className="h-12 rounded-xl border-2 font-mono pr-12"
+              />
+              <button type="button" onClick={() => setShowPassword(v => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </div>
           </div>
         </div>
       </div>
