@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 
 const PRIORITY_OPTIONS = [
   { value: 'Normal', label: 'Normal', icon: Clock, color: 'green', desc: 'Standard turnaround', extra: 0 },
-  { value: 'High', label: 'High', icon: Zap, color: 'orange', desc: 'We\'ll prioritise your repair', extra: 0 },
+  { value: 'High', label: 'High', icon: Zap, color: 'orange', desc: "We'll prioritise your repair", extra: 0 },
   { value: 'Urgent', label: 'Urgent', icon: AlertTriangle, color: 'red', desc: 'Next available slot', extra: null },
 ];
 
@@ -14,6 +14,13 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
   const [priority, setPriority] = useState(data.priority || 'Normal');
   const [tcAccepted, setTcAccepted] = useState(false);
   const [showTC, setShowTC] = useState(false);
+
+  // GDPR consents
+  const [gdprStorageConsent, setGdprStorageConsent] = useState(true);
+  const [gdprPhone, setGdprPhone] = useState(false);
+  const [gdprEmail, setGdprEmail] = useState(false);
+  const [gdprSMS, setGdprSMS] = useState(false);
+  const [gdprNewsletter, setGdprNewsletter] = useState(false);
 
   PRIORITY_OPTIONS[2].extra = urgentCharge;
 
@@ -26,6 +33,11 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
       priority_extra_charge: selectedOption?.extra || 0,
       tc_accepted: true,
       tc_accepted_at: new Date().toISOString(),
+      gdpr_storage_consent: gdprStorageConsent,
+      gdpr_contact_phone: gdprPhone,
+      gdpr_contact_email: gdprEmail,
+      gdpr_contact_sms: gdprSMS,
+      gdpr_newsletter: gdprNewsletter,
     });
   };
 
@@ -46,7 +58,7 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
           return (
             <button key={opt.value} type="button" onClick={() => setPriority(opt.value)}
               className={`flex flex-col items-center py-5 px-3 rounded-2xl border-2 transition-all ${colorClasses[opt.color]}`}>
-              <Icon className={`h-8 w-8 mb-2`} />
+              <Icon className="h-8 w-8 mb-2" />
               <span className="text-base font-bold">{opt.label}</span>
               <span className="text-xs mt-1 text-center leading-tight opacity-80">{opt.desc}</span>
               {opt.extra > 0 && (
@@ -70,32 +82,56 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
         </div>
       )}
 
+      {/* GDPR Section */}
+      <div className="border-2 border-slate-200 rounded-2xl p-5 mb-5 space-y-4">
+        <h3 className="font-bold text-slate-700 text-lg">Data & Privacy</h3>
+
+        {/* Storage consent */}
+        <GdprCheck
+          checked={gdprStorageConsent}
+          onChange={setGdprStorageConsent}
+          label="I consent to my personal data being stored on your system for the purpose of managing my repair."
+          required
+        />
+
+        {!gdprStorageConsent && (
+          <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-800">
+            <strong>Note:</strong> Without data storage consent, your booking details cannot be retained after this session. You will be given the option to print a copy and your data will be deleted.
+          </div>
+        )}
+
+        <div className="pt-2 border-t border-slate-100">
+          <p className="text-sm font-semibold text-slate-600 mb-3">We would also like to contact you by: (optional)</p>
+          <div className="grid grid-cols-2 gap-2">
+            <GdprCheck checked={gdprPhone} onChange={setGdprPhone} label="Telephone" />
+            <GdprCheck checked={gdprEmail} onChange={setGdprEmail} label="Email" />
+            <GdprCheck checked={gdprSMS} onChange={setGdprSMS} label="SMS / Text" />
+            <GdprCheck checked={gdprNewsletter} onChange={setGdprNewsletter} label="Newsletter" />
+          </div>
+        </div>
+      </div>
+
       {/* T&Cs */}
       <div className="border-2 border-slate-200 rounded-2xl overflow-hidden mb-5">
-        <button
-          type="button"
-          onClick={() => setShowTC(v => !v)}
-          className="w-full flex items-center justify-between px-5 py-4 bg-slate-50 font-semibold text-slate-700 text-lg"
-        >
+        <button type="button" onClick={() => setShowTC(v => !v)}
+          className="w-full flex items-center justify-between px-5 py-4 bg-slate-50 font-semibold text-slate-700 text-lg">
           <span>Terms &amp; Conditions</span>
           {showTC ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
         </button>
         {showTC && (
           <div className="p-5 max-h-64 overflow-y-auto">
-            <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed">{tcText}</pre>
+            <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed">{tcText || 'No terms have been configured. Please ask staff for details.'}</pre>
           </div>
         )}
       </div>
 
       <label className="flex items-start gap-4 cursor-pointer">
-        <div
-          onClick={() => setTcAccepted(v => !v)}
-          className={`mt-0.5 h-7 w-7 flex-shrink-0 rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer ${tcAccepted ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'}`}
-        >
+        <div onClick={() => setTcAccepted(v => !v)}
+          className={`mt-0.5 h-7 w-7 flex-shrink-0 rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer ${tcAccepted ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'}`}>
           {tcAccepted && <span className="text-white text-lg font-bold">✓</span>}
         </div>
         <span className="text-base text-slate-700 leading-relaxed">
-          I have read and agree to the <button type="button" onClick={() => setShowTC(true)} className="text-blue-600 underline font-medium">Terms &amp; Conditions</button> and consent to my personal data being used for the purposes of this repair.
+          I have read and agree to the <button type="button" onClick={() => setShowTC(true)} className="text-blue-600 underline font-medium">Terms &amp; Conditions</button>.
         </span>
       </label>
 
@@ -107,5 +143,20 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
         </Button>
       </div>
     </div>
+  );
+}
+
+function GdprCheck({ checked, onChange, label, required }) {
+  return (
+    <label className="flex items-start gap-3 cursor-pointer">
+      <div onClick={() => onChange(!checked)}
+        className={`mt-0.5 h-6 w-6 flex-shrink-0 rounded-md border-2 flex items-center justify-center transition-all cursor-pointer ${checked ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'}`}>
+        {checked && <span className="text-white text-sm font-bold">✓</span>}
+      </div>
+      <span className="text-sm text-slate-700 leading-snug">
+        {label}
+        {required && <span className="text-red-500 ml-1">*</span>}
+      </span>
+    </label>
   );
 }

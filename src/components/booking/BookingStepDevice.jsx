@@ -28,7 +28,7 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
   const damageTypes = settings?.damage_types || [];
 
   useEffect(() => {
-    base44.entities.DeviceManufacturer.list('name', 200)
+    base44.entities.DeviceManufacturer.list()
       .then(list => setManufacturers(list.map(m => m.name).sort()))
       .catch(() => {});
   }, []);

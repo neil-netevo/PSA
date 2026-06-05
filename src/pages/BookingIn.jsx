@@ -66,7 +66,7 @@ export default function BookingIn() {
   };
 
   if (submitted) {
-    return <BookingSubmitted bookingRef={bookingRef} bookingId={bookingId} />;
+    return <BookingSubmitted bookingRef={bookingRef} bookingId={bookingId} bookingData={bookingData} />;
   }
 
   return (

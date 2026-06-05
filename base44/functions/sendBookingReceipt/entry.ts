@@ -11,7 +11,9 @@ Deno.serve(async (req) => {
 
     // Generate receipt HTML
     const receiptRes = await base44.asServiceRole.functions.invoke('generateBookingReceipt', { booking_id });
-    const { html, booking_ref } = receiptRes;
+    // asServiceRole.functions.invoke returns the parsed JSON body directly
+    const receiptData = receiptRes?.data || receiptRes;
+    const { html, booking_ref } = receiptData;
 
     const companySettings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' });
     const co = {};
