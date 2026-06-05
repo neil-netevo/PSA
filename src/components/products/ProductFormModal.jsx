@@ -219,16 +219,31 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
           )}
 
           {/* Photo */}
-           <div className="flex items-center gap-4">
+           <div className="flex items-start gap-4">
             <div className="w-20 h-20 rounded-lg bg-muted border border-border flex items-center justify-center overflow-hidden flex-shrink-0">
               {form.photo_url ? <img src={form.photo_url} className="w-full h-full object-cover" alt="" /> : <Upload className="h-6 w-6 text-muted-foreground" />}
             </div>
-            <label className="cursor-pointer">
-              <input type="file" accept="image/*" className="hidden" onChange={uploadPhoto} />
-              <span className="px-3 py-2 bg-muted border border-border rounded-lg text-sm text-foreground hover:bg-accent cursor-pointer">
-                {uploading ? "Uploading..." : "Upload Photo"}
-              </span>
-            </label>
+            <div className="flex flex-col gap-2 flex-1">
+              <label className="cursor-pointer">
+                <input type="file" accept="image/*" className="hidden" onChange={uploadPhoto} />
+                <span className="px-3 py-2 bg-muted border border-border rounded-lg text-sm text-foreground hover:bg-accent cursor-pointer inline-block">
+                  {uploading ? "Uploading..." : "Upload Photo"}
+                </span>
+              </label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Or paste image URL..."
+                  value={form.photo_url || ""}
+                  onChange={e => set("photo_url", e.target.value)}
+                  className="text-sm"
+                />
+                {form.photo_url && (
+                  <Button variant="outline" size="sm" className="flex-shrink-0 text-red-500 hover:text-red-600" onClick={() => set("photo_url", "")}>
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Section: Identification */}
