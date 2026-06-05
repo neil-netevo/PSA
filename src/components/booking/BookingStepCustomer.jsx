@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Search, User, CheckCircle2, Mic } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Search, User, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { base44 } from '@/api/base44Client';
@@ -15,12 +15,18 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
   const [phone, setPhone] = useState(data.customer_phone || '');
   const [email, setEmail] = useState(data.customer_email || '');
   const [address, setAddress] = useState(data.customer_address || '');
+  const searchTimer = useRef(null);
   const transcribeEnabled = settings?.transcription_enabled !== false;
 
   const doSearch = async (query) => {
-    if (query.length < 3) { setSearchResults([]); return; }
+    if (query.length < 2) { setSearchResults([]); setSearching(false); return; }
     setSearching(true);
-    const res = await base44.functions.invoke('searchCustomerByPhone', { phone: query, name: query });
+    // Search by both phone AND name simultaneously
+    const looksLikePhone = /[\d]{4,}/.test(query);
+    const res = await base44.functions.invoke('searchCustomerByPhone', {
+      phone: looksLikePhone ? query : '',
+      name: !looksLikePhone ? query : query, // always send name too
+    });
     setSearchResults(res.data?.clients || []);
     setSearching(false);
   };
@@ -28,8 +34,9 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
   const handleSearchChange = (e) => {
     const val = e.target.value;
     setSearchQuery(val);
-    const timer = setTimeout(() => doSearch(val), 400);
-    return () => clearTimeout(timer);
+    clearTimeout(searchTimer.current);
+    if (val.length < 2) { setSearchResults([]); return; }
+    searchTimer.current = setTimeout(() => doSearch(val), 400);
   };
 
   const selectClient = (client) => {
@@ -46,7 +53,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
     setIsNew(true);
     setSelectedClient(null);
     setName('');
-    setPhone(searchQuery.match(/^[\d\s\+]{7,}$/) ? searchQuery : '');
+    setPhone(/^[\d\s\+\-]{5,}$/.test(searchQuery) ? searchQuery : '');
     setEmail('');
     setAddress('');
     setSearchResults([]);
@@ -67,7 +74,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
   return (
     <div>
       <h2 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">Your Details</h2>
-      <p className="text-slate-500 mb-6 text-lg">Enter your phone number to look up your account.</p>
+      <p className="text-slate-500 mb-6 text-lg">Enter your phone number or name to find your account.</p>
 
       {!selectedClient && !isNew && (
         <div>
@@ -76,9 +83,9 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
             <input
               value={searchQuery}
               onChange={handleSearchChange}
-              placeholder="Phone number or name..."
+              placeholder="Phone number or full name..."
               className="w-full border-2 border-slate-200 rounded-2xl pl-12 pr-4 py-5 text-xl bg-slate-50 focus:outline-none focus:border-blue-400"
-              inputMode="tel"
+              inputMode="search"
             />
           </div>
 
@@ -102,8 +109,8 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
             </div>
           )}
 
-          {searchQuery.length >= 3 && !searching && searchResults.length === 0 && (
-            <div className="text-center py-4">
+          {searchQuery.length >= 2 && !searching && searchResults.length === 0 && (
+            <div className="text-center py-3">
               <p className="text-slate-500 mb-3">No existing customer found.</p>
             </div>
           )}
@@ -131,27 +138,52 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
       {(isNew || selectedClient) && (
         <div className="space-y-4">
           {isNew && <p className="text-sm text-blue-600 font-medium bg-blue-50 px-4 py-2 rounded-xl">New customer – we'll create a record for you.</p>}
+
+          {/* Name */}
           <div>
             <label className="text-sm font-semibold text-slate-600 mb-1 block">Full Name *</label>
-            <div className="flex gap-2">
-              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Your full name" className="h-14 text-lg rounded-xl border-2 flex-1" />
-              {transcribeEnabled && isNew && (
-                <AudioRecorder label="" onTranscription={(t) => setName(t)} className="flex-shrink-0" />
+            <div className="flex gap-2 items-start">
+              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Your full name"
+                className="h-14 text-lg rounded-xl border-2 flex-1" />
+              {transcribeEnabled && (
+                <AudioRecorder label="" onTranscription={(t) => setName(t.trim())} />
               )}
             </div>
           </div>
+
+          {/* Phone */}
           <div>
             <label className="text-sm font-semibold text-slate-600 mb-1 block">Phone Number *</label>
-            <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07700 000000" type="tel" inputMode="tel" className="h-14 text-lg rounded-xl border-2" />
+            <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07700 000000"
+              type="tel" inputMode="tel" className="h-14 text-lg rounded-xl border-2" />
           </div>
+
+          {/* Email with mic */}
           <div>
             <label className="text-sm font-semibold text-slate-600 mb-1 block">Email Address</label>
-            <Input value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" type="email" inputMode="email" className="h-14 text-lg rounded-xl border-2" />
+            <div className="flex gap-2 items-start">
+              <Input value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"
+                type="email" inputMode="email" className="h-14 text-lg rounded-xl border-2 flex-1" />
+              {transcribeEnabled && (
+                <AudioRecorder label="" onTranscription={(t) => {
+                  // clean up transcription to email format — remove spaces
+                  setEmail(t.replace(/\s+/g, '').toLowerCase());
+                }} />
+              )}
+            </div>
           </div>
+
+          {/* Address with mic */}
           {isNew && (
             <div>
               <label className="text-sm font-semibold text-slate-600 mb-1 block">Address (optional)</label>
-              <Input value={address} onChange={e => setAddress(e.target.value)} placeholder="Your address" className="h-14 text-lg rounded-xl border-2" />
+              <div className="flex gap-2 items-start">
+                <Input value={address} onChange={e => setAddress(e.target.value)} placeholder="Your address"
+                  className="h-14 text-lg rounded-xl border-2 flex-1" />
+                {transcribeEnabled && (
+                  <AudioRecorder label="" onTranscription={(t) => setAddress(t.trim())} />
+                )}
+              </div>
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Search, Upload, X, Camera } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Search, Upload, X, Camera, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { base44 } from '@/api/base44Client';
@@ -7,6 +7,7 @@ import { base44 } from '@/api/base44Client';
 const CONDITIONS = ['Excellent', 'Good', 'Fair', 'Damaged', 'Faulty'];
 
 export default function BookingStepDevice({ data, settings, onComplete, onBack }) {
+  const [manufacturers, setManufacturers] = useState([]);
   const [assetSearch, setAssetSearch] = useState('');
   const [assetResults, setAssetResults] = useState([]);
   const [selectedAsset, setSelectedAsset] = useState(null);
@@ -20,24 +21,40 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
   const [damageNotes, setDamageNotes] = useState(data.damage_notes || '');
   const [photos, setPhotos] = useState(data.damage_photos || []);
   const [uploading, setUploading] = useState(false);
+  const [showMakeDropdown, setShowMakeDropdown] = useState(false);
+  const makeRef = useRef(null);
+  const assetTimer = useRef(null);
 
   const damageTypes = settings?.damage_types || [];
 
   useEffect(() => {
-    if (assetSearch.length < 2) { setAssetResults([]); return; }
-    const timer = setTimeout(async () => {
-      try {
-        const assets = await base44.entities.Asset.list('-created_date', 200);
-        const q = assetSearch.toLowerCase();
-        setAssetResults(assets.filter(a =>
-          (a.name || '').toLowerCase().includes(q) ||
-          (a.serial_number || '').toLowerCase().includes(q) ||
-          (a.model || '').toLowerCase().includes(q)
-        ).slice(0, 6));
-      } catch (_e) { setAssetResults([]); }
+    base44.entities.DeviceManufacturer.list('name', 200)
+      .then(list => setManufacturers(list.map(m => m.name).sort()))
+      .catch(() => {});
+  }, []);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e) => { if (makeRef.current && !makeRef.current.contains(e.target)) setShowMakeDropdown(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // Asset search with debounce
+  const handleAssetSearch = (val) => {
+    setAssetSearch(val);
+    clearTimeout(assetTimer.current);
+    if (val.length < 2) { setAssetResults([]); return; }
+    assetTimer.current = setTimeout(async () => {
+      const assets = await base44.entities.Asset.list('-created_date', 200);
+      const q = val.toLowerCase();
+      setAssetResults(assets.filter(a =>
+        (a.name || '').toLowerCase().includes(q) ||
+        (a.serial_number || '').toLowerCase().includes(q) ||
+        (a.model || '').toLowerCase().includes(q)
+      ).slice(0, 6));
     }, 300);
-    return () => clearTimeout(timer);
-  }, [assetSearch]);
+  };
 
   const selectExistingAsset = (asset) => {
     setSelectedAsset(asset);
@@ -81,6 +98,10 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
     });
   };
 
+  const filteredMakes = manufacturers.filter(m =>
+    !make || m.toLowerCase().includes(make.toLowerCase())
+  );
+
   return (
     <div>
       <h2 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">About Your Device</h2>
@@ -91,12 +112,9 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
         <label className="text-sm font-semibold text-slate-600 mb-2 block">Search Existing Devices</label>
         <div className="relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
-          <input
-            value={assetSearch}
-            onChange={e => setAssetSearch(e.target.value)}
+          <input value={assetSearch} onChange={e => handleAssetSearch(e.target.value)}
             placeholder="Type device name or serial number..."
-            className="w-full border-2 border-slate-200 rounded-2xl pl-12 pr-4 py-4 text-lg bg-slate-50 focus:outline-none focus:border-blue-400"
-          />
+            className="w-full border-2 border-slate-200 rounded-2xl pl-12 pr-4 py-4 text-lg bg-slate-50 focus:outline-none focus:border-blue-400" />
         </div>
         {assetResults.length > 0 && (
           <div className="mt-2 border-2 border-slate-200 rounded-2xl overflow-hidden shadow-lg">
@@ -122,19 +140,47 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
             <label className="text-sm font-medium text-slate-600 mb-1 block">Device Name *</label>
-            <Input value={deviceName} onChange={e => setDeviceName(e.target.value)} placeholder="e.g. Dell Laptop, iPhone 14, HP Printer" className="h-14 text-lg rounded-xl border-2" />
+            <Input value={deviceName} onChange={e => setDeviceName(e.target.value)}
+              placeholder="e.g. Dell Laptop, iPhone 14, HP Printer" className="h-14 text-lg rounded-xl border-2" />
           </div>
-          <div>
+
+          {/* Make — dropdown from DeviceManufacturer */}
+          <div ref={makeRef} className="relative">
             <label className="text-sm font-medium text-slate-600 mb-1 block">Make / Brand</label>
-            <Input value={make} onChange={e => setMake(e.target.value)} placeholder="Dell, Apple, HP..." className="h-12 rounded-xl border-2" />
+            <div className="relative">
+              <input
+                value={make}
+                onChange={e => { setMake(e.target.value); setShowMakeDropdown(true); }}
+                onFocus={() => setShowMakeDropdown(true)}
+                placeholder="Select or type..."
+                className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-base bg-slate-50 focus:outline-none focus:border-blue-400 pr-10"
+              />
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            </div>
+            {showMakeDropdown && filteredMakes.length > 0 && (
+              <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white border-2 border-slate-200 rounded-xl shadow-xl max-h-52 overflow-y-auto">
+                {filteredMakes.map(m => (
+                  <button key={m} type="button"
+                    onClick={() => { setMake(m); setShowMakeDropdown(false); }}
+                    className="w-full text-left px-4 py-3 hover:bg-blue-50 border-b border-slate-100 last:border-0 text-base font-medium text-slate-700">
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
+
+          {/* Model — free text */}
           <div>
             <label className="text-sm font-medium text-slate-600 mb-1 block">Model</label>
-            <Input value={model} onChange={e => setModel(e.target.value)} placeholder="XPS 15, MacBook Pro..." className="h-12 rounded-xl border-2" />
+            <Input value={model} onChange={e => setModel(e.target.value)}
+              placeholder="XPS 15, MacBook Pro..." className="h-12 rounded-xl border-2" />
           </div>
+
           <div className="col-span-2">
             <label className="text-sm font-medium text-slate-600 mb-1 block">Serial Number (if known)</label>
-            <Input value={serial} onChange={e => setSerial(e.target.value)} placeholder="Optional" className="h-12 rounded-xl border-2 font-mono" />
+            <Input value={serial} onChange={e => setSerial(e.target.value)}
+              placeholder="Optional" className="h-12 rounded-xl border-2 font-mono" />
           </div>
         </div>
       </div>
@@ -170,13 +216,10 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
       {/* Damage notes */}
       <div className="mt-4">
         <label className="text-sm font-medium text-slate-600 mb-1 block">Additional Damage Notes</label>
-        <textarea
-          value={damageNotes}
-          onChange={e => setDamageNotes(e.target.value)}
+        <textarea value={damageNotes} onChange={e => setDamageNotes(e.target.value)}
           placeholder="Any other damage or issues not listed above..."
           className="w-full border-2 border-slate-200 rounded-2xl p-4 text-base resize-none bg-slate-50 focus:outline-none focus:border-blue-400 min-h-[80px]"
-          rows={3}
-        />
+          rows={3} />
       </div>
 
       {/* Photos */}
