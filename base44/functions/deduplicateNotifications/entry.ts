@@ -14,10 +14,11 @@ Deno.serve(async (req) => {
 
     const all = await base44.asServiceRole.entities.Notification.list('-created_date', 2000);
 
-    // Group by (user_email + type + entity_id OR link)
+    // Group by title + created_date (truncated to the minute) — catches near-simultaneous exact duplicates
     const groups = {};
     for (const n of all) {
-      const key = `${n.user_email}||${n.type}||${n.entity_id || n.link || ''}`;
+      const minute = n.created_date ? new Date(n.created_date).toISOString().slice(0, 16) : '';
+      const key = `${n.title}||${minute}`;
       if (!groups[key]) groups[key] = [];
       groups[key].push(n);
     }

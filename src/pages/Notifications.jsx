@@ -33,10 +33,11 @@ export default function NotificationsPage() {
   const loadNotifications = async () => {
     try {
       const data = await base44.entities.Notification.list("-created_date", 200);
-      // Client-side dedup: keep only the newest per (user_email + type + entity_id/link)
+      // Client-side dedup: keep only one per (title + created_date truncated to the minute)
       const seen = new Set();
       const deduped = data.filter(n => {
-        const key = `${n.user_email}||${n.type}||${n.entity_id || n.link || ''}`;
+        const minute = n.created_date ? new Date(n.created_date).toISOString().slice(0, 16) : '';
+        const key = `${n.title}||${minute}`;
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
