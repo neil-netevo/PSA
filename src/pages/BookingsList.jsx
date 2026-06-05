@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Search, CheckCircle2, Clock, Loader2, ExternalLink } from 'lucide-react';
+import { Plus, Search, Clock, Loader2, ExternalLink, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDate } from '@/lib/utils';
@@ -19,6 +19,8 @@ export default function BookingsList() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('pending_approval');
+  const [selected, setSelected] = useState([]);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     base44.entities.BookingIn.list('-created_date', 200)
@@ -36,6 +38,24 @@ export default function BookingsList() {
     return matchStatus && matchSearch;
   });
 
+  const toggleSelect = (id, e) => {
+    e.stopPropagation();
+    setSelected(prev => prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id]);
+  };
+
+  const toggleSelectAll = () => {
+    setSelected(prev => prev.length === filtered.length ? [] : filtered.map(b => b.id));
+  };
+
+  const handleDeleteSelected = async () => {
+    if (!window.confirm(`Delete ${selected.length} booking(s)? This cannot be undone.`)) return;
+    setDeleting(true);
+    await Promise.all(selected.map(id => base44.entities.BookingIn.delete(id)));
+    setBookings(prev => prev.filter(b => !selected.includes(b.id)));
+    setSelected([]);
+    setDeleting(false);
+  };
+
   const counts = {
     all: bookings.length,
     pending_approval: bookings.filter(b => b.status === 'pending_approval').length,
@@ -49,9 +69,17 @@ export default function BookingsList() {
           <h1 className="text-2xl font-bold text-foreground">Booking-In Queue</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{counts.pending_approval} awaiting approval</p>
         </div>
-        <Button onClick={() => window.open('/booking-in', '_blank')} className="gap-2">
-          <Plus className="h-4 w-4" /> New Booking
-        </Button>
+        <div className="flex gap-2">
+          {selected.length > 0 && (
+            <Button variant="destructive" onClick={handleDeleteSelected} disabled={deleting} className="gap-2">
+              {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              Delete ({selected.length})
+            </Button>
+          )}
+          <Button onClick={() => window.open('/booking-in', '_blank')} className="gap-2">
+            <Plus className="h-4 w-4" /> New Booking
+          </Button>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-4 flex-wrap">
@@ -79,6 +107,10 @@ export default function BookingsList() {
               <table className="w-full text-sm">
                 <thead className="bg-muted">
                   <tr className="border-b border-border">
+                    <th className="px-4 py-3 w-10">
+                      <input type="checkbox" checked={selected.length === filtered.length && filtered.length > 0}
+                        onChange={toggleSelectAll} className="rounded cursor-pointer" />
+                    </th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Ref</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Customer</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Device</th>
@@ -90,7 +122,10 @@ export default function BookingsList() {
                 </thead>
                 <tbody>
                   {filtered.map(b => (
-                    <tr key={b.id} className="border-b border-border hover:bg-muted/40 cursor-pointer" onClick={() => navigate(`/bookings/${b.id}`)}>
+                    <tr key={b.id} className={`border-b border-border hover:bg-muted/40 cursor-pointer ${selected.includes(b.id) ? 'bg-blue-50 dark:bg-blue-950/30' : ''}`} onClick={() => navigate(`/bookings/${b.id}`)}>
+                      <td className="px-4 py-3" onClick={e => toggleSelect(b.id, e)}>
+                        <input type="checkbox" checked={selected.includes(b.id)} onChange={() => {}} className="rounded cursor-pointer" />
+                      </td>
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">{b.booking_ref || '—'}</td>
                       <td className="px-4 py-3">
                         <p className="font-medium text-foreground">{b.customer_name || '—'}</p>
