@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, Upload, X, Camera, ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { Search, X, ChevronDown, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { base44 } from '@/api/base44Client';
-
-const CONDITIONS = ['Excellent', 'Good', 'Fair', 'Damaged', 'Faulty'];
 
 export default function BookingStepDevice({ data, settings, onComplete, onBack }) {
   const [manufacturers, setManufacturers] = useState([]);
@@ -16,18 +14,11 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
   const [make, setMake] = useState(data.asset_make || '');
   const [model, setModel] = useState(data.asset_model || '');
   const [serial, setSerial] = useState(data.asset_serial || '');
-  const [condition, setCondition] = useState(data.asset_condition || '');
-  const [damageItems, setDamageItems] = useState(data.damage_items || []);
-  const [damageNotes, setDamageNotes] = useState(data.damage_notes || '');
-  const [photos, setPhotos] = useState(data.damage_photos || []);
-  const [uploading, setUploading] = useState(false);
+  const [devicePassword, setDevicePassword] = useState(data.device_password || '');
+  const [showPassword, setShowPassword] = useState(false);
   const [showMakeDropdown, setShowMakeDropdown] = useState(false);
   const makeRef = useRef(null);
   const assetTimer = useRef(null);
-
-  const [devicePassword, setDevicePassword] = useState(data.device_password || '');
-  const [showPassword, setShowPassword] = useState(false);
-  const damageTypes = settings?.damage_types || [];
 
   useEffect(() => {
     base44.entities.DeviceManufacturer.list()
@@ -35,14 +26,12 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
       .catch(() => {});
   }, []);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handler = (e) => { if (makeRef.current && !makeRef.current.contains(e.target)) setShowMakeDropdown(false); };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // Asset search with debounce
   const handleAssetSearch = (val) => {
     setAssetSearch(val);
     clearTimeout(assetTimer.current);
@@ -69,23 +58,8 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
     setAssetResults([]);
   };
 
-  const toggleDamage = (item) => {
-    setDamageItems(prev => prev.includes(item) ? prev.filter(d => d !== item) : [...prev, item]);
-  };
-
-  const handlePhotoUpload = async (e) => {
-    const files = Array.from(e.target.files);
-    if (!files.length) return;
-    setUploading(true);
-    for (const file of files) {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setPhotos(prev => [...prev, file_url]);
-    }
-    setUploading(false);
-  };
-
   const handleSubmit = () => {
-    if (!deviceName.trim() || !condition) return;
+    if (!deviceName.trim()) return;
     onComplete({
       asset_id: selectedAsset?.id || null,
       asset_name: deviceName,
@@ -93,10 +67,6 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
       asset_make: make,
       asset_model: model,
       asset_serial: serial,
-      asset_condition: condition,
-      damage_items: damageItems,
-      damage_notes: damageNotes,
-      damage_photos: photos,
       device_password: devicePassword,
     });
   };
@@ -147,7 +117,6 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
               placeholder="e.g. Dell Laptop, iPhone 14, HP Printer" className="h-14 text-lg rounded-xl border-2" />
           </div>
 
-          {/* Make — dropdown from DeviceManufacturer */}
           <div ref={makeRef} className="relative">
             <label className="text-sm font-medium text-slate-600 mb-1 block">Make / Brand</label>
             <div className="relative">
@@ -173,7 +142,6 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
             )}
           </div>
 
-          {/* Model — free text */}
           <div>
             <label className="text-sm font-medium text-slate-600 mb-1 block">Model</label>
             <Input value={model} onChange={e => setModel(e.target.value)}
@@ -185,6 +153,7 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
             <Input value={serial} onChange={e => setSerial(e.target.value)}
               placeholder="Optional" className="h-12 rounded-xl border-2 font-mono" />
           </div>
+
           <div className="col-span-2">
             <label className="text-sm font-medium text-slate-600 mb-1 block flex items-center gap-2">
               🔐 Device Password / PIN <span className="text-xs text-slate-400 font-normal">(stored securely in vault)</span>
@@ -206,69 +175,9 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
         </div>
       </div>
 
-      {/* Condition */}
-      <div className="mt-5">
-        <label className="text-sm font-semibold text-slate-600 mb-3 block">Device Condition *</label>
-        <div className="grid grid-cols-5 gap-2">
-          {CONDITIONS.map(c => (
-            <button key={c} type="button" onClick={() => setCondition(c)}
-              className={`py-3 px-2 rounded-2xl border-2 text-center text-sm font-semibold transition-all ${condition === c ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}>
-              {c}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Damage checkboxes */}
-      {damageTypes.length > 0 && (
-        <div className="mt-5">
-          <label className="text-sm font-semibold text-slate-600 mb-3 block">Damage / Issues (select all that apply)</label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {damageTypes.map(d => (
-              <button key={d} type="button" onClick={() => toggleDamage(d)}
-                className={`py-3 px-4 rounded-2xl border-2 text-sm font-medium text-left transition-all ${damageItems.includes(d) ? 'border-red-400 bg-red-50 text-red-700' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}>
-                {damageItems.includes(d) ? '✓ ' : ''}{d}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Damage notes */}
-      <div className="mt-4">
-        <label className="text-sm font-medium text-slate-600 mb-1 block">Additional Damage Notes</label>
-        <textarea value={damageNotes} onChange={e => setDamageNotes(e.target.value)}
-          placeholder="Any other damage or issues not listed above..."
-          className="w-full border-2 border-slate-200 rounded-2xl p-4 text-base resize-none bg-slate-50 focus:outline-none focus:border-blue-400 min-h-[80px]"
-          rows={3} />
-      </div>
-
-      {/* Photos */}
-      <div className="mt-4">
-        <label className="text-sm font-semibold text-slate-600 mb-2 block flex items-center gap-2"><Camera className="h-4 w-4" /> Damage Photos (optional)</label>
-        <label className="cursor-pointer">
-          <input type="file" multiple accept="image/*" capture="environment" onChange={handlePhotoUpload} className="hidden" />
-          <div className="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center hover:border-blue-400 hover:bg-blue-50 transition-all">
-            <Upload className="h-8 w-8 text-slate-400 mx-auto mb-2" />
-            <p className="text-slate-500 font-medium">{uploading ? 'Uploading...' : 'Tap to add photos'}</p>
-          </div>
-        </label>
-        {photos.length > 0 && (
-          <div className="flex gap-2 mt-2 flex-wrap">
-            {photos.map((url, i) => (
-              <div key={i} className="relative">
-                <img src={url} alt={`damage ${i + 1}`} className="h-20 w-20 object-cover rounded-xl border-2 border-slate-200" />
-                <button onClick={() => setPhotos(prev => prev.filter((_, j) => j !== i))}
-                  className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full h-5 w-5 text-xs flex items-center justify-center">✕</button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
       <div className="flex gap-3 mt-6">
         <Button variant="outline" onClick={onBack} className="h-14 px-6 text-lg rounded-2xl">← Back</Button>
-        <Button onClick={handleSubmit} disabled={!deviceName.trim() || !condition}
+        <Button onClick={handleSubmit} disabled={!deviceName.trim()}
           className="flex-1 h-14 text-xl rounded-2xl font-bold bg-blue-600 hover:bg-blue-700">
           Next: Items Left →
         </Button>
