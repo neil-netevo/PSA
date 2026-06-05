@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, X, ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { Search, X, ChevronDown, Eye, EyeOff, Camera, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { base44 } from '@/api/base44Client';
@@ -17,6 +17,8 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
   const [devicePassword, setDevicePassword] = useState(data.device_password || '');
   const [showPassword, setShowPassword] = useState(false);
   const [showMakeDropdown, setShowMakeDropdown] = useState(false);
+  const [labelPhoto, setLabelPhoto] = useState(null);
+  const [scanningLabel, setScanningLabel] = useState(false);
   const makeRef = useRef(null);
   const assetTimer = useRef(null);
 
@@ -71,6 +73,34 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
     });
   };
 
+  const handleLabelPhoto = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setScanningLabel(true);
+    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    setLabelPhoto(file_url);
+    const result = await base44.integrations.Core.InvokeLLM({
+      prompt: 'This is a photo of a device label or sticker. Extract the make/brand, model name, and serial number. Return only those three fields. If a field is not visible, return null.',
+      file_urls: [file_url],
+      response_json_schema: {
+        type: 'object',
+        properties: {
+          make: { type: 'string' },
+          model: { type: 'string' },
+          serial: { type: 'string' },
+        }
+      }
+    });
+    if (result.make) setMake(result.make);
+    if (result.model) setModel(result.model);
+    if (result.serial) setSerial(result.serial);
+    if (result.make || result.model) {
+      const combined = [result.make, result.model].filter(Boolean).join(' ');
+      if (!deviceName) setDeviceName(combined);
+    }
+    setScanningLabel(false);
+  };
+
   const filteredMakes = manufacturers.filter(m =>
     !make || m.toLowerCase().includes(make.toLowerCase())
   );
@@ -110,6 +140,39 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
 
       <div className="border-t border-slate-100 pt-5 space-y-4">
         <p className="text-sm font-semibold text-slate-600">Or enter device details manually:</p>
+
+        {/* Label photo scan */}
+        <div className="col-span-2">
+          <label className="text-sm font-semibold text-slate-600 mb-2 block flex items-center gap-2">
+            <Camera className="h-4 w-4 text-blue-500" /> Scan Device Label (AI auto-fill)
+          </label>
+          <label className="cursor-pointer block">
+            <input type="file" accept="image/*" capture="environment" onChange={handleLabelPhoto} className="hidden" disabled={scanningLabel} />
+            <div className={`border-2 border-dashed rounded-2xl p-4 text-center transition-all ${scanningLabel ? 'border-blue-300 bg-blue-50' : 'border-slate-300 hover:border-blue-400 hover:bg-blue-50'}`}>
+              {scanningLabel ? (
+                <div className="flex items-center justify-center gap-2 text-blue-600 font-medium">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  AI is reading the label...
+                </div>
+              ) : labelPhoto ? (
+                <div className="flex items-center gap-3">
+                  <img src={labelPhoto} alt="label" className="h-14 w-20 object-cover rounded-lg border border-slate-200" />
+                  <div className="text-left">
+                    <p className="text-sm font-semibold text-green-700 flex items-center gap-1"><Sparkles className="h-4 w-4" /> Details filled from label</p>
+                    <p className="text-xs text-slate-500">Tap to scan a different label</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-1 py-1">
+                  <Camera className="h-7 w-7 text-slate-400" />
+                  <p className="text-slate-500 font-medium text-sm">Tap to photograph the device label</p>
+                  <p className="text-xs text-slate-400">AI will extract make, model & serial number</p>
+                </div>
+              )}
+            </div>
+          </label>
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
             <label className="text-sm font-medium text-slate-600 mb-1 block">Device Name *</label>
