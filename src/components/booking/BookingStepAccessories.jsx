@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export default function BookingStepAccessories({ data, settings, onComplete, onBack }) {
-  const defaultList = settings?.accessories_list || ['Charger', 'Mouse', 'Laptop Bag', 'Plastic Bag', 'Case / Cover', 'Keyboard', 'Power Cable', 'USB Dongle'];
+  const defaultList = settings?.accessories_list || [];
   const [selected, setSelected] = useState(
     (data.accessories || []).filter(a => defaultList.includes(a))
   );
@@ -82,7 +82,7 @@ export default function BookingStepAccessories({ data, settings, onComplete, onB
       <div className="flex gap-3 mt-6">
         <Button variant="outline" onClick={onBack} className="h-14 px-6 text-lg rounded-2xl">← Back</Button>
         <Button onClick={handleSubmit} className="flex-1 h-14 text-xl rounded-2xl font-bold bg-blue-600 hover:bg-blue-700">
-          Next: Your Details →
+          Next: Priority & T&Cs →
         </Button>
       </div>
     </div>

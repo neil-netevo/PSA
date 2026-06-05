@@ -98,7 +98,8 @@ Deno.serve(async (req) => {
     <div>
       <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Customer</div>
       <div style="font-size:13px;font-weight:600;color:#1f2937;">${booking.customer_name || '—'}</div>
-      ${booking.customer_phone ? `<div style="font-size:12px;color:#64748b;margin-top:2px;">${booking.customer_phone}</div>` : ''}
+      ${booking.customer_phone ? `<div style="font-size:12px;color:#64748b;margin-top:2px;">📞 ${booking.customer_phone}</div>` : ''}
+      ${booking.customer_mobile ? `<div style="font-size:12px;color:#64748b;margin-top:2px;">📱 ${booking.customer_mobile}</div>` : ''}
       ${booking.customer_email ? `<div style="font-size:12px;color:#64748b;">${booking.customer_email}</div>` : ''}
     </div>
     <div>

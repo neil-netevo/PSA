@@ -13,6 +13,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
   const [isNew, setIsNew] = useState(false);
   const [name, setName] = useState(data.customer_name || '');
   const [phone, setPhone] = useState(data.customer_phone || '');
+  const [mobile, setMobile] = useState(data.customer_mobile || '');
   const [email, setEmail] = useState(data.customer_email || '');
   const [address, setAddress] = useState(data.customer_address || '');
   const searchTimer = useRef(null);
@@ -42,7 +43,8 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
   const selectClient = (client) => {
     setSelectedClient(client);
     setName([client.first_name, client.last_name].filter(Boolean).join(' ') || client.company_name);
-    setPhone(client.mobile || client.phone || '');
+    setPhone(client.phone || '');
+    setMobile(client.mobile || '');
     setEmail(client.email || '');
     setAddress([client.address_line1, client.city, client.postcode].filter(Boolean).join(', '));
     setIsNew(false);
@@ -54,17 +56,19 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
     setSelectedClient(null);
     setName('');
     setPhone(/^[\d\s\+\-]{5,}$/.test(searchQuery) ? searchQuery : '');
+    setMobile('');
     setEmail('');
     setAddress('');
     setSearchResults([]);
   };
 
   const handleSubmit = () => {
-    if (!name.trim() || !phone.trim()) return;
+    if (!name.trim() || (!phone.trim() && !mobile.trim())) return;
     onComplete({
       client_id: selectedClient?.id || null,
       customer_name: name,
       customer_phone: phone,
+      customer_mobile: mobile,
       customer_email: email,
       customer_address: address,
       is_new_customer: isNew || !selectedClient,
@@ -130,7 +134,8 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
             <button onClick={() => { setSelectedClient(null); setSearchQuery(''); }} className="ml-auto text-sm text-slate-500 underline">Change</button>
           </div>
           <p className="font-semibold text-slate-800">{selectedClient.company_name}</p>
-          <p className="text-slate-600">{selectedClient.mobile || selectedClient.phone}</p>
+          {selectedClient.phone && <p className="text-slate-600">📞 {selectedClient.phone}</p>}
+          {selectedClient.mobile && <p className="text-slate-600">📱 {selectedClient.mobile}</p>}
           <p className="text-slate-600">{selectedClient.email}</p>
         </div>
       )}
@@ -151,11 +156,28 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
             </div>
           </div>
 
-          {/* Phone */}
+          {/* Business Number */}
           <div>
-            <label className="text-sm font-semibold text-slate-600 mb-1 block">Phone Number *</label>
-            <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="07700 000000"
-              type="tel" inputMode="tel" className="h-14 text-lg rounded-xl border-2" />
+            <label className="text-sm font-semibold text-slate-600 mb-1 block">Business Number</label>
+            <div className="flex gap-2 items-start">
+              <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="01234 000000"
+                type="tel" inputMode="tel" className="h-14 text-lg rounded-xl border-2 flex-1" />
+              {transcribeEnabled && (
+                <AudioRecorder label="" onTranscription={(t) => setPhone(t.replace(/\s+/g, ' ').trim())} />
+              )}
+            </div>
+          </div>
+
+          {/* Mobile Number */}
+          <div>
+            <label className="text-sm font-semibold text-slate-600 mb-1 block">Mobile Number *</label>
+            <div className="flex gap-2 items-start">
+              <Input value={mobile} onChange={e => setMobile(e.target.value)} placeholder="07700 000000"
+                type="tel" inputMode="tel" className="h-14 text-lg rounded-xl border-2 flex-1" />
+              {transcribeEnabled && (
+                <AudioRecorder label="" onTranscription={(t) => setMobile(t.replace(/\s+/g, ' ').trim())} />
+              )}
+            </div>
           </div>
 
           {/* Email with mic */}
@@ -191,7 +213,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
 
       <div className="flex gap-3 mt-6">
         <Button variant="outline" onClick={onBack} className="h-14 px-6 text-lg rounded-2xl">← Back</Button>
-        <Button onClick={handleSubmit} disabled={!name.trim() || !phone.trim()}
+        <Button onClick={handleSubmit} disabled={!name.trim() || (!phone.trim() && !mobile.trim())}
           className="flex-1 h-14 text-xl rounded-2xl font-bold bg-blue-600 hover:bg-blue-700">
           Next: Priority & T&Cs →
         </Button>

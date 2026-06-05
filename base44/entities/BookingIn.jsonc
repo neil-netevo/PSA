@@ -95,7 +95,11 @@
     },
     "customer_phone": {
       "type": "string",
-      "title": "Customer Phone"
+      "title": "Customer Business Number"
+    },
+    "customer_mobile": {
+      "type": "string",
+      "title": "Customer Mobile Number"
     },
     "customer_email": {
       "type": "string",
