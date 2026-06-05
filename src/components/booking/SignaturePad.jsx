@@ -76,11 +76,11 @@ export default function SignaturePad({ onSign, onClear, signed }) {
 
   return (
     <div className="space-y-2">
-      <div className="relative border-2 border-dashed border-slate-300 rounded-2xl overflow-hidden bg-slate-50">
+      <div className="relative border-2 border-dashed border-slate-300 rounded-2xl overflow-hidden bg-slate-50 min-h-[220px]">
         <canvas
           ref={canvasRef}
-          width={600}
-          height={160}
+          width={900}
+          height={300}
           className="w-full touch-none cursor-crosshair"
           onMouseDown={startDraw}
           onMouseMove={draw}
@@ -92,7 +92,7 @@ export default function SignaturePad({ onSign, onClear, signed }) {
         />
         {!hasDrawn && !signed && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <p className="text-slate-400 text-lg font-medium">✍️ Sign here with your finger or stylus</p>
+            <p className="text-slate-400 text-xl font-medium">✍️ Sign here with your finger or stylus</p>
           </div>
         )}
         {/* baseline */}

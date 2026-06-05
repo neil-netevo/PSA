@@ -15,6 +15,8 @@ export default function BookingSubmitted({ bookingRef, bookingId, bookingData })
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletePasswordError, setDeletePasswordError] = useState('');
 
   const noStorageConsent = bookingData?.gdpr_storage_consent === false;
 
@@ -56,6 +58,23 @@ export default function BookingSubmitted({ bookingRef, bookingId, bookingData })
 
   const handleDelete = async () => {
     if (!bookingId) return;
+    setDeletePasswordError('');
+    // Verify staff password before deleting
+    try {
+      const user = await base44.auth.me();
+      if (!user) { setDeletePasswordError('Not authenticated.'); return; }
+      const res = await base44.functions.invoke('verifyStaffPassword', {
+        email: user.email,
+        password: deletePassword,
+      });
+      if (!res.data?.verified) {
+        setDeletePasswordError(res.data?.error || 'Incorrect password. Please try again.');
+        return;
+      }
+    } catch (_e) {
+      setDeletePasswordError('Could not verify password. Please ask staff for assistance.');
+      return;
+    }
     setDeleting(true);
     try {
       await base44.entities.BookingIn.delete(bookingId);
@@ -142,12 +161,20 @@ export default function BookingSubmitted({ bookingRef, bookingId, bookingData })
               </Button>
             ) : (
               <div>
-                <p className="text-sm text-red-700 mb-3 font-medium">Are you sure? This cannot be undone.</p>
+                <p className="text-sm text-red-700 mb-2 font-medium">A staff member must enter their password to confirm deletion.</p>
+                <Input
+                  type="password"
+                  value={deletePassword}
+                  onChange={e => { setDeletePassword(e.target.value); setDeletePasswordError(''); }}
+                  placeholder="Staff password"
+                  className="h-12 rounded-xl border-2 mb-2"
+                />
+                {deletePasswordError && <p className="text-red-600 text-xs mb-2">{deletePasswordError}</p>}
                 <div className="flex gap-2">
-                  <Button onClick={() => setDeleteConfirm(false)} variant="outline" className="flex-1 h-12 rounded-xl">Cancel</Button>
-                  <Button onClick={handleDelete} disabled={deleting}
+                  <Button onClick={() => { setDeleteConfirm(false); setDeletePassword(''); setDeletePasswordError(''); }} variant="outline" className="flex-1 h-12 rounded-xl">Cancel</Button>
+                  <Button onClick={handleDelete} disabled={deleting || !deletePassword.trim()}
                     className="flex-1 h-12 rounded-xl bg-red-600 hover:bg-red-700 font-bold">
-                    {deleting ? 'Deleting...' : 'Yes, Delete'}
+                    {deleting ? 'Deleting...' : 'Confirm Delete'}
                   </Button>
                 </div>
               </div>

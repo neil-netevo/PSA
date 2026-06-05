@@ -25,7 +25,12 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
   const makeRef = useRef(null);
   const assetTimer = useRef(null);
 
-  const damageTypes = settings?.damage_types || [];
+  const [damageTypes, setDamageTypes] = useState(settings?.damage_types || []);
+
+  // Re-sync when settings arrive asynchronously
+  useEffect(() => {
+    if (settings?.damage_types?.length) setDamageTypes(settings.damage_types);
+  }, [settings]);
 
   useEffect(() => {
     base44.entities.DeviceManufacturer.list()

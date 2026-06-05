@@ -1,16 +1,21 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export default function BookingStepAccessories({ data, settings, onComplete, onBack }) {
-  const defaultList = settings?.accessories_list || [];
+  const [defaultList, setDefaultList] = useState(settings?.accessories_list || []);
   const [selected, setSelected] = useState(
-    (data.accessories || []).filter(a => defaultList.includes(a))
+    (data.accessories || []).filter(a => (settings?.accessories_list || []).includes(a))
   );
   const [custom, setCustom] = useState(
-    (data.accessories || []).filter(a => !defaultList.includes(a))
+    (data.accessories || []).filter(a => !(settings?.accessories_list || []).includes(a))
   );
+
+  // Re-sync when settings arrive asynchronously
+  useEffect(() => {
+    if (settings?.accessories_list?.length) setDefaultList(settings.accessories_list);
+  }, [settings]);
   const [customInput, setCustomInput] = useState('');
 
   const toggleItem = (item) => {
