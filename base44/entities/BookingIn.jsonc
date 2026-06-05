@@ -133,6 +133,10 @@
       "format": "date-time",
       "title": "T&Cs Accepted At"
     },
+    "tc_signature": {
+      "type": "string",
+      "title": "Customer Signature (base64)"
+    },
     "sections_approved": {
       "type": "object",
       "title": "Staff Section Approvals"

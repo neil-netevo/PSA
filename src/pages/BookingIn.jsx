@@ -52,7 +52,8 @@ export default function BookingIn() {
   };
 
   const handleFinalSubmit = async (tcData) => {
-    const finalData = { ...bookingData, ...tcData };
+    const { signature, ...rest } = tcData;
+    const finalData = { ...bookingData, ...rest, tc_signature: signature || null };
     const res = await base44.functions.invoke('saveBookingIn', {
       booking_id: bookingId || undefined,
       data: { ...finalData, status: 'pending_approval' },

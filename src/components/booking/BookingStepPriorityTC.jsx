@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, Zap, Clock, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import SignaturePad from './SignaturePad';
 
 const PRIORITY_OPTIONS = [
   { value: 'Normal', label: 'Normal', icon: Clock, color: 'green', desc: 'Standard turnaround', extra: 0 },
@@ -14,6 +15,7 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
   const [priority, setPriority] = useState(data.priority || 'Normal');
   const [tcAccepted, setTcAccepted] = useState(false);
   const [showTC, setShowTC] = useState(false);
+  const [signatureData, setSignatureData] = useState(data.signature || null);
 
   // GDPR consents
   const [gdprStorageConsent, setGdprStorageConsent] = useState(true);
@@ -27,8 +29,9 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
   const selectedOption = PRIORITY_OPTIONS.find(p => p.value === priority);
 
   const handleSubmit = () => {
-    if (!tcAccepted) return;
+    if (!tcAccepted || !signatureData) return;
     onComplete({
+      signature: signatureData,
       priority,
       priority_extra_charge: selectedOption?.extra || 0,
       tc_accepted: true,
@@ -125,7 +128,7 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
         )}
       </div>
 
-      <label className="flex items-start gap-4 cursor-pointer">
+      <label className="flex items-start gap-4 cursor-pointer mb-6">
         <div onClick={() => setTcAccepted(v => !v)}
           className={`mt-0.5 h-7 w-7 flex-shrink-0 rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer ${tcAccepted ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'}`}>
           {tcAccepted && <span className="text-white text-lg font-bold">✓</span>}
@@ -135,9 +138,25 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
         </span>
       </label>
 
-      <div className="flex gap-3 mt-6">
+      {/* Signature section — shown after T&Cs accepted */}
+      {tcAccepted && (
+        <div className="border-2 border-blue-200 rounded-2xl p-5 mb-5 bg-blue-50">
+          <h3 className="font-bold text-slate-700 text-lg mb-1">Customer Signature</h3>
+          <p className="text-slate-500 text-sm mb-4">Please sign below to confirm you have read and agreed to the Terms &amp; Conditions.</p>
+          <SignaturePad
+            signed={!!signatureData}
+            onSign={setSignatureData}
+            onClear={() => setSignatureData(null)}
+          />
+          {signatureData && (
+            <p className="mt-2 text-green-600 text-sm font-semibold">✓ Signature captured</p>
+          )}
+        </div>
+      )}
+
+      <div className="flex gap-3 mt-2">
         <Button variant="outline" onClick={onBack} className="h-14 px-6 text-lg rounded-2xl">← Back</Button>
-        <Button onClick={handleSubmit} disabled={!tcAccepted}
+        <Button onClick={handleSubmit} disabled={!tcAccepted || !signatureData}
           className="flex-1 h-14 text-xl rounded-2xl font-bold bg-green-600 hover:bg-green-700 disabled:opacity-50">
           Submit Booking ✓
         </Button>

@@ -33,12 +33,30 @@ Deno.serve(async (req) => {
       client_id = newClient.id;
     }
 
-    // 2. Get next ticket number
+    // 2. Get next ticket number from settings counter
     let ticket_number = `TK-${Date.now()}`;
     try {
-      const res = await base44.asServiceRole.functions.invoke('getNextTicketNumber', {});
-      if (res?.number) ticket_number = res.number;
-      else if (res?.ticket_number) ticket_number = res.ticket_number;
+      // Read prefix from settings
+      const prefixSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'ticket_number_prefix' });
+      const prefix = prefixSettings[0]?.value || '';
+
+      const counterSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'ticket_counter' });
+      if (counterSettings.length > 0) {
+        const currentNum = parseInt(counterSettings[0].value) || 24000;
+        const nextNum = currentNum + 1;
+        await base44.asServiceRole.entities.AppSetting.update(counterSettings[0].id, { value: String(nextNum) });
+        ticket_number = prefix ? `${prefix}${nextNum}` : String(nextNum);
+      } else {
+        // Bootstrap counter
+        const tickets = await base44.asServiceRole.entities.Ticket.list('-created_date', 500);
+        const numbers = tickets
+          .map(t => { const m = t.ticket_number?.match(/\d+$/); return m ? parseInt(m[0]) : 0; })
+          .filter(n => n > 0);
+        const maxExisting = numbers.length > 0 ? Math.max(...numbers) : 0;
+        const currentNum = Math.max(maxExisting, 24000);
+        await base44.asServiceRole.entities.AppSetting.create({ key: 'ticket_counter', value: String(currentNum + 1), category: 'ticketing' });
+        ticket_number = prefix ? `${prefix}${currentNum + 1}` : String(currentNum + 1);
+      }
     } catch (_e) { /* fallback to timestamp */ }
 
     // 3. Create ticket
@@ -51,7 +69,7 @@ Deno.serve(async (req) => {
       title,
       description: booking.problem_description || '',
       ticket_type: 'Workshop Repair',
-      status: 'New',
+      status: 'Booked In',
       priority: booking.priority || 'Normal',
       client_id,
       booking_in_id: booking.id,
