@@ -32,8 +32,8 @@ export default function BookingStepAccessories({ data, settings, onComplete, onB
 
   return (
     <div>
-      <h2 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">Accessories Included</h2>
-      <p className="text-slate-500 mb-6 text-lg">Select everything you're leaving with us today.</p>
+      <h2 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">Items Left With Us</h2>
+      <p className="text-slate-500 mb-6 text-lg">What items are you leaving with your device?</p>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
         {defaultList.map(item => (
@@ -48,9 +48,9 @@ export default function BookingStepAccessories({ data, settings, onComplete, onB
         ))}
       </div>
 
-      {/* Custom accessories */}
+      {/* Custom items */}
       <div className="border-t border-slate-100 pt-4">
-        <label className="text-sm font-semibold text-slate-600 mb-3 block">Other Accessories</label>
+        <label className="text-sm font-semibold text-slate-600 mb-3 block">Other Items</label>
         <div className="flex gap-2 mb-3">
           <Input
             value={customInput}
@@ -76,7 +76,7 @@ export default function BookingStepAccessories({ data, settings, onComplete, onB
       </div>
 
       {selected.length === 0 && custom.length === 0 && (
-        <p className="text-center text-slate-400 py-4">Not bringing any accessories? That's fine!</p>
+        <p className="text-center text-slate-400 py-4">No items? That's fine!</p>
       )}
 
       <div className="flex gap-3 mt-6">
