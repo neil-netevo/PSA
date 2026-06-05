@@ -41,6 +41,7 @@ export default function BookingInSettings() {
   const [accessoriesList, setAccessoriesList] = useState([]);
   const [newAccessory, setNewAccessory] = useState('');
   const [tcText, setTcText] = useState(DEFAULT_TC);
+  const [receiptCodeType, setReceiptCodeType] = useState('qr');
   const [existingSettings, setExistingSettings] = useState([]);
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export default function BookingInSettings() {
         setDamageTypes(getVal('damage_types', DEFAULT_DAMAGE));
         setAccessoriesList(getVal('accessories_list', DEFAULT_ACCESSORIES));
         setTcText(getVal('tc_text', DEFAULT_TC));
+        setReceiptCodeType(getVal('receipt_code_type', 'qr'));
         setLoading(false);
       })
       .catch(() => {
@@ -85,6 +87,7 @@ export default function BookingInSettings() {
       saveSetting('damage_types', damageTypes),
       saveSetting('accessories_list', accessoriesList),
       saveSetting('tc_text', tcText),
+      saveSetting('receipt_code_type', receiptCodeType),
     ]);
     setSaving(false);
     toast({ title: 'Booking-In settings saved' });
@@ -154,6 +157,20 @@ export default function BookingInSettings() {
         <div className="flex gap-2">
           <Input value={newAccessory} onChange={e => setNewAccessory(e.target.value)} onKeyDown={e => e.key === 'Enter' && newAccessory.trim() && (setAccessoriesList(prev => [...prev, newAccessory.trim()]), setNewAccessory(''))} placeholder="Add accessory..." className="h-9" />
           <Button size="sm" variant="outline" onClick={() => { if (newAccessory.trim()) { setAccessoriesList(prev => [...prev, newAccessory.trim()]); setNewAccessory(''); } }}><Plus className="h-4 w-4" /></Button>
+        </div>
+      </div>
+
+      {/* Receipt Code Type */}
+      <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+        <h3 className="font-semibold text-foreground">Receipt Code Type</h3>
+        <p className="text-sm text-muted-foreground">Choose whether the booking receipt shows a QR code or barcode. Scanning takes the customer to their ticket status.</p>
+        <div className="flex gap-3">
+          {[['qr', 'QR Code'], ['barcode', 'Barcode']].map(([val, label]) => (
+            <button key={val} type="button" onClick={() => setReceiptCodeType(val)}
+              className={`px-5 py-2.5 rounded-xl border-2 font-medium text-sm transition-all ${receiptCodeType === val ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-border text-muted-foreground'}`}>
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 

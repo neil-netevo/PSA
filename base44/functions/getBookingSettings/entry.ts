@@ -8,6 +8,7 @@ const DEFAULTS = {
   transcription_enabled: true,
   urgent_extra_charge: 30,
   high_extra_charge: 0,
+  receipt_code_type: 'qr',
   tc_text: `TERMS & CONDITIONS OF REPAIR
 
 1. ACCEPTANCE: By submitting this booking, you agree to these terms and conditions.

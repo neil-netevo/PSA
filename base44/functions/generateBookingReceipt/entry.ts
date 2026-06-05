@@ -7,9 +7,10 @@ Deno.serve(async (req) => {
 
     if (!booking_id) return Response.json({ error: 'Missing booking_id' }, { status: 400 });
 
-    const [booking, companySettings] = await Promise.all([
+    const [booking, companySettings, bookingSettings] = await Promise.all([
       base44.asServiceRole.entities.BookingIn.get(booking_id),
       base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }),
+      base44.asServiceRole.entities.AppSetting.filter({ category: 'booking_in' }),
     ]);
 
     if (!booking) return Response.json({ error: 'Booking not found' }, { status: 404 });
@@ -17,14 +18,38 @@ Deno.serve(async (req) => {
     const co = {};
     companySettings.forEach(s => { co[s.key] = s.value; });
 
+    const bs = {};
+    bookingSettings.forEach(s => {
+      try { bs[s.key] = JSON.parse(s.value); } catch { bs[s.key] = s.value; }
+    });
+
+    const receiptCodeType = bs.receipt_code_type || 'qr';
+
     const companyName = co.company_name || 'Repair Shop';
     const companyPhone = co.company_phone || '';
     const companyEmail = co.company_support_email || co.company_email || '';
     const companyAddress = (co.company_address || '').replace(/\n/g, ', ');
     const logoUrl = co.company_logo_url || '';
 
-    const qrData = encodeURIComponent(booking.booking_ref || booking.id);
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${qrData}`;
+    const scanRef = encodeURIComponent(booking.booking_ref || booking.id);
+
+    // Build the scan URL — points to public ticket status page
+    const appId = Deno.env.get('BASE44_APP_ID') || '';
+    const ticketId = booking.ticket_id || '';
+    const baseUrl = appId ? `https://${appId}.base44.app` : '';
+    const scanUrl = ticketId && baseUrl
+      ? `${baseUrl}/ticket-status/${ticketId}`
+      : booking.booking_ref || booking.id;
+
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(scanUrl)}`;
+    // Barcode (Code 128 via barcode.tec-it.com)
+    const barcodeUrl = `https://barcode.tec-it.com/barcode.ashx?data=${encodeURIComponent(booking.booking_ref || booking.id)}&code=Code128&dpi=96&unit=Min&width=200&height=50`;
+
+    const codeImageHtml = receiptCodeType === 'barcode'
+      ? `<img src="${barcodeUrl}" style="max-width:180px;height:50px;object-fit:contain;" />
+         <div style="font-size:9px;color:#94a3b8;margin-top:2px;text-align:center;">${booking.booking_ref || booking.id}</div>`
+      : `<img src="${qrUrl}" style="width:100px;height:100px;" />
+         <div style="font-size:9px;color:#94a3b8;margin-top:2px;text-align:center;">Scan for status</div>`;
 
     const priorityBadge = booking.priority === 'Urgent' ? '🔴 URGENT' :
       booking.priority === 'High' ? '🟠 HIGH' : '🟢 NORMAL';
@@ -59,14 +84,13 @@ Deno.serve(async (req) => {
     <div style="flex:1;">
       <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Booking Reference</div>
       <div style="font-size:26px;font-weight:800;color:#1e3a5f;letter-spacing:1px;">${booking.booking_ref || '—'}</div>
-      <div style="margin-top:6px;">
-        <span style="display:inline-block;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#475569;">${priorityBadge}</span>
+      <div style="margin-top:8px;">
+        <span style="display:inline-block;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#475569;">Priority: ${priorityBadge}</span>
         ${(booking.priority_extra_charge || 0) > 0 ? `<span style="display:inline-block;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:600;background:#fef9c3;color:#92400e;margin-left:4px;">+£${booking.priority_extra_charge} priority charge</span>` : ''}
       </div>
     </div>
-    <div style="text-align:center;">
-      <img src="${qrUrl}" style="width:100px;height:100px;" />
-      <div style="font-size:9px;color:#94a3b8;margin-top:2px;">Scan for status</div>
+    <div style="text-align:center;margin-top:4px;">
+      <div style="margin-top:8px;">${codeImageHtml}</div>
     </div>
   </div>
 
@@ -97,7 +121,7 @@ Deno.serve(async (req) => {
       <div style="font-size:12px;color:#374151;">${damageItems}</div>
     </div>
     <div>
-      <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Accessories Left</div>
+      <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Items Left</div>
       <div style="font-size:12px;color:#374151;">${accessories}</div>
     </div>
   </div>
@@ -109,9 +133,13 @@ Deno.serve(async (req) => {
   </div>` : ''}
 
   <div style="padding:12px 24px;background:#f8fafc;">
+    <div style="font-size:10px;color:#64748b;margin-bottom:4px;">T&Cs accepted by customer ✓</div>
     <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;">
-      <div>${companyName}${companyPhone ? ` · ${companyPhone}` : ''}${companyEmail ? ` · ${companyEmail}` : ''}</div>
-      <div>T&Cs accepted by customer ✓</div>
+      <div>
+        <div style="font-weight:600;color:#64748b;">${companyName}</div>
+        ${companyEmail ? `<div>${companyEmail}</div>` : ''}
+        ${companyPhone ? `<div>${companyPhone}</div>` : ''}
+      </div>
     </div>
   </div>
 </body>

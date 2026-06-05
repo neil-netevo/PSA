@@ -14,18 +14,17 @@ export default function BookingProgressCards({ currentStep, completedSteps, onSt
       {STEPS.map((step) => {
         const isCompleted = completedSteps.includes(step.id);
         const isActive = currentStep === step.id;
-        const canClick = isCompleted || step.id < currentStep;
 
         return (
           <button
             key={step.id}
             type="button"
-            onClick={() => canClick && onStepClick(step.id)}
+            onClick={() => onStepClick(step.id)}
             className={`
-              flex flex-col items-center p-3 sm:p-4 rounded-2xl border-2 transition-all text-center
-              ${isCompleted ? 'bg-green-50 border-green-400 text-green-700 cursor-pointer' :
+              flex flex-col items-center p-3 sm:p-4 rounded-2xl border-2 transition-all text-center cursor-pointer
+              ${isCompleted ? 'bg-green-50 border-green-400 text-green-700' :
                 isActive ? 'bg-blue-50 border-blue-400 text-blue-700 shadow-md' :
-                'bg-gray-50 border-gray-200 text-gray-400 cursor-default'}
+                'bg-gray-50 border-gray-200 text-gray-400 hover:border-gray-300 hover:text-gray-500'}
             `}
           >
             <span className="text-2xl sm:text-3xl mb-1">{step.emoji}</span>

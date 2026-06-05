@@ -45,18 +45,20 @@ import StockControl from "@/pages/StockControl";
 import BookingIn from "@/pages/BookingIn";
 import BookingsList from "@/pages/BookingsList";
 import BookingApproval from "@/pages/BookingApproval";
+import TicketStatus from "@/pages/TicketStatus";
 
 
 function AuthenticatedApp() {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
 
   // Public routes — bypass auth entirely
-  const isPublicRoute = window.location.pathname === '/portal' || window.location.pathname.startsWith('/portal');
+  const isPublicRoute = window.location.pathname === '/portal' || window.location.pathname.startsWith('/portal') || window.location.pathname.startsWith('/ticket-status');
   if (isPublicRoute) {
     return (
       <Routes>
         <Route path="/portal" element={<ClientPortal />} />
         <Route path="/view-quote/:id" element={<CustomerView />} />
+        <Route path="/ticket-status/:id" element={<TicketStatus />} />
       </Routes>
     );
   }
