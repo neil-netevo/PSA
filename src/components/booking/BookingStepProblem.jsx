@@ -3,6 +3,7 @@ import { Mic, Upload, Camera, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AudioRecorder from './AudioRecorder';
 import { base44 } from '@/api/base44Client';
+import PhotoLightbox from '@/components/shared/PhotoLightbox';
 
 const CONDITIONS = ['Excellent', 'Good', 'Fair', 'Damaged', 'Faulty'];
 
@@ -13,6 +14,7 @@ export default function BookingStepProblem({ data, settings, onComplete }) {
   const [damageNotes, setDamageNotes] = useState(data.damage_notes || '');
   const [photos, setPhotos] = useState(data.damage_photos || []);
   const [uploading, setUploading] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState(null);
   const transcribeEnabled = settings?.transcription_enabled !== false;
   const damageTypes = settings?.damage_types || [];
 
@@ -112,12 +114,16 @@ export default function BookingStepProblem({ data, settings, onComplete }) {
           <div className="flex gap-2 mt-2 flex-wrap">
             {photos.map((url, i) => (
               <div key={i} className="relative">
-                <img src={url} alt={`damage ${i + 1}`} className="h-20 w-20 object-cover rounded-xl border-2 border-slate-200" />
+                <img src={url} alt={`damage ${i + 1}`} onClick={() => setLightboxIndex(i)}
+                  className="h-20 w-20 object-cover rounded-xl border-2 border-slate-200 cursor-zoom-in" />
                 <button onClick={() => setPhotos(prev => prev.filter((_, j) => j !== i))}
                   className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full h-5 w-5 text-xs flex items-center justify-center">✕</button>
               </div>
             ))}
           </div>
+        )}
+        {lightboxIndex !== null && (
+          <PhotoLightbox photos={photos} initialIndex={lightboxIndex} onClose={() => setLightboxIndex(null)} />
         )}
       </div>
 

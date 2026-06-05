@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, Edit2, Lock, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react';
+import PhotoLightbox from '@/components/shared/PhotoLightbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -8,6 +9,7 @@ const PRIORITY_OPTIONS = ['Normal', 'High', 'Urgent'];
 
 function DeviceSectionContent({ booking }) {
   const [showPw, setShowPw] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState(null);
   return (
     <div className="space-y-1 text-sm">
       <div className="flex gap-2 flex-wrap">
@@ -34,8 +36,14 @@ function DeviceSectionContent({ booking }) {
       )}
       {(booking.damage_photos || []).length > 0 && (
         <div className="flex gap-2 flex-wrap mt-2">
-          {booking.damage_photos.map((url, i) => <img key={i} src={url} className="h-16 w-16 object-cover rounded-lg border" />)}
+          {booking.damage_photos.map((url, i) => (
+            <img key={i} src={url} onClick={() => setLightboxIndex(i)}
+              className="h-16 w-16 object-cover rounded-lg border cursor-zoom-in hover:opacity-90 transition-opacity" />
+          ))}
         </div>
+      )}
+      {lightboxIndex !== null && (
+        <PhotoLightbox photos={booking.damage_photos} initialIndex={lightboxIndex} onClose={() => setLightboxIndex(null)} />
       )}
     </div>
   );
