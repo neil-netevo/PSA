@@ -184,19 +184,18 @@ export default function Products() {
 
   const [productTypes, setProductTypes] = useState(["Physical", "Service", "Software", "Part", "Consumable"]);
 
-  const load = () => {
-    Promise.all([
+  const load = async () => {
+    const [p, c, settings] = await Promise.all([
       base44.entities.Product.list(undefined, 5000),
       base44.entities.ProductCategory.list(),
       base44.entities.AppSetting.filter({ key: "product_types" }),
-    ]).then(([p, c, settings]) => {
-      setProducts(p);
-      setCategories(c);
-      if (settings[0]?.value) {
-        try { setProductTypes(JSON.parse(settings[0].value)); } catch {}
-      }
-      setLoading(false);
-    });
+    ]);
+    setProducts(p);
+    setCategories(c);
+    if (settings[0]?.value) {
+      try { setProductTypes(JSON.parse(settings[0].value)); } catch {}
+    }
+    setLoading(false);
   };
   useEffect(load, []);
 
