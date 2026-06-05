@@ -33,7 +33,15 @@ export default function NotificationsPage() {
   const loadNotifications = async () => {
     try {
       const data = await base44.entities.Notification.list("-created_date", 200);
-      setNotifications(data);
+      // Client-side dedup: keep only the newest per (user_email + type + entity_id/link)
+      const seen = new Set();
+      const deduped = data.filter(n => {
+        const key = `${n.user_email}||${n.type}||${n.entity_id || n.link || ''}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      setNotifications(deduped);
     } catch (error) {
       if (!error.message?.includes('Rate limit')) console.error("Failed to load notifications:", error);
     } finally {
@@ -54,6 +62,8 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     loadNotifications();
+    // Silently run backend dedup on load to clean the DB
+    base44.functions.invoke('deduplicateNotifications', {}).catch(() => {});
     const unsub = base44.entities.Notification.subscribe(debouncedLoad);
     return () => {
       unsub();
