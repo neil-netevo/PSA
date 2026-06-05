@@ -64,6 +64,20 @@ Deno.serve(async (req) => {
     const problemSummary = (booking.problem_description || '').slice(0, 80);
     const title = `${deviceName} - ${problemSummary}${problemSummary.length >= 80 ? '...' : ''}` || `Workshop Repair - ${deviceName}`;
 
+    // Build initial parts array — add priority uplift if Urgent
+    const initialParts = [];
+    const priorityCharge = parseFloat(booking.priority_extra_charge) || 0;
+    if (booking.priority === 'Urgent' && priorityCharge > 0) {
+      initialParts.push({
+        name: 'Priority Job Uplift',
+        description: `Urgent priority surcharge agreed by customer`,
+        qty: 1,
+        unit_price: priorityCharge,
+        vat_rate: 20,
+        type: 'Service',
+      });
+    }
+
     const ticket = await base44.asServiceRole.entities.Ticket.create({
       ticket_number,
       title,
@@ -75,11 +89,13 @@ Deno.serve(async (req) => {
       booking_in_id: booking.id,
       booking_ref: booking.booking_ref,
       intake_signed: true,
+      parts: initialParts,
       custom_fields: {
         accessories: booking.accessories || [],
         damage_items: booking.damage_items || [],
-        booking_priority_extra: booking.priority_extra_charge || 0,
+        booking_priority_extra: priorityCharge,
         damage_photos: booking.damage_photos || [],
+        description_locked: true,
       },
     });
 

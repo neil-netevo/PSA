@@ -971,38 +971,21 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   );
 }
 
-/* ── Description linked to first TicketNote ── */
+/* ── Description — locked, set once at booking-in, never overwritten ── */
 function DescriptionFromComms({ ticketId, fallback }) {
-  const [note, setNote] = useState(null);
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    if (!ticketId) return;
-    base44.entities.TicketNote.filter({ ticket_id: ticketId }, "created_date", 1)
-      .then(notes => {
-        setNote(notes[0] || null);
-        setLoaded(true);
-      });
-  }, [ticketId]);
-
-  const text = note?.content || fallback || "";
+  const text = fallback || "";
 
   return (
-    <div>
-      <label className="text-xs font-medium text-muted-foreground mb-1 block">Description / Issue Details</label>
-      {!loaded ? (
-        <div className="h-20 bg-muted rounded-md animate-pulse" />
-      ) : (
-        <div className="w-full rounded-md bg-muted/50 border border-input text-foreground text-sm px-3 py-2 min-h-[80px] whitespace-pre-wrap">
-          {text || <span className="text-muted-foreground italic">No description available.</span>}
-        </div>
-      )}
-      {note && (
-        <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-          <MessageSquare className="h-3 w-3" />
-          From first communication · {new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-        </p>
-      )}
+    <div className="mt-2">
+      <div className="flex items-center gap-1.5 mb-1">
+        <label className="text-xs font-medium text-muted-foreground">Description / Issue Details</label>
+        <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-600 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-600/30 px-1.5 py-0.5 rounded-full font-medium">
+          <Lock className="h-2.5 w-2.5" /> Locked
+        </span>
+      </div>
+      <div className="w-full rounded-md bg-muted/50 border border-input text-foreground text-sm px-3 py-2 min-h-[60px] whitespace-pre-wrap select-text cursor-default">
+        {text || <span className="text-muted-foreground italic">No description recorded.</span>}
+      </div>
     </div>
   );
 }
