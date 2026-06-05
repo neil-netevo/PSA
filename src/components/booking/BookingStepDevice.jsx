@@ -27,12 +27,7 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
 
   const [devicePassword, setDevicePassword] = useState(data.device_password || '');
   const [showPassword, setShowPassword] = useState(false);
-  const [damageTypes, setDamageTypes] = useState(settings?.damage_types || []);
-
-  // Re-sync when settings arrive asynchronously
-  useEffect(() => {
-    if (settings?.damage_types?.length) setDamageTypes(settings.damage_types);
-  }, [settings]);
+  const damageTypes = settings?.damage_types || [];
 
   useEffect(() => {
     base44.entities.DeviceManufacturer.list()

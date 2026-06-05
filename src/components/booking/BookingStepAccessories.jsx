@@ -4,17 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export default function BookingStepAccessories({ data, settings, onComplete, onBack }) {
-  const [defaultList, setDefaultList] = useState(settings?.accessories_list || []);
-  const [selected, setSelected] = useState(
-    (data.accessories || []).filter(a => (settings?.accessories_list || []).includes(a))
-  );
-  const [custom, setCustom] = useState(
-    (data.accessories || []).filter(a => !(settings?.accessories_list || []).includes(a))
-  );
+  const defaultList = settings?.accessories_list || [];
+  const [selected, setSelected] = useState([]);
+  const [custom, setCustom] = useState([]);
 
-  // Re-sync when settings arrive asynchronously
   useEffect(() => {
-    if (settings?.accessories_list?.length) setDefaultList(settings.accessories_list);
+    if (!defaultList.length) return;
+    setSelected((data.accessories || []).filter(a => defaultList.includes(a)));
+    setCustom((data.accessories || []).filter(a => !defaultList.includes(a)));
   }, [settings]);
   const [customInput, setCustomInput] = useState('');
 
