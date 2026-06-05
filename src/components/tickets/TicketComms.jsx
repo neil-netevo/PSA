@@ -85,8 +85,9 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
       }
     }
 
-    // Trigger notification if needed (never for private notes)
-    if (noteType !== "private" && sendNotification !== "none" && ticketId) {
+    // Trigger notification ONLY if not already handled by direct SMS/Email send below
+    // (prevents duplication: sendTicketStatusNotification also sends SMS/email internally)
+    if (noteType !== "private" && sendNotification !== "none" && ticketId && !sendAsSMS && !sendAsEmail) {
       await base44.functions.invoke("sendTicketStatusNotification", {
         ticket_id: ticketId,
         note_id: note.id,
