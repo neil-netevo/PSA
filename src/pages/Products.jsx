@@ -184,20 +184,26 @@ export default function Products() {
 
   const [productTypes, setProductTypes] = useState(["Physical", "Service", "Software", "Part", "Consumable"]);
 
-  const load = async () => {
-    const [p, c, settings] = await Promise.all([
+  const load = () => {
+    Promise.all([
       base44.entities.Product.list(undefined, 5000),
       base44.entities.ProductCategory.list(),
       base44.entities.AppSetting.filter({ key: "product_types" }),
-    ]);
-    setProducts(p);
-    setCategories(c);
-    if (settings[0]?.value) {
-      try { setProductTypes(JSON.parse(settings[0].value)); } catch {}
-    }
-    setLoading(false);
+    ]).then(([p, c, settings]) => {
+      setProducts(p);
+      setCategories(c);
+      if (settings[0]?.value) {
+        try { setProductTypes(JSON.parse(settings[0].value)); } catch {}
+      }
+      setLoading(false);
+    });
   };
-  useEffect(load, []);
+
+  useEffect(() => {
+    // Small delay to avoid colliding with AppLayout's parallel client fetch on mount
+    const t = setTimeout(load, 300);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     base44.entities.AppSetting.filter({ key: "tags_product" }).then(r => {
