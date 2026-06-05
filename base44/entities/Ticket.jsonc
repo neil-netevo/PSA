@@ -165,6 +165,14 @@
       "items": {
         "type": "object"
       }
+    },
+    "booking_in_id": {
+      "type": "string",
+      "title": "Booking In ID"
+    },
+    "booking_ref": {
+      "type": "string",
+      "title": "Booking Reference"
     }
   },
   "required": [

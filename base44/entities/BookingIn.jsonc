@@ -1,0 +1,188 @@
+{
+  "name": "BookingIn",
+  "type": "object",
+  "properties": {
+    "booking_ref": {
+      "type": "string",
+      "title": "Booking Reference"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "pending_approval",
+        "awaiting_confirmation",
+        "processed",
+        "rejected"
+      ],
+      "default": "pending_approval"
+    },
+    "problem_description": {
+      "type": "string",
+      "title": "Problem Description"
+    },
+    "problem_audio_url": {
+      "type": "string",
+      "title": "Problem Audio URL"
+    },
+    "asset_id": {
+      "type": "string",
+      "title": "Existing Asset ID"
+    },
+    "asset_name": {
+      "type": "string",
+      "title": "Device Name"
+    },
+    "asset_type": {
+      "type": "string",
+      "title": "Device Type"
+    },
+    "asset_make": {
+      "type": "string",
+      "title": "Make / Brand"
+    },
+    "asset_model": {
+      "type": "string",
+      "title": "Model"
+    },
+    "asset_serial": {
+      "type": "string",
+      "title": "Serial Number"
+    },
+    "asset_condition": {
+      "type": "string",
+      "title": "Condition",
+      "enum": [
+        "Excellent",
+        "Good",
+        "Fair",
+        "Damaged",
+        "Faulty"
+      ]
+    },
+    "damage_items": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Damage Items"
+    },
+    "damage_notes": {
+      "type": "string",
+      "title": "Additional Damage Notes"
+    },
+    "damage_photos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Damage Photos"
+    },
+    "accessories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Accessories"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "customer_name": {
+      "type": "string",
+      "title": "Customer Name"
+    },
+    "customer_phone": {
+      "type": "string",
+      "title": "Customer Phone"
+    },
+    "customer_email": {
+      "type": "string",
+      "title": "Customer Email"
+    },
+    "customer_address": {
+      "type": "string",
+      "title": "Customer Address"
+    },
+    "is_new_customer": {
+      "type": "boolean",
+      "title": "New Customer"
+    },
+    "priority": {
+      "type": "string",
+      "title": "Priority",
+      "enum": [
+        "Normal",
+        "High",
+        "Urgent"
+      ],
+      "default": "Normal"
+    },
+    "priority_extra_charge": {
+      "type": "number",
+      "title": "Priority Extra Charge (\u00a3)",
+      "default": 0
+    },
+    "tc_accepted": {
+      "type": "boolean",
+      "title": "T&Cs Accepted"
+    },
+    "tc_accepted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "T&Cs Accepted At"
+    },
+    "sections_approved": {
+      "type": "object",
+      "title": "Staff Section Approvals"
+    },
+    "staff_notes": {
+      "type": "string",
+      "title": "Staff Notes"
+    },
+    "ticket_id": {
+      "type": "string",
+      "title": "Created Ticket ID"
+    },
+    "created_asset_id": {
+      "type": "string",
+      "title": "Created Asset ID"
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Staff Approved At"
+    },
+    "approved_by": {
+      "type": "string",
+      "title": "Staff Approved By"
+    },
+    "processed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Processed At"
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "rls": {
+    "create": {},
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

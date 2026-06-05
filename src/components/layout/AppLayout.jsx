@@ -40,6 +40,7 @@ const defaultNavItems = [
   { path: "/campaigns", icon: Mail, label: "Campaigns", moduleKey: "campaigns" },
   { path: "/ai-analyst", icon: Brain, label: "AI Analyst", moduleKey: "ai_analyst" },
   { path: "/stock-control", icon: PackageSearch, label: "Stock Control", moduleKey: "products" },
+  { path: "/bookings", icon: BookOpen, label: "Bookings", moduleKey: "tickets" },
 
   { path: "/notifications", icon: Bell, label: "Notifications", moduleKey: null },
   { path: "/security", icon: ShieldCheck, label: "Vault", moduleKey: "security" },

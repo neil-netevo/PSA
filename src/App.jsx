@@ -42,6 +42,9 @@ import NewInvoice from "@/pages/NewInvoice";
 import Notifications from "@/pages/Notifications";
 import AIAnalyst from "@/pages/AIAnalyst";
 import StockControl from "@/pages/StockControl";
+import BookingIn from "@/pages/BookingIn";
+import BookingsList from "@/pages/BookingsList";
+import BookingApproval from "@/pages/BookingApproval";
 
 
 function AuthenticatedApp() {
@@ -115,8 +118,11 @@ function AuthenticatedApp() {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/ai-analyst" element={<AIAnalyst />} />
         <Route path="/stock-control" element={<StockControl />} />
+        <Route path="/bookings" element={<BookingsList />} />
+        <Route path="/bookings/:id" element={<BookingApproval />} />
 
       </Route>
+      <Route path="/booking-in" element={<BookingIn />} />
       <Route path="/cli-receive" element={<CLIReceive />} />
       <Route path="/view-quote/:id" element={<CustomerView />} />
     </Routes>

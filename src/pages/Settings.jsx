@@ -35,6 +35,7 @@ import DeduplicateManager from "@/components/settings/DeduplicateManager";
 import BackupManager from "@/components/settings/BackupManager";
 import CompanySettings from "@/components/settings/CompanySettings";
 import OpsRegisterSettings from "@/components/settings/OpsRegisterSettings";
+import BookingInSettings from "@/components/settings/BookingInSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -147,6 +148,7 @@ export default function Settings() {
     { key: "deduplicate", label: "Deduplication", icon: Shield },
     { key: "backups", label: "Backups", icon: Database },
     { key: "ops_register", label: "Ops Register", icon: FileSpreadsheet },
+    { key: "booking_in", label: "Booking-In", icon: Bookmark },
   ];
 
   const visibleTabs = hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile");
@@ -324,6 +326,10 @@ export default function Settings() {
 
         {tab === "ops_register" && (
           <OpsRegisterSettings />
+        )}
+
+        {tab === "booking_in" && (
+          <BookingInSettings />
         )}
 
         {tab === "syncro" && (
