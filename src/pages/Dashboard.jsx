@@ -34,11 +34,11 @@ export default function Dashboard() {
       try {
         // First batch
         const [t, a, n, c, crm] = await Promise.all([
-          base44.entities.Ticket.list("-created_date", 500),
-          base44.entities.RMMAlert.filter({ status: "Open" }, "-created_date", 200),
-          base44.entities.RMMNode.list("-updated_date", 200),
-          base44.entities.Client.list("company_name", 500),
-          base44.entities.CRMTask.list("-due_date", 200),
+          base44.entities.Ticket.list("-created_date", 5000),
+          base44.entities.RMMAlert.filter({ status: "Open" }, "-created_date", 5000),
+          base44.entities.RMMNode.list("-updated_date", 5000),
+          base44.entities.Client.list("company_name", 5000),
+          base44.entities.CRMTask.list("-due_date", 5000),
         ]);
         
         // Small delay before second batch
@@ -46,11 +46,11 @@ export default function Dashboard() {
         
         // Second batch
         const [inv, ast, mh, po, contracts] = await Promise.all([
-          base44.entities.Invoice.list("-due_date", 500),
-          base44.entities.Asset.filter({ is_monitored: true }, "", 200),
-          base44.entities.DeviceMetricHistory.list("-recorded_at", 200),
-          base44.entities.PartsOrder.list("-created_date", 200),
-          base44.entities.Contract.list("-end_date", 200),
+          base44.entities.Invoice.list("-due_date", 5000),
+          base44.entities.Asset.filter({ is_monitored: true }, "", 5000),
+          base44.entities.DeviceMetricHistory.list("-recorded_at", 5000),
+          base44.entities.PartsOrder.list("-created_date", 5000),
+          base44.entities.Contract.list("-end_date", 5000),
         ]);
         
         // Small delay before third batch
