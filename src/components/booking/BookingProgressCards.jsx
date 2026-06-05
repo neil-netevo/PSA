@@ -2,9 +2,9 @@ import { CheckCircle2 } from 'lucide-react';
 
 const STEPS = [
   { id: 0, label: 'Problem', emoji: '🔧', desc: 'What happened?' },
-  { id: 1, label: 'Device', emoji: '💻', desc: 'About the device' },
-  { id: 2, label: 'Accessories', emoji: '🔌', desc: 'What\'s included?' },
-  { id: 3, label: 'Your Details', emoji: '👤', desc: 'Contact info' },
+  { id: 1, label: 'Your Details', emoji: '👤', desc: 'Contact info' },
+  { id: 2, label: 'Device', emoji: '💻', desc: 'About the device' },
+  { id: 3, label: 'Items Left', emoji: '🔌', desc: 'What\'s included?' },
   { id: 4, label: 'Priority & T&Cs', emoji: '⚡', desc: 'How urgent?' },
 ];
 

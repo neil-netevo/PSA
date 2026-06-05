@@ -98,7 +98,7 @@ export default function BookingIn() {
             />
           )}
           {currentStep === 1 && (
-            <BookingStepDevice
+            <BookingStepCustomer
               data={bookingData}
               settings={settings}
               onComplete={(d) => completeStep(1, d)}
@@ -106,7 +106,7 @@ export default function BookingIn() {
             />
           )}
           {currentStep === 2 && (
-            <BookingStepAccessories
+            <BookingStepDevice
               data={bookingData}
               settings={settings}
               onComplete={(d) => completeStep(2, d)}
@@ -114,7 +114,7 @@ export default function BookingIn() {
             />
           )}
           {currentStep === 3 && (
-            <BookingStepCustomer
+            <BookingStepAccessories
               data={bookingData}
               settings={settings}
               onComplete={(d) => completeStep(3, d)}
