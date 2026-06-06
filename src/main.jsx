@@ -23,11 +23,13 @@ async function boot() {
     const alreadyReloaded = sessionStorage.getItem('__react_reload');
     if (!alreadyReloaded) {
       sessionStorage.setItem('__react_reload', '1');
-      window.location.reload(true);
+      // Force bypass cache on reload
+      window.location.href = window.location.href.split('?')[0] + '?_cb=' + Date.now();
       return;
     }
-    // If still broken after reload, clear the flag and continue (don't infinite loop)
+    // If still broken after reload, clear the flag and log — don't infinite loop
     sessionStorage.removeItem('__react_reload');
+    console.error('React is still broken after forced reload. Possible duplicate React instance.');
   } else {
     sessionStorage.removeItem('__react_reload');
   }
