@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
       ? `${baseUrl}/ticket-status/${ticketId}`
       : booking.booking_ref || booking.id;
 
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(scanUrl)}`;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(scanUrl)}`;
     // Barcode (Code 128 via bwipjs CDN — inline SVG approach via chart API)
     const barcodeData = encodeURIComponent(booking.booking_ref || booking.id);
     const barcodeUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${barcodeData}&scale=2&height=10&includetext&textxalign=center`;
@@ -69,81 +69,98 @@ Deno.serve(async (req) => {
 <style>
   @page { size: A5 portrait; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, sans-serif; font-size: 13px; color: #1f2937; background: white; }
+  body { font-family: 'Arial', sans-serif; font-size: 14px; color: #111827; background: white; }
+  .label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #6b7280; margin-bottom: 4px; }
+  .section { padding: 12px 20px; border-bottom: 1.5px solid #e5e7eb; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 </style>
 </head>
 <body>
-  <div style="background:#1e3a5f;padding:20px 24px 16px;display:flex;justify-content:space-between;align-items:center;">
-    ${logoUrl ? `<img src="${logoUrl}" style="max-height:50px;max-width:140px;object-fit:contain;" />` : `<div style="color:white;font-size:18px;font-weight:700;">${companyName}</div>`}
-    <div style="text-align:right;color:white;">
-      <div style="font-size:18px;font-weight:700;letter-spacing:-0.3px;">REPAIR RECEIPT</div>
-      <div style="font-size:10px;color:#94a3b8;margin-top:2px;">${bookedDate}</div>
+
+  <!-- Header bar -->
+  <div style="background:#1a3050;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;">
+    ${logoUrl
+      ? `<img src="${logoUrl}" style="max-height:44px;max-width:130px;object-fit:contain;" />`
+      : `<div style="color:white;font-size:17px;font-weight:800;letter-spacing:-0.3px;">${companyName}</div>`
+    }
+    <div style="text-align:right;">
+      <div style="color:white;font-size:15px;font-weight:800;letter-spacing:0.5px;">REPAIR RECEIPT</div>
+      <div style="color:#93c5fd;font-size:10px;margin-top:2px;">${bookedDate}</div>
     </div>
   </div>
 
-  <div style="display:flex;gap:16px;padding:16px 24px;border-bottom:1px solid #e5e7eb;">
-    <div style="flex:1;">
-      <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Booking Reference</div>
-      <div style="font-size:26px;font-weight:800;color:#1e3a5f;letter-spacing:1px;">${booking.booking_ref || '—'}</div>
-      <div style="margin-top:8px;">
-        <span style="display:inline-block;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#475569;">Priority: ${priorityBadge}</span>
-        ${(booking.priority_extra_charge || 0) > 0 ? `<span style="display:inline-block;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:600;background:#fef9c3;color:#92400e;margin-left:4px;">+£${booking.priority_extra_charge} priority charge</span>` : ''}
+  <!-- Ref + QR row -->
+  <div style="display:flex;align-items:stretch;border-bottom:2px solid #1a3050;">
+    <!-- Left: ref + priority -->
+    <div style="flex:1;padding:16px 20px;background:#f8fafc;">
+      <div class="label">Booking Reference</div>
+      <div style="font-size:28px;font-weight:900;color:#1a3050;letter-spacing:2px;line-height:1.1;">${booking.booking_ref || '—'}</div>
+      <div style="margin-top:10px;">
+        <span style="display:inline-block;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:700;
+          background:${booking.priority === 'Urgent' ? '#fef2f2' : booking.priority === 'High' ? '#fff7ed' : '#f0fdf4'};
+          color:${booking.priority === 'Urgent' ? '#dc2626' : booking.priority === 'High' ? '#ea580c' : '#16a34a'};
+          border:1px solid ${booking.priority === 'Urgent' ? '#fca5a5' : booking.priority === 'High' ? '#fed7aa' : '#86efac'};">
+          ${priorityBadge}
+        </span>
+        ${(booking.priority_extra_charge || 0) > 0
+          ? `<div style="font-size:11px;color:#92400e;margin-top:4px;">+£${booking.priority_extra_charge} priority charge</div>`
+          : ''}
       </div>
+      ${booking.ticket_id ? `<div style="margin-top:10px;font-size:11px;font-weight:700;color:#16a34a;">✓ Ticket logged in system</div>` : ''}
     </div>
-    <div style="text-align:center;margin-top:4px;">
-      <div style="margin-top:8px;">${codeImageHtml}</div>
-    </div>
-  </div>
-
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 24px;border-bottom:1px solid #e5e7eb;">
-    <div>
-      <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Customer</div>
-      <div style="font-size:13px;font-weight:600;color:#1f2937;">${booking.customer_name || '—'}</div>
-      ${booking.customer_phone ? `<div style="font-size:12px;color:#64748b;margin-top:2px;">📞 ${booking.customer_phone}</div>` : ''}
-      ${booking.customer_mobile ? `<div style="font-size:12px;color:#64748b;margin-top:2px;">📱 ${booking.customer_mobile}</div>` : ''}
-      ${booking.customer_email ? `<div style="font-size:12px;color:#64748b;">${booking.customer_email}</div>` : ''}
-    </div>
-    <div>
-      <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Device</div>
-      <div style="font-size:13px;font-weight:600;color:#1f2937;">${booking.asset_name || '—'}</div>
-      ${booking.asset_make || booking.asset_model ? `<div style="font-size:12px;color:#64748b;">${[booking.asset_make, booking.asset_model].filter(Boolean).join(' ')}</div>` : ''}
-      ${booking.asset_serial ? `<div style="font-size:11px;color:#9ca3af;font-family:monospace;">S/N: ${booking.asset_serial}</div>` : ''}
-      <div style="font-size:11px;color:#64748b;margin-top:2px;">Condition: ${booking.asset_condition || '—'}</div>
+    <!-- Right: QR code -->
+    <div style="width:140px;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;border-left:1.5px solid #e5e7eb;">
+      <img src="${qrUrl}" style="width:110px;height:110px;display:block;" />
+      <div style="font-size:8px;color:#6b7280;margin-top:5px;text-align:center;line-height:1.3;">Scan to track<br/>your repair</div>
     </div>
   </div>
 
-  <div style="padding:12px 24px;border-bottom:1px solid #e5e7eb;">
-    <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Reported Problem</div>
-    <div style="font-size:12px;color:#374151;line-height:1.5;">${booking.problem_description || '—'}</div>
-  </div>
-
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 24px;border-bottom:1px solid #e5e7eb;">
+  <!-- Customer + Device -->
+  <div class="section grid2">
     <div>
-      <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Damage Noted</div>
-      <div style="font-size:12px;color:#374151;">${damageItems}</div>
+      <div class="label">Customer</div>
+      <div style="font-size:15px;font-weight:700;color:#111827;">${booking.customer_name || '—'}</div>
+      ${booking.customer_phone ? `<div style="font-size:12px;color:#374151;margin-top:3px;">📞 ${booking.customer_phone}</div>` : ''}
+      ${booking.customer_mobile ? `<div style="font-size:12px;color:#374151;margin-top:2px;">📱 ${booking.customer_mobile}</div>` : ''}
+      ${booking.customer_email ? `<div style="font-size:12px;color:#374151;margin-top:2px;">${booking.customer_email}</div>` : ''}
     </div>
     <div>
-      <div style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;">Items Left</div>
-      <div style="font-size:12px;color:#374151;">${accessories}</div>
+      <div class="label">Device</div>
+      <div style="font-size:15px;font-weight:700;color:#111827;">${[booking.asset_make, booking.asset_model].filter(Boolean).join(' ') || booking.asset_name || '—'}</div>
+      ${booking.asset_serial ? `<div style="font-size:11px;color:#6b7280;font-family:monospace;margin-top:3px;">S/N: ${booking.asset_serial}</div>` : ''}
+      <div style="font-size:12px;color:#374151;margin-top:2px;">Condition: <strong>${booking.asset_condition || '—'}</strong></div>
     </div>
   </div>
 
-  ${booking.ticket_id ? `
-  <div style="background:#f0fdf4;border:1px solid #86efac;padding:10px 24px;margin:12px 24px;border-radius:8px;">
-    <div style="font-size:10px;color:#166534;font-weight:600;">✓ TICKET CREATED</div>
-    <div style="font-size:11px;color:#16a34a;margin-top:2px;">Your repair has been logged in our system.</div>
-  </div>` : ''}
+  <!-- Problem -->
+  <div class="section">
+    <div class="label">Reported Problem</div>
+    <div style="font-size:13px;color:#111827;line-height:1.6;">${booking.problem_description || '—'}</div>
+  </div>
 
-  <div style="padding:12px 24px;background:#f8fafc;">
-    <div style="font-size:10px;color:#64748b;margin-bottom:4px;">T&Cs accepted by customer ✓</div>
-    <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;">
-      <div>
-        <div style="font-weight:600;color:#64748b;">${companyName}</div>
-        ${companyEmail ? `<div>${companyEmail}</div>` : ''}
-        ${companyPhone ? `<div>${companyPhone}</div>` : ''}
-      </div>
+  <!-- Damage + Items -->
+  <div class="section grid2">
+    <div>
+      <div class="label">Damage Noted</div>
+      <div style="font-size:13px;color:#374151;line-height:1.5;">${damageItems}</div>
+    </div>
+    <div>
+      <div class="label">Items Left With Us</div>
+      <div style="font-size:13px;color:#374151;line-height:1.5;">${accessories}</div>
     </div>
   </div>
+
+  <!-- Footer -->
+  <div style="padding:10px 20px;background:#f1f5f9;display:flex;justify-content:space-between;align-items:center;">
+    <div style="font-size:10px;color:#374151;">
+      <div style="font-weight:700;font-size:11px;">${companyName}</div>
+      ${companyPhone ? `<div>${companyPhone}</div>` : ''}
+      ${companyEmail ? `<div>${companyEmail}</div>` : ''}
+      ${companyAddress ? `<div>${companyAddress}</div>` : ''}
+    </div>
+    <div style="font-size:9px;color:#6b7280;text-align:right;max-width:140px;">T&amp;Cs accepted by customer ✓<br/>Please retain this receipt</div>
+  </div>
+
 </body>
 </html>`;
 

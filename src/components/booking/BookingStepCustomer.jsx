@@ -16,6 +16,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
   const [mobile, setMobile] = useState(data.customer_mobile || '');
   const [email, setEmail] = useState(data.customer_email || '');
   const [address, setAddress] = useState(data.customer_address || '');
+  const [postcode, setPostcode] = useState(data.customer_postcode || '');
   const searchTimer = useRef(null);
   const transcribeEnabled = settings?.transcription_enabled !== false;
 
@@ -46,7 +47,8 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
     setPhone(client.phone || '');
     setMobile(client.mobile || '');
     setEmail(client.email || '');
-    setAddress([client.address_line1, client.city, client.postcode].filter(Boolean).join(', '));
+    setAddress([client.address_line1, client.city].filter(Boolean).join(', '));
+    setPostcode(client.postcode || '');
     setIsNew(false);
     setSearchResults([]);
   };
@@ -59,6 +61,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
     setMobile('');
     setEmail('');
     setAddress('');
+    setPostcode('');
     setSearchResults([]);
   };
 
@@ -71,6 +74,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
       customer_mobile: mobile,
       customer_email: email,
       customer_address: address,
+      customer_postcode: postcode,
       is_new_customer: isNew || !selectedClient,
     });
   };
@@ -200,12 +204,21 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
             <div>
               <label className="text-sm font-semibold text-slate-600 mb-1 block">Address (optional)</label>
               <div className="flex gap-2 items-start">
-                <Input value={address} onChange={e => setAddress(e.target.value)} placeholder="Your address"
+                <Input value={address} onChange={e => setAddress(e.target.value)} placeholder="Street address"
                   className="h-14 text-lg rounded-xl border-2 flex-1" />
                 {transcribeEnabled && (
                   <AudioRecorder label="" onTranscription={(t) => setAddress(t.trim())} />
                 )}
               </div>
+            </div>
+          )}
+
+          {/* Postcode */}
+          {isNew && (
+            <div>
+              <label className="text-sm font-semibold text-slate-600 mb-1 block">Postcode (optional)</label>
+              <Input value={postcode} onChange={e => setPostcode(e.target.value.toUpperCase())} placeholder="e.g. SW1A 1AA"
+                className="h-14 text-lg rounded-xl border-2 w-48" />
             </div>
           )}
         </div>

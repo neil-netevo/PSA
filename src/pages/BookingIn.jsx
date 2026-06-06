@@ -17,16 +17,13 @@ export default function BookingIn() {
   const [settings, setSettings] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [finalBookingData, setFinalBookingData] = useState(null);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   useEffect(() => {
     base44.functions.invoke('getBookingSettings', {})
       .then(r => setSettings(r.data?.settings || {}))
       .catch(() => setSettings({}));
   }, []);
-
-  const updateData = (stepData) => {
-    setBookingData(prev => ({ ...prev, ...stepData }));
-  };
 
   const completeStep = async (stepIndex, stepData) => {
     const merged = { ...bookingData, ...stepData };
@@ -68,6 +65,14 @@ export default function BookingIn() {
     setSubmitted(true);
   };
 
+  const handleCancel = async () => {
+    // Delete draft booking if one was created
+    if (bookingId) {
+      try { await base44.entities.BookingIn.delete(bookingId); } catch (_e) {}
+    }
+    window.location.reload();
+  };
+
   if (submitted) {
     return <BookingSubmitted bookingRef={bookingRef} bookingId={bookingId} bookingData={finalBookingData || bookingData} />;
   }
@@ -76,9 +81,26 @@ export default function BookingIn() {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 sm:p-6">
       <div className="max-w-3xl mx-auto">
         {/* Header */}
-        <div className="text-center mb-6">
+        <div className="text-center mb-6 relative">
           <h1 className="text-3xl sm:text-4xl font-bold text-slate-800">Book Your Repair</h1>
           <p className="text-slate-500 mt-1 text-lg">Tell us about your device and issue</p>
+          {/* Cancel button */}
+          <div className="mt-3">
+            {!showCancelConfirm ? (
+              <button
+                onClick={() => setShowCancelConfirm(true)}
+                className="text-sm text-red-400 hover:text-red-600 underline"
+              >
+                Cancel & Clear All Data
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-3 bg-red-50 border border-red-200 rounded-2xl px-4 py-2">
+                <span className="text-sm text-red-700 font-medium">Are you sure? All data will be lost.</span>
+                <button onClick={handleCancel} className="text-sm font-bold text-red-600 hover:text-red-800 bg-red-100 hover:bg-red-200 px-3 py-1 rounded-xl">Yes, Cancel</button>
+                <button onClick={() => setShowCancelConfirm(false)} className="text-sm text-slate-500 hover:text-slate-700">Keep Going</button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Progress Cards */}
@@ -90,10 +112,11 @@ export default function BookingIn() {
           />
         </div>
 
-        {/* Step Content */}
+        {/* Step Content — use key={currentStep} REMOVED so state persists; pass full bookingData so each step restores its fields */}
         <div className="bg-white rounded-3xl shadow-lg border border-slate-100 p-4 sm:p-8">
           {currentStep === 0 && (
             <BookingStepProblem
+              key="step-problem"
               data={bookingData}
               settings={settings}
               onComplete={(d) => completeStep(0, d)}
@@ -101,6 +124,7 @@ export default function BookingIn() {
           )}
           {currentStep === 1 && (
             <BookingStepCustomer
+              key="step-customer"
               data={bookingData}
               settings={settings}
               onComplete={(d) => completeStep(1, d)}
@@ -109,6 +133,7 @@ export default function BookingIn() {
           )}
           {currentStep === 2 && (
             <BookingStepDevice
+              key="step-device"
               data={bookingData}
               settings={settings}
               onComplete={(d) => completeStep(2, d)}
@@ -117,6 +142,7 @@ export default function BookingIn() {
           )}
           {currentStep === 3 && (
             <BookingStepAccessories
+              key="step-accessories"
               data={bookingData}
               settings={settings}
               onComplete={(d) => completeStep(3, d)}
@@ -125,6 +151,7 @@ export default function BookingIn() {
           )}
           {currentStep === 4 && (
             <BookingStepPriorityTC
+              key="step-priority"
               data={bookingData}
               settings={settings}
               onComplete={handleFinalSubmit}
