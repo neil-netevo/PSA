@@ -16,6 +16,7 @@ export default function BookingIn() {
   const [bookingRef, setBookingRef] = useState(null);
   const [settings, setSettings] = useState(null);
   const [submitted, setSubmitted] = useState(false);
+  const [finalBookingData, setFinalBookingData] = useState(null);
 
   useEffect(() => {
     base44.functions.invoke('getBookingSettings', {})
@@ -63,11 +64,12 @@ export default function BookingIn() {
     if (!completedSteps.includes(4)) setCompletedSteps(prev => [...prev, 4]);
     setBookingId(id);
     setBookingRef(ref);
+    setFinalBookingData(finalData);
     setSubmitted(true);
   };
 
   if (submitted) {
-    return <BookingSubmitted bookingRef={bookingRef} bookingId={bookingId} bookingData={bookingData} />;
+    return <BookingSubmitted bookingRef={bookingRef} bookingId={bookingId} bookingData={finalBookingData || bookingData} />;
   }
 
   return (
