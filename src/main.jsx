@@ -26,17 +26,22 @@ async function boot() {
   }
   sessionStorage.removeItem('__cache_cleared');
 
-  // Step 3: If React hooks are still broken, force a hard reload once
+  // Step 3: If React hooks are broken, always force a hard reload (once per session)
   const reactBroken = !React || typeof React.useState !== 'function' || typeof React.useEffect !== 'function';
   if (reactBroken) {
     const alreadyReloaded = sessionStorage.getItem('__react_reload');
+    sessionStorage.removeItem('__react_reload');
     if (!alreadyReloaded) {
       sessionStorage.setItem('__react_reload', '1');
+      // Also nuke any remaining caches before reloading
+      if ('caches' in window) {
+        const remaining = await caches.keys();
+        await Promise.all(remaining.map(n => caches.delete(n)));
+      }
       window.location.href = window.location.href.split('?')[0] + '?_cb=' + Date.now();
       return;
     }
-    sessionStorage.removeItem('__react_reload');
-    console.error('React is still broken after forced reload. Possible duplicate React instance.');
+    console.error('React is still null after forced reload — possible duplicate React instance in bundle.');
   } else {
     sessionStorage.removeItem('__react_reload');
   }
