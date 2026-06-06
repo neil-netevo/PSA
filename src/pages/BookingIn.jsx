@@ -91,7 +91,7 @@ export default function BookingIn() {
         </div>
 
         {/* Step Content */}
-        <div className="bg-white rounded-3xl shadow-lg border border-slate-100 p-6 sm:p-8">
+        <div className="bg-white rounded-3xl shadow-lg border border-slate-100 p-4 sm:p-8">
           {currentStep === 0 && (
             <BookingStepProblem
               data={bookingData}
