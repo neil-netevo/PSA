@@ -2,7 +2,10 @@
 import { useState, useEffect } from "react";
 
 const TOAST_LIMIT = 20;
-const TOAST_REMOVE_DELAY = 1000000;
+const TOAST_REMOVE_DELAY = 1000; // ms after dismiss animation before removal
+
+// Global default duration in ms — updated by Toaster when settings load
+export let defaultToastDuration = 5000;
 
 const actionTypes = {
   ADD_TOAST: "ADD_TOAST",
@@ -110,7 +113,7 @@ function dispatch(action) {
   });
 }
 
-function toast({ ...props }) {
+function toast({ duration, ...props }) {
   const id = genId();
 
   const update = (props) =>
@@ -134,11 +137,19 @@ function toast({ ...props }) {
     },
   });
 
+  // Auto-dismiss after duration (falls back to global default)
+  const ms = duration ?? defaultToastDuration;
+  setTimeout(() => dismiss(), ms);
+
   return {
     id,
     dismiss,
     update,
   };
+}
+
+export function setDefaultToastDuration(ms) {
+  defaultToastDuration = ms;
 }
 
 function useToast() {
@@ -161,4 +172,4 @@ function useToast() {
   };
 }
 
-export { useToast, toast }; 
+export { useToast, toast };

@@ -1,4 +1,5 @@
-import { useToast } from "@/components/ui/use-toast";
+import { useEffect } from "react";
+import { useToast, setDefaultToastDuration } from "@/components/ui/use-toast";
 import {
   Toast,
   ToastClose,
@@ -7,9 +8,24 @@ import {
   ToastTitle,
   ToastViewport,
 } from "@/components/ui/toast";
+import { base44 } from "@/api/base44Client";
 
 export function Toaster() {
   const { toasts } = useToast();
+
+  // Load notification duration setting once on mount
+  useEffect(() => {
+    base44.entities.AppSetting.filter({ key: "notification_duration" })
+      .then(results => {
+        if (results?.length > 0) {
+          const seconds = parseInt(results[0].value, 10);
+          if (!isNaN(seconds) && seconds > 0) {
+            setDefaultToastDuration(seconds * 1000);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <ToastProvider>
@@ -30,4 +46,4 @@ export function Toaster() {
       <ToastViewport />
     </ToastProvider>
   );
-} 
+}
