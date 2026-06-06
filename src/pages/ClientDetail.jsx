@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays } from "lucide-react";
 import StatementActionModal from "@/components/clients/StatementActionModal";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
@@ -15,6 +15,7 @@ import ClientFormModal from "@/components/clients/ClientFormModal";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
+import AppointmentModal from "@/components/appointments/AppointmentModal";
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -41,6 +42,9 @@ export default function ClientDetail() {
   const [showRecurringModal, setShowRecurringModal] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState(null);
   const [contracts, setContracts] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [showAppointmentModal, setShowAppointmentModal] = useState(false);
+  const [editingAppointment, setEditingAppointment] = useState(null);
 
   const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
   const sortTickets = makeSort(setTicketSort);
@@ -89,7 +93,7 @@ export default function ClientDetail() {
     created_date: a.created_date || "",
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_contacts", "client_comms", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
+    const all = ["client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       return [...sectionPrefs.order, ...missing];
@@ -101,7 +105,7 @@ export default function ClientDetail() {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  const ALL_SECTIONS = ["client_contacts", "client_comms", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
+  const ALL_SECTIONS = ["client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -183,6 +187,9 @@ export default function ClientDetail() {
       setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
 
       await delay(200);
+
+      // Load appointments
+      base44.entities.Appointment.filter({ client_id: cid }, "-start_time", 50).then(setAppointments).catch(() => {});
 
       // Batch 3
       const [schedules, contracts, creditsAv, creditsPa] = await Promise.all([
@@ -332,6 +339,7 @@ export default function ClientDetail() {
             client_invoices: { icon: FileText, title: "Invoices", color: "text-green-500", defaultOpen: true },
             client_assets: { icon: Monitor, title: "Assets", color: "text-orange-500", defaultOpen: true },
             client_recurring: { icon: RefreshCw, title: "Recurring Schedules", color: "text-teal-500", defaultOpen: true },
+            client_appointments: { icon: CalendarDays, title: "Appointments", color: "text-rose-500", defaultOpen: true },
             client_contracts: { icon: ScrollText, title: "Contracts", color: "text-indigo-500", defaultOpen: contracts.length > 0 },
             client_details: { icon: Building, title: "Client Details", color: "text-blue-600", defaultOpen: true },
           };
@@ -339,7 +347,8 @@ export default function ClientDetail() {
           const { icon: Icon, title, color, defaultOpen } = config[sectionId] || {};
           if (!Icon) return null;
 
-          const badge = sectionId === "client_contacts" ? `${contacts.length} contact${contacts.length !== 1 ? "s" : ""}` :
+          const badge = sectionId === "client_appointments" ? `${appointments.length} appointment${appointments.length !== 1 ? "s" : ""}` :
+            sectionId === "client_contacts" ? `${contacts.length} contact${contacts.length !== 1 ? "s" : ""}` :
             sectionId === "client_tickets" ? `${tickets.length} ticket${tickets.length !== 1 ? "s" : ""}` :
             sectionId === "client_invoices" ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}` :
             sectionId === "client_assets" ? `${assets.length} asset${assets.length !== 1 ? "s" : ""}` :
@@ -348,7 +357,8 @@ export default function ClientDetail() {
             sectionId === "client_comms" ? "Communications log" :
             client.status;
           
-          const badgeGreen = (sectionId === "client_contacts" && contacts.length > 0) ||
+          const badgeGreen = (sectionId === "client_appointments" && appointments.some(a => a.status !== "Cancelled" && a.status !== "Completed")) ||
+            (sectionId === "client_contacts" && contacts.length > 0) ||
             (sectionId === "client_tickets" && tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length > 0) ||
             (sectionId === "client_invoices" && invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled")).length > 0) ||
             (sectionId === "client_assets" && assets.length > 0) ||
@@ -372,6 +382,89 @@ export default function ClientDetail() {
               badge={badge}
               badgeGreen={badgeGreen}
             >
+              {sectionId === "client_appointments" && (
+                <>
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" onClick={() => { setEditingAppointment(null); setShowAppointmentModal(true); }}>
+                      <Plus className="h-4 w-4 mr-1" /> New Appointment
+                    </Button>
+                  </div>
+                  {appointments.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No appointments for this client.</p>
+                  ) : (
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted">
+                          <tr className="border-b border-border">
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Title</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date & Time</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Engineer</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {appointments.map(appt => {
+                            const start = new Date(appt.start_time);
+                            const end = new Date(appt.end_time);
+                            const isPast = end < new Date();
+                            const typeColors = {
+                              "Residential Site": "bg-green-100 text-green-700",
+                              "Business Site": "bg-blue-100 text-blue-700",
+                              "Shop": "bg-orange-100 text-orange-700",
+                              "Remote": "bg-purple-100 text-purple-700",
+                            };
+                            const statusColors = {
+                              "Scheduled": "bg-blue-100 text-blue-700",
+                              "Confirmed": "bg-green-100 text-green-700",
+                              "In Progress": "bg-orange-100 text-orange-700",
+                              "Completed": "bg-slate-100 text-slate-600",
+                              "Cancelled": "bg-red-100 text-red-700",
+                            };
+                            return (
+                              <tr key={appt.id} className={`border-b border-border hover:bg-muted/50 ${isPast && appt.status !== "Completed" && appt.status !== "Cancelled" ? "opacity-60" : ""}`}>
+                                <td className="px-4 py-3 font-medium text-foreground">{appt.title}</td>
+                                <td className="px-4 py-3">
+                                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${typeColors[appt.appointment_type] || "bg-muted text-muted-foreground"}`}>
+                                    {appt.appointment_type}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-xs text-muted-foreground">
+                                  <div>{start.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}</div>
+                                  <div className="text-muted-foreground/70">{start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} – {end.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div>
+                                </td>
+                                <td className="px-4 py-3 text-xs text-muted-foreground">{appt.assigned_to || "—"}</td>
+                                <td className="px-4 py-3">
+                                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${statusColors[appt.status] || "bg-muted text-muted-foreground"}`}>
+                                    {appt.status}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setEditingAppointment(appt); setShowAppointmentModal(true); }}>
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {showAppointmentModal && (
+                    <AppointmentModal
+                      appointment={editingAppointment}
+                      onClose={() => { setShowAppointmentModal(false); setEditingAppointment(null); }}
+                      onSave={() => {
+                        setShowAppointmentModal(false);
+                        setEditingAppointment(null);
+                        base44.entities.Appointment.filter({ client_id: client.id }, "-start_time", 50).then(setAppointments);
+                      }}
+                    />
+                  )}
+                </>
+              )}
               {sectionId === "client_comms" && (
                 <ClientCommsLogTab clientId={client.id} />
               )}
