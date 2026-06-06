@@ -10,8 +10,9 @@
       "type": "string",
       "title": "Type",
       "enum": [
-        "Residential",
-        "Business",
+        "Residential Site",
+        "Business Site",
+        "Shop",
         "Remote"
       ]
     },

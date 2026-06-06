@@ -6,9 +6,10 @@ import { X, Save, Loader2, MapPin, Calendar, Clock, User, Ticket } from "lucide-
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 const TYPE_COLORS = {
-  Residential: "bg-green-100 text-green-800 border-green-300",
-  Business: "bg-blue-100 text-blue-800 border-blue-300",
-  Remote: "bg-purple-100 text-purple-800 border-purple-300",
+  "Residential Site": "bg-green-100 text-green-800 border-green-300",
+  "Business Site": "bg-blue-100 text-blue-800 border-blue-300",
+  "Shop": "bg-orange-100 text-orange-800 border-orange-300",
+  "Remote": "bg-purple-100 text-purple-800 border-purple-300",
 };
 
 export default function AppointmentModal({ appointment, onClose, onSave, defaultStart }) {
@@ -35,7 +36,7 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
     end_time: toLocal(appointment.end_time),
   } : {
     title: "",
-    appointment_type: "Business",
+    appointment_type: "Business Site",
     start_time: defaultStartLocal,
     end_time: getDefaultEnd(defaultStartLocal),
     description: "",
@@ -70,7 +71,7 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
 
   // Auto-fill address from client when type is Residential or Business
   useEffect(() => {
-    if (client && !appointment && (form.appointment_type === "Residential" || form.appointment_type === "Business")) {
+    if (client && !appointment && (form.appointment_type === "Residential Site" || form.appointment_type === "Business Site")) {
       const addr = [client.address_line1, client.address_line2, client.city, client.postcode].filter(Boolean).join(", ");
       if (addr) setForm(f => ({ ...f, address: f.address || addr }));
     }
@@ -114,11 +115,16 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
           {/* Type pills */}
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Type</label>
-            <div className="flex gap-2">
-              {["Residential", "Business", "Remote"].map(t => (
-                <button key={t} onClick={() => set("appointment_type", t)}
-                  className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${form.appointment_type === t ? TYPE_COLORS[t] : "bg-background border-border text-muted-foreground hover:text-foreground"}`}>
-                  {t === "Residential" ? "🏠" : t === "Business" ? "🏢" : "💻"} {t}
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: "Residential Site", icon: "🏠" },
+                { label: "Business Site", icon: "🏢" },
+                { label: "Shop", icon: "🛒" },
+                { label: "Remote", icon: "💻" },
+              ].map(({ label, icon }) => (
+                <button key={label} onClick={() => set("appointment_type", label)}
+                  className={`py-2 rounded-lg border text-sm font-medium transition-colors ${form.appointment_type === label ? TYPE_COLORS[label] : "bg-background border-border text-muted-foreground hover:text-foreground"}`}>
+                  {icon} {label}
                 </button>
               ))}
             </div>
@@ -180,7 +186,7 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
           </div>
 
           {/* Address (not shown for Remote) */}
-          {form.appointment_type !== "Remote" && (
+          {form.appointment_type !== "Remote" && form.appointment_type !== "Shop" && (
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><MapPin className="h-3 w-3" /> Address</label>
               <Input value={form.address} onChange={e => set("address", e.target.value)} placeholder="Visit address" className="bg-background" />

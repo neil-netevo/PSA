@@ -41,11 +41,12 @@ Deno.serve(async (req) => {
         const msUntilStart = startLocal - nowLocal;
         const minutesUntilStart = msUntilStart / 60000;
 
-        // --- 1. Engineer reminder: 30 mins before ---
-        if (!appt.reminder_sent && minutesUntilStart > 0 && minutesUntilStart <= 30) {
+        // --- 1. Engineer reminder: 1 hour before ---
+        if (!appt.reminder_sent && minutesUntilStart > 0 && minutesUntilStart <= 60) {
+          const apptTimeStr = startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz });
+
           // Notify engineer via email
           if (appt.assigned_to) {
-            // Look up user email from assigned_to name
             const allUsers = await base44.asServiceRole.entities.User.list();
             const engineer = allUsers.find(u =>
               u.full_name === appt.assigned_to || u.email === appt.assigned_to
@@ -53,9 +54,9 @@ Deno.serve(async (req) => {
             if (engineer?.email) {
               await base44.asServiceRole.integrations.Core.SendEmail({
                 to: engineer.email,
-                subject: `Reminder: Appointment in 30 minutes — ${appt.title}`,
+                subject: `Reminder: Appointment in 1 hour — ${appt.title}`,
                 body: `<p>Hi ${engineer.full_name || appt.assigned_to},</p>
-<p>This is a reminder that you have an appointment starting at <strong>${startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz })}</strong>.</p>
+<p>This is a reminder that you have an appointment starting at <strong>${apptTimeStr}</strong>.</p>
 <h3 style="margin:12px 0 4px">${appt.title}</h3>
 <p><strong>Type:</strong> ${appt.appointment_type}</p>
 ${appt.address ? `<p><strong>Address:</strong> ${appt.address}</p>` : ''}
@@ -65,16 +66,16 @@ ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
             }
           }
 
-          // Also create an in-app notification
+          // In-app notification (1 hour popup)
           await base44.asServiceRole.entities.Notification.create({
-            title: `Appointment in 30 mins: ${appt.title}`,
-            body: `${appt.appointment_type} at ${startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz })}${appt.address ? ' — ' + appt.address : ''}`,
-            type: 'appointment',
-            target_user: appt.assigned_to || '',
-            related_entity_type: 'Appointment',
-            related_entity_id: appt.id,
+            title: `Appointment in 1 hour: ${appt.title}`,
+            message: `${appt.appointment_type} at ${startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz })}${appt.address ? ' — ' + appt.address : ''}`,
+            type: 'general',
+            user_email: appt.assigned_to || '',
+            entity_type: 'Appointment',
+            entity_id: appt.id,
             is_read: false,
-          }).catch(() => {}); // Non-fatal
+          }).catch(() => {});
 
           await base44.asServiceRole.entities.Appointment.update(appt.id, { reminder_sent: true });
           remindersCount++;
@@ -93,35 +94,40 @@ ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
 
             if (client) {
               const apptTimeStr = startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz });
-              const message = `Hi ${client.first_name || client.company_name}, this is a reminder that your ${appt.appointment_type.toLowerCase()} appointment is today at ${apptTimeStr}.${appt.address ? ` Address: ${appt.address}.` : ''} If you need to reschedule, please contact us.`;
+              const endTimeStr = new Date(appt.end_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz });
+              const clientName = client.first_name || client.company_name;
+              const smsMessage = `Hi ${clientName}, your ${appt.appointment_type} appointment is today at ${apptTimeStr}${appt.address ? ` at ${appt.address}` : ''}.${appt.assigned_to ? ` Engineer: ${appt.assigned_to}.` : ''} Questions? Call us. - Click IT Group`;
 
-              // Create a TicketNote if there's a linked ticket
-              if (appt.ticket_id) {
-                await base44.asServiceRole.entities.TicketNote.create({
-                  ticket_id: appt.ticket_id,
-                  content: message,
-                  note_type: client.mobile ? 'sms' : 'email',
-                  is_public: true,
-                  author_name: 'System',
-                  recipient_name: client.company_name,
-                  recipient_address: client.mobile || client.email || '',
-                  send_status: 'pending',
-                });
-              }
+              const emailBody = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
+  <h2 style="color:#1e3a5f;margin-bottom:4px;">Appointment Reminder</h2>
+  <p style="color:#64748b;margin-top:0;">Your appointment is today</p>
+  <p>Hi ${clientName},</p>
+  <p>This is a reminder that you have an appointment booked with us today. Please see the details below:</p>
+  <div style="background:#f1f5f9;border-radius:8px;padding:16px;margin:16px 0;border-left:4px solid #1e3a5f;">
+    <p style="margin:0 0 8px;font-size:16px;font-weight:bold;">${appt.title}</p>
+    <p style="margin:0 0 6px"><strong>Type:</strong> ${appt.appointment_type}</p>
+    <p style="margin:0 0 6px"><strong>Date:</strong> ${startTime.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: userTz })}</p>
+    <p style="margin:0 0 6px"><strong>Time:</strong> ${apptTimeStr} – ${endTimeStr}</p>
+    ${appt.address ? `<p style="margin:0 0 6px"><strong>Address:</strong> ${appt.address}</p>` : ''}
+    ${appt.assigned_to ? `<p style="margin:0"><strong>Engineer:</strong> ${appt.assigned_to}</p>` : ''}
+  </div>
+  ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
+  <p>If you need to reschedule or have any questions, please contact us as soon as possible.</p>
+  <p style="color:#64748b;font-size:12px;margin-top:24px;">Click IT Group Ltd · 11 Brook Square, Rugeley, Staffs · 01889 579990</p>
+</div>`;
 
-              // Send SMS if mobile available
+              // Send SMS if mobile available, otherwise email
               if (client.mobile) {
                 await base44.asServiceRole.functions.invoke('sendTicketSMS', {
                   to: client.mobile,
-                  message,
+                  message: smsMessage,
                   ticket_id: appt.ticket_id || null,
                 }).catch(() => {});
               } else if (client.email) {
-                // Send email reminder
                 await base44.asServiceRole.integrations.Core.SendEmail({
                   to: client.email,
                   subject: `Appointment Reminder — Today at ${apptTimeStr}`,
-                  body: `<p>${message}</p>`
+                  body: emailBody,
                 }).catch(() => {});
               }
 
