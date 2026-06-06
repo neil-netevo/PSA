@@ -36,12 +36,12 @@ Deno.serve(async (req) => {
     // Build the scan URL — points to public ticket status page
     const appId = Deno.env.get('BASE44_APP_ID') || '';
     const ticketId = booking.ticket_id || '';
-    const baseUrl = appId ? `https://${appId}.base44.app` : '';
-    const scanUrl = ticketId && baseUrl
+    const baseUrl = appId ? `https://${appId}.base44.app` : 'https://app.base44.com';
+    const scanUrl = ticketId
       ? `${baseUrl}/ticket-status/${ticketId}`
-      : booking.booking_ref || booking.id;
+      : `${baseUrl}/ticket-status/${booking.booking_ref || booking.id}`;
 
-    const qrUrl = `https://chart.googleapis.com/chart?cht=qr&chs=280x280&chl=${encodeURIComponent(scanUrl)}&choe=UTF-8`;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(scanUrl)}&color=000000&bgcolor=ffffff&margin=4`;
     // Barcode (Code 128 via bwipjs CDN — inline SVG approach via chart API)
     const barcodeData = encodeURIComponent(booking.booking_ref || booking.id);
     const barcodeUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${barcodeData}&scale=2&height=10&includetext&textxalign=center`;
@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
     </div>
     <!-- Right: QR code — large and printable -->
     <div style="width:170px;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;border-left:1.5px solid #e5e7eb;">
-      <img src="${qrUrl}" style="width:140px;height:140px;display:block;" />
+      <img src="${qrUrl}" style="width:140px;height:140px;display:block;" crossorigin="anonymous" onerror="this.style.display='none';this.nextSibling.style.display='block';" /><div style="display:none;width:140px;height:140px;background:#f3f4f6;border:1px solid #e5e7eb;display:flex;align-items:center;justify-content:center;font-size:10px;color:#6b7280;text-align:center;padding:8px;">${booking.booking_ref || booking.id}</div>
       <div style="font-size:9px;color:#6b7280;margin-top:6px;text-align:center;line-height:1.4;">Scan to track<br/>your repair</div>
     </div>
   </div>
