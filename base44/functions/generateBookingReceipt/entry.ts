@@ -31,15 +31,12 @@ Deno.serve(async (req) => {
     const companyAddress = (co.company_address || '').replace(/\n/g, ', ');
     const logoUrl = co.company_logo_url || '';
 
-    const scanRef = encodeURIComponent(booking.booking_ref || booking.id);
-
-    // Build the scan URL — points to public ticket status page
-    const appId = Deno.env.get('BASE44_APP_ID') || '';
-    const ticketId = booking.ticket_id || '';
-    const baseUrl = appId ? `https://${appId}.base44.app` : 'https://app.base44.com';
-    const scanUrl = ticketId
-      ? `${baseUrl}/ticket-status/${ticketId}`
-      : `${baseUrl}/ticket-status/${booking.booking_ref || booking.id}`;
+    // Build the scan URL — same as the working QR in BookingApproval: /portal?email=...
+    const origin = req.headers.get('origin') || req.headers.get('referer') || '';
+    const baseUrl = origin ? origin.replace(/\/$/, '').split('/').slice(0, 3).join('/') : `https://${Deno.env.get('BASE44_APP_ID') || 'app'}.base44.app`;
+    const scanUrl = booking.customer_email
+      ? `${baseUrl}/portal?email=${encodeURIComponent(booking.customer_email)}`
+      : `${baseUrl}/portal`;
 
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(scanUrl)}&color=000000&bgcolor=ffffff&margin=4`;
     // Barcode (Code 128 via bwipjs CDN — inline SVG approach via chart API)
