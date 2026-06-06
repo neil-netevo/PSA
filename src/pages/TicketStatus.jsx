@@ -23,31 +23,19 @@ export default function TicketStatus() {
   useEffect(() => {
     if (!ticketId) { setError('No ticket ID provided.'); setLoading(false); return; }
 
-    Promise.all([
-      base44.entities.Ticket.get(ticketId),
-      base44.asServiceRole ? base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }) : Promise.resolve([]),
-    ]).then(([ticketData, settings]) => {
-      if (!ticketData) { setError('Ticket not found.'); setLoading(false); return; }
-      const tickets = [ticketData];
-      setTicket(ticketData);
-      if (settings && settings.length) {
-        const co = {};
-        settings.forEach(s => { co[s.key] = s.value; });
-        if (co.company_name) setCompanyName(co.company_name);
-        if (co.company_logo_url) setLogoUrl(co.company_logo_url);
-      }
-      // Load public ticket notes
-      return base44.entities.TicketNote.filter({ ticket_id: ticketData.id });
-    }).then(ticketNotes => {
-      if (ticketNotes) {
-        const publicNotes = ticketNotes.filter(n => n.is_public || n.note_type === 'public');
-        setNotes(publicNotes);
-      }
-      setLoading(false);
-    }).catch(err => {
-      setError('Unable to load ticket details.');
-      setLoading(false);
-    });
+    base44.functions.invoke('getTicketStatus', { ticket_id: ticketId })
+      .then(res => {
+        const { ticket, notes: publicNotes, company } = res.data;
+        setTicket(ticket);
+        setNotes(publicNotes || []);
+        if (company.company_name) setCompanyName(company.company_name);
+        if (company.company_logo_url) setLogoUrl(company.company_logo_url);
+        setLoading(false);
+      })
+      .catch(() => {
+        setError('Unable to load ticket details.');
+        setLoading(false);
+      });
   }, [ticketId]);
 
   const statusStyle = ticket ? (STATUS_COLORS[ticket.status] || { bg: 'bg-slate-50', border: 'border-slate-200', text: 'text-slate-700', icon: Clock }) : null;
