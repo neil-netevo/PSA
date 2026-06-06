@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
       ? `${baseUrl}/ticket-status/${ticketId}`
       : booking.booking_ref || booking.id;
 
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(scanUrl)}`;
+    const qrUrl = `https://chart.googleapis.com/chart?cht=qr&chs=280x280&chl=${encodeURIComponent(scanUrl)}&choe=UTF-8`;
     // Barcode (Code 128 via bwipjs CDN — inline SVG approach via chart API)
     const barcodeData = encodeURIComponent(booking.booking_ref || booking.id);
     const barcodeUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${barcodeData}&scale=2&height=10&includetext&textxalign=center`;
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
   <!-- Ref + QR row -->
   <div style="display:flex;align-items:stretch;border-bottom:1.5px solid #e5e7eb;">
     <!-- Left: ref + priority -->
-    <div style="flex:1;padding:16px 20px;background:#f8fafc;">
+    <div style="flex:1;padding:16px 20px;background:#ffffff;">
       <div class="label">Booking Reference</div>
       <div style="font-size:28px;font-weight:900;color:#1a3050;letter-spacing:2px;line-height:1.1;">${booking.booking_ref || '—'}</div>
       <div style="margin-top:10px;">
@@ -149,7 +149,7 @@ Deno.serve(async (req) => {
   </div>
 
   <!-- Footer -->
-  <div style="padding:10px 20px;background:#f1f5f9;display:flex;justify-content:space-between;align-items:center;">
+  <div style="padding:10px 20px;background:#ffffff;display:flex;justify-content:space-between;align-items:center;border-top:1.5px solid #e5e7eb;">
     <div style="font-size:10px;color:#374151;">
       <div style="font-weight:700;font-size:11px;">${companyName}</div>
       ${companyPhone ? `<div>${companyPhone}</div>` : ''}
