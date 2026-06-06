@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
     </div>
     <!-- Right: QR code — large and printable -->
     <div style="width:170px;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;border-left:1.5px solid #e5e7eb;">
-      <img src="${qrUrl}" style="width:140px;height:140px;display:block;" crossorigin="anonymous" onerror="this.style.display='none';this.nextSibling.style.display='block';" /><div style="display:none;width:140px;height:140px;background:#f3f4f6;border:1px solid #e5e7eb;display:flex;align-items:center;justify-content:center;font-size:10px;color:#6b7280;text-align:center;padding:8px;">${booking.booking_ref || booking.id}</div>
+      <img src="${qrUrl}" style="width:140px;height:140px;display:block;" />
       <div style="font-size:9px;color:#6b7280;margin-top:6px;text-align:center;line-height:1.4;">Scan to track<br/>your repair</div>
     </div>
   </div>
