@@ -155,9 +155,9 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
       )}
 
       <div className="flex gap-3 mt-2">
-        <Button variant="outline" onClick={onBack} className="h-14 px-6 text-lg rounded-2xl">← Back</Button>
+        <Button variant="outline" onClick={onBack} className="h-14 px-6 text-sm sm:text-lg rounded-2xl">← Back</Button>
         <Button onClick={handleSubmit} disabled={!tcAccepted || !signatureData}
-          className="flex-1 h-14 text-xl rounded-2xl font-bold bg-green-600 hover:bg-green-700 disabled:opacity-50">
+          className="flex-1 h-14 text-base sm:text-xl rounded-2xl font-bold bg-green-600 hover:bg-green-700 disabled:opacity-50">
           Submit Booking ✓
         </Button>
       </div>
