@@ -14,6 +14,45 @@ Deno.serve(async (req) => {
   const { action, pin, email, new_pin, reset_token } = body;
 
   try {
+    // ── Check if account exists and has PIN set (used on QR scan / first visit) ─
+    if (action === 'check_account') {
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      if (!clients || clients.length === 0) {
+        return Response.json({ exists: false });
+      }
+      const client = clients[0];
+      const cf = client.custom_fields || {};
+      const hasPin = !!(cf.portal_pin);
+      // If no PIN set, auto-send a setup PIN so they can get in
+      if (!hasPin) {
+        const tempPin = generateTempPin();
+        const expiry = Date.now() + 60 * 60 * 1000; // 1 hour for setup
+        await base44.asServiceRole.entities.Client.update(client.id, {
+          custom_fields: { ...cf, portal_temp_pin: tempPin, portal_temp_pin_expiry: String(expiry) },
+        });
+        await resend.emails.send({
+          from: FROM_EMAIL,
+          to: email,
+          subject: 'Set up your Client Portal access',
+          html: `
+            <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0f172a;color:#e2e8f0;border-radius:12px;">
+              <h2 style="color:#3b82f6;margin-bottom:8px;">Welcome to your Client Portal</h2>
+              <p style="color:#94a3b8;">Hi ${client.company_name},</p>
+              <p>Your Client Portal account is ready. Use the temporary PIN below to log in and set up your own 4-digit PIN.</p>
+              <div style="text-align:center;margin:28px 0;">
+                <div style="display:inline-block;background:#1e3a5f;border:2px solid #3b82f6;border-radius:12px;padding:16px 32px;">
+                  <p style="margin:0;font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;">Setup PIN</p>
+                  <p style="margin:8px 0 0;font-size:36px;font-weight:bold;color:#3b82f6;letter-spacing:8px;">${tempPin}</p>
+                </div>
+              </div>
+              <p style="color:#94a3b8;font-size:13px;">This PIN expires in <strong style="color:#e2e8f0;">1 hour</strong>.</p>
+              <p style="color:#64748b;font-size:11px;margin-top:24px;border-top:1px solid #1e293b;padding-top:16px;">ClickIT Group Ltd · support@clickitgroup.co.uk</p>
+            </div>`,
+        });
+      }
+      return Response.json({ exists: true, has_pin: hasPin });
+    }
+
     // ── Verify PIN ────────────────────────────────────────────────────────────
     if (action === 'verify_pin') {
       const clients = await base44.asServiceRole.entities.Client.filter({ email });
@@ -23,7 +62,7 @@ Deno.serve(async (req) => {
       const client = clients[0];
       const cf = client.custom_fields || {};
 
-      // Accept temp PIN if within 15 minutes
+      // Accept temp PIN if within expiry
       const now = Date.now();
       const tempPin = cf.portal_temp_pin;
       const tempExpiry = cf.portal_temp_pin_expiry;
@@ -34,7 +73,7 @@ Deno.serve(async (req) => {
 
       const storedPin = cf.portal_pin;
       if (!storedPin) {
-        return Response.json({ success: false, error: 'No portal PIN configured for this account. Please contact support.' });
+        return Response.json({ success: false, error: 'No portal PIN set. Please check your email for a setup PIN.' });
       }
       if (String(storedPin).trim() !== String(pin).trim()) {
         return Response.json({ success: false, error: 'Incorrect PIN. Please try again.' });
@@ -119,10 +158,11 @@ Deno.serve(async (req) => {
       const client = clients.find(c => c.id === client_id);
       if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
-      const [invoices, tickets, assets] = await Promise.all([
+      const [invoices, tickets, assets, quotes] = await Promise.all([
         base44.asServiceRole.entities.Invoice.filter({ client_id }),
         base44.asServiceRole.entities.Ticket.filter({ client_id }),
         base44.asServiceRole.entities.Asset.filter({ client_id }),
+        base44.asServiceRole.entities.Quote.filter({ client_id }),
       ]);
 
       return Response.json({
@@ -130,6 +170,7 @@ Deno.serve(async (req) => {
         invoices: invoices.filter(i => i.status !== 'Draft'),
         tickets,
         assets,
+        quotes: quotes.filter(q => q.status !== 'Draft'),
         client,
       });
     }

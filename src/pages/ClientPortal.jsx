@@ -3,9 +3,9 @@ import { base44 } from "@/api/base44Client";
 import {
   FileText, Ticket, HardDrive, RefreshCw, AlertCircle, CheckCircle,
   ChevronDown, ChevronUp, Shield, ShieldCheck, ShieldAlert,
-  ShieldOff, AlertTriangle, LogOut, Lock, Eye, EyeOff, Activity,
-  Monitor, BarChart2, Mail, Phone, Building2, Wifi, ArrowRight,
-  Clock, TrendingUp, Package
+  ShieldOff, AlertTriangle, LogOut, Lock, Eye, EyeOff,
+  BarChart2, Mail, Phone, Building2, ArrowRight,
+  Clock, TrendingUp, User, MapPin
 } from "lucide-react";
 
 // ─── Status helpers ───────────────────────────────────────────────────────────
@@ -189,6 +189,95 @@ function AssetCard({ asset }) {
   );
 }
 
+// ─── Quote card ───────────────────────────────────────────────────────────────
+const QUOTE_STATUS = {
+  Draft:    "bg-slate-500/15 text-slate-400 border-slate-500/30",
+  Sent:     "bg-blue-500/15 text-blue-400 border-blue-500/30",
+  Approved: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  Rejected: "bg-red-500/15 text-red-400 border-red-500/30",
+  Expired:  "bg-amber-500/15 text-amber-400 border-amber-500/30",
+};
+
+function QuoteCard({ quote }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-2xl overflow-hidden border border-slate-700/60 bg-slate-800/60 backdrop-blur-sm">
+      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between p-5 text-left hover:bg-white/3 transition-colors">
+        <div className="flex items-center gap-4">
+          <div className="w-10 h-10 rounded-xl bg-purple-500/15 flex items-center justify-center flex-shrink-0">
+            <FileText className="h-5 w-5 text-purple-400" />
+          </div>
+          <div>
+            <p className="text-white font-semibold">{quote.quote_number || `Quote`}</p>
+            <p className="text-slate-400 text-xs mt-0.5">{quote.title || ''}{quote.created_date ? ` · ${new Date(quote.created_date).toLocaleDateString("en-GB")}` : ''}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-white font-bold hidden sm:block">£{(quote.total || 0).toFixed(2)}</span>
+          <Badge label={quote.status || 'Draft'} cls={QUOTE_STATUS[quote.status] || QUOTE_STATUS.Draft} />
+          <div className="text-slate-500">{open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</div>
+        </div>
+      </button>
+      {open && (
+        <div className="border-t border-slate-700/50 p-5 space-y-3">
+          {quote.notes && <p className="text-sm text-slate-300">{quote.notes}</p>}
+          {(quote.items || []).length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="text-slate-500 text-xs border-b border-slate-700/50">
+                  <th className="text-left pb-2 font-medium">Description</th>
+                  <th className="text-center pb-2 font-medium w-16">Qty</th>
+                  <th className="text-right pb-2 font-medium w-24">Total</th>
+                </tr></thead>
+                <tbody className="divide-y divide-slate-700/30">
+                  {quote.items.map((item, i) => (
+                    <tr key={i}>
+                      <td className="py-2 text-slate-300">{item.description || item.name}</td>
+                      <td className="py-2 text-center text-slate-400">{item.quantity || item.qty || 1}</td>
+                      <td className="py-2 text-right text-white font-medium">£{parseFloat(item.total || 0).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="flex justify-end">
+            <div className="space-y-1 text-sm min-w-40">
+              {quote.subtotal != null && <div className="flex justify-between gap-6 text-slate-400"><span>Subtotal</span><span>£{(quote.subtotal || 0).toFixed(2)}</span></div>}
+              {quote.vat_amount != null && <div className="flex justify-between gap-6 text-slate-400"><span>VAT</span><span>£{(quote.vat_amount || 0).toFixed(2)}</span></div>}
+              <div className="flex justify-between gap-6 text-white font-bold pt-1 border-t border-slate-700/50"><span>Total</span><span>£{(quote.total || 0).toFixed(2)}</span></div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Client Details card ──────────────────────────────────────────────────────
+function ClientDetailsCard({ client }) {
+  if (!client) return null;
+  const addr = [client.address_line1, client.address_line2, client.city, client.county, client.postcode].filter(Boolean).join(", ");
+  return (
+    <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 space-y-3">
+      <div className="flex items-center gap-3 mb-1">
+        <div className="w-10 h-10 rounded-xl bg-blue-500/15 flex items-center justify-center flex-shrink-0">
+          <User className="h-5 w-5 text-blue-400" />
+        </div>
+        <div>
+          <p className="text-white font-semibold">{client.company_name}</p>
+          <p className="text-slate-400 text-xs">{client.client_type || ''} {client.status ? `· ${client.status}` : ''}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+        {client.email && <div className="flex items-center gap-2 text-slate-400"><Mail className="h-3.5 w-3.5 flex-shrink-0" /><span className="truncate">{client.email}</span></div>}
+        {(client.phone || client.mobile) && <div className="flex items-center gap-2 text-slate-400"><Phone className="h-3.5 w-3.5 flex-shrink-0" /><span>{client.phone || client.mobile}</span></div>}
+        {addr && <div className="flex items-start gap-2 text-slate-400 sm:col-span-2"><MapPin className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" /><span>{addr}</span></div>}
+      </div>
+    </div>
+  );
+}
+
 // ─── PIN input boxes ──────────────────────────────────────────────────────────
 function PinBoxes({ pin, setPin, error, showPin, inputsRef }) {
   const handleChange = (i, val) => {
@@ -286,7 +375,7 @@ function EmailEntryScreen({ onConfirm }) {
 }
 
 // ─── PIN login screen ─────────────────────────────────────────────────────────
-function PinLoginScreen({ email, onSuccess, onBack }) {
+function PinLoginScreen({ email, onSuccess, onBack, fromQR }) {
   const [screen, setScreen] = useState("login");
   const [pin, setPin] = useState(["", "", "", ""]);
   const [newPin, setNewPin] = useState(["", "", "", ""]);
@@ -297,9 +386,33 @@ function PinLoginScreen({ email, onSuccess, onBack }) {
   const [resetEmail, setResetEmail] = useState(email || "");
   const [pendingClientId, setPendingClientId] = useState(null);
   const [pendingClientName, setPendingClientName] = useState(null);
+  const [checking, setChecking] = useState(fromQR);
+  const [hasPin, setHasPin] = useState(true);
   const inputs = useRef([]);
   const newInputs = useRef([]);
   const confirmInputs = useRef([]);
+
+  // When arriving via QR code, check if account has a PIN set
+  useEffect(() => {
+    if (!fromQR || !email) return;
+    base44.functions.invoke("clientPortalAuth", { action: "check_account", email })
+      .then(res => {
+        if (res.data?.exists) {
+          setHasPin(res.data.has_pin);
+          if (!res.data.has_pin) setScreen("setup_sent");
+        } else {
+          setError("No account found for this email. Please contact support.");
+        }
+        setChecking(false);
+      })
+      .catch(() => setChecking(false));
+  }, [fromQR, email]);
+
+  if (checking) return (
+    <div className="min-h-screen bg-[#080d17] flex items-center justify-center">
+      <div className="w-8 h-8 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin" />
+    </div>
+  );
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -361,6 +474,30 @@ function PinLoginScreen({ email, onSuccess, onBack }) {
       </div>
       <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
       <p className="text-slate-400 text-sm mt-1.5">{email}</p>
+    </div>
+  );
+
+  if (screen === "setup_sent") return (
+    <div className="min-h-screen bg-[#080d17] flex items-center justify-center p-4">
+      <BgDecor />
+      <div className="w-full max-w-sm relative">
+        <Brand />
+        <div className="bg-slate-800/50 border border-slate-700/50 rounded-3xl p-7 shadow-2xl backdrop-blur-xl text-center space-y-5">
+          <div className="h-16 w-16 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center mx-auto">
+            <Mail className="h-8 w-8 text-blue-400" />
+          </div>
+          <div>
+            <p className="text-white font-semibold text-lg">Check your email</p>
+            <p className="text-slate-400 text-sm mt-2 leading-relaxed">
+              We've sent a setup PIN to <span className="text-white font-medium">{email}</span>. Use it to log in and create your personal PIN.
+            </p>
+          </div>
+          <button onClick={() => setScreen("login")}
+            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl py-3.5 transition-all">
+            Enter Setup PIN
+          </button>
+        </div>
+      </div>
     </div>
   );
 
@@ -667,8 +804,11 @@ function SecurityTab({ client }) {
 
 // ─── Main Portal ──────────────────────────────────────────────────────────────
 export default function ClientPortal() {
-  const [portalEmail, setPortalEmail] = useState("");
-  const [emailConfirmed, setEmailConfirmed] = useState(false);
+  // Pre-fill email from URL param (e.g. /portal?email=...)
+  const urlEmail = (() => { try { return new URLSearchParams(window.location.search).get("email") || ""; } catch { return ""; } })();
+
+  const [portalEmail, setPortalEmail] = useState(urlEmail);
+  const [emailConfirmed, setEmailConfirmed] = useState(!!urlEmail);
   const [pinVerified, setPinVerified] = useState(false);
   const [clientId, setClientId] = useState(null);
   const [clientName, setClientName] = useState("");
@@ -676,6 +816,7 @@ export default function ClientPortal() {
   const [invoices, setInvoices] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [assets, setAssets] = useState([]);
+  const [quotes, setQuotes] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [tab, setTab] = useState("overview");
   const [notFound, setNotFound] = useState(false);
@@ -688,6 +829,7 @@ export default function ClientPortal() {
       setInvoices(res.data.invoices || []);
       setTickets(res.data.tickets || []);
       setAssets(res.data.assets || []);
+      setQuotes(res.data.quotes || []);
     } else {
       setNotFound(true);
     }
@@ -704,11 +846,13 @@ export default function ClientPortal() {
   const handleLogout = () => {
     setPortalEmail(""); setEmailConfirmed(false); setPinVerified(false);
     setClientId(null); setClientName(""); setClient(null);
-    setInvoices([]); setTickets([]); setAssets([]);
+    setInvoices([]); setTickets([]); setAssets([]); setQuotes([]);
+    // Clear URL param on logout
+    window.history.replaceState({}, "", window.location.pathname);
   };
 
   if (!emailConfirmed) return <EmailEntryScreen onConfirm={(em) => { setPortalEmail(em); setEmailConfirmed(true); }} />;
-  if (!pinVerified) return <PinLoginScreen email={portalEmail} onSuccess={handlePinSuccess} onBack={() => setEmailConfirmed(false)} />;
+  if (!pinVerified) return <PinLoginScreen email={portalEmail} onSuccess={handlePinSuccess} fromQR={!!urlEmail} onBack={() => { setEmailConfirmed(false); setPortalEmail(""); window.history.replaceState({}, "", window.location.pathname); }} />;
   if (dataLoading) return <RobotLoadingScreen />;
 
   if (notFound) return (
@@ -734,11 +878,14 @@ export default function ClientPortal() {
   const totalOutstanding = visibleInvoices.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
   const activeAssets = assets.filter(a => a.status === "Active");
 
+  const sentQuotes = quotes.filter(q => q.status !== "Draft");
+
   const TABS = [
     { key: "overview", label: "Overview", icon: BarChart2 },
     { key: "invoices", label: `Invoices`, count: visibleInvoices.length, icon: FileText },
     { key: "tickets", label: `Support`, count: tickets.length, icon: Ticket },
     { key: "assets", label: `Assets`, count: assets.length, icon: HardDrive },
+    { key: "quotes", label: `Quotes`, count: sentQuotes.length, icon: FileText },
     { key: "security", label: "Security", icon: Shield },
   ];
 
@@ -799,6 +946,9 @@ export default function ClientPortal() {
         {/* Overview */}
         {tab === "overview" && (
           <div className="space-y-6">
+            {/* Client details */}
+            <ClientDetailsCard client={client} />
+
             {/* Stat cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
@@ -887,6 +1037,16 @@ export default function ClientPortal() {
             {assets.length === 0
               ? <div className="text-center py-16 text-slate-500">No assets found.</div>
               : assets.map(a => <AssetCard key={a.id} asset={a} />)
+            }
+          </div>
+        )}
+
+        {/* Quotes */}
+        {tab === "quotes" && (
+          <div className="space-y-3">
+            {sentQuotes.length === 0
+              ? <div className="text-center py-16 text-slate-500">No quotes found.</div>
+              : sentQuotes.map(q => <QuoteCard key={q.id} quote={q} />)
             }
           </div>
         )}

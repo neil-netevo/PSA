@@ -5,8 +5,11 @@ import { Input } from '@/components/ui/input';
 import { base44 } from '@/api/base44Client';
 
 export default function BookingSubmitted({ bookingRef, bookingId, bookingData }) {
-  const qrData = encodeURIComponent(bookingRef || bookingId || '');
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${qrData}`;
+  const customerEmail = bookingData?.customer_email || '';
+  const portalTarget = customerEmail
+    ? `${window.location.origin}/portal?email=${encodeURIComponent(customerEmail)}`
+    : (bookingRef || bookingId || '');
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(portalTarget)}`;
 
   const [emailInput, setEmailInput] = useState(bookingData?.customer_email || '');
   const [emailSent, setEmailSent] = useState(false);
@@ -115,7 +118,7 @@ export default function BookingSubmitted({ bookingRef, bookingId, bookingData })
           <div className="flex justify-center mt-4">
             <img src={qrUrl} alt="QR Code" className="w-32 h-32 rounded-xl" />
           </div>
-          <p className="text-xs text-slate-400 mt-2">Keep this reference handy</p>
+          <p className="text-xs text-slate-400 mt-2">{customerEmail ? 'Scan to access your Client Portal' : 'Keep this reference handy'}</p>
         </div>
 
         {/* Email receipt */}
