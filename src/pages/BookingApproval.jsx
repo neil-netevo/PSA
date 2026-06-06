@@ -136,6 +136,21 @@ export default function BookingApproval() {
         ))}
       </div>
 
+      {/* Client Portal QR Code */}
+      {booking.customer_email && (
+        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-4 flex items-center gap-4">
+          <img
+            src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(`${window.location.origin}/portal?email=${encodeURIComponent(booking.customer_email)}`)}`}
+            alt="Client Portal QR"
+            className="w-24 h-24 rounded-xl border border-slate-200 flex-shrink-0"
+          />
+          <div>
+            <p className="font-semibold text-slate-700 text-sm">Client Portal QR Code</p>
+            <p className="text-xs text-slate-500 mt-0.5 break-all">{`${window.location.origin}/portal?email=${encodeURIComponent(booking.customer_email)}`}</p>
+          </div>
+        </div>
+      )}
+
       {/* Actions */}
       {booking.status === 'processed' ? (
         <div className="bg-green-50 border-2 border-green-300 rounded-2xl p-5">
