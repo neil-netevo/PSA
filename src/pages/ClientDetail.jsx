@@ -454,7 +454,7 @@ export default function ClientDetail() {
                   )}
                   {showAppointmentModal && (
                     <AppointmentModal
-                      appointment={editingAppointment}
+                      appointment={editingAppointment || { client_id: client.id }}
                       onClose={() => { setShowAppointmentModal(false); setEditingAppointment(null); }}
                       onSave={() => {
                         setShowAppointmentModal(false);
