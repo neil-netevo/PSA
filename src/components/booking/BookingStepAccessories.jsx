@@ -82,8 +82,8 @@ export default function BookingStepAccessories({ data, settings, onComplete, onB
       )}
 
       <div className="flex gap-3 mt-6">
-        <Button variant="outline" onClick={onBack} className="h-14 px-6 text-lg rounded-2xl">← Back</Button>
-        <Button onClick={handleSubmit} className="flex-1 h-14 text-xl rounded-2xl font-bold bg-blue-600 hover:bg-blue-700">
+        <Button variant="outline" onClick={onBack} className="h-14 px-6 text-sm sm:text-lg rounded-2xl">← Back</Button>
+        <Button onClick={handleSubmit} className="flex-1 h-14 text-base sm:text-xl rounded-2xl font-bold bg-blue-600 hover:bg-blue-700">
            Priority & T&Cs →
         </Button>
       </div>

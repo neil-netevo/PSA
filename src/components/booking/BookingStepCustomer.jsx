@@ -212,9 +212,9 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
       )}
 
       <div className="flex gap-3 mt-6">
-        <Button variant="outline" onClick={onBack} className="h-14 px-6 text-lg rounded-2xl">← Back</Button>
+        <Button variant="outline" onClick={onBack} className="h-14 px-6 text-sm sm:text-lg rounded-2xl">← Back</Button>
         <Button onClick={handleSubmit} disabled={!name.trim() || (!phone.trim() && !mobile.trim())}
-          className="flex-1 h-14 text-xl rounded-2xl font-bold bg-blue-600 hover:bg-blue-700">
+          className="flex-1 h-14 text-base sm:text-xl rounded-2xl font-bold bg-blue-600 hover:bg-blue-700">
            Device Details →
         </Button>
       </div>
