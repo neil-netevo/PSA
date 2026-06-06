@@ -242,7 +242,7 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
         <Button variant="outline" onClick={onBack} className="h-14 px-6 text-lg rounded-2xl">← Back</Button>
         <Button onClick={handleSubmit} disabled={!deviceName.trim()}
           className="flex-1 h-14 text-xl rounded-2xl font-bold bg-blue-600 hover:bg-blue-700">
-          Next: Items Left →
+          Items Left →
         </Button>
       </div>
     </div>

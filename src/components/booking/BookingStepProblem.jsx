@@ -132,7 +132,7 @@ export default function BookingStepProblem({ data, settings, onComplete }) {
         disabled={!description.trim() || !condition}
         className="w-full mt-6 h-16 text-xl rounded-2xl font-bold bg-blue-600 hover:bg-blue-700"
       >
-        Next: Your Details →
+        Your Details →
       </Button>
     </div>
   );
