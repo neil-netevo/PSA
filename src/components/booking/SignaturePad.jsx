@@ -17,6 +17,15 @@ export default function SignaturePad({ onSign, onClear, signed }) {
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    // Prevent page scroll while signing on mobile (must be non-passive)
+    const prevent = (e) => e.preventDefault();
+    canvas.addEventListener('touchstart', prevent, { passive: false });
+    canvas.addEventListener('touchmove', prevent, { passive: false });
+    return () => {
+      canvas.removeEventListener('touchstart', prevent);
+      canvas.removeEventListener('touchmove', prevent);
+    };
   }, []);
 
   const getPos = (e, canvas) => {
