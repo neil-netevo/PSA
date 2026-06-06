@@ -78,13 +78,13 @@ Deno.serve(async (req) => {
 <body>
 
   <!-- Header bar: centred company name + Repair Receipt, no border -->
-  <div style="background:#1a3050;padding:20px 20px 16px;text-align:center;">
+  <div style="background:#ffffff;padding:20px 20px 16px;text-align:center;border-bottom:2px solid #1a3050;">
     ${logoUrl
       ? `<img src="${logoUrl}" style="max-height:50px;max-width:160px;object-fit:contain;display:block;margin:0 auto 6px;" />`
-      : `<div style="color:white;font-size:20px;font-weight:900;letter-spacing:-0.3px;">${companyName}</div>`
+      : `<div style="color:#1a3050;font-size:20px;font-weight:900;letter-spacing:-0.3px;">${companyName}</div>`
     }
-    <div style="color:#93c5fd;font-size:13px;font-weight:700;letter-spacing:1px;margin-top:4px;">REPAIR RECEIPT</div>
-    <div style="color:#64a3d8;font-size:10px;margin-top:3px;">${bookedDate}</div>
+    <div style="color:#1a3050;font-size:13px;font-weight:700;letter-spacing:1px;margin-top:4px;">REPAIR RECEIPT</div>
+    <div style="color:#6b7280;font-size:10px;margin-top:3px;">${bookedDate}</div>
   </div>
 
   <!-- Ref + QR row -->
