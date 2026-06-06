@@ -23,15 +23,12 @@ Deno.serve(async (req) => {
       try { bs[s.key] = JSON.parse(s.value); } catch { bs[s.key] = s.value; }
     });
 
-    const receiptCodeType = bs.receipt_code_type || 'qr';
-
     const companyName = co.company_name || 'Repair Shop';
     const companyPhone = co.company_phone || '';
     const companyEmail = co.company_support_email || co.company_email || '';
     const companyAddress = (co.company_address || '').replace(/\n/g, ', ');
     const logoUrl = co.company_logo_url || '';
 
-    // Build the scan URL — same as the working QR in BookingApproval: /portal?email=...
     const origin = req.headers.get('origin') || req.headers.get('referer') || '';
     const baseUrl = origin ? origin.replace(/\/$/, '').split('/').slice(0, 3).join('/') : `https://${Deno.env.get('BASE44_APP_ID') || 'app'}.base44.app`;
     const scanUrl = booking.customer_email
@@ -39,18 +36,13 @@ Deno.serve(async (req) => {
       : `${baseUrl}/portal`;
 
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(scanUrl)}&color=000000&bgcolor=ffffff&margin=4`;
-    // Barcode (Code 128 via bwipjs CDN — inline SVG approach via chart API)
-    const barcodeData = encodeURIComponent(booking.booking_ref || booking.id);
-    const barcodeUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${barcodeData}&scale=2&height=10&includetext&textxalign=center`;
-
-    const codeImageHtml = receiptCodeType === 'barcode'
-      ? `<img src="${barcodeUrl}" style="max-width:220px;height:60px;display:block;" />
-         <div style="font-size:9px;color:#333;margin-top:2px;text-align:center;font-family:monospace;">${booking.booking_ref || booking.id}</div>`
-      : `<img src="${qrUrl}" style="width:100px;height:100px;" />
-         <div style="font-size:9px;color:#94a3b8;margin-top:2px;text-align:center;">Scan for status</div>`;
 
     const priorityBadge = booking.priority === 'Urgent' ? '🔴 URGENT' :
       booking.priority === 'High' ? '🟠 HIGH' : '🟢 NORMAL';
+
+    const priorityBg = booking.priority === 'Urgent' ? '#fef2f2' : booking.priority === 'High' ? '#fff7ed' : '#f0fdf4';
+    const priorityColor = booking.priority === 'Urgent' ? '#dc2626' : booking.priority === 'High' ? '#ea580c' : '#16a34a';
+    const priorityBorder = booking.priority === 'Urgent' ? '#fca5a5' : booking.priority === 'High' ? '#fed7aa' : '#86efac';
 
     const accessories = (booking.accessories || []).join(', ') || 'None';
     const damageItems = (booking.damage_items || []).join(', ') || 'None noted';
@@ -59,41 +51,39 @@ Deno.serve(async (req) => {
       day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
     });
 
+    const LABEL = 'font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#6b7280;margin-bottom:4px;';
+
     const html = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   @page { size: A5 portrait; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Arial', sans-serif; font-size: 14px; color: #111827; background: white; }
-  .label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #6b7280; margin-bottom: 4px; }
-  .section { padding: 12px 20px; border-bottom: 1.5px solid #e5e7eb; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #111827; background: white; max-width: 600px; margin: 0 auto; }
+  table { border-collapse: collapse; }
 </style>
 </head>
 <body>
 
-  <!-- Header bar: centred company name + Repair Receipt, no border -->
-  <div style="background:#ffffff;padding:20px 20px 16px;text-align:center;border-bottom:2px solid #1a3050;">
-    ${logoUrl ? `<img src="${logoUrl}" style="max-height:60px;max-width:180px;object-fit:contain;display:block;margin:0 auto 8px;" />` : ''}
-    <div style="color:#1a3050;font-size:20px;font-weight:900;letter-spacing:-0.3px;">${companyName}</div>
-    ${companyPhone ? `<div style="color:#374151;font-size:12px;margin-top:4px;font-weight:600;">${companyPhone}</div>` : ''}
-    <div style="color:#1a3050;font-size:13px;font-weight:700;letter-spacing:1px;margin-top:6px;">REPAIR RECEIPT</div>
-    <div style="color:#6b7280;font-size:10px;margin-top:3px;">${bookedDate}</div>
-  </div>
+<!-- Header -->
+<div style="background:#ffffff;padding:20px 20px 16px;text-align:center;border-bottom:2px solid #1a3050;">
+  ${logoUrl ? `<img src="${logoUrl}" style="max-height:60px;max-width:180px;object-fit:contain;display:block;margin:0 auto 8px;" />` : ''}
+  <div style="color:#1a3050;font-size:20px;font-weight:900;letter-spacing:-0.3px;">${companyName}</div>
+  ${companyPhone ? `<div style="color:#374151;font-size:12px;margin-top:4px;font-weight:600;">${companyPhone}</div>` : ''}
+  <div style="color:#1a3050;font-size:13px;font-weight:700;letter-spacing:1px;margin-top:6px;">REPAIR RECEIPT</div>
+  <div style="color:#6b7280;font-size:10px;margin-top:3px;">${bookedDate}</div>
+</div>
 
-  <!-- Ref + QR row -->
-  <div style="display:flex;align-items:stretch;border-bottom:1.5px solid #e5e7eb;">
-    <!-- Left: ref + priority -->
-    <div style="flex:1;padding:16px 20px;background:#ffffff;">
-      <div class="label">Booking Reference</div>
+<!-- Ref + QR row -->
+<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1.5px solid #e5e7eb;">
+  <tr>
+    <td style="padding:16px 20px;vertical-align:middle;">
+      <div style="${LABEL}">Booking Reference</div>
       <div style="font-size:28px;font-weight:900;color:#1a3050;letter-spacing:2px;line-height:1.1;">${booking.booking_ref || '—'}</div>
       <div style="margin-top:10px;">
-        <span style="display:inline-block;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:700;
-          background:${booking.priority === 'Urgent' ? '#fef2f2' : booking.priority === 'High' ? '#fff7ed' : '#f0fdf4'};
-          color:${booking.priority === 'Urgent' ? '#dc2626' : booking.priority === 'High' ? '#ea580c' : '#16a34a'};
-          border:1px solid ${booking.priority === 'Urgent' ? '#fca5a5' : booking.priority === 'High' ? '#fed7aa' : '#86efac'};">
+        <span style="display:inline-block;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:700;background:${priorityBg};color:${priorityColor};border:1px solid ${priorityBorder};">
           ${priorityBadge}
         </span>
         ${(booking.priority_extra_charge || 0) > 0
@@ -101,59 +91,68 @@ Deno.serve(async (req) => {
           : ''}
       </div>
       ${booking.ticket_id ? `<div style="margin-top:10px;font-size:11px;font-weight:700;color:#16a34a;">✓ Ticket logged in system</div>` : ''}
-    </div>
-    <!-- Right: QR code — large and printable -->
-    <div style="width:170px;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;border-left:1.5px solid #e5e7eb;">
-      <img src="${qrUrl}" style="width:140px;height:140px;display:block;" />
+    </td>
+    <td style="width:170px;text-align:center;vertical-align:middle;padding:14px;border-left:1.5px solid #e5e7eb;">
+      <img src="${qrUrl}" style="width:140px;height:140px;display:block;margin:0 auto;" />
       <div style="font-size:9px;color:#6b7280;margin-top:6px;text-align:center;line-height:1.4;">Scan to track<br/>your repair</div>
-    </div>
-  </div>
+    </td>
+  </tr>
+</table>
 
-  <!-- Customer + Device -->
-  <div class="section grid2">
-    <div>
-      <div class="label">Customer</div>
+<!-- Customer + Device -->
+<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1.5px solid #e5e7eb;">
+  <tr>
+    <td style="padding:12px 20px;vertical-align:top;width:50%;">
+      <div style="${LABEL}">Customer</div>
       <div style="font-size:15px;font-weight:700;color:#111827;">${booking.customer_name || '—'}</div>
-      ${booking.customer_phone ? `<div style="font-size:12px;color:#374151;margin-top:3px;">📞 ${booking.customer_phone}</div>` : ''}
-      ${booking.customer_mobile ? `<div style="font-size:12px;color:#374151;margin-top:2px;">📱 ${booking.customer_mobile}</div>` : ''}
+      ${booking.customer_phone ? `<div style="font-size:12px;color:#374151;margin-top:3px;">&#128222; ${booking.customer_phone}</div>` : ''}
+      ${booking.customer_mobile ? `<div style="font-size:12px;color:#374151;margin-top:2px;">&#128241; ${booking.customer_mobile}</div>` : ''}
       ${booking.customer_email ? `<div style="font-size:12px;color:#374151;margin-top:2px;">${booking.customer_email}</div>` : ''}
-    </div>
-    <div>
-      <div class="label">Device</div>
+    </td>
+    <td style="padding:12px 20px;vertical-align:top;width:50%;border-left:1.5px solid #e5e7eb;">
+      <div style="${LABEL}">Device</div>
       <div style="font-size:15px;font-weight:700;color:#111827;">${[booking.asset_make, booking.asset_model].filter(Boolean).join(' ') || booking.asset_name || '—'}</div>
       ${booking.asset_serial ? `<div style="font-size:11px;color:#6b7280;font-family:monospace;margin-top:3px;">S/N: ${booking.asset_serial}</div>` : ''}
       <div style="font-size:12px;color:#374151;margin-top:2px;">Condition: <strong>${booking.asset_condition || '—'}</strong></div>
-    </div>
-  </div>
+    </td>
+  </tr>
+</table>
 
-  <!-- Problem -->
-  <div class="section">
-    <div class="label">Reported Problem</div>
-    <div style="font-size:13px;color:#111827;line-height:1.6;">${booking.problem_description || '—'}</div>
-  </div>
+<!-- Problem -->
+<div style="padding:12px 20px;border-bottom:1.5px solid #e5e7eb;">
+  <div style="${LABEL}">Reported Problem</div>
+  <div style="font-size:13px;color:#111827;line-height:1.6;white-space:pre-wrap;">${(booking.problem_description || '—').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
+</div>
 
-  <!-- Damage + Items -->
-  <div class="section grid2">
-    <div>
-      <div class="label">Damage Noted</div>
+<!-- Damage + Accessories -->
+<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1.5px solid #e5e7eb;">
+  <tr>
+    <td style="padding:12px 20px;vertical-align:top;width:50%;">
+      <div style="${LABEL}">Damage Noted</div>
       <div style="font-size:13px;color:#374151;line-height:1.5;">${damageItems}</div>
-    </div>
-    <div>
-      <div class="label">Items Left With Us</div>
+      ${booking.damage_notes ? `<div style="font-size:12px;color:#6b7280;margin-top:4px;font-style:italic;">${booking.damage_notes.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>` : ''}
+    </td>
+    <td style="padding:12px 20px;vertical-align:top;width:50%;border-left:1.5px solid #e5e7eb;">
+      <div style="${LABEL}">Items Left With Us</div>
       <div style="font-size:13px;color:#374151;line-height:1.5;">${accessories}</div>
-    </div>
-  </div>
+    </td>
+  </tr>
+</table>
 
-  <!-- Footer -->
-  <div style="padding:10px 20px;background:#ffffff;display:flex;justify-content:space-between;align-items:center;border-top:1.5px solid #e5e7eb;">
-    <div style="font-size:10px;color:#374151;">
-      <div style="font-weight:700;font-size:11px;">${companyName}</div>
-      ${companyPhone ? `<div>${companyPhone}</div>` : ''}
-      ${companyEmail ? `<div>${companyEmail}</div>` : ''}
-      ${companyAddress ? `<div>${companyAddress}</div>` : ''}
-    </div>
-    <div style="font-size:9px;color:#6b7280;text-align:right;max-width:140px;">T&amp;Cs accepted by customer ✓<br/>Please retain this receipt</div>
-  </div>
+<!-- Footer -->
+<table width="100%" cellpadding="0" cellspacing="0" style="border-top:1.5px solid #e5e7eb;">
+  <tr>
+    <td style="padding:10px 20px;vertical-align:middle;">
+      <div style="font-size:11px;font-weight:700;color:#374151;">${companyName}</div>
+      ${companyPhone ? `<div style="font-size:10px;color:#374151;">${companyPhone}</div>` : ''}
+      ${companyEmail ? `<div style="font-size:10px;color:#374151;">${companyEmail}</div>` : ''}
+      ${companyAddress ? `<div style="font-size:10px;color:#374151;">${companyAddress}</div>` : ''}
+    </td>
+    <td style="padding:10px 20px;text-align:right;vertical-align:middle;">
+      <div style="font-size:9px;color:#6b7280;">T&amp;Cs accepted by customer &#10003;<br/>Please retain this receipt</div>
+    </td>
+  </tr>
+</table>
 
 </body>
 </html>`;

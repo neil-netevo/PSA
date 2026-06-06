@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { CheckCircle2, Edit2, Lock, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { CheckCircle2, Edit2, Lock, ChevronDown, ChevronUp, Eye, EyeOff, Plus, X } from 'lucide-react';
 import PhotoLightbox from '@/components/shared/PhotoLightbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 const CONDITION_OPTIONS = ['Excellent', 'Good', 'Fair', 'Damaged', 'Faulty'];
 const PRIORITY_OPTIONS = ['Normal', 'High', 'Urgent'];
+const DEFAULT_DAMAGE_ITEMS = ['Screen Cracked', 'Body Damage', 'Liquid Damage', 'Keys Missing', 'Battery Issue', 'Charger Port Damage', 'Speaker Issue', 'Camera Issue', 'Button Damage', 'Hinge Damage'];
+const DEFAULT_ACCESSORIES = ['Bag', 'Mouse', 'Charger', 'Keyboard', 'Power Cable', 'Headphones', 'Remote', 'Case', 'Stylus', 'Stand'];
 
 function DeviceSectionContent({ booking }) {
   const [showPw, setShowPw] = useState(false);
@@ -54,7 +56,7 @@ function SectionContent({ section, booking }) {
     case 'problem':
       return (
         <div>
-          <p className="text-base text-foreground leading-relaxed">{booking.problem_description || <span className="text-muted-foreground italic">No description</span>}</p>
+          <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{booking.problem_description || <span className="text-muted-foreground italic">No description</span>}</p>
         </div>
       );
     case 'device':
@@ -72,6 +74,7 @@ function SectionContent({ section, booking }) {
         <div className="text-sm space-y-0.5">
           <p className="font-semibold">{booking.customer_name}</p>
           <p className="text-muted-foreground">{booking.customer_phone}</p>
+          {booking.customer_mobile && <p className="text-muted-foreground">{booking.customer_mobile}</p>}
           {booking.customer_email && <p className="text-muted-foreground">{booking.customer_email}</p>}
           {booking.is_new_customer && <span className="text-xs text-blue-600 font-medium">New Customer</span>}
         </div>
@@ -95,40 +98,114 @@ function SectionContent({ section, booking }) {
   }
 }
 
-function SectionEditForm({ section, booking, onSave, onCancel }) {
+function SectionEditForm({ section, booking, bookingSettings, onSave, onCancel }) {
   const [form, setForm] = useState({ ...booking });
+  const [amendment, setAmendment] = useState('');
+  const [customInput, setCustomInput] = useState('');
+
+  const accessoriesList = bookingSettings?.accessories_list || DEFAULT_ACCESSORIES;
+  const damageItemsList = bookingSettings?.damage_items_list || DEFAULT_DAMAGE_ITEMS;
+
+  const [selectedAccessories, setSelectedAccessories] = useState([]);
+  const [customAccessories, setCustomAccessories] = useState([]);
+
+  useEffect(() => {
+    setSelectedAccessories((booking.accessories || []).filter(a => accessoriesList.includes(a)));
+    setCustomAccessories((booking.accessories || []).filter(a => !accessoriesList.includes(a)));
+  }, [accessoriesList]);
+
+  const toggleAccessory = (item) => {
+    setSelectedAccessories(prev => prev.includes(item) ? prev.filter(a => a !== item) : [...prev, item]);
+  };
+
+  const addCustomAccessory = () => {
+    const val = customInput.trim();
+    if (!val || customAccessories.includes(val)) return;
+    setCustomAccessories(prev => [...prev, val]);
+    setCustomInput('');
+  };
+
+  const toggleDamageItem = (item) => {
+    const current = form.damage_items || [];
+    setForm(f => ({ ...f, damage_items: current.includes(item) ? current.filter(d => d !== item) : [...current, item] }));
+  };
 
   const handleSave = () => {
     const toSave = {};
-    if (section.id === 'problem') toSave.problem_description = form.problem_description;
+
+    if (section.id === 'problem') {
+      const existing = booking.problem_description || '';
+      const newText = amendment.trim();
+      toSave.problem_description = newText
+        ? `${existing}${existing ? '\n\n[Amendment]: ' : ''}${newText}`
+        : existing;
+    }
+
     if (section.id === 'device') {
-      ['asset_name', 'asset_type', 'asset_make', 'asset_model', 'asset_serial', 'asset_condition', 'damage_notes', 'device_password'].forEach(k => { toSave[k] = form[k]; });
+      ['asset_name', 'asset_type', 'asset_make', 'asset_model', 'asset_serial', 'asset_condition', 'device_password'].forEach(k => { toSave[k] = form[k]; });
+      toSave.damage_items = form.damage_items || [];
+      const existingNotes = booking.damage_notes || '';
+      const newNotes = amendment.trim();
+      toSave.damage_notes = newNotes
+        ? `${existingNotes}${existingNotes ? '\n\n[Amendment]: ' : ''}${newNotes}`
+        : existingNotes;
     }
+
+    if (section.id === 'accessories') {
+      toSave.accessories = [...selectedAccessories, ...customAccessories];
+    }
+
     if (section.id === 'customer') {
-      ['customer_name', 'customer_phone', 'customer_email', 'customer_address'].forEach(k => { toSave[k] = form[k]; });
+      ['customer_name', 'customer_phone', 'customer_mobile', 'customer_email', 'customer_address'].forEach(k => { toSave[k] = form[k]; });
     }
+
     if (section.id === 'priority') {
       toSave.priority = form.priority;
-      const charges = { Normal: 0, High: 0, Urgent: form.priority_extra_charge || 30 };
       toSave.priority_extra_charge = form.priority === 'Urgent' ? (form.priority_extra_charge || 30) : 0;
     }
+
     onSave(toSave);
   };
 
   return (
     <div className="space-y-3 pt-2">
+
+      {/* Problem — append-only */}
       {section.id === 'problem' && (
-        <textarea value={form.problem_description || ''} onChange={e => setForm(f => ({ ...f, problem_description: e.target.value }))}
-          className="w-full border-2 border-input rounded-xl p-3 text-sm resize-none min-h-[100px] bg-background" rows={4} />
+        <>
+          {booking.problem_description && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Existing Description (read-only)</label>
+              <div className="w-full border border-amber-200 bg-amber-50 rounded-xl p-3 text-sm text-amber-900 whitespace-pre-wrap">
+                {booking.problem_description}
+              </div>
+            </div>
+          )}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">
+              {booking.problem_description ? 'Add Amendment / Additional Notes' : 'Problem Description'}
+            </label>
+            <textarea
+              value={amendment}
+              onChange={e => setAmendment(e.target.value)}
+              className="w-full border-2 border-input rounded-xl p-3 text-sm resize-none min-h-[100px] bg-background"
+              rows={4}
+              placeholder="Add additional notes or corrections..."
+            />
+          </div>
+        </>
       )}
+
+      {/* Device */}
       {section.id === 'device' && (
         <div className="grid grid-cols-2 gap-2">
-          {[['asset_name','Device Name'],['asset_make','Make'],['asset_model','Model'],['asset_serial','Serial #'],['damage_notes','Damage Notes']].map(([k, label]) => (
-            <div key={k} className={k === 'damage_notes' || k === 'asset_name' ? 'col-span-2' : ''}>
+          {[['asset_name','Device Name'],['asset_make','Make'],['asset_model','Model'],['asset_serial','Serial #']].map(([k, label]) => (
+            <div key={k} className={k === 'asset_name' ? 'col-span-2' : ''}>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">{label}</label>
               <Input value={form[k] || ''} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))} className="h-9" />
             </div>
           ))}
+
           <div className="col-span-2">
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Condition</label>
             <div className="flex gap-1.5 flex-wrap">
@@ -140,15 +217,90 @@ function SectionEditForm({ section, booking, onSave, onCancel }) {
               ))}
             </div>
           </div>
+
           <div className="col-span-2">
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">🔐 Device Password / PIN (stored in vault)</label>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Damage Items</label>
+            <div className="flex gap-1.5 flex-wrap">
+              {damageItemsList.map(d => (
+                <button key={d} type="button" onClick={() => toggleDamageItem(d)}
+                  className={`px-3 py-1.5 rounded-lg border text-sm font-medium ${(form.damage_items || []).includes(d) ? 'border-red-500 bg-red-50 text-red-700' : 'border-input text-muted-foreground'}`}>
+                  {(form.damage_items || []).includes(d) ? '✓ ' : ''}{d}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="col-span-2">
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Damage Notes</label>
+            {booking.damage_notes && (
+              <div className="w-full border border-amber-200 bg-amber-50 rounded-xl p-3 text-sm text-amber-900 whitespace-pre-wrap mb-2">
+                {booking.damage_notes}
+              </div>
+            )}
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">
+              {booking.damage_notes ? 'Add Amendment to Damage Notes' : 'Damage Notes'}
+            </label>
+            <textarea
+              value={amendment}
+              onChange={e => setAmendment(e.target.value)}
+              className="w-full border-2 border-input rounded-xl p-3 text-sm resize-none min-h-[60px] bg-background"
+              rows={2}
+              placeholder="Add additional damage notes..."
+            />
+          </div>
+
+          <div className="col-span-2">
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">🔐 Device Password / PIN</label>
             <Input value={form.device_password || ''} onChange={e => setForm(f => ({ ...f, device_password: e.target.value }))} className="h-9 font-mono" placeholder="Optional" />
           </div>
         </div>
       )}
+
+      {/* Accessories — chip select + custom */}
+      {section.id === 'accessories' && (
+        <div className="space-y-3">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-2 block">Select Items</label>
+            <div className="flex gap-2 flex-wrap">
+              {accessoriesList.map(item => (
+                <button key={item} type="button" onClick={() => toggleAccessory(item)}
+                  className={`px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${selectedAccessories.includes(item) ? 'border-green-500 bg-green-50 text-green-700' : 'border-input text-muted-foreground hover:border-slate-400'}`}>
+                  {selectedAccessories.includes(item) ? '✓ ' : ''}{item}
+                </button>
+              ))}
+            </div>
+          </div>
+          {customAccessories.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {customAccessories.map(item => (
+                <span key={item} className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-700 px-3 py-1.5 rounded-full text-sm font-medium">
+                  {item}
+                  <button onClick={() => setCustomAccessories(prev => prev.filter(a => a !== item))} className="text-blue-400 hover:text-blue-600">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Input
+              value={customInput}
+              onChange={e => setCustomInput(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && addCustomAccessory()}
+              placeholder="Add custom item (e.g. Bag, Mouse)..."
+              className="h-9"
+            />
+            <Button type="button" onClick={addCustomAccessory} variant="outline" className="h-9 px-3">
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Customer */}
       {section.id === 'customer' && (
         <div className="grid grid-cols-2 gap-2">
-          {[['customer_name','Name'],['customer_phone','Phone'],['customer_email','Email'],['customer_address','Address']].map(([k, label]) => (
+          {[['customer_name','Name'],['customer_phone','Phone'],['customer_mobile','Mobile'],['customer_email','Email'],['customer_address','Address']].map(([k, label]) => (
             <div key={k} className={k === 'customer_address' ? 'col-span-2' : ''}>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">{label}</label>
               <Input value={form[k] || ''} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))} className="h-9" />
@@ -156,6 +308,8 @@ function SectionEditForm({ section, booking, onSave, onCancel }) {
           ))}
         </div>
       )}
+
+      {/* Priority */}
       {section.id === 'priority' && (
         <div className="flex gap-2">
           {PRIORITY_OPTIONS.map(p => (
@@ -166,6 +320,7 @@ function SectionEditForm({ section, booking, onSave, onCancel }) {
           ))}
         </div>
       )}
+
       <div className="flex gap-2 pt-1">
         <Button size="sm" onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">Save Changes</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
@@ -174,7 +329,7 @@ function SectionEditForm({ section, booking, onSave, onCancel }) {
   );
 }
 
-export default function BookingApprovalSection({ section, booking, isApproved, isEditing, isLocked, onApprove, onEdit, onCancelEdit, onSaveEdit }) {
+export default function BookingApprovalSection({ section, booking, bookingSettings, isApproved, isEditing, isLocked, onApprove, onEdit, onCancelEdit, onSaveEdit }) {
   const [open, setOpen] = useState(true);
 
   return (
@@ -202,7 +357,7 @@ export default function BookingApprovalSection({ section, booking, isApproved, i
       {open && (
         <div className="px-4 pb-4 pt-2 border-t border-slate-100">
           {isEditing
-            ? <SectionEditForm section={section} booking={booking} onSave={onSaveEdit} onCancel={onCancelEdit} />
+            ? <SectionEditForm section={section} booking={booking} bookingSettings={bookingSettings} onSave={onSaveEdit} onCancel={onCancelEdit} />
             : <SectionContent section={section} booking={booking} />
           }
         </div>

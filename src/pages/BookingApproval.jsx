@@ -24,15 +24,18 @@ export default function BookingApproval() {
   const [emailSending, setEmailSending] = useState(false);
   const [editingSection, setEditingSection] = useState(null);
   const [sectionsApproved, setSectionsApproved] = useState({});
+  const [bookingSettings, setBookingSettings] = useState({});
 
   useEffect(() => {
-    base44.functions.invoke('getBookingByRef', { booking_id: id })
-      .then(r => {
-        setBooking(r.data?.booking);
-        setSectionsApproved(r.data?.booking?.sections_approved || {});
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+    Promise.all([
+      base44.functions.invoke('getBookingByRef', { booking_id: id }),
+      base44.functions.invoke('getBookingSettings', {}),
+    ]).then(([bookingRes, settingsRes]) => {
+      setBooking(bookingRes.data?.booking);
+      setSectionsApproved(bookingRes.data?.booking?.sections_approved || {});
+      setBookingSettings(settingsRes.data?.settings || {});
+      setLoading(false);
+    }).catch(() => setLoading(false));
   }, [id]);
 
   const approveSection = async (sectionId) => {
@@ -45,10 +48,20 @@ export default function BookingApproval() {
   };
 
   const saveEdit = async (sectionData) => {
-    const res = await base44.functions.invoke('saveBookingIn', {
+    const oldData = { ...booking };
+    await base44.functions.invoke('saveBookingIn', {
       booking_id: booking.id,
       data: sectionData,
     });
+    // Record in audit log
+    const changedFields = Object.keys(sectionData).filter(k => JSON.stringify(sectionData[k]) !== JSON.stringify(oldData[k]));
+    if (changedFields.length > 0) {
+      await base44.functions.invoke('recordAuditLog', {
+        event: { type: 'update', entity_name: 'BookingIn', entity_id: booking.id },
+        data: { ...oldData, ...sectionData },
+        old_data: oldData,
+      });
+    }
     setBooking(prev => ({ ...prev, ...sectionData }));
     setEditingSection(null);
     toast({ title: 'Section updated' });
@@ -128,6 +141,7 @@ export default function BookingApproval() {
             isApproved={sectionsApproved[section.id]}
             isEditing={editingSection === section.id}
             isLocked={booking.status === 'processed'}
+            bookingSettings={bookingSettings}
             onApprove={() => approveSection(section.id)}
             onEdit={() => setEditingSection(section.id)}
             onCancelEdit={() => setEditingSection(null)}
