@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
       ? `${baseUrl}/ticket-status/${ticketId}`
       : booking.booking_ref || booking.id;
 
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(scanUrl)}`;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(scanUrl)}`;
     // Barcode (Code 128 via bwipjs CDN — inline SVG approach via chart API)
     const barcodeData = encodeURIComponent(booking.booking_ref || booking.id);
     const barcodeUrl = `https://bwipjs-api.metafloor.com/?bcid=code128&text=${barcodeData}&scale=2&height=10&includetext&textxalign=center`;
@@ -77,20 +77,18 @@ Deno.serve(async (req) => {
 </head>
 <body>
 
-  <!-- Header bar -->
-  <div style="background:#1a3050;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;">
+  <!-- Header bar: centred company name + Repair Receipt, no border -->
+  <div style="background:#1a3050;padding:20px 20px 16px;text-align:center;">
     ${logoUrl
-      ? `<img src="${logoUrl}" style="max-height:44px;max-width:130px;object-fit:contain;" />`
-      : `<div style="color:white;font-size:17px;font-weight:800;letter-spacing:-0.3px;">${companyName}</div>`
+      ? `<img src="${logoUrl}" style="max-height:50px;max-width:160px;object-fit:contain;display:block;margin:0 auto 6px;" />`
+      : `<div style="color:white;font-size:20px;font-weight:900;letter-spacing:-0.3px;">${companyName}</div>`
     }
-    <div style="text-align:right;">
-      <div style="color:white;font-size:15px;font-weight:800;letter-spacing:0.5px;">REPAIR RECEIPT</div>
-      <div style="color:#93c5fd;font-size:10px;margin-top:2px;">${bookedDate}</div>
-    </div>
+    <div style="color:#93c5fd;font-size:13px;font-weight:700;letter-spacing:1px;margin-top:4px;">REPAIR RECEIPT</div>
+    <div style="color:#64a3d8;font-size:10px;margin-top:3px;">${bookedDate}</div>
   </div>
 
   <!-- Ref + QR row -->
-  <div style="display:flex;align-items:stretch;border-bottom:2px solid #1a3050;">
+  <div style="display:flex;align-items:stretch;border-bottom:1.5px solid #e5e7eb;">
     <!-- Left: ref + priority -->
     <div style="flex:1;padding:16px 20px;background:#f8fafc;">
       <div class="label">Booking Reference</div>
@@ -108,10 +106,10 @@ Deno.serve(async (req) => {
       </div>
       ${booking.ticket_id ? `<div style="margin-top:10px;font-size:11px;font-weight:700;color:#16a34a;">✓ Ticket logged in system</div>` : ''}
     </div>
-    <!-- Right: QR code -->
-    <div style="width:140px;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;border-left:1.5px solid #e5e7eb;">
-      <img src="${qrUrl}" style="width:110px;height:110px;display:block;" />
-      <div style="font-size:8px;color:#6b7280;margin-top:5px;text-align:center;line-height:1.3;">Scan to track<br/>your repair</div>
+    <!-- Right: QR code — large and printable -->
+    <div style="width:170px;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;border-left:1.5px solid #e5e7eb;">
+      <img src="${qrUrl}" style="width:140px;height:140px;display:block;" />
+      <div style="font-size:9px;color:#6b7280;margin-top:6px;text-align:center;line-height:1.4;">Scan to track<br/>your repair</div>
     </div>
   </div>
 
