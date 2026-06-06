@@ -66,7 +66,7 @@ export default function BookingStepProblem({ data, settings, onComplete }) {
       {/* Condition */}
       <div className="mt-6">
         <label className="text-sm font-semibold text-slate-600 mb-3 block">Device Condition *</label>
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {CONDITIONS.map(c => (
             <button key={c} type="button" onClick={() => setCondition(c)}
               className={`py-3 px-2 rounded-2xl border-2 text-center text-sm font-semibold transition-all ${condition === c ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}>

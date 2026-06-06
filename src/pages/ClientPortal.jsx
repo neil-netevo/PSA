@@ -952,19 +952,20 @@ export default function ClientPortal() {
             {/* Stat cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
-                { label: "Open Tickets", value: openTickets.length, sub: `${resolvedTickets.length} resolved`, color: "text-blue-400", icon: Ticket, iconBg: "bg-blue-500/15" },
-                { label: "Active Assets", value: activeAssets.length, sub: `${assets.length} total`, color: "text-cyan-400", icon: HardDrive, iconBg: "bg-cyan-500/15" },
-                { label: "Overdue", value: overdueInvoices.length, sub: overdueInvoices.length > 0 ? "Action required" : "All clear", color: overdueInvoices.length > 0 ? "text-red-400" : "text-emerald-400", icon: AlertTriangle, iconBg: overdueInvoices.length > 0 ? "bg-red-500/15" : "bg-emerald-500/15" },
-                { label: "Amount Due", value: `£${totalOutstanding.toFixed(2)}`, sub: `${visibleInvoices.length} invoices`, color: totalOutstanding > 0 ? "text-amber-400" : "text-emerald-400", icon: TrendingUp, iconBg: totalOutstanding > 0 ? "bg-amber-500/15" : "bg-emerald-500/15" },
-              ].map(({ label, value, sub, color, icon: Icon, iconBg }) => (
-                <div key={label} className="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-4 backdrop-blur-sm">
+                { label: "Open Tickets", value: openTickets.length, sub: `${resolvedTickets.length} resolved`, color: "text-blue-400", icon: Ticket, iconBg: "bg-blue-500/15", tab: "tickets" },
+                { label: "Active Assets", value: activeAssets.length, sub: `${assets.length} total`, color: "text-cyan-400", icon: HardDrive, iconBg: "bg-cyan-500/15", tab: "assets" },
+                { label: "Overdue", value: overdueInvoices.length, sub: overdueInvoices.length > 0 ? "Action required" : "All clear", color: overdueInvoices.length > 0 ? "text-red-400" : "text-emerald-400", icon: AlertTriangle, iconBg: overdueInvoices.length > 0 ? "bg-red-500/15" : "bg-emerald-500/15", tab: "invoices" },
+                { label: "Amount Due", value: `£${totalOutstanding.toFixed(2)}`, sub: `${visibleInvoices.length} invoices`, color: totalOutstanding > 0 ? "text-amber-400" : "text-emerald-400", icon: TrendingUp, iconBg: totalOutstanding > 0 ? "bg-amber-500/15" : "bg-emerald-500/15", tab: "invoices" },
+              ].map(({ label, value, sub, color, icon: Icon, iconBg, tab: cardTab }) => (
+                <button key={label} onClick={() => cardTab && setTab(cardTab)}
+                  className={`bg-slate-800/50 border border-slate-700/50 rounded-2xl p-4 backdrop-blur-sm text-left transition-all ${cardTab ? "hover:border-slate-600 hover:bg-slate-800/80 cursor-pointer" : "cursor-default"}`}>
                   <div className={`w-9 h-9 rounded-xl ${iconBg} flex items-center justify-center mb-3`}>
                     <Icon className={`h-4 w-4 ${color}`} />
                   </div>
                   <p className={`text-2xl font-bold ${color}`}>{value}</p>
                   <p className="text-slate-400 text-xs mt-0.5 font-medium">{label}</p>
                   <p className="text-slate-600 text-xs mt-0.5">{sub}</p>
-                </div>
+                </button>
               ))}
             </div>
 
