@@ -24,11 +24,12 @@ export default function TicketStatus() {
     if (!ticketId) { setError('No ticket ID provided.'); setLoading(false); return; }
 
     Promise.all([
-      base44.entities.Ticket.filter({ id: ticketId }),
+      base44.entities.Ticket.get(ticketId),
       base44.asServiceRole ? base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }) : Promise.resolve([]),
-    ]).then(([tickets, settings]) => {
-      if (!tickets || tickets.length === 0) { setError('Ticket not found.'); setLoading(false); return; }
-      setTicket(tickets[0]);
+    ]).then(([ticketData, settings]) => {
+      if (!ticketData) { setError('Ticket not found.'); setLoading(false); return; }
+      const tickets = [ticketData];
+      setTicket(ticketData);
       if (settings && settings.length) {
         const co = {};
         settings.forEach(s => { co[s.key] = s.value; });
@@ -36,7 +37,7 @@ export default function TicketStatus() {
         if (co.company_logo_url) setLogoUrl(co.company_logo_url);
       }
       // Load public ticket notes
-      return base44.entities.TicketNote.filter({ ticket_id: tickets[0].id });
+      return base44.entities.TicketNote.filter({ ticket_id: ticketData.id });
     }).then(ticketNotes => {
       if (ticketNotes) {
         const publicNotes = ticketNotes.filter(n => n.is_public || n.note_type === 'public');
