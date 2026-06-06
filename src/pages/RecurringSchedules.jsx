@@ -78,14 +78,16 @@ export default function RecurringSchedules() {
       const cl = clientIds.length > 0 ? await base44.entities.Client.list() : [];
       setClients(cl);
 
-      // Load template invoice totals for Invoice-type schedules by fetching each template individually
+      // Load template invoice totals — fetch all at once and filter client-side
       const invoiceSchedules = data.filter(s => s.reference_entity_type === "Invoice" && s.reference_entity_id);
       if (invoiceSchedules.length > 0) {
-        const invoiceIds = [...new Set(invoiceSchedules.map(s => s.reference_entity_id))];
+        const invoiceIds = new Set(invoiceSchedules.map(s => s.reference_entity_id));
+        const allInvoices = await base44.entities.Invoice.filter({ is_recurring: true });
         const totalsMap = {};
-        for (const id of invoiceIds) {
-          const results = await base44.entities.Invoice.filter({ id });
-          if (results[0]) totalsMap[id] = { subtotal: results[0].subtotal || 0, total: results[0].total || 0 };
+        for (const inv of allInvoices) {
+          if (invoiceIds.has(inv.id)) {
+            totalsMap[inv.id] = { subtotal: inv.subtotal || 0, total: inv.total || 0 };
+          }
         }
         setInvoiceTotals(totalsMap);
       }
