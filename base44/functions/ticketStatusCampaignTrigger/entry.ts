@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
       ticket_id: ticket.id || event?.entity_id,
       trigger_type: 'auto',
     });
-    results.push({ template: template.name, ...res });
+    results.push({ template: template.name, ...(res?.data || {}) });
   }
 
   return Response.json({ success: true, results });
