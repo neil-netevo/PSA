@@ -68,7 +68,7 @@ Click IT Group Quote System`.trim();
         method: 'POST',
         headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL') || 'sales@email.clickitservice.co.uk'}>`,
+          from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL')}>`,
           to: [notificationEmail],
           subject: `✅ Quote Approved: ${companyName} - ${quote.quote_number}`,
           text: body,

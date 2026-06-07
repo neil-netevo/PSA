@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: 'reports@clickitservice.co.uk',
+            from: Deno.env.get('RESEND_FROM_EMAIL'),
             to: client.email,
             subject: `Security Report - ${client.company_name} - ${reportDate}`,
             html: htmlBody,

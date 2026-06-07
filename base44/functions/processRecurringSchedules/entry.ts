@@ -102,9 +102,9 @@ function buildInvoicePdfBase64(inv, client, company = {}) {
 
 async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
-  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || company.company_email || 'noreply@clickitgroup.co.uk';
+  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || company.company_email;
   const companyName = company.company_name || 'ClickIT Group';
-  const contactEmail = company.company_email || 'contact@clickitgroup.co.uk';
+  const contactEmail = company.company_email || '';
   const pdfBase64 = buildInvoicePdfBase64(invoice, client, company);
 
   const subject = `Invoice ${invoice.invoice_number || ''} – ${schedule.name}`;

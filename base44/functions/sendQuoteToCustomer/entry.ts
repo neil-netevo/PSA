@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL') || 'sales@email.clickitservice.co.uk'}>`,
+        from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL')}>`,
         to: toEmails,
         subject: `Your Quotation is Ready – ${quote.quote_number}`,
         text: `Dear ${contactName},

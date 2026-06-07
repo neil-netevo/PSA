@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
     const co = {};
     companySettings.forEach(s => { co[s.key] = s.value; });
     const companyName = co.company_name || 'Repair Shop';
-    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'noreply@example.com';
+    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
 
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',

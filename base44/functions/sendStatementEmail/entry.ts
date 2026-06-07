@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
     const companyReg = co.company_reg_number || '';
     const companyVat = co.company_vat_number || '';
     const logoUrl = co.company_logo_url || '';
-    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'noreply@example.com';
+    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
 
     invoices.sort((a, b) => (b.invoice_date || '').localeCompare(a.invoice_date || ''));
 

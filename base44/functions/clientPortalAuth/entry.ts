@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
-const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL') || 'noreply@clickitgroup.co.uk';
+const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL');
 
 function generateTempPin() {
   return String(Math.floor(1000 + Math.random() * 9000));
@@ -46,7 +46,6 @@ Deno.serve(async (req) => {
                 </div>
               </div>
               <p style="color:#94a3b8;font-size:13px;">This PIN expires in <strong style="color:#e2e8f0;">1 hour</strong>.</p>
-              <p style="color:#64748b;font-size:11px;margin-top:24px;border-top:1px solid #1e293b;padding-top:16px;">ClickIT Group Ltd · support@clickitgroup.co.uk</p>
             </div>`,
         });
       }
@@ -116,7 +115,6 @@ Deno.serve(async (req) => {
               </div>
             </div>
             <p style="color:#94a3b8;font-size:13px;">This PIN expires in <strong style="color:#e2e8f0;">15 minutes</strong>. If you did not request a reset, you can safely ignore this email.</p>
-            <p style="color:#64748b;font-size:11px;margin-top:24px;border-top:1px solid #1e293b;padding-top:16px;">ClickIT Group Ltd · support@clickitgroup.co.uk</p>
           </div>`,
       });
 

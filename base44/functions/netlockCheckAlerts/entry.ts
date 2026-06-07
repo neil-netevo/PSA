@@ -14,7 +14,7 @@ const dbConfig = {
 };
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
-const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") || "alerts@clickitservice.co.uk";
+const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL");
 
 function evaluate(metric, condition, threshold, value) {
   const num = parseFloat(value);

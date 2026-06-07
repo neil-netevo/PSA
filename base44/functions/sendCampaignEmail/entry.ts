@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
-const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL') || 'noreply@clickitgroup.co.uk';
+const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL');
 const FROM_NAME = 'ClickIT Group';
 
 function replacePlaceholders(text, vars) {
@@ -41,9 +41,9 @@ Deno.serve(async (req) => {
       client_phone: client.phone || client.mobile || '',
       client_email: client.email || '',
       company_name: clientName,
-      phone: '01889 226 228',
-      website: 'https://www.clickitgroup.co.uk',
-      review_link: 'https://g.page/r/clickitgroup/review',
+      phone: '',
+      website: '',
+      review_link: '',
     };
 
     // Add ticket/asset variables if ticket_id provided

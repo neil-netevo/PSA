@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
   // Email
   if ((channel === 'email' || channel === 'both') && clientRecord?.email) {
     const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
-    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'noreply@clickit-uk.com';
+    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
     const emailRes = await resend.emails.send({
       from: `Click IT Group <${fromEmail}>`,
       to: clientRecord.email,
