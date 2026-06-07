@@ -180,16 +180,40 @@
     "status"
   ],
   "rls": {
-    "create": {},
-    "read": {
+    "create": {
       "user_condition": {
         "role": "admin"
       }
     },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.customer_email": "{{user.email}}"
+        },
+        {
+          "data.customer_phone": "{{user.phone}}"
+        },
+        {
+          "data.customer_mobile": "{{user.mobile}}"
+        }
+      ]
+    },
     "update": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.created_by_id": "{{user.id}}"
+        }
+      ]
     },
     "delete": {
       "user_condition": {
