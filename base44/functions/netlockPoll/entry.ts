@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
     const [tenants] = await conn.query(`SELECT id, name, company FROM tenants`);
     const tenantMap = {};
     for (const t of tenants) {
-      tenantMap[t.id] = { name: t.company || (t.name ? atob(t.name) : `Tenant ${t.id}`) };
+      tenantMap[t.id] = { name: t.company || t.name || `Tenant ${t.id}` };
     }
 
     // Fetch existing RMMNode records keyed by node_id (nl_<device.id>)
