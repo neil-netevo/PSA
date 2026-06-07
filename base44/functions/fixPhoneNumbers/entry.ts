@@ -16,6 +16,10 @@ const fixPhone = (num) => {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user || user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+    }
     const body = await req.json().catch(() => ({}));
     const pageSize = 200;
     const page = body.page || 0;
