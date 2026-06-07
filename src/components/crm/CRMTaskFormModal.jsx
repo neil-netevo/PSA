@@ -16,7 +16,7 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
     status: "Pending", priority: "Medium", due_date: "", notes: "", outcome: "",
     assigned_to: "", related_entity_type: "None", completed_date: ""
   });
-  const TASK_TYPES = ["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Custom"];
+  const TASK_TYPES = ["Contract Renewal", "Trial End", "Onboarding", "Review", "Follow-up", "Milestone", "Not Won", "Custom"];
   const [customType, setCustomType] = useState(!TASK_TYPES.includes(task?.task_type) && task?.task_type ? task.task_type : "");
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -63,7 +63,13 @@ export default function CRMTaskFormModal({ task, clients: initialClients, onClos
             <select value={TASK_TYPES.includes(form.task_type) ? form.task_type : "__custom__"}
               onChange={e => {
                 if (e.target.value === "__custom__") { set("task_type", customType || ""); }
-                else { set("task_type", e.target.value); setCustomType(""); }
+                else {
+                  set("task_type", e.target.value);
+                  setCustomType("");
+                  if (e.target.value === "Not Won") {
+                    setForm(f => ({ ...f, task_type: "Not Won", status: "Cancelled", completed_date: f.completed_date || new Date().toISOString().split("T")[0] }));
+                  }
+                }
               }}
               className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
               {TASK_TYPES.map(t => <option key={t}>{t}</option>)}
