@@ -1,18 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { createConnection } from 'npm:mysql2@3.11.0/promise';
 
-const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
-
-const dbConfig = {
-  host: rawHost,
-  port: parseInt(Deno.env.get("NETLOCK_MYSQL_PORT") || "3307"),
-  database: (Deno.env.get("NETLOCK_MYSQL_DATABASE") || "").trim(),
-  user: (Deno.env.get("NETLOCK_MYSQL_USER") || "").trim(),
-  password: Deno.env.get("NETLOCK_MYSQL_PASSWORD"),
-  ssl: false,
-  connectTimeout: 15000,
-};
-
 function cleanName(str) {
   return (str || "").replace(/^[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+/, "").replace(/[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+$/, "").trim();
 }
@@ -31,6 +19,17 @@ function guessAssetType(info, platform) {
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+
+  const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
+  const dbConfig = {
+    host: rawHost,
+    port: parseInt(Deno.env.get("NETLOCK_MYSQL_PORT") || "3307"),
+    database: (Deno.env.get("NETLOCK_MYSQL_DATABASE") || "").trim(),
+    user: (Deno.env.get("NETLOCK_MYSQL_USER") || "").trim(),
+    password: Deno.env.get("NETLOCK_MYSQL_PASSWORD"),
+    ssl: false,
+    connectTimeout: 30000,
+  };
 
   // Check if sync is enabled via AppSetting
   let intervalMinutes = 30;
