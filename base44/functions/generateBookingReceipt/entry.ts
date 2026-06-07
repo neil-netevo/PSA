@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
 <div style="background:#ffffff;padding:20px 20px 16px;text-align:center;border-bottom:2px solid #1a3050;">
   ${logoUrl ? `<img src="${logoUrl}" style="max-height:60px;max-width:180px;object-fit:contain;display:block;margin:0 auto 8px;" />` : ''}
   <div style="color:#1a3050;font-size:20px;font-weight:900;letter-spacing:-0.3px;">${companyName}</div>
-  ${companyPhone ? `<div style="color:#374151;font-size:12px;margin-top:4px;font-weight:600;">${companyPhone}</div>` : ''}
+  ${companyPhone ? `<div style="color:#374151;font-size:16px;margin-top:4px;font-weight:600;">${companyPhone}</div>` : ''}
   <div style="color:#1a3050;font-size:13px;font-weight:700;letter-spacing:1px;margin-top:6px;">REPAIR RECEIPT</div>
   <div style="color:#6b7280;font-size:10px;margin-top:3px;">${bookedDate}</div>
 </div>
