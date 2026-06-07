@@ -99,19 +99,61 @@
   ],
   "rls": {
     "create": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "billing"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "EPOS"
+          }
+        }
+      ]
     },
     "read": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "billing"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "EPOS"
+          }
+        }
+      ]
     },
     "update": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "billing"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "EPOS"
+          }
+        }
+      ]
     },
     "delete": {
       "user_condition": {

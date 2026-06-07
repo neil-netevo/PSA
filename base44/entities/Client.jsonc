@@ -217,7 +217,14 @@
           }
         },
         {
-          "created_by": "{{user.email}}"
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
         }
       ]
     },
@@ -229,7 +236,14 @@
           }
         },
         {
-          "created_by": "{{user.email}}"
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
         }
       ]
     },
@@ -241,7 +255,14 @@
           }
         },
         {
-          "created_by": "{{user.email}}"
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
         }
       ]
     },
