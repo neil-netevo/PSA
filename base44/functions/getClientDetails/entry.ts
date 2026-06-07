@@ -15,8 +15,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Missing client_id' }, { status: 400 });
     }
 
-    const client = await base44.entities.Client.list();
-    const found = client.find(c => c.id === client_id);
+    const clients = await base44.asServiceRole.entities.Client.filter({ id: client_id });
+    const found = clients[0];
 
     if (!found) {
       return Response.json({ error: 'Client not found' }, { status: 404 });
