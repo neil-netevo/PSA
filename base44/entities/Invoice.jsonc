@@ -165,13 +165,6 @@
         },
         {
           "data.client_id": "{{user.data.client_id}}"
-        },
-        {
-          "data.client_id": {
-            "$in": [
-              "{{user.id}}"
-            ]
-          }
         }
       ]
     },

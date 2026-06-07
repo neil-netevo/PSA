@@ -194,26 +194,13 @@
         },
         {
           "data.customer_email": "{{user.email}}"
-        },
-        {
-          "data.customer_phone": "{{user.phone}}"
-        },
-        {
-          "data.customer_mobile": "{{user.mobile}}"
         }
       ]
     },
     "update": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "data.created_by_id": "{{user.id}}"
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "delete": {
       "user_condition": {
