@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     const companyLinkedIn = co.company_linkedin || '';
     const companyReg = co.company_reg_number || '';
     const companyVat = co.company_vat_number || '';
-    const logoUrl = co.company_logo_url || 'https://clickitgroup.co.uk/design24/wp-content/uploads/2024/06/x240x120-logo-01.png.pagespeed.ic.7yR2hw3HY6.png';
+    const logoUrl = co.company_logo_url || '';
 
     // Sort invoices by date descending
     invoices.sort((a, b) => (b.invoice_date || '').localeCompare(a.invoice_date || ''));

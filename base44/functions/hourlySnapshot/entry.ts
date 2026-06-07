@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
   // Email the snapshot summary
   try {
     const emailSettings = await base44.asServiceRole.entities.AppSetting.filter({ key: 'ops_register_email' });
-    const toEmail = (emailSettings.length > 0 && emailSettings[0].value) ? emailSettings[0].value : 'backup@clickiservice.co.uk';
+    const toEmail = (emailSettings.length > 0 && emailSettings[0].value) ? emailSettings[0].value : '';
     const { counts } = snapshot;
     await base44.asServiceRole.integrations.Core.SendEmail({
       to: toEmail,

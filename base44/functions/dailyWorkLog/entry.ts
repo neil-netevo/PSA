@@ -400,7 +400,10 @@ Deno.serve(async (req) => {
     }
   } catch (_) {}
 
-  const adminEmails = ['support@clickit-uk.com'];
+  const emailSetting = await base44.asServiceRole.entities.AppSetting.filter({ key: 'daily_worklog_email' });
+  const adminEmails = (emailSetting.length > 0 && emailSetting[0].value)
+    ? [emailSetting[0].value]
+    : (snapshotSettings.find(s => s.key === 'ops_register_email')?.value ? [snapshotSettings.find(s => s.key === 'ops_register_email').value] : []);
 
   const emailBody = `
 <h2 style="color:#1e40af">Daily Work Log — ${dayName} ${displayDate}</h2>

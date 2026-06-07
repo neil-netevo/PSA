@@ -22,7 +22,7 @@ function escape(val) {
   return s;
 }
 
-const DEFAULT_NOTIFY_EMAIL = 'backup@clickiservice.co.uk';
+const DEFAULT_NOTIFY_EMAIL = '';
 
 async function getNotifyEmail(base44, override) {
   if (override) return override;

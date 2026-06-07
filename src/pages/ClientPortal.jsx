@@ -331,7 +331,7 @@ function EmailEntryScreen({ onConfirm }) {
       <div className="w-full max-w-sm relative">
         {/* Logo */}
          <div className="flex flex-col items-center mb-10">
-           <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT" className="h-16 w-16 rounded-2xl mb-5 shadow-2xl shadow-blue-500/30 object-cover" />
+           {/* Logo loaded dynamically from company settings */}
            <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
            <p className="text-slate-400 text-sm mt-1.5">ClickIT Group Ltd</p>
          </div>
@@ -900,7 +900,7 @@ export default function ClientPortal() {
       <div className="bg-slate-900/80 border-b border-slate-800/80 sticky top-0 z-10 backdrop-blur-xl">
          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
            <div className="flex items-center gap-3">
-             <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT" className="h-9 w-9 rounded-lg object-cover flex-shrink-0 shadow-lg shadow-blue-500/20" />
+             <div className="h-9 w-9 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/20"><Shield className="h-5 w-5 text-white" /></div>
              <div>
                <p className="text-white font-semibold text-sm leading-none">{clientName}</p>
                <p className="text-slate-500 text-xs mt-0.5">Client Portal · ClickIT Group</p>
