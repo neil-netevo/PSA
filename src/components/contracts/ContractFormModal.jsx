@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import ContractProductPicker from "@/components/contracts/ContractProductPicker";
+import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 
 export default function ContractFormModal({ contract, clients: initialClients, templates, onClose, onSave, embedded = false }) {
   const { dragHandleProps, modalStyle } = useDraggable();
@@ -19,6 +20,8 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   });
   const [saving, setSaving] = useState(false);
   const [pickerKey, setPickerKey] = useState(0);
+  const [showRecurringModal, setShowRecurringModal] = useState(false);
+  const [savedContract, setSavedContract] = useState(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -63,15 +66,31 @@ export default function ContractFormModal({ contract, clients: initialClients, t
     setPickerKey(k => k + 1);
   };
 
+  const billingPeriodToFrequency = (period) => {
+    if (period === "Annually") return { frequency: "Annually", interval: 1 };
+    if (period === "Quarterly") return { frequency: "Monthly", interval: 3 };
+    return { frequency: "Monthly", interval: 1 };
+  };
+
   const save = async () => {
     setSaving(true);
+    let saved;
     if (contract?.id) {
       await base44.entities.Contract.update(contract.id, form);
+      saved = { ...form, id: contract.id };
     } else {
-      await base44.entities.Contract.create(form);
+      saved = await base44.entities.Contract.create(form);
     }
     setSaving(false);
-    onSave();
+
+    // If recurring_billing just got enabled and no schedule exists yet, open the recurring modal
+    const wasAlreadyRecurring = contract?.recurring_billing && contract?.recurring_schedule_id;
+    if (form.recurring_billing && !wasAlreadyRecurring) {
+      setSavedContract(saved);
+      setShowRecurringModal(true);
+    } else {
+      onSave();
+    }
   };
 
   const content = (
@@ -199,6 +218,34 @@ export default function ContractFormModal({ contract, clients: initialClients, t
 
       </div>
   );
+
+  if (showRecurringModal && savedContract) {
+    const { frequency, interval } = billingPeriodToFrequency(savedContract.billing_period);
+    const prePopulated = {
+      name: `${savedContract.title} - Recurring Invoice`,
+      client_id: savedContract.client_id,
+      reference_entity_type: "Invoice",
+      reference_entity_id: "",
+      contract_id: savedContract.id,
+      line_items: savedContract.line_items?.length
+        ? savedContract.line_items
+        : [{ description: savedContract.title, qty: 1, price: savedContract.value || 0, vat_rate: 20 }],
+      discount_type: savedContract.discount_type || "none",
+      discount_value: savedContract.discount_value || 0,
+      frequency,
+      interval,
+      start_date: savedContract.start_date || new Date().toISOString().split("T")[0],
+      end_date: savedContract.end_date || "",
+      is_active: true,
+    };
+    return (
+      <RecurringScheduleFormModal
+        schedule={prePopulated}
+        onClose={() => { setShowRecurringModal(false); onSave(); }}
+        onSave={() => { setShowRecurringModal(false); onSave(); }}
+      />
+    );
+  }
 
   if (embedded) return content;
 

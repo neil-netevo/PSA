@@ -38,6 +38,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
   const [form, setForm] = useState({
     name: schedule?.name || "",
     client_id: schedule?.client_id || "",
+    contract_id: schedule?.contract_id || "",
     reference_entity_type: schedule?.reference_entity_type || "Invoice",
     reference_entity_id: schedule?.reference_entity_id || "",
     line_items: schedule?.line_items || [],
@@ -240,6 +241,14 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
+
+          {/* Contract link banner */}
+          {form.contract_id && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-xs text-blue-700 flex items-center gap-2">
+              <FileText className="h-3.5 w-3.5 flex-shrink-0" />
+              This recurring schedule is linked to a contract. Line items and billing cycle have been pre-filled from the contract.
+            </div>
+          )}
 
           {/* Schedule Name */}
           <div>
