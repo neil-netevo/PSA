@@ -765,7 +765,7 @@ export default function ClientDetail() {
                                   "bg-muted text-muted-foreground"
                                 }`}>{c.status}</span>
                               </td>
-                              <td className="px-4 py-3 text-xs text-muted-foreground">{c.billing_cycle || "—"}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{c.billing_period || "—"}</td>
                               <td className="px-4 py-3 text-foreground">£{(c.value || 0).toFixed(2)}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(c.start_date)}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(c.end_date)}</td>
@@ -864,16 +864,13 @@ export default function ClientDetail() {
                     client.phone ? <a href={`tel:${client.phone}`} className="text-green-600 hover:underline">{client.phone}</a> : "—"
                   )}
                 </div>
-                {client.mobile && (
-                  <div>
-                    <p className="text-xs text-muted-foreground">Mobile</p>
-                    {editing ? (
-                      <Input value={editForm.mobile || ""} onChange={e => setEditForm(f => ({ ...f, mobile: e.target.value }))} className="h-8" />
-                    ) : (
-                      <a href={`tel:${client.mobile}`} className="text-green-600 hover:underline">{client.mobile}</a>
-                    )}
-                  </div>
-                )}
+                <div>
+                   <p className="text-xs text-muted-foreground">Mobile</p>
+                   {client.mobile
+                     ? <a href={`tel:${client.mobile}`} className="text-green-600 hover:underline">{client.mobile}</a>
+                     : <span className="text-muted-foreground">—</span>
+                   }
+                 </div>
                 {client.website && (
                   <div>
                     <p className="text-xs text-muted-foreground">Website</p>
