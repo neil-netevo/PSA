@@ -119,7 +119,7 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
       ) : (
         <div className="space-y-3">
           {templates.map(t => (
-            <div key={t.id} className={`bg-white border rounded-xl p-4 transition-colors ${editingId === t.id ? "border-blue-300 opacity-50 pointer-events-none" : "border-slate-200 hover:border-slate-300"}`}>
+            <div key={t.id} className={`bg-white border rounded-xl p-4 transition-colors ${editingId === t.id ? "border-blue-300 bg-blue-50/30" : "border-slate-200 hover:border-slate-300"}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
