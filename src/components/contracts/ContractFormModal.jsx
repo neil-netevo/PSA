@@ -50,17 +50,19 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   const applyTemplate = (templateId) => {
     const t = templates.find(t => t.id === templateId);
     if (!t) return;
+    const billingPeriod = t.default_billing_cycle || t.default_billing_period;
     setForm(f => ({
       ...f,
       title: t.name,
       template_id: t.id,
-      billing_period: t.default_billing_cycle || f.billing_period,
-      content: t.content || f.content,
+      ...(billingPeriod ? { billing_period: billingPeriod } : {}),
+      ...(t.content ? { content: t.content } : {}),
+      ...(t.terms ? { notes: t.terms } : {}),
       line_items: t.line_items?.length ? [...t.line_items] : f.line_items,
       discount_type: t.discount_type || "none",
       discount_value: t.discount_value || 0,
     }));
-    setPickerKey(k => k + 1); // force ContractProductPicker to remount with new line items
+    setPickerKey(k => k + 1);
   };
 
   const save = async () => {

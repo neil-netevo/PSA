@@ -11,7 +11,7 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
   const [form, setForm] = useState({});
 
   const blank = () => ({
-    name: "", description: "", content: "", default_billing_cycle: "Monthly"
+    name: "", description: "", content: "", default_billing_period: "Monthly"
   });
 
   const startCreate = () => { setForm(blank()); setCreating(true); setEditingId(null); };
@@ -73,7 +73,7 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Default Billing Cycle</label>
-              <select value={form.default_billing_cycle || "Monthly"} onChange={e => set("default_billing_cycle", e.target.value)} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
+              <select value={form.default_billing_period || form.default_billing_cycle || "Monthly"} onChange={e => set("default_billing_period", e.target.value)} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
                 {["Monthly", "Quarterly", "Annually", "One-off"].map(v => <option key={v}>{v}</option>)}
               </select>
             </div>
@@ -129,7 +129,7 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
                     <div className="flex items-center gap-2 mb-1">
                       <FileText className="h-4 w-4 text-blue-500 flex-shrink-0" />
                       <p className="font-medium text-slate-900">{t.name}</p>
-                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-xs">{t.default_billing_cycle || "Monthly"}</span>
+                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-xs">{t.default_billing_period || t.default_billing_cycle || "Monthly"}</span>
                     </div>
                     {t.description && <p className="text-sm text-slate-500 ml-6">{t.description}</p>}
                     {t.linked_product_ids?.length > 0 && (
