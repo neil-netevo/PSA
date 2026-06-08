@@ -51,16 +51,15 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   const applyTemplate = (templateId) => {
     setSelectedTemplateId(templateId);
     if (!templateId) return;
-    const t = templates.find(tmpl => tmpl.id === templateId);
-    if (!t) {
-      console.warn("Template not found for id:", templateId, "available:", templates.map(x => x.id));
-      return;
-    }
+    const tmpl = templates.find(x => x.id === templateId);
+    if (!tmpl) return;
+    // SDK returns entity fields nested under .data
+    const t = tmpl.data || tmpl;
     const billingPeriod = t.default_billing_period || t.default_billing_cycle;
     setForm(f => ({
       ...f,
       title: t.name || f.title,
-      template_id: t.id,
+      template_id: templateId,
       ...(billingPeriod ? { billing_period: billingPeriod } : {}),
       ...(t.content ? { content: t.content } : {}),
       ...(t.terms ? { notes: t.terms } : {}),
@@ -136,7 +135,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
               <label className="text-xs text-slate-500 mb-1 block">Start from Template</label>
               <select value={selectedTemplateId} onChange={e => applyTemplate(e.target.value)} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
                 <option value="">-- Select a template --</option>
-                {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {templates.map(t => <option key={t.id} value={t.id}>{t.data?.name || t.name}</option>)}
               </select>
               {selectedTemplateId && <p className="text-xs text-green-600 mt-1">✓ Template applied — title and content populated below.</p>}
             </div>

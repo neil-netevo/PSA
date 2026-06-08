@@ -122,8 +122,8 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {templates.map(t => (
-            <div key={t.id} className={`bg-white border rounded-xl p-4 transition-colors ${editingId === t.id ? "border-blue-300 bg-blue-50/30" : "border-slate-200 hover:border-slate-300"}`}>
+          {templates.map(raw => { const t = raw.data || raw; return (
+            <div key={raw.id} className={`bg-white border rounded-xl p-4 transition-colors ${editingId === raw.id ? "border-blue-300 bg-blue-50/30" : "border-slate-200 hover:border-slate-300"}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
@@ -141,12 +141,12 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
                   </div>
                   <div className="flex gap-1 flex-shrink-0">
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-blue-500" onClick={() => duplicate(t)} title="Duplicate"><Copy className="h-3.5 w-3.5" /></Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-slate-700" onClick={() => startEdit(t)}><Edit2 className="h-3.5 w-3.5" /></Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-red-500" onClick={() => del(t.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-slate-700" onClick={() => startEdit({ id: raw.id, ...t })}><Edit2 className="h-3.5 w-3.5" /></Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-red-500" onClick={() => del(raw.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                   </div>
                 </div>
               </div>
-          ))}
+          ); })}
         </div>
       )}
     </div>
