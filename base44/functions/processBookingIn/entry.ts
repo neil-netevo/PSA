@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
         first_name: nameParts[0] || '',
         last_name: nameParts.slice(1).join(' ') || '',
         phone: booking.customer_phone || '',
-        mobile: booking.customer_phone || '',
+        mobile: booking.customer_mobile || booking.customer_phone || '',
         email: booking.customer_email || '',
         address_line1: booking.customer_address || '',
         client_type: 'Retail',
