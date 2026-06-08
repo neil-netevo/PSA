@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Search, User, CheckCircle2 } from 'lucide-react';
+import { Search, User, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { base44 } from '@/api/base44Client';
@@ -17,6 +17,8 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
   const [email, setEmail] = useState(data.customer_email || '');
   const [address, setAddress] = useState(data.customer_address || '');
   const [postcode, setPostcode] = useState(data.customer_postcode || '');
+  const [duplicateMatches, setDuplicateMatches] = useState([]);
+  const [showDuplicateModal, setShowDuplicateModal] = useState(false);
   const searchTimer = useRef(null);
   const transcribeEnabled = settings?.transcription_enabled !== false;
 
@@ -65,18 +67,60 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
     setSearchResults([]);
   };
 
+  const checkDuplicatesAndSubmit = async () => {
+    if (!name.trim() || (!phone.trim() && !mobile.trim())) return;
+
+    // Only check for duplicates when registering as new
+    if (isNew) {
+      const res = await base44.functions.invoke('searchCustomerByPhone', {
+        phone: phone || mobile,
+        name: name,
+      });
+      const matches = (res.data?.clients || []).filter(c => {
+        const normalize = s => (s || '').toLowerCase().replace(/\s+/g, '');
+        const nameParts = name.toLowerCase().split(/\s+/);
+        const clientName = (c.company_name || `${c.first_name || ''} ${c.last_name || ''}`).toLowerCase();
+        const nameMatch = nameParts.some(p => p.length > 2 && clientName.includes(p));
+        const phoneNorm = (phone || mobile).replace(/\s+/g, '');
+        const phoneMatch = phoneNorm.length >= 6 && (
+          (c.phone || '').replace(/\s+/g, '').includes(phoneNorm) ||
+          (c.mobile || '').replace(/\s+/g, '').includes(phoneNorm)
+        );
+        const emailMatch = email && normalize(c.email) === normalize(email);
+        return nameMatch || phoneMatch || emailMatch;
+      });
+
+      if (matches.length > 0) {
+        setDuplicateMatches(matches);
+        setShowDuplicateModal(true);
+        return;
+      }
+    }
+
+    doComplete();
+  };
+
+  const doComplete = (overrideClient = null) => {
+    const client = overrideClient || selectedClient;
+    onComplete({
+      client_id: client?.id || null,
+      customer_name: overrideClient ? ([overrideClient.first_name, overrideClient.last_name].filter(Boolean).join(' ') || overrideClient.company_name) : name,
+      customer_phone: overrideClient ? (overrideClient.phone || '') : phone,
+      customer_mobile: overrideClient ? (overrideClient.mobile || '') : mobile,
+      customer_email: overrideClient ? (overrideClient.email || '') : email,
+      customer_address: overrideClient ? ([overrideClient.address_line1, overrideClient.city].filter(Boolean).join(', ')) : address,
+      customer_postcode: overrideClient ? (overrideClient.postcode || '') : postcode,
+      is_new_customer: !overrideClient && (isNew || !selectedClient),
+    });
+  };
+
   const handleSubmit = () => {
     if (!name.trim() || (!phone.trim() && !mobile.trim())) return;
-    onComplete({
-      client_id: selectedClient?.id || null,
-      customer_name: name,
-      customer_phone: phone,
-      customer_mobile: mobile,
-      customer_email: email,
-      customer_address: address,
-      customer_postcode: postcode,
-      is_new_customer: isNew || !selectedClient,
-    });
+    if (isNew) {
+      checkDuplicatesAndSubmit();
+    } else {
+      doComplete();
+    }
   };
 
   return (
@@ -231,6 +275,48 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
            Device Details →
         </Button>
       </div>
+
+      {/* Duplicate customer modal */}
+      {showDuplicateModal && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <AlertTriangle className="h-8 w-8 text-amber-500 flex-shrink-0" />
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Possible Existing Customer</h2>
+                <p className="text-sm text-slate-500">We found {duplicateMatches.length} possible match{duplicateMatches.length > 1 ? 'es' : ''} in our system.</p>
+              </div>
+            </div>
+
+            <div className="space-y-2 mb-5 max-h-64 overflow-y-auto">
+              {duplicateMatches.map(c => (
+                <button key={c.id} onClick={() => { setShowDuplicateModal(false); doComplete(c); }}
+                  className="w-full text-left border-2 border-slate-200 hover:border-blue-400 rounded-2xl px-4 py-3 transition-colors">
+                  <div className="font-semibold text-slate-800">{c.company_name || `${c.first_name || ''} ${c.last_name || ''}`.trim()}</div>
+                  <div className="text-sm text-slate-500 flex gap-3 mt-0.5 flex-wrap">
+                    {c.phone && <span>📞 {c.phone}</span>}
+                    {c.mobile && <span>📱 {c.mobile}</span>}
+                    {c.email && <span>✉️ {c.email}</span>}
+                  </div>
+                  <div className="text-xs text-blue-600 font-medium mt-1">← Use this existing customer</div>
+                </button>
+              ))}
+            </div>
+
+            <div className="border-t border-slate-100 pt-4 flex flex-col gap-2">
+              <p className="text-sm text-slate-500 text-center mb-1">None of these match?</p>
+              <Button onClick={() => { setShowDuplicateModal(false); doComplete(null); }}
+                className="w-full h-12 rounded-2xl bg-blue-600 hover:bg-blue-700 font-bold">
+                Continue as New Customer
+              </Button>
+              <Button variant="outline" onClick={() => setShowDuplicateModal(false)}
+                className="w-full h-12 rounded-2xl">
+                Go Back & Edit Details
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
