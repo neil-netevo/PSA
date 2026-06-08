@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CheckCircle2, Mail, Printer, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,16 @@ export default function BookingSubmitted({ bookingRef, bookingId, bookingData })
   const [deletePasswordError, setDeletePasswordError] = useState('');
 
   const noStorageConsent = bookingData?.gdpr_storage_consent === false;
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.key === 'Enter' && !deleteConfirm) {
+        window.location.reload();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [deleteConfirm]);
 
   const handleSendEmail = async () => {
     if (!emailInput.trim() || !bookingId) return;
@@ -187,6 +197,7 @@ export default function BookingSubmitted({ bookingRef, bookingId, bookingData })
 
         <Button onClick={() => window.location.reload()} className="w-full h-14 text-lg rounded-2xl bg-blue-600 hover:bg-blue-700 font-bold mt-4">
           Start New Booking
+          <span className="ml-2 text-sm font-normal opacity-75">(or press Enter)</span>
         </Button>
       </div>
     </div>
