@@ -41,7 +41,6 @@ const defaultNavItems = [
   { path: "/ai-analyst", icon: Brain, label: "AI Analyst", moduleKey: "ai_analyst" },
   { path: "/stock-control", icon: PackageSearch, label: "Stock Control", moduleKey: "products" },
   { path: "/bookings", icon: BookOpen, label: "Bookings", moduleKey: "tickets" },
-  { path: "/booking-out", icon: PackageCheck, label: "Booking Out", moduleKey: "tickets" },
 
   { path: "/notifications", icon: Bell, label: "Notifications", moduleKey: null },
   { path: "/security", icon: ShieldCheck, label: "Vault", moduleKey: "security" },

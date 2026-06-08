@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Search, Clock, Loader2, ExternalLink, Trash2 } from 'lucide-react';
+import { Plus, Search, Clock, Loader2, ExternalLink, Trash2, LogIn, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDate } from '@/lib/utils';
@@ -15,6 +15,7 @@ const STATUS_COLORS = {
 
 export default function BookingsList() {
   const navigate = useNavigate();
+  const [view, setView] = useState('landing'); // 'landing' | 'in' | 'out'
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -62,12 +63,48 @@ export default function BookingsList() {
     processed: bookings.filter(b => b.status === 'processed').length,
   };
 
+  if (view === 'landing') {
+    return (
+      <div className="p-4 sm:p-6 max-w-2xl mx-auto mt-16">
+        <h1 className="text-3xl font-bold text-foreground text-center mb-2">Bookings</h1>
+        <p className="text-muted-foreground text-center mb-10">Select a booking type to continue</p>
+        <div className="grid grid-cols-2 gap-6">
+          <button
+            onClick={() => setView('in')}
+            className="flex flex-col items-center justify-center gap-4 p-10 rounded-2xl border-2 border-border bg-card hover:border-primary hover:bg-primary/5 transition-all shadow-sm"
+          >
+            <LogIn className="h-14 w-14 text-primary" />
+            <div className="text-center">
+              <p className="text-xl font-bold text-foreground">Booking In</p>
+              <p className="text-sm text-muted-foreground mt-1">Queue & approve device intake</p>
+            </div>
+          </button>
+          <button
+            onClick={() => navigate('/booking-out')}
+            className="flex flex-col items-center justify-center gap-4 p-10 rounded-2xl border-2 border-border bg-card hover:border-green-500 hover:bg-green-50 transition-all shadow-sm"
+          >
+            <LogOut className="h-14 w-14 text-green-600" />
+            <div className="text-center">
+              <p className="text-xl font-bold text-foreground">Booking Out</p>
+              <p className="text-sm text-muted-foreground mt-1">Collect device & take payment</p>
+            </div>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Booking-In Queue</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">{counts.pending_approval} awaiting approval</p>
+        <div className="flex items-center gap-3">
+          <button onClick={() => setView('landing')} className="text-muted-foreground hover:text-foreground text-sm flex items-center gap-1">
+            ← Bookings
+          </button>
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Booking-In Queue</h1>
+            <p className="text-sm text-muted-foreground mt-0.5">{counts.pending_approval} awaiting approval</p>
+          </div>
         </div>
         <div className="flex gap-2">
           {selected.length > 0 && (
