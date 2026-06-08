@@ -13,16 +13,16 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   const [selectedClient, setSelectedClient] = useState(() => (initialClients || []).find(c => c.id === contract?.client_id) || null);
   const [form, setForm] = useState(contract || {
     contract_number: `CON${Date.now().toString().slice(-6)}`,
-    client_id: "", title: "", status: "Draft", billing_cycle: "Monthly",
+    client_id: "", title: "", status: "Draft", billing_period: "Monthly",
     value: 0, start_date: "", end_date: "", auto_renew: false, notes: ""
   });
   const [saving, setSaving] = useState(false);
   const [recurringInvoice, setRecurringInvoice] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const billingCycleToFrequency = (cycle) => {
-    if (cycle === "Annually") return { frequency: "Annually", interval: 1 };
-    if (cycle === "Quarterly") return { frequency: "Monthly", interval: 3 };
+  const billingCycleToFrequency = (period) => {
+    if (period === "Annually") return { frequency: "Annually", interval: 1 };
+    if (period === "Quarterly") return { frequency: "Monthly", interval: 3 };
     return { frequency: "Monthly", interval: 1 }; // Monthly / One-off default
   };
 
@@ -50,7 +50,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
     if (!t) return;
     set("title", t.name);
     set("template_id", t.id);
-    if (t.default_billing_cycle) set("billing_cycle", t.default_billing_cycle);
+    if (t.default_billing_period) set("billing_period", t.default_billing_period);
     if (t.content) set("content", t.content);
     if (t.linked_product_ids?.length) set("linked_product_ids", t.linked_product_ids);
   };
@@ -83,7 +83,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
         is_recurring: true,
         notes: `Auto-generated recurring invoice for contract ${form.contract_number}`,
       });
-      const { frequency, interval } = billingCycleToFrequency(form.billing_cycle);
+      const { frequency, interval } = billingCycleToFrequency(form.billing_period);
       const nextRun = form.start_date || new Date().toISOString().split("T")[0];
       await base44.entities.RecurringSchedule.create({
         name: `${form.title} - Recurring Invoice`,
@@ -147,7 +147,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
           </div>
           <div>
             <label className="text-xs text-slate-500 mb-1 block">Billing Cycle</label>
-            <select value={form.billing_cycle} onChange={e => set("billing_cycle", e.target.value)} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
+            <select value={form.billing_period || "Monthly"} onChange={e => set("billing_period", e.target.value)} className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2">
               {["Monthly", "Quarterly", "Annually", "One-off"].map(s => <option key={s}>{s}</option>)}
             </select>
           </div>
@@ -191,7 +191,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
             </div>
             {recurringInvoice && (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-2">
-                <p className="text-xs text-slate-600">A recurring invoice will be created based on the billing cycle (<span className="font-semibold text-slate-900">{form.billing_cycle}</span>) using the contract value (<span className="font-semibold text-slate-900">£{(form.value || 0).toFixed(2)} + VAT</span>), starting <span className="font-semibold text-slate-900">{form.start_date || "start date"}</span>.</p>
+                <p className="text-xs text-slate-600">A recurring invoice will be created based on the billing cycle (<span className="font-semibold text-slate-900">{form.billing_period}</span>) using the contract value (<span className="font-semibold text-slate-900">£{(form.value || 0).toFixed(2)} + VAT</span>), starting <span className="font-semibold text-slate-900">{form.start_date || "start date"}</span>.</p>
                 {!form.client_id && <p className="text-xs text-amber-600">⚠ Please select a client.</p>}
                 {!form.value && <p className="text-xs text-amber-600">⚠ Please set a contract value.</p>}
                 {!form.start_date && <p className="text-xs text-amber-600">⚠ Please set a start date.</p>}
