@@ -80,8 +80,12 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
             <div className="md:col-span-2">
               <label className="text-xs text-slate-500 mb-1 block">Linked Products</label>
               <ContractProductPicker
-                selectedIds={form.linked_product_ids || []}
-                onChange={ids => set("linked_product_ids", ids)}
+                lineItems={form.line_items || []}
+                discountType={form.discount_type || "none"}
+                discountValue={form.discount_value || 0}
+                onChange={({ lineItems, discountType, discountValue }) =>
+                  setForm(f => ({ ...f, line_items: lineItems, discount_type: discountType, discount_value: discountValue }))
+                }
               />
             </div>
             <div className="md:col-span-2">

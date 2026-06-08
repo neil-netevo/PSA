@@ -53,9 +53,11 @@ export default function ContractFormModal({ contract, clients: initialClients, t
       ...f,
       title: t.name,
       template_id: t.id,
-      ...(t.default_billing_period ? { billing_period: t.default_billing_period } : {}),
+      ...(t.default_billing_cycle ? { billing_period: t.default_billing_cycle } : {}),
       ...(t.content ? { content: t.content } : {}),
-      ...(t.linked_product_ids?.length ? { line_items: t.linked_product_ids.map(id => ({ product_id: id, qty: 1, price: 0, vat_rate: 20, description: "" })) } : {}),
+      ...(t.line_items?.length ? { line_items: t.line_items } : {}),
+      ...(t.discount_type ? { discount_type: t.discount_type } : {}),
+      ...(t.discount_value ? { discount_value: t.discount_value } : {}),
     }));
   };
 
