@@ -31,9 +31,9 @@ export default function ContractPerformanceReport({ contracts, products, clients
 
   // MRR / ARR
   const mrr = activeContracts.reduce((sum, c) => {
-    if (c.billing_cycle === "Monthly") return sum + (c.value || 0);
-    if (c.billing_cycle === "Quarterly") return sum + (c.value || 0) / 3;
-    if (c.billing_cycle === "Annually") return sum + (c.value || 0) / 12;
+    if (c.billing_period === "Monthly") return sum + (c.value || 0);
+    if (c.billing_period === "Quarterly") return sum + (c.value || 0) / 3;
+    if (c.billing_period === "Annually") return sum + (c.value || 0) / 12;
     return sum;
   }, 0);
   const arr = mrr * 12;
@@ -53,21 +53,23 @@ export default function ContractPerformanceReport({ contracts, products, clients
   // Billing cycle breakdown for pie chart
   const billingBreakdown = ["Monthly", "Quarterly", "Annually", "One-off"].map(cycle => ({
     name: cycle,
-    value: activeContracts.filter(c => c.billing_cycle === cycle).length,
-    revenue: activeContracts.filter(c => c.billing_cycle === cycle).reduce((s, c) => s + (c.value || 0), 0),
+    value: activeContracts.filter(c => c.billing_period === cycle).length,
+    revenue: activeContracts.filter(c => c.billing_period === cycle).reduce((s, c) => s + (c.value || 0), 0),
   })).filter(d => d.value > 0);
 
-  // Product performance across contracts
+  // Product performance across contracts (use line_items)
   const productStats = useMemo(() => {
     const map = {};
     activeContracts.forEach(c => {
-      (c.linked_product_ids || []).forEach(pid => {
-        const prod = products.find(p => p.id === pid);
-        if (!prod) return;
-        if (!map[pid]) map[pid] = { id: pid, name: prod.name, sku: prod.sku || "", cost: prod.cost_price || 0, sell: prod.sell_price || 0, count: 0, totalSell: 0, totalCost: 0 };
-        map[pid].count++;
-        map[pid].totalSell += (prod.sell_price || 0);
-        map[pid].totalCost += (prod.cost_price || 0);
+      (c.line_items || []).forEach(item => {
+        const pid = item.product_id;
+        const prod = pid ? products.find(p => p.id === pid) : null;
+        const key = pid || item.description || item.name;
+        if (!key) return;
+        if (!map[key]) map[key] = { id: key, name: prod?.name || item.description || item.name || key, sku: prod?.sku || "", cost: prod?.cost_price || 0, sell: item.price || prod?.sell_price || 0, count: 0, totalSell: 0, totalCost: 0 };
+        map[key].count++;
+        map[key].totalSell += (item.price || prod?.sell_price || 0);
+        map[key].totalCost += (prod?.cost_price || 0);
       });
     });
     return Object.values(map).sort((a, b) => b.count - a.count);
@@ -85,15 +87,15 @@ export default function ContractPerformanceReport({ contracts, products, clients
       activeContracts.forEach(c => {
         if (c.end_date && new Date(c.end_date) < month) return; // expired by this month
         let monthlyValue = 0;
-        if (c.billing_cycle === "Monthly") monthlyValue = c.value || 0;
-        else if (c.billing_cycle === "Quarterly") monthlyValue = (c.value || 0) / 3;
-        else if (c.billing_cycle === "Annually") monthlyValue = (c.value || 0) / 12;
+        if (c.billing_period === "Monthly") monthlyValue = c.value || 0;
+        else if (c.billing_period === "Quarterly") monthlyValue = (c.value || 0) / 3;
+        else if (c.billing_period === "Annually") monthlyValue = (c.value || 0) / 12;
         revenue += monthlyValue;
 
-        // Calculate cost from linked products
-        (c.linked_product_ids || []).forEach(pid => {
-          const prod = products.find(p => p.id === pid);
-          if (prod?.cost_price) cost += prod.cost_price;
+        // Calculate cost from line_items
+        (c.line_items || []).forEach(item => {
+          const prod = item.product_id ? products.find(p => p.id === item.product_id) : null;
+          if (prod?.cost_price) cost += prod.cost_price * (item.qty || 1);
         });
       });
 
@@ -105,21 +107,24 @@ export default function ContractPerformanceReport({ contracts, products, clients
   const contractDetail = useMemo(() => {
     return activeContracts.map(c => {
       const client = clients.find(cl => cl.id === c.client_id);
-      const linkedProds = (c.linked_product_ids || []).map(pid => products.find(p => p.id === pid)).filter(Boolean);
-      const totalCost = linkedProds.reduce((s, p) => s + (p.cost_price || 0), 0);
-      const totalSell = linkedProds.reduce((s, p) => s + (p.sell_price || 0), 0);
-      const contractMonthlyValue = c.billing_cycle === "Monthly" ? c.value : c.billing_cycle === "Quarterly" ? (c.value || 0) / 3 : c.billing_cycle === "Annually" ? (c.value || 0) / 12 : c.value || 0;
+      const lineItems = c.line_items || [];
+      const totalCost = lineItems.reduce((s, item) => {
+        const prod = item.product_id ? products.find(p => p.id === item.product_id) : null;
+        return s + (prod?.cost_price || 0) * (item.qty || 1);
+      }, 0);
+      const totalSell = lineItems.reduce((s, item) => s + (item.price || 0) * (item.qty || 1), 0);
+      const contractMonthlyValue = c.billing_period === "Monthly" ? c.value : c.billing_period === "Quarterly" ? (c.value || 0) / 3 : c.billing_period === "Annually" ? (c.value || 0) / 12 : c.value || 0;
       const margin = contractMonthlyValue > 0 ? ((contractMonthlyValue - totalCost) / contractMonthlyValue) * 100 : null;
       return {
         id: c.id,
         title: c.title,
         client: client?.company_name || "—",
-        billing_cycle: c.billing_cycle,
+        billing_cycle: c.billing_period,
         monthly_value: contractMonthlyValue,
         product_cost: totalCost,
         product_sell: totalSell,
         margin,
-        products: linkedProds,
+        line_items: lineItems,
         end_date: c.end_date,
       };
     }).sort((a, b) => b.monthly_value - a.monthly_value);
@@ -389,13 +394,13 @@ export default function ContractPerformanceReport({ contracts, products, clients
                       ) : <span className="text-muted-foreground">—</span>}
                     </td>
                     <td className="px-4 py-2.5">
-                      {c.products.length === 0 ? <span className="text-muted-foreground text-xs">None</span> : (
-                        <div className="flex flex-wrap gap-1">
-                          {c.products.map(p => (
-                            <span key={p.id} className="text-xs px-1.5 py-0.5 bg-blue-50 border border-blue-100 text-blue-700 rounded">{p.name}</span>
-                          ))}
-                        </div>
-                      )}
+                     {(c.line_items || []).length === 0 ? <span className="text-muted-foreground text-xs">None</span> : (
+                       <div className="flex flex-wrap gap-1">
+                         {c.line_items.map((item, i) => (
+                           <span key={i} className="text-xs px-1.5 py-0.5 bg-blue-50 border border-blue-100 text-blue-700 rounded">{item.description || item.name}</span>
+                         ))}
+                       </div>
+                     )}
                     </td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{c.end_date || "—"}</td>
                   </tr>

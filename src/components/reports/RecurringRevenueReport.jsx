@@ -51,9 +51,9 @@ export default function RecurringRevenueReport({ contracts = [], clients = [] })
   // ── Contract-based MRR ──
   const activeContracts = contracts.filter(c => c.status === "Active");
   const contractMRR = activeContracts.reduce((s, c) => {
-    if (c.billing_cycle === "Monthly") return s + (c.value || 0);
-    if (c.billing_cycle === "Quarterly") return s + (c.value || 0) / 3;
-    if (c.billing_cycle === "Annually") return s + (c.value || 0) / 12;
+    if (c.billing_period === "Monthly") return s + (c.value || 0);
+    if (c.billing_period === "Quarterly") return s + (c.value || 0) / 3;
+    if (c.billing_period === "Annually") return s + (c.value || 0) / 12;
     return s;
   }, 0);
 
@@ -99,9 +99,9 @@ export default function RecurringRevenueReport({ contracts = [], clients = [] })
 
   // ── MRR by billing cycle breakdown ──
   const billingBreakdown = [
-    { name: "Monthly Contracts", value: activeContracts.filter(c => c.billing_cycle === "Monthly").reduce((s, c) => s + (c.value || 0), 0) },
-    { name: "Quarterly Contracts", value: activeContracts.filter(c => c.billing_cycle === "Quarterly").reduce((s, c) => s + (c.value || 0) / 3, 0) },
-    { name: "Annual Contracts", value: activeContracts.filter(c => c.billing_cycle === "Annually").reduce((s, c) => s + (c.value || 0) / 12, 0) },
+    { name: "Monthly Contracts", value: activeContracts.filter(c => c.billing_period === "Monthly").reduce((s, c) => s + (c.value || 0), 0) },
+    { name: "Quarterly Contracts", value: activeContracts.filter(c => c.billing_period === "Quarterly").reduce((s, c) => s + (c.value || 0) / 3, 0) },
+    { name: "Annual Contracts", value: activeContracts.filter(c => c.billing_period === "Annually").reduce((s, c) => s + (c.value || 0) / 12, 0) },
     { name: "Recurring Invoices", value: invoiceMRR },
   ].filter(d => d.value > 0);
 

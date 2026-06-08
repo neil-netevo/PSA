@@ -301,9 +301,12 @@ export default function Reports() {
   
   // Recurring Revenue (MRR from active contracts)
   const activeContracts = contracts.filter(c => c.status === "Active");
-  const mrrContracts = activeContracts.filter(c => c.billing_cycle === "Monthly").reduce((s, c) => s + (c.value || 0), 0);
-  const annualContracts = activeContracts.filter(c => c.billing_cycle === "Annually").reduce((s, c) => s + ((c.value || 0) / 12), 0);
-  const mrr = mrrContracts + annualContracts;
+  const mrr = activeContracts.reduce((s, c) => {
+    if (c.billing_period === "Monthly") return s + (c.value || 0);
+    if (c.billing_period === "Quarterly") return s + (c.value || 0) / 3;
+    if (c.billing_period === "Annually") return s + (c.value || 0) / 12;
+    return s;
+  }, 0);
   const arr = mrr * 12;
   
   // Profitability by Client
@@ -862,7 +865,7 @@ export default function Reports() {
                     onDoubleClick={() => navigate(`/clients/${c.id}`)}>
                     <td className="px-4 py-2.5 font-medium">{c.name}</td>
                     <td className="px-4 py-2.5 text-right text-green-600 font-semibold">£{c.rev.toFixed(2)}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-muted-foreground">{PERIODS.find(p => p.value === period)?.label}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-green-600">£{c.rev.toFixed(2)}</td>
                   </tr>
                 ))}
               </tbody>
