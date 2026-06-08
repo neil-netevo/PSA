@@ -25,7 +25,7 @@ let _clientCachePromise = null;
 function getClients() {
   if (_clientCache) return Promise.resolve(_clientCache);
   if (_clientCachePromise) return _clientCachePromise;
-  _clientCachePromise = base44.entities.Client.list("company_name", 5000)
+  _clientCachePromise = base44.entities.Client.list("company_name", 10000)
     .then(data => { _clientCache = data; _clientCachePromise = null; return data; })
     .catch(err => { _clientCachePromise = null; throw err; });
   return _clientCachePromise;
@@ -42,10 +42,15 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
   const dropdownRef = useRef(null);
 
   useEffect(() => {
-    if (_clientCache) return; // already loaded
+    // Always refresh if cache looks empty or stale
+    if (_clientCache && _clientCache.length > 0) {
+      setClients(_clientCache);
+      return;
+    }
     setLoading(true);
+    _clientCache = null;
     getClients()
-      .then(setClients)
+      .then(data => { setClients(data); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -82,7 +87,7 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
         (c.phone || "").toLowerCase().includes(q) ||
         (c.mobile || "").toLowerCase().includes(q)
       );
-    }).slice(0, 10);
+    }).slice(0, 20);
   }, [debouncedSearch, clients]);
 
   const handleSelect = (client) => {
