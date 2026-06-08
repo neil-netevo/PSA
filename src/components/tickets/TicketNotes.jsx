@@ -4,6 +4,7 @@ import { Lock, Globe, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactQuill from "react-quill";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
+import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 
 export default function TicketNotes({ ticketId, ticket }) {
   const [notes, setNotes] = useState([]);
@@ -14,6 +15,7 @@ export default function TicketNotes({ ticketId, ticket }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [user, setUser] = useState(null);
+  const { statusOptions } = useWorkflowStatuses(ticket?.ticket_type, ticket?.status);
 
   useEffect(() => {
     base44.auth.me().then(u => setUser(u)).catch(() => {});
@@ -99,13 +101,10 @@ export default function TicketNotes({ ticketId, ticket }) {
                 onChange={e => setWorkflowStatus(e.target.value)}
                 className="w-full bg-slate-700 border border-slate-600 rounded-lg px-2 py-1.5 text-xs text-white">
                 <option value="">Select status...</option>
-                <option value="booked_in">Booked In</option>
-                <option value="diagnosis">Diagnosis</option>
-                <option value="awaiting_parts">Awaiting Parts</option>
-                <option value="repair_in_progress">Repair In Progress</option>
-                <option value="ready_for_collection">Ready for Collection</option>
-                <option value="completed">Completed</option>
-              </select>
+                {statusOptions.map(s => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+                </select>
             </div>
             <div>
               <label className="text-xs text-slate-400 mb-1 block">Notify Client</label>
