@@ -52,7 +52,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
     set("template_id", t.id);
     if (t.default_billing_period) set("billing_period", t.default_billing_period);
     if (t.content) set("content", t.content);
-    if (t.linked_product_ids?.length) set("linked_product_ids", t.linked_product_ids);
+    if (t.linked_product_ids?.length) set("linked_products", t.linked_product_ids.map(id => ({ product_id: id, qty: 1, discount_percent: 0 })));
   };
 
   const save = async () => {
@@ -201,8 +201,8 @@ export default function ContractFormModal({ contract, clients: initialClients, t
           <div className="md:col-span-2">
             <label className="text-xs text-slate-500 mb-1 block">Linked Products</label>
             <ContractProductPicker
-              selectedIds={form.linked_product_ids || []}
-              onChange={ids => set("linked_product_ids", ids)}
+              linkedProducts={form.linked_products || []}
+              onChange={items => set("linked_products", items)}
             />
           </div>
           <div className="md:col-span-2">

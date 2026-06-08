@@ -81,6 +81,31 @@
       "title": "Auto Renew",
       "default": false
     },
+    "linked_product_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Linked Product IDs (legacy)"
+    },
+    "linked_products": {
+      "type": "array",
+      "title": "Linked Products",
+      "items": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "discount_percent": {
+            "type": "number"
+          }
+        }
+      }
+    },
     "tags": {
       "type": "array",
       "items": {
