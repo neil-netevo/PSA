@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Search, CheckCircle2, CreditCard, Plus, Trash2, Printer, Star, PackageCheck, ChevronRight, X } from 'lucide-react';
+import { Search, CheckCircle2, CreditCard, Plus, Trash2, Printer, Star, PackageCheck, ChevronRight, X, FileText, MessageSquare, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -37,6 +37,7 @@ export default function BookingOut() {
   // loaded data
   const [ticket, setTicket]         = useState(null);
   const [invoice, setInvoice]       = useState(null);
+  const [allNotes, setAllNotes]     = useState([]);
   const [booking, setBooking]       = useState(null);
   const [collectionNotes, setCollectionNotes] = useState('');
 
@@ -45,10 +46,22 @@ export default function BookingOut() {
   const [payments, setPayments]     = useState([{ method: '', amount: '' }]);
   const [payError, setPayError]     = useState('');
 
-  // receipt
+  // UI state
   const [printing, setPrinting]     = useState(false);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [showNotes, setShowNotes]   = useState(false);
 
   const inputRef = useRef(null);
+
+  // Accept a pre-loaded ticket (from deep link e.g. ?ticket_id=xxx)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const preloadId = params.get('ticket_id');
+    if (preloadId) {
+      setSearching(true);
+      loadTicketById(preloadId).finally(() => setSearching(false));
+    }
+  }, []);
 
   useEffect(() => {
     // Load configured payment methods
@@ -63,13 +76,45 @@ export default function BookingOut() {
     if (step === STEP_LOOKUP) setTimeout(() => inputRef.current?.focus(), 100);
   }, [step]);
 
+  const loadTicketData = async (found) => {
+    setTicket(found);
+
+    // Load linked invoice, notes, and BookingIn in parallel
+    const [invs, notes, bk] = await Promise.all([
+      base44.entities.Invoice.filter({ ticket_id: found.id }),
+      base44.entities.TicketNote.filter({ ticket_id: found.id }),
+      found.booking_in_id
+        ? base44.entities.BookingIn.get(found.booking_in_id).catch(() => null)
+        : found.booking_ref
+          ? base44.entities.BookingIn.filter({ booking_ref: found.booking_ref }).then(r => r[0] || null)
+          : Promise.resolve(null),
+    ]);
+
+    const inv = invs.filter(i => i.status !== 'Cancelled').sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0] || null;
+    setInvoice(inv);
+    setBooking(bk);
+    setAllNotes(notes.filter(n => n.content));
+
+    const colNote = notes
+      .filter(n => n.workflow_status === 'ready_for_collection' || (n.content || '').toLowerCase().includes('collection'))
+      .map(n => n.content)
+      .join('\n\n');
+    setCollectionNotes(colNote);
+    setStep(STEP_PAYMENT);
+  };
+
+  const loadTicketById = async (ticketId) => {
+    const found = await base44.entities.Ticket.get(ticketId).catch(() => null);
+    if (!found) { setSearchError('Ticket not found.'); return; }
+    await loadTicketData(found);
+  };
+
   const handleSearch = async () => {
     const ref = ticketRef.trim().toUpperCase();
     if (!ref) return;
     setSearching(true);
     setSearchError('');
     try {
-      // Search ticket by ticket_number or booking_ref
       const [ticketsByNum, ticketsByBookingRef] = await Promise.all([
         base44.entities.Ticket.filter({ ticket_number: ref }),
         base44.entities.Ticket.filter({ booking_ref: ref }),
@@ -80,37 +125,8 @@ export default function BookingOut() {
         setSearching(false);
         return;
       }
-      setTicket(found);
-
-      // Load linked invoice (if any)
-      let inv = null;
-      if (found.id) {
-        const invs = await base44.entities.Invoice.filter({ ticket_id: found.id });
-        // pick latest non-cancelled
-        inv = invs.filter(i => i.status !== 'Cancelled').sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0] || null;
-      }
-      setInvoice(inv);
-
-      // Load linked BookingIn
-      let bk = null;
-      if (found.booking_in_id) {
-        bk = await base44.entities.BookingIn.get(found.booking_in_id).catch(() => null);
-      } else if (found.booking_ref) {
-        const bks = await base44.entities.BookingIn.filter({ booking_ref: found.booking_ref });
-        bk = bks[0] || null;
-      }
-      setBooking(bk);
-
-      // Collection notes: look for TicketNotes with workflow_status = 'ready_for_collection'
-      const notes = await base44.entities.TicketNote.filter({ ticket_id: found.id });
-      const colNote = notes
-        .filter(n => n.workflow_status === 'ready_for_collection' || (n.content || '').toLowerCase().includes('collection'))
-        .map(n => n.content)
-        .join('\n\n');
-      setCollectionNotes(colNote);
-
+      await loadTicketData(found);
       setSearching(false);
-      setStep(STEP_PAYMENT);
     } catch (e) {
       setSearchError('Error searching. Please try again.');
       setSearching(false);
@@ -197,10 +213,15 @@ export default function BookingOut() {
     setTicket(null);
     setInvoice(null);
     setBooking(null);
+    setAllNotes([]);
     setCollectionNotes('');
     setPayments([{ method: '', amount: '' }]);
     setPayError('');
     setSearchError('');
+    setShowInvoiceModal(false);
+    setShowNotes(false);
+    // clear query param
+    window.history.replaceState({}, '', window.location.pathname);
   };
 
   return (
@@ -287,10 +308,14 @@ export default function BookingOut() {
 
               {/* Invoice / balance */}
               {invoice ? (
-                <div className="border-2 border-indigo-100 rounded-2xl p-4 mb-5 bg-indigo-50">
+                <button onClick={() => setShowInvoiceModal(true)} className="w-full text-left border-2 border-indigo-100 rounded-2xl p-4 mb-5 bg-indigo-50 hover:bg-indigo-100 transition-colors">
+                  <div className="flex justify-between text-sm mb-1 items-center">
+                    <span className="text-slate-600 flex items-center gap-1.5"><FileText className="h-4 w-4 text-indigo-500" />Invoice {invoice.invoice_number}</span>
+                    <span className="text-xs text-indigo-600 font-semibold underline">View details →</span>
+                  </div>
                   <div className="flex justify-between text-sm mb-1">
-                    <span className="text-slate-600">Invoice {invoice.invoice_number}</span>
-                    <span className="font-bold text-slate-800">Total: £{(invoice.total || 0).toFixed(2)}</span>
+                    <span className="text-slate-500">Total</span>
+                    <span className="font-bold text-slate-800">£{(invoice.total || 0).toFixed(2)}</span>
                   </div>
                   {(invoice.amount_paid || 0) > 0 && (
                     <div className="flex justify-between text-sm mb-1">
@@ -304,10 +329,31 @@ export default function BookingOut() {
                       £{outstanding.toFixed(2)}
                     </span>
                   </div>
-                </div>
+                </button>
               ) : (
                 <div className="bg-green-50 border border-green-200 rounded-2xl p-4 mb-5 text-sm text-green-700 font-medium">
                   ✓ No invoice found — no payment required.
+                </div>
+              )}
+
+              {/* Notes toggle */}
+              {allNotes.length > 0 && (
+                <button onClick={() => setShowNotes(v => !v)} className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors mb-5 text-sm font-semibold text-slate-600">
+                  <span className="flex items-center gap-2"><MessageSquare className="h-4 w-4 text-slate-400" />View Notes & Comments ({allNotes.length})</span>
+                  {showNotes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </button>
+              )}
+              {showNotes && allNotes.length > 0 && (
+                <div className="mb-5 space-y-2 max-h-64 overflow-y-auto">
+                  {allNotes.map((n, i) => (
+                    <div key={i} className="bg-white border border-slate-200 rounded-xl p-3">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-bold text-slate-500 uppercase">{n.note_type || 'note'}</span>
+                        <span className="text-xs text-slate-400">{n.author_name || ''} · {new Date(n.created_date).toLocaleDateString('en-GB')}</span>
+                      </div>
+                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -425,6 +471,29 @@ export default function BookingOut() {
                 </div>
               )}
 
+              {/* All notes toggle */}
+              {allNotes.length > 0 && (
+                <div className="mb-4">
+                  <button onClick={() => setShowNotes(v => !v)} className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors text-sm font-semibold text-slate-600">
+                    <span className="flex items-center gap-2"><MessageSquare className="h-4 w-4 text-slate-400" />View Notes & Comments ({allNotes.length})</span>
+                    {showNotes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                  {showNotes && (
+                    <div className="mt-2 space-y-2 max-h-48 overflow-y-auto">
+                      {allNotes.map((n, i) => (
+                        <div key={i} className="bg-white border border-slate-200 rounded-xl p-3">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-bold text-slate-500 uppercase">{n.note_type || 'note'}</span>
+                            <span className="text-xs text-slate-400">{n.author_name || ''} · {new Date(n.created_date).toLocaleDateString('en-GB')}</span>
+                          </div>
+                          <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Payment summary */}
               {invoice && outstanding > 0 && (
                 <div className="bg-green-50 border-2 border-green-200 rounded-2xl p-4 mb-4">
@@ -480,6 +549,82 @@ export default function BookingOut() {
 
         </div>
       </div>
+
+      {/* Invoice Detail Modal */}
+      {showInvoiceModal && invoice && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setShowInvoiceModal(false)}>
+          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-6 border-b">
+              <div>
+                <h2 className="text-xl font-black text-slate-800">Invoice {invoice.invoice_number}</h2>
+                <p className="text-sm text-slate-500 mt-0.5">{new Date(invoice.invoice_date || invoice.created_date).toLocaleDateString('en-GB')}</p>
+              </div>
+              <button onClick={() => setShowInvoiceModal(false)} className="text-slate-400 hover:text-slate-600 p-2">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              {/* Status */}
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-slate-500">Status</span>
+                <span className={`text-xs font-bold px-3 py-1 rounded-full ${invoice.status === 'Paid' ? 'bg-green-100 text-green-700' : invoice.status === 'Overdue' ? 'bg-red-100 text-red-700' : 'bg-indigo-100 text-indigo-700'}`}>{invoice.status}</span>
+              </div>
+
+              {/* Line items */}
+              {invoice.items && invoice.items.length > 0 && (
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">Items</p>
+                  <div className="space-y-2">
+                    {invoice.items.map((item, i) => (
+                      <div key={i} className="flex items-start justify-between gap-2 py-2 border-b border-slate-100 last:border-0">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-slate-800">{item.description || item.name}</p>
+                          {item.quantity > 1 && <p className="text-xs text-slate-400">Qty: {item.quantity}</p>}
+                        </div>
+                        <p className="text-sm font-bold text-slate-700 flex-shrink-0">£{((item.unit_price || 0) * (item.quantity || 1)).toFixed(2)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Totals */}
+              <div className="bg-slate-50 rounded-2xl p-4 space-y-2">
+                {invoice.subtotal != null && (
+                  <div className="flex justify-between text-sm text-slate-600">
+                    <span>Subtotal</span><span>£{(invoice.subtotal || 0).toFixed(2)}</span>
+                  </div>
+                )}
+                {invoice.vat_amount > 0 && (
+                  <div className="flex justify-between text-sm text-slate-600">
+                    <span>VAT</span><span>£{(invoice.vat_amount || 0).toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-base font-black text-slate-800 border-t border-slate-200 pt-2">
+                  <span>Total</span><span>£{(invoice.total || 0).toFixed(2)}</span>
+                </div>
+                {(invoice.amount_paid || 0) > 0 && (
+                  <div className="flex justify-between text-sm text-green-600 font-semibold">
+                    <span>Paid</span><span>-£{(invoice.amount_paid || 0).toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-base font-black border-t border-slate-200 pt-2">
+                  <span className="text-indigo-700">Outstanding</span>
+                  <span className={outstanding > 0 ? 'text-red-600' : 'text-green-600'}>£{outstanding.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {/* Notes on invoice */}
+              {invoice.notes && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+                  <p className="text-xs font-bold text-amber-600 mb-1">Notes</p>
+                  <p className="text-sm text-amber-900 whitespace-pre-wrap">{invoice.notes}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

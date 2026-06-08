@@ -11,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Pencil,
-  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical
+  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical, PackageCheck
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
@@ -1385,6 +1385,15 @@ export default function TicketDetail() {
               <Link2 className="h-3 w-3" /> Link
             </Button>
             <TicketPrintMenu ticket={ticket} clients={client} />
+            {ticket.status === 'Ready for Collection' && (
+              <Button
+                onClick={() => navigate(`/booking-out?ticket_id=${ticket.id}`)}
+                size="sm"
+                className="bg-green-600 hover:bg-green-700 gap-1.5 h-7 text-xs flex-shrink-0"
+              >
+                <PackageCheck className="h-3 w-3" /> Book Out
+              </Button>
+            )}
             <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 h-7 text-xs flex-shrink-0">
               {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
               {saving ? "Saving..." : "Save"}
