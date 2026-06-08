@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { FileText, Plus, Search, ChevronUp, ChevronDown, Mail, LayoutTemplate } from "lucide-react";
+import { FileText, Plus, Search, ChevronUp, ChevronDown, Mail, LayoutTemplate, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
@@ -48,6 +48,12 @@ export default function Contracts() {
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
   const statusColors = { Draft: "slate", Active: "green", Expired: "red", Cancelled: "slate", "Pending Renewal": "yellow" };
+
+  const deleteContract = async (c) => {
+    if (!window.confirm(`Delete contract "${c.title}"? This cannot be undone.`)) return;
+    await base44.entities.Contract.delete(c.id);
+    setContracts(prev => prev.filter(x => x.id !== c.id));
+  };
 
   const emailContract = async (c) => {
     const client = clients.find(cl => cl.id === c.client_id);
@@ -141,6 +147,7 @@ export default function Contracts() {
                           <div className="flex gap-1">
                             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => emailContract(c)}><Mail className="h-3.5 w-3.5" /></Button>
                             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setEditContract(c); setShowModal(true); }}>Edit</Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-600 hover:bg-red-50" onClick={() => deleteContract(c)}><Trash2 className="h-3.5 w-3.5" /></Button>
                           </div>
                         </td>
                       </tr>
