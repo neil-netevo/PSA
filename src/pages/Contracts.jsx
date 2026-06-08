@@ -152,7 +152,7 @@ export default function Contracts() {
       )}
 
       </div>
-      {showModal && <ContractFormModal contract={editContract} clients={clients} templates={templates} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      {showModal && <ContractFormModal key={editContract?.id || "new"} contract={editContract} clients={clients} templates={templates} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
     </div>
   );
 }
