@@ -14,7 +14,8 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   const [form, setForm] = useState(contract || {
     contract_number: `CON${Date.now().toString().slice(-6)}`,
     client_id: "", title: "", status: "Draft", billing_period: "Monthly",
-    value: 0, start_date: "", end_date: "", auto_renew: false, notes: ""
+    value: 0, start_date: "", end_date: "", auto_renew: false, notes: "",
+    line_items: [], discount_type: "none", discount_value: 0,
   });
   const [saving, setSaving] = useState(false);
   const [recurringInvoice, setRecurringInvoice] = useState(false);
@@ -54,7 +55,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
       template_id: t.id,
       ...(t.default_billing_period ? { billing_period: t.default_billing_period } : {}),
       ...(t.content ? { content: t.content } : {}),
-      ...(t.linked_product_ids?.length ? { linked_products: t.linked_product_ids.map(id => ({ product_id: id, qty: 1, discount_percent: 0 })) } : {}),
+      ...(t.linked_product_ids?.length ? { line_items: t.linked_product_ids.map(id => ({ product_id: id, qty: 1, price: 0, vat_rate: 20, description: "" })) } : {}),
     }));
   };
 
@@ -204,8 +205,18 @@ export default function ContractFormModal({ contract, clients: initialClients, t
           <div className="md:col-span-2">
             <label className="text-xs text-slate-500 mb-1 block">Linked Products</label>
             <ContractProductPicker
-              linkedProducts={form.linked_products || []}
-              onChange={items => set("linked_products", items)}
+              lineItems={form.line_items || []}
+              discountType={form.discount_type || "none"}
+              discountValue={form.discount_value || 0}
+              onChange={({ lineItems, discountType, discountValue, totals }) =>
+                setForm(f => ({
+                  ...f,
+                  line_items: lineItems,
+                  discount_type: discountType,
+                  discount_value: discountValue,
+                  value: totals.subtotal_after_discount,
+                }))
+              }
             />
           </div>
           <div className="md:col-span-2">

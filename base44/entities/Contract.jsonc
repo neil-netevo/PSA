@@ -81,6 +81,48 @@
       "title": "Auto Renew",
       "default": false
     },
+    "line_items": {
+      "type": "array",
+      "title": "Line Items",
+      "items": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "short_description": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "price": {
+            "type": "number"
+          },
+          "vat_rate": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "discount_type": {
+      "type": "string",
+      "title": "Discount Type",
+      "enum": [
+        "none",
+        "percentage",
+        "fixed"
+      ],
+      "default": "none"
+    },
+    "discount_value": {
+      "type": "number",
+      "title": "Discount Value",
+      "default": 0
+    },
     "linked_product_ids": {
       "type": "array",
       "items": {
@@ -90,20 +132,9 @@
     },
     "linked_products": {
       "type": "array",
-      "title": "Linked Products",
+      "title": "Linked Products (legacy)",
       "items": {
-        "type": "object",
-        "properties": {
-          "product_id": {
-            "type": "string"
-          },
-          "qty": {
-            "type": "number"
-          },
-          "discount_percent": {
-            "type": "number"
-          }
-        }
+        "type": "object"
       }
     },
     "tags": {

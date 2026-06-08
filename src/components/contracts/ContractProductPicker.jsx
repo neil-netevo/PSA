@@ -1,164 +1,183 @@
-import { useState, useEffect, useRef } from "react";
-import { base44 } from "@/api/base44Client";
-import { Search, X, Package, ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { Package, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import ProductPickerModal from "@/components/shared/ProductPickerModal";
 
 /**
- * Contract product picker that stores line items with qty and discount.
+ * Contract line-items picker — same UX as the recurring schedule modal.
  * Props:
- *   linkedProducts: array of { product_id, qty, discount_percent }
- *   onChange: (linkedProducts) => void
+ *   lineItems: array of { description, qty, price, vat_rate, product_id }
+ *   discountType: "none" | "percentage" | "fixed"
+ *   discountValue: number
+ *   onChange: ({ lineItems, discountType, discountValue, totals }) => void
  */
-export default function ContractProductPicker({ linkedProducts = [], onChange }) {
-  const [products, setProducts] = useState([]);
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
+export default function ContractProductPicker({ lineItems = [], discountType = "none", discountValue = 0, onChange }) {
+  const [showPicker, setShowPicker] = useState(false);
 
-  useEffect(() => {
-    base44.entities.Product.list("name").then(setProducts).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-
-  const selectedIds = linkedProducts.map(lp => lp.product_id);
-
-  const filtered = products.filter(p =>
-    !selectedIds.includes(p.id) &&
-    (p.name?.toLowerCase().includes(query.toLowerCase()) || p.sku?.toLowerCase().includes(query.toLowerCase()))
-  ).slice(0, 20);
-
-  const add = (product) => {
-    onChange([...linkedProducts, { product_id: product.id, qty: 1, discount_percent: 0 }]);
-    setQuery("");
-    setOpen(false);
+  const emit = (items, dtype, dval) => {
+    const totals = calcTotals(items, dtype, dval);
+    onChange({ lineItems: items, discountType: dtype, discountValue: dval, totals });
   };
 
-  const remove = (productId) => onChange(linkedProducts.filter(lp => lp.product_id !== productId));
-
-  const updateLine = (productId, field, value) => {
-    onChange(linkedProducts.map(lp =>
-      lp.product_id === productId ? { ...lp, [field]: value } : lp
-    ));
+  const calcTotals = (items, dtype, dval) => {
+    const subtotal = items.reduce((s, i) => s + (i.price || 0) * (i.qty || 1), 0);
+    const discountAmount =
+      dtype === "percentage" ? subtotal * ((parseFloat(dval) || 0) / 100) :
+      dtype === "fixed" ? (parseFloat(dval) || 0) : 0;
+    const subtotalAfterDiscount = subtotal - discountAmount;
+    const vat = subtotalAfterDiscount * 0.20;
+    return {
+      subtotal: Math.round(subtotal * 100) / 100,
+      discount: Math.round(discountAmount * 100) / 100,
+      subtotal_after_discount: Math.round(subtotalAfterDiscount * 100) / 100,
+      vat: Math.round(vat * 100) / 100,
+      total: Math.round((subtotalAfterDiscount + vat) * 100) / 100,
+    };
   };
 
-  const getProduct = (productId) => products.find(p => p.id === productId);
-
-  const calcLineTotal = (lp) => {
-    const p = getProduct(lp.product_id);
-    if (!p) return 0;
-    const base = (p.sell_price || 0) * (lp.qty || 1);
-    const disc = base * ((lp.discount_percent || 0) / 100);
-    return base - disc;
+  const handleAddProduct = (product) => {
+    const newItem = {
+      description: product.name,
+      short_description: product.short_description || "",
+      qty: 1,
+      price: parseFloat(product.sell_price) || 0,
+      vat_rate: product.vat_rate || 20,
+      product_id: product.id,
+    };
+    const updated = [...lineItems, newItem];
+    emit(updated, discountType, discountValue);
+    setShowPicker(false);
   };
 
-  const grandTotal = linkedProducts.reduce((sum, lp) => sum + calcLineTotal(lp), 0);
+  const updateQty = (idx, delta) => {
+    const updated = lineItems.map((item, i) =>
+      i === idx ? { ...item, qty: Math.max(1, (item.qty || 1) + delta) } : item
+    );
+    emit(updated, discountType, discountValue);
+  };
+
+  const setQty = (idx, val) => {
+    const updated = lineItems.map((item, i) =>
+      i === idx ? { ...item, qty: Math.max(1, parseInt(val) || 1) } : item
+    );
+    emit(updated, discountType, discountValue);
+  };
+
+  const removeItem = (idx) => {
+    const updated = lineItems.filter((_, i) => i !== idx);
+    emit(updated, discountType, discountValue);
+  };
+
+  const setDiscount = (dtype, dval) => {
+    emit(lineItems, dtype, dval ?? discountValue);
+  };
+
+  const totals = calcTotals(lineItems, discountType, discountValue);
 
   return (
     <div className="space-y-2">
-      {/* Line items table */}
-      {linkedProducts.length > 0 && (
+      {/* Add Product Button */}
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => setShowPicker(true)} className="gap-1.5 text-xs">
+          <Plus className="h-3.5 w-3.5" /> Add Product
+        </Button>
+        <span className="text-xs text-slate-400">or select from categories</span>
+      </div>
+
+      {/* Line Items */}
+      {lineItems.length > 0 && (
         <div className="border border-slate-200 rounded-lg overflow-hidden">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50">
-              <tr>
-                <th className="px-3 py-2 text-left font-medium text-slate-500">Product</th>
-                <th className="px-2 py-2 text-center font-medium text-slate-500 w-16">Qty</th>
-                <th className="px-2 py-2 text-center font-medium text-slate-500 w-20">Disc %</th>
-                <th className="px-2 py-2 text-right font-medium text-slate-500 w-20">Unit</th>
-                <th className="px-2 py-2 text-right font-medium text-slate-500 w-20">Total</th>
-                <th className="w-8" />
-              </tr>
-            </thead>
-            <tbody>
-              {linkedProducts.map((lp) => {
-                const p = getProduct(lp.product_id);
-                if (!p) return null;
-                const lineTotal = calcLineTotal(lp);
-                return (
-                  <tr key={lp.product_id} className="border-t border-slate-100">
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-1.5">
-                        <Package className="h-3 w-3 text-slate-400 flex-shrink-0" />
-                        <span className="font-medium text-slate-800 truncate max-w-[140px]">{p.name}</span>
-                        {p.sku && <span className="text-slate-400">({p.sku})</span>}
-                      </div>
-                    </td>
-                    <td className="px-2 py-1.5 text-center">
-                      <input
-                        type="number"
-                        min="1"
-                        value={lp.qty || 1}
-                        onChange={e => updateLine(lp.product_id, "qty", Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-14 text-center border border-slate-200 rounded px-1 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
-                      />
-                    </td>
-                    <td className="px-2 py-1.5 text-center">
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={lp.discount_percent || 0}
-                        onChange={e => updateLine(lp.product_id, "discount_percent", Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
-                        className="w-16 text-center border border-slate-200 rounded px-1 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
-                      />
-                    </td>
-                    <td className="px-2 py-2 text-right text-slate-500">£{(p.sell_price || 0).toFixed(2)}</td>
-                    <td className="px-2 py-2 text-right font-medium text-slate-800">£{lineTotal.toFixed(2)}</td>
-                    <td className="px-2 py-2 text-center">
-                      <button onClick={() => remove(lp.product_id)} className="text-slate-300 hover:text-red-400 transition-colors">
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot className="bg-slate-50 border-t border-slate-200">
-              <tr>
-                <td colSpan={4} className="px-3 py-2 text-xs font-semibold text-slate-600 text-right">Products Total</td>
-                <td className="px-2 py-2 text-right text-xs font-bold text-slate-800">£{grandTotal.toFixed(2)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
+          {/* Header */}
+          <div className="flex items-center justify-between px-3 py-2 bg-slate-50 border-b border-slate-200">
+            <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+              <Package className="h-3.5 w-3.5 text-blue-500" />
+              Line Items ({lineItems.length})
+            </span>
+            <span className="text-xs text-slate-500">Total: £{totals.total.toFixed(2)}{totals.discount > 0 ? " (after discount)" : ""}</span>
+          </div>
+
+          {/* Items */}
+          <div className="divide-y divide-slate-100">
+            {lineItems.map((item, idx) => (
+              <div key={idx} className="flex items-center justify-between px-3 py-2 text-xs group hover:bg-slate-50">
+                <div className="flex-1 min-w-0 mr-2">
+                  <p className="font-medium text-slate-800 truncate">{item.description}</p>
+                  {item.short_description && <p className="text-slate-400 truncate">{item.short_description}</p>}
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => updateQty(idx, -1)}
+                      className="h-6 w-6 flex items-center justify-center rounded border border-slate-200 bg-white hover:bg-slate-100 text-xs"
+                    >−</button>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={item.qty || 1}
+                      onChange={e => setQty(idx, e.target.value)}
+                      className="h-6 w-12 text-xs text-center px-1"
+                    />
+                    <button
+                      onClick={() => updateQty(idx, 1)}
+                      className="h-6 w-6 flex items-center justify-center rounded border border-slate-200 bg-white hover:bg-slate-100 text-xs"
+                    >+</button>
+                  </div>
+                  <span className="font-medium text-slate-800 w-16 text-right">
+                    £{((item.price || 0) * (item.qty || 1)).toFixed(2)}
+                  </span>
+                  <button
+                    onClick={() => removeItem(idx)}
+                    className="text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Discount + Totals */}
+          <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500 w-20 flex-shrink-0">Discount</span>
+              <select
+                value={discountType}
+                onChange={e => setDiscount(e.target.value, discountValue)}
+                className="bg-white border border-slate-200 text-slate-700 text-xs rounded px-2 py-1"
+              >
+                <option value="none">None</option>
+                <option value="percentage">% Percentage</option>
+                <option value="fixed">£ Fixed Amount</option>
+              </select>
+              {discountType !== "none" && (
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={discountValue || ""}
+                  onChange={e => setDiscount(discountType, parseFloat(e.target.value) || 0)}
+                  placeholder={discountType === "percentage" ? "e.g. 10" : "e.g. 5.00"}
+                  className="h-7 w-24 text-xs"
+                />
+              )}
+              {discountType !== "none" && totals.discount > 0 && (
+                <span className="text-xs text-red-500 ml-auto">−£{totals.discount.toFixed(2)}</span>
+              )}
+            </div>
+            <div className="flex justify-end gap-4 text-xs text-slate-500">
+              <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
+              {totals.discount > 0 && <span className="text-red-500">Discount: −£{totals.discount.toFixed(2)}</span>}
+              <span>VAT: £{totals.vat.toFixed(2)}</span>
+              <span className="font-bold text-slate-800">Total: £{totals.total.toFixed(2)}</span>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Search input */}
-      <div className="relative" ref={ref}>
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-        <input
-          value={query}
-          onChange={e => { setQuery(e.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
-          placeholder="Search products to add..."
-          className="w-full pl-8 pr-3 py-1.5 rounded-md border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-        />
-        {open && filtered.length > 0 && (
-          <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-            {filtered.map(p => (
-              <button
-                key={p.id}
-                onMouseDown={() => add(p)}
-                className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-slate-50 transition-colors"
-              >
-                <Package className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-slate-900 font-medium truncate">{p.name}</p>
-                  {p.sku && <p className="text-xs text-slate-400">SKU: {p.sku}</p>}
-                </div>
-                {p.sell_price != null && (
-                  <span className="ml-auto text-xs text-slate-500 flex-shrink-0">£{Number(p.sell_price).toFixed(2)}</span>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      {showPicker && (
+        <ProductPickerModal onSelect={handleAddProduct} onClose={() => setShowPicker(false)} />
+      )}
     </div>
   );
 }
