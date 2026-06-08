@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2, Copy } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2, Copy, EyeOff } from "lucide-react";
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -234,6 +234,29 @@ export default function Products() {
     try { return JSON.parse(localStorage.getItem("products_cat_order") || "null") || null; } catch { return null; }
   });
 
+  // Hidden categories (persisted to localStorage)
+  const [hiddenCats, setHiddenCats] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("products_hidden_cats") || "[]"); } catch { return []; }
+  });
+  const [showHideCatDropdown, setShowHideCatDropdown] = useState(false);
+  const hideCatRef = useRef(null);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (hideCatRef.current && !hideCatRef.current.contains(e.target)) setShowHideCatDropdown(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const toggleHideCat = (id) => {
+    setHiddenCats(prev => {
+      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+      localStorage.setItem("products_hidden_cats", JSON.stringify(next));
+      return next;
+    });
+  };
+
   const onDragEndCats = (result) => {
     if (!result.destination) return;
     const base = catOrder || l1CatsRaw.map(c => c.id);
@@ -246,12 +269,12 @@ export default function Products() {
 
   // Get category hierarchy
   const l1CatsRaw = categories.filter(c => !c.parent_id);
-  const l1Categories = catOrder
+  const l1Categories = (catOrder
     ? [...l1CatsRaw].sort((a, b) => {
         const ai = catOrder.indexOf(a.id); const bi = catOrder.indexOf(b.id);
         return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
       })
-    : l1CatsRaw;
+    : l1CatsRaw).filter(c => !hiddenCats.includes(c.id));
   const l2Categories = activeL1 ? categories.filter(c => c.parent_id === activeL1) : [];
   const l3Categories = activeL2 ? categories.filter(c => c.parent_id === activeL2) : [];
 
@@ -274,6 +297,9 @@ export default function Products() {
     return result;
   };
 
+  // All descendant IDs for hidden L1 categories
+  const hiddenDescendantIds = hiddenCats.flatMap(id => getDescendantIds(id).map(String));
+
   const filtered = products
     .filter(p => showDisabled ? p.disabled : !p.disabled)
     .filter(p => {
@@ -285,6 +311,12 @@ export default function Products() {
       if (!p.category_id) return false;
       const descendantIds = getDescendantIds(catFilter).map(String);
       return descendantIds.includes(String(p.category_id));
+    })
+    .filter(p => {
+      // Hide products belonging to hidden categories (only when showing "All")
+      if (catFilter !== "All") return true;
+      if (!p.category_id) return true;
+      return !hiddenDescendantIds.includes(String(p.category_id));
     })
     .filter(p => typeFilter === "All" || p.product_type === typeFilter)
     .filter(p => !inStockOnly || (p.stock_quantity > 0))
@@ -486,6 +518,43 @@ export default function Products() {
             <option value="">All Tags</option>
             {availableProductTags.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
+        )}
+        {/* Hide categories dropdown */}
+        {l1CatsRaw.length > 0 && (
+          <div className="relative flex-shrink-0" ref={hideCatRef}>
+            <button
+              onClick={() => setShowHideCatDropdown(v => !v)}
+              className={`flex items-center gap-1.5 rounded-lg border text-xs px-3 py-1.5 h-9 transition-colors ${hiddenCats.length > 0 ? "border-orange-400 bg-orange-50 text-orange-700" : "border-border bg-muted text-muted-foreground hover:text-foreground"}`}
+              title="Hide categories from list view"
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+              Hide Cats{hiddenCats.length > 0 ? ` (${hiddenCats.length})` : ""}
+            </button>
+            {showHideCatDropdown && (
+              <div className="absolute right-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl min-w-48 py-1">
+                <p className="text-xs text-muted-foreground px-3 pt-2 pb-1 font-medium">Hide from list &amp; count:</p>
+                {l1CatsRaw.map(cat => (
+                  <label key={cat.id} className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted cursor-pointer text-sm">
+                    <input
+                      type="checkbox"
+                      checked={hiddenCats.includes(cat.id)}
+                      onChange={() => toggleHideCat(cat.id)}
+                      className="rounded"
+                    />
+                    <span className={hiddenCats.includes(cat.id) ? "text-muted-foreground line-through" : "text-foreground"}>{cat.name}</span>
+                  </label>
+                ))}
+                {hiddenCats.length > 0 && (
+                  <button
+                    onClick={() => { setHiddenCats([]); localStorage.setItem("products_hidden_cats", "[]"); }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-red-500 hover:bg-muted border-t border-border mt-1"
+                  >
+                    Clear all hidden
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
       </div>
       {/* Category buttons */}
