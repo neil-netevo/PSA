@@ -121,6 +121,16 @@
           }
         },
         {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
           "data.assigned_to": "{{user.email}}"
         },
         {
@@ -136,10 +146,14 @@
           }
         },
         {
-          "data.assigned_to": "{{user.email}}"
+          "user_condition": {
+            "role": "manager"
+          }
         },
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "role": "technician"
+          }
         }
       ]
     },
@@ -148,6 +162,16 @@
         {
           "user_condition": {
             "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
           }
         },
         {

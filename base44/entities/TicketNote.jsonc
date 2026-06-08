@@ -38,8 +38,7 @@
         "ready_for_collection",
         "completed",
         "other"
-      ],
-      "description": "Track workflow progress through ticket lifecycle"
+      ]
     },
     "send_notification": {
       "type": "string",
@@ -50,8 +49,7 @@
         "email",
         "both"
       ],
-      "default": "both",
-      "description": "Whether and how to notify the client"
+      "default": "both"
     },
     "author_name": {
       "type": "string",
@@ -72,8 +70,7 @@
         "pending",
         "sent",
         "failed"
-      ],
-      "description": "Status of notification delivery"
+      ]
     },
     "send_error": {
       "type": "string",
@@ -97,6 +94,16 @@
           }
         },
         {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
           "created_by_id": "{{user.id}}"
         }
       ]
@@ -109,6 +116,16 @@
           }
         },
         {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
           "created_by_id": "{{user.id}}"
         }
       ]
@@ -118,6 +135,16 @@
         {
           "user_condition": {
             "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
           }
         },
         {

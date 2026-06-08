@@ -10,31 +10,29 @@
       "type": "string",
       "title": "Description"
     },
-    "content": {
+    "terms": {
       "type": "string",
-      "title": "Contract Content"
+      "title": "Terms & Conditions"
     },
-    "default_billing_cycle": {
+    "default_billing_period": {
       "type": "string",
-      "title": "Default Billing Cycle"
+      "title": "Default Billing Period",
+      "enum": [
+        "Monthly",
+        "Quarterly",
+        "Annually",
+        "One-off"
+      ]
     },
-    "default_sla_policy_id": {
-      "type": "string",
-      "title": "Default SLA Policy"
+    "default_renewal_notice_days": {
+      "type": "number",
+      "title": "Default Renewal Notice (days)",
+      "default": 30
     },
-    "services": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      },
-      "title": "Services"
-    },
-    "linked_product_ids": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "title": "Linked Products"
+    "is_active": {
+      "type": "boolean",
+      "title": "Active",
+      "default": true
     }
   },
   "required": [
@@ -47,9 +45,23 @@
       }
     },
     "read": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
     },
     "update": {
       "user_condition": {

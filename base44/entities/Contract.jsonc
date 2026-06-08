@@ -6,6 +6,10 @@
       "type": "string",
       "title": "Contract #"
     },
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
     "client_id": {
       "type": "string",
       "title": "Client"
@@ -13,10 +17,6 @@
     "template_id": {
       "type": "string",
       "title": "Template"
-    },
-    "title": {
-      "type": "string",
-      "title": "Title"
     },
     "status": {
       "type": "string",
@@ -27,11 +27,8 @@
         "Expired",
         "Cancelled",
         "Pending Renewal"
-      ]
-    },
-    "contract_period": {
-      "type": "number",
-      "title": "Contract Period (months)"
+      ],
+      "default": "Draft"
     },
     "start_date": {
       "type": "string",
@@ -45,11 +42,11 @@
     },
     "value": {
       "type": "number",
-      "title": "Value"
+      "title": "Value (\u00a3)"
     },
-    "billing_cycle": {
+    "billing_period": {
       "type": "string",
-      "title": "Billing Cycle",
+      "title": "Billing Period",
       "enum": [
         "Monthly",
         "Quarterly",
@@ -57,54 +54,48 @@
         "One-off"
       ]
     },
-    "auto_renew": {
-      "type": "boolean",
-      "title": "Auto Renew"
-    },
-    "sla_policy_id": {
+    "description": {
       "type": "string",
-      "title": "SLA Policy"
+      "title": "Description"
     },
-    "services": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      },
-      "title": "Services"
-    },
-    "linked_product_ids": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "title": "Linked Products"
-    },
-    "content": {
+    "terms": {
       "type": "string",
-      "title": "Contract Content"
-    },
-    "out_of_hours_contact": {
-      "type": "string",
-      "title": "Out of Hours Contact"
+      "title": "Terms & Conditions"
     },
     "notes": {
       "type": "string",
-      "title": "Notes"
+      "title": "Internal Notes"
     },
     "signed_date": {
       "type": "string",
       "format": "date",
       "title": "Signed Date"
     },
-    "next_invoice_date": {
-      "type": "string",
-      "format": "date",
-      "title": "Next Invoice Date"
+    "renewal_notice_days": {
+      "type": "number",
+      "title": "Renewal Notice (days)",
+      "default": 30
+    },
+    "auto_renew": {
+      "type": "boolean",
+      "title": "Auto Renew",
+      "default": false
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    },
+    "custom_fields": {
+      "type": "object",
+      "title": "Custom Fields"
     }
   },
   "required": [
-    "client_id",
     "title",
+    "client_id",
     "status"
   ],
   "rls": {
@@ -136,7 +127,7 @@
         },
         {
           "user_condition": {
-            "role": "billing"
+            "role": "technician"
           }
         }
       ]

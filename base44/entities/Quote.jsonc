@@ -237,6 +237,11 @@
         },
         {
           "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
+          "user_condition": {
             "role": "sales"
           }
         }
@@ -252,6 +257,11 @@
         {
           "user_condition": {
             "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
           }
         },
         {
@@ -277,6 +287,11 @@
         {
           "user_condition": {
             "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
           }
         },
         {

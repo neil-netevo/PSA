@@ -36,9 +36,12 @@ export function useRowHeight() {
     listeners.push(listener);
 
     if (!cachedValue) {
-      base44.entities.AppSetting.filter({ key: SETTING_KEY }, "-created_date", 1).then(res => {
-        const v = res[0]?.value || DEFAULT_VALUE;
-        notify(v);
+      base44.auth.isAuthenticated().then(authed => {
+        if (!authed) return;
+        base44.entities.AppSetting.filter({ key: SETTING_KEY }, "-created_date", 1).then(res => {
+          const v = res[0]?.value || DEFAULT_VALUE;
+          notify(v);
+        });
       });
     }
 
