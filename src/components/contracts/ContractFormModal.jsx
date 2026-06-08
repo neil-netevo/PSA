@@ -48,11 +48,14 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   const applyTemplate = (templateId) => {
     const t = templates.find(t => t.id === templateId);
     if (!t) return;
-    set("title", t.name);
-    set("template_id", t.id);
-    if (t.default_billing_period) set("billing_period", t.default_billing_period);
-    if (t.content) set("content", t.content);
-    if (t.linked_product_ids?.length) set("linked_products", t.linked_product_ids.map(id => ({ product_id: id, qty: 1, discount_percent: 0 })));
+    setForm(f => ({
+      ...f,
+      title: t.name,
+      template_id: t.id,
+      ...(t.default_billing_period ? { billing_period: t.default_billing_period } : {}),
+      ...(t.content ? { content: t.content } : {}),
+      ...(t.linked_product_ids?.length ? { linked_products: t.linked_product_ids.map(id => ({ product_id: id, qty: 1, discount_percent: 0 })) } : {}),
+    }));
   };
 
   const save = async () => {
