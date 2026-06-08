@@ -19,6 +19,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
   });
   const [saving, setSaving] = useState(false);
   const [recurringInvoice, setRecurringInvoice] = useState(false);
+  const [pickerKey, setPickerKey] = useState(0);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const billingCycleToFrequency = (period) => {
@@ -53,12 +54,13 @@ export default function ContractFormModal({ contract, clients: initialClients, t
       ...f,
       title: t.name,
       template_id: t.id,
-      ...(t.default_billing_cycle ? { billing_period: t.default_billing_cycle } : {}),
-      ...(t.content ? { content: t.content } : {}),
-      ...(t.line_items?.length ? { line_items: t.line_items } : {}),
-      ...(t.discount_type ? { discount_type: t.discount_type } : {}),
-      ...(t.discount_value ? { discount_value: t.discount_value } : {}),
+      billing_period: t.default_billing_cycle || f.billing_period,
+      content: t.content || f.content,
+      line_items: t.line_items?.length ? [...t.line_items] : f.line_items,
+      discount_type: t.discount_type || "none",
+      discount_value: t.discount_value || 0,
     }));
+    setPickerKey(k => k + 1); // force ContractProductPicker to remount with new line items
   };
 
   const save = async () => {
@@ -207,6 +209,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
           <div className="md:col-span-2">
             <label className="text-xs text-slate-500 mb-1 block">Linked Products</label>
             <ContractProductPicker
+              key={pickerKey}
               lineItems={form.line_items || []}
               discountType={form.discount_type || "none"}
               discountValue={form.discount_value || 0}
