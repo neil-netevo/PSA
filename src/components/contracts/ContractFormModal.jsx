@@ -184,7 +184,12 @@ export default function ContractFormModal({ contract, clients: initialClients, t
           </div>
           {form.recurring_billing && (
             <div className="md:col-span-2 bg-blue-50 border border-blue-200 rounded-lg p-3">
-              <p className="text-xs text-slate-600">Invoices will be auto-generated on the <span className="font-semibold text-slate-900">{form.billing_period}</span> billing cycle using the contract value of <span className="font-semibold text-slate-900">£{(form.value || 0).toFixed(2)}</span>. This is stored on the contract — no separate recurring schedule is created.</p>
+              <p className="text-xs text-slate-600">
+                {form.recurring_schedule_id
+                  ? <>✓ Linked to a recurring schedule. Invoices auto-generate on the <span className="font-semibold text-slate-900">{form.billing_period}</span> billing cycle.</>
+                  : <>After saving, you'll be prompted to set up a recurring invoice schedule pre-filled with this contract's value (<span className="font-semibold text-slate-900">£{(form.value || 0).toFixed(2)}</span>) and billing cycle (<span className="font-semibold text-slate-900">{form.billing_period}</span>).</>
+                }
+              </p>
             </div>
           )}
           <div className="md:col-span-2">
@@ -242,7 +247,16 @@ export default function ContractFormModal({ contract, clients: initialClients, t
       <RecurringScheduleFormModal
         schedule={prePopulated}
         onClose={() => { setShowRecurringModal(false); onSave(); }}
-        onSave={() => { setShowRecurringModal(false); onSave(); }}
+        onSave={async (createdSchedule) => {
+          // Link the recurring schedule back to the contract
+          if (createdSchedule?.id) {
+            await base44.entities.Contract.update(savedContract.id, {
+              recurring_schedule_id: createdSchedule.id,
+            });
+          }
+          setShowRecurringModal(false);
+          onSave();
+        }}
       />
     );
   }

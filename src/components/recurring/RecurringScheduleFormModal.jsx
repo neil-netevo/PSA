@@ -216,13 +216,15 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
       end_date: form.end_date || undefined,
       next_run_date,
     };
+    let result;
     if (schedule?.id) {
       await base44.entities.RecurringSchedule.update(schedule.id, data);
+      result = { ...data, id: schedule.id };
     } else {
-      await base44.entities.RecurringSchedule.create(data);
+      result = await base44.entities.RecurringSchedule.create(data);
     }
     setSaving(false);
-    onSave();
+    onSave(result);
   };
 
   const clientInvoices = form.client_id
