@@ -11,6 +11,23 @@ const STEP_DONE     = 'done';
 
 const DEFAULT_METHODS = ['Cash', 'Card', 'BACS', 'Cheque', 'Square', 'SumUp', 'Klarna', 'PayPal', 'On Account'];
 
+const PRESET_ACCESSORY_LABELS = {
+  charger: 'Charger',
+  mouse: 'Mouse',
+  keyboard: 'Keyboard',
+  cables: 'Cables',
+  power_supply: 'Power Supply',
+  stylus: 'Stylus / Pen',
+  laptop_bag: 'Laptop Bag',
+  backpack: 'Backpack',
+  plastic_bag: 'Plastic Bag',
+  other_bag: 'Other Bag',
+};
+
+function getAccessoryLabel(key) {
+  return PRESET_ACCESSORY_LABELS[key] || key;
+}
+
 export default function BookingOut() {
   const [step, setStep]             = useState(STEP_LOOKUP);
   const [ticketRef, setTicketRef]   = useState('');
@@ -370,20 +387,35 @@ export default function BookingOut() {
               </div>
               <p className="text-slate-500 text-sm mb-5">Please check the following items are returned with the device.</p>
 
-              {/* Accessories from booking in */}
-              {booking && (booking.accessories || []).length > 0 && (
-                <div className="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 mb-4">
-                  <p className="text-xs font-bold text-amber-700 uppercase tracking-wide mb-2">📦 Items Booked In With Device</p>
-                  <ul className="space-y-1">
-                    {(booking.accessories || []).map((a, i) => (
-                      <li key={i} className="flex items-center gap-2 text-sm text-amber-900 font-medium">
-                        <ChevronRight className="h-4 w-4 text-amber-500 flex-shrink-0" />
-                        {a}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              {/* Accessories from ticket custom fields (Items Left with Asset) */}
+              {(() => {
+                const ticketAccessories = ticket.custom_fields?.accessories || {};
+                const items = ticketAccessories.accessories || [];
+                const bag = ticketAccessories.bag || '';
+                const notes = ticketAccessories.notes || '';
+                const allItems = [
+                  ...items.map(getAccessoryLabel),
+                  ...(bag ? [getAccessoryLabel(bag)] : []),
+                ];
+                // Also include items from BookingIn accessories (legacy)
+                const bookingItems = booking ? (booking.accessories || []) : [];
+                const combined = [...new Set([...allItems, ...bookingItems])];
+                if (combined.length === 0 && !notes) return null;
+                return (
+                  <div className="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 mb-4">
+                    <p className="text-xs font-bold text-amber-700 uppercase tracking-wide mb-2">📦 Items Left With Device</p>
+                    <ul className="space-y-1">
+                      {combined.map((a, i) => (
+                        <li key={i} className="flex items-center gap-2 text-sm text-amber-900 font-medium">
+                          <ChevronRight className="h-4 w-4 text-amber-500 flex-shrink-0" />
+                          {a}
+                        </li>
+                      ))}
+                    </ul>
+                    {notes && <p className="text-xs text-amber-700 mt-2 italic">{notes}</p>}
+                  </div>
+                );
+              })()}
 
               {/* Collection notes */}
               {collectionNotes && (
