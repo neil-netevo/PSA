@@ -844,7 +844,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
               <select
                 value={selectedWorkflowStep}
                 onChange={e => handleWorkflowStepSelect(e.target.value)}
-                className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
+                className="w-56 max-w-xs bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
               >
                 <option value="">— Select status / stage —</option>
                 {stageOptions.map((s, i) => (
