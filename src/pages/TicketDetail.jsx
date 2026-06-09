@@ -614,12 +614,16 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   }, [ticketId]);
 
   // Load workflow template lazily on first stage selection (avoid duplicate requests with parent hook)
+  // Returns the steps array (either cached or freshly loaded)
   const loadWorkflowStepsIfNeeded = async () => {
-    if (workflowSteps.length > 0 || !ticket?.ticket_type) return;
+    if (workflowSteps.length > 0) return workflowSteps;
+    if (!ticket?.ticket_type) return [];
     const ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true }).catch(() => []);
     const wt = ws[0] || null;
+    const steps = wt?.steps || [];
     setWorkflowTemplate(wt);
-    setWorkflowSteps(wt?.steps || []);
+    setWorkflowSteps(steps);
+    return steps;
   };
 
   useEffect(() => {
@@ -719,8 +723,8 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const handleWorkflowStepSelect = async (stepName) => {
     setSelectedWorkflowStep(stepName);
     if (!stepName) { setContent(""); return; }
-    await loadWorkflowStepsIfNeeded();
-    const step = workflowSteps.find(s => s.name === stepName);
+    const steps = await loadWorkflowStepsIfNeeded();
+    const step = steps.find(s => s.name === stepName);
     
     // Try to fetch SMS/Email template that matches the workflow step name
     let templateMessage = step.template_message;
@@ -893,8 +897,8 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={async () => {
               if (selectedWorkflowStep) {
-                await loadWorkflowStepsIfNeeded();
-                const step = workflowSteps.find(s => s.name === selectedWorkflowStep);
+                const steps = await loadWorkflowStepsIfNeeded();
+                const step = steps.find(s => s.name === selectedWorkflowStep);
                 if (step) {
                   let templateMessage = step.template_message;
                   if (!templateMessage) {
