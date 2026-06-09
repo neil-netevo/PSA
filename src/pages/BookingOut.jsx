@@ -232,10 +232,18 @@ export default function BookingOut() {
         <div className="text-center mb-8 relative">
           {step !== STEP_DONE && (
             <button
-              onClick={() => step === STEP_LOOKUP ? reset(true) : reset(false)}
+              onClick={() => {
+                if (step === STEP_CONFIRM) {
+                  if (window.confirm('Are you sure you want to cancel this booking out? No payment will be recorded.')) {
+                    reset(true);
+                  }
+                } else {
+                  reset(true);
+                }
+              }}
               className="absolute right-0 top-0 flex items-center gap-1.5 text-sm text-slate-400 hover:text-red-500 transition-colors font-medium"
             >
-              <X className="h-4 w-4" /> {step === STEP_LOOKUP ? 'Close' : 'Cancel'}
+              <X className="h-4 w-4" /> Close
             </button>
           )}
           <div className="inline-flex items-center gap-2 bg-indigo-600 text-white px-5 py-2 rounded-full text-sm font-bold mb-4">
