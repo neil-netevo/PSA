@@ -95,13 +95,20 @@ export default function BookingOut() {
     setBooking(bk);
 
     const isReadyForCollection = found.status === 'Ready for Collection';
-    const collectionNotesList = notes.filter(n =>
-      n.workflow_status === 'ready_for_collection' ||
-      n.workflow_status === 'Ready for Collection' ||
-      n.workflow_status === 'ready for collection' ||
-      (isReadyForCollection && n.note_type === 'public') ||
-      (isReadyForCollection && n.is_public)
-    );
+
+    // Match notes explicitly tagged with a ready-for-collection workflow status
+    const explicitCollectionNotes = notes.filter(n => {
+      const ws = (n.workflow_status || '').toLowerCase().replace(/[_\s]/g, '');
+      return ws === 'readyforcollection';
+    });
+
+    // If no explicitly tagged notes exist, fall back to public notes (or all notes if ticket is RFC)
+    const collectionNotesList = explicitCollectionNotes.length > 0
+      ? explicitCollectionNotes
+      : isReadyForCollection
+        ? notes.filter(n => n.note_type === 'public' || n.is_public)
+        : [];
+
     setCollectionNotes(collectionNotesList.map(n => n.content).join('\n\n'));
     setAllNotes(notes.filter(n => n.content && !collectionNotesList.find(c => c.id === n.id)));
     setStep(STEP_PAYMENT);
