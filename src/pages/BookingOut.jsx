@@ -95,11 +95,12 @@ export default function BookingOut() {
     setBooking(bk);
 
     const collectionNotesList = notes.filter(
-      n => n.workflow_status === 'ready_for_collection' || (n.content || '').toLowerCase().includes('collection')
+      n => n.workflow_status === 'ready_for_collection'
     );
-    setCollectionNotes(collectionNotesList.map(n => n.content).join('\n\n'));
-    // Exclude collection notes from the general roll-up to avoid duplication
-    setAllNotes(notes.filter(n => n.content && !collectionNotesList.includes(n)));
+    const colText = collectionNotesList.map(n => n.content).join('\n\n');
+    setCollectionNotes(colText);
+    // All notes go in the roll-up (collection notes shown separately above anyway)
+    setAllNotes(notes.filter(n => n.content));
     setStep(STEP_PAYMENT);
   };
 
