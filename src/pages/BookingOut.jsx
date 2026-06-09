@@ -230,12 +230,12 @@ export default function BookingOut() {
 
         {/* Header */}
         <div className="text-center mb-8 relative">
-          {step !== STEP_LOOKUP && step !== STEP_DONE && (
+          {step !== STEP_DONE && (
             <button
               onClick={reset}
               className="absolute right-0 top-0 flex items-center gap-1.5 text-sm text-slate-400 hover:text-red-500 transition-colors font-medium"
             >
-              <X className="h-4 w-4" /> Cancel
+              <X className="h-4 w-4" /> {step === STEP_LOOKUP ? 'Close' : 'Cancel'}
             </button>
           )}
           <div className="inline-flex items-center gap-2 bg-indigo-600 text-white px-5 py-2 rounded-full text-sm font-bold mb-4">
