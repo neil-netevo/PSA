@@ -93,13 +93,13 @@ export default function BookingOut() {
     const inv = invs.filter(i => i.status !== 'Cancelled').sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0] || null;
     setInvoice(inv);
     setBooking(bk);
-    setAllNotes(notes.filter(n => n.content));
 
-    const colNote = notes
-      .filter(n => n.workflow_status === 'ready_for_collection' || (n.content || '').toLowerCase().includes('collection'))
-      .map(n => n.content)
-      .join('\n\n');
-    setCollectionNotes(colNote);
+    const collectionNotesList = notes.filter(
+      n => n.workflow_status === 'ready_for_collection' || (n.content || '').toLowerCase().includes('collection')
+    );
+    setCollectionNotes(collectionNotesList.map(n => n.content).join('\n\n'));
+    // Exclude collection notes from the general roll-up to avoid duplication
+    setAllNotes(notes.filter(n => n.content && !collectionNotesList.includes(n)));
     setStep(STEP_PAYMENT);
   };
 
@@ -344,7 +344,15 @@ export default function BookingOut() {
                 </div>
               )}
 
-              {/* Notes toggle */}
+              {/* Important Collection Notes — always visible */}
+              {collectionNotes && (
+                <div className="bg-red-50 border-2 border-red-300 rounded-2xl p-4 mb-5">
+                  <p className="text-xs font-bold text-red-700 uppercase tracking-wide mb-2">⚠️ Important Collection Notes</p>
+                  <p className="text-sm text-red-900 whitespace-pre-wrap">{collectionNotes}</p>
+                </div>
+              )}
+
+              {/* Other Notes toggle */}
               {allNotes.length > 0 && (
                 <button onClick={() => setShowNotes(v => !v)} className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors mb-5 text-sm font-semibold text-slate-600">
                   <span className="flex items-center gap-2"><MessageSquare className="h-4 w-4 text-slate-400" />View Notes & Comments ({allNotes.length})</span>
@@ -471,15 +479,15 @@ export default function BookingOut() {
                 );
               })()}
 
-              {/* Collection notes */}
+              {/* Important Collection Notes — always visible */}
               {collectionNotes && (
-                <div className="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 mb-4">
-                  <p className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-2">📋 Collection Notes</p>
-                  <p className="text-sm text-blue-900 whitespace-pre-wrap">{collectionNotes}</p>
+                <div className="bg-red-50 border-2 border-red-300 rounded-2xl p-4 mb-4">
+                  <p className="text-xs font-bold text-red-700 uppercase tracking-wide mb-2">⚠️ Important Collection Notes</p>
+                  <p className="text-sm text-red-900 whitespace-pre-wrap">{collectionNotes}</p>
                 </div>
               )}
 
-              {/* All notes toggle */}
+              {/* Other notes toggle */}
               {allNotes.length > 0 && (
                 <div className="mb-4">
                   <button onClick={() => setShowNotes(v => !v)} className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors text-sm font-semibold text-slate-600">
