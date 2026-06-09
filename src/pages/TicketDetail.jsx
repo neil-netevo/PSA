@@ -613,17 +613,14 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     return () => unsubscribe();
   }, [ticketId]);
 
-  // Load workflow template for this ticket type
-  useEffect(() => {
-    if (!ticket?.ticket_type) return;
-    base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
-      .then(ws => {
-        const wt = ws[0] || null;
-        setWorkflowTemplate(wt);
-        setWorkflowSteps(wt?.steps || []);
-      })
-      .catch(() => {});
-  }, [ticket?.ticket_type]);
+  // Load workflow template lazily on first stage selection (avoid duplicate requests with parent hook)
+  const loadWorkflowStepsIfNeeded = async () => {
+    if (workflowSteps.length > 0 || !ticket?.ticket_type) return;
+    const ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true }).catch(() => []);
+    const wt = ws[0] || null;
+    setWorkflowTemplate(wt);
+    setWorkflowSteps(wt?.steps || []);
+  };
 
   useEffect(() => {
     if (client?.id) base44.entities.ClientContact.filter({ client_id: client.id }).then(setContacts).catch(() => {});
@@ -722,8 +719,8 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const handleWorkflowStepSelect = async (stepName) => {
     setSelectedWorkflowStep(stepName);
     if (!stepName) { setContent(""); return; }
+    await loadWorkflowStepsIfNeeded();
     const step = workflowSteps.find(s => s.name === stepName);
-    if (!step) return;
     
     // Try to fetch SMS/Email template that matches the workflow step name
     let templateMessage = step.template_message;
@@ -896,6 +893,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={async () => {
               if (selectedWorkflowStep) {
+                await loadWorkflowStepsIfNeeded();
                 const step = workflowSteps.find(s => s.name === selectedWorkflowStep);
                 if (step) {
                   let templateMessage = step.template_message;
