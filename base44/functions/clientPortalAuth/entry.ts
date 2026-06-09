@@ -173,6 +173,106 @@ Deno.serve(async (req) => {
       });
     }
 
+    // ── Update client details ──────────────────────────────────────────────────
+    if (action === 'update_client') {
+      const { client_id, updates } = body;
+      if (!client_id || !email) return Response.json({ error: 'Missing params' }, { status: 400 });
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const client = clients.find(c => c.id === client_id);
+      if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      // Only allow safe fields
+      const allowed = ['company_name','first_name','last_name','phone','mobile','home_phone','address_line1','address_line2','city','county','postcode'];
+      const safe = {};
+      allowed.forEach(k => { if (updates[k] !== undefined) safe[k] = updates[k]; });
+      const updated = await base44.asServiceRole.entities.Client.update(client_id, safe);
+      return Response.json({ success: true, client: updated });
+    }
+
+    // ── Add contact ────────────────────────────────────────────────────────────
+    if (action === 'add_contact') {
+      const { client_id, contact } = body;
+      if (!client_id || !email) return Response.json({ error: 'Missing params' }, { status: 400 });
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const client = clients.find(c => c.id === client_id);
+      if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      const newContact = await base44.asServiceRole.entities.ClientContact.create({ ...contact, client_id });
+      return Response.json({ success: true, contact: newContact });
+    }
+
+    // ── Get ticket notes (public only) ─────────────────────────────────────────
+    if (action === 'get_ticket_notes') {
+      const { client_id, ticket_id } = body;
+      if (!client_id || !email) return Response.json({ error: 'Missing params' }, { status: 400 });
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const client = clients.find(c => c.id === client_id);
+      if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      const tickets = await base44.asServiceRole.entities.Ticket.filter({ client_id, id: ticket_id });
+      if (!tickets.length) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      const notes = await base44.asServiceRole.entities.TicketNote.filter({ ticket_id });
+      const publicNotes = notes.filter(n => n.is_public || n.note_type === 'public');
+      return Response.json({ success: true, notes: publicNotes });
+    }
+
+    // ── Get contacts ────────────────────────────────────────────────────────────
+    if (action === 'get_contacts') {
+      const { client_id } = body;
+      if (!client_id || !email) return Response.json({ error: 'Missing params' }, { status: 400 });
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const client = clients.find(c => c.id === client_id);
+      if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      const contacts = await base44.asServiceRole.entities.ClientContact.filter({ client_id });
+      return Response.json({ success: true, contacts });
+    }
+
+    // ── Request account deletion (sends confirmation email) ────────────────────
+    if (action === 'request_deletion') {
+      const { client_id } = body;
+      if (!client_id || !email) return Response.json({ error: 'Missing params' }, { status: 400 });
+      const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      const client = clients.find(c => c.id === client_id);
+      if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+      const token = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      const expiry = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
+      await base44.asServiceRole.entities.Client.update(client_id, {
+        custom_fields: { ...(client.custom_fields || {}), deletion_token: token, deletion_token_expiry: String(expiry) }
+      });
+
+      const origin = req.headers.get('origin') || req.headers.get('referer') || '';
+      const baseUrl = origin ? origin.replace(/\/$/, '').split('/').slice(0, 3).join('/') : `https://${Deno.env.get('BASE44_APP_ID') || 'app'}.base44.app`;
+
+      await resend.emails.send({
+        from: FROM_EMAIL,
+        to: email,
+        subject: 'Confirm Account & Data Deletion Request',
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#0f172a;color:#e2e8f0;border-radius:12px;">
+            <h2 style="color:#ef4444;margin-bottom:8px;">⚠️ Account Deletion Request</h2>
+            <p style="color:#94a3b8;">Hi ${client.company_name},</p>
+            <p>We received a request to permanently delete your account and all associated data from our system.</p>
+            <div style="background:#1e293b;border:1px solid #ef4444;border-radius:8px;padding:16px;margin:20px 0;">
+              <p style="color:#fca5a5;font-weight:bold;margin:0 0 8px;">⚠️ Important — Please Read Before Confirming</p>
+              <p style="color:#94a3b8;font-size:13px;margin:0;">Deleting your account means we will no longer have your repair history, invoices, warranty records, or any previous service information. This will make it significantly harder for us to process future repairs or provide support. This action cannot be undone.</p>
+            </div>
+            <p style="color:#94a3b8;">If you still wish to proceed, please contact us directly at <a href="mailto:support@clickitgroup.co.uk" style="color:#3b82f6;">support@clickitgroup.co.uk</a> referencing your deletion request, or reply to this email.</p>
+            <p style="color:#94a3b8;font-size:12px;margin-top:20px;">If you did not request this, you can safely ignore this email. No data has been deleted.</p>
+          </div>`,
+      });
+
+      // Also notify staff
+      const staffEmail = Deno.env.get('RESEND_FROM_EMAIL');
+      if (staffEmail) {
+        await resend.emails.send({
+          from: FROM_EMAIL,
+          to: staffEmail,
+          subject: `Portal Deletion Request: ${client.company_name}`,
+          html: `<p>Client <strong>${client.company_name}</strong> (${email}) has requested account deletion via the client portal. Please contact them to confirm and process if appropriate.</p>`,
+        }).catch(() => {});
+      }
+
+      return Response.json({ success: true });
+    }
+
     return Response.json({ error: 'Invalid action' }, { status: 400 });
   } catch (error) {
     console.error('[clientPortalAuth]', error);
