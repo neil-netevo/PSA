@@ -574,7 +574,7 @@ Current Status: ${ticket.status}`,
 
 
 /* ── Comms & Logs section ── */
-function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange, onNotesCountChange }) {
+function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange, onNotesCountChange, availableStatuses = [] }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
   const [noteType, setNoteType] = useState("private");
@@ -588,6 +588,9 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const [selectedWorkflowStep, setSelectedWorkflowStep] = useState("");
   const [workflowTemplate, setWorkflowTemplate] = useState(null);
   const [workflowCommMethod, setWorkflowCommMethod] = useState(""); // "sms" or "email"
+
+  // Merge: availableStatuses for the dropdown, workflow steps for template lookups
+  const stageOptions = availableStatuses.length > 0 ? availableStatuses : workflowSteps.map(s => s.name);
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -846,9 +849,9 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                 onChange={e => handleWorkflowStepSelect(e.target.value)}
                 className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
               >
-                <option value="">— Select workflow stage —</option>
-                {workflowSteps.map((s, i) => (
-                  <option key={i} value={s.name}>{s.name}</option>
+                <option value="">— Select status / stage —</option>
+                {stageOptions.map((s, i) => (
+                  <option key={i} value={typeof s === 'string' ? s : s.name}>{typeof s === 'string' ? s : s.name}</option>
                 ))}
               </select>
               {selectedWorkflowStep && (
@@ -1610,7 +1613,7 @@ export default function TicketDetail() {
                   />
                 )}
                 {sectionId === "ticket_comms" && (
-                  <CommsSection ticketId={ticket.id} ticket={ticket} client={client} linkedInvoices={linkedInvoices} onStatusChange={v => set("status", v)} onNotesCountChange={setNotesCount} />
+                  <CommsSection ticketId={ticket.id} ticket={ticket} client={client} linkedInvoices={linkedInvoices} onStatusChange={v => set("status", v)} onNotesCountChange={setNotesCount} availableStatuses={statusOptions} />
                 )}
                 {sectionId === "ticket_ai" && <AISection ticket={ticket} />}
                 {sectionId === "ticket_attachments" && (
