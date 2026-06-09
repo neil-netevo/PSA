@@ -94,10 +94,13 @@ export default function BookingOut() {
     setInvoice(inv);
     setBooking(bk);
 
+    const isReadyForCollection = found.status === 'Ready for Collection';
     const collectionNotesList = notes.filter(n =>
       n.workflow_status === 'ready_for_collection' ||
       n.workflow_status === 'Ready for Collection' ||
-      (found.status === 'Ready for Collection' && n.is_public)
+      n.workflow_status === 'ready for collection' ||
+      (isReadyForCollection && n.note_type === 'public') ||
+      (isReadyForCollection && n.is_public)
     );
     setCollectionNotes(collectionNotesList.map(n => n.content).join('\n\n'));
     setAllNotes(notes.filter(n => n.content && !collectionNotesList.find(c => c.id === n.id)));
