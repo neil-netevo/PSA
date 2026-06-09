@@ -675,7 +675,7 @@ export default function Invoices() {
                            </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-44 bg-card z-50" style={{ zIndex: 9999 }}>
                             <DropdownMenuItem onClick={() => navigate(`/invoices/${inv.id}`)} className="text-foreground opacity-100">Edit</DropdownMenuItem>
-                            <DropdownMenuItem onClick={async (e) => { e.stopPropagation(); const cloned = { ...inv, id: undefined, invoice_number: "", status: "Draft", amount_paid: 0, payments: [], payment_audit_log: [] }; setEditInvoice(cloned); setShowModal(true); }} className="text-primary opacity-100">Clone & Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={async (e) => { e.stopPropagation(); const numRes = await base44.functions.invoke('getNextInvoiceNumber', {}).catch(() => ({ data: {} })); const cloned = { ...inv, id: undefined, invoice_number: numRes.data?.invoice_number || "", status: "Draft", amount_paid: 0, payments: [], payment_audit_log: [] }; setEditInvoice(cloned); setShowModal(true); }} className="text-primary opacity-100">Clone & Edit</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentInvoice(inv); }} className="text-green-600 opacity-100">Record Payment</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setManagePaymentsInvoice(inv); }} className="text-primary opacity-100">Manage Payments</DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setRecurringInvoice(inv); }} className="text-purple-600 opacity-100">Make Recurring</DropdownMenuItem>
