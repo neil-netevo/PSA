@@ -94,12 +94,7 @@ export default function BookingOut() {
     setInvoice(inv);
     setBooking(bk);
 
-    const collectionNotesList = notes.filter(
-      n => n.workflow_status === 'ready_for_collection'
-    );
-    const colText = collectionNotesList.map(n => n.content).join('\n\n');
-    setCollectionNotes(colText);
-    // All notes go in the roll-up (collection notes shown separately above anyway)
+    setCollectionNotes('');
     setAllNotes(notes.filter(n => n.content));
     setStep(STEP_PAYMENT);
   };
@@ -353,24 +348,21 @@ export default function BookingOut() {
                 </div>
               )}
 
-              {/* Other Notes toggle */}
+              {/* Notes — always visible */}
               {allNotes.length > 0 && (
-                <button onClick={() => setShowNotes(v => !v)} className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors mb-5 text-sm font-semibold text-slate-600">
-                  <span className="flex items-center gap-2"><MessageSquare className="h-4 w-4 text-slate-400" />View Notes & Comments ({allNotes.length})</span>
-                  {showNotes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                </button>
-              )}
-              {showNotes && allNotes.length > 0 && (
-                <div className="mb-5 space-y-2 max-h-64 overflow-y-auto">
-                  {allNotes.map((n, i) => (
-                    <div key={i} className="bg-white border border-slate-200 rounded-xl p-3">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold text-slate-500 uppercase">{n.note_type || 'note'}</span>
-                        <span className="text-xs text-slate-400">{n.author_name || ''} · {new Date(n.created_date).toLocaleDateString('en-GB')}</span>
+                <div className="mb-5">
+                  <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2 flex items-center gap-1.5"><MessageSquare className="h-3.5 w-3.5" />Ticket Notes ({allNotes.length})</p>
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {allNotes.map((n, i) => (
+                      <div key={i} className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-bold text-slate-500 uppercase">{n.note_type || 'note'}</span>
+                          <span className="text-xs text-slate-400">{n.author_name || ''} · {new Date(n.created_date).toLocaleDateString('en-GB')}</span>
+                        </div>
+                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
                       </div>
-                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               )}
 
