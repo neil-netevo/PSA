@@ -144,17 +144,17 @@ Deno.serve(async (req) => {
 
 ${accessories.length > 0 ? `
 <!-- Accessories -->
-<div style="padding:12px 20px;border-bottom:1.5px solid #e5e7eb;background:#fffbeb;">
+<div style="padding:12px 20px;border-bottom:1.5px solid #e5e7eb;">
   <div style="${LABEL}">Items Returned With Device</div>
-  ${accessories.map(a => `<div style="font-size:13px;color:#92400e;padding:2px 0;">&#10003; ${a}</div>`).join('')}
+  ${accessories.map(a => `<div style="font-size:13px;color:#111827;padding:2px 0;">&#10003; ${a}</div>`).join('')}
 </div>
 ` : ''}
 
 ${collection_notes ? `
 <!-- Collection Notes -->
-<div style="padding:12px 20px;border-bottom:1.5px solid #e5e7eb;background:#fff1f2;border-left:4px solid #ef4444;">
-  <div style="${LABEL}color:#b91c1c;">⚠ Important Collection Notes</div>
-  <div style="font-size:13px;color:#7f1d1d;white-space:pre-wrap;margin-top:4px;">${collection_notes.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
+<div style="padding:12px 20px;border-bottom:1.5px solid #e5e7eb;border-left:4px solid #ef4444;">
+  <div style="${LABEL}color:#111827;">⚠ Important Collection Notes</div>
+  <div style="font-size:13px;color:#111827;white-space:pre-wrap;margin-top:4px;">${collection_notes.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
 </div>
 ` : ''}
 
@@ -182,12 +182,12 @@ ${invoice ? `
 ` : ''}
 
 <!-- Review request -->
-<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1.5px solid #e5e7eb;background:#faf5ff;">
+<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1.5px solid #e5e7eb;">
   <tr>
     <td style="padding:14px 20px;vertical-align:middle;">
-      <div style="font-size:14px;font-weight:700;color:#7c3aed;margin-bottom:4px;">&#11088; Enjoyed our service?</div>
-      <div style="font-size:12px;color:#6b7280;line-height:1.5;">We'd love to hear from you!<br/>Scan the QR code or visit the link below<br/>to leave us a Google Review —<br/>it really helps our small business.</div>
-      <div style="margin-top:8px;"><a href="https://g.page/r/CXSc6fTL-0m0EBM/review" style="font-size:11px;color:#7c3aed;font-weight:600;">g.page/r/CXSc6fTL-0m0EBM/review</a></div>
+      <div style="font-size:14px;font-weight:700;color:#111827;margin-bottom:4px;">&#11088; Enjoyed our service?</div>
+      <div style="font-size:12px;color:#374151;line-height:1.5;">We'd love to hear from you!<br/>Scan the QR code or visit the link below<br/>to leave us a Google Review —<br/>it really helps our small business.</div>
+      <div style="margin-top:8px;"><a href="https://g.page/r/CXSc6fTL-0m0EBM/review" style="font-size:11px;color:#4338ca;font-weight:600;">g.page/r/CXSc6fTL-0m0EBM/review</a></div>
     </td>
     <td style="width:110px;text-align:center;vertical-align:middle;padding:14px;border-left:1.5px solid #e5e7eb;">
       <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent('https://g.page/r/CXSc6fTL-0m0EBM/review')}&color=000000&bgcolor=ffffff&margin=4" style="width:90px;height:90px;display:block;margin:0 auto;" />
