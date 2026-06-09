@@ -3,7 +3,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const { ticket_id, payments } = await req.json();
+    const { ticket_id, payments, collection_notes } = await req.json();
 
     if (!ticket_id) return Response.json({ error: 'Missing ticket_id' }, { status: 400 });
 
@@ -150,6 +150,14 @@ ${accessories.length > 0 ? `
 </div>
 ` : ''}
 
+${collection_notes ? `
+<!-- Collection Notes -->
+<div style="padding:12px 20px;border-bottom:1.5px solid #e5e7eb;background:#fff1f2;border-left:4px solid #ef4444;">
+  <div style="${LABEL}color:#b91c1c;">⚠ Important Collection Notes</div>
+  <div style="font-size:13px;color:#7f1d1d;white-space:pre-wrap;margin-top:4px;">${collection_notes.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
+</div>
+` : ''}
+
 ${invoice ? `
 <!-- Payment -->
 <div style="padding:12px 20px;border-bottom:1.5px solid #e5e7eb;">
@@ -178,11 +186,12 @@ ${invoice ? `
   <tr>
     <td style="padding:14px 20px;vertical-align:middle;">
       <div style="font-size:14px;font-weight:700;color:#7c3aed;margin-bottom:4px;">&#11088; Enjoyed our service?</div>
-      <div style="font-size:12px;color:#6b7280;line-height:1.5;">We'd love to hear from you!<br/>Scan the QR code to leave us a review —<br/>it really helps our small business.</div>
+      <div style="font-size:12px;color:#6b7280;line-height:1.5;">We'd love to hear from you!<br/>Scan the QR code or visit the link below<br/>to leave us a Google Review —<br/>it really helps our small business.</div>
+      <div style="margin-top:8px;"><a href="https://g.page/r/CXSc6fTL-0m0EBM/review" style="font-size:11px;color:#7c3aed;font-weight:600;">g.page/r/CXSc6fTL-0m0EBM/review</a></div>
     </td>
     <td style="width:110px;text-align:center;vertical-align:middle;padding:14px;border-left:1.5px solid #e5e7eb;">
-      <img src="${reviewQrUrl}" style="width:90px;height:90px;display:block;margin:0 auto;" />
-      <div style="font-size:9px;color:#6b7280;margin-top:4px;">Leave a review</div>
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent('https://g.page/r/CXSc6fTL-0m0EBM/review')}&color=000000&bgcolor=ffffff&margin=4" style="width:90px;height:90px;display:block;margin:0 auto;" />
+      <div style="font-size:9px;color:#6b7280;margin-top:4px;">Leave a Google Review</div>
     </td>
   </tr>
 </table>
