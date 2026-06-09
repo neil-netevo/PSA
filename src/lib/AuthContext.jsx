@@ -52,12 +52,11 @@ export const AuthProvider = ({ children }) => {
         if (!resp.ok) {
           const errData = publicSettings;
           const reason = errData?.extra_data?.reason;
-          if (reason === 'auth_required') {
-            setAuthError({ type: 'auth_required', message: 'Authentication required' });
-          } else if (reason === 'user_not_registered') {
+          if (reason === 'user_not_registered') {
             setAuthError({ type: 'user_not_registered', message: 'User not registered for this app' });
           } else {
-            setAuthError({ type: reason || 'unknown', message: errData?.message || 'Failed to load app' });
+            // 403, auth_required, unknown — all treated as "must log in"
+            setAuthError({ type: 'auth_required', message: 'Authentication required' });
           }
           setIsLoadingPublicSettings(false);
           setIsLoadingAuth(false);
@@ -69,16 +68,13 @@ export const AuthProvider = ({ children }) => {
         setIsLoadingPublicSettings(false);
       } catch (appError) {
         console.error('App state check failed:', appError);
-        setAuthError({ type: 'unknown', message: appError.message || 'Failed to load app' });
+        setAuthError({ type: 'auth_required', message: 'Authentication required' });
         setIsLoadingPublicSettings(false);
         setIsLoadingAuth(false);
       }
     } catch (error) {
       console.error('Unexpected error:', error);
-      setAuthError({
-        type: 'unknown',
-        message: error.message || 'An unexpected error occurred'
-      });
+      setAuthError({ type: 'auth_required', message: 'Authentication required' });
       setIsLoadingPublicSettings(false);
       setIsLoadingAuth(false);
     }

@@ -66,9 +66,10 @@ function AuthenticatedApp() {
     );
   }
 
+  // Always show spinner while loading — never render app shell unauthenticated
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center">
+      <div className="fixed inset-0 flex items-center justify-center bg-background">
         <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
       </div>
     );
@@ -78,7 +79,7 @@ function AuthenticatedApp() {
     if (authError.type === 'user_not_registered') {
       return <UserNotRegisteredError />;
     }
-    // Any other auth error (auth_required, unknown, etc.) → redirect to login
+    // All other errors (auth_required, unknown, 403, etc.) → redirect to login immediately
     base44.auth.redirectToLogin();
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-background">
@@ -87,12 +88,7 @@ function AuthenticatedApp() {
     );
   }
 
-  // Extra safety: if somehow not authenticated, redirect to login
-  if (!isLoadingAuth && !isLoadingPublicSettings) {
-    base44.auth.isAuthenticated().then(ok => {
-      if (!ok) base44.auth.redirectToLogin();
-    });
-  }
+
 
   return (
     <Routes>
