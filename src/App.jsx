@@ -53,8 +53,9 @@ import AuthGuard from "@/components/AuthGuard";
 function AuthenticatedApp() {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
 
-  // Public routes — bypass auth entirely
-  const isPublicRoute = window.location.pathname === '/portal' || window.location.pathname.startsWith('/portal') || window.location.pathname.startsWith('/ticket-status');
+  // Truly public routes — no auth required (customer-facing only)
+  const path = window.location.pathname;
+  const isPublicRoute = path.startsWith('/portal') || path.startsWith('/ticket-status') || path.startsWith('/view-quote');
   if (isPublicRoute) {
     return (
       <Routes>
@@ -76,14 +77,21 @@ function AuthenticatedApp() {
   if (authError) {
     if (authError.type === 'user_not_registered') {
       return <UserNotRegisteredError />;
-    } else if (authError.type === 'auth_required') {
-      base44.auth.redirectToLogin();
-      return (
-        <div className="fixed inset-0 flex items-center justify-center bg-background">
-          <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
-        </div>
-      );
     }
+    // Any other auth error (auth_required, unknown, etc.) → redirect to login
+    base44.auth.redirectToLogin();
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-background">
+        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  // Extra safety: if somehow not authenticated, redirect to login
+  if (!isLoadingAuth && !isLoadingPublicSettings) {
+    base44.auth.isAuthenticated().then(ok => {
+      if (!ok) base44.auth.redirectToLogin();
+    });
   }
 
   return (
@@ -129,7 +137,6 @@ function AuthenticatedApp() {
       <Route path="/booking-in" element={<AuthGuard><BookingIn /></AuthGuard>} />
       <Route path="/booking-out" element={<AuthGuard><BookingOut /></AuthGuard>} />
       <Route path="/cli-receive" element={<AuthGuard><CLIReceive /></AuthGuard>} />
-      <Route path="/view-quote/:id" element={<CustomerView />} />
     </Routes>
   );
 }
