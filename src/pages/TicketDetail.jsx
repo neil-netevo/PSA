@@ -953,6 +953,11 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${c.badge}`}>
                       <Icon className="h-3 w-3" /> {c.label}
                     </span>
+                    {note.workflow_status && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300">
+                        → {note.workflow_status}
+                      </span>
+                    )}
                     {note.recipient_name && <span className="text-xs text-muted-foreground">→ {note.recipient_name}</span>}
                     <span className="text-xs font-medium text-foreground">{note.author_name}</span>
                     <span className="text-xs text-muted-foreground">{new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
