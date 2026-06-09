@@ -725,7 +725,8 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     if (!stepName) { setContent(""); return; }
     const steps = await loadWorkflowStepsIfNeeded();
     const step = steps.find(s => s.name === stepName);
-    
+    if (!step) { setContent(""); return; }
+
     // Try to fetch SMS/Email template that matches the workflow step name
     let templateMessage = step.template_message;
     if (!templateMessage) {
@@ -900,7 +901,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
               if (selectedWorkflowStep) {
                 const steps = await loadWorkflowStepsIfNeeded();
                 const step = steps.find(s => s.name === selectedWorkflowStep);
-                if (step) {
+                if (step && step.template_message !== undefined) {
                   let templateMessage = step.template_message;
                   if (!templateMessage) {
                     const smsTemplates = await base44.entities.SMSTemplate.filter({ template_type: "ticket_status", is_active: true }).catch(() => []);
