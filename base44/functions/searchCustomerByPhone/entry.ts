@@ -7,7 +7,16 @@ Deno.serve(async (req) => {
 
     if (!phone && !name) return Response.json({ clients: [] });
 
-    const allClients = await base44.asServiceRole.entities.Client.list('-created_date', 2000);
+    // Use service role to bypass RLS — this function is called from the kiosk booking form
+    // where the user may be a staff member with limited role, not necessarily admin
+    let allClients = [];
+    try {
+      allClients = await base44.asServiceRole.entities.Client.list('-created_date', 2000);
+    } catch (e) {
+      // Fallback: try user-scoped call
+      allClients = await base44.entities.Client.list('-created_date', 2000);
+    }
+
     const matches = new Map();
 
     // Phone search

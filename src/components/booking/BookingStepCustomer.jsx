@@ -25,13 +25,16 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
   const doSearch = async (query) => {
     if (query.length < 2) { setSearchResults([]); setSearching(false); return; }
     setSearching(true);
-    // Search by both phone AND name simultaneously
-    const looksLikePhone = /[\d]{4,}/.test(query);
-    const res = await base44.functions.invoke('searchCustomerByPhone', {
-      phone: looksLikePhone ? query : '',
-      name: !looksLikePhone ? query : query, // always send name too
-    });
-    setSearchResults(res.data?.clients || []);
+    try {
+      const looksLikePhone = /[\d]{4,}/.test(query);
+      const res = await base44.functions.invoke('searchCustomerByPhone', {
+        phone: looksLikePhone ? query : '',
+        name: query,
+      });
+      setSearchResults(res.data?.clients || []);
+    } catch (e) {
+      setSearchResults([]);
+    }
     setSearching(false);
   };
 
