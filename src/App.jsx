@@ -47,6 +47,7 @@ import BookingOut from "@/pages/BookingOut";
 import BookingsList from "@/pages/BookingsList";
 import BookingApproval from "@/pages/BookingApproval";
 import TicketStatus from "@/pages/TicketStatus";
+import AuthGuard from "@/components/AuthGuard";
 
 
 function AuthenticatedApp() {
@@ -125,9 +126,9 @@ function AuthenticatedApp() {
         <Route path="/bookings/:id" element={<BookingApproval />} />
 
       </Route>
-      <Route path="/booking-in" element={<BookingIn />} />
-      <Route path="/booking-out" element={<BookingOut />} />
-      <Route path="/cli-receive" element={<CLIReceive />} />
+      <Route path="/booking-in" element={<AuthGuard><BookingIn /></AuthGuard>} />
+      <Route path="/booking-out" element={<AuthGuard><BookingOut /></AuthGuard>} />
+      <Route path="/cli-receive" element={<AuthGuard><CLIReceive /></AuthGuard>} />
       <Route path="/view-quote/:id" element={<CustomerView />} />
     </Routes>
   );
