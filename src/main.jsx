@@ -5,32 +5,19 @@ import '@/index.css'
 import { restoreUserPreferences } from '@/components/settings/UserProfileSettings'
 
 async function boot() {
-  // Step 1: Unregister ALL service workers unconditionally
-  if ('serviceWorker' in navigator) {
-    try {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(reg => reg.unregister()));
-    } catch (_) {}
-  }
-
-  // Step 2: Always clear ALL caches (they can serve stale React chunks)
-  if ('caches' in window) {
-    try {
-      const names = await caches.keys();
-      await Promise.all(names.map(name => caches.delete(name)));
-    } catch (_) {}
-  }
-
-  // Step 3: If React hooks are broken, hard-reload with cache-bust (up to 2 attempts)
+  // Last-resort: if React hooks are still broken despite cache clearing in index.html, force a hard reload
   const reactBroken = !React || typeof React.useState !== 'function' || typeof React.useEffect !== 'function';
   if (reactBroken) {
     const attempts = parseInt(sessionStorage.getItem('__react_reload_attempts') || '0', 10);
     if (attempts < 2) {
       sessionStorage.setItem('__react_reload_attempts', String(attempts + 1));
+      if ('caches' in window) {
+        const names = await caches.keys().catch(() => []);
+        await Promise.all(names.map(n => caches.delete(n))).catch(() => {});
+      }
       window.location.href = window.location.href.split('?')[0] + '?_cb=' + Date.now();
       return;
     }
-    // Still broken after 2 reloads — show fallback UI
     sessionStorage.removeItem('__react_reload_attempts');
     document.getElementById('root').innerHTML =
       '<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;color:#64748b;">' +

@@ -7,18 +7,36 @@
     <link rel="manifest" href="/manifest.json" />
     <title>Base44 APP</title>
     <!-- Unregister stale service workers and clear caches BEFORE any module loads.
-         A cached SW can serve old React chunks, causing "Cannot read properties of null (reading 'useState')". -->
+         A cached SW can serve old React chunks, causing "Cannot read properties of null (reading 'useState')".
+         We do this synchronously by checking a version stamp and doing a hard reload if stale. -->
     <script>
       (function() {
+        // Always unregister service workers
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then(function(regs) {
             regs.forEach(function(reg) { reg.unregister(); });
           });
         }
-        if ('caches' in window) {
-          caches.keys().then(function(names) {
-            names.forEach(function(name) { caches.delete(name); });
-          });
+
+        // Use a deploy stamp to detect when a new version has been served.
+        // On every fresh HTML load from the server the stamp will be new.
+        var STAMP_KEY = '__b44_deploy_stamp';
+        var CURRENT_STAMP = String(document.lastModified || Date.now());
+        var storedStamp = sessionStorage.getItem(STAMP_KEY);
+
+        if (storedStamp !== CURRENT_STAMP) {
+          // New deploy detected — clear all caches then hard-reload once
+          sessionStorage.setItem(STAMP_KEY, CURRENT_STAMP);
+          if ('caches' in window) {
+            caches.keys().then(function(names) {
+              Promise.all(names.map(function(n) { return caches.delete(n); })).then(function() {
+                // Only reload if there were caches to clear (avoid infinite loop on cache-less envs)
+                if (names.length > 0) {
+                  window.location.replace(window.location.href.split('?')[0] + '?_v=' + CURRENT_STAMP.replace(/\s/g,''));
+                }
+              });
+            });
+          }
         }
       })();
     </script>
