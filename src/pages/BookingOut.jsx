@@ -96,20 +96,17 @@ export default function BookingOut() {
 
     const isReadyForCollection = found.status === 'Ready for Collection';
 
-    // Match notes explicitly tagged with a ready-for-collection workflow status
-    const explicitCollectionNotes = notes.filter(n => {
-      const ws = (n.workflow_status || '').toLowerCase().replace(/[_\s]/g, '');
-      return ws === 'readyforcollection';
+    // Notes saved from TicketNotes use the display status name e.g. "Ready for Collection"
+    // We match any note whose workflow_status normalises to "readyforcollection"
+    const collectionNotesList = notes.filter(n => {
+      if (!n.workflow_status) return false;
+      const ws = n.workflow_status.toLowerCase().replace(/[_\s-]/g, '');
+      return ws.includes('readyfor') || ws.includes('collection');
     });
 
-    // If no explicitly tagged notes exist, fall back to public notes (or all notes if ticket is RFC)
-    const collectionNotesList = explicitCollectionNotes.length > 0
-      ? explicitCollectionNotes
-      : isReadyForCollection
-        ? notes.filter(n => n.note_type === 'public' || n.is_public)
-        : [];
-
-    setCollectionNotes(collectionNotesList.map(n => n.content).join('\n\n'));
+    // Strip HTML tags for plain text display
+    const stripHtml = (html) => html ? html.replace(/<[^>]*>/g, '').trim() : '';
+    setCollectionNotes(collectionNotesList.map(n => stripHtml(n.content)).filter(Boolean).join('\n\n'));
     setAllNotes(notes.filter(n => n.content && !collectionNotesList.find(c => c.id === n.id)));
     setStep(STEP_PAYMENT);
   };
