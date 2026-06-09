@@ -257,18 +257,24 @@ export default function Tickets() {
       setStatusHexColors(map);
     }).catch(() => {});
 
-    base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders);
+    // Stagger secondary loads to avoid rate limiting
+    const partsTimer = setTimeout(() => {
+      base44.entities.PartsOrder.list('-created_date', 1000).then(setPartsOrders).catch(() => {});
+    }, 500);
+
+    const repairsTimer = setTimeout(() => {
+      base44.entities.ThirdPartyRepair.filter({ status: { $nin: ["returned", "cancelled"] } }, null, 2000)
+        .then(repairs => setThirdPartyRepairTicketIds(new Set(repairs.map(r => r.ticket_id))))
+        .catch(() => {});
+    }, 1000);
+
     const unsubParts = base44.entities.PartsOrder.subscribe((event) => {
       if (event.type === 'create') setPartsOrders(prev => [event.data, ...prev]);
       else if (event.type === 'update') setPartsOrders(prev => prev.map(o => o.id === event.id ? event.data : o));
       else if (event.type === 'delete') setPartsOrders(prev => prev.filter(o => o.id !== event.id));
     });
 
-    base44.entities.ThirdPartyRepair.filter({ status: { $nin: ["returned", "cancelled"] } }, null, 2000)
-      .then(repairs => setThirdPartyRepairTicketIds(new Set(repairs.map(r => r.ticket_id))))
-      .catch(() => {});
-
-    return () => unsubParts();
+    return () => { clearTimeout(partsTimer); clearTimeout(repairsTimer); unsubParts(); };
   }, []);
 
   const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
