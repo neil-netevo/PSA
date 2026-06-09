@@ -207,7 +207,7 @@ export default function BookingOut() {
     setPrinting(false);
   };
 
-  const reset = () => {
+  const reset = (navigateAway = false) => {
     setStep(STEP_LOOKUP);
     setTicketRef('');
     setTicket(null);
@@ -220,8 +220,8 @@ export default function BookingOut() {
     setSearchError('');
     setShowInvoiceModal(false);
     setShowNotes(false);
-    // clear query param
     window.history.replaceState({}, '', window.location.pathname);
+    if (navigateAway) window.history.back();
   };
 
   return (
@@ -232,7 +232,7 @@ export default function BookingOut() {
         <div className="text-center mb-8 relative">
           {step !== STEP_DONE && (
             <button
-              onClick={reset}
+              onClick={() => step === STEP_LOOKUP ? reset(true) : reset(false)}
               className="absolute right-0 top-0 flex items-center gap-1.5 text-sm text-slate-400 hover:text-red-500 transition-colors font-medium"
             >
               <X className="h-4 w-4" /> {step === STEP_LOOKUP ? 'Close' : 'Cancel'}
