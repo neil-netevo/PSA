@@ -368,7 +368,15 @@ export default function ClientDetail() {
           const badge = sectionId === "client_appointments" ? `${appointments.length} appointment${appointments.length !== 1 ? "s" : ""}` :
             sectionId === "client_contacts" ? `${contacts.length} contact${contacts.length !== 1 ? "s" : ""}` :
             sectionId === "client_tickets" ? `${tickets.length} ticket${tickets.length !== 1 ? "s" : ""}` :
-            sectionId === "client_invoices" ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}` :
+            sectionId === "client_invoices" ? (() => {
+              const thisYear = new Date().getFullYear();
+              const lastYear = thisYear - 1;
+              const paidInvoices = invoices.filter(i => i.status !== 'Cancelled');
+              const totalSpend = paidInvoices.reduce((s, i) => s + (i.total || 0), 0);
+              const thisYearSpend = paidInvoices.filter(i => i.invoice_date?.startsWith(thisYear)).reduce((s, i) => s + (i.total || 0), 0);
+              const lastYearSpend = paidInvoices.filter(i => i.invoice_date?.startsWith(lastYear)).reduce((s, i) => s + (i.total || 0), 0);
+              return `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""} · Total £${totalSpend.toFixed(2)} · ${thisYear} £${thisYearSpend.toFixed(2)} · ${lastYear} £${lastYearSpend.toFixed(2)}`;
+            })() :
             sectionId === "client_assets" ? `${assets.length} asset${assets.length !== 1 ? "s" : ""}` :
             sectionId === "client_recurring" ? `${recurringSchedules.length} schedule${recurringSchedules.length !== 1 ? "s" : ""}` :
             sectionId === "client_contracts" ? `${contracts.length} contract${contracts.length !== 1 ? "s" : ""}` :
