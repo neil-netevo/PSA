@@ -16,6 +16,7 @@ import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
+import AssetFormModal from "@/components/assets/AssetFormModal";
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -45,6 +46,8 @@ export default function ClientDetail() {
   const [appointments, setAppointments] = useState([]);
   const [showAppointmentModal, setShowAppointmentModal] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState(null);
+  const [selectedAsset, setSelectedAsset] = useState(null);
+  const [showAssetModal, setShowAssetModal] = useState(false);
 
   const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
   const sortTickets = makeSort(setTicketSort);
@@ -314,6 +317,21 @@ export default function ClientDetail() {
               const credit = [...av, ...pa].reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
               setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
             });
+          }}
+        />
+      )}
+
+      {/* Asset Modal */}
+      {showAssetModal && selectedAsset && (
+        <AssetFormModal
+          asset={selectedAsset}
+          clients={[client]}
+          products={[]}
+          onClose={() => { setShowAssetModal(false); setSelectedAsset(null); }}
+          onSave={() => {
+            base44.entities.Asset.filter({ client_id: client.id }, "-created_date", 200).then(setAssets);
+            setShowAssetModal(false);
+            setSelectedAsset(null);
           }}
         />
       )}
@@ -642,7 +660,7 @@ export default function ClientDetail() {
                           </thead>
                           <tbody>
                            {sortedAssets.map(asset => (
-                            <tr key={asset.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/assets?id=${asset.id}`)}>
+                            <tr key={asset.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => { setSelectedAsset(asset); setShowAssetModal(true); }}>
                               <td className="px-4 py-3 font-medium text-foreground">{asset.name}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">{asset.asset_type || "—"}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">
