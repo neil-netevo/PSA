@@ -805,6 +805,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
        recipient_name: (noteType === "sms" || noteType === "email") ? recipient.name : "",
        recipient_address: (noteType === "sms" || noteType === "email") ? recipient.address : "",
        send_status: "pending",
+       workflow_status: selectedWorkflowStep || undefined,
      };
      const note = await base44.entities.TicketNote.create(noteData);
      
