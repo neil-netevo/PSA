@@ -147,7 +147,7 @@ function Section({ icon: Icon, title, count, color = "text-muted-foreground", ch
 }
 
 // ── Timer item ──────────────────────────────────────────────────────────────
-function TimerItem({ timer, onStop, onDoubleClick }) {
+function TimerItem({ timer, onStop, onDoubleClick, fs }) {
   const [elapsed, setElapsed] = useState(Math.floor((Date.now() - timer.startedAt) / 1000));
   useEffect(() => {
     const iv = setInterval(() => setElapsed(Math.floor((Date.now() - timer.startedAt) / 1000)), 1000);
@@ -157,12 +157,14 @@ function TimerItem({ timer, onStop, onDoubleClick }) {
   const m = Math.floor((elapsed % 3600) / 60);
   const s = elapsed % 60;
   const fmt = h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+  const titleCls = fs?.title || "text-[11px]";
+  const bodyCls = fs?.body || "text-[10px]";
   return (
     <div className="flex items-center gap-2 py-1 cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
       onDoubleClick={() => onDoubleClick(timer, elapsed)}>
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-medium text-foreground truncate">{timer.label || "Timer"}</p>
-        <p className="text-[11px] font-mono text-green-600 font-bold">{fmt}</p>
+        <p className={`${titleCls} font-medium text-foreground truncate`}>{timer.label || "Timer"}</p>
+        <p className={`${bodyCls} font-mono text-green-600 font-bold`}>{fmt}</p>
       </div>
       <button onClick={(e) => { e.stopPropagation(); onStop(timer.id); }} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button>
     </div>
@@ -185,7 +187,17 @@ if (typeof document !== "undefined" && !document.getElementById("rip-flash-style
 
 const DEFAULT_ORDER = ["notifications", "lastCalls", "rmmAlerts", "securityAlerts", "timers"];
 const DEFAULT_HEIGHTS = { notifications: 160, lastCalls: 120, rmmAlerts: 120, securityAlerts: 120, timers: 100 };
-const PREFS_DEFAULTS = { sectionOrder: DEFAULT_ORDER, sectionHeights: DEFAULT_HEIGHTS, collapsed: false, notifScope: "mine" };
+const PREFS_DEFAULTS = { sectionOrder: DEFAULT_ORDER, sectionHeights: DEFAULT_HEIGHTS, collapsed: false, notifScope: "mine", fontSize: "sm" };
+
+// Font size presets keyed by screen size label
+const FONT_SIZES = [
+  { label: '10"', key: "xs",  title: "text-[10px]", body: "text-[9px]"  },
+  { label: '14"', key: "sm",  title: "text-[11px]", body: "text-[10px]" },
+  { label: '15"', key: "md",  title: "text-[12px]", body: "text-[11px]" },
+  { label: '17"', key: "lg",  title: "text-[13px]", body: "text-[12px]" },
+  { label: '24"', key: "xl",  title: "text-[14px]", body: "text-[13px]" },
+  { label: '27"', key: "2xl", title: "text-[16px]", body: "text-[14px]" },
+];
 
 export default function RightInfoPanel({ clients = [], currentUser }) {
   const navigate = useNavigate();
@@ -197,11 +209,14 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   const sectionHeights = prefs.sectionHeights ?? DEFAULT_HEIGHTS;
 
   const notifScope = prefs.notifScope ?? "mine";
+  const fontSizeKey = prefs.fontSize ?? "sm";
+  const fs = FONT_SIZES.find(f => f.key === fontSizeKey) || FONT_SIZES[1];
 
   const setCollapsed = (val) => setPrefs({ collapsed: val });
   const setSectionOrder = (order) => setPrefs({ sectionOrder: order });
   const setHeight = (key, h) => setPrefs({ sectionHeights: { ...sectionHeights, [key]: h } });
   const setNotifScope = (val) => setPrefs({ notifScope: val });
+  const setFontSize = (val) => setPrefs({ fontSize: val });
 
   // Data
   const [notifications, setNotifications] = useState([]);
@@ -440,23 +455,23 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         height={sectionHeights.notifications} onResize={h => setHeight("notifications", h)} dragHandleProps={dragHandleProps}
         flashing={flashingSections.notifications} flashColor={flashColor}>
         {notifications.length === 0 ? (
-          <p className="text-[11px] text-muted-foreground py-1">All clear</p>
+          <p className={`${fs.title} text-muted-foreground py-1`}>All clear</p>
         ) : (
           <div className="space-y-1.5">
             {notifications.map(n => (
               <div key={n.id} className="flex items-start gap-1.5 group cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
                 onDoubleClick={() => openNotifDetail(n)}>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-medium text-foreground leading-tight truncate">{n.title}</p>
-                  <p className="text-[10px] text-muted-foreground truncate">{n.message}</p>
-                  <p className="text-[10px] text-muted-foreground">{timeAgo(n.created_date)}</p>
+                  <p className={`${fs.title} font-medium text-foreground leading-tight truncate`}>{n.title}</p>
+                  <p className={`${fs.body} text-muted-foreground truncate`}>{n.message}</p>
+                  <p className={`${fs.body} text-muted-foreground`}>{timeAgo(n.created_date)}</p>
                 </div>
                 <button onClick={() => acknowledgeNotif(n.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground flex-shrink-0">
                   <X className="h-3 w-3" />
                 </button>
               </div>
             ))}
-            <button onClick={() => navigate("/notifications")} className="text-[10px] text-primary hover:underline mt-1">View all →</button>
+            <button onClick={() => navigate("/notifications")} className={`${fs.body} text-primary hover:underline mt-1`}>View all →</button>
           </div>
         )}
       </Section>
@@ -466,7 +481,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         height={sectionHeights.lastCalls} onResize={h => setHeight("lastCalls", h)} dragHandleProps={dragHandleProps}
         flashing={flashingSections.lastCalls} flashColor={flashColor}>
         {lastCalls.length === 0 ? (
-          <p className="text-[11px] text-muted-foreground py-1">No recent calls</p>
+          <p className={`${fs.title} text-muted-foreground py-1`}>No recent calls</p>
         ) : (
           <div className="space-y-1.5">
             {lastCalls.map(c => {
@@ -477,16 +492,16 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
                   onDoubleClick={() => openCallDetail(c, client)}>
                   <div className={`h-1.5 w-1.5 rounded-full mt-1.5 flex-shrink-0 ${c.direction === "Inbound" ? "bg-green-500" : "bg-blue-500"}`} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-medium text-foreground truncate">
+                    <p className={`${fs.title} font-medium text-foreground truncate`}>
                       {client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : (c.contact_name || "Unknown")}
                     </p>
                     {(c.contact_name || client?.mobile || client?.phone) && (
-                      <p className="text-[10px] text-muted-foreground cursor-pointer hover:text-primary" 
+                      <p className={`${fs.body} text-muted-foreground cursor-pointer hover:text-primary`}
                         onDoubleClick={(e) => copyPhone(e, c.contact_name || client?.mobile || client?.phone || "")}>
                         {formatPhone(c.contact_name || client?.mobile || client?.phone || "")}
                       </p>
                     )}
-                    <p className="text-[10px] text-muted-foreground">{c.direction} · {timeAgo(c.sent_at)}</p>
+                    <p className={`${fs.body} text-muted-foreground`}>{c.direction} · {timeAgo(c.sent_at)}</p>
                   </div>
                   {client && (
                     <button onClick={() => navigate(`/clients/${client.id}`)} className="text-muted-foreground hover:text-foreground flex-shrink-0">
@@ -507,7 +522,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         {rmmAlerts.length === 0 ? (
           <div className="flex items-center gap-1.5 py-1">
             <CheckCircle2 className="h-3 w-3 text-green-500" />
-            <p className="text-[11px] text-muted-foreground">All systems OK</p>
+            <p className={`${fs.title} text-muted-foreground`}>All systems OK</p>
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -516,13 +531,13 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
                 onDoubleClick={() => openRmmDetail(a)}>
                 <AlertTriangle className="h-3 w-3 text-orange-500 flex-shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-medium text-foreground truncate">{a.device_name || a.node_id}</p>
-                  <p className="text-[10px] text-muted-foreground truncate">{a.message || a.alert_type}</p>
+                  <p className={`${fs.title} font-medium text-foreground truncate`}>{a.device_name || a.node_id}</p>
+                  <p className={`${fs.body} text-muted-foreground truncate`}>{a.message || a.alert_type}</p>
                 </div>
               </div>
             ))}
             {rmmAlerts.length > 5 && (
-              <button onClick={() => navigate("/rmm")} className="text-[10px] text-primary hover:underline">+{rmmAlerts.length - 5} more →</button>
+              <button onClick={() => navigate("/rmm")} className={`${fs.body} text-primary hover:underline`}>+{rmmAlerts.length - 5} more →</button>
             )}
           </div>
         )}
@@ -535,7 +550,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
         {securityAlerts.length === 0 ? (
           <div className="flex items-center gap-1.5 py-1">
             <CheckCircle2 className="h-3 w-3 text-green-500" />
-            <p className="text-[11px] text-muted-foreground">No active alerts</p>
+            <p className={`${fs.title} text-muted-foreground`}>No active alerts</p>
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -544,9 +559,9 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
                 onDoubleClick={() => openSecDetail(a)}>
                 <ShieldAlert className="h-3 w-3 text-red-500 flex-shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-medium text-foreground truncate">{a.device_name || a.node_id}</p>
-                  <p className="text-[10px] text-muted-foreground truncate">{a.rule_name || a.message}</p>
-                  <p className="text-[10px] text-muted-foreground">{timeAgo(a.fired_at || a.created_date)}</p>
+                  <p className={`${fs.title} font-medium text-foreground truncate`}>{a.device_name || a.node_id}</p>
+                  <p className={`${fs.body} text-muted-foreground truncate`}>{a.rule_name || a.message}</p>
+                  <p className={`${fs.body} text-muted-foreground`}>{timeAgo(a.fired_at || a.created_date)}</p>
                 </div>
               </div>
             ))}
@@ -558,23 +573,23 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
       <Section key="timers" icon={Timer} title="Timers" count={timers.length || undefined} color="text-purple-500"
         height={sectionHeights.timers} onResize={h => setHeight("timers", h)} dragHandleProps={dragHandleProps}>
         {timers.length === 0 && !showTimerInput && (
-          <p className="text-[11px] text-muted-foreground py-1">No active timers</p>
+          <p className={`${fs.title} text-muted-foreground py-1`}>No active timers</p>
         )}
-        {timers.map(t => <TimerItem key={t.id} timer={t} onStop={stopTimer} onDoubleClick={openTimerDetail} />)}
+        {timers.map(t => <TimerItem key={t.id} timer={t} onStop={stopTimer} onDoubleClick={openTimerDetail} fs={fs} />)}
         {showTimerInput ? (
           <div className="flex items-center gap-1 mt-1">
             <input
               autoFocus
-              className="flex-1 text-xs border border-border rounded px-1.5 py-0.5 bg-background text-foreground outline-none"
+              className={`flex-1 ${fs.body} border border-border rounded px-1.5 py-0.5 bg-background text-foreground outline-none`}
               placeholder="Label..."
               value={newTimerLabel}
               onChange={e => setNewTimerLabel(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") addTimer(); if (e.key === "Escape") { setShowTimerInput(false); setNewTimerLabel(""); } }}
             />
-            <button onClick={addTimer} className="text-[10px] text-primary font-semibold hover:underline">Start</button>
+            <button onClick={addTimer} className={`${fs.body} text-primary font-semibold hover:underline`}>Start</button>
           </div>
         ) : (
-          <button onClick={() => setShowTimerInput(true)} className="text-[10px] text-primary hover:underline mt-1">+ Start timer</button>
+          <button onClick={() => setShowTimerInput(true)} className={`${fs.body} text-primary hover:underline mt-1`}>+ Start timer</button>
         )}
       </Section>
     ),
@@ -615,6 +630,19 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
           <button onClick={() => setCollapsed(true)} className="text-muted-foreground hover:text-foreground">
             <ChevronRight className="h-4 w-4" />
           </button>
+        </div>
+      </div>
+      {/* Font size selector */}
+      <div className="flex items-center gap-1 px-3 py-1 border-b border-border bg-muted/30">
+        <span className="text-[9px] text-muted-foreground font-medium flex-shrink-0">Screen:</span>
+        <div className="flex items-center gap-0.5 flex-wrap">
+          {FONT_SIZES.map(f => (
+            <button
+              key={f.key}
+              onClick={() => setFontSize(f.key)}
+              className={`text-[9px] px-1.5 py-0.5 rounded transition-colors font-medium ${fontSizeKey === f.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
+            >{f.label}</button>
+          ))}
         </div>
       </div>
 
