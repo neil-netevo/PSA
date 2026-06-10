@@ -660,19 +660,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
           </button>
         </div>
       </div>
-      {/* Font size selector */}
-      <div className="flex items-center gap-1 px-3 py-1 border-b border-border bg-muted/30">
-        <span className="text-[9px] text-muted-foreground font-medium flex-shrink-0">Screen:</span>
-        <div className="flex items-center gap-0.5 flex-wrap">
-          {FONT_SIZES.map(f => (
-            <button
-              key={f.key}
-              onClick={() => setFontSize(f.key)}
-              className={`text-[9px] px-1.5 py-0.5 rounded transition-colors font-medium ${fontSizeKey === f.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
-            >{f.label}</button>
-          ))}
-        </div>
-      </div>
+
 
       <DragDropContext onDragEnd={onDragEnd}>
         {/* Scrollable top zone */}

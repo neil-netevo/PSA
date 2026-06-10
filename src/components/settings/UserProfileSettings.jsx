@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
-import { Save, User, Palette, Layout, Type, Home, MessageSquare } from "lucide-react";
+import { Save, User, Palette, Layout, Type, Home, MessageSquare, Monitor } from "lucide-react";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -37,6 +38,15 @@ const DEFAULT_SCREENS = [
   { path: "/epos", label: "EPOS" },
 ];
 
+const PANEL_FONT_SIZES = [
+  { label: '10"', key: "xs" },
+  { label: '14"', key: "sm" },
+  { label: '15"', key: "md" },
+  { label: '17"', key: "lg" },
+  { label: '24"', key: "xl" },
+  { label: '27"', key: "2xl" },
+];
+
 const DASHBOARD_VIEWS = [
   { key: "full", label: "Full Dashboard", desc: "All widgets visible" },
   { key: "compact", label: "Compact Dashboard", desc: "Condensed layout" },
@@ -63,6 +73,8 @@ export default function UserProfileSettings() {
   const [saved, setSaved] = useState(false);
   const [chatColor, setChatColor] = useState("#3b82f6");
   const [permRecord, setPermRecord] = useState(null);
+  const [userEmail, setUserEmail] = useState(() => null);
+  const { prefs: ripPrefs, setPrefs: setRipPrefs } = useUserPreferences("rip_prefs", userEmail, { fontSize: "sm" });
 
   const CHAT_COLORS = [
     { hex: "#3b82f6", label: "Blue" },
@@ -80,6 +92,7 @@ export default function UserProfileSettings() {
   useEffect(() => {
     base44.auth.me().then(async u => {
       setUser(u);
+      setUserEmail(u?.email || null);
       setForm({ full_name: u?.full_name || "", email: u?.email || "" });
       setDefaultScreen(u?.default_screen || "/");
       if (u?.email) {
@@ -288,6 +301,24 @@ export default function UserProfileSettings() {
           Save Current Position
         </Button>
         <p className="text-xs text-muted-foreground mt-2">Position syncs across all your devices automatically.</p>
+      </section>
+
+      {/* Info Panel Screen Size */}
+      <section className="bg-card border border-border rounded-xl p-5">
+        <div className="flex items-center gap-2 mb-4">
+          <Monitor className="h-4 w-4 text-primary" />
+          <h3 className="font-medium text-foreground">Info Panel Text Size</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-3">Match to your monitor size so the right-hand info panel text is readable.</p>
+        <div className="flex flex-wrap gap-2">
+          {PANEL_FONT_SIZES.map(f => (
+            <button key={f.key} onClick={() => setRipPrefs({ fontSize: f.key })}
+              className={`px-4 py-2 rounded-lg border-2 text-sm font-medium transition-colors ${(ripPrefs.fontSize ?? "sm") === f.key ? "border-primary bg-primary/10 text-primary" : "border-border bg-background hover:bg-muted text-foreground"}`}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground mt-2">Saved automatically.</p>
       </section>
 
       {/* Font Size */}
