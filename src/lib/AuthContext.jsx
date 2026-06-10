@@ -1,6 +1,8 @@
 import { createContext, useState, useContext, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
+import { ticketWindowStore } from '@/lib/ticketWindowStore';
+import { recordWindowStore } from '@/lib/recordWindowStore';
 
 const AuthContext = createContext();
 const INACTIVITY_TIMEOUT = 60 * 60 * 1000; // 1 hour in milliseconds
@@ -87,6 +89,10 @@ export const AuthProvider = ({ children }) => {
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
+      // Persist user ID so stores can key localStorage correctly, then rehydrate
+      try { localStorage.setItem('base44_current_user', JSON.stringify({ id: currentUser?.id })); } catch {}
+      ticketWindowStore.rehydrate();
+      recordWindowStore.rehydrate();
     } catch (error) {
       setIsLoadingAuth(false);
       setIsAuthenticated(false);
