@@ -186,18 +186,19 @@ export default function Reports() {
       .filter(p => inPeriod(p.payment_date, prevYearRange)) : [];
 
   // Build chart buckets based on period
-  const buildTimeSeries = (items, dateField, valueField) => {
-    const days = Math.round((range.end - range.start) / (1000 * 60 * 60 * 24));
+  const buildTimeSeries = (items, dateField, valueField, customRange = null) => {
+    const r = customRange || range;
+    const days = Math.round((r.end - r.start) / (1000 * 60 * 60 * 24));
     if (days <= 7) {
       return Array.from({ length: days + 1 }, (_, i) => {
-        const d = new Date(range.start); d.setDate(d.getDate() + i);
+        const d = new Date(r.start); d.setDate(d.getDate() + i);
         const key = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
         const dayItems = items.filter(s => new Date(s[dateField]).toDateString() === d.toDateString());
         return { date: key, total: dayItems.reduce((sum, s) => sum + (s[valueField] || 0), 0) };
       });
     } else if (days <= 62) {
       return Array.from({ length: Math.ceil(days / 7) }, (_, i) => {
-        const wStart = new Date(range.start); wStart.setDate(wStart.getDate() + i * 7);
+        const wStart = new Date(r.start); wStart.setDate(wStart.getDate() + i * 7);
         const wEnd = new Date(wStart); wEnd.setDate(wEnd.getDate() + 6);
         const key = wStart.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
         const wItems = items.filter(s => { const d = new Date(s[dateField]); return d >= wStart && d <= wEnd; });
@@ -205,8 +206,8 @@ export default function Reports() {
       });
     } else {
       const months = [];
-      const cur = new Date(range.start.getFullYear(), range.start.getMonth(), 1);
-      while (cur <= range.end) {
+      const cur = new Date(r.start.getFullYear(), r.start.getMonth(), 1);
+      while (cur <= r.end) {
         const mEnd = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
         const key = cur.toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
         const mItems = items.filter(s => { const d = new Date(s[dateField]); return d >= cur && d <= mEnd; });
@@ -557,10 +558,11 @@ export default function Reports() {
           );
 
          // Previous year sales data for comparison
-          const prevYearSalesChartData = showYoYComparison ? buildTimeSeries(
+          const prevYearSalesChartData = showYoYComparison && prevYearRange ? buildTimeSeries(
             prevYearInvoices.map(i => ({ ...i, _vatTotal: invoiceValue(i) })).filter(i => ["Paid","Sent","Partial","New","Overdue"].includes(i.status)),
             "invoice_date",
-            "_vatTotal"
+            "_vatTotal",
+            prevYearRange
           ) : null;
 
          // Merge current + prev year data into single array for side-by-side bars
