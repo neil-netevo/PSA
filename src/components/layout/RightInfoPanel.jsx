@@ -187,7 +187,7 @@ if (typeof document !== "undefined" && !document.getElementById("rip-flash-style
 
 const DEFAULT_ORDER = ["notifications", "lastCalls", "rmmAlerts", "securityAlerts", "timers"];
 const DEFAULT_HEIGHTS = { notifications: 160, lastCalls: 120, rmmAlerts: 120, securityAlerts: 120, timers: 100 };
-const PREFS_DEFAULTS = { sectionOrder: DEFAULT_ORDER, sectionHeights: DEFAULT_HEIGHTS, collapsed: false, notifScope: "mine", fontSize: "sm" };
+const PREFS_DEFAULTS = { sectionOrder: DEFAULT_ORDER, sectionHeights: DEFAULT_HEIGHTS, collapsed: false, notifScope: "mine", fontSize: "sm", pinnedBottom: [] };
 
 // Font size presets keyed by screen size label
 const FONT_SIZES = [
@@ -212,11 +212,14 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   const fontSizeKey = prefs.fontSize ?? "sm";
   const fs = FONT_SIZES.find(f => f.key === fontSizeKey) || FONT_SIZES[1];
 
+  const pinnedBottom = prefs.pinnedBottom ?? [];
+
   const setCollapsed = (val) => setPrefs({ collapsed: val });
   const setSectionOrder = (order) => setPrefs({ sectionOrder: order });
   const setHeight = (key, h) => setPrefs({ sectionHeights: { ...sectionHeights, [key]: h } });
   const setNotifScope = (val) => setPrefs({ notifScope: val });
   const setFontSize = (val) => setPrefs({ fontSize: val });
+  const setPinnedBottom = (arr) => setPrefs({ pinnedBottom: arr });
 
   // Data
   const [notifications, setNotifications] = useState([]);
@@ -442,10 +445,35 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
 
   const onDragEnd = (result) => {
     if (!result.destination) return;
-    const newOrder = [...sectionOrder];
-    const [moved] = newOrder.splice(result.source.index, 1);
-    newOrder.splice(result.destination.index, 0, moved);
-    setSectionOrder(newOrder);
+    const { source, destination, draggableId } = result;
+
+    const srcList = source.droppableId === "rip-bottom" ? [...pinnedBottom] : [...sectionOrder];
+    const dstList = destination.droppableId === "rip-bottom" ? [...pinnedBottom] : [...sectionOrder];
+
+    // Remove from source
+    const srcIsSame = source.droppableId === destination.droppableId;
+    if (srcIsSame) {
+      srcList.splice(source.index, 1);
+      srcList.splice(destination.index, 0, draggableId);
+      if (source.droppableId === "rip-bottom") {
+        setPinnedBottom(srcList);
+      } else {
+        setSectionOrder(srcList);
+      }
+    } else {
+      // Cross-zone move
+      const newSrc = source.droppableId === "rip-bottom" ? [...pinnedBottom] : [...sectionOrder];
+      const newDst = destination.droppableId === "rip-bottom" ? [...pinnedBottom] : [...sectionOrder];
+      newSrc.splice(source.index, 1);
+      newDst.splice(destination.index, 0, draggableId);
+      if (source.droppableId === "rip-bottom") {
+        setPinnedBottom(newSrc);
+        setSectionOrder(newDst);
+      } else {
+        setSectionOrder(newSrc);
+        setPinnedBottom(newDst);
+      }
+    }
   };
 
   // Section content map
@@ -613,7 +641,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   return (
     <>
     <DetailPopup item={detail} onClose={() => setDetail(null)} onNavigate={navigate} />
-    <div className="flex flex-col bg-card border-l border-border w-56 flex-shrink-0 overflow-hidden">
+    <div className="flex flex-col bg-card border-l border-border w-56 flex-shrink-0 overflow-hidden h-full">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border">
         <span className="text-xs font-semibold text-foreground">Info Panel</span>
         <div className="flex items-center gap-1.5">
@@ -647,14 +675,47 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
       </div>
 
       <DragDropContext onDragEnd={onDragEnd}>
+        {/* Scrollable top zone */}
         <Droppable droppableId="rip-sections">
           {(provided) => (
             <div
               ref={provided.innerRef}
               {...provided.droppableProps}
-              className="flex-1 overflow-y-auto"
+              className="flex-1 overflow-y-auto min-h-0"
             >
-              {sectionOrder.map((key, index) => (
+              {sectionOrder.filter(k => !pinnedBottom.includes(k)).map((key, index) => (
+                <Draggable key={key} draggableId={key} index={index}>
+                  {(drag, snapshot) => (
+                    <div
+                      ref={drag.innerRef}
+                      {...drag.draggableProps}
+                      className={snapshot.isDragging ? "opacity-80 shadow-lg" : ""}
+                    >
+                      {sectionContent[key]?.(drag.dragHandleProps)}
+                    </div>
+                  )}
+                </Draggable>
+              ))}
+              {provided.placeholder}
+            </div>
+          )}
+        </Droppable>
+
+        {/* Pinned-to-bottom zone */}
+        <Droppable droppableId="rip-bottom">
+          {(provided, snapshot) => (
+            <div
+              ref={provided.innerRef}
+              {...provided.droppableProps}
+              className={`flex-shrink-0 border-t-2 ${snapshot.isDraggingOver ? "border-primary bg-primary/5" : "border-border"} transition-colors`}
+              style={{ minHeight: pinnedBottom.length === 0 ? 28 : undefined }}
+            >
+              {pinnedBottom.length === 0 && !snapshot.isDraggingOver && (
+                <div className="flex items-center justify-center h-7">
+                  <span className="text-[9px] text-muted-foreground">↓ drag here to pin</span>
+                </div>
+              )}
+              {pinnedBottom.map((key, index) => (
                 <Draggable key={key} draggableId={key} index={index}>
                   {(drag, snapshot) => (
                     <div
