@@ -11,31 +11,35 @@
          We do this synchronously by checking a version stamp and doing a hard reload if stale. -->
     <script>
       (function() {
-        // Always unregister service workers
+        // Always unregister ALL service workers immediately
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then(function(regs) {
             regs.forEach(function(reg) { reg.unregister(); });
           });
+          // Also clear any SW caches
+          if ('caches' in window) {
+            caches.keys().then(function(names) {
+              names.forEach(function(n) { caches.delete(n); });
+            });
+          }
         }
 
-        // Use a deploy stamp to detect when a new version has been served.
-        // On every fresh HTML load from the server the stamp will be new.
+        // Hard-coded deploy stamp — increment this to force all browsers to bust cache
         var STAMP_KEY = '__b44_deploy_stamp';
-        var CURRENT_STAMP = String(document.lastModified || Date.now());
+        var CURRENT_STAMP = '2026061001';
         var storedStamp = sessionStorage.getItem(STAMP_KEY);
 
         if (storedStamp !== CURRENT_STAMP) {
-          // New deploy detected — clear all caches then hard-reload once
           sessionStorage.setItem(STAMP_KEY, CURRENT_STAMP);
+          // Clear all caches and force a hard reload
           if ('caches' in window) {
             caches.keys().then(function(names) {
-              Promise.all(names.map(function(n) { return caches.delete(n); })).then(function() {
-                // Only reload if there were caches to clear (avoid infinite loop on cache-less envs)
-                if (names.length > 0) {
-                  window.location.replace(window.location.href.split('?')[0] + '?_v=' + CURRENT_STAMP.replace(/\s/g,''));
-                }
+              Promise.all(names.map(function(n) { return caches.delete(n); })).finally(function() {
+                window.location.replace(window.location.href.split('?')[0] + '?_v=' + CURRENT_STAMP);
               });
             });
+          } else {
+            window.location.replace(window.location.href.split('?')[0] + '?_v=' + CURRENT_STAMP);
           }
         }
       })();
