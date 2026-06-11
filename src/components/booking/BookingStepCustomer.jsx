@@ -139,7 +139,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
               value={searchQuery}
               onChange={handleSearchChange}
               placeholder="Phone number or full name..."
-              className="w-full border-2 border-slate-200 rounded-2xl pl-12 pr-4 py-5 text-xl bg-slate-50 focus:outline-none focus:border-blue-400"
+              className="w-full border-2 border-slate-200 rounded-2xl pl-12 pr-4 py-5 text-xl bg-slate-50 focus:outline-none focus:border-blue-400 text-black"
               inputMode="search"
             />
           </div>
@@ -200,7 +200,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
             <label className="text-sm font-semibold text-slate-600 mb-1 block">Full Name *</label>
             <div className="flex gap-2 items-start">
               <Input value={name} onChange={e => setName(e.target.value)} placeholder="Your full name"
-                className="h-14 text-lg rounded-xl border-2 flex-1" />
+                className="h-14 text-lg rounded-xl border-2 flex-1 text-black bg-white" />
               {transcribeEnabled && (
                 <AudioRecorder label="" onTranscription={(t) => setName(t.trim())} />
               )}
@@ -252,9 +252,9 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
               <label className="text-sm font-semibold text-slate-600 mb-1 block">Address (optional)</label>
               <div className="flex gap-2 items-start">
                 <Input value={address} onChange={e => setAddress(e.target.value)} placeholder="Street address"
-                  className="h-14 text-lg rounded-xl border-2 flex-1" />
-                {transcribeEnabled && (
-                  <AudioRecorder label="" onTranscription={(t) => setAddress(t.trim())} />
+                  className="h-14 text-lg rounded-xl border-2 flex-1 text-black bg-white" />
+                  {transcribeEnabled && (
+                   <AudioRecorder label="" onTranscription={(t) => setAddress(t.trim())} />
                 )}
               </div>
             </div>
@@ -265,7 +265,7 @@ export default function BookingStepCustomer({ data, settings, onComplete, onBack
             <div>
               <label className="text-sm font-semibold text-slate-600 mb-1 block">Postcode (optional)</label>
               <Input value={postcode} onChange={e => setPostcode(e.target.value.toUpperCase())} placeholder="e.g. SW1A 1AA"
-                className="h-14 text-lg rounded-xl border-2 w-48" />
+                className="h-14 text-lg rounded-xl border-2 w-48 text-black bg-white" />
             </div>
           )}
         </div>

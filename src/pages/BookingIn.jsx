@@ -78,7 +78,7 @@ export default function BookingIn() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 sm:p-6">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 sm:p-6 light" style={{ colorScheme: 'light' }}>
       <div className="max-w-3xl mx-auto">
         {/* Header */}
         <div className="text-center mb-6 relative">
@@ -113,7 +113,7 @@ export default function BookingIn() {
         </div>
 
         {/* Step Content — use key={currentStep} REMOVED so state persists; pass full bookingData so each step restores its fields */}
-        <div className="bg-white rounded-3xl shadow-lg border border-slate-100 p-4 sm:p-8">
+        <div className="bg-white rounded-3xl shadow-lg border border-slate-100 p-4 sm:p-8 text-slate-800">
           {currentStep === 0 && (
             <BookingStepProblem
               key="step-problem"

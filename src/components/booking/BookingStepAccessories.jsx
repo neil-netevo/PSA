@@ -59,7 +59,7 @@ export default function BookingStepAccessories({ data, settings, onComplete, onB
             onChange={e => setCustomInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && addCustom()}
             placeholder="e.g. External Hard Drive, Headset..."
-            className="h-12 text-base rounded-xl border-2"
+            className="h-12 text-base rounded-xl border-2 text-black bg-white"
           />
           <Button type="button" onClick={addCustom} variant="outline" className="h-12 px-4 rounded-xl border-2">
             <Plus className="h-5 w-5" />

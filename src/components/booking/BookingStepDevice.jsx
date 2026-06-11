@@ -117,7 +117,7 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
           <input value={assetSearch} onChange={e => handleAssetSearch(e.target.value)}
             placeholder="Type device name or serial number..."
-            className="w-full border-2 border-slate-200 rounded-2xl pl-12 pr-4 py-4 text-lg bg-slate-50 focus:outline-none focus:border-blue-400" />
+            className="w-full border-2 border-slate-200 rounded-2xl pl-12 pr-4 py-4 text-lg bg-slate-50 focus:outline-none focus:border-blue-400 text-black" />
         </div>
         {assetResults.length > 0 && (
           <div className="mt-2 border-2 border-slate-200 rounded-2xl overflow-hidden shadow-lg">
@@ -177,7 +177,7 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
           <div className="col-span-2">
             <label className="text-sm font-medium text-slate-600 mb-1 block">Device Name *</label>
             <Input value={deviceName} onChange={e => setDeviceName(e.target.value)}
-              placeholder="e.g. Dell Laptop, iPhone 14, HP Printer" className="h-14 text-lg rounded-xl border-2" />
+              placeholder="e.g. Dell Laptop, iPhone 14, HP Printer" className="h-14 text-lg rounded-xl border-2 text-black bg-white" />
           </div>
 
           <div ref={makeRef} className="relative">
@@ -188,7 +188,7 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
                 onChange={e => { setMake(e.target.value); setShowMakeDropdown(true); }}
                 onFocus={() => setShowMakeDropdown(true)}
                 placeholder="Select or type..."
-                className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-base bg-slate-50 focus:outline-none focus:border-blue-400 pr-10"
+                className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-base bg-slate-50 focus:outline-none focus:border-blue-400 pr-10 text-black"
               />
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
             </div>
@@ -208,13 +208,13 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
           <div>
             <label className="text-sm font-medium text-slate-600 mb-1 block">Model</label>
             <Input value={model} onChange={e => setModel(e.target.value)}
-              placeholder="XPS 15, MacBook Pro..." className="h-12 rounded-xl border-2" />
+              placeholder="XPS 15, MacBook Pro..." className="h-12 rounded-xl border-2 text-black bg-white" />
           </div>
 
           <div className="col-span-2">
             <label className="text-sm font-medium text-slate-600 mb-1 block">Serial Number (if known)</label>
             <Input value={serial} onChange={e => setSerial(e.target.value)}
-              placeholder="Optional" className="h-12 rounded-xl border-2 font-mono" />
+              placeholder="Optional" className="h-12 rounded-xl border-2 font-mono text-black bg-white" />
           </div>
 
           <div className="col-span-2">
@@ -227,7 +227,7 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
                 value={devicePassword}
                 onChange={e => setDevicePassword(e.target.value)}
                 placeholder="Optional — leave blank if not applicable"
-                className="h-12 rounded-xl border-2 font-mono pr-12"
+                className="h-12 rounded-xl border-2 font-mono pr-12 text-black bg-white"
               />
               <button type="button" onClick={() => setShowPassword(v => !v)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
