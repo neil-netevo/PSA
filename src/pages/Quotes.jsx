@@ -4,10 +4,11 @@ import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, FileText, Clock, CheckCircle2, Send, Building2, Copy, Trash2, ChevronDown, Download } from "lucide-react";
+import { Plus, Search, FileText, Clock, CheckCircle2, Send, Building2, Copy, Trash2, ChevronDown, Download, BarChart2 } from "lucide-react";
 import { format } from "date-fns";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
 import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";
+import QuoteAnalytics from "@/components/quotes/QuoteAnalytics";
 import { toast } from "sonner";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
@@ -19,6 +20,7 @@ const TABS = [
   { key: "approved", label: "Approved", match: ["approved"] },
   { key: "fulfilled", label: "Fulfilled", match: ["fulfilled"] },
   { key: "rejected", label: "Rejected / Expired", match: ["rejected", "expired"] },
+  { key: "analytics", label: "Analytics", match: [] },
 ];
 
 function StatsCard({ label, value, icon: Icon, color }) {
@@ -55,6 +57,12 @@ export default function QuotesDashboard() {
     queryKey: ["clients-for-quotes"],
     queryFn: () => base44.entities.Client.list("created_date", 5000),
     staleTime: 5 * 60_000,
+  });
+
+  const { data: feedback = [] } = useQuery({
+    queryKey: ["quote-feedback"],
+    queryFn: () => base44.entities.QuoteFeedback.list("-created_date", 500),
+    staleTime: 60_000,
   });
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
@@ -135,15 +143,8 @@ export default function QuotesDashboard() {
           <StatsCard label="Drafts" value={stats.draft} icon={Clock} color="amber" />
         </div>
 
-        {/* Search */}
-        <div className="relative mb-4">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input placeholder="Search by company or quote number..." className="pl-10 h-11 bg-card rounded-xl"
-            value={search} onChange={e => setSearch(e.target.value)} />
-        </div>
-
-        {/* Tabs */}
-        <div className="flex gap-1 mb-4 bg-muted/50 p-1 rounded-xl border border-border overflow-x-auto">
+        {/* Tabs — always visible */}
+        <div className="flex gap-1 mb-6 bg-muted/50 p-1 rounded-xl border border-border overflow-x-auto">
           {TABS.map(tab => {
             const count = quotes.filter(q => tab.match.includes(q.status)).length;
             return (
@@ -158,7 +159,18 @@ export default function QuotesDashboard() {
           })}
         </div>
 
-        {/* Table */}
+        {/* Analytics content */}
+        {activeTab === "analytics" && (
+          <QuoteAnalytics quotes={quotes} feedback={feedback} clientMap={clientMap} />
+        )}
+
+        {/* Search + Table (hidden on analytics tab) */}
+        {activeTab !== "analytics" && <>
+        <div className="relative mb-4">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input placeholder="Search by company or quote number..." className="pl-10 h-11 bg-card rounded-xl"
+            value={search} onChange={e => setSearch(e.target.value)} />
+        </div>
         <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -254,6 +266,8 @@ export default function QuotesDashboard() {
             </table>
           </div>
         </div>
+        </>}
+
       </div>
 
       {cloningQuote && <CloneQuoteDialog quote={cloningQuote} open={!!cloningQuote} onClose={() => setCloningQuote(null)} />}

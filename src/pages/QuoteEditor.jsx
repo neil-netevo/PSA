@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Send, Copy, Eye, RefreshCw, Sparkles, Loader2, CheckCircle2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus, ShoppingCart } from "lucide-react";
+import { ArrowLeft, Send, Copy, Eye, RefreshCw, Loader2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus, ShoppingCart, History, MessageSquare } from "lucide-react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
@@ -12,6 +12,8 @@ import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
 import ApprovalSummary from "@/components/quotes/ApprovalSummary";
 import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";
 import PCPartPickerQuoteModal from "@/components/quotes/PCPartPickerQuoteModal";
+import QuoteVersionHistory from "@/components/quotes/QuoteVersionHistory";
+import QuoteFeedbackModal from "@/components/quotes/QuoteFeedbackModal";
 import { toast } from "sonner";
 
 export default function QuoteEditor() {
@@ -26,6 +28,8 @@ export default function QuoteEditor() {
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [showSendDialog, setShowSendDialog] = useState(false);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const [extraEmails, setExtraEmails] = useState("");
   const extraEmailRef = useRef(null);
 
@@ -260,6 +264,12 @@ Rules:
               </div>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              <Button variant="outline" size="sm" className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20" onClick={() => setShowVersionHistory(v => !v)}>
+                <History className="w-3.5 h-3.5" /> History
+              </Button>
+              <Button variant="outline" size="sm" className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20" onClick={() => setShowFeedback(true)}>
+                <MessageSquare className="w-3.5 h-3.5" /> Feedback
+              </Button>
               <Button variant="outline" size="sm" className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20" onClick={() => setShowClone(true)}>
                 <Copy className="w-3.5 h-3.5" /> Clone
               </Button>
@@ -392,6 +402,24 @@ Rules:
 
         <ApprovalSummary quote={quote} />
 
+        {showVersionHistory && (
+          <div className="mb-6">
+            <QuoteVersionHistory quote={quote} onRestore={(version) => {
+              if (window.confirm("Restore this version? The current content will be replaced.")) {
+                updateMutation.mutate({
+                  sections: version.sections,
+                  intro_text: version.intro_text,
+                  notes: version.notes,
+                  subtotal: version.subtotal,
+                  total: version.total,
+                });
+                toast.success("Version restored");
+                setShowVersionHistory(false);
+              }
+            }} />
+          </div>
+        )}
+
         <QuotePreviewSection quote={quote} editing={editing}
           onUpdate={(data) => {
             const base = localQuoteOverride || fetchedQuote;
@@ -432,6 +460,7 @@ Rules:
     />
   )}
 
+  {showFeedback && <QuoteFeedbackModal quote={quote} onClose={() => setShowFeedback(false)} />}
   {showClone && <CloneQuoteDialog quote={quote} open={showClone} onClose={() => setShowClone(false)} />}
 
       {/* Send dialog */}

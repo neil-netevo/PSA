@@ -1,0 +1,124 @@
+{
+  "name": "QuoteFeedback",
+  "type": "object",
+  "properties": {
+    "quote_id": {
+      "type": "string",
+      "title": "Quote ID"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client ID"
+    },
+    "quote_number": {
+      "type": "string",
+      "title": "Quote Number"
+    },
+    "rating": {
+      "type": "number",
+      "title": "Rating (1-5)"
+    },
+    "loss_reason": {
+      "type": "string",
+      "title": "Loss Reason",
+      "enum": [
+        "price_too_high",
+        "went_with_competitor",
+        "project_cancelled",
+        "budget_cut",
+        "no_response",
+        "timing",
+        "spec_mismatch",
+        "other"
+      ]
+    },
+    "competitor_name": {
+      "type": "string",
+      "title": "Competitor (if known)"
+    },
+    "competitor_price": {
+      "type": "number",
+      "title": "Competitor Price (\u00a3)"
+    },
+    "feedback_notes": {
+      "type": "string",
+      "title": "Feedback Notes"
+    },
+    "recorded_by": {
+      "type": "string",
+      "title": "Recorded By"
+    },
+    "outcome": {
+      "type": "string",
+      "title": "Outcome",
+      "enum": [
+        "won",
+        "lost",
+        "no_decision"
+      ]
+    }
+  },
+  "required": [
+    "quote_id",
+    "outcome"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
