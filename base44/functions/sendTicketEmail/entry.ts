@@ -33,12 +33,15 @@ Deno.serve(async (req) => {
         ? (nowMins >= fromMins || nowMins < untilMins)
         : (nowMins >= fromMins && nowMins < untilMins);
       if (isQuiet) {
-        // Calculate next send_after: next working day at quietUntil
+        // Load working days from settings
+        const workingHours = await base44.asServiceRole.entities.WorkingHours.list().catch(() => []);
+        const workingDays = new Set(workingHours.filter(w => w.is_working_day).map(w => w.day_of_week));
+        // Fall back to Mon-Fri if nothing configured
+        const validDays = workingDays.size > 0 ? workingDays : new Set([1, 2, 3, 4, 5]);
         const sendAfter = new Date(nowLondon);
         sendAfter.setDate(sendAfter.getDate() + 1);
         sendAfter.setHours(untilH, untilM, 0, 0);
-        // Skip Sunday (0) and Saturday (6)
-        while (sendAfter.getDay() === 0 || sendAfter.getDay() === 6) {
+        while (!validDays.has(sendAfter.getDay())) {
           sendAfter.setDate(sendAfter.getDate() + 1);
         }
         await base44.asServiceRole.entities.ScheduledMessage.create({

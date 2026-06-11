@@ -33,10 +33,14 @@ Deno.serve(async (req) => {
         ? (nowMins >= fromMins || nowMins < untilMins)
         : (nowMins >= fromMins && nowMins < untilMins);
       if (isQuiet) {
+        // Load working days from settings
+        const workingHours = await base44.asServiceRole.entities.WorkingHours.list().catch(() => []);
+        const workingDays = new Set(workingHours.filter(w => w.is_working_day).map(w => w.day_of_week));
+        const validDays = workingDays.size > 0 ? workingDays : new Set([1, 2, 3, 4, 5]);
         const sendAfter = new Date(nowLondon);
         sendAfter.setDate(sendAfter.getDate() + 1);
         sendAfter.setHours(untilH, untilM, 0, 0);
-        while (sendAfter.getDay() === 0 || sendAfter.getDay() === 6) {
+        while (!validDays.has(sendAfter.getDay())) {
           sendAfter.setDate(sendAfter.getDate() + 1);
         }
         await base44.asServiceRole.entities.ScheduledMessage.create({
