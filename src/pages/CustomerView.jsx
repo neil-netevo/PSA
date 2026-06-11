@@ -15,13 +15,13 @@ function PinEntry({ pin, setPin, error, onSubmit }) {
   return (
     <div className="w-full max-w-sm">
       <div className="text-center mb-8">
-        <div className="w-16 h-16 bg-slate-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <Lock className="w-8 h-8 text-blue-300" />
+        <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <Lock className="w-8 h-8 text-white" />
         </div>
-        <h2 className="text-xl font-bold">Secure Quote Access</h2>
-        <p className="text-muted-foreground text-sm mt-1">Enter the PIN provided to view your quotation.</p>
+        <h2 className="text-xl font-bold text-slate-900">Secure Quote Access</h2>
+        <p className="text-slate-500 text-sm mt-1">Enter the PIN provided to view your quotation.</p>
       </div>
-      <div className="bg-card border border-border rounded-2xl p-6 shadow-sm space-y-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
         <div className="space-y-2">
           <Label className="text-sm font-semibold">Access PIN</Label>
           <Input type="password" value={pin} onChange={e => setPin(e.target.value)}
@@ -137,7 +137,7 @@ export default function CustomerView() {
   const canApprove = totalApprovedItems > 0 && approvalName.trim().length > 0 && signatureData;
 
   return (
-    <div className="min-h-screen bg-background" style={{ colorScheme: 'light' }}>
+    <div className="min-h-screen bg-slate-50" style={{ colorScheme: 'light' }}>
       <div className="bg-slate-800 px-4 py-8 md:px-10 text-center">
         <h1 className="text-2xl md:text-3xl font-bold text-white">Your IT Quotation</h1>
         <p className="text-slate-400 mt-2">Prepared for <strong className="text-white">{getClientDisplayName(client)}</strong></p>
