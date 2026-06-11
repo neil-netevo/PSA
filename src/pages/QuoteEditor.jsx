@@ -229,7 +229,7 @@ Rules:
   const unpricedItems = (quote.sections || []).flatMap(s => s.items || []).filter(i => !i.unit_price || Number(i.unit_price) === 0);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" style={{ colorScheme: 'light' }}>
       {/* Header */}
       <div className="bg-slate-800 px-6 py-6 md:px-10">
         <div className="max-w-6xl mx-auto">

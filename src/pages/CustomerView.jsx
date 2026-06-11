@@ -137,7 +137,7 @@ export default function CustomerView() {
   const canApprove = totalApprovedItems > 0 && approvalName.trim().length > 0 && signatureData;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" style={{ colorScheme: 'light' }}>
       <div className="bg-slate-800 px-4 py-8 md:px-10 text-center">
         <h1 className="text-2xl md:text-3xl font-bold text-white">Your IT Quotation</h1>
         <p className="text-slate-400 mt-2">Prepared for <strong className="text-white">{getClientDisplayName(client)}</strong></p>
