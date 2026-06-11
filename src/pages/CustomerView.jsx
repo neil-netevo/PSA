@@ -81,7 +81,7 @@ export default function CustomerView() {
 
   if (!unlocked || queryError) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4" style={{ colorScheme: 'light' }}>
         <PinEntry pin={pin} setPin={(v) => { setPin(v); setUnlocked(false); }}
           error={queryError ? "Incorrect PIN or quote not found. Please try again." : ""}
           onSubmit={() => setUnlocked(true)} />
@@ -90,7 +90,7 @@ export default function CustomerView() {
   }
 
   if (isLoading) return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center" style={{ colorScheme: 'light' }}>
       <Loader2 className="w-8 h-8 animate-spin text-primary" />
     </div>
   );
@@ -106,7 +106,7 @@ export default function CustomerView() {
     });
 
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4" style={{ colorScheme: 'light' }}>
         <div className="max-w-md w-full text-center space-y-6">
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-10 h-10 text-green-600" />
