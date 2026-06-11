@@ -7,14 +7,20 @@ Deno.serve(async (req) => {
 
     if (!phone && !name) return Response.json({ clients: [] });
 
-    // Use service role to bypass RLS — this function is called from the kiosk booking form
-    // where the user may be a staff member with limited role, not necessarily admin
+    // Paginate through ALL clients to ensure nothing is missed
     let allClients = [];
-    try {
-      allClients = await base44.asServiceRole.entities.Client.list('-created_date', 2000);
-    } catch (e) {
-      // Fallback: try user-scoped call
-      allClients = await base44.entities.Client.list('-created_date', 2000);
+    let skip = 0;
+    const pageSize = 500;
+    while (true) {
+      let page = [];
+      try {
+        page = await base44.asServiceRole.entities.Client.list('-created_date', pageSize, skip);
+      } catch {
+        page = await base44.entities.Client.list('-created_date', pageSize, skip);
+      }
+      allClients = allClients.concat(page);
+      if (page.length < pageSize) break;
+      skip += pageSize;
     }
 
     const matches = new Map();
@@ -33,21 +39,34 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Name search — always run if name is provided
+    // Name search — split into words so "Peter Abel" matches first_name="Peter" last_name="Abel"
     if (name && name.trim().length >= 2) {
       const lower = name.trim().toLowerCase();
+      const words = lower.split(/\s+/).filter(w => w.length >= 2);
       allClients.forEach(c => {
         const cn = (c.company_name || '').toLowerCase();
-        const fn = `${c.first_name || ''} ${c.last_name || ''}`.toLowerCase().trim();
+        const fn = (c.first_name || '').toLowerCase();
+        const ln = (c.last_name || '').toLowerCase();
+        const fullName = `${fn} ${ln}`.trim();
         const email = (c.email || '').toLowerCase();
-        if (cn.includes(lower) || fn.includes(lower) || email.includes(lower)) {
+
+        // Full string match
+        if (cn.includes(lower) || fullName.includes(lower) || email.includes(lower)) {
           matches.set(c.id, c);
+          return;
+        }
+        // All words match somewhere in the record (handles "Peter Abel" split across first/last)
+        if (words.length > 1) {
+          const allFields = `${cn} ${fn} ${ln} ${email}`;
+          if (words.every(w => allFields.includes(w))) {
+            matches.set(c.id, c);
+          }
         }
       });
     }
 
     return Response.json({
-      clients: Array.from(matches.values()).slice(0, 10).map(c => ({
+      clients: Array.from(matches.values()).slice(0, 15).map(c => ({
         id: c.id,
         company_name: c.company_name,
         first_name: c.first_name,
