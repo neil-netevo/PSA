@@ -35,6 +35,15 @@
         "fulfilled"
       ]
     },
+    "revision": {
+      "type": "number",
+      "title": "Revision Number",
+      "default": 1
+    },
+    "original_quote_id": {
+      "type": "string",
+      "title": "Original Quote ID (revision chain)"
+    },
     "quote_date": {
       "type": "string",
       "format": "date",

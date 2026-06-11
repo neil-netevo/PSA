@@ -197,7 +197,14 @@ export default function QuotesDashboard() {
                   </td></tr>
                 ) : filtered.map(quote => (
                   <tr key={quote.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-6 py-4"><span className="font-mono text-sm font-medium text-primary">{quote.quote_number || "—"}</span></td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-sm font-medium text-primary">{quote.quote_number || "—"}</span>
+                        {quote.revision > 1 && (
+                          <span className="text-xs font-bold bg-amber-100 text-amber-700 border border-amber-300 rounded-full px-1.5 py-0.5">R{quote.revision}</span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">

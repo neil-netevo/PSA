@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Send, Copy, Eye, RefreshCw, Loader2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus, ShoppingCart, History, MessageSquare } from "lucide-react";
+import { ArrowLeft, Send, Copy, Eye, RefreshCw, Loader2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus, ShoppingCart, History, MessageSquare, GitBranch } from "lucide-react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
@@ -14,6 +14,7 @@ import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";
 import PCPartPickerQuoteModal from "@/components/quotes/PCPartPickerQuoteModal";
 import QuoteVersionHistory from "@/components/quotes/QuoteVersionHistory";
 import QuoteFeedbackModal from "@/components/quotes/QuoteFeedbackModal";
+import NewRevisionDialog from "@/components/quotes/NewRevisionDialog";
 import { toast } from "sonner";
 
 export default function QuoteEditor() {
@@ -30,6 +31,7 @@ export default function QuoteEditor() {
   const [showSendDialog, setShowSendDialog] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showNewRevision, setShowNewRevision] = useState(false);
   const [extraEmails, setExtraEmails] = useState("");
   const extraEmailRef = useRef(null);
 
@@ -260,10 +262,20 @@ Rules:
                   <h1 className="text-xl font-bold text-white">{client ? getClientDisplayName(client) : "..."}</h1>
                   <QuoteStatusBadge status={quote.status} />
                 </div>
-                <p className="text-slate-400 text-sm mt-0.5">{quote.quote_number}</p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <p className="text-slate-400 text-sm">{quote.quote_number}</p>
+                  {quote.revision > 1 && (
+                    <span className="text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full px-2 py-0.5">
+                      R{quote.revision}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              <Button variant="outline" size="sm" className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20" onClick={() => setShowNewRevision(true)}>
+                <GitBranch className="w-3.5 h-3.5" /> New Revision
+              </Button>
               <Button variant="outline" size="sm" className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20" onClick={() => setShowVersionHistory(v => !v)}>
                 <History className="w-3.5 h-3.5" /> History
               </Button>
@@ -461,6 +473,7 @@ Rules:
   )}
 
   {showFeedback && <QuoteFeedbackModal quote={quote} onClose={() => setShowFeedback(false)} />}
+  {showNewRevision && <NewRevisionDialog quote={quote} open={showNewRevision} onClose={() => setShowNewRevision(false)} />}
   {showClone && <CloneQuoteDialog quote={quote} open={showClone} onClose={() => setShowClone(false)} />}
 
       {/* Send dialog */}
