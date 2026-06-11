@@ -104,6 +104,7 @@ export default function Reports() {
   const TAB_DATA_NEEDS = {
     overview:       ["invoices", "tickets", "expenses", "products"],
     sales:          ["invoices", "products", "categories", "clients"],
+    salespaid:      ["invoices", "products", "categories", "clients"],
     invoices:       ["invoices", "products"],
     tickets:        ["tickets"],
     profitability:  ["invoices", "expenses", "clients"],
@@ -392,7 +393,7 @@ export default function Reports() {
        </div>
 
       <div className="flex gap-1 border-b border-border overflow-x-auto">
-         {[["overview", "Overview"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["writeoffs", "Write-offs"], ["security", "🔵 Security & Backup"]].map(([k, l]) => (
+         {[["overview", "Overview"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales - Inv"], ["salespaid", "Sales - Paid"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["writeoffs", "Write-offs"], ["security", "🔵 Security & Backup"]].map(([k, l]) => (
            <button key={k} onClick={() => setTab(k)}
              className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
          ))}
@@ -680,6 +681,252 @@ export default function Reports() {
              <div className="bg-card border border-border rounded-xl p-4">
                <h3 className="text-sm font-semibold text-foreground mb-1">Payments by Method</h3>
                <p className="text-xs text-muted-foreground mb-4">From invoice payment records</p>
+               {filteredPayByType.length === 0 ? (
+                 <p className="text-muted-foreground text-sm text-center py-12">No payment data for this period</p>
+               ) : (
+                 <ResponsiveContainer width="100%" height={200}>
+                   <PieChart>
+                     <Pie data={filteredPayByType} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                       {filteredPayByType.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                     </Pie>
+                     <Tooltip formatter={v => [`£${v.toFixed(2)}`, ""]} />
+                   </PieChart>
+                 </ResponsiveContainer>
+               )}
+             </div>
+           </div>
+         </div>
+         );
+       })()}
+
+      {!tabLoading && tab === "salespaid" && (() => {
+         // Derive cascading category options (3 levels)
+         const topLevelCategoryIds = new Set(categories.filter(c => !c.parent_id).map(c => c.id));
+         const allCategoryOptions = [...new Set(products.map(p => {
+           const c = categories.find(c => c.id === p.category_id);
+           if (!c) return null;
+           let cur = c;
+           while (cur.parent_id) { cur = categories.find(cc => cc.id === cur.parent_id) || cur; if (!cur.parent_id) break; }
+           return topLevelCategoryIds.has(cur.id) ? cur.name : null;
+         }).filter(Boolean))].sort();
+         const selectedTopCat = salesCategoryFilter ? categories.find(c => c.name === salesCategoryFilter && !c.parent_id) : null;
+         const subCategoryEntities = selectedTopCat ? categories.filter(c => c.parent_id === selectedTopCat.id) : [];
+         const subCatProductsForField = salesCategoryFilter
+           ? products.filter(p => {
+               let cat = categories.find(c => c.id === p.category_id);
+               while (cat) { if (cat.name === salesCategoryFilter) return true; cat = cat.parent_id ? categories.find(c => c.id === cat.parent_id) : null; }
+               return false;
+             })
+           : products;
+         const allSubCategoryOptions = [...new Set([
+           ...subCategoryEntities.map(c => c.name),
+           ...subCatProductsForField.map(p => p.sub_category).filter(Boolean)
+         ])].sort();
+
+         const selectedSubCatEntity = salesSubCategoryFilter ? categories.find(c => c.name === salesSubCategoryFilter) : null;
+         const subSubCategoryEntities = selectedSubCatEntity ? categories.filter(c => c.parent_id === selectedSubCatEntity.id) : [];
+         const subSubCatProductsForField = salesSubCategoryFilter
+           ? subCatProductsForField.filter(p => {
+               const cat = categories.find(c => c.id === p.category_id);
+               return cat?.name === salesSubCategoryFilter || p.sub_category === salesSubCategoryFilter;
+             })
+           : subCatProductsForField;
+         const allSubSubCategoryOptions = [...new Set([
+           ...subSubCategoryEntities.map(c => c.name),
+           ...subSubCatProductsForField.map(p => p.sub_sub_category).filter(Boolean)
+         ])].sort();
+
+         const allVendorOptions = [...new Set(products.flatMap(p => [p.vendor, p.supplier].filter(Boolean)))].sort();
+         const allProductTypeOptions = [...new Set(products.map(p => p.product_type).filter(Boolean))].sort();
+         const allClientOptions = clients.filter(c => filteredInvoices.some(i => i.client_id === c.id)).sort((a,b) => a.company_name.localeCompare(b.company_name));
+
+         // Build product options for sales filter
+         const salesProductOptions = [];
+         const seenSalesProdKeys = new Set();
+         filteredInvoices.forEach(inv => {
+           (inv.items || []).forEach(item => {
+             const prod = products.find(p => p.id === item.product_id);
+             const key = item.product_id || item.name || item.description;
+             const typeVal = prod?.product_type || item.type || "";
+             if (!key || seenSalesProdKeys.has(key)) return;
+             seenSalesProdKeys.add(key);
+             salesProductOptions.push({ key, label: prod?.name || item.name || item.description || key, type: typeVal });
+           });
+         });
+         salesProductOptions.sort((a, b) => a.label.localeCompare(b.label));
+
+         // Filter invoices by all selected filters — PAID STATUS ONLY
+         const salesFilteredInvoices = filteredInvoices.filter(inv => {
+           if (inv.status !== "Paid") return false;
+           if (salesClientFilter && inv.client_id !== salesClientFilter) return false;
+           const items = inv.items || [];
+           if (!salesProductFilter && !salesCategoryFilter && !salesSubCategoryFilter && !salesVendorFilter && !salesProductTypeFilter) return true;
+           return items.some(item => {
+             const prod = products.find(p => p.id === item.product_id);
+             const key = item.product_id || item.name || item.description;
+             if (salesProductFilter && key !== salesProductFilter) return false;
+             if (salesProductTypeFilter && (prod?.product_type || item.product_type || "") !== salesProductTypeFilter) return false;
+             if (salesCategoryFilter) {
+                let cat = categories.find(c => c.id === prod?.category_id);
+                let matched = false;
+                while (cat) {
+                  if (cat.name === salesCategoryFilter) { matched = true; break; }
+                  cat = cat.parent_id ? categories.find(c => c.id === cat.parent_id) : null;
+                }
+                if (!matched) return false;
+              }
+             if (salesSubCategoryFilter && (prod?.sub_category || "") !== salesSubCategoryFilter) return false;
+             if (salesSubSubCategoryFilter && (prod?.sub_sub_category || "") !== salesSubSubCategoryFilter) return false;
+             if (salesVendorFilter && prod?.vendor !== salesVendorFilter && prod?.supplier !== salesVendorFilter) return false;
+             return true;
+           });
+         });
+
+         const clearSalesFilters = () => { setSalesProductFilter(""); setSalesCategoryFilter(""); setSalesSubCategoryFilter(""); setSalesSubSubCategoryFilter(""); setSalesVendorFilter(""); setSalesProductTypeFilter(""); setSalesClientFilter(""); };
+         const hasSalesFilters = salesProductFilter || salesCategoryFilter || salesSubCategoryFilter || salesSubSubCategoryFilter || salesVendorFilter || salesProductTypeFilter || salesClientFilter;
+
+         // Rebuild payments for filtered invoices
+         const filteredPayments = salesFilteredInvoices.flatMap(inv =>
+           (inv.payments || []).map(p => ({
+             payment_date: p.payment_date,
+             amount: parseFloat(p.amount) || 0,
+             payment_type: p.payment_type || "Other",
+           }))
+         ).filter(p => inPeriod(p.payment_date, range));
+
+         const filteredPayTypeTotals = filteredPayments.reduce((acc, p) => {
+           acc[p.payment_type] = (acc[p.payment_type] || 0) + p.amount;
+           return acc;
+         }, {});
+         const filteredPayByType = Object.entries(filteredPayTypeTotals)
+           .map(([name, value]) => ({ name, value }))
+           .filter(d => d.value > 0)
+           .sort((a, b) => b.value - a.value);
+
+         const filteredSalesChartData = buildTimeSeries(
+            salesFilteredInvoices.map(i => ({ ...i, _vatTotal: invoiceValue(i) })),
+            "invoice_date",
+            "_vatTotal"
+          );
+
+         const prevYearSalesChartData = showYoYComparison && prevYearRange ? buildTimeSeries(
+            invoices.filter(i => i.status === "Paid" && inPeriod(i.invoice_date, prevYearRange)).map(i => ({ ...i, _vatTotal: invoiceValue(i) })),
+            "invoice_date",
+            "_vatTotal",
+            prevYearRange
+          ) : null;
+
+         const mergedSalesChartData = prevYearSalesChartData
+           ? filteredSalesChartData.map((item, i) => ({
+               date: item.date,
+               thisYear: item.total,
+               lastYear: prevYearSalesChartData[i]?.total ?? 0,
+             }))
+           : filteredSalesChartData.map(item => ({ date: item.date, thisYear: item.total }));
+
+         const thisYear = new Date().getFullYear();
+
+         const filteredTotal = salesFilteredInvoices.filter(i => i.status === "Paid").reduce((s,i) => s + invoiceValue(i), 0);
+
+         return (
+         <div className="space-y-4">
+           {/* Filters Panel */}
+           <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+             <div className="flex items-center justify-between">
+               <h3 className="text-sm font-semibold text-foreground">Filters</h3>
+               {hasSalesFilters && <button onClick={clearSalesFilters} className="text-xs text-primary hover:underline">Clear all</button>}
+             </div>
+             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Category</label>
+                 <select value={salesCategoryFilter} onChange={e => { setSalesCategoryFilter(e.target.value); setSalesSubCategoryFilter(""); setSalesSubSubCategoryFilter(""); }}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {allCategoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Sub-Category</label>
+                 <select value={salesSubCategoryFilter} onChange={e => { setSalesSubCategoryFilter(e.target.value); setSalesSubSubCategoryFilter(""); }}
+                   className={`w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8 ${!salesCategoryFilter && allSubCategoryOptions.length === 0 ? "opacity-50" : ""}`}>
+                   <option value="">All</option>
+                   {allSubCategoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Sub-Sub-Category</label>
+                 <select value={salesSubSubCategoryFilter} onChange={e => setSalesSubSubCategoryFilter(e.target.value)}
+                   className={`w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8 ${!salesSubCategoryFilter && allSubSubCategoryOptions.length === 0 ? "opacity-50" : ""}`}>
+                   <option value="">All</option>
+                   {allSubSubCategoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Product Type</label>
+                 <select value={salesProductTypeFilter} onChange={e => setSalesProductTypeFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {allProductTypeOptions.map(t => <option key={t} value={t}>{t}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Vendor / Supplier</label>
+                 <select value={salesVendorFilter} onChange={e => setSalesVendorFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {allVendorOptions.map(v => <option key={v} value={v}>{v}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Product</label>
+                 <select value={salesProductFilter} onChange={e => setSalesProductFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {salesProductOptions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs text-muted-foreground block mb-1">Client</label>
+                 <select value={salesClientFilter} onChange={e => setSalesClientFilter(e.target.value)}
+                   className="w-full rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                   <option value="">All</option>
+                   {allClientOptions.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+                 </select>
+               </div>
+             </div>
+             {hasSalesFilters && (
+               <div className="flex gap-4 pt-1 text-xs text-muted-foreground border-t border-border">
+                 <span><span className="font-medium text-foreground">{salesFilteredInvoices.length}</span> paid invoices matched</span>
+                 <span>Total: <span className="font-medium text-green-600">£{filteredTotal.toFixed(2)}</span></span>
+               </div>
+             )}
+           </div>
+           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+             <div className="bg-card border border-border rounded-xl p-4">
+               <h3 className="text-sm font-semibold text-foreground mb-1">Paid Invoices</h3>
+               <p className="text-xs text-muted-foreground mb-4">
+                 Only invoices with status = Paid · {PERIODS.find(p => p.value === period)?.label}
+                 {showYoYComparison && <span className="ml-2 text-blue-600 font-medium">vs same period last year</span>}
+               </p>
+               {showYoYComparison && (
+                 <div className="flex gap-4 mb-3">
+                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-3 h-3 rounded-sm bg-primary" />{thisYear}</span>
+                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-3 h-3 rounded-sm bg-primary/40" />{thisYear - 1}</span>
+                 </div>
+               )}
+               <ResponsiveContainer width="100%" height={200}>
+                 <BarChart data={mergedSalesChartData}>
+                   <XAxis dataKey="date" tick={tickStyle} />
+                   <YAxis tick={tickStyle} tickFormatter={v => `£${v}`} />
+                   <Tooltip contentStyle={tooltipStyle} formatter={(v, name) => [`£${Number(v).toFixed(2)}`, name === "thisYear" ? thisYear : thisYear - 1]} />
+                   <Bar dataKey="thisYear" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} name="thisYear" />
+                   {showYoYComparison && <Bar dataKey="lastYear" fill="hsl(var(--primary) / 0.4)" radius={[4, 4, 0, 0]} name="lastYear" />}
+                 </BarChart>
+               </ResponsiveContainer>
+             </div>
+             <div className="bg-card border border-border rounded-xl p-4">
+               <h3 className="text-sm font-semibold text-foreground mb-1">Payment Methods</h3>
+               <p className="text-xs text-muted-foreground mb-4">From paid invoices in this period</p>
                {filteredPayByType.length === 0 ? (
                  <p className="text-muted-foreground text-sm text-center py-12">No payment data for this period</p>
                ) : (
