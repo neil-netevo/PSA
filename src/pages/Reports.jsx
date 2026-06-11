@@ -755,32 +755,42 @@ export default function Reports() {
          });
          salesProductOptions.sort((a, b) => a.label.localeCompare(b.label));
 
-         // Filter invoices by all selected filters — PAID STATUS ONLY
-         const salesFilteredInvoices = filteredInvoices.filter(inv => {
-           if (inv.status !== "Paid") return false;
-           if (salesClientFilter && inv.client_id !== salesClientFilter) return false;
-           const items = inv.items || [];
-           if (!salesProductFilter && !salesCategoryFilter && !salesSubCategoryFilter && !salesVendorFilter && !salesProductTypeFilter) return true;
-           return items.some(item => {
-             const prod = products.find(p => p.id === item.product_id);
-             const key = item.product_id || item.name || item.description;
-             if (salesProductFilter && key !== salesProductFilter) return false;
-             if (salesProductTypeFilter && (prod?.product_type || item.product_type || "") !== salesProductTypeFilter) return false;
-             if (salesCategoryFilter) {
-                let cat = categories.find(c => c.id === prod?.category_id);
-                let matched = false;
-                while (cat) {
-                  if (cat.name === salesCategoryFilter) { matched = true; break; }
-                  cat = cat.parent_id ? categories.find(c => c.id === cat.parent_id) : null;
-                }
-                if (!matched) return false;
-              }
-             if (salesSubCategoryFilter && (prod?.sub_category || "") !== salesSubCategoryFilter) return false;
-             if (salesSubSubCategoryFilter && (prod?.sub_sub_category || "") !== salesSubSubCategoryFilter) return false;
-             if (salesVendorFilter && prod?.vendor !== salesVendorFilter && prod?.supplier !== salesVendorFilter) return false;
-             return true;
-           });
-         });
+         // Filter ALL invoices (not pre-filtered by date) — PAID STATUS ONLY
+          // Use payment records to determine if payment fell in the selected period
+          const paidInvoicesBase = invoices.filter(inv => {
+            if (inv.status !== "Paid") return false;
+            // Must have at least one payment in the selected period
+            const hasPaymentInRange = (inv.payments || []).some(p => inPeriod(p.payment_date, range));
+            // Fallback: if no payment records, check invoice_date in range
+            const noPayments = !inv.payments || inv.payments.length === 0;
+            if (!hasPaymentInRange && !(noPayments && inPeriod(inv.invoice_date, range))) return false;
+            return true;
+          });
+
+          const salesFilteredInvoices = paidInvoicesBase.filter(inv => {
+            if (salesClientFilter && inv.client_id !== salesClientFilter) return false;
+            const items = inv.items || [];
+            if (!salesProductFilter && !salesCategoryFilter && !salesSubCategoryFilter && !salesVendorFilter && !salesProductTypeFilter) return true;
+            return items.some(item => {
+              const prod = products.find(p => p.id === item.product_id);
+              const key = item.product_id || item.name || item.description;
+              if (salesProductFilter && key !== salesProductFilter) return false;
+              if (salesProductTypeFilter && (prod?.product_type || item.product_type || "") !== salesProductTypeFilter) return false;
+              if (salesCategoryFilter) {
+                 let cat = categories.find(c => c.id === prod?.category_id);
+                 let matched = false;
+                 while (cat) {
+                   if (cat.name === salesCategoryFilter) { matched = true; break; }
+                   cat = cat.parent_id ? categories.find(c => c.id === cat.parent_id) : null;
+                 }
+                 if (!matched) return false;
+               }
+              if (salesSubCategoryFilter && (prod?.sub_category || "") !== salesSubCategoryFilter) return false;
+              if (salesSubSubCategoryFilter && (prod?.sub_sub_category || "") !== salesSubSubCategoryFilter) return false;
+              if (salesVendorFilter && prod?.vendor !== salesVendorFilter && prod?.supplier !== salesVendorFilter) return false;
+              return true;
+            });
+          });
 
          const clearSalesFilters = () => { setSalesProductFilter(""); setSalesCategoryFilter(""); setSalesSubCategoryFilter(""); setSalesSubSubCategoryFilter(""); setSalesVendorFilter(""); setSalesProductTypeFilter(""); setSalesClientFilter(""); };
          const hasSalesFilters = salesProductFilter || salesCategoryFilter || salesSubCategoryFilter || salesSubSubCategoryFilter || salesVendorFilter || salesProductTypeFilter || salesClientFilter;
@@ -803,11 +813,14 @@ export default function Reports() {
            .filter(d => d.value > 0)
            .sort((a, b) => b.value - a.value);
 
-         const filteredSalesChartData = buildTimeSeries(
-            salesFilteredInvoices.map(i => ({ ...i, _vatTotal: invoiceValue(i) })),
-            "invoice_date",
-            "_vatTotal"
-          );
+         // Build chart data bucketed by payment date
+         const paidPaymentRows = salesFilteredInvoices.flatMap(inv => {
+           const pmts = (inv.payments || []).filter(p => inPeriod(p.payment_date, range));
+           if (pmts.length > 0) return pmts.map(p => ({ invoice_date: p.payment_date, _vatTotal: parseFloat(p.amount) || 0 }));
+           // fallback: use invoice_date and full value
+           return [{ invoice_date: inv.invoice_date, _vatTotal: invoiceValue(inv) }];
+         });
+         const filteredSalesChartData = buildTimeSeries(paidPaymentRows, "invoice_date", "_vatTotal");
 
          const prevYearSalesChartData = showYoYComparison && prevYearRange ? buildTimeSeries(
             invoices.filter(i => i.status === "Paid" && inPeriod(i.invoice_date, prevYearRange)).map(i => ({ ...i, _vatTotal: invoiceValue(i) })),
@@ -826,7 +839,11 @@ export default function Reports() {
 
          const thisYear = new Date().getFullYear();
 
-         const filteredTotal = salesFilteredInvoices.filter(i => i.status === "Paid").reduce((s,i) => s + invoiceValue(i), 0);
+         const filteredTotal = salesFilteredInvoices.reduce((s, i) => {
+           const pmts = (i.payments || []).filter(p => inPeriod(p.payment_date, range));
+           if (pmts.length > 0) return s + pmts.reduce((a, p) => a + (parseFloat(p.amount) || 0), 0);
+           return s + invoiceValue(i);
+         }, 0);
 
          return (
          <div className="space-y-4">
