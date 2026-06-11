@@ -47,7 +47,7 @@ export default function BookingStepProblem({ data, settings, onComplete }) {
         value={description}
         onChange={e => setDescription(e.target.value)}
         placeholder="e.g. My laptop won't turn on, the screen is cracked, it's running very slow..."
-        className="w-full border-2 border-slate-200 rounded-2xl p-5 text-lg resize-none focus:outline-none focus:border-blue-400 min-h-[140px] bg-slate-50"
+        className="w-full border-2 border-slate-200 rounded-2xl p-5 text-lg resize-none focus:outline-none focus:border-blue-400 min-h-[140px] bg-slate-50 text-black"
         rows={5}
       />
 
@@ -96,7 +96,7 @@ export default function BookingStepProblem({ data, settings, onComplete }) {
         <label className="text-sm font-medium text-slate-600 mb-1 block">Additional Damage Notes</label>
         <textarea value={damageNotes} onChange={e => setDamageNotes(e.target.value)}
           placeholder="Any other damage or issues not listed above..."
-          className="w-full border-2 border-slate-200 rounded-2xl p-4 text-base resize-none bg-slate-50 focus:outline-none focus:border-blue-400 min-h-[80px]"
+          className="w-full border-2 border-slate-200 rounded-2xl p-4 text-base resize-none bg-slate-50 focus:outline-none focus:border-blue-400 min-h-[80px] text-black"
           rows={3} />
       </div>
 
