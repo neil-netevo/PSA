@@ -26,7 +26,7 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
   // ── COMPACT ──────────────────────────────────────────────────────────────
   if (compact) {
     return (
-      <div className="border border-border rounded-xl bg-background p-4 hover:shadow-md transition-shadow">
+      <div className="border border-slate-200 rounded-xl bg-white p-4 hover:shadow-md transition-shadow">
         <div className="flex items-start justify-between gap-3 mb-2">
           <div className="flex-1 min-w-0">
             <h4 className="font-bold text-sm leading-tight">{item.name}</h4>
@@ -74,9 +74,9 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
 
   // ── FULL CARD ─────────────────────────────────────────────────────────────
   return (
-    <div className="border border-border rounded-xl overflow-hidden bg-background hover:shadow-md transition-shadow">
+    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white hover:shadow-md transition-shadow">
       {showImage && item.image_url && (
-        <div className="h-36 bg-muted overflow-hidden flex items-center justify-center">
+        <div className="h-36 bg-slate-100 overflow-hidden flex items-center justify-center">
           <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-2"
             onError={e => { e.target.parentElement.style.display = "none"; }} />
         </div>
@@ -95,17 +95,17 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
 
         {/* Price table — hidden when hide_unit_price is set OR when recurring replaces it */}
         {!hidePrices && !showRecurring && (
-          <div className="rounded-lg border border-border bg-muted/30 divide-y divide-border text-xs mb-3">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 divide-y divide-slate-200 text-xs mb-3">
             <div className="flex justify-between px-3 py-1.5">
-              <span className="text-muted-foreground">Unit (ex. VAT)</span>
-              <span className="font-semibold">£{exVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+              <span className="text-slate-500">Unit (ex. VAT)</span>
+              <span className="font-semibold text-slate-800">£{exVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
             </div>
             <div className="flex justify-between px-3 py-1.5">
-              <span className="text-muted-foreground">Unit (inc. VAT)</span>
-              <span className="font-semibold">£{incVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+              <span className="text-slate-500">Unit (inc. VAT)</span>
+              <span className="font-semibold text-slate-800">£{incVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
             </div>
             <div className="flex justify-between px-3 py-1.5">
-              <span className="font-medium">{qty > 1 ? "Line total (inc. VAT)" : "Total (inc. VAT)"}</span>
+              <span className="font-medium text-slate-700">{qty > 1 ? "Line total (inc. VAT)" : "Total (inc. VAT)"}</span>
               <span className="font-bold text-primary">£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
             </div>
           </div>
@@ -185,11 +185,11 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
         )}
 
         {showSpecs && specs.length > 0 && (
-          <div className="mt-2 bg-muted/60 rounded-lg p-3 space-y-1">
+          <div className="mt-2 bg-slate-100 rounded-lg p-3 space-y-1">
             {specs.map((spec, i) => (
               <div key={i} className="flex items-start gap-2 text-xs">
                 <span className="text-primary mt-0.5">▸</span>
-                <span className="text-foreground/80 font-mono">{spec}</span>
+                <span className="text-slate-700 font-mono">{spec}</span>
               </div>
             ))}
           </div>

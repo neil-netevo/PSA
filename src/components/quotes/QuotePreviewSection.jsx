@@ -172,7 +172,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
         {editing ? (
           <RichTextEditor value={q.intro_text || ""} onChange={v => onUpdate && onUpdate({ intro_text: v })} />
         ) : (
-          <div className="text-muted-foreground leading-relaxed text-sm prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: q.intro_text || "" }} />
+          <div className="text-slate-600 leading-relaxed text-sm prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: q.intro_text || "" }} />
         )}
       </div>
 
@@ -208,12 +208,12 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                       </span>
                     )}
                   </div>
-                  {!editing && <p className="text-xs text-muted-foreground mt-0.5 truncate">{section.description}</p>}
+                  {!editing && <p className="text-xs text-slate-500 mt-0.5 truncate">{section.description}</p>}
                 </div>
               </div>
               <div className="flex items-center gap-3 ml-4 flex-shrink-0">
                 <div className="text-right hidden sm:block">
-                  <p className="text-xs text-muted-foreground">inc. VAT</p>
+                  <p className="text-xs text-slate-500">inc. VAT</p>
                   <p className="font-bold text-primary">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
                 </div>
                 {editing && (
@@ -222,7 +222,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                     <Trash2 className="w-4 h-4" />
                   </button>
                 )}
-                {isOpen ? <ChevronUp className="w-5 h-5 text-muted-foreground" /> : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
+                {isOpen ? <ChevronUp className="w-5 h-5 text-slate-400" /> : <ChevronDown className="w-5 h-5 text-slate-400" />}
               </div>
             </div>
 
@@ -259,7 +259,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                         {section.show_images === false ? <><ImageOff className="w-3 h-3" /> Images: OFF</> : <><Image className="w-3 h-3" /> Images: ON</>}
                       </Button>
                      <div className="flex items-center gap-1 ml-auto">
-                      <span className="text-xs text-muted-foreground mr-1">Layout:</span>
+                      <span className="text-xs text-slate-500 mr-1">Layout:</span>
                       {[
                         { n: 1, icon: Square, label: "1 col" },
                         { n: 2, icon: LayoutGrid, label: "2 col" },
@@ -298,10 +298,10 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                           return (
                             <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                               <td className="px-4 py-3">
-                                <p className="font-medium text-foreground leading-snug">{stripHtml(item.name)}</p>
-                                {item.description && <p className="text-xs text-muted-foreground mt-0.5 break-words whitespace-normal">{stripHtml(item.description)}</p>}
+                                <p className="font-medium text-slate-800 leading-snug">{stripHtml(item.name)}</p>
+                                  {item.description && <p className="text-xs text-slate-500 mt-0.5 break-words whitespace-normal">{stripHtml(item.description)}</p>}
                               </td>
-                              <td className="px-4 py-3 text-right text-muted-foreground">{qty}</td>
+                              <td className="px-4 py-3 text-right text-slate-500">{qty}</td>
                               <td className="px-4 py-3 text-right font-medium">£{unitEx.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</td>
                               <td className="px-4 py-3 text-right font-bold text-primary">£{totalInc.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</td>
                               {editing && (
@@ -348,11 +348,11 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
 
                 <div className="mt-4 pt-4 border-t border-slate-200 space-y-1">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Section Total (ex. VAT)</span>
-                    <span className="font-semibold">£{Number(section.section_total || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+                    <span className="text-slate-500">Section Total (ex. VAT)</span>
+                    <span className="font-semibold text-slate-800">£{Number(section.section_total || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Section Total (inc. VAT)</span>
+                    <span className="text-slate-500">Section Total (inc. VAT)</span>
                     <span className="font-bold text-lg text-primary">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
                   </div>
                 </div>
