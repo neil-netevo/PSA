@@ -24,7 +24,7 @@ function PinEntry({ pin, setPin, error, onSubmit }) {
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
         <div className="space-y-2">
           <Label className="text-sm font-semibold">Access PIN</Label>
-          <Input type="password" value={pin} onChange={e => setPin(e.target.value)}
+          <Input type="text" value={pin} onChange={e => setPin(e.target.value)}
             onKeyDown={e => e.key === "Enter" && onSubmit()}
             placeholder="Enter your PIN" className="h-12 text-center text-xl tracking-widest font-mono" maxLength={6} />
           {error && <p className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" />{error}</p>}
