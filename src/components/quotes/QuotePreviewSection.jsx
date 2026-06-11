@@ -161,10 +161,10 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" style={{ colorScheme: 'light' }}>
 
       {/* Intro */}
-      <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-3">
           <div className="w-1 h-6 bg-primary rounded-full" />
           <h3 className="font-bold text-base">Overview</h3>
@@ -183,8 +183,8 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
         const isApproved = approvedSections.includes(section.id);
 
         return (
-          <div key={section.id} className={`bg-card border rounded-2xl overflow-hidden shadow-sm transition-all ${isApproved ? "border-green-400 ring-1 ring-green-400/30" : "border-border"}`}>
-            <div className="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => toggle(section.id)}>
+          <div key={section.id} className={`bg-white border rounded-2xl overflow-hidden shadow-sm transition-all ${isApproved ? "border-green-400 ring-1 ring-green-400/30" : "border-slate-200"}`}>
+            <div className="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-slate-50 transition-colors" onClick={() => toggle(section.id)}>
               <div className="flex items-center gap-3 flex-1 min-w-0">
                 <span className="text-2xl">{categoryIcon[section.category] || "📦"}</span>
                 <div className="min-w-0 flex-1">
@@ -269,7 +269,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                         const isSelected = String(section.layout ?? 2) === String(n);
                         return (
                           <button key={n} onClick={() => setSectionLayout(section.id, n)} title={label}
-                            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${isSelected ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}>
+                            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${isSelected ? "bg-primary text-white border-primary" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}`}>
                             <Icon className="w-3 h-3" /> {label}
                           </button>
                         );
@@ -281,7 +281,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                 {(section.layout ?? 2) === "lines" ? (
                   <div className="border border-border rounded-xl overflow-hidden">
                     <table className="w-full text-sm">
-                      <thead className="bg-muted/60 text-xs text-muted-foreground">
+                      <thead className="bg-slate-100 text-xs text-slate-500">
                         <tr>
                           <th className="text-left px-4 py-2.5 font-semibold">Item</th>
                           <th className="text-right px-4 py-2.5 font-semibold w-16">Qty</th>
@@ -290,13 +290,13 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                           {editing && <th className="w-20 px-2 py-2.5" />}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border">
+                      <tbody className="divide-y divide-slate-200">
                         {(section.items || []).map(item => {
                           const qty = Number(item.quantity || 1);
                           const unitEx = Number(item.unit_price || 0);
                           const totalInc = Number(item.total_price_inc_vat || (Number(item.total_price || unitEx * qty) * 1.2));
                           return (
-                            <tr key={item.id} className="hover:bg-muted/30 transition-colors">
+                            <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                               <td className="px-4 py-3">
                                 <p className="font-medium text-foreground leading-snug">{stripHtml(item.name)}</p>
                                 {item.description && <p className="text-xs text-muted-foreground mt-0.5 break-words whitespace-normal">{stripHtml(item.description)}</p>}
@@ -346,7 +346,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                   </div>
                 )}
 
-                <div className="mt-4 pt-4 border-t border-border space-y-1">
+                <div className="mt-4 pt-4 border-t border-slate-200 space-y-1">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">Section Total (ex. VAT)</span>
                     <span className="font-semibold">£{Number(section.section_total || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
