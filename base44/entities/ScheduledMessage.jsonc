@@ -1,0 +1,73 @@
+{
+  "name": "ScheduledMessage",
+  "type": "object",
+  "properties": {
+    "channel": {
+      "type": "string",
+      "title": "Channel",
+      "enum": [
+        "email",
+        "sms"
+      ]
+    },
+    "send_after": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Send After (UTC)"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "pending",
+        "sent",
+        "failed"
+      ],
+      "default": "pending"
+    },
+    "payload": {
+      "type": "object",
+      "title": "Original Payload"
+    },
+    "error": {
+      "type": "string",
+      "title": "Error"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Sent At"
+    },
+    "queued_by": {
+      "type": "string",
+      "title": "Queued By"
+    }
+  },
+  "required": [
+    "channel",
+    "send_after",
+    "payload"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

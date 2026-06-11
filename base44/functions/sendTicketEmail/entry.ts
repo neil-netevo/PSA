@@ -9,10 +9,48 @@ Deno.serve(async (req) => {
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { to, subject, body, ticket_id, client_id, invoice_id, attachment_urls } = await req.json();
+  const { to, subject, body, ticket_id, client_id, invoice_id, attachment_urls, _skip_quiet_hours } = await req.json();
 
   if (!to || !to.trim()) {
     return Response.json({ success: false, error: "No recipient email address provided." }, { status: 400 });
+  }
+
+  // Quiet hours check
+  if (!_skip_quiet_hours) {
+    const qhSettings = await base44.asServiceRole.entities.AppSetting.filter({ category: "quiet_hours" }).catch(() => []);
+    const qhMap = {};
+    qhSettings.forEach(s => { qhMap[s.key] = s.value; });
+    if (qhMap["quiet_hours_enabled"] === "true") {
+      const quietFrom = qhMap["quiet_hours_from"] || "22:00";
+      const quietUntil = qhMap["quiet_hours_until"] || "06:00";
+      const nowLondon = new Date(new Date().toLocaleString("en-GB", { timeZone: "Europe/London" }));
+      const [fromH, fromM] = quietFrom.split(":").map(Number);
+      const [untilH, untilM] = quietUntil.split(":").map(Number);
+      const nowMins = nowLondon.getHours() * 60 + nowLondon.getMinutes();
+      const fromMins = fromH * 60 + fromM;
+      const untilMins = untilH * 60 + untilM;
+      const isQuiet = fromMins > untilMins
+        ? (nowMins >= fromMins || nowMins < untilMins)
+        : (nowMins >= fromMins && nowMins < untilMins);
+      if (isQuiet) {
+        // Calculate next send_after: next working day at quietUntil
+        const sendAfter = new Date(nowLondon);
+        sendAfter.setDate(sendAfter.getDate() + 1);
+        sendAfter.setHours(untilH, untilM, 0, 0);
+        // Skip Sunday (0) and Saturday (6)
+        while (sendAfter.getDay() === 0 || sendAfter.getDay() === 6) {
+          sendAfter.setDate(sendAfter.getDate() + 1);
+        }
+        await base44.asServiceRole.entities.ScheduledMessage.create({
+          channel: "email",
+          send_after: sendAfter.toISOString(),
+          status: "pending",
+          payload: { to, subject, body, ticket_id, client_id, invoice_id, attachment_urls },
+          queued_by: user.email
+        });
+        return Response.json({ success: true, queued: true, send_after: sendAfter.toISOString() });
+      }
+    }
   }
 
   // Resolve ticket and client data for variable replacement
