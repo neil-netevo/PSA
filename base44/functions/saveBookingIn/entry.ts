@@ -5,8 +5,28 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const { booking_id, data } = await req.json();
 
+    // If tc_signature is a raw base64 data URL, upload it and replace with a file URL
+    let saveData = { ...data };
+    if (saveData.tc_signature && saveData.tc_signature.startsWith('data:')) {
+      try {
+        const base64Data = saveData.tc_signature.split(',')[1];
+        const mimeType = saveData.tc_signature.split(';')[0].split(':')[1] || 'image/png';
+        const binaryStr = atob(base64Data);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+        const blob = new Blob([bytes], { type: mimeType });
+        const formData = new FormData();
+        formData.append('file', blob, 'signature.png');
+        const uploadResult = await base44.asServiceRole.integrations.Core.UploadFile({ file: blob });
+        saveData.tc_signature = uploadResult.file_url;
+      } catch (_) {
+        // If upload fails, strip the signature rather than crash
+        saveData.tc_signature = null;
+      }
+    }
+
     if (booking_id) {
-      const updated = await base44.asServiceRole.entities.BookingIn.update(booking_id, data);
+      const updated = await base44.asServiceRole.entities.BookingIn.update(booking_id, saveData);
       return Response.json({ booking: updated });
     } else {
       const now = new Date();
@@ -16,7 +36,7 @@ Deno.serve(async (req) => {
       const booking_ref = `BI-${dateStr}-${randomPart}`;
 
       const created = await base44.asServiceRole.entities.BookingIn.create({
-        ...data,
+        ...saveData,
         booking_ref,
         status: 'pending_approval',
       });
