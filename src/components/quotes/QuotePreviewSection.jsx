@@ -377,45 +377,45 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
       )}
 
       {/* Pricing Summary */}
-      <div className="bg-slate-800 rounded-2xl p-6 text-white shadow-lg">
-        <h3 className="font-bold text-base mb-4 text-slate-200">Pricing Summary</h3>
+      <div className="bg-slate-100 rounded-2xl p-6 text-slate-900 shadow-lg border border-slate-200">
+        <h3 className="font-bold text-base mb-4 text-slate-900">Pricing Summary</h3>
         <div className="space-y-2.5">
           <div className="flex justify-between text-sm">
-            <span className="text-slate-400">Subtotal (ex. VAT)</span>
+            <span className="text-slate-600">Subtotal (ex. VAT)</span>
             <span className="font-medium">£{Number(q.subtotal || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
           </div>
           <div className="flex justify-between text-sm">
-            <span className="text-slate-400">VAT ({q.vat_rate || 20}%)</span>
+            <span className="text-slate-600">VAT ({q.vat_rate || 20}%)</span>
             <span className="font-medium">£{Number(q.vat_amount || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
           </div>
-          <div className="border-t border-white/20 pt-2.5 flex justify-between items-center">
-            <p className="font-bold text-lg">Total (inc. VAT)</p>
-            <span className="font-bold text-2xl text-blue-400">£{Number(q.total || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+          <div className="border-t border-slate-300 pt-2.5 flex justify-between items-center">
+            <p className="font-bold text-lg text-slate-900">Total (inc. VAT)</p>
+            <span className="font-bold text-2xl text-blue-600">£{Number(q.total || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
           </div>
           {!isStaff && approvedItemCount > 0 && (
-            <div className="border-t border-green-400/40 pt-2.5 flex justify-between items-center bg-green-500/10 -mx-2 px-2 py-2 rounded-xl mt-1">
-              <div>
-                <p className="font-bold text-base text-green-300">Your Approved Total (inc. VAT)</p>
-                <p className="text-xs text-green-400">{approvedItemCount} of {totalItemCount} items selected</p>
-              </div>
-              <span className="font-bold text-2xl text-green-300">£{approvedIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
-            </div>
+           <div className="border-t border-green-300 pt-2.5 flex justify-between items-center bg-green-50 -mx-2 px-2 py-2 rounded-xl mt-1">
+             <div>
+               <p className="font-bold text-base text-green-700">Your Approved Total (inc. VAT)</p>
+               <p className="text-xs text-green-600">{approvedItemCount} of {totalItemCount} items selected</p>
+             </div>
+             <span className="font-bold text-2xl text-green-700">£{approvedIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+           </div>
           )}
         </div>
         {q.valid_until && (
-          <p className="text-xs text-slate-500 mt-4">
+          <p className="text-xs text-slate-600 mt-4">
             Valid until {new Date(q.valid_until).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
           </p>
         )}
         {(editing || q.notes) && (
-          <div className="mt-4 pt-4 border-t border-white/20">
-            <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1.5">Notes</p>
+          <div className="mt-4 pt-4 border-t border-slate-300">
+            <p className="text-xs text-slate-600 font-medium uppercase tracking-wider mb-1.5">Notes</p>
             {editing ? (
               <Textarea value={q.notes || ""} onChange={e => onUpdate && onUpdate({ notes: e.target.value })}
-                className="bg-white/10 border-white/20 text-white placeholder:text-white/40 text-sm min-h-[80px]"
+                className="bg-white border-slate-300 text-slate-900 placeholder:text-slate-500 text-sm min-h-[80px]"
                 placeholder="Add notes, warranty info, support terms..." />
             ) : (
-              <p className="text-sm text-slate-300 leading-relaxed">{stripHtml(q.notes)}</p>
+              <p className="text-sm text-slate-700 leading-relaxed">{stripHtml(q.notes)}</p>
             )}
           </div>
         )}
