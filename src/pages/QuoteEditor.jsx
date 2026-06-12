@@ -316,10 +316,23 @@ Rules:
             <div className="md:border-l md:border-white/20 md:pl-4">
               <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Access PIN</p>
               <div className="flex items-center gap-2">
-                <div className="bg-blue-600/20 border border-blue-500/40 rounded-lg px-4 py-1.5">
-                  <span className="text-xl font-mono font-bold text-white tracking-widest">{quote.pin}</span>
-                </div>
-                <Lock className="w-4 h-4 text-slate-400" />
+                {quote.pin ? (
+                  <>
+                    <div className="bg-blue-600/20 border border-blue-500/40 rounded-lg px-4 py-1.5">
+                      <span className="text-xl font-mono font-bold text-white tracking-widest">{quote.pin}</span>
+                    </div>
+                    <Lock className="w-4 h-4 text-slate-400" />
+                  </>
+                ) : (
+                  <Button size="sm" className="gap-2 bg-amber-500 hover:bg-amber-600 text-white"
+                    onClick={() => {
+                      const newPin = Math.floor(100000 + Math.random() * 900000).toString();
+                      updateMutation.mutate({ pin: newPin });
+                    }}
+                    disabled={updateMutation.isPending}>
+                    <Lock className="w-3.5 h-3.5" /> Generate PIN
+                  </Button>
+                )}
               </div>
             </div>
           </div>
