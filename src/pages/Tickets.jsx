@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink, Bookmark } from "lucide-react";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
@@ -784,6 +784,30 @@ export default function Tickets() {
             {g} <span className="text-primary">show</span>
           </button>
           ))}
+        </div>
+      )}
+
+      {/* Quick Views bar */}
+      {savedViews.length > 0 && (
+        <div className="flex items-center gap-1.5">
+          <Bookmark className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+          {/* On md+ show buttons; on small screens show a dropdown */}
+          <div className="hidden sm:flex items-center gap-1 flex-wrap">
+            {savedViews.map(v => (
+              <button key={v.id} onClick={() => applyView(v)}
+                className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${defaultViewId === v.id ? "bg-primary text-primary-foreground border-primary" : "bg-background border-input text-foreground hover:bg-muted"}`}>
+                {v.name}
+              </button>
+            ))}
+          </div>
+          <div className="sm:hidden">
+            <select onChange={e => { const v = savedViews.find(sv => sv.id === e.target.value); if (v) applyView(v); e.target.value = ""; }}
+              defaultValue=""
+              className="bg-background border border-input text-foreground text-xs rounded px-2 py-1 h-7">
+              <option value="" disabled>Saved Views…</option>
+              {savedViews.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          </div>
         </div>
       )}
 
