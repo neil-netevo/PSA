@@ -26,7 +26,7 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
   // ── COMPACT ──────────────────────────────────────────────────────────────
   if (compact) {
     return (
-      <div className="border border-slate-200 rounded-xl bg-white p-4 hover:shadow-md transition-shadow">
+      <div className="border border-slate-200 rounded-xl bg-white p-4 hover:shadow-md transition-shadow text-slate-900">
         <div className="flex items-start justify-between gap-3 mb-2">
           <div className="flex-1 min-w-0">
             <h4 className="font-bold text-sm leading-tight">{item.name}</h4>
@@ -74,7 +74,7 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
 
   // ── FULL CARD ─────────────────────────────────────────────────────────────
   return (
-    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white hover:shadow-md transition-shadow">
+    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white hover:shadow-md transition-shadow text-slate-900">
       {showImage && item.image_url && (
         <div className="h-36 bg-slate-100 overflow-hidden flex items-center justify-center">
           <img src={item.image_url} alt={item.name} className="w-full h-full object-contain p-2"
