@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, Package } from "lucide-react";
+
+function generatePin() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +48,7 @@ export default function QuoteFormModal({ quote, clients, onClose, onSave }) {
   const save = async () => {
     setSaving(true);
     if (quote?.id && !quote.parent_quote_id) await base44.entities.Quote.update(quote.id, form);
-    else await base44.entities.Quote.create(form);
+    else await base44.entities.Quote.create({ ...form, pin: form.pin || generatePin() });
     setSaving(false);
     onSave();
   };
