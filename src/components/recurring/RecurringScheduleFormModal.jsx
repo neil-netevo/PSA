@@ -358,10 +358,10 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                           <div className="flex items-center gap-1">
-                            <button onClick={() => { const n = [...form.line_items]; n[idx] = { ...item, qty: Math.max(1, (item.qty || 1) - 1) }; set('line_items', n); }} className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs">−</button>
-                            <Input type="number" min={1} value={item.qty || 1} onChange={e => { const n = [...form.line_items]; n[idx] = { ...item, qty: parseInt(e.target.value) || 1 }; set('line_items', n); }} className="h-6 w-12 text-xs text-center" />
-                            <button onClick={() => { const n = [...form.line_items]; n[idx] = { ...item, qty: (item.qty || 1) + 1 }; set('line_items', n); }} className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs">+</button>
-                          </div>
+                             <button onClick={() => { const n = [...form.line_items]; n[idx] = { ...item, qty: Math.max(1, (item.qty || 1) - 1) }; set('line_items', n); }} className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs">−</button>
+                             <Input type="number" min={1} value={item.qty || 1} onChange={e => { const n = [...form.line_items]; n[idx] = { ...item, qty: parseInt(e.target.value) || 1 }; set('line_items', n); }} className="h-6 w-16 text-xs text-center" />
+                             <button onClick={() => { const n = [...form.line_items]; n[idx] = { ...item, qty: (item.qty || 1) + 1 }; set('line_items', n); }} className="h-6 w-6 flex items-center justify-center rounded border border-input bg-background hover:bg-muted text-xs">+</button>
+                           </div>
                           <span className="font-medium text-foreground w-16 text-right">£{((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
                           <button onClick={() => set('line_items', form.line_items.filter((_, i) => i !== idx))} className="text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
                             <Trash2 className="h-3.5 w-3.5" />
