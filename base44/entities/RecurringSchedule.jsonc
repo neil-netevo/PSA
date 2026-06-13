@@ -10,6 +10,10 @@
       "type": "string",
       "title": "Client"
     },
+    "contract_id": {
+      "type": "string",
+      "title": "Contract"
+    },
     "reference_entity_type": {
       "type": "string",
       "title": "Reference Entity Type",
@@ -46,14 +50,12 @@
     "keep_prices_updated": {
       "type": "boolean",
       "title": "Keep Prices Up To Date",
-      "default": false,
-      "description": "When true, re-fetch current product sell prices when generating each invoice. When false, use the prices captured at schedule creation."
+      "default": false
     },
     "auto_apply_credit": {
       "type": "boolean",
       "title": "Auto-Apply Account Credit",
-      "default": false,
-      "description": "When true, any available client account credit will be automatically applied to each generated invoice."
+      "default": false
     },
     "discount_type": {
       "type": "string",
@@ -68,6 +70,11 @@
     "discount_value": {
       "type": "number",
       "title": "Discount Value",
+      "default": 0
+    },
+    "advance_days": {
+      "type": "number",
+      "title": "Generate Invoice In Advance (days)",
       "default": 0
     },
     "frequency": {
@@ -128,21 +135,23 @@
       "title": "Send Email Notification",
       "default": false
     },
+    "notify_email": {
+      "type": "string",
+      "title": "Notification Email"
+    },
     "notify_emails": {
       "type": "array",
       "title": "Notification Emails",
       "items": {
         "type": "string"
-      },
-      "description": "List of email addresses to send notifications to (client contacts and/or manual addresses)"
+      }
     }
   },
   "required": [
     "name",
     "reference_entity_type",
     "frequency",
-    "start_date",
-    "next_run_date"
+    "start_date"
   ],
   "rls": {
     "create": {
