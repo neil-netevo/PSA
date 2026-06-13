@@ -192,7 +192,7 @@ export default function BookingOut() {
 
       // Mark ticket as collected / closed if it was ready_for_collection
       if (ticket && ticket.status === 'Ready for Collection') {
-        await base44.entities.Ticket.update(ticket.id, { status: 'Completed', resolved_date: new Date().toISOString() });
+        await base44.entities.Ticket.update(ticket.id, { status: 'Resolved', resolved_date: new Date().toISOString() });
       }
 
       // Print receipt
