@@ -2,8 +2,10 @@ import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, TrendingUp, Shield, Download, Mail, Loader2 } from "lucide-react";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 export default function WbrootSecurityReport({ clients = [] }) {
+  const [selectedClientObj, setSelectedClientObj] = useState(null);
   const [selectedClient, setSelectedClient] = useState(null);
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -68,16 +70,10 @@ ClickIT PSA
 
         <div className="space-y-2">
           <label className="text-sm font-medium">Select Client</label>
-          <select
-            value={selectedClient || ""}
-            onChange={(e) => setSelectedClient(e.target.value)}
-            className="w-full px-3 py-2 border border-border rounded-md bg-background"
-          >
-            <option value="">Choose a client...</option>
-            {clients.map(c => (
-              <option key={c.id} value={c.id}>{c.company_name}</option>
-            ))}
-          </select>
+          <ClientSearchPicker
+            selectedClient={selectedClientObj}
+            onSelect={(c) => { setSelectedClientObj(c); setSelectedClient(c?.id || null); }}
+          />
         </div>
 
         {selectedClient && (
