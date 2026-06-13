@@ -647,9 +647,12 @@ export default function ClientDetail() {
               )}
               {sectionId === "client_assets" && (
                 <>
-                  <div className="flex justify-end mb-3">
+                  <div className="flex justify-end gap-2 mb-3">
                     <Button variant="outline" size="sm" onClick={() => navigate(`/assets?client_id=${id}`)}>
                       <ExternalLink className="h-4 w-4 mr-1" /> View All Assets
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => { setSelectedAsset({ client_id: client.id, name: "", asset_type: "Desktop", status: "Active" }); setShowAssetModal(true); }}>
+                      <Plus className="h-4 w-4 mr-1" /> Add Asset
                     </Button>
                   </div>
                   {assets.length === 0 ? (
