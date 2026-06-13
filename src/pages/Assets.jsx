@@ -86,6 +86,7 @@ export default function Assets() {
   const [openRmmDevice, setOpenRmmDevice] = useState(null);
   const [selected, setSelected] = useState([]);
   const [showRetired, setShowRetired] = useState(false);
+  const clientIdParam = searchParams.get("client_id") || "";
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(a => a.id));
@@ -181,6 +182,7 @@ export default function Assets() {
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
   const filtered = assets
+    .filter(a => !clientIdParam || a.client_id === clientIdParam)
     .filter(a => {
       const q = search.toLowerCase();
       return a.name?.toLowerCase().includes(q) || a.serial_number?.toLowerCase().includes(q) || a.asset_tag?.toLowerCase().includes(q) || getClientName(a.client_id).toLowerCase().includes(q);
@@ -308,6 +310,12 @@ export default function Assets() {
         </div>
       </div>
 
+      {clientIdParam && (
+        <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-lg text-xs text-primary">
+          <span>Filtered by client: <strong>{clients.find(c => c.id === clientIdParam)?.company_name || clientIdParam}</strong></span>
+          <button onClick={() => window.history.back()} className="ml-auto text-primary hover:text-primary/80 font-medium">← Back to Client</button>
+        </div>
+      )}
       <BulkActionBar count={selected.length} onClear={() => setSelected([])} actions={[
         { label: "Set Active", onClick: () => bulkSetStatus("Active") },
         { label: "Set Retired", onClick: () => bulkSetStatus("Retired") },
