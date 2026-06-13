@@ -65,6 +65,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     is_active: schedule?.is_active !== false,
     send_notification: schedule?.send_notification || false,
     notify_email: schedule?.notify_email || "",
+    advance_days: schedule?.advance_days || 0,
   });
   const [saving, setSaving] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
@@ -552,6 +553,24 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
             <input type="checkbox" id="is_active" checked={form.is_active} onChange={e => set('is_active', e.target.checked)} className="rounded" />
             <label htmlFor="is_active" className="text-sm text-foreground">Active</label>
           </div>
+
+          {!isTicket && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Generate Invoice In Advance</label>
+              <select
+                value={form.advance_days || 0}
+                onChange={e => set('advance_days', parseInt(e.target.value))}
+                className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2"
+              >
+                <option value={0}>On due date (no advance)</option>
+                <option value={7}>1 week in advance</option>
+                <option value={14}>2 weeks in advance</option>
+              </select>
+              {(form.advance_days > 0) && (
+                <p className="text-xs text-muted-foreground mt-1">Invoice will be generated {form.advance_days === 7 ? "1 week" : "2 weeks"} before the scheduled run date.</p>
+              )}
+            </div>
+          )}
 
           {/* Email Notification */}
           <div className="border border-border rounded-lg p-3 space-y-2 bg-muted/30">
