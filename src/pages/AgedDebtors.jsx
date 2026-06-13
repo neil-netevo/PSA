@@ -8,17 +8,26 @@ import BulkAmendStatusModal from "@/components/invoices/BulkAmendStatusModal";
 
 export default function AgedDebtors() {
   const navigate = useNavigate();
-  const { user, userPermission } = useAuth();
+  const { user } = useAuth();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sort, setSort] = useState({ field: "days_overdue", dir: "desc" });
   const [selected, setSelected] = useState([]);
   const [showBulkAmend, setShowBulkAmend] = useState(false);
+  const [userPermission, setUserPermission] = useState(null);
+
+  // Load user's permission record
+  useEffect(() => {
+    if (!user?.email) return;
+    base44.entities.UserPermission.filter({ user_email: user.email })
+      .then(results => setUserPermission(results[0] || null))
+      .catch(() => {});
+  }, [user?.email]);
 
   // Permission check — allow if admin/manager role OR specific permission granted
   const canBulkAmend = (() => {
     const role = userPermission?.role || user?.role || "";
-    if (["Super Admin", "Admin", "Manager"].includes(role)) return true;
+    if (["Super Admin", "Admin", "Manager", "admin"].includes(role)) return true;
     const perms = userPermission?.permissions || {};
     return !!perms.aged_debtors_bulk_amend;
   })();
