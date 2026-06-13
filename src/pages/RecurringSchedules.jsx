@@ -29,6 +29,8 @@ export default function RecurringSchedules() {
   const [editingTemplate, setEditingTemplate] = useState(null);
   const [sortField, setSortField] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
+  const [filterType, setFilterType] = useState("all");
+  const [filterFrequency, setFilterFrequency] = useState("all");
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deletingScheduleId, setDeletingScheduleId] = useState(null);
   
@@ -152,7 +154,13 @@ export default function RecurringSchedules() {
     }
   };
 
-  const sortedSchedules = [...schedules].sort((a, b) => {
+  const filteredSchedules = schedules.filter(s => {
+    if (filterType !== "all" && s.reference_entity_type !== filterType) return false;
+    if (filterFrequency !== "all" && s.frequency !== filterFrequency) return false;
+    return true;
+  });
+
+  const sortedSchedules = [...filteredSchedules].sort((a, b) => {
     let aVal = a[sortField];
     let bVal = b[sortField];
     if (!aVal) aVal = "";
@@ -382,6 +390,33 @@ export default function RecurringSchedules() {
         </div>
       </div>
 
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground font-medium">Type:</span>
+          {["all", "Invoice", "Ticket"].map(t => (
+            <button key={t} onClick={() => setFilterType(t)}
+              className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${filterType === t ? "bg-primary text-white border-primary" : "bg-card border-border text-muted-foreground hover:bg-muted"}`}>
+              {t === "all" ? "All" : t}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1.5 ml-4">
+          <span className="text-xs text-muted-foreground font-medium">Frequency:</span>
+          {["all", "Daily", "Weekly", "Monthly", "Annually"].map(f => (
+            <button key={f} onClick={() => setFilterFrequency(f)}
+              className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${filterFrequency === f ? "bg-primary text-white border-primary" : "bg-card border-border text-muted-foreground hover:bg-muted"}`}>
+              {f === "all" ? "All" : f}
+            </button>
+          ))}
+        </div>
+        {(filterType !== "all" || filterFrequency !== "all") && (
+          <button onClick={() => { setFilterType("all"); setFilterFrequency("all"); }}
+            className="ml-auto text-xs text-muted-foreground hover:text-foreground underline">
+            Clear filters
+          </button>
+        )}
+      </div>
+
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -395,15 +430,17 @@ export default function RecurringSchedules() {
           <tbody>
             {loading ? (
               <tr><td colSpan={visibleColumns.filter(c => c.visible).length + 1} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
-            ) : schedules.length === 0 ? (
+            ) : filteredSchedules.length === 0 ? (
               <tr>
                 <td colSpan={visibleColumns.filter(c => c.visible).length + 1} className="text-center py-16">
                   <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                  <p className="text-muted-foreground">No recurring schedules yet</p>
-                  <Button size="sm" className="mt-3 bg-primary hover:bg-primary/90"
-                    onClick={() => { setEditSchedule(null); setShowModal(true); }}>
-                    <Plus className="h-4 w-4 mr-1" /> Create First Schedule
-                  </Button>
+                  <p className="text-muted-foreground">{schedules.length === 0 ? "No recurring schedules yet" : "No schedules match the current filters"}</p>
+                  {schedules.length === 0 && (
+                    <Button size="sm" className="mt-3 bg-primary hover:bg-primary/90"
+                      onClick={() => { setEditSchedule(null); setShowModal(true); }}>
+                      <Plus className="h-4 w-4 mr-1" /> Create First Schedule
+                    </Button>
+                  )}
                 </td>
               </tr>
             ) : sortedSchedules.map(s => (
