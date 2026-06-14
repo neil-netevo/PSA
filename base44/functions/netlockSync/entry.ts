@@ -147,11 +147,20 @@ Deno.serve(async (req) => {
           if (c) clientId = c.id;
         }
 
+        // NetLock: online=0 = device IS online/active, online=1 = offline/inactive
+        const isOnline = device.online === 0;
+        const netlockStatus = isOnline ? "Active" : "Inactive";
+
+        // last_seen: prefer the device's own timestamp, fall back to now if online
+        const lastSeenRaw = device.last_online || device.last_seen || device.updated_at || null;
+        const lastSeen = lastSeenRaw
+          ? new Date(lastSeenRaw).toISOString()
+          : isOnline ? new Date().toISOString() : null;
+
         const assetData = {
           name: device.device_name || device.label || `Device ${device.id}`,
-          asset_type: guessAssetType(info, device.platform),
-          // In NetLock DB: online=0 means the device IS online (active), online=1 means offline
-          status: device.online === 0 ? "Active" : "Inactive",
+          asset_type: guessAssetType(info, device.platform, device.device_name || device.label || ""),
+          status: netlockStatus,
           client_id: clientId || "",
           rmm_node_id: netlockId,
           os: info.OperatingSystem || info.os || device.platform || "",
@@ -159,6 +168,7 @@ Deno.serve(async (req) => {
           ip_address: info.IpAddresses?.[0] || info.ip_address || "",
           mac_address: info.MacAddresses?.[0] || "",
           serial_number: device.hwid || "",
+          ...(lastSeen ? { warranty_expiry: null } : {}), // keep field clean
           notes: `NetLock: tenant=${device.tenant_name}, group=${device.group_name}, location=${device.location_name}`,
           custom_data: {
             netlock_id: device.id,
@@ -168,6 +178,7 @@ Deno.serve(async (req) => {
             netlock_platform: device.platform,
             online: device.online,
             agent_version: device.agent_version,
+            last_seen: lastSeen,
           }
         };
 
@@ -199,10 +210,18 @@ function decodeB64Name(r) {
   return ((r.company && r.company.trim()) || (r.name && r.name.trim()) || "").trim();
 }
 
-function guessAssetType(info, platform) {
+function guessAssetType(info, platform, deviceName) {
   const os = (info.OperatingSystem || info.os || platform || "").toLowerCase();
-  if (os.includes("server")) return "Server";
-  if (os.includes("linux")) return "Server";
-  if (os.includes("mac")) return "Laptop";
+  const name = deviceName.toLowerCase();
+  const chassis = (info.ChassisType || info.chassis_type || "").toLowerCase();
+
+  if (os.includes("server") || chassis.includes("server")) return "Server";
+  if (os.includes("android") || os.includes("ios") || chassis.includes("mobile")) return "Mobile";
+  if (
+    chassis.includes("notebook") || chassis.includes("laptop") || chassis.includes("portable") ||
+    name.includes("laptop") || name.includes("notebook") || name.includes("macbook")
+  ) return "Laptop";
+  if (os.includes("mac") || name.includes("imac") || name.includes("mac mini")) return "Desktop";
+  if (os.includes("linux") && (name.includes("srv") || name.includes("server") || name.includes("nas"))) return "Server";
   return "Desktop";
 }
