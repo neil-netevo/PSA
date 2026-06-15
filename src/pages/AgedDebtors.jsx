@@ -40,10 +40,15 @@ export default function AgedDebtors() {
         base44.entities.Invoice.list("-updated_date"),
       ]);
 
+      const isWriteOff = (status) => {
+        const s = (status || "").toLowerCase().trim().replace(/[-\s]+/g, "");
+        return s === "writeoff";
+      };
+
       const debtors = allInvoices
         .filter(inv => {
           const status = (inv.status || "").toLowerCase().trim().replace(/\s+/g, "");
-          return !["paid", "cancelled", "writeoff"].includes(status);
+          return !["paid", "cancelled", "writeoff"].includes(status) && !isWriteOff(inv.status);
         })
         .map(inv => {
           const client = allClients.find(c => c.id === inv.client_id);
@@ -66,10 +71,7 @@ export default function AgedDebtors() {
             payment_terms: client?.payment_terms || "-",
           };
         })
-        .filter(d => {
-          const status = (d.status || "").toLowerCase().trim().replace(/\s+/g, "");
-          return d.outstanding > 0 && !["paid", "cancelled", "writeoff"].includes(status);
-        });
+        .filter(d => d.outstanding > 0 && !isWriteOff(d.status));
 
       setData(debtors);
     } catch (err) {
