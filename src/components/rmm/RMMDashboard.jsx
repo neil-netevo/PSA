@@ -14,7 +14,8 @@ export default function RMMDashboard({ devices, tenants, clients, loading, onNav
     }).catch(() => setEventsLoading(false));
   }, []);
 
-  const isOnline = isOnlineProp || ((d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 15 * 60 * 1000);
+  // Device is online if last_access was within the last 24 hours
+  const isOnline = isOnlineProp || ((d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 24 * 60 * 60 * 1000);
   const onlineCount = devices.filter(isOnline).length;
   const offlineCount = devices.length - onlineCount;
 

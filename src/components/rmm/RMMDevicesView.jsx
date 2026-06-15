@@ -8,7 +8,8 @@ import MoveDeviceModal from "@/components/netlock/MoveDeviceModal";
 
 const NETLOCK_URL = "https://agent.clickitservice.co.uk";
 
-const isOnline = (d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 15 * 60 * 1000;
+// Device is online if last_access was within the last 24 hours
+const isOnline = (d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 24 * 60 * 60 * 1000;
 
 export default function RMMDevicesView({ devices, tenants: allTenants, clients, contracts, loading, onSelectDevice }) {
   const navigate = useNavigate();
