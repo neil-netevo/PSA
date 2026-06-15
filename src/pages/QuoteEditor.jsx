@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Send, Copy, Eye, RefreshCw, Loader2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus, ShoppingCart, History, MessageSquare, GitBranch } from "lucide-react";
+import { ArrowLeft, Send, Copy, Eye, RefreshCw, Loader2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus, ShoppingCart, History, MessageSquare, GitBranch, Package } from "lucide-react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
@@ -15,6 +15,7 @@ import PCPartPickerQuoteModal from "@/components/quotes/PCPartPickerQuoteModal";
 import QuoteVersionHistory from "@/components/quotes/QuoteVersionHistory";
 import QuoteFeedbackModal from "@/components/quotes/QuoteFeedbackModal";
 import NewRevisionDialog from "@/components/quotes/NewRevisionDialog";
+import CreatePartsOrderFromQuoteModal from "@/components/quotes/CreatePartsOrderFromQuoteModal";
 import { toast } from "sonner";
 
 export default function QuoteEditor() {
@@ -32,6 +33,7 @@ export default function QuoteEditor() {
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showNewRevision, setShowNewRevision] = useState(false);
+  const [showPartsOrder, setShowPartsOrder] = useState(false);
   const [extraEmails, setExtraEmails] = useState("");
   const extraEmailRef = useRef(null);
 
@@ -273,6 +275,11 @@ Rules:
               </div>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {["approved", "fulfilled"].includes(quote.status) && (
+                <Button variant="outline" size="sm" className="gap-2 bg-green-600/80 border-green-500 text-white hover:bg-green-600" onClick={() => setShowPartsOrder(true)}>
+                  <Package className="w-3.5 h-3.5" /> Parts Order
+                </Button>
+              )}
               <Button variant="outline" size="sm" className="gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20" onClick={() => setShowNewRevision(true)}>
                 <GitBranch className="w-3.5 h-3.5" /> New Revision
               </Button>
@@ -487,6 +494,7 @@ Rules:
 
   {showFeedback && <QuoteFeedbackModal quote={quote} onClose={() => setShowFeedback(false)} />}
   {showNewRevision && <NewRevisionDialog quote={quote} open={showNewRevision} onClose={() => setShowNewRevision(false)} />}
+  {showPartsOrder && <CreatePartsOrderFromQuoteModal quote={quote} client={client} onClose={() => setShowPartsOrder(false)} />}
   {showClone && <CloneQuoteDialog quote={quote} open={showClone} onClose={() => setShowClone(false)} />}
 
       {/* Send dialog */}
