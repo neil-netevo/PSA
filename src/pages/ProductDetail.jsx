@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import ReactQuill from "react-quill";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -428,12 +429,16 @@ export default function ProductDetail() {
                     {generatingDesc ? "Generating..." : "AI Generate"}
                   </Button>
                 </div>
-                <textarea
-                  value={stripHtml(product.description || "")}
-                  onChange={e => setProduct(p => ({ ...p, description: e.target.value }))}
-                  rows={4}
-                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-y"
-                />
+                <div className="rounded-md border border-input bg-background text-sm">
+                  <ReactQuill
+                    theme="snow"
+                    value={product.description || ""}
+                    onChange={v => setProduct(p => ({ ...p, description: v }))}
+                    modules={{ toolbar: [["bold","italic","underline","strike"],[{list:"ordered"},{list:"bullet"}],[{indent:"-1"},{indent:"+1"}],["clean"]] }}
+                    formats={["bold","italic","underline","strike","list","bullet","indent"]}
+                    style={{ minHeight: "120px" }}
+                  />
+                </div>
               </div>
 
 
