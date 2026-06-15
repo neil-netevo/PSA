@@ -3,7 +3,7 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveCo
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 
-export default function RMMDashboard({ devices, tenants, clients, loading, onNavigate, onSelectDevice }) {
+export default function RMMDashboard({ devices, tenants, clients, loading, onNavigate, onSelectDevice, isOnline: isOnlineProp }) {
   const [recentEvents, setRecentEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(true);
 
@@ -14,8 +14,8 @@ export default function RMMDashboard({ devices, tenants, clients, loading, onNav
     }).catch(() => setEventsLoading(false));
   }, []);
 
-  // NetLock convention: online=0 means the device IS online, online=1 means offline
-  const onlineCount = devices.filter(d => d.online === 0).length;
+  const isOnline = isOnlineProp || ((d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 15 * 60 * 1000);
+  const onlineCount = devices.filter(isOnline).length;
   const offlineCount = devices.length - onlineCount;
 
   const pieData = [
@@ -26,7 +26,7 @@ export default function RMMDashboard({ devices, tenants, clients, loading, onNav
   // Group devices by tenant for bar chart
   const tenantStats = tenants.slice(0, 8).map(t => {
     const tDevices = devices.filter(d => d.tenant_id === t.id);
-    const online = tDevices.filter(d => d.online === 0).length;
+    const online = tDevices.filter(isOnline).length;
     return {
       name: (t.name_decoded || t.name || "").slice(0, 12),
       online,
@@ -158,7 +158,7 @@ export default function RMMDashboard({ devices, tenants, clients, loading, onNav
               const ram = d.info?.RamUsage || 0;
               return (
                 <div key={i} className="flex items-center gap-3 text-xs cursor-pointer hover:bg-muted/40 rounded p-1" onClick={() => onSelectDevice(d)}>
-                  <div className={`h-2 w-2 rounded-full flex-shrink-0 ${d.online === 0 ? "bg-green-500" : "bg-slate-300"}`} />
+                  <div className={`h-2 w-2 rounded-full flex-shrink-0 ${isOnline(d) ? "bg-green-500" : "bg-slate-300"}`} />
                   <span className="flex-1 truncate font-medium">{d.device_name}</span>
                   <div className="flex gap-2 text-muted-foreground flex-shrink-0">
                     <span className={cpu > 80 ? "text-red-500 font-medium" : ""}>CPU {cpu}%</span>

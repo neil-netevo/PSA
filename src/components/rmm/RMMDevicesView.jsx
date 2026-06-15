@@ -8,6 +8,8 @@ import MoveDeviceModal from "@/components/netlock/MoveDeviceModal";
 
 const NETLOCK_URL = "https://agent.clickitservice.co.uk";
 
+const isOnline = (d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 15 * 60 * 1000;
+
 export default function RMMDevicesView({ devices, tenants: allTenants, clients, contracts, loading, onSelectDevice }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -42,8 +44,7 @@ export default function RMMDevicesView({ devices, tenants: allTenants, clients, 
       (d.info?.IpAddresses?.[0] || "").includes(q) ||
       (d.info?.OperatingSystem || "").toLowerCase().includes(q);
     const matchTenant = tenantFilter === "all" || d.tenant_name === tenantFilter;
-    // NetLock convention: online=0 means online, online=1 means offline
-    const matchStatus = statusFilter === "all" || (statusFilter === "online" ? d.online === 0 : d.online !== 0);
+    const matchStatus = statusFilter === "all" || (statusFilter === "online" ? isOnline(d) : !isOnline(d));
     return matchSearch && matchTenant && matchStatus;
   });
 
@@ -111,14 +112,14 @@ function TableView({ devices, clientMap, contractMap, tenants, onSelectDevice })
             const info = d.info || {};
             const client = clientMap[String(d.tenant_id)];
             const contract = client ? contractMap[client.id] : null;
-            const isOnline = d.online === 0; // NetLock: 0=online, 1=offline
+            const online = isOnline(d);
             const cpu = info.CpuUsage;
             const ram = info.RamUsage;
             return (
               <tr key={d.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <div className={`h-2 w-2 rounded-full flex-shrink-0 ${isOnline ? "bg-green-500" : "bg-slate-300"}`} />
+                    <div className={`h-2 w-2 rounded-full flex-shrink-0 ${online ? "bg-green-500" : "bg-slate-300"}`} />
                     <div>
                       <p className="font-medium truncate max-w-[160px]">{d.device_name || `Device ${d.id}`}</p>
                       {contract && <p className="text-xs text-blue-600 truncate">{contract.title}</p>}
@@ -150,8 +151,8 @@ function TableView({ devices, clientMap, contractMap, tenants, onSelectDevice })
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <Badge className={`text-xs ${isOnline ? "bg-green-100 text-green-700 border-green-200" : "bg-muted text-muted-foreground border-border"}`}>
-                    {isOnline ? "Online" : "Offline"}
+                  <Badge className={`text-xs ${online ? "bg-green-100 text-green-700 border-green-200" : "bg-muted text-muted-foreground border-border"}`}>
+                    {online ? "Online" : "Offline"}
                   </Badge>
                 </td>
                 <td className="px-4 py-3">
@@ -193,7 +194,7 @@ function GridView({ devices, clientMap, onSelectDevice }) {
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       {devices.map(d => {
         const info = d.info || {};
-        const isOnline = d.online === 0; // NetLock: 0=online, 1=offline
+        const online = isOnline(d);
         const cpu = info.CpuUsage;
         const ram = info.RamUsage;
         return (
@@ -201,11 +202,11 @@ function GridView({ devices, clientMap, onSelectDevice }) {
             className="bg-card border border-border rounded-xl p-4 cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all">
             <div className="flex items-start justify-between mb-3">
               <div className="flex items-center gap-2">
-                <div className={`h-2.5 w-2.5 rounded-full flex-shrink-0 ${isOnline ? "bg-green-500" : "bg-slate-300"}`} />
+                <div className={`h-2.5 w-2.5 rounded-full flex-shrink-0 ${online ? "bg-green-500" : "bg-slate-300"}`} />
                 <Monitor className="h-4 w-4 text-muted-foreground" />
               </div>
-              <Badge className={`text-xs ${isOnline ? "bg-green-100 text-green-700 border-green-200" : "bg-muted text-muted-foreground"}`}>
-                {isOnline ? "Online" : "Offline"}
+              <Badge className={`text-xs ${online ? "bg-green-100 text-green-700 border-green-200" : "bg-muted text-muted-foreground"}`}>
+                {online ? "Online" : "Offline"}
               </Badge>
             </div>
             <p className="font-medium text-sm truncate mb-1">{d.device_name || `Device ${d.id}`}</p>

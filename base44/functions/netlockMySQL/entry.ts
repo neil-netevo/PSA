@@ -185,7 +185,7 @@ Deno.serve(async (req) => {
       const [tenants] = await conn.query(`SELECT * FROM tenants ORDER BY id`);
       const [locations] = await conn.query(`SELECT * FROM locations ORDER BY id`);
       // Fetch device summary only — exclude heavy info JSON to keep response small
-      const [devices] = await conn.query(`SELECT id, tenant_id, location_id, device_name, tenant_name, location_name, platform, agent_version, online, last_online FROM devices ORDER BY id`);
+      const [devices] = await conn.query(`SELECT id, tenant_id, location_id, device_name, tenant_name, location_name, platform, agent_version, last_access, synced, authorized, cpu_usage, ram_usage, ip_address_internal, operating_system FROM devices ORDER BY id`);
 
       const decodedTenants = tenants.map(r => ({ ...r, name_decoded: tenantDisplayName(r) }));
 

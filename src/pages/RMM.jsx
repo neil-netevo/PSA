@@ -54,11 +54,12 @@ export default function RMM() {
 
   useEffect(() => { loadData(); }, []);
 
-  // In NetLock DB: online=0 means the device IS online, online=1 means offline
-  const onlineCount = devices.filter(d => d.online === 0).length;
+  // Device is online if last_access was within the last 15 minutes
+  const isOnline = (d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 15 * 60 * 1000;
+  const onlineCount = devices.filter(isOnline).length;
   const offlineCount = devices.length - onlineCount;
 
-  const sharedProps = { devices, tenants, locations, clients, contracts, loading, onRefresh: loadData, onSelectDevice: setSelectedDevice };
+  const sharedProps = { devices, tenants, locations, clients, contracts, loading, onRefresh: loadData, onSelectDevice: setSelectedDevice, isOnline };
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">

@@ -147,15 +147,11 @@ Deno.serve(async (req) => {
           if (c) clientId = c.id;
         }
 
-        // NetLock: online=0 = device IS online/active, online=1 = offline/inactive
-        const isOnline = device.online === 0;
+        // NetLock: device is online if last_access was within 15 minutes
+        const lastAccessRaw = device.last_access || null;
+        const isOnline = lastAccessRaw && (Date.now() - new Date(lastAccessRaw).getTime()) < 15 * 60 * 1000;
         const netlockStatus = isOnline ? "Active" : "Inactive";
-
-        // last_seen: prefer the device's own timestamp, fall back to now if online
-        const lastSeenRaw = device.last_online || device.last_seen || device.updated_at || null;
-        const lastSeen = lastSeenRaw
-          ? new Date(lastSeenRaw).toISOString()
-          : isOnline ? new Date().toISOString() : null;
+        const lastSeen = lastAccessRaw ? new Date(lastAccessRaw).toISOString() : null;
 
         const assetData = {
           name: device.device_name || device.label || `Device ${device.id}`,
@@ -176,7 +172,6 @@ Deno.serve(async (req) => {
             netlock_tenant_id: device.tenant_id,
             netlock_group_id: device.group_id,
             netlock_platform: device.platform,
-            online: device.online,
             agent_version: device.agent_version,
             last_seen: lastSeen,
           }
