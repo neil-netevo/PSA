@@ -215,11 +215,8 @@ Deno.serve(async (req) => {
       let invoiceNumber = null;
       try {
         const sr = base44.asServiceRole;
-        const [counterSettings, prefixSettings] = await Promise.all([
-          sr.entities.AppSetting.filter({ key: 'invoice_counter' }),
-          sr.entities.AppSetting.filter({ key: 'invoice_prefix' }),
-        ]);
-        const prefix = prefixSettings[0]?.value || 'INV';
+        const counterSettings = await sr.entities.AppSetting.filter({ key: 'invoice_counter' });
+        const prefix = 'INV';
         let currentNum = 0;
         if (counterSettings.length > 0) {
           currentNum = parseInt(counterSettings[0].value) || 0;
