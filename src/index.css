@@ -57,6 +57,11 @@
   body { @apply bg-background text-foreground font-inter; }
 }
 
+/* Fix ReactQuill inside Dialog — ensure toolbar clicks register */
+[role="dialog"] .ql-toolbar { pointer-events: auto !important; }
+[role="dialog"] .ql-toolbar button { pointer-events: auto !important; }
+[role="dialog"] .ql-editor { pointer-events: auto !important; }
+
 /* Fix ReactQuill toolbar - suppress size inflation */
 .ql-snow.ql-toolbar { padding: 5px !important; background: #f5f5f5; border: 1px solid #ccc; }
 .ql-snow.ql-toolbar button,

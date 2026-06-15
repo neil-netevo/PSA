@@ -406,8 +406,9 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                     theme="snow"
                     value={form.description || ""}
                     onChange={v => set("description", v)}
-                    modules={{ toolbar: [["bold","italic","underline"],[{list:"ordered"},{list:"bullet"}],[{indent:"-1"},{indent:"+1"}],["clean"]] }}
-                    style={{ minHeight: "80px" }}
+                    modules={{ toolbar: [["bold","italic","underline","strike"],[{list:"ordered"},{list:"bullet"}],[{indent:"-1"},{indent:"+1"}],["clean"]] }}
+                    formats={["bold","italic","underline","strike","list","bullet","indent"]}
+                    style={{ minHeight: "120px" }}
                   />
                 </div>
               </div>
@@ -448,7 +449,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                     theme="snow"
                     value={form.long_description || ""}
                     onChange={v => set("long_description", v)}
-                    modules={{ toolbar: [["bold","italic","underline"],[{list:"ordered"},{list:"bullet"}],[{indent:"-1"},{indent:"+1"}],["link"],["clean"]] }}
+                    modules={{ toolbar: [["bold","italic","underline","strike"],[{list:"ordered"},{list:"bullet"}],[{indent:"-1"},{indent:"+1"}],["link"],["clean"]] }}
+                    formats={["bold","italic","underline","strike","list","bullet","indent","link"]}
                     style={{ minHeight: "150px" }}
                   />
                 </div>
