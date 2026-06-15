@@ -211,26 +211,35 @@ Deno.serve(async (req) => {
       const vat_amount = Math.round(items.reduce((s, i) => s + (i.price * (i.qty || 1) * ((i.vat_rate || 20) / 100)), 0) * 100) / 100;
       const total = Math.round((subtotal + vat_amount) * 100) / 100;
 
-      // Get next invoice number (inline using service role — no user session available in scheduled context)
+      // Get next invoice number (inline using service role — no user session in scheduled context)
       let invoiceNumber = null;
       try {
         const sr = base44.asServiceRole;
-        const counterSettings = await sr.entities.AppSetting.filter({ key: 'invoice_counter' });
+        const [counterSettings, prefixSettings] = await Promise.all([
+          sr.entities.AppSetting.filter({ key: 'invoice_counter' }),
+          sr.entities.AppSetting.filter({ key: 'invoice_prefix' }),
+        ]);
+        const prefix = prefixSettings[0]?.value || 'INV';
         let currentNum = 0;
         if (counterSettings.length > 0) {
           currentNum = parseInt(counterSettings[0].value) || 0;
           await sr.entities.AppSetting.update(counterSettings[0].id, { value: String(currentNum + 1) });
         } else {
-          const allInvoices = await sr.entities.Invoice.list();
+          // Bootstrap from highest existing invoice number
+          const allInvoices = await sr.entities.Invoice.list('-created_date', 500);
           const numbers = allInvoices
-            .map(inv => { const m = inv.invoice_number?.match(/\d+$/); return m ? parseInt(m[0]) : 0; })
+            .map(inv => { const m = inv.invoice_number?.match(/(\d+)$/); return m ? parseInt(m[1]) : 0; })
             .filter(n => n > 0);
           currentNum = numbers.length > 0 ? Math.max(...numbers) : 0;
           await sr.entities.AppSetting.create({ key: 'invoice_counter', value: String(currentNum + 1), category: 'invoicing' });
         }
-        invoiceNumber = `INV${String(currentNum + 1).padStart(3, '0')}`;
+        invoiceNumber = `${prefix}${String(currentNum + 1).padStart(3, '0')}`;
       } catch (numErr) {
         console.error('Failed to get invoice number:', numErr.message);
+      }
+      if (!invoiceNumber) {
+        // Absolute fallback: timestamp-based number so invoice is never created without one
+        invoiceNumber = `INV${Date.now().toString().slice(-6)}`;
       }
 
       const newInvoice = {
