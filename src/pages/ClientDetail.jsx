@@ -189,22 +189,28 @@ export default function ClientDetail() {
         .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
       setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
 
-      await delay(200);
+      await delay(300);
 
-      // Load appointments
-      base44.entities.Appointment.filter({ client_id: cid }, "-start_time", 50).then(setAppointments).catch(() => {});
-
-      // Batch 3
-      const [schedules, contracts, creditsAv, creditsPa] = await Promise.all([
+      // Batch 3: schedules + contracts
+      const [schedules, contracts] = await Promise.all([
         base44.entities.RecurringSchedule.filter({ client_id: cid }, "-created_date"),
         base44.entities.Contract.filter({ client_id: cid }, "-created_date"),
-        base44.entities.ClientCredit.filter({ client_id: cid, status: "Available" }),
-        base44.entities.ClientCredit.filter({ client_id: cid, status: "Partially Used" }),
       ]);
       setRecurringSchedules(schedules);
       setContracts(contracts);
+
+      await delay(300);
+
+      // Batch 4: credits + appointments (lower priority)
+      const [creditsAv, creditsPa] = await Promise.all([
+        base44.entities.ClientCredit.filter({ client_id: cid, status: "Available" }),
+        base44.entities.ClientCredit.filter({ client_id: cid, status: "Partially Used" }),
+      ]);
       const credit = [...creditsAv, ...creditsPa].reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
       setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
+
+      // Appointments last — non-critical
+      base44.entities.Appointment.filter({ client_id: cid }, "-start_time", 50).then(setAppointments).catch(() => {});
     };
 
     loadData();
