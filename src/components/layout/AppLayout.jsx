@@ -36,7 +36,7 @@ const defaultNavItems = [
   { path: "/recurring", icon: RefreshCw, label: "Recurring", moduleKey: "recurring" },
   { path: "/reports", icon: BarChart2, label: "Reports", moduleKey: "reports" },
   { path: "/calendar", icon: CalendarDays, label: "Calendar", moduleKey: "calendar" },
-  { path: "/vendors", icon: Truck, label: "Vendors", moduleKey: "vendors" },
+  { path: "/vendors", icon: Truck, label: "Suppliers", moduleKey: "vendors" },
   { path: "/campaigns", icon: Mail, label: "Campaigns", moduleKey: "campaigns" },
   { path: "/ai-analyst", icon: Brain, label: "AI Analyst", moduleKey: "ai_analyst" },
   { path: "/stock-control", icon: PackageSearch, label: "Stock Control", moduleKey: "products" },

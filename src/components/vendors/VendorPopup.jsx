@@ -107,7 +107,7 @@ export default function VendorPopup({ vendor, onClose }) {
           )}
 
           {(vendor.contacts || []).length === 0 && !vendor.phone && !vendor.website && !vendor.notes && (
-            <p className="text-sm text-muted-foreground text-center py-4">No additional details recorded for this vendor.</p>
+            <p className="text-sm text-muted-foreground text-center py-4">No additional details recorded for this supplier.</p>
           )}
         </div>
       </div>

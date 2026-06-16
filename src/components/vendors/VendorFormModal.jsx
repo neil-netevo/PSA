@@ -53,11 +53,11 @@ export default function VendorFormModal({ vendor, onClose, onSave }) {
       <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0">
         <DialogHeader className="p-4 border-b border-border flex-shrink-0">
           <div className="flex items-center justify-between">
-            <DialogTitle>{vendor ? "Edit Vendor" : "Add Vendor"}</DialogTitle>
+            <DialogTitle>{vendor ? "Edit Supplier" : "Add Supplier"}</DialogTitle>
             <div className="flex items-center gap-2">
               <Button variant="outline" onClick={onClose}>Cancel</Button>
               <Button onClick={save} disabled={saving || !form.name.trim()} className="bg-blue-600 hover:bg-blue-700 text-white">
-                {saving ? "Saving..." : "Save Vendor"}
+                {saving ? "Saving..." : "Save Supplier"}
               </Button>
             </div>
           </div>
@@ -69,7 +69,7 @@ export default function VendorFormModal({ vendor, onClose, onSave }) {
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Basic Information</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="md:col-span-2">
-                <label className="text-xs text-muted-foreground mb-1 block">Vendor Name *</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Supplier Name *</label>
                 <Input value={form.name || ""} onChange={e => set("name", e.target.value)} className="text-sm" placeholder="e.g. Tech Components Ltd" />
               </div>
               <div>
@@ -78,7 +78,7 @@ export default function VendorFormModal({ vendor, onClose, onSave }) {
                   {VENDOR_TYPES.map(t => <option key={t}>{t}</option>)}
                 </select>
               </div>
-              {field("Account Number", "account_number", "Your account ref with vendor")}
+              {field("Account Number", "account_number", "Your account ref with supplier")}
               {field("Website", "website", "https://example.com")}
               {field("Main Phone", "phone", "e.g. 01234 567890")}
             </div>

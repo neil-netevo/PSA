@@ -17,7 +17,7 @@ export default function Vendors() {
   const [expanded, setExpanded] = useState({});
   const [labelVendor, setLabelVendor] = useState(null);
 
-  const VENDOR_TYPES = ["All", "Vendor", "Manufacturer", "Distributor", "Service Provider", "Other"];
+  const VENDOR_TYPES = ["All", "Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
   const SUPPLIER_TYPES = ["All", "Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
   const TYPES = tab === "vendors" ? VENDOR_TYPES : SUPPLIER_TYPES;
 
@@ -33,7 +33,7 @@ export default function Vendors() {
   };
 
   const deleteVendor = async (id) => {
-    if (!confirm("Delete this vendor?")) return;
+    if (!confirm("Delete this supplier?")) return;
     await base44.entities.Vendor.delete(id);
     setVendors(prev => prev.filter(v => v.id !== id));
   };
@@ -72,11 +72,11 @@ export default function Vendors() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-foreground">Vendors & Suppliers</h1>
+          <h1 className="text-xl font-bold text-foreground">Suppliers</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{filtered.length} record{filtered.length !== 1 ? "s" : ""}</p>
         </div>
         <Button className="bg-primary hover:bg-primary/90 gap-2" onClick={() => { setEditing(null); setShowModal(true); }}>
-          <Plus className="h-4 w-4" /> Add {tab === "vendors" ? "Vendor" : "Supplier"}
+          <Plus className="h-4 w-4" /> Add Supplier
         </Button>
       </div>
 
@@ -84,11 +84,11 @@ export default function Vendors() {
       <div className="flex gap-1 mb-4 border-b border-border">
         <button onClick={() => { setTab("vendors"); setFilterType("All"); }}
          className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${tab === "vendors" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-          Vendors
+          Suppliers
         </button>
         <button onClick={() => { setTab("suppliers"); setFilterType("All"); }}
          className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${tab === "suppliers" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-          Suppliers
+          Parts Suppliers
         </button>
       </div>
 
@@ -96,7 +96,7 @@ export default function Vendors() {
       <div className="flex flex-wrap gap-3 mb-5">
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Search vendors..." value={search} onChange={e => setSearch(e.target.value)} />
+          <Input className="pl-9" placeholder="Search suppliers..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         <div className="flex gap-1 flex-wrap">
           {TYPES.map(t => (
@@ -112,8 +112,8 @@ export default function Vendors() {
       <div className="space-y-3">
         {filtered.length === 0 && (
           <div className="text-center py-16 text-muted-foreground">
-            <p className="text-lg font-medium">No vendors found</p>
-            <p className="text-sm mt-1">Add your first vendor to get started</p>
+            <p className="text-lg font-medium">No suppliers found</p>
+            <p className="text-sm mt-1">Add your first supplier to get started</p>
           </div>
         )}
         {filtered.map(vendor => (
