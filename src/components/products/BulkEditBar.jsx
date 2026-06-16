@@ -6,6 +6,7 @@ const BOOL_FIELDS = [
   { key: "is_active",       label: "Active",          color: "text-green-700" },
   { key: "disabled",        label: "Disabled",        color: "text-orange-600" },
   { key: "maintain_stock",  label: "Maintain Stock",  color: "text-cyan-700" },
+  { key: "taxable",         label: "Taxable",         color: "text-amber-700" },
   { key: "can_be_asset",    label: "Can be Asset",    color: "text-violet-700" },
   { key: "can_be_rmm",     label: "Can be RMM",      color: "text-indigo-700" },
 ];
