@@ -27,7 +27,7 @@ export default function Vendors() {
 
   const load = async () => {
     setLoading(true);
-    const data = await base44.entities.Vendor.list("-created_date");
+    const data = await base44.entities.Vendor.list("-created_date", 500);
     setVendors(data);
     setLoading(false);
   };
