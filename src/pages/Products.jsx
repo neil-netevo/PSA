@@ -94,11 +94,9 @@ export default function Products() {
 
   // Sequential batch update to avoid rate limits
   const batchUpdate = async (ids, patch) => {
-    const BATCH = 5;
-    for (let i = 0; i < ids.length; i += BATCH) {
-      const chunk = ids.slice(i, i + BATCH);
-      await Promise.all(chunk.map(id => base44.entities.Product.update(id, patch)));
-      if (i + BATCH < ids.length) await new Promise(r => setTimeout(r, 300));
+    for (const id of ids) {
+      await base44.entities.Product.update(id, patch);
+      await new Promise(r => setTimeout(r, 400));
     }
   };
 
