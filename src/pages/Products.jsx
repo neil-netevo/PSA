@@ -74,6 +74,7 @@ export default function Products() {
   const [tagFilter, setTagFilter] = useState("");
   const [availableProductTags, setAvailableProductTags] = useState([]);
   const [flagFilters, setFlagFilters] = useState([]); // array of flag keys
+  const [flagFilterMode, setFlagFilterMode] = useState("include"); // "include" | "exclude"
   const [showFlagDropdown, setShowFlagDropdown] = useState(false);
   const flagDropdownRef = useRef(null);
   const [showVatInc, setShowVatInc] = useState(false);
@@ -327,7 +328,11 @@ export default function Products() {
     .filter(p => typeFilter === "All" || p.product_type === typeFilter)
     .filter(p => !inStockOnly || (p.stock_quantity > 0))
     .filter(p => !tagFilter || (p.tags || []).includes(tagFilter))
-    .filter(p => flagFilters.length === 0 || flagFilters.every(f => p[f] === true))
+    .filter(p => {
+      if (flagFilters.length === 0) return true;
+      if (flagFilterMode === "exclude") return flagFilters.every(f => !p[f]);
+      return flagFilters.every(f => p[f] === true);
+    })
     .sort((a, b) => {
       const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
       if (typeof av === "number") return sortDir === "asc" ? av - bv : bv - av;
@@ -529,13 +534,23 @@ export default function Products() {
         <div className="relative flex-shrink-0" ref={flagDropdownRef}>
           <button
             onClick={() => setShowFlagDropdown(v => !v)}
-            className={`flex items-center gap-1.5 rounded-lg border text-xs px-3 py-1.5 h-9 transition-colors ${flagFilters.length > 0 ? "border-primary bg-primary/10 text-primary" : "border-border bg-muted text-muted-foreground hover:text-foreground"}`}
+            className={`flex items-center gap-1.5 rounded-lg border text-xs px-3 py-1.5 h-9 transition-colors ${flagFilters.length > 0 ? flagFilterMode === "exclude" ? "border-red-400 bg-red-50 text-red-600" : "border-primary bg-primary/10 text-primary" : "border-border bg-muted text-muted-foreground hover:text-foreground"}`}
           >
-            Flags{flagFilters.length > 0 ? ` (${flagFilters.length})` : ""}
+            Flags{flagFilters.length > 0 ? ` ${flagFilterMode === "exclude" ? "NOT" : "HAS"} (${flagFilters.length})` : ""}
             <ChevronDown className="h-3 w-3" />
           </button>
           {showFlagDropdown && (
-            <div className="absolute left-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl min-w-44 py-1">
+            <div className="absolute left-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl min-w-48 py-1">
+              <div className="flex gap-1 px-3 py-2 border-b border-border">
+                <button onClick={() => setFlagFilterMode("include")}
+                  className={`flex-1 text-xs px-2 py-1 rounded font-medium transition-colors ${flagFilterMode === "include" ? "bg-primary text-white" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
+                  Has flags
+                </button>
+                <button onClick={() => setFlagFilterMode("exclude")}
+                  className={`flex-1 text-xs px-2 py-1 rounded font-medium transition-colors ${flagFilterMode === "exclude" ? "bg-red-500 text-white" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
+                  Missing flags
+                </button>
+              </div>
               {[
                 { key: "is_active", label: "✅ Active" },
                 { key: "maintain_stock", label: "📦 Stock Tracked" },
