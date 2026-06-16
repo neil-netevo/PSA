@@ -17,6 +17,7 @@ import { recordWindowStore } from "@/lib/recordWindowStore";
 import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 import AssetFormModal from "@/components/assets/AssetFormModal";
+import AccountsContactCard from "@/components/clients/AccountsContactCard";
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -838,30 +839,17 @@ export default function ClientDetail() {
                 ) : null}
                 {contacts.length > 0 && (
                   <div>
-                    <p className="text-xs text-muted-foreground mb-1">Client Contact</p>
-                    {contacts.length === 1 ? (
-                      <div className="flex items-center gap-1.5 text-sm text-foreground">
-                        <User className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                        <span>{[contacts[0].first_name, contacts[0].last_name].filter(Boolean).join(" ")}</span>
-                        {contacts[0].job_title && <span className="text-xs text-muted-foreground">· {contacts[0].job_title}</span>}
-                      </div>
-                    ) : (
-                      <select
-                        className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2 py-1.5 h-8"
-                        defaultValue=""
-                        onChange={e => {
-                          const c = contacts.find(c => c.id === e.target.value);
-                          if (c) window.open(`/clients/${id}/contacts/${c.id}`, "_self");
-                        }}
-                      >
-                        <option value="" disabled>Select a contact…</option>
-                        {contacts.map(c => (
-                          <option key={c.id} value={c.id}>
-                            {[c.first_name, c.last_name].filter(Boolean).join(" ")}{c.job_title ? ` · ${c.job_title}` : ""}
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                    <p className="text-xs text-muted-foreground mb-1">Primary Contact</p>
+                    {(() => {
+                      const primary = contacts.find(c => c.is_primary) || contacts[0];
+                      return (
+                        <div className="flex items-center gap-1.5 text-sm text-foreground">
+                          <User className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                          <span>{[primary.first_name, primary.last_name].filter(Boolean).join(" ")}</span>
+                          {primary.job_title && <span className="text-xs text-muted-foreground">· {primary.job_title}</span>}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
                 <div>
@@ -1041,6 +1029,14 @@ export default function ClientDetail() {
                 )}
               </div>
             </div>
+
+            {/* Accounts Contact */}
+            <AccountsContactCard
+              client={client}
+              contacts={contacts}
+              onContactsChanged={() => base44.entities.ClientContact.filter({ client_id: client.id }, "-created_date").then(setContacts)}
+              onClientUpdated={(updates) => setClient(prev => ({ ...prev, ...updates }))}
+            />
 
             {/* Notes */}
             <div className="bg-card border border-border rounded-xl p-4 md:col-span-2">

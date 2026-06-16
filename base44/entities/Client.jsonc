@@ -93,6 +93,10 @@
       "type": "string",
       "title": "Parent Client (for families/subsidiaries)"
     },
+    "accounts_contact_id": {
+      "type": "string",
+      "title": "Accounts Contact"
+    },
     "quote_contact_name": {
       "type": "string",
       "title": "Quote Contact Name"
