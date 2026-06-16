@@ -280,13 +280,46 @@ export default function InvoiceDetail() {
   };
 
   const sendEmail = async () => {
-    if (!invoice || !client?.email) {
-      alert("No email address found for client");
+    if (!invoice || !client) {
+      alert("No client found for this invoice");
       return;
     }
     setSaving(true);
 
-    // Load company name from settings
+    // Resolve email: accounts contact → primary contact → client email
+    let emailTo = client.email || "";
+    let recipientName = client.company_name;
+    if (client.accounts_contact_id) {
+      const contacts = await base44.entities.ClientContact.filter({ client_id: client.id }).catch(() => []);
+      const accountsContact = contacts.find(c => c.id === client.accounts_contact_id);
+      if (accountsContact?.email) {
+        emailTo = accountsContact.email;
+        recipientName = [accountsContact.first_name, accountsContact.last_name].filter(Boolean).join(" ") || client.company_name;
+      } else {
+        // Fall back to primary contact
+        const primary = contacts.find(c => c.is_primary) || contacts[0];
+        if (primary?.email) {
+          emailTo = primary.email;
+          recipientName = [primary.first_name, primary.last_name].filter(Boolean).join(" ") || client.company_name;
+        }
+      }
+    } else {
+      // No accounts contact set — try primary contact first
+      const contacts = await base44.entities.ClientContact.filter({ client_id: client.id }).catch(() => []);
+      const primary = contacts.find(c => c.is_primary);
+      if (primary?.email) {
+        emailTo = primary.email;
+        recipientName = [primary.first_name, primary.last_name].filter(Boolean).join(" ") || client.company_name;
+      }
+    }
+
+    if (!emailTo) {
+      setSaving(false);
+      alert("No email address found for this client or their contacts");
+      return;
+    }
+
+    // Load company settings
     const companySettings = await base44.entities.AppSetting.filter({ category: "company" }).catch(() => []);
     const companyMap = {};
     companySettings.forEach(s => { companyMap[s.key] = s.value; });
@@ -301,17 +334,14 @@ export default function InvoiceDetail() {
     const formatUKDate = (dateStr) => {
       if (!dateStr) return "Immediate";
       const d = new Date(dateStr);
-      const day = String(d.getDate()).padStart(2, '0');
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const year = d.getFullYear();
-      return `${day}-${month}-${year}`;
+      return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
     };
     
     await base44.functions.invoke('sendInvoiceEmail', {
-      to: client.email,
+      to: emailTo,
       from_name: companyName,
       subject: `Invoice #${invoice.invoice_number} from ${companyName}`,
-      body: `Dear ${client.company_name},\n\nPlease find attached your invoice #${invoice.invoice_number} for £${(invoice.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(invoice.due_date)}\n\nThank you for your business.\n\n${companyName}`,
+      body: `Dear ${recipientName},\n\nPlease find attached your invoice #${invoice.invoice_number} for £${(invoice.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(invoice.due_date)}\n\nThank you for your business.\n\n${companyName}`,
       pdf_url: file_url
     });
     
@@ -321,7 +351,7 @@ export default function InvoiceDetail() {
     }
     
     setSaving(false);
-    alert("Invoice email sent with PDF!");
+    alert(`Invoice email sent to ${emailTo}`);
   };
 
   const cloneInvoice = async () => {
