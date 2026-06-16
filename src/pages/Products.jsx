@@ -73,7 +73,9 @@ export default function Products() {
   const [inStockOnly, setInStockOnly] = useState(false);
   const [tagFilter, setTagFilter] = useState("");
   const [availableProductTags, setAvailableProductTags] = useState([]);
-  const [flagFilter, setFlagFilter] = useState(""); // "" | "is_active" | "maintain_stock" | "taxable" | "can_be_asset" | "can_be_rmm"
+  const [flagFilters, setFlagFilters] = useState([]); // array of flag keys
+  const [showFlagDropdown, setShowFlagDropdown] = useState(false);
+  const flagDropdownRef = useRef(null);
   const [showVatInc, setShowVatInc] = useState(false);
   const [importStatus, setImportStatus] = useState(null); // { total, done, errors, errorLog }
   const [vendorPopup, setVendorPopup] = useState(null);
@@ -247,6 +249,7 @@ export default function Products() {
   useEffect(() => {
     const handler = (e) => {
       if (hideCatRef.current && !hideCatRef.current.contains(e.target)) setShowHideCatDropdown(false);
+      if (flagDropdownRef.current && !flagDropdownRef.current.contains(e.target)) setShowFlagDropdown(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -324,7 +327,7 @@ export default function Products() {
     .filter(p => typeFilter === "All" || p.product_type === typeFilter)
     .filter(p => !inStockOnly || (p.stock_quantity > 0))
     .filter(p => !tagFilter || (p.tags || []).includes(tagFilter))
-    .filter(p => !flagFilter || p[flagFilter] === true)
+    .filter(p => flagFilters.length === 0 || flagFilters.every(f => p[f] === true))
     .sort((a, b) => {
       const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
       if (typeof av === "number") return sortDir === "asc" ? av - bv : bv - av;
@@ -523,15 +526,39 @@ export default function Products() {
             {availableProductTags.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
         )}
-        <select value={flagFilter} onChange={e => setFlagFilter(e.target.value)}
-          className={`rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9 flex-shrink-0 ${flagFilter ? "border-primary text-primary" : ""}`}>
-          <option value="">All Flags</option>
-          <option value="is_active">✅ Active Only</option>
-          <option value="maintain_stock">📦 Stock Tracked</option>
-          <option value="taxable">🏷️ Taxable</option>
-          <option value="can_be_asset">🖥️ Can be Asset</option>
-          <option value="can_be_rmm">⚙️ RMM Managed</option>
-        </select>
+        <div className="relative flex-shrink-0" ref={flagDropdownRef}>
+          <button
+            onClick={() => setShowFlagDropdown(v => !v)}
+            className={`flex items-center gap-1.5 rounded-lg border text-xs px-3 py-1.5 h-9 transition-colors ${flagFilters.length > 0 ? "border-primary bg-primary/10 text-primary" : "border-border bg-muted text-muted-foreground hover:text-foreground"}`}
+          >
+            Flags{flagFilters.length > 0 ? ` (${flagFilters.length})` : ""}
+            <ChevronDown className="h-3 w-3" />
+          </button>
+          {showFlagDropdown && (
+            <div className="absolute left-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl min-w-44 py-1">
+              {[
+                { key: "is_active", label: "✅ Active" },
+                { key: "maintain_stock", label: "📦 Stock Tracked" },
+                { key: "taxable", label: "🏷️ Taxable" },
+                { key: "can_be_asset", label: "🖥️ Can be Asset" },
+                { key: "can_be_rmm", label: "⚙️ RMM Managed" },
+              ].map(({ key, label }) => (
+                <label key={key} className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted cursor-pointer text-sm">
+                  <input type="checkbox" className="rounded"
+                    checked={flagFilters.includes(key)}
+                    onChange={() => setFlagFilters(prev => prev.includes(key) ? prev.filter(f => f !== key) : [...prev, key])}
+                  />
+                  <span className={flagFilters.includes(key) ? "text-foreground font-medium" : "text-muted-foreground"}>{label}</span>
+                </label>
+              ))}
+              {flagFilters.length > 0 && (
+                <button onClick={() => setFlagFilters([])} className="w-full text-left px-3 py-1.5 text-xs text-red-500 hover:bg-muted border-t border-border mt-1">
+                  Clear all
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         {/* Hide categories dropdown */}
         {l1CatsRaw.length > 0 && (
           <div className="relative flex-shrink-0" ref={hideCatRef}>
