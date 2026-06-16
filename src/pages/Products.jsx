@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2, Copy, EyeOff } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2, Copy, EyeOff, CheckCircle, Layers, Receipt, Cpu, Monitor, Wrench } from "lucide-react";
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,7 @@ const DEFAULT_PRODUCT_COLUMNS = [
   { key: "sell_price", label: "Price", width: 90 },
   { key: "cost_price", label: "Cost", width: 90, visible: false },
   { key: "stock_quantity", label: "Stock", width: 80 },
+  { key: "flags", label: "Flags", width: 130 },
   { key: "vendor", label: "Vendor", width: 120, visible: false },
   { key: "location", label: "Location", width: 120, visible: false },
   { key: "is_active", label: "Active", width: 70, visible: false },
@@ -634,9 +635,9 @@ export default function Products() {
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
               {visibleColumns.map(col => (
                 <ResizableTh key={col.key} width={col.width} onWidthChange={w => setWidth(col.key, w)}
-                  onClick={col.key !== "photo" ? () => handleSort(col.key) : undefined}
-                  className={col.key !== "photo" ? "cursor-pointer hover:text-foreground" : ""}>
-                  {col.key !== "photo" ? <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span> : ""}
+                  onClick={!["photo","flags"].includes(col.key) ? () => handleSort(col.key) : undefined}
+                  className={!["photo","flags"].includes(col.key) ? "cursor-pointer hover:text-foreground" : ""}>
+                  {!["photo","flags"].includes(col.key) ? <span className="flex items-center gap-1">{col.label} <SortIcon field={col.key} /></span> : col.key === "flags" ? <span className="text-xs">{col.label}</span> : ""}
                 </ResizableTh>
               ))}
             </tr>
@@ -679,6 +680,27 @@ export default function Products() {
                   if (col.key === "stock_quantity") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className={`font-medium ${p.stock_quantity <= (p.min_stock_level || 0) ? "text-red-500" : "text-foreground"}`}>{p.stock_quantity || 0}</span></td>;
                   if (col.key === "vendor") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.vendor || "-"}</td>;
                   if (col.key === "location") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.location || "-"}</td>;
+                  if (col.key === "flags") return (
+                    <td key={col.key} style={style} className={`px-3 ${py}`} onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center gap-1">
+                        <span title={p.is_active ? "Active" : "Inactive"}>
+                          <CheckCircle className={`h-3.5 w-3.5 ${p.is_active ? "text-green-500" : "text-slate-300"}`} />
+                        </span>
+                        <span title={p.maintain_stock ? "Stock Tracked" : "No Stock Tracking"}>
+                          <Layers className={`h-3.5 w-3.5 ${p.maintain_stock ? "text-blue-500" : "text-slate-300"}`} />
+                        </span>
+                        <span title={p.taxable ? "Taxable" : "Not Taxable"}>
+                          <Receipt className={`h-3.5 w-3.5 ${p.taxable ? "text-amber-500" : "text-slate-300"}`} />
+                        </span>
+                        <span title={p.can_be_asset ? "Can be Asset" : "Not an Asset"}>
+                          <Monitor className={`h-3.5 w-3.5 ${p.can_be_asset ? "text-purple-500" : "text-slate-300"}`} />
+                        </span>
+                        <span title={p.can_be_rmm ? "RMM Managed" : "Not RMM"}>
+                          <Cpu className={`h-3.5 w-3.5 ${p.can_be_rmm ? "text-cyan-500" : "text-slate-300"}`} />
+                        </span>
+                      </div>
+                    </td>
+                  );
                   if (col.key === "is_active") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className={`text-xs font-medium ${p.is_active ? "text-green-600" : "text-red-500"}`}>{p.is_active ? "Yes" : "No"}</span></td>;
                   if (col.key === "last_ordered_date") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground text-xs truncate`}>{p.last_ordered_date ? new Date(p.last_ordered_date).toLocaleDateString('en-GB') : "-"}</td>;
                   return <td key={col.key} style={style} className={`px-4 ${py} text-xs text-muted-foreground truncate`}>{String(p[col.key] ?? "-")}</td>;
