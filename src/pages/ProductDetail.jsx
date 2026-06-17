@@ -98,6 +98,35 @@ export default function ProductDetail() {
   };
 
   const [generatingShortDesc, setGeneratingShortDesc] = useState(false);
+  const [scrapingWeb, setScrapingWeb] = useState(false);
+
+  const scrapeFromWeb = async () => {
+    // Find preferred supplier URL first, else fall back to identifiers
+    const preferredSupplier = (product.suppliers || []).find(s => s.is_preferred && s.url) || (product.suppliers || []).find(s => s.url);
+    const supplierUrl = preferredSupplier?.url || product.pdf || "";
+
+    setScrapingWeb(true);
+    try {
+      const payload = supplierUrl
+        ? { url: supplierUrl }
+        : { barcode: product.barcode || "", sku: product.sku || "", name: product.name || "" };
+
+      const res = await base44.functions.invoke('scrapeProductUrl', payload);
+      const data = res.data?.data;
+      if (!data) { alert("No data returned from scrape."); return; }
+
+      setProduct(p => ({
+        ...p,
+        ...(data.product_name && !p.name ? { name: data.product_name } : {}),
+        ...(data.description ? { description: data.description } : {}),
+        ...(data.photo_url && !p.photo_url ? { photo_url: data.photo_url } : {}),
+        ...(data.cost_price && !p.cost_price ? { cost_price: data.cost_price } : {}),
+      }));
+    } catch (e) {
+      alert("Scrape failed: " + e.message);
+    }
+    setScrapingWeb(false);
+  };
 
   const handlePrintProductSheet = () => {
     const cat = categories.find(c => c.id === product.category_id);
@@ -291,7 +320,13 @@ export default function ProductDetail() {
                       <Image className="h-8 w-8 text-muted-foreground" />
                     </div>
                   )}
-                  <Input value={product.photo_url || ""} onChange={e => setProduct(p => ({ ...p, photo_url: e.target.value }))} placeholder="Photo URL" className="h-8 text-sm" />
+                  <div className="flex gap-1.5">
+                    <Input value={product.photo_url || ""} onChange={e => setProduct(p => ({ ...p, photo_url: e.target.value }))} placeholder="Photo URL" className="h-8 text-sm flex-1" />
+                    <Button size="sm" variant="outline" onClick={scrapeFromWeb} disabled={scrapingWeb || (!product.name && !product.barcode && !product.sku)} className="h-8 text-xs gap-1 flex-shrink-0 whitespace-nowrap" title="Scrape product data from supplier website using URL, barcode, SKU or name">
+                      {scrapingWeb ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
+                      {scrapingWeb ? "Scraping..." : "Scrape Web"}
+                    </Button>
+                  </div>
                 </div>
 
                 {/* Right: Product ID, SKU, Barcode + Settings */}
