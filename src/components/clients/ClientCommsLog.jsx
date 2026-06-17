@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp } from "lucide-react";
+import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Pencil, TicketCheck } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { useNavigate } from "react-router-dom";
 
 const CHANNEL_ICONS = {
   Email: Mail,
@@ -176,13 +177,53 @@ function LogForm({ clientId, onSave, onCancel }) {
   );
 }
 
+/* ── Edit Panel ── */
+function EditPanel({ log, onDone }) {
+  const [subject, setSubject] = useState(log.subject || "");
+  const [body, setBody] = useState(log.body || "");
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    await base44.entities.ClientCommsLog.update(log.id, { subject, body });
+    setSaving(false);
+    onDone();
+  };
+
+  return (
+    <div className="mt-3 pt-3 border-t border-border space-y-2">
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+        <Pencil className="h-3.5 w-3.5" /> Edit Content
+      </p>
+      <div>
+        <label className="text-xs text-muted-foreground mb-1 block">Subject</label>
+        <Input value={subject} onChange={e => setSubject(e.target.value)} className="text-sm" />
+      </div>
+      <div>
+        <label className="text-xs text-muted-foreground mb-1 block">Body</label>
+        <textarea value={body} onChange={e => setBody(e.target.value)} rows={8}
+          className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-y font-mono text-xs" />
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" className="h-7 text-xs bg-blue-600 hover:bg-blue-700" disabled={saving} onClick={save}>
+          {saving ? "Saving..." : "Save"}
+        </Button>
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onDone}>Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
 export default function ClientCommsLogTab({ clientId }) {
+  const navigate = useNavigate();
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [channelFilter, setChannelFilter] = useState("All");
   const [expandedBody, setExpandedBody] = useState({});
   const [reassigningId, setReassigningId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [creatingTicketId, setCreatingTicketId] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -192,6 +233,41 @@ export default function ClientCommsLogTab({ clientId }) {
   };
 
   useEffect(() => { load(); }, [clientId]);
+
+  const createTicketFromComms = async (log) => {
+    setCreatingTicketId(log.id);
+    try {
+      const settings = await base44.entities.AppSetting.filter({ key: "ticket_number_prefix" });
+      const prefix = settings[0]?.value || "T";
+      const recent = await base44.entities.Ticket.list("-created_date", 500);
+      const nums = recent.map(t => parseInt((t.ticket_number || "").replace(/\D/g, ""), 10)).filter(n => !isNaN(n));
+      const next = nums.length > 0 ? Math.max(...nums) + 1 : 1;
+      const ticket_number = `${prefix}${String(next).padStart(4, "0")}`;
+
+      const ticket = await base44.entities.Ticket.create({
+        client_id: log.client_id || clientId,
+        ticket_number,
+        title: log.subject || `${log.channel} from ${log.contact_name || "client"}`,
+        description: log.body || "",
+        status: "Open",
+        priority: "Normal",
+        source: log.channel === "SMS" ? "SMS" : "Email",
+      });
+
+      // Add the comms body as a note
+      await base44.entities.TicketNote.create({
+        ticket_id: ticket.id,
+        content: `📧 Created from ${log.channel}:\n\n${log.body || ""}`,
+        note_type: "public",
+        is_public: true,
+        author_name: log.contact_name || "Client",
+      });
+
+      navigate(`/tickets/${ticket.id}`);
+    } finally {
+      setCreatingTicketId(null);
+    }
+  };
 
   const filtered = channelFilter === "All" ? logs : logs.filter(l => l.channel === channelFilter);
 
@@ -241,7 +317,9 @@ export default function ClientCommsLogTab({ clientId }) {
             const color = CHANNEL_COLORS[log.channel] || CHANNEL_COLORS.Other;
             const isExpanded = expandedBody[log.id];
             const isReassigning = reassigningId === log.id;
+            const isEditing = editingId === log.id;
             const bodyLong = log.body && log.body.length > 200;
+            const canMakeTicket = log.channel === "Email" || log.channel === "SMS";
 
             return (
               <div key={log.id} className="bg-card border border-border rounded-lg p-4 hover:bg-muted/30 transition-colors">
@@ -296,12 +374,29 @@ export default function ClientCommsLogTab({ clientId }) {
                       </div>
                     )}
 
-                    {/* Reassign button — always shown for inbound auto-emails */}
-                    {isAutoEmail(log) && !isReassigning && (
-                      <button onClick={() => setReassigningId(log.id)}
-                        className="mt-2 text-xs text-blue-600 hover:underline flex items-center gap-1">
-                        <UserPlus className="h-3 w-3" /> Reassign to different client / ticket
-                      </button>
+                    {/* Action buttons */}
+                    {!isReassigning && !isEditing && (
+                      <div className="flex flex-wrap items-center gap-3 mt-2">
+                        {isAutoEmail(log) && (
+                          <button onClick={() => setReassigningId(log.id)}
+                            className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                            <UserPlus className="h-3 w-3" /> Reassign
+                          </button>
+                        )}
+                        <button onClick={() => { setEditingId(log.id); setReassigningId(null); }}
+                          className="text-xs text-amber-600 hover:underline flex items-center gap-1">
+                          <Pencil className="h-3 w-3" /> Edit
+                        </button>
+                        {canMakeTicket && (
+                          <button
+                            onClick={() => createTicketFromComms(log)}
+                            disabled={creatingTicketId === log.id}
+                            className="text-xs text-green-600 hover:underline flex items-center gap-1 disabled:opacity-50">
+                            <TicketCheck className="h-3 w-3" />
+                            {creatingTicketId === log.id ? "Creating..." : "New Ticket"}
+                          </button>
+                        )}
+                      </div>
                     )}
 
                     {/* Inline reassign panel */}
@@ -309,6 +404,14 @@ export default function ClientCommsLogTab({ clientId }) {
                       <ReassignPanel
                         log={log}
                         onDone={() => { setReassigningId(null); load(); }}
+                      />
+                    )}
+
+                    {/* Inline edit panel */}
+                    {isEditing && (
+                      <EditPanel
+                        log={log}
+                        onDone={() => { setEditingId(null); load(); }}
                       />
                     )}
                   </div>
