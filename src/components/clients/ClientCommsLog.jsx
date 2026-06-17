@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Search } from "lucide-react";
+import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp } from "lucide-react";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 const CHANNEL_ICONS = {
   Email: Mail,
@@ -26,77 +27,32 @@ const sel = "w-full rounded-md bg-background border border-input text-foreground
 
 /* ── Reassign Panel ── */
 function ReassignPanel({ log, onDone }) {
-  const [allClients, setAllClients] = useState([]);
-  const [search, setSearch] = useState("");
   const [selectedClient, setSelectedClient] = useState(null);
   const [openTickets, setOpenTickets] = useState([]);
   const [selectedTicketId, setSelectedTicketId] = useState("");
   const [saving, setSaving] = useState(false);
   const [loadingTickets, setLoadingTickets] = useState(false);
-  const [showNewClient, setShowNewClient] = useState(false);
-  const [newClientName, setNewClientName] = useState("");
-  const [newClientEmail, setNewClientEmail] = useState("");
-  const [newClientPhone, setNewClientPhone] = useState("");
-  const [creatingClient, setCreatingClient] = useState(false);
 
-  useEffect(() => {
-    base44.entities.Client.list('company_name', 2000).then(setAllClients).catch(() => {});
-  }, []);
-
-  const results = search.trim()
-    ? allClients.filter(c => {
-        const q = search.toLowerCase();
-        return (
-          c.company_name?.toLowerCase().includes(q) ||
-          c.first_name?.toLowerCase().includes(q) ||
-          c.last_name?.toLowerCase().includes(q) ||
-          c.email?.toLowerCase().includes(q) ||
-          c.phone?.includes(q) ||
-          c.mobile?.includes(q)
-        );
-      }).slice(0, 8)
-    : [];
-
-  const selectClient = async (client) => {
+  const handleClientSelect = async (client) => {
     setSelectedClient(client);
-    setSearch(client.company_name);
     setSelectedTicketId("");
+    if (!client) { setOpenTickets([]); return; }
     setLoadingTickets(true);
     try {
       const tickets = await base44.entities.Ticket.filter({ client_id: client.id });
-      const open = tickets.filter(t => !['Closed', 'Resolved', 'Cancelled', 'Complete', 'Completed'].includes(t.status));
-      setOpenTickets(open);
+      setOpenTickets(tickets.filter(t => !['Closed', 'Resolved', 'Cancelled', 'Complete', 'Completed'].includes(t.status)));
     } catch {}
     setLoadingTickets(false);
-  };
-
-  const createNewClient = async () => {
-    if (!newClientName.trim()) return;
-    setCreatingClient(true);
-    const client = await base44.entities.Client.create({
-      company_name: newClientName.trim(),
-      email: newClientEmail.trim() || undefined,
-      phone: newClientPhone.trim() || undefined,
-      client_type: 'Retail',
-      status: 'Active',
-    });
-    setAllClients(prev => [...prev, client]);
-    await selectClient(client);
-    setShowNewClient(false);
-    setCreatingClient(false);
   };
 
   const save = async () => {
     if (!selectedClient) return;
     setSaving(true);
-    const updates = {
+    await base44.entities.ClientCommsLog.update(log.id, {
       client_id: selectedClient.id,
       related_entity_type: selectedTicketId ? 'Ticket' : log.related_entity_type,
       related_entity_id: selectedTicketId || log.related_entity_id,
-    };
-    await base44.entities.ClientCommsLog.update(log.id, updates);
-
-    // If a ticket was selected, also add a ticket note
+    });
     if (selectedTicketId) {
       await base44.entities.TicketNote.create({
         ticket_id: selectedTicketId,
@@ -116,80 +72,25 @@ function ReassignPanel({ log, onDone }) {
         <UserPlus className="h-3.5 w-3.5" /> Reassign to Client
       </p>
 
-      {/* Client search */}
-      <div className="relative">
-        <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={e => { setSearch(e.target.value); setSelectedClient(null); }}
-            placeholder="Search clients by name, email, phone..."
-            className="w-full rounded-md bg-background border border-input text-foreground text-xs pl-8 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
-          />
-        </div>
-        {results.length > 0 && !selectedClient && (
-          <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-border rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
-            {results.map(c => (
-              <button key={c.id} onClick={() => selectClient(c)}
-                className="w-full text-left px-3 py-2 hover:bg-muted border-b border-border last:border-0 transition-colors">
-                <p className="text-xs font-medium text-foreground">{c.company_name}</p>
-                <p className="text-[10px] text-muted-foreground">
-                  {[c.first_name, c.last_name].filter(Boolean).join(' ')}
-                  {c.email ? ` · ${c.email}` : ''}
-                  {c.phone ? ` · ${c.phone}` : ''}
-                </p>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <ClientSearchPicker selectedClient={selectedClient} onSelect={handleClientSelect} />
 
-      {/* Add new client */}
-      <button onClick={() => setShowNewClient(v => !v)}
-        className="text-xs text-blue-600 hover:underline flex items-center gap-1">
-        <Plus className="h-3 w-3" /> Create new client
-      </button>
-
-      {showNewClient && (
-        <div className="bg-muted/40 rounded-lg p-3 space-y-2 border border-border">
-          <p className="text-xs font-medium text-foreground">New Client Details</p>
-          <input value={newClientName} onChange={e => setNewClientName(e.target.value)} placeholder="Company / Name *"
-            className="w-full rounded-md bg-background border border-input text-foreground text-xs px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
-          <input value={newClientEmail} onChange={e => setNewClientEmail(e.target.value)} placeholder="Email"
-            className="w-full rounded-md bg-background border border-input text-foreground text-xs px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
-          <input value={newClientPhone} onChange={e => setNewClientPhone(e.target.value)} placeholder="Phone"
-            className="w-full rounded-md bg-background border border-input text-foreground text-xs px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
-          <Button size="sm" className="h-7 text-xs bg-green-600 hover:bg-green-700" onClick={createNewClient} disabled={creatingClient || !newClientName.trim()}>
-            {creatingClient ? "Creating..." : "Create & Select"}
-          </Button>
-        </div>
-      )}
-
-      {/* Ticket picker — shown once a client is selected */}
       {selectedClient && (
-        <div>
-          <p className="text-xs text-muted-foreground mb-1.5">
-            Selected: <strong className="text-foreground">{selectedClient.company_name}</strong>
-          </p>
-          {loadingTickets ? (
-            <p className="text-xs text-muted-foreground italic">Loading open tickets...</p>
-          ) : openTickets.length > 0 ? (
-            <div>
-              <p className="text-xs text-muted-foreground mb-1">Link to open ticket (optional):</p>
-              <select value={selectedTicketId} onChange={e => setSelectedTicketId(e.target.value)}
-                className="w-full rounded-md bg-background border border-input text-foreground text-xs px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
-                <option value="">— No ticket, just reassign client —</option>
-                {openTickets.map(t => (
-                  <option key={t.id} value={t.id}>
-                    #{t.ticket_number} — {t.title} ({t.status})
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <p className="text-xs text-amber-600 italic">No open tickets for this client.</p>
-          )}
-        </div>
+        loadingTickets ? (
+          <p className="text-xs text-muted-foreground italic">Loading open tickets...</p>
+        ) : openTickets.length > 0 ? (
+          <div>
+            <p className="text-xs text-muted-foreground mb-1">Link to open ticket (optional):</p>
+            <select value={selectedTicketId} onChange={e => setSelectedTicketId(e.target.value)}
+              className="w-full rounded-md bg-background border border-input text-foreground text-xs px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
+              <option value="">— No ticket, just reassign client —</option>
+              {openTickets.map(t => (
+                <option key={t.id} value={t.id}>#{t.ticket_number} — {t.title} ({t.status})</option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <p className="text-xs text-amber-600 italic">No open tickets for this client.</p>
+        )
       )}
 
       <div className="flex gap-2">
