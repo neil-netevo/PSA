@@ -22,8 +22,8 @@ function getFieldState(field, selectedProducts) {
 export default function BulkEditBar({
   selected, onClone, onClear, onDelete,
   onSetActive, onSetDisabled, onSetField,
-  onSetCategory, onSetType, productTypes,
-  products = [],
+  onSetCategory, onSetType, onSetSupplier, productTypes,
+  products = [], vendors = [],
 }) {
   const [showFields, setShowFields] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -114,6 +114,11 @@ export default function BulkEditBar({
         className="h-7 text-xs bg-background border border-input rounded-md px-2 text-foreground cursor-pointer">
         <option value="" disabled>Set Type…</option>
         {productTypes.map(t => <option key={t} value={t}>{t}</option>)}
+      </select>
+      <select onChange={e => { onSetSupplier(e.target.value); e.target.value = ""; }} defaultValue=""
+        className="h-7 text-xs bg-background border border-input rounded-md px-2 text-foreground cursor-pointer max-w-[160px]">
+        <option value="" disabled>Set Supplier…</option>
+        {vendors.map(v => <option key={v.id} value={v.name}>{v.name}</option>)}
       </select>
 
       {selected.length === 1 && (

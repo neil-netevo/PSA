@@ -66,6 +66,7 @@ export default function Products() {
   const [sortDir, setSortDir] = useState("asc");
 
   const [loading, setLoading] = useState(true);
+  const [allVendors, setAllVendors] = useState([]);
   const [selected, setSelected] = useState([]);
   const [showTargetImport, setShowTargetImport] = useState(false);
   const [showBulkCategory, setShowBulkCategory] = useState(false);
@@ -136,6 +137,12 @@ export default function Products() {
     setSelected([]); load();
   };
 
+  const bulkSetSupplier = async (vendorName) => {
+    if (!vendorName) return;
+    await batchUpdate(selected, { vendor: vendorName });
+    setSelected([]); load();
+  };
+
   const fixAllTaxable = async () => {
     const untaxed = products.filter(p => p.taxable !== true);
     if (untaxed.length === 0) { alert("All products already have Taxable ticked."); return; }
@@ -190,13 +197,15 @@ export default function Products() {
   const load = async () => {
     setLoading(true);
     try {
-      const [p, c, settings] = await Promise.all([
+      const [p, c, settings, v] = await Promise.all([
         base44.entities.Product.list(undefined, 2000),
         base44.entities.ProductCategory.list(),
         base44.entities.AppSetting.filter({ key: "product_types" }),
+        base44.entities.Vendor.list(undefined, 500),
       ]);
       setProducts(p);
       setCategories(c);
+      setAllVendors(v);
       if (settings[0]?.value) {
         try { setProductTypes(JSON.parse(settings[0].value)); } catch {}
       }
@@ -498,7 +507,9 @@ export default function Products() {
           onSetField={bulkSetField}
           onSetCategory={() => setShowBulkCategory(true)}
           onSetType={bulkSetType}
+          onSetSupplier={bulkSetSupplier}
           productTypes={productTypes}
+          vendors={allVendors}
         />
       )}
 
