@@ -42,13 +42,10 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
   const dropdownRef = useRef(null);
 
   useEffect(() => {
-    // Always refresh if cache looks empty or stale
-    if (_clientCache && _clientCache.length > 0) {
-      setClients(_clientCache);
-      return;
-    }
+    // Always force a fresh fetch to ensure all clients are loaded
     setLoading(true);
     _clientCache = null;
+    _clientCachePromise = null;
     getClients()
       .then(data => { setClients(data); })
       .finally(() => setLoading(false));
@@ -87,7 +84,7 @@ export default function ClientSearchPicker({ selectedClient, onSelect, placehold
         (c.phone || "").toLowerCase().includes(q) ||
         (c.mobile || "").toLowerCase().includes(q)
       );
-    }).slice(0, 20);
+    }).slice(0, 50);
   }, [debouncedSearch, clients]);
 
   const handleSelect = (client) => {
