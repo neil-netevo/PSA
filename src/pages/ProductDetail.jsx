@@ -85,10 +85,10 @@ export default function ProductDetail() {
     try {
       if (product.id) {
         await base44.entities.Product.update(product.id, product);
-        if (andClose) navigate("/products");
+        if (andClose) navigate(-1);
       } else {
         const created = await base44.entities.Product.create(product);
-        if (andClose) navigate("/products");
+        if (andClose) navigate(-1);
         else navigate(`/products/${created.id}`);
       }
     } catch (err) {
@@ -236,7 +236,7 @@ export default function ProductDetail() {
         {/* Top header bar */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 gap-3">
           <div className="flex items-center gap-3 min-w-0">
-          <Button variant="ghost" size="sm" onClick={() => navigate("/products")} className="h-8 w-8 p-0 flex-shrink-0">
+          <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="h-8 w-8 p-0 flex-shrink-0">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           {id !== "new" && (
@@ -245,7 +245,7 @@ export default function ProductDetail() {
               size="sm"
               title="Minimise to taskbar"
               className="h-8 w-8 p-0 flex-shrink-0"
-              onClick={() => { recordWindowStore.open("Product", product); recordWindowStore.minimizeLatest(); navigate("/products"); }}
+              onClick={() => { recordWindowStore.open("Product", product); recordWindowStore.minimizeLatest(); navigate(-1); }}
             >
               <Minus className="h-4 w-4" />
             </Button>
@@ -290,7 +290,7 @@ export default function ProductDetail() {
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save & Close"}
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => navigate("/products")} className="h-8 w-8 p-0 flex-shrink-0">
+            <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="h-8 w-8 p-0 flex-shrink-0">
               <XIcon className="h-4 w-4" />
             </Button>
           </div>
