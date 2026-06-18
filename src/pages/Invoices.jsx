@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
-import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw, Package, Loader2 } from "lucide-react";
+import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw, Package, Loader2, EyeOff } from "lucide-react";
+import { useRef } from "react";
 import { formatDate } from "@/lib/utils";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
@@ -47,6 +48,11 @@ export default function Invoices() {
   const [deduping, setDeduping] = useState(false);
   const [showPCPP, setShowPCPP] = useState(false);
   const [view, setView] = useState("invoices"); // "invoices" | "payments"
+  const [hiddenStatuses, setHiddenStatuses] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("invoices_hidden_statuses") || "[]"); } catch { return []; }
+  });
+  const [showHideStatusDropdown, setShowHideStatusDropdown] = useState(false);
+  const hideStatusRef = useRef(null);
   // Shared filters
   const [tagFilter, setTagFilter] = useState("");
   const [availableInvoiceTags, setAvailableInvoiceTags] = useState([]);
@@ -143,6 +149,22 @@ export default function Invoices() {
   useEffect(() => load(true), []);
 
   useEffect(() => {
+    const handler = (e) => {
+      if (hideStatusRef.current && !hideStatusRef.current.contains(e.target)) setShowHideStatusDropdown(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const toggleHideStatus = (status) => {
+    setHiddenStatuses(prev => {
+      const next = prev.includes(status) ? prev.filter(s => s !== status) : [...prev, status];
+      localStorage.setItem("invoices_hidden_statuses", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  useEffect(() => {
     base44.entities.AppSetting.filter({ key: "tags_invoice" }).then(r => {
       if (r[0]) { try { setAvailableInvoiceTags(JSON.parse(r[0].value || "[]")); } catch {} }
     }).catch(() => {});
@@ -231,6 +253,7 @@ export default function Invoices() {
 
   const filtered = invoices
     .filter(i => !clientFilter || i.client_id === clientFilter)
+    .filter(i => hiddenStatuses.length === 0 || !hiddenStatuses.includes(i.status))
     .filter(i => !tagFilter || (i.tags || []).some(t => t.toLowerCase() === tagFilter.toLowerCase()))
     .filter(i => {
       if (!isInPeriod(i.invoice_date)) return false;
@@ -587,11 +610,38 @@ export default function Invoices() {
           </div>
           {/* Status buttons (invoices only) */}
           {view === "invoices" && (
-             <div className="flex gap-1 flex-wrap">
+             <div className="flex gap-1 flex-wrap items-center">
                {["All", "Outstanding", ...(invoiceStatuses.length > 0 ? invoiceStatuses.map(s => s.name) : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"])].map(s => (
                  <button key={s} onClick={() => setStatusFilter(s)}
                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
                ))}
+               {/* Hide statuses dropdown */}
+               <div className="relative" ref={hideStatusRef}>
+                 <button
+                   onClick={() => setShowHideStatusDropdown(v => !v)}
+                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${hiddenStatuses.length > 0 ? "border-orange-400 bg-orange-50 text-orange-700" : "border-border bg-muted text-muted-foreground hover:text-foreground"}`}
+                   title="Hide statuses from list"
+                 >
+                   <EyeOff className="h-3.5 w-3.5" />
+                   {hiddenStatuses.length > 0 ? `Hiding (${hiddenStatuses.length})` : "Hide"}
+                 </button>
+                 {showHideStatusDropdown && (
+                   <div className="absolute left-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl min-w-44 py-1">
+                     <p className="text-xs text-muted-foreground px-3 pt-2 pb-1 font-medium">Hide from list:</p>
+                     {(invoiceStatuses.length > 0 ? invoiceStatuses.map(s => s.name) : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"]).map(status => (
+                       <label key={status} className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted cursor-pointer text-sm">
+                         <input type="checkbox" checked={hiddenStatuses.includes(status)} onChange={() => toggleHideStatus(status)} className="rounded" />
+                         <span className={hiddenStatuses.includes(status) ? "text-muted-foreground line-through" : "text-foreground"}>{status}</span>
+                       </label>
+                     ))}
+                     {hiddenStatuses.length > 0 && (
+                       <button onClick={() => { setHiddenStatuses([]); localStorage.setItem("invoices_hidden_statuses", "[]"); }} className="w-full text-left px-3 py-1.5 text-xs text-red-500 hover:bg-muted border-t border-border mt-1">
+                         Show all
+                       </button>
+                     )}
+                   </div>
+                 )}
+               </div>
              </div>
            )}
           {/* Text search */}
