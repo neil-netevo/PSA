@@ -983,21 +983,33 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   );
 }
 
-/* ── Description — locked, set once at booking-in, never overwritten ── */
-function DescriptionFromComms({ ticketId, fallback }) {
-  const text = fallback || "";
+/* ── Description — editable when New/Booked In, locked otherwise ── */
+function DescriptionFromComms({ fallback, status, onChange }) {
+  const isLocked = !["New", "Booked In"].includes(status);
 
   return (
     <div className="mt-2">
       <div className="flex items-center gap-1.5 mb-1">
         <label className="text-xs font-medium text-muted-foreground">Description / Issue Details</label>
-        <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-600 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-600/30 px-1.5 py-0.5 rounded-full font-medium">
-          <Lock className="h-2.5 w-2.5" /> Locked
-        </span>
+        {isLocked && (
+          <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-600 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-600/30 px-1.5 py-0.5 rounded-full font-medium">
+            <Lock className="h-2.5 w-2.5" /> Locked
+          </span>
+        )}
       </div>
-      <div className="w-full rounded-md bg-muted/50 border border-input text-foreground text-sm px-3 py-2 min-h-[60px] whitespace-pre-wrap select-text cursor-default">
-        {text || <span className="text-muted-foreground italic">No description recorded.</span>}
-      </div>
+      {isLocked ? (
+        <div className="w-full rounded-md bg-muted/50 border border-input text-foreground text-sm px-3 py-2 min-h-[60px] whitespace-pre-wrap select-text cursor-default">
+          {fallback || <span className="text-muted-foreground italic">No description recorded.</span>}
+        </div>
+      ) : (
+        <textarea
+          value={fallback || ""}
+          onChange={e => onChange && onChange(e.target.value)}
+          rows={4}
+          placeholder="Describe the issue..."
+          className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
+        />
+      )}
     </div>
   );
 }
@@ -1511,7 +1523,7 @@ export default function TicketDetail() {
                 ) : null;
               })()}
             </div>
-            <DescriptionFromComms ticketId={ticket.id} fallback={ticket.description} />
+            <DescriptionFromComms fallback={ticket.description} status={ticket.status} onChange={v => set("description", v)} />
           </div>
 
           {/* ── Sections in user-defined order ── */}
