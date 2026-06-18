@@ -253,7 +253,7 @@ export default function Invoices() {
 
   const filtered = invoices
     .filter(i => !clientFilter || i.client_id === clientFilter)
-    .filter(i => hiddenStatuses.length === 0 || !hiddenStatuses.includes(i.status))
+    .filter(i => hiddenStatuses.length === 0 || !hiddenStatuses.some(s => s.toLowerCase().replace(/[-\s]/g, "") === (i.status || "").toLowerCase().replace(/[-\s]/g, "")))
     .filter(i => !tagFilter || (i.tags || []).some(t => t.toLowerCase() === tagFilter.toLowerCase()))
     .filter(i => {
       if (!isInPeriod(i.invoice_date)) return false;
@@ -630,7 +630,7 @@ export default function Invoices() {
                      <p className="text-xs text-muted-foreground px-3 pt-2 pb-1 font-medium">Hide from list:</p>
                      {(invoiceStatuses.length > 0 ? invoiceStatuses.map(s => s.name) : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"]).map(status => (
                        <label key={status} className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted cursor-pointer text-sm">
-                         <input type="checkbox" checked={hiddenStatuses.includes(status)} onChange={() => toggleHideStatus(status)} className="rounded" />
+                         <input type="checkbox" checked={hiddenStatuses.some(s => s.toLowerCase().replace(/[-\s]/g, "") === status.toLowerCase().replace(/[-\s]/g, ""))} onChange={() => toggleHideStatus(status)} className="rounded" />
                          <span className={hiddenStatuses.includes(status) ? "text-muted-foreground line-through" : "text-foreground"}>{status}</span>
                        </label>
                      ))}
