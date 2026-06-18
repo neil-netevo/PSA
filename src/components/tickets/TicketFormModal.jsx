@@ -1418,10 +1418,22 @@ export default function TicketFormModal({ ticket, clients, onClose, onSave, stac
                    </div>
                  </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground block mb-1">Description / Issue Details</label>
+                <label className="text-xs font-medium text-muted-foreground block mb-1 flex items-center gap-1.5">
+                  Description / Issue Details
+                  {!["New", "Booked In"].includes(form.status) && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 font-medium flex items-center gap-1">
+                      <Lock className="h-2.5 w-2.5" /> Locked
+                    </span>
+                  )}
+                </label>
                 <textarea value={form.description || ""} onChange={e => set("description", e.target.value)}
                   rows={4} placeholder="Describe the issue..."
-                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring mb-2" />
+                  readOnly={!["New", "Booked In"].includes(form.status)}
+                  className={`w-full rounded-md border text-sm px-3 py-2 resize-none focus:outline-none mb-2 ${
+                    ["New", "Booked In"].includes(form.status)
+                      ? "bg-background border-input text-foreground focus:ring-1 focus:ring-ring"
+                      : "bg-muted border-input text-muted-foreground cursor-not-allowed"
+                  }`} />
                 <AISection ticket={form} />
               </div>
               </div>
