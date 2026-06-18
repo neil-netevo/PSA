@@ -18,6 +18,7 @@ import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import AccountsContactCard from "@/components/clients/AccountsContactCard";
+import ClientContactFormModal from "@/components/clients/ClientContactFormModal";
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -49,6 +50,8 @@ export default function ClientDetail() {
   const [editingAppointment, setEditingAppointment] = useState(null);
   const [selectedAsset, setSelectedAsset] = useState(null);
   const [showAssetModal, setShowAssetModal] = useState(false);
+  const [showContactModal, setShowContactModal] = useState(false);
+  const [editingContact, setEditingContact] = useState(null);
 
   const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
   const sortTickets = makeSort(setTicketSort);
@@ -329,6 +332,20 @@ export default function ClientDetail() {
         />
       )}
 
+      {/* Contact Modal */}
+      {showContactModal && (
+        <ClientContactFormModal
+          contact={editingContact}
+          clientId={client.id}
+          onClose={() => { setShowContactModal(false); setEditingContact(null); }}
+          onSave={() => {
+            setShowContactModal(false);
+            setEditingContact(null);
+            base44.entities.ClientContact.filter({ client_id: client.id }, "-created_date").then(setContacts);
+          }}
+        />
+      )}
+
       {/* Asset Modal */}
       {showAssetModal && selectedAsset && (
         <AssetFormModal
@@ -505,7 +522,7 @@ export default function ClientDetail() {
               {sectionId === "client_contacts" && (
                 <>
                   <div className="flex justify-end mb-3">
-                    <Button variant="outline" size="sm" onClick={() => navigate(`/clients/${id}/contacts/new`)}>
+                    <Button variant="outline" size="sm" onClick={() => { setEditingContact(null); setShowContactModal(true); }}>
                       <Plus className="h-4 w-4 mr-1" /> Add Contact
                     </Button>
                   </div>
@@ -519,7 +536,7 @@ export default function ClientDetail() {
                             <div className="w-10 h-10 rounded-full bg-blue-600/20 flex items-center justify-center">
                               <User className="h-5 w-5 text-blue-600" />
                             </div>
-                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(`/clients/${id}/contacts/${contact.id}`)}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingContact(contact); setShowContactModal(true); }}>
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
                           </div>
