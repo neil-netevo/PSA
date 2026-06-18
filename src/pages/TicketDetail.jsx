@@ -11,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Pencil,
-  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical, PackageCheck
+  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical, PackageCheck, Bell
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
@@ -32,6 +32,7 @@ import { useUserPreferences } from "@/hooks/useUserPreferences";
 import QuoteLinkPanel from "@/components/tickets/QuoteLinkPanel";
 import SupplierPartsOrderPanel from "@/components/tickets/SupplierPartsOrderPanel";
 import BuildTestPanel from "@/components/tickets/BuildTestPanel";
+import TicketReminders from "@/components/tickets/TicketReminders";
 import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 
@@ -1049,11 +1050,11 @@ export default function TicketDetail() {
   const { prefs: sectionPrefs, setPrefs: savePrefs } = useUserPreferences("ticket_detail_sections", user?.email, {});
   const [draggedSection, setDraggedSection] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
-    if (sectionPrefs?.order) return sectionPrefs.order;
-    return ["ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+  if (sectionPrefs?.order) return sectionPrefs.order;
+  return ["ticket_reminders", "ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
   });
 
-  const ALL_SECTIONS = ["ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+  const ALL_SECTIONS = ["ticket_reminders", "ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -1533,6 +1534,7 @@ export default function TicketDetail() {
             // (no type restriction — visible for all ticket types)
             
             const config = {
+              ticket_reminders: { icon: Bell, title: "Reminders", color: "text-yellow-500", defaultOpen: true },
               ticket_quote: { icon: FileText, title: "Quote", color: "text-blue-500", defaultOpen: true },
               ticket_parts: { icon: Package, title: "Parts & Services", color: "text-orange-500", defaultOpen: true },
               ticket_supplier_orders: { icon: Package, title: "Supplier Parts Orders", color: "text-orange-600", defaultOpen: true },
@@ -1550,7 +1552,16 @@ export default function TicketDetail() {
 
             const accessoriesList = ticket.custom_fields?.accessories?.accessories || [];
             const linkedQuoteIds = ticket.custom_fields?.linked_quote_ids || [];
-            const badge = sectionId === "ticket_quote" ? (linkedQuoteIds.length > 0 ? `${linkedQuoteIds.length} quote${linkedQuoteIds.length !== 1 ? "s" : ""}` : "No quotes linked") :
+            const ticketReminders = ticket.custom_fields?.reminders || [];
+            const pendingRemindersCount = ticketReminders.filter(r => !r.done).length;
+            const overdueRemindersCount = ticketReminders.filter(r => !r.done && r.due && new Date(r.due) < new Date()).length;
+
+            const badge = sectionId === "ticket_reminders" ? (
+              ticketReminders.length === 0 ? "None" :
+              overdueRemindersCount > 0 ? `${overdueRemindersCount} overdue` :
+              pendingRemindersCount > 0 ? `${pendingRemindersCount} pending` :
+              "All done"
+            ) : sectionId === "ticket_quote" ? (linkedQuoteIds.length > 0 ? `${linkedQuoteIds.length} quote${linkedQuoteIds.length !== 1 ? "s" : ""}` : "No quotes linked") :
               sectionId === "ticket_parts" ? 
               `${(ticket.parts || []).length} part${(ticket.parts || []).length !== 1 ? "s" : ""} · £${(ticket.parts || []).reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0).toFixed(2)}` :
               sectionId === "ticket_supplier_orders" ? (linkedInvoices.length > 0 ? "Manage orders per supplier" : "No invoice yet") :
@@ -1562,7 +1573,8 @@ export default function TicketDetail() {
               sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0 ?
                 `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` : undefined;
             
-            const badgeGreen = (sectionId === "ticket_quote" && linkedQuoteIds.length > 0) ||
+            const badgeGreen = (sectionId === "ticket_reminders" && pendingRemindersCount > 0 && overdueRemindersCount === 0) ||
+              (sectionId === "ticket_quote" && linkedQuoteIds.length > 0) ||
               (sectionId === "ticket_parts" && (ticket.parts || []).length > 0) ||
               (sectionId === "ticket_supplier_orders" && linkedInvoices.some(i => i.status === "Paid")) ||
               (sectionId === "ticket_build_test" && !!ticket.custom_fields?.build_phases) ||
@@ -1588,6 +1600,12 @@ export default function TicketDetail() {
                 badge={badge}
                 badgeGreen={badgeGreen}
               >
+                {sectionId === "ticket_reminders" && (
+                  <TicketReminders
+                    ticket={ticket}
+                    onChange={updated => set("custom_fields", { ...(ticket.custom_fields || {}), reminders: updated })}
+                  />
+                )}
                 {sectionId === "ticket_quote" && (
                   <QuoteLinkPanel
                     ticket={ticket}
