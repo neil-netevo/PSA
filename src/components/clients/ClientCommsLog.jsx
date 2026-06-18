@@ -249,7 +249,8 @@ export default function ClientCommsLogTab({ clientId }) {
         ticket_number,
         title: log.subject || `${log.channel} from ${log.contact_name || "client"}`,
         description: log.body || "",
-        status: "Open",
+        ticket_type: "Managed Services",
+        status: "New",
         priority: "Normal",
         source: log.channel === "SMS" ? "SMS" : "Email",
       });
