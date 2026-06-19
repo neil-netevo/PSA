@@ -4,6 +4,69 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 // Configure in Twilio console: Phone Numbers → Active Numbers → Messaging → Webhook URL
 // URL: https://<your-app>.base44.app/api/functions/receiveSMS
 
+async function getOrCreateUnknownClient(base44) {
+  const existing = await base44.asServiceRole.entities.Client.filter({ company_name: 'Unknown Client' });
+  if (existing.length > 0) return existing[0];
+  return await base44.asServiceRole.entities.Client.create({
+    company_name: 'Unknown Client',
+    client_type: 'Retail',
+    status: 'Active',
+    notes: 'Auto-created placeholder for unmatched inbound messages.',
+  });
+}
+
+// Log an inbound SMS that couldn't be matched to a ticket.
+// Try to match a client by phone number; otherwise associate to "Unknown Client".
+async function logUnmatchedSMS(base44, from, body, fromNormalized) {
+  try {
+    const possible = [`0${fromNormalized}`, `+44${fromNormalized}`, `44${fromNormalized}`, fromNormalized];
+    const allClients = await base44.asServiceRole.entities.Client.list();
+    const norm = (p) => {
+      if (!p) return "";
+      let d = String(p).replace(/\D/g, "");
+      if (d.startsWith("44") && d.length >= 12) d = d.slice(2);
+      if (d.startsWith("0") && d.length === 11) d = d.slice(1);
+      return d;
+    };
+    let client = allClients.find(c => possible.includes(c.phone) || possible.includes(c.mobile)
+      || norm(c.phone) === fromNormalized || norm(c.mobile) === fromNormalized);
+
+    let source = "Auto - SMS";
+    if (!client) {
+      client = await getOrCreateUnknownClient(base44);
+      source = "Auto - SMS (unmatched)";
+    }
+
+    await base44.asServiceRole.entities.ClientCommsLog.create({
+      client_id: client.id,
+      channel: "SMS",
+      direction: "Inbound",
+      subject: `Inbound SMS from ${from}`,
+      body: body,
+      sent_at: new Date().toISOString(),
+      related_entity_type: "None",
+      contact_name: from,
+      source,
+    });
+
+    const users = await base44.asServiceRole.entities.User.list();
+    await Promise.all(users.map(u =>
+      base44.asServiceRole.entities.Notification.create({
+        user_email: u.email,
+        type: "inbound_sms",
+        title: client.company_name === 'Unknown Client' ? `New SMS from Unknown ${from}` : `New SMS from ${client.company_name}`,
+        message: body.substring(0, 100) + (body.length > 100 ? "..." : ""),
+        link: `/clients/${client.id}`,
+        is_read: false,
+      }).catch(() => {})
+    )).catch(() => {});
+
+    console.log(`[receiveSMS] Unmatched SMS from ${from} logged to client ${client.id} (${client.company_name}).`);
+  } catch (e) {
+    console.warn("[receiveSMS] Failed to log unmatched SMS:", e.message);
+  }
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
@@ -66,7 +129,8 @@ Deno.serve(async (req) => {
   const matchedNote = recentNotes.find(n => n.send_status !== "received");
 
   if (!matchedNote) {
-    console.log(`[receiveSMS] No outbound note found for ${from} — cannot match to a ticket.`);
+    console.log(`[receiveSMS] No outbound note found for ${from} — trying client phone match / Unknown Client.`);
+    await logUnmatchedSMS(base44, from, body, fromNormalized);
     return twimlOk;
   }
 
