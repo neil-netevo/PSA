@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
 Deno.serve(async (req) => {
   try {
@@ -7,12 +7,18 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const sr = base44.asServiceRole;
-    const settings = await sr.entities.AppSetting.filter({ key: 'ticket_counter' });
-    let currentNum = 0;
 
-    if (settings.length > 0) {
-      currentNum = parseInt(settings[0].value) || 24000;
-      await sr.entities.AppSetting.update(settings[0].id, { value: String(currentNum + 1) });
+    // Read prefix setting
+    const [prefixSettings, counterSettings] = await Promise.all([
+      sr.entities.AppSetting.filter({ key: 'ticket_number_prefix' }),
+      sr.entities.AppSetting.filter({ key: 'ticket_counter' }),
+    ]);
+    const prefix = prefixSettings[0]?.value ?? '';
+
+    let currentNum = 0;
+    if (counterSettings.length > 0) {
+      currentNum = parseInt(counterSettings[0].value) || 24000;
+      await sr.entities.AppSetting.update(counterSettings[0].id, { value: String(currentNum + 1) });
     } else {
       // Bootstrap: find highest existing ticket number, floor at 24000
       const tickets = await sr.entities.Ticket.list('-created_date', 500);
@@ -24,7 +30,8 @@ Deno.serve(async (req) => {
       await sr.entities.AppSetting.create({ key: 'ticket_counter', value: String(currentNum + 1), category: 'ticketing' });
     }
 
-    const ticket_number = String(currentNum + 1);
+    const nextNum = currentNum + 1;
+    const ticket_number = prefix ? `${prefix}${nextNum}` : String(nextNum);
     return Response.json({ ticket_number });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

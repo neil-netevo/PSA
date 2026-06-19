@@ -215,8 +215,13 @@ Deno.serve(async (req) => {
       let invoiceNumber = null;
       try {
         const sr = base44.asServiceRole;
-        const counterSettings = await sr.entities.AppSetting.filter({ key: 'invoice_counter' });
-        const prefix = 'INV';
+        const [prefixSettings, paddingSettings, counterSettings] = await Promise.all([
+          sr.entities.AppSetting.filter({ key: 'invoice_number_prefix' }),
+          sr.entities.AppSetting.filter({ key: 'invoice_number_padding' }),
+          sr.entities.AppSetting.filter({ key: 'invoice_counter' }),
+        ]);
+        const invPrefix = prefixSettings[0]?.value ?? 'INV';
+        const invPadding = parseInt(paddingSettings[0]?.value) || 3;
         let currentNum = 0;
         if (counterSettings.length > 0) {
           currentNum = parseInt(counterSettings[0].value) || 0;
@@ -230,12 +235,11 @@ Deno.serve(async (req) => {
           currentNum = numbers.length > 0 ? Math.max(...numbers) : 0;
           await sr.entities.AppSetting.create({ key: 'invoice_counter', value: String(currentNum + 1), category: 'invoicing' });
         }
-        invoiceNumber = `${prefix}${String(currentNum + 1).padStart(3, '0')}`;
+        invoiceNumber = `${invPrefix}${String(currentNum + 1).padStart(invPadding, '0')}`;
       } catch (numErr) {
         console.error('Failed to get invoice number:', numErr.message);
       }
       if (!invoiceNumber) {
-        // Absolute fallback: timestamp-based number so invoice is never created without one
         invoiceNumber = `INV${Date.now().toString().slice(-6)}`;
       }
 
@@ -335,8 +339,34 @@ Deno.serve(async (req) => {
         continue;
       }
       const { id, created_date, updated_date, created_by, ticket_number, ...templateData } = template;
+
+      // Get next ticket number from settings
+      let newTicketNumber = `TK-${Date.now()}`;
+      try {
+        const sr = base44.asServiceRole;
+        const [tkPrefixSettings, tkCounterSettings] = await Promise.all([
+          sr.entities.AppSetting.filter({ key: 'ticket_number_prefix' }),
+          sr.entities.AppSetting.filter({ key: 'ticket_counter' }),
+        ]);
+        const tkPrefix = tkPrefixSettings[0]?.value ?? '';
+        let tkCurrentNum = 0;
+        if (tkCounterSettings.length > 0) {
+          tkCurrentNum = parseInt(tkCounterSettings[0].value) || 24000;
+          await sr.entities.AppSetting.update(tkCounterSettings[0].id, { value: String(tkCurrentNum + 1) });
+        } else {
+          const allTickets = await sr.entities.Ticket.list('-created_date', 500);
+          const nums = allTickets.map(t => { const m = t.ticket_number?.match(/\d+$/); return m ? parseInt(m[0]) : 0; }).filter(n => n > 0);
+          tkCurrentNum = Math.max(nums.length > 0 ? Math.max(...nums) : 0, 24000);
+          await sr.entities.AppSetting.create({ key: 'ticket_counter', value: String(tkCurrentNum + 1), category: 'ticketing' });
+        }
+        newTicketNumber = tkPrefix ? `${tkPrefix}${tkCurrentNum + 1}` : String(tkCurrentNum + 1);
+      } catch (tkErr) {
+        console.error('Failed to get ticket number for recurring ticket:', tkErr.message);
+      }
+
       const newTicket = {
         ...templateData,
+        ticket_number: newTicketNumber,
         status: 'Open',
         resolved_date: null,
         sla_paused: false,
