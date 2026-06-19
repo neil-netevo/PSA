@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays, Bell } from "lucide-react";
 import StatementActionModal from "@/components/clients/StatementActionModal";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
@@ -19,6 +19,7 @@ import AppointmentModal from "@/components/appointments/AppointmentModal";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import AccountsContactCard from "@/components/clients/AccountsContactCard";
 import ClientContactFormModal from "@/components/clients/ClientContactFormModal";
+import ClientReminders from "@/components/clients/ClientReminders";
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -100,7 +101,7 @@ export default function ClientDetail() {
     created_date: a.created_date || "",
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
+    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       return [...sectionPrefs.order, ...missing];
@@ -112,7 +113,7 @@ export default function ClientDetail() {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
-  const ALL_SECTIONS = ["client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
+  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -376,6 +377,7 @@ export default function ClientDetail() {
       <div className="flex-1 overflow-y-auto">
         {sectionOrder.map(sectionId => {
           const config = {
+            client_reminders: { icon: Bell, title: "Reminders", color: "text-yellow-500", defaultOpen: true },
             client_contacts: { icon: User, title: "Contacts", color: "text-blue-500", defaultOpen: true },
             client_comms: { icon: MessageSquare, title: "Communications", color: "text-cyan-500", defaultOpen: false },
             client_tickets: { icon: Ticket, title: "Tickets", color: "text-purple-500", defaultOpen: true },
@@ -390,7 +392,16 @@ export default function ClientDetail() {
           const { icon: Icon, title, color, defaultOpen } = config[sectionId] || {};
           if (!Icon) return null;
 
-          const badge = sectionId === "client_appointments" ? `${appointments.length} appointment${appointments.length !== 1 ? "s" : ""}` :
+          const clientReminders = client.custom_fields?.reminders || [];
+          const pendingClientReminders = clientReminders.filter(r => !r.done);
+          const overdueClientReminders = clientReminders.filter(r => !r.done && r.due && new Date(r.due) < new Date());
+
+          const badge = sectionId === "client_reminders" ? (
+            clientReminders.length === 0 ? "None" :
+            overdueClientReminders.length > 0 ? `${overdueClientReminders.length} overdue` :
+            pendingClientReminders.length > 0 ? `${pendingClientReminders.length} pending` :
+            "All done"
+          ) : sectionId === "client_appointments" ? `${appointments.length} appointment${appointments.length !== 1 ? "s" : ""}` :
             sectionId === "client_contacts" ? `${contacts.length} contact${contacts.length !== 1 ? "s" : ""}` :
             sectionId === "client_tickets" ? `${tickets.length} ticket${tickets.length !== 1 ? "s" : ""}` :
             sectionId === "client_invoices" ? (() => {
@@ -408,7 +419,8 @@ export default function ClientDetail() {
             sectionId === "client_comms" ? "Communications log" :
             client.status;
           
-          const badgeGreen = (sectionId === "client_appointments" && appointments.some(a => a.status !== "Cancelled" && a.status !== "Completed")) ||
+          const badgeGreen = (sectionId === "client_reminders" && pendingClientReminders.length > 0 && overdueClientReminders.length === 0) ||
+            (sectionId === "client_appointments" && appointments.some(a => a.status !== "Cancelled" && a.status !== "Completed")) ||
             (sectionId === "client_contacts" && contacts.length > 0) ||
             (sectionId === "client_tickets" && tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length > 0) ||
             (sectionId === "client_invoices" && invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled")).length > 0) ||
@@ -433,6 +445,12 @@ export default function ClientDetail() {
               badge={badge}
               badgeGreen={badgeGreen}
             >
+              {sectionId === "client_reminders" && (
+                <ClientReminders
+                  client={client}
+                  onClientUpdated={(updates) => setClient(prev => ({ ...prev, ...updates }))}
+                />
+              )}
               {sectionId === "client_appointments" && (
                 <>
                   <div className="flex justify-end mb-3">

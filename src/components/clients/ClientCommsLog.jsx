@@ -237,12 +237,8 @@ export default function ClientCommsLogTab({ clientId }) {
   const createTicketFromComms = async (log) => {
     setCreatingTicketId(log.id);
     try {
-      const settings = await base44.entities.AppSetting.filter({ key: "ticket_number_prefix" });
-      const prefix = settings[0]?.value || "T";
-      const recent = await base44.entities.Ticket.list("-created_date", 500);
-      const nums = recent.map(t => parseInt((t.ticket_number || "").replace(/\D/g, ""), 10)).filter(n => !isNaN(n));
-      const next = nums.length > 0 ? Math.max(...nums) + 1 : 1;
-      const ticket_number = `${prefix}${String(next).padStart(4, "0")}`;
+      const numRes = await base44.functions.invoke("getNextTicketNumber", {});
+      const ticket_number = numRes.data?.ticket_number || String(Date.now());
 
       const ticket = await base44.entities.Ticket.create({
         client_id: log.client_id || clientId,
