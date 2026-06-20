@@ -8,7 +8,8 @@ import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, Package, Minus, Save, Loader2, ExternalLink, DollarSign, Tag,
   Barcode, FileText, Image, MapPin, User, Building, Wand2, Plus, X as XIcon,
-  ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Printer, ShieldCheck, Truck
+  ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Printer, ShieldCheck, Truck,
+  ChevronLeft
 } from "lucide-react";
 import { printProductSheet } from "@/utils/productSheetPdf";
 import ProductSuppliers from "@/components/products/ProductSuppliers";
@@ -43,6 +44,7 @@ export default function ProductDetail() {
   const [product, setProduct] = useState(null);
   const [categories, setCategories] = useState([]);
   const [vendors, setVendors] = useState([]);
+  const [productList, setProductList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -60,12 +62,15 @@ export default function ProductDetail() {
   };
 
   useEffect(() => {
-    // Fetch categories and vendors in parallel, independently of product
+    // Fetch categories, vendors, and product list in parallel
     base44.entities.ProductCategory.list()
       .then(c => { setCategories(c); setCategoriesLoading(false); })
       .catch(() => setCategoriesLoading(false));
     base44.entities.Vendor.list()
       .then(v => setVendors(v))
+      .catch(() => {});
+    base44.entities.Product.list("name", 5000)
+      .then(ps => setProductList(ps))
       .catch(() => {});
 
     if (!id || id === "new") {
@@ -282,6 +287,38 @@ export default function ProductDetail() {
                 Product Sheet
               </Button>
             )}
+            {id !== "new" && productList.length > 0 && (() => {
+              const currentIdx = productList.findIndex(p => p.id === id);
+              const prevProduct = currentIdx > 0 ? productList[currentIdx - 1] : null;
+              const nextProduct = currentIdx < productList.length - 1 ? productList[currentIdx + 1] : null;
+              return (
+                <div className="flex items-center border border-border rounded-md overflow-hidden">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={!prevProduct}
+                    onClick={() => navigate(`/products/${prevProduct.id}`)}
+                    className="h-8 px-2 rounded-none border-r border-border"
+                    title={prevProduct ? `Previous: ${prevProduct.name}` : "No previous product"}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="text-xs text-muted-foreground px-2">
+                    {currentIdx + 1} / {productList.length}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={!nextProduct}
+                    onClick={() => navigate(`/products/${nextProduct.id}`)}
+                    className="h-8 px-2 rounded-none border-l border-border"
+                    title={nextProduct ? `Next: ${nextProduct.name}` : "No next product"}
+                  >
+                    <ChevronDown className="h-4 w-4 -rotate-90" />
+                  </Button>
+                </div>
+              );
+            })()}
             <Button onClick={() => save(false)} disabled={saving || !product.name} size="sm" variant="outline" className="border-blue-500 text-blue-600 hover:bg-blue-50 gap-1.5 flex-shrink-0">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : id === "new" ? "Create" : "Save"}
