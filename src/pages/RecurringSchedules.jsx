@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2, Ticket } from "lucide-react";
+import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2, Ticket, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,6 +31,7 @@ export default function RecurringSchedules() {
   const [sortDir, setSortDir] = useState("asc");
   const [filterType, setFilterType] = useState("all");
   const [filterFrequency, setFilterFrequency] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deletingScheduleId, setDeletingScheduleId] = useState(null);
   
@@ -157,6 +158,11 @@ export default function RecurringSchedules() {
   const filteredSchedules = schedules.filter(s => {
     if (filterType !== "all" && s.reference_entity_type !== filterType) return false;
     if (filterFrequency !== "all" && s.frequency !== filterFrequency) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const clientName = getClientName(s.client_id).toLowerCase();
+      if (!s.name?.toLowerCase().includes(q) && !clientName.includes(q)) return false;
+    }
     return true;
   });
 
@@ -391,6 +397,21 @@ export default function RecurringSchedules() {
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
+        {/* Search box */}
+        <div className="relative flex-shrink-0">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          <input
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Search schedules or clients..."
+            className="pl-8 pr-7 py-1.5 text-xs rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring w-56"
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground font-medium">Type:</span>
           {["all", "Invoice", "Ticket"].map(t => (
@@ -409,8 +430,8 @@ export default function RecurringSchedules() {
             </button>
           ))}
         </div>
-        {(filterType !== "all" || filterFrequency !== "all") && (
-          <button onClick={() => { setFilterType("all"); setFilterFrequency("all"); }}
+        {(filterType !== "all" || filterFrequency !== "all" || searchQuery) && (
+          <button onClick={() => { setFilterType("all"); setFilterFrequency("all"); setSearchQuery(""); }}
             className="ml-auto text-xs text-muted-foreground hover:text-foreground underline">
             Clear filters
           </button>
