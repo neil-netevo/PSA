@@ -327,7 +327,7 @@ export default function ProductDetail() {
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save & Close"}
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="h-8 w-8 p-0 flex-shrink-0">
+            <Button variant="ghost" size="icon" onClick={() => navigate("/products")} className="h-8 w-8 p-0 flex-shrink-0">
               <XIcon className="h-4 w-4" />
             </Button>
           </div>
