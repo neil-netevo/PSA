@@ -33,6 +33,7 @@ import QuoteLinkPanel from "@/components/tickets/QuoteLinkPanel";
 import SupplierPartsOrderPanel from "@/components/tickets/SupplierPartsOrderPanel";
 import BuildTestPanel from "@/components/tickets/BuildTestPanel";
 import TicketReminders from "@/components/tickets/TicketReminders";
+import TicketTimer from "@/components/tickets/TicketTimer";
 import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 
@@ -1051,10 +1052,10 @@ export default function TicketDetail() {
   const [draggedSection, setDraggedSection] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
   if (sectionPrefs?.order) return sectionPrefs.order;
-  return ["ticket_reminders", "ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+  return ["ticket_timer", "ticket_reminders", "ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
   });
 
-  const ALL_SECTIONS = ["ticket_reminders", "ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+  const ALL_SECTIONS = ["ticket_timer", "ticket_reminders", "ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -1534,6 +1535,7 @@ export default function TicketDetail() {
             // (no type restriction — visible for all ticket types)
             
             const config = {
+              ticket_timer: { icon: Clock, title: "Time Tracker", color: "text-teal-500", defaultOpen: true },
               ticket_reminders: { icon: Bell, title: "Reminders", color: "text-yellow-500", defaultOpen: true },
               ticket_quote: { icon: FileText, title: "Quote", color: "text-blue-500", defaultOpen: true },
               ticket_parts: { icon: Package, title: "Parts & Services", color: "text-orange-500", defaultOpen: true },
@@ -1556,7 +1558,14 @@ export default function TicketDetail() {
             const pendingRemindersCount = ticketReminders.filter(r => !r.done).length;
             const overdueRemindersCount = ticketReminders.filter(r => !r.done && r.due && new Date(r.due) < new Date()).length;
 
-            const badge = sectionId === "ticket_reminders" ? (
+            const timerSessions = ticket.custom_fields?.timer_sessions || [];
+            const timerTotalSecs = timerSessions.reduce((s, sess) => s + sess.duration_seconds, 0);
+            const timerTotalMins = Math.ceil(timerTotalSecs / 60);
+
+            const badge = sectionId === "ticket_timer" ? (
+              timerSessions.length === 0 ? "No sessions" :
+              `${timerSessions.length} session${timerSessions.length !== 1 ? "s" : ""} · ${timerTotalMins} min${timerTotalMins !== 1 ? "s" : ""}`
+            ) : sectionId === "ticket_reminders" ? (
               ticketReminders.length === 0 ? "None" :
               overdueRemindersCount > 0 ? `${overdueRemindersCount} overdue` :
               pendingRemindersCount > 0 ? `${pendingRemindersCount} pending` :
@@ -1573,7 +1582,8 @@ export default function TicketDetail() {
               sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0 ?
                 `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` : undefined;
             
-            const badgeGreen = (sectionId === "ticket_reminders" && pendingRemindersCount > 0 && overdueRemindersCount === 0) ||
+            const badgeGreen = (sectionId === "ticket_timer" && timerSessions.length > 0) ||
+              (sectionId === "ticket_reminders" && pendingRemindersCount > 0 && overdueRemindersCount === 0) ||
               (sectionId === "ticket_quote" && linkedQuoteIds.length > 0) ||
               (sectionId === "ticket_parts" && (ticket.parts || []).length > 0) ||
               (sectionId === "ticket_supplier_orders" && linkedInvoices.some(i => i.status === "Paid")) ||
@@ -1600,6 +1610,14 @@ export default function TicketDetail() {
                 badge={badge}
                 badgeGreen={badgeGreen}
               >
+                {sectionId === "ticket_timer" && (
+                  <TicketTimer
+                    ticket={ticket}
+                    onPartsChange={parts => {
+                      setTicket(t => ({ ...t, parts }));
+                    }}
+                  />
+                )}
                 {sectionId === "ticket_reminders" && (
                   <TicketReminders
                     ticket={ticket}
