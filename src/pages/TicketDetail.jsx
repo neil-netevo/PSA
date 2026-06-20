@@ -11,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Pencil,
-  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical, PackageCheck, Bell
+  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical, PackageCheck, Bell, ChevronLeft
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
@@ -1026,6 +1026,7 @@ export default function TicketDetail() {
   const [assets, setAssets] = useState([]);
   const [slaPolicy, setSlaPolicy] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [ticketList, setTicketList] = useState([]);
   const [saving, setSaving] = useState(false);
   const [newAssetData, setNewAssetData] = useState(null);
 
@@ -1112,6 +1113,7 @@ export default function TicketDetail() {
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
+    base44.entities.Ticket.list('-created_date', 5000).then(setTicketList).catch(() => {});
     Promise.all([
       base44.entities.Ticket.get(id),
       base44.entities.Client.list('company_name', 5000)
@@ -1420,6 +1422,22 @@ export default function TicketDetail() {
                 <PackageCheck className="h-3 w-3" /> Book Out
               </Button>
             )}
+            {ticketList.length > 0 && (() => {
+              const currentIdx = ticketList.findIndex(t => t.id === id);
+              const prevTicket = currentIdx > 0 ? ticketList[currentIdx - 1] : null;
+              const nextTicket = currentIdx < ticketList.length - 1 ? ticketList[currentIdx + 1] : null;
+              return (
+                <div className="flex items-center border border-border rounded-md overflow-hidden flex-shrink-0">
+                  <Button size="sm" variant="ghost" disabled={!prevTicket} onClick={() => navigate(`/tickets/${prevTicket.id}`)} className="h-7 px-1.5 rounded-none border-r border-border" title={prevTicket ? `#${prevTicket.ticket_number} — ${prevTicket.title}` : ""}>
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <span className="text-xs text-muted-foreground px-2">{currentIdx + 1}/{ticketList.length}</span>
+                  <Button size="sm" variant="ghost" disabled={!nextTicket} onClick={() => navigate(`/tickets/${nextTicket.id}`)} className="h-7 px-1.5 rounded-none border-l border-border" title={nextTicket ? `#${nextTicket.ticket_number} — ${nextTicket.title}` : ""}>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              );
+            })()}
             <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 h-7 text-xs flex-shrink-0">
               {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
               {saving ? "Saving..." : "Save"}

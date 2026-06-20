@@ -9,7 +9,7 @@ import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibl
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
-  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X, Printer, Copy
+  RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X, Printer, Copy, ChevronLeft, ChevronRight
 } from "lucide-react";
 import TagInput from "@/components/shared/TagInput";
 import { formatDate } from "@/lib/utils";
@@ -118,6 +118,7 @@ export default function InvoiceDetail() {
   const [invoice, setInvoice] = useState(null);
   const [client, setClient] = useState(null);
   const [paymentTermOptions, setPaymentTermOptions] = useState([]);
+  const [invoiceList, setInvoiceList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -173,6 +174,7 @@ export default function InvoiceDetail() {
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
+    base44.entities.Invoice.list('-invoice_date', 5000).then(setInvoiceList).catch(() => {});
     const loadData = async () => {
       try {
         const [inv, termSettings] = await Promise.all([
@@ -490,6 +492,22 @@ export default function InvoiceDetail() {
             <Button onClick={() => setShowEditModal(true)} size="sm" variant="outline" className="gap-1.5">
               Edit
             </Button>
+            {invoiceList.length > 0 && (() => {
+              const currentIdx = invoiceList.findIndex(inv => inv.id === id);
+              const prevInvoice = currentIdx > 0 ? invoiceList[currentIdx - 1] : null;
+              const nextInvoice = currentIdx < invoiceList.length - 1 ? invoiceList[currentIdx + 1] : null;
+              return (
+                <div className="flex items-center border border-border rounded-md overflow-hidden flex-shrink-0">
+                  <Button size="sm" variant="ghost" disabled={!prevInvoice} onClick={() => navigate(`/invoices/${prevInvoice.id}`)} className="h-7 px-1.5 rounded-none border-r border-border" title={prevInvoice ? `#${prevInvoice.invoice_number}` : ""}>
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <span className="text-xs text-muted-foreground px-2">{currentIdx + 1}/{invoiceList.length}</span>
+                  <Button size="sm" variant="ghost" disabled={!nextInvoice} onClick={() => navigate(`/invoices/${nextInvoice.id}`)} className="h-7 px-1.5 rounded-none border-l border-border" title={nextInvoice ? `#${nextInvoice.invoice_number}` : ""}>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              );
+            })()}
             <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save"}
