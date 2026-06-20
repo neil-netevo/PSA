@@ -302,6 +302,9 @@ export default function ClientDetail() {
             <CreditCard className="h-3 w-3 mr-1" /> Payment
           </Button>
           <Button variant="outline" onClick={() => setEditing(true)} className="h-7 text-xs"><Pencil className="h-3 w-3 mr-1" /> Edit</Button>
+          <Button variant="ghost" size="sm" onClick={() => navigate("/clients")} className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground" title="Close">
+            <X className="h-4 w-4" />
+          </Button>
           {clientList.length > 0 && (() => {
             const currentIdx = clientList.findIndex(c => c.id === id);
             const prevClient = currentIdx > 0 ? clientList[currentIdx - 1] : null;

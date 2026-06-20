@@ -1442,6 +1442,9 @@ export default function TicketDetail() {
               {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
               {saving ? "Saving..." : "Save"}
             </Button>
+            <Button variant="ghost" size="sm" onClick={() => navigate("/tickets")} className="h-7 w-7 p-0 flex-shrink-0 text-muted-foreground hover:text-foreground" title="Close">
+              <X className="h-4 w-4" />
+            </Button>
           </div>
         </div>
 

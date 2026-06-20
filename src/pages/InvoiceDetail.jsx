@@ -512,6 +512,9 @@ export default function InvoiceDetail() {
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save"}
             </Button>
+            <Button variant="ghost" size="sm" onClick={() => navigate("/invoices")} className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground" title="Close">
+              <X className="h-4 w-4" />
+            </Button>
           </div>
         </div>
 
