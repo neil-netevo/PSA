@@ -439,6 +439,11 @@ export default function RecurringSchedules() {
       </div>
 
       <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="px-4 py-2 border-b border-border bg-muted/30 flex items-center justify-between">
+          <span className="text-xs text-muted-foreground">
+            Showing <span className="font-semibold text-foreground">{sortedSchedules.length}</span> of <span className="font-semibold text-foreground">{schedules.length}</span> schedules
+          </span>
+        </div>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
