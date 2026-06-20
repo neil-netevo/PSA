@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays, Bell } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays, Bell } from "lucide-react";
 import StatementActionModal from "@/components/clients/StatementActionModal";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
@@ -25,6 +25,7 @@ export default function ClientDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [client, setClient] = useState(null);
+  const [clientList, setClientList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [contacts, setContacts] = useState([]);
@@ -111,6 +112,7 @@ export default function ClientDetail() {
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
+    base44.entities.Client.list('company_name', 5000).then(setClientList).catch(() => {});
   }, []);
 
   const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
@@ -300,6 +302,22 @@ export default function ClientDetail() {
             <CreditCard className="h-3 w-3 mr-1" /> Payment
           </Button>
           <Button variant="outline" onClick={() => setEditing(true)} className="h-7 text-xs"><Pencil className="h-3 w-3 mr-1" /> Edit</Button>
+          {clientList.length > 0 && (() => {
+            const currentIdx = clientList.findIndex(c => c.id === id);
+            const prevClient = currentIdx > 0 ? clientList[currentIdx - 1] : null;
+            const nextClient = currentIdx < clientList.length - 1 ? clientList[currentIdx + 1] : null;
+            return (
+              <div className="flex items-center border border-border rounded-md overflow-hidden ml-auto">
+                <Button size="sm" variant="ghost" disabled={!prevClient} onClick={() => navigate(`/clients/${prevClient.id}`)} className="h-7 px-1.5 rounded-none border-r border-border" title={prevClient?.company_name}>
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </Button>
+                <span className="text-xs text-muted-foreground px-2">{currentIdx + 1}/{clientList.length}</span>
+                <Button size="sm" variant="ghost" disabled={!nextClient} onClick={() => navigate(`/clients/${nextClient.id}`)} className="h-7 px-1.5 rounded-none border-l border-border" title={nextClient?.company_name}>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
