@@ -138,14 +138,17 @@ Deno.serve(async (req) => {
   const fromStr = date_from || defaultFrom.toISOString().split('T')[0];
   const fromDate = new Date(fromStr);
 
-  // 2. Parallel: load contracts, invoices, tickets, assets, RMM nodes
-  const [contracts, invoices, tickets, assets, rmmNodes] = await Promise.all([
+  // 2. Parallel: load contracts, invoices, tickets, assets, RMM nodes, company settings
+  const [contracts, invoices, tickets, assets, rmmNodes, companySettingsRaw] = await Promise.all([
     base44.asServiceRole.entities.Contract.filter({ client_id }),
     base44.asServiceRole.entities.Invoice.filter({ client_id }),
     base44.asServiceRole.entities.Ticket.filter({ client_id }),
     base44.asServiceRole.entities.Asset.filter({ client_id }),
     base44.asServiceRole.entities.RMMNode.filter({ client_id }),
+    base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }),
   ]);
+  const co = {};
+  companySettingsRaw.forEach(s => { co[s.key] = s.value; });
 
   // 3. Contract summary
   const activeContracts = contracts.filter(c => c.status === 'Active');
@@ -329,6 +332,7 @@ Respond in JSON with this structure:
   const reportData = {
     generated_at: now.toISOString(),
     report_date: now.toLocaleDateString('en-GB'),
+    company_name: co.company_name || '',
     period: `${fromStr} to ${toStr}`,
     client: {
       id: client.id,

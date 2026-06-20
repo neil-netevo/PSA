@@ -3,12 +3,26 @@
  * Matches the thermal receipt style used by EPOS.
  */
 import { printWithSettings } from "@/utils/printWithSettings";
+import { base44 } from "@/api/base44Client";
+
+async function loadCompanySettings() {
+  try {
+    const settings = await base44.entities.AppSetting.filter({ category: "company" });
+    const map = {};
+    settings.forEach(s => { map[s.key] = s.value; });
+    return map;
+  } catch {
+    return {};
+  }
+}
 
 export async function printInvoiceReceipt(invoice, client) {
-  const companyName = "ClickIT Group Ltd";
-  const companyPhone = "+44 1 889 579 990";
-  const companyAddress = "11 Brook Square, Rugeley, WS15 2DU";
-  const companyTaxId = "314337722";
+  const co = await loadCompanySettings();
+
+  const companyName = co.company_name || "";
+  const companyPhone = co.company_phone || "";
+  const companyAddress = (co.company_address || "").replace(/\n/g, ", ");
+  const companyTaxId = co.company_vat_number || "";
 
   const payments = invoice.payments || [];
   const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
@@ -67,7 +81,7 @@ export async function printInvoiceReceipt(invoice, client) {
       <div style="font-size:13px;font-weight:bold;margin:2px 0">${companyName}</div>
       ${companyPhone ? `<div style="font-size:10px;margin:2px 0">${companyPhone}</div>` : ""}
       ${companyAddress ? `<div style="font-size:10px">${companyAddress}</div>` : ""}
-      <div style="font-size:10px">VAT: ${companyTaxId}</div>
+      ${companyTaxId ? `<div style="font-size:10px">VAT: ${companyTaxId}</div>` : ""}
     </div>
 
     <hr class="divider" style="margin:8px 0"/>

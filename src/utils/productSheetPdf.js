@@ -1,4 +1,26 @@
-export async function printProductSheet(product, categoryName, logoUrl) {
+import { base44 } from "@/api/base44Client";
+
+async function loadCompanySettings() {
+  try {
+    const settings = await base44.entities.AppSetting.filter({ category: "company" });
+    const map = {};
+    settings.forEach(s => { map[s.key] = s.value; });
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export async function printProductSheet(product, categoryName) {
+  const co = await loadCompanySettings();
+
+  const logoUrl = co.company_logo_url || "";
+  const companyName = co.company_name || "";
+  const companyAddress = (co.company_address || "").replace(/\n/g, "  ·  ");
+  const companyPhone = co.company_phone || "";
+  const companyEmail = co.company_support_email || co.company_email || "";
+  const companyWebsite = co.company_website || "";
+
   const stripHtml = (html) => {
     if (!html) return "";
     return html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
@@ -186,10 +208,9 @@ export async function printProductSheet(product, categoryName, logoUrl) {
       <div>
         ${logoUrl
           ? `<img src="${logoUrl}" style="height:48px; display:block; margin-bottom:6px;" />`
-          : `<div class="company-name">ClickIT Group Ltd</div>`}
+          : companyName ? `<div class="company-name">${companyName}</div>` : ''}
         <div class="company-sub">
-          11 Brook Square, Rugeley, Staffs WS15 2DU<br>
-          Tel: 01543 755 030 &nbsp;·&nbsp; contact@clickitgroup.co.uk
+          ${[companyAddress, companyPhone, companyEmail].filter(Boolean).join('&nbsp;·&nbsp;')}
         </div>
       </div>
       <div class="header-right">
@@ -257,7 +278,7 @@ export async function printProductSheet(product, categoryName, logoUrl) {
     <!-- Footer -->
     <div class="footer">
       <div class="footer-text">All prices subject to change. E&amp;OE. Prices shown exclusive of VAT unless stated.</div>
-      <div class="footer-url">www.clickitgroup.co.uk</div>
+      ${companyWebsite ? `<div class="footer-url">${companyWebsite}</div>` : ''}
     </div>
   </div>
 </body>

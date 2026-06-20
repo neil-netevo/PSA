@@ -136,8 +136,7 @@ export default function ProductDetail() {
   const handlePrintProductSheet = () => {
     const cat = categories.find(c => c.id === product.category_id);
     const catName = cat ? cat.name : "";
-    const logoUrl = "https://i.imgur.com/4xGYOqC.png";
-    printProductSheet(product, catName, logoUrl);
+    printProductSheet(product, catName);
   };
 
   const stripHtml = (html) => {
