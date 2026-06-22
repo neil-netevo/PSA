@@ -1,7 +1,21 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { jsPDF } from 'npm:jspdf@2.5.1';
 
-function buildInvoicePdfBase64(inv, client, company = {}) {
+async function fetchImageAsBase64Deno(url) {
+  if (!url) return null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let b64 = '';
+    for (let i = 0; i < bytes.length; i++) b64 += String.fromCharCode(bytes[i]);
+    const mime = res.headers.get('content-type') || 'image/png';
+    return { dataUrl: `data:${mime};base64,${btoa(b64)}`, mime };
+  } catch { return null; }
+}
+
+async function buildInvoicePdfBase64(inv, client, company = {}) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageW = 210;
   let y = 20;
@@ -82,6 +96,12 @@ function buildInvoicePdfBase64(inv, client, company = {}) {
     doc.setFont(undefined, 'normal').text(inv.notes, 20, y + 5);
   }
 
+  if (company._disclaimer_img) {
+    const { dataUrl, mime } = company._disclaimer_img;
+    const imgFormat = mime.includes('png') ? 'PNG' : 'JPEG';
+    try { doc.addImage(dataUrl, imgFormat, 20, y + 14, 80, 20); y += 26; } catch (_) {}
+  }
+
   y = 260;
   doc.setDrawColor(50, 50, 50).line(20, y, pageW - 20, y);
   y += 5;
@@ -105,7 +125,7 @@ async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) 
   const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || company.company_email;
   const companyName = company.company_name || 'ClickIT Group';
   const contactEmail = company.company_email || '';
-  const pdfBase64 = buildInvoicePdfBase64(invoice, client, company);
+  const pdfBase64 = await buildInvoicePdfBase64(invoice, client, company);
 
   const subject = `Invoice ${invoice.invoice_number || ''} – ${schedule.name}`;
   const body = `<p>Dear ${client?.company_name || 'Customer'},</p>
@@ -160,6 +180,9 @@ Deno.serve(async (req) => {
   const companySettings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }).catch(() => []);
   const company = {};
   companySettings.forEach(s => { company[s.key] = s.value; });
+  if (company.invoice_disclaimer_image) {
+    company._disclaimer_img = await fetchImageAsBase64Deno(company.invoice_disclaimer_image);
+  }
 
   const schedules = await base44.asServiceRole.entities.RecurringSchedule.filter({ is_active: true });
   const due = schedules.filter(s => s.next_run_date && s.next_run_date <= today);
