@@ -246,7 +246,7 @@ Deno.serve(async (req) => {
       const newInvoice = {
         invoice_number: invoiceNumber,
         client_id: schedule.client_id,
-        status: 'Draft',
+        status: schedule.send_notification ? 'Sent' : 'Draft',
         invoice_date: today,
         due_date: today,
         items,
@@ -305,14 +305,24 @@ Deno.serve(async (req) => {
       }
 
       // Send email notification
-      if (schedule.send_notification && schedule.notify_email) {
+      if (schedule.send_notification) {
         try {
           let client = null;
           if (schedule.client_id) {
             const clients = await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id });
             client = clients[0] || null;
           }
-          await sendInvoiceEmailWithPdf(createdInvoice, client, schedule, company);
+          // Use notify_email from schedule, fall back to client email
+          const emailTarget = schedule.notify_email || client?.email;
+          if (emailTarget) {
+            const scheduleWithEmail = { ...schedule, notify_email: emailTarget };
+            await sendInvoiceEmailWithPdf(createdInvoice, client, scheduleWithEmail, company);
+            // Mark as Sent only if credit didn't already mark it Paid/Partial
+            if (createdInvoice.status === 'Draft' || createdInvoice.status === 'Sent') {
+              await base44.asServiceRole.entities.Invoice.update(createdInvoice.id, { status: 'Sent' });
+              createdInvoice.status = 'Sent';
+            }
+          }
         } catch (emailErr) {
           console.error('Failed to send invoice email:', emailErr.message);
         }
