@@ -3,8 +3,11 @@ import jsPDF from 'jspdf';
 import { base44 } from "@/api/base44Client";
 
 async function fetchImageAsBase64(url) {
+  if (!url) return null;
   try {
-    const response = await fetch(url);
+    // Use a proxy-style fetch with no-cors would give opaque response, so we test with cors mode
+    const response = await fetch(url, { mode: 'cors' });
+    if (!response.ok) return null;
     const blob = await response.blob();
     return await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -13,7 +16,8 @@ async function fetchImageAsBase64(url) {
       reader.readAsDataURL(blob);
     });
   } catch {
-    return url;
+    // CORS blocked or network error — skip logo rather than hang
+    return null;
   }
 }
 
@@ -159,7 +163,7 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
   container.style.width = '1200px';
   document.body.appendChild(container);
 
-  const canvas = await html2canvas(container, { scale: 2, logging: false, useCORS: true });
+  const canvas = await html2canvas(container, { scale: 2, logging: false, useCORS: true, allowTaint: false, imageTimeout: 5000 });
   document.body.removeChild(container);
 
   const pdf = new jsPDF('p', 'mm', 'a4');
