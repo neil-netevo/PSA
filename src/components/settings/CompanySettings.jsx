@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Save, Building2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import ReactQuill from "react-quill";
+import "react-quill/dist/quill.snow.css";
 
 const FIELDS = [
   { key: "company_name", label: "Company Name", placeholder: "e.g. ClickIT Group Ltd" },
@@ -31,8 +33,8 @@ const BANK_FIELDS = [
 ];
 
 const OTHER_FIELDS = [
-  { key: "invoice_disclaimer", label: "Invoice Disclaimer", placeholder: "e.g. Cleared payment for all hardware is required prior to the placement of any orders.", multiline: true },
-  { key: "invoice_queries_text", label: "Queries / Footer Text", placeholder: "e.g. Any queries to be raised within 5 days of invoice...", multiline: true },
+  { key: "invoice_disclaimer", label: "Invoice Disclaimer", placeholder: "e.g. Cleared payment for all hardware is required prior to the placement of any orders.", richtext: true },
+  { key: "invoice_queries_text", label: "Queries / Footer Text", placeholder: "e.g. Any queries to be raised within 5 days of invoice...", richtext: true },
 ];
 
 export default function CompanySettings() {
@@ -69,10 +71,24 @@ export default function CompanySettings() {
     setTimeout(() => setSaved(false), 2000);
   };
 
+  const QUILL_MODULES = { toolbar: [['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['clean']] };
+  const QUILL_FORMATS = ['bold', 'italic', 'underline', 'list', 'bullet'];
+
   const renderField = (f) => (
     <div key={f.key}>
       <label className="text-xs font-medium text-muted-foreground mb-1 block">{f.label}</label>
-      {f.multiline ? (
+      {f.richtext ? (
+        <div className="bg-background rounded-md border border-input">
+          <ReactQuill
+            value={values[f.key] || ""}
+            onChange={val => setValues(v => ({ ...v, [f.key]: val }))}
+            modules={QUILL_MODULES}
+            formats={QUILL_FORMATS}
+            placeholder={f.placeholder}
+            theme="snow"
+          />
+        </div>
+      ) : f.multiline ? (
         <Textarea
           value={values[f.key] || ""}
           onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
