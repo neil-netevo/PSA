@@ -402,6 +402,11 @@ export default function Invoices() {
         body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(inv.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
         pdf_url: file_url
       });
+      // Update status to Sent if not already paid/partially paid
+      if (!["Paid", "Partial"].includes(inv.status)) {
+        await base44.entities.Invoice.update(inv.id, { status: "Sent" });
+        setInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, status: "Sent" } : i));
+      }
       alert("Invoice email sent!");
     } catch (error) {
       console.error("Email error:", error);
