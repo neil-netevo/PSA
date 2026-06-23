@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { jsPDF } from 'npm:jspdf@2.5.1';
+import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 
 async function fetchImageAsBase64Deno(url) {
   if (!url) return null;
@@ -8,10 +9,9 @@ async function fetchImageAsBase64Deno(url) {
     if (!res.ok) return null;
     const buf = await res.arrayBuffer();
     const bytes = new Uint8Array(buf);
-    let b64 = '';
-    for (let i = 0; i < bytes.length; i++) b64 += String.fromCharCode(bytes[i]);
     const mime = res.headers.get('content-type') || 'image/png';
-    return { dataUrl: `data:${mime};base64,${btoa(b64)}`, mime };
+    const b64 = encodeBase64(bytes);
+    return { dataUrl: `data:${mime};base64,${b64}`, mime };
   } catch { return null; }
 }
 
@@ -117,7 +117,10 @@ async function buildInvoicePdfBase64(inv, client, company = {}) {
   doc.text(bankParts, 20, y + 4);
   doc.text(queriesText.split('\n')[0], 20, y + 8);
 
-  return doc.output('datauristring').split(',')[1];
+  // Use arraybuffer output and re-encode to base64 to avoid data URI prefix parsing issues
+  const pdfArrayBuffer = doc.output('arraybuffer');
+  const pdfBytes = new Uint8Array(pdfArrayBuffer);
+  return encodeBase64(pdfBytes);
 }
 
 async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) {

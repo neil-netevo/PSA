@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { jsPDF } from 'npm:jspdf@2.5.1';
+import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -104,7 +105,8 @@ function buildInvoicePdfBase64(inv, client, company = {}) {
   doc.text(bankParts, 20, y + 4);
   doc.text(queriesText.split('\n')[0], 20, y + 8);
 
-  return doc.output('datauristring').split(',')[1];
+  const pdfArrayBuffer = doc.output('arraybuffer');
+  return encodeBase64(new Uint8Array(pdfArrayBuffer));
 }
 
 Deno.serve(async (req) => {
@@ -113,7 +115,7 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { to, subject, body, from_name, invoice_id, client_id } = await req.json();
+    const { to, subject, body, from_name, invoice_id, client_id, pdf_url } = await req.json();
     if (!to || !subject || !body) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
@@ -170,8 +172,23 @@ Deno.serve(async (req) => {
       html: finalBody.replace(/\n/g, '<br>'),
     };
 
-    // Generate PDF inline from invoice data (avoids fetching browser-rendered URLs which cause 502s)
-    if (invoice) {
+    // Attach PDF: use uploaded pdf_url if available, otherwise generate inline from invoice data
+    if (pdf_url) {
+      try {
+        const pdfRes = await fetch(pdf_url, { signal: AbortSignal.timeout(15000) });
+        if (pdfRes.ok) {
+          const pdfBuf = await pdfRes.arrayBuffer();
+          const pdfBase64 = encodeBase64(new Uint8Array(pdfBuf));
+          emailPayload.attachments = [{
+            filename: `invoice-${vars.invoice_number || invoice_id || 'doc'}.pdf`,
+            content: pdfBase64,
+          }];
+        }
+      } catch (fetchErr) {
+        console.error('Failed to fetch pdf_url, falling back to inline generation:', fetchErr.message);
+      }
+    }
+    if (!emailPayload.attachments && invoice) {
       const pdfBase64 = buildInvoicePdfBase64(invoice, client, company);
       emailPayload.attachments = [{
         filename: `invoice-${vars.invoice_number || invoice_id}.pdf`,
