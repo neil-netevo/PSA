@@ -22,10 +22,12 @@ export default function NotificationBell({ userEmail }) {
       loadTimeoutRef.current = setTimeout(load, 10000);
     };
     
-    load();
+    // Delay initial load — RightInfoPanel already fetches notifications on mount
+    const initialTimer = setTimeout(load, 3000);
     const unsub = base44.entities.Notification.subscribe(debouncedLoad);
     return () => {
       unsub();
+      clearTimeout(initialTimer);
       if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
     };
   }, [userEmail]);

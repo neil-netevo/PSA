@@ -260,6 +260,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
     const load = async () => {
       if (!currentUser?.email) return;
       try {
+        await new Promise(r => setTimeout(r, 1000)); // stagger away from app startup
         let data;
         if (notifScope === "mine") {
           data = await base44.entities.Notification.filter({ user_email: currentUser.email }, "-created_date", 50);
@@ -292,6 +293,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   useEffect(() => {
     const load = async () => {
       try {
+        await new Promise(r => setTimeout(r, 1500));
         const data = await base44.entities.RMMAlert.list("-created_date", 100);
         const filtered = data.filter(a => a.status !== "resolved" && a.status !== "dismissed").slice(0, 10);
         setRmmAlerts(prev => {
@@ -309,6 +311,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   useEffect(() => {
     const load = async () => {
       try {
+        await new Promise(r => setTimeout(r, 2000));
         const data = await base44.entities.NetLockAlertFired.list("-created_date", 50);
         const filtered = data.filter(a => a.status !== "resolved").slice(0, 5);
         setSecurityAlerts(prev => {
@@ -326,6 +329,7 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   useEffect(() => {
     const load = async () => {
       try {
+        await new Promise(r => setTimeout(r, 2500));
         const data = await base44.entities.ClientCommsLog.filter({ channel: "Phone Call" }, "-sent_at", 50);
         // Deduplicate by phone number — keep most recent call per unique caller
         const seen = new Map();
