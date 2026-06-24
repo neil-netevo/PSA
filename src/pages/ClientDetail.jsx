@@ -112,7 +112,11 @@ export default function ClientDetail() {
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
-    base44.entities.Client.list('company_name', 5000).then(setClientList).catch(() => {});
+    // Delay client list fetch so it doesn't compete with critical data loads
+    const t = setTimeout(() => {
+      base44.entities.Client.list('company_name', 5000).then(setClientList).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
   }, []);
 
   const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
@@ -209,9 +213,10 @@ export default function ClientDetail() {
 
       await delay(300);
 
-      const creditsAv = await base44.entities.ClientCredit.filter({ client_id: cid, status: "Available" });
-      await delay(200);
-      const creditsPa = await base44.entities.ClientCredit.filter({ client_id: cid, status: "Partially Used" });
+      const [creditsAv, creditsPa] = await Promise.all([
+        base44.entities.ClientCredit.filter({ client_id: cid, status: "Available" }),
+        base44.entities.ClientCredit.filter({ client_id: cid, status: "Partially Used" }),
+      ]);
       const credit = [...creditsAv, ...creditsPa].reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
       setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
 
