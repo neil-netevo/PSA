@@ -1,10 +1,71 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Lock, Globe, Plus, Trash2 } from "lucide-react";
+import { Lock, Globe, Plus, Trash2, Mail, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactQuill from "react-quill";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
+
+function isHtmlEmail(content) {
+  if (!content) return false;
+  const lower = content.toLowerCase();
+  return lower.includes('<style') || lower.includes('<!doctype') || lower.includes('<html') || lower.includes('<head');
+}
+
+function HtmlEmailViewer({ content }) {
+  const iframeRef = useRef(null);
+  const [expanded, setExpanded] = useState(false);
+  const [iframeHeight, setIframeHeight] = useState(300);
+
+  useEffect(() => {
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) return;
+    doc.open();
+    doc.write(content);
+    doc.close();
+    // Resize to content after load
+    const resize = () => {
+      try {
+        const h = doc.body?.scrollHeight || 300;
+        setIframeHeight(Math.min(h + 20, expanded ? 9999 : 300));
+      } catch {}
+    };
+    iframe.onload = resize;
+    setTimeout(resize, 300);
+  }, [content, expanded]);
+
+  return (
+    <div className="rounded-md border border-slate-600 overflow-hidden">
+      <div className="flex items-center justify-between bg-slate-700/50 px-3 py-1.5">
+        <span className="flex items-center gap-1.5 text-xs text-blue-400"><Mail className="h-3 w-3" /> HTML Email</span>
+        <button onClick={() => setExpanded(e => !e)} className="flex items-center gap-1 text-xs text-slate-400 hover:text-white">
+          {expanded ? <><ChevronUp className="h-3 w-3" /> Collapse</> : <><ChevronDown className="h-3 w-3" /> Expand</>}
+        </button>
+      </div>
+      <div style={{ height: expanded ? iframeHeight : 300, overflow: 'hidden', transition: 'height 0.2s' }} className="relative">
+        <iframe
+          ref={iframeRef}
+          sandbox="allow-same-origin"
+          className="w-full h-full border-0 bg-white"
+          style={{ height: expanded ? iframeHeight : 300 }}
+          title="Email content"
+        />
+        {!expanded && (
+          <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-slate-800 to-transparent pointer-events-none" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NoteContent({ content }) {
+  if (isHtmlEmail(content)) {
+    return <HtmlEmailViewer content={content} />;
+  }
+  return <div className="text-sm text-slate-200 prose prose-sm prose-invert max-w-none [&_a]:text-blue-400 select-text" dangerouslySetInnerHTML={{ __html: content }} />;
+}
 
 export default function TicketNotes({ ticketId, ticket }) {
   const [notes, setNotes] = useState([]);
@@ -172,7 +233,7 @@ export default function TicketNotes({ ticketId, ticket }) {
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="text-sm text-slate-200 prose prose-sm prose-invert max-w-none [&_a]:text-blue-400 select-text" dangerouslySetInnerHTML={{ __html: note.content }} />
+              <NoteContent content={note.content} />
             </div>
           ))}
         </div>
