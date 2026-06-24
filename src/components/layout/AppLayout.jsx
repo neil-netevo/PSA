@@ -252,10 +252,13 @@ export default function AppLayout() {
          }
        }
     }).catch(() => {});
-    // Fetch ALL clients for search and CLI matching
-    base44.entities.Client.list('company_name', 5000).then(cl => {
-      setClients(cl);
-    }).catch(() => {});
+    // Delay client list fetch — not critical on load, avoids rate limiting on first render
+    const clientTimer = setTimeout(() => {
+      base44.entities.Client.list('company_name', 5000).then(cl => {
+        setClients(cl);
+      }).catch(() => {});
+    }, 2000);
+    return () => clearTimeout(clientTimer);
   }, []);
 
   const searchTimerRef = useRef(null);

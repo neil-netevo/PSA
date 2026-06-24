@@ -41,20 +41,25 @@ export default function Dashboard() {
           base44.entities.CRMTask.list("-due_date", 500),
         ]);
         
-        // Small delay before second batch
-        await new Promise(resolve => setTimeout(resolve, 300));
+        // Longer delay before second batch to avoid rate limiting with AppLayout's fetches
+        await new Promise(resolve => setTimeout(resolve, 800));
         
-        // Second batch
-        const [inv, ast, mh, po, contracts] = await Promise.all([
+        // Second batch — split into two smaller batches
+        const [inv, ast] = await Promise.all([
           base44.entities.Invoice.list("-due_date", 500),
           base44.entities.Asset.filter({ is_monitored: true }, "", 500),
+        ]);
+
+        await new Promise(resolve => setTimeout(resolve, 400));
+
+        const [mh, po, contracts] = await Promise.all([
           base44.entities.DeviceMetricHistory.list("-recorded_at", 500),
           base44.entities.PartsOrder.list("-created_date", 200),
           base44.entities.Contract.list("-end_date", 200),
         ]);
         
-        // Small delay before third batch
-        await new Promise(resolve => setTimeout(resolve, 300));
+        // Delay before third batch
+        await new Promise(resolve => setTimeout(resolve, 400));
         
         // Third batch
         const [secRecs] = await Promise.all([
