@@ -93,6 +93,20 @@ export const AuthProvider = ({ children }) => {
       try { localStorage.setItem('base44_current_user', JSON.stringify({ id: currentUser?.id })); } catch {}
       ticketWindowStore.rehydrate();
       recordWindowStore.rehydrate();
+      // Fetch and store current IP for last-login display
+      try {
+        const ipRes = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(4000) });
+        if (ipRes.ok) {
+          const { ip } = await ipRes.json();
+          const storageKey = `last_login_ip_${currentUser?.id || 'user'}`;
+          const prev = localStorage.getItem(storageKey);
+          localStorage.setItem(storageKey, ip);
+          // Store previous IP so AppLayout can show it as a toast
+          if (prev) {
+            localStorage.setItem(`${storageKey}_prev`, prev);
+          }
+        }
+      } catch {}
     } catch (error) {
       setIsLoadingAuth(false);
       setIsAuthenticated(false);

@@ -19,6 +19,7 @@ import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
 import { Bell } from "lucide-react";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
+import { useToast } from "@/components/ui/use-toast";
 
 const defaultNavItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard", moduleKey: "dashboard" },
@@ -63,6 +64,7 @@ const DEFAULT_WIDTH = 224; // w-56
 
 export default function AppLayout() {
   useTillMode(); // Applies till-mode CSS class to body when enabled
+  const { toast } = useToast();
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = localStorage.getItem("sidebarWidth");
@@ -211,6 +213,19 @@ export default function AppLayout() {
   useEffect(() => {
     base44.auth.me().then(async u => {
       setCurrentUser(u);
+      // Show last login IP toast
+      try {
+        const storageKey = `last_login_ip_${u?.id || 'user'}_prev`;
+        const prevIp = localStorage.getItem(storageKey);
+        if (prevIp) {
+          localStorage.removeItem(storageKey);
+          toast({
+            title: "Last successful login",
+            description: `Previous session IP: ${prevIp}`,
+            duration: 8000,
+          });
+        }
+      } catch {}
       // Redirect to default screen on first load (only from root or login redirect)
       if (u?.default_screen && u.default_screen !== "/" && location.pathname === "/") {
         navigate(u.default_screen, { replace: true });
