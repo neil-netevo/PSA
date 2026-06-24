@@ -382,25 +382,15 @@ export default function Invoices() {
       const formatUKDate = (dateStr) => {
         if (!dateStr) return "Immediate";
         const d = new Date(dateStr);
-        const day = String(d.getDate()).padStart(2, '0');
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const year = d.getFullYear();
-        return `${day}-${month}-${year}`;
+        return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
       };
-      
-      // Generate PDF
-      const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
-      const pdf = await generateInvoicePDF(inv, client, logoUrl);
-      const pdfBlob = pdf.output('blob');
-      const file = new File([pdfBlob], `Invoice-${inv.invoice_number}.pdf`, { type: 'application/pdf' });
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      
+
+      // Let the backend generate the PDF inline — avoids upload + fetch roundtrip causing 502
       await base44.functions.invoke('sendInvoiceEmail', {
         to: client.email,
         from_name: "ClickIT Services",
         subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
         body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(inv.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
-        pdf_url: file_url,
         invoice_id: inv.id,
         client_id: inv.client_id
       });
