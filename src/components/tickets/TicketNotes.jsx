@@ -19,37 +19,43 @@ function isHtmlEmail(content, noteType) {
 
 function InboundEmailViewer({ content }) {
   const [expanded, setExpanded] = useState(false);
+  const iframeRef = useRef(null);
+  const [iframeHeight, setIframeHeight] = useState(400);
 
-  // Detect if content contains actual HTML tags vs plain text with entities
-  const hasRealHtml = /<(div|table|html|body|style|head)[^>]*>/i.test(content);
+  // Strip the "📧 Inbound Email from ... \nSubject: ...\n\n" preamble our system adds
+  const stripPreamble = (raw) => {
+    // Remove leading emoji header line(s) up to the first blank line after Subject:
+    return raw.replace(/^[\s\S]*?Subject:[^\n]*\n\n?/, '').trim();
+  };
 
-  // For plain text emails: decode HTML entities and render as preformatted text
-  const decoded = content
+  // Decode HTML entities to get actual HTML or plain text
+  const bodyContent = stripPreamble(content)
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ');
+    .replace(/&nbsp;/g, '\u00a0');
 
-  const iframeRef = useRef(null);
-  const [iframeHeight, setIframeHeight] = useState(300);
+  // Does it contain real HTML markup?
+  const hasRealHtml = /<(html|body|div|table|style|head|p|span|br|td|tr)[^>]*>/i.test(bodyContent);
 
   useEffect(() => {
     if (!hasRealHtml) return;
     const iframe = iframeRef.current;
     if (!iframe) return;
+    // Write into srcdoc via blob URL so sandbox works cleanly
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
     if (!doc) return;
     doc.open();
-    doc.write(content);
+    doc.write(bodyContent);
     doc.close();
     const resize = () => {
-      try { setIframeHeight((doc.body?.scrollHeight || 300) + 20); } catch {}
+      try { setIframeHeight((doc.documentElement?.scrollHeight || doc.body?.scrollHeight || 400) + 30); } catch {}
     };
+    setTimeout(resize, 400);
     iframe.onload = resize;
-    setTimeout(resize, 300);
-  }, [content, hasRealHtml]);
+  }, [bodyContent, hasRealHtml]);
 
   return (
     <div className="rounded-md border border-slate-600 overflow-hidden">
@@ -59,18 +65,18 @@ function InboundEmailViewer({ content }) {
           {expanded ? <><ChevronUp className="h-3 w-3" /> Collapse</> : <><ChevronDown className="h-3 w-3" /> Expand</>}
         </button>
       </div>
-      <div className={`relative overflow-hidden transition-all duration-200 ${expanded ? '' : 'max-h-48'}`}>
+      <div className={`relative overflow-hidden transition-all duration-200`} style={{ maxHeight: expanded ? 'none' : '300px' }}>
         {hasRealHtml ? (
           <iframe
             ref={iframeRef}
             sandbox="allow-same-origin"
             className="w-full border-0 bg-white"
-            style={{ height: expanded ? iframeHeight : 200 }}
+            style={{ height: expanded ? iframeHeight : 300, display: 'block' }}
             title="Email content"
           />
         ) : (
           <pre className="text-xs text-slate-200 whitespace-pre-wrap p-3 bg-slate-900 font-sans leading-relaxed">
-            {decoded}
+            {bodyContent}
           </pre>
         )}
         {!expanded && (
