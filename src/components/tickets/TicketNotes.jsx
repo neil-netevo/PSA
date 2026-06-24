@@ -6,10 +6,16 @@ import ReactQuill from "react-quill";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 
-function isHtmlEmail(content) {
+function isHtmlEmail(content, noteType) {
   if (!content) return false;
+  if (noteType === 'email') return true;
   const lower = content.toLowerCase();
-  return lower.includes('<style') || lower.includes('<!doctype') || lower.includes('<html') || lower.includes('<head');
+  // Detect any HTML content with tags
+  return lower.includes('<style') || lower.includes('<!doctype') || lower.includes('<html') || lower.includes('<head') ||
+    lower.includes('<div') || lower.includes('<p>') || lower.includes('<p ') || lower.includes('<table') ||
+    lower.includes('<span') || lower.includes('<br') || lower.includes('<ul') || lower.includes('<ol') ||
+    lower.includes('<h1') || lower.includes('<h2') || lower.includes('<h3') || lower.includes('<img') ||
+    lower.includes('<a ') || lower.includes('<font') || lower.includes('<td') || lower.includes('<tr');
 }
 
 function HtmlEmailViewer({ content }) {
@@ -60,8 +66,8 @@ function HtmlEmailViewer({ content }) {
   );
 }
 
-function NoteContent({ content }) {
-  if (isHtmlEmail(content)) {
+function NoteContent({ content, noteType }) {
+  if (isHtmlEmail(content, noteType)) {
     return <HtmlEmailViewer content={content} />;
   }
   return <div className="text-sm text-slate-200 prose prose-sm prose-invert max-w-none [&_a]:text-blue-400 select-text" dangerouslySetInnerHTML={{ __html: content }} />;
@@ -233,7 +239,7 @@ export default function TicketNotes({ ticketId, ticket }) {
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <NoteContent content={note.content} />
+              <NoteContent content={note.content} noteType={note.note_type} />
             </div>
           ))}
         </div>
