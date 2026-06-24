@@ -8,9 +8,8 @@ import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 
 function isHtmlEmail(content, noteType) {
   if (!content) return false;
-  if (noteType === 'email') return true;
+  if (noteType === 'email' || noteType === 'inbound_email') return true;
   const lower = content.toLowerCase();
-  // Detect any HTML content with tags
   return lower.includes('<style') || lower.includes('<!doctype') || lower.includes('<html') || lower.includes('<head') ||
     lower.includes('<div') || lower.includes('<p>') || lower.includes('<p ') || lower.includes('<table') ||
     lower.includes('<span') || lower.includes('<br') || lower.includes('<ul') || lower.includes('<ol') ||
@@ -18,12 +17,26 @@ function isHtmlEmail(content, noteType) {
     lower.includes('<a ') || lower.includes('<font') || lower.includes('<td') || lower.includes('<tr');
 }
 
-function HtmlEmailViewer({ content }) {
-  const iframeRef = useRef(null);
+function InboundEmailViewer({ content }) {
   const [expanded, setExpanded] = useState(false);
+
+  // Detect if content contains actual HTML tags vs plain text with entities
+  const hasRealHtml = /<(div|table|html|body|style|head)[^>]*>/i.test(content);
+
+  // For plain text emails: decode HTML entities and render as preformatted text
+  const decoded = content
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ');
+
+  const iframeRef = useRef(null);
   const [iframeHeight, setIframeHeight] = useState(300);
 
   useEffect(() => {
+    if (!hasRealHtml) return;
     const iframe = iframeRef.current;
     if (!iframe) return;
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
@@ -31,35 +44,37 @@ function HtmlEmailViewer({ content }) {
     doc.open();
     doc.write(content);
     doc.close();
-    // Resize to content after load
     const resize = () => {
-      try {
-        const h = doc.body?.scrollHeight || 300;
-        setIframeHeight(Math.min(h + 20, expanded ? 9999 : 300));
-      } catch {}
+      try { setIframeHeight((doc.body?.scrollHeight || 300) + 20); } catch {}
     };
     iframe.onload = resize;
     setTimeout(resize, 300);
-  }, [content, expanded]);
+  }, [content, hasRealHtml]);
 
   return (
     <div className="rounded-md border border-slate-600 overflow-hidden">
       <div className="flex items-center justify-between bg-slate-700/50 px-3 py-1.5">
-        <span className="flex items-center gap-1.5 text-xs text-blue-400"><Mail className="h-3 w-3" /> HTML Email</span>
+        <span className="flex items-center gap-1.5 text-xs text-blue-400"><Mail className="h-3 w-3" /> Inbound Email</span>
         <button onClick={() => setExpanded(e => !e)} className="flex items-center gap-1 text-xs text-slate-400 hover:text-white">
           {expanded ? <><ChevronUp className="h-3 w-3" /> Collapse</> : <><ChevronDown className="h-3 w-3" /> Expand</>}
         </button>
       </div>
-      <div style={{ height: expanded ? iframeHeight : 300, overflow: 'hidden', transition: 'height 0.2s' }} className="relative">
-        <iframe
-          ref={iframeRef}
-          sandbox="allow-same-origin"
-          className="w-full h-full border-0 bg-white"
-          style={{ height: expanded ? iframeHeight : 300 }}
-          title="Email content"
-        />
+      <div className={`relative overflow-hidden transition-all duration-200 ${expanded ? '' : 'max-h-48'}`}>
+        {hasRealHtml ? (
+          <iframe
+            ref={iframeRef}
+            sandbox="allow-same-origin"
+            className="w-full border-0 bg-white"
+            style={{ height: expanded ? iframeHeight : 200 }}
+            title="Email content"
+          />
+        ) : (
+          <pre className="text-xs text-slate-200 whitespace-pre-wrap p-3 bg-slate-900 font-sans leading-relaxed">
+            {decoded}
+          </pre>
+        )}
         {!expanded && (
-          <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-slate-800 to-transparent pointer-events-none" />
+          <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-slate-800 to-transparent pointer-events-none" />
         )}
       </div>
     </div>
@@ -68,7 +83,7 @@ function HtmlEmailViewer({ content }) {
 
 function NoteContent({ content, noteType }) {
   if (isHtmlEmail(content, noteType)) {
-    return <HtmlEmailViewer content={content} />;
+    return <InboundEmailViewer content={content} />;
   }
   return <div className="text-sm text-slate-200 prose prose-sm prose-invert max-w-none [&_a]:text-blue-400 select-text" dangerouslySetInnerHTML={{ __html: content }} />;
 }
