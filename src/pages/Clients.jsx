@@ -441,7 +441,7 @@ export default function Clients() {
               };
               return (
                 <tr key={c.id}
-                  onClick={e => { if (!e.defaultPrevented) { setEditClient(c); setShowModal(true); } }}
+                  onClick={e => { if (!e.defaultPrevented) navigate(`/clients/${c.id}`); }}
                   className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(c.id) ? "bg-primary/5" : ""} ${hasProblem ? "border-l-2 border-l-red-500 bg-red-50/30 dark:bg-red-950/10" : ""}`}>
                   <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(c.id); }}>
                     <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggleSelect(c.id)} className="rounded" />
