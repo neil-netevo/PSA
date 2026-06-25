@@ -105,9 +105,10 @@ export default function ClientDetail() {
     const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
-      return [...sectionPrefs.order, ...missing];
+      const merged = [...sectionPrefs.order, ...missing].filter(s => s !== "client_details");
+      return ["client_details", ...merged];
     }
-    return all;
+    return ["client_details", ...all.filter(s => s !== "client_details")];
   });
 
   useEffect(() => {
@@ -123,9 +124,9 @@ export default function ClientDetail() {
 
   useEffect(() => {
     if (sectionPrefs?.order) {
-      const newSections = ALL_SECTIONS.filter(s => !sectionPrefs.order.includes(s));
-      const validSaved = sectionPrefs.order.filter(s => ALL_SECTIONS.includes(s));
-      const merged = [...newSections, ...validSaved];
+      const newSections = ALL_SECTIONS.filter(s => !sectionPrefs.order.includes(s) && s !== "client_details");
+      const validSaved = sectionPrefs.order.filter(s => ALL_SECTIONS.includes(s) && s !== "client_details");
+      const merged = ["client_details", ...newSections, ...validSaved];
       if (JSON.stringify(merged) !== JSON.stringify(sectionOrder)) {
         setSectionOrder(merged);
       }
