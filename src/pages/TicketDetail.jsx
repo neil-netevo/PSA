@@ -1456,7 +1456,11 @@ export default function TicketDetail() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-2">
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
-                <select value={ticket.status} onChange={e => set("status", e.target.value)}
+                <select value={ticket.status} onChange={async e => {
+                  const newStatus = e.target.value;
+                  set("status", newStatus);
+                  await base44.entities.Ticket.update(ticket.id, { ...ticket, status: newStatus });
+                }}
                   className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
                   {statusOptions.map(s => <option key={s}>{s}</option>)}
                 </select>
