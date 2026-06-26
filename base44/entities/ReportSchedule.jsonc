@@ -1,0 +1,118 @@
+{
+  "name": "ReportSchedule",
+  "type": "object",
+  "properties": {
+    "report_type": {
+      "type": "string",
+      "title": "Report Type",
+      "enum": [
+        "managed_client",
+        "aged_debtors",
+        "security_backup"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "title": "Schedule Name"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client (for Managed Client Report)"
+    },
+    "frequency": {
+      "type": "string",
+      "title": "Frequency",
+      "enum": [
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "default": "monthly"
+    },
+    "day_of_week": {
+      "type": "number",
+      "title": "Day of Week (0=Sun, 6=Sat, for weekly)"
+    },
+    "day_of_month": {
+      "type": "number",
+      "title": "Day of Month (for monthly)",
+      "default": 1
+    },
+    "send_to_emails": {
+      "type": "array",
+      "title": "Send To (emails)",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notify_in_app": {
+      "type": "boolean",
+      "title": "In-App Notification",
+      "default": true
+    },
+    "is_active": {
+      "type": "boolean",
+      "title": "Active",
+      "default": true
+    },
+    "last_run_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Last Run Date"
+    },
+    "next_run_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Next Run Date"
+    },
+    "last_run_status": {
+      "type": "string",
+      "title": "Last Run Status",
+      "enum": [
+        "success",
+        "failed",
+        "pending"
+      ]
+    },
+    "last_run_error": {
+      "type": "string",
+      "title": "Last Run Error"
+    }
+  },
+  "required": [
+    "report_type",
+    "name",
+    "frequency"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
