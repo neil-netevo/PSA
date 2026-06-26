@@ -316,10 +316,17 @@ export default function Reports() {
   }, 0);
   const arr = mrr * 12;
   
-  // Profitability by Client
+  // Profitability by Client (revenue minus parts cost and recorded expenses)
+  const getInvCogs = (inv) => (inv.items || []).reduce((s, item) => {
+    const qty = item.qty || item.quantity || 1;
+    const unitCost = item.cost_price ?? products.find(p => p.id === item.product_id)?.cost_price ?? 0;
+    return s + unitCost * qty;
+  }, 0);
+
   const profitByClient = clients.map(c => {
     const clientInvoices = filteredInvoices.filter(i => i.client_id === c.id && i.status === "Paid");
     const clientRevenue = clientInvoices.reduce((s, i) => s + invoiceValue(i), 0);
+    const clientCogs = clientInvoices.reduce((s, i) => s + getInvCogs(i), 0);
     const clientExpenses = filteredExpenses.filter(e => {
       const invoiceWithExpense = filteredInvoices.find(inv => inv.id === e.invoice_id);
       return invoiceWithExpense && invoiceWithExpense.client_id === c.id;
@@ -328,8 +335,8 @@ export default function Reports() {
       id: c.id,
       name: c.company_name,
       revenue: clientRevenue,
-      expenses: clientExpenses,
-      profit: clientRevenue - clientExpenses
+      expenses: clientExpenses + clientCogs,
+      profit: clientRevenue - clientExpenses - clientCogs
     };
   }).filter(d => d.revenue > 0).sort((a, b) => b.profit - a.profit).slice(0, 5);
 
@@ -1135,14 +1142,16 @@ export default function Reports() {
                 {clients.map(c => {
                   const clientInvoices = filteredInvoices.filter(i => i.client_id === c.id && i.status === "Paid");
                   const rev = clientInvoices.reduce((s, i) => s + invoiceValue(i), 0);
-                  return rev > 0 ? { id: c.id, name: c.company_name, rev } : null;
+                  const cogs = clientInvoices.reduce((s, i) => s + getInvCogs(i), 0);
+                  const profit = rev - cogs;
+                  return rev > 0 ? { id: c.id, name: c.company_name, rev, profit } : null;
                 }).filter(Boolean).sort((a, b) => b.rev - a.rev).map(c => (
                   <tr key={c.id}
                     className="border-b border-border hover:bg-muted/50 cursor-pointer"
                     onDoubleClick={() => navigate(`/clients/${c.id}`)}>
                     <td className="px-4 py-2.5 font-medium">{c.name}</td>
                     <td className="px-4 py-2.5 text-right text-green-600 font-semibold">£{c.rev.toFixed(2)}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-green-600">£{c.rev.toFixed(2)}</td>
+                    <td className={`px-4 py-2.5 text-right font-semibold ${c.profit >= 0 ? "text-green-600" : "text-red-500"}`}>£{c.profit.toFixed(2)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1280,17 +1289,17 @@ export default function Reports() {
         const partsLines = [];
         filteredInvoices.forEach(inv => {
           (inv.items || []).forEach(item => {
-            if (!item.product_id) return;
-            const prod = products.find(p => p.id === item.product_id);
-            if (!prod?.cost_price) return;
+            const prod = item.product_id ? products.find(p => p.id === item.product_id) : null;
+            const unitCost = item.cost_price ?? prod?.cost_price ?? 0;
+            if (!unitCost) return;
             const qty = item.qty || item.quantity || 1;
-            const lineCost = prod.cost_price * qty;
+            const lineCost = unitCost * qty;
             if (lineCost > 0) {
               partsLines.push({
-                description: prod.name || item.name || item.description || "Part",
+                description: prod?.name || item.name || item.description || "Part",
                 invoice_number: inv.invoice_number || inv.id,
                 qty,
-                cost_price: prod.cost_price,
+                cost_price: unitCost,
                 total: lineCost,
               });
             }

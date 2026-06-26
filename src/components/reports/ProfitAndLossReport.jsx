@@ -52,8 +52,10 @@ function getInvRevenue(inv, showVatInc) {
 function getInvCogs(inv, products) {
   let cost = 0;
   (inv.items || []).forEach(item => {
-    const prod = products.find(p => p.id === item.product_id);
-    if (prod?.cost_price) cost += prod.cost_price * (item.qty || item.quantity || 1);
+    const qty = item.qty || item.quantity || 1;
+    // Prefer cost price stored on the line item itself, fall back to product catalogue
+    const unitCost = item.cost_price ?? products.find(p => p.id === item.product_id)?.cost_price ?? 0;
+    cost += unitCost * qty;
   });
   return cost;
 }
