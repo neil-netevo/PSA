@@ -8,6 +8,7 @@ import ManagedClientReport from "@/components/reports/ManagedClientReport";
 import ContractPerformanceReport from "@/components/reports/ContractPerformanceReport";
 import AcronisReport from "@/components/reports/AcronisReport";
 import RecurringRevenueReport from "@/components/reports/RecurringRevenueReport";
+import RevenueForecastReport from "@/components/reports/RevenueForecastReport";
 import AgedDebtorsReport from "@/pages/AgedDebtors";
 import WriteoffReport from "@/components/reports/WriteoffReport";
 import ProfitAndLossReport from "@/components/reports/ProfitAndLossReport";
@@ -1155,26 +1156,8 @@ export default function Reports() {
       )}
 
       {!tabLoading && tab === "forecast" && (
-         <div className="bg-card border border-border rounded-xl p-4">
-           <h3 className="text-sm font-semibold text-foreground mb-4">Revenue Forecast (Next 90 Days)</h3>
-           <div className="grid grid-cols-3 gap-4 mb-6">
-             {[
-               { label: "30-Day Forecast", days: 30 },
-               { label: "60-Day Forecast", days: 60 },
-               { label: "90-Day Forecast", days: 90 }
-             ].map(f => (
-               <div key={f.days} className="bg-muted p-3 rounded-lg">
-                 <p className="text-xs text-muted-foreground">{f.label}</p>
-                 <p className="text-lg font-bold text-primary mt-1">£{forecastRevenue(f.days).toFixed(2)}</p>
-               </div>
-             ))}
-           </div>
-           <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-900/50 rounded-lg p-3 flex gap-2">
-             <AlertCircle className="h-4 w-4 text-yellow-600 flex-shrink-0 mt-0.5" />
-             <p className="text-xs text-yellow-700 dark:text-yellow-600">Forecast based on current MRR (£{mrr.toFixed(2)}) and average monthly sales</p>
-           </div>
-         </div>
-       )}
+        <RevenueForecastReport invoices={invoices} contracts={contracts} />
+      )}
 
       {!tabLoading && tab === "topsellers" && (() => {
         // Build category totals from invoice items
