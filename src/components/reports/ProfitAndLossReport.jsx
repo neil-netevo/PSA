@@ -60,7 +60,7 @@ function getInvCogs(inv, products) {
   return cost;
 }
 
-function buildMonthlyPnL(invoices, products, range, showVatInc) {
+function buildMonthlyPnL(invoices, products, partsOrders, range, showVatInc) {
   const months = [];
   const cur = new Date(range.start.getFullYear(), range.start.getMonth(), 1);
   while (cur <= range.end) {
@@ -74,6 +74,7 @@ function buildMonthlyPnL(invoices, products, range, showVatInc) {
         revenue += getInvRevenue(inv, showVatInc);
       if (inRange(inv.invoice_date, mRange)) cost += getInvCogs(inv, products);
     });
+    cost += getPartsOrderCost(partsOrders, mRange);
     months.push({ month: cur.toLocaleDateString("en-GB", { month: "short", year: "2-digit" }), revenue, cost, profit: revenue - cost });
     cur.setMonth(cur.getMonth() + 1);
   }
@@ -123,7 +124,7 @@ const SUMMARY_PERIODS = [
   { label: "Last Year", value: "lastyear" },
 ];
 
-function calcTotals(invoices, products, range, showVatInc) {
+function calcTotals(invoices, products, partsOrders, range, showVatInc) {
   let revenue = 0, cost = 0;
   invoices.forEach(inv => {
     const pmts = (inv.payments || []).filter(p => inRange(p.payment_date, range));
@@ -132,10 +133,19 @@ function calcTotals(invoices, products, range, showVatInc) {
       revenue += getInvRevenue(inv, showVatInc);
     if (inRange(inv.invoice_date, range)) cost += getInvCogs(inv, products);
   });
+  cost += getPartsOrderCost(partsOrders, range);
   return { revenue, cost, profit: revenue - cost, margin: revenue > 0 ? ((revenue - cost) / revenue * 100) : 0 };
 }
 
-export default function ProfitAndLossReport({ invoices, products, showVatInc }) {
+// Sum parts order costs that fall within a date range
+function getPartsOrderCost(partsOrders, range) {
+  return partsOrders.filter(po => {
+    if (["draft", "cancelled"].includes(po.status)) return false;
+    return inRange(po.received_date || po.ordered_date, range);
+  }).reduce((s, po) => s + (po.total_cost || 0), 0);
+}
+
+export default function ProfitAndLossReport({ invoices, products, showVatInc, partsOrders = [] }) {
   const [viewMode, setViewMode] = useState("summary");
   const [period, setPeriod] = useState("year");
   const [customFrom, setCustomFrom] = useState("");
@@ -188,7 +198,8 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc }) 
   const summaryData = useMemo(() => {
     return SUMMARY_PERIODS.map(p => {
       const r = getPnLRange(p.value, "", "");
-      const all = calcTotals(invoices, products, r, showVatInc);
+      const all = calcTotals(invoices, products, partsOrders, r, showVatInc);
+      // Note: byType breakdown uses invoice COGS only (parts orders aren't tied to a sale type)
       // By type
       const byType = {};
       ["Service", "Hardware", "Software", "Other"].forEach(type => {
@@ -208,7 +219,7 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc }) 
     });
   }, [invoices, products, showVatInc]);
 
-  const monthlyData = useMemo(() => buildMonthlyPnL(invoices, products, range, showVatInc), [invoices, products, range, showVatInc]);
+  const monthlyData = useMemo(() => buildMonthlyPnL(invoices, products, partsOrders, range, showVatInc), [invoices, products, partsOrders, range, showVatInc]);
   const yearlyData = useMemo(() => buildYearlyComparison(invoices, products, thisYear, lastYear, showVatInc), [invoices, products, thisYear, lastYear, showVatInc]);
 
   const toggleSort = (field) => {
@@ -445,8 +456,8 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc }) 
               const e = new Date(range.end); e.setFullYear(e.getFullYear() - 1);
               return { start: s, end: e };
             })();
-            const cur = calcTotals(invoices, products, range, showVatInc);
-            const prev = calcTotals(invoices, products, prevYearRange, showVatInc);
+            const cur = calcTotals(invoices, products, partsOrders, range, showVatInc);
+            const prev = calcTotals(invoices, products, partsOrders, prevYearRange, showVatInc);
             const revChange = prev.revenue > 0 ? ((cur.revenue - prev.revenue) / prev.revenue * 100) : null;
             const profitChange = prev.profit !== 0 ? ((cur.profit - prev.profit) / Math.abs(prev.profit) * 100) : null;
             return (

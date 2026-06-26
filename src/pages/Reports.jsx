@@ -79,6 +79,7 @@ export default function Reports() {
   const [loading, setLoading] = useState(false);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [partsOrders, setPartsOrders] = useState([]);
   const [topSellerSort, setTopSellerSort] = useState("qty");
   const [topSellerView, setTopSellerView] = useState("product"); // "product" | "category"
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -111,8 +112,8 @@ export default function Reports() {
     invoices:       ["invoices", "products"],
     tickets:        ["tickets"],
     ticketvolume:   [],
-    profitability:  ["invoices", "expenses", "clients"],
-    pnl:            ["invoices", "products"],
+    profitability:  ["invoices", "expenses", "clients", "partsorders"],
+    pnl:            ["invoices", "products", "partsorders"],
     recurring:      ["contracts", "clients"],
     forecast:       ["invoices", "contracts"],
     topsellers:     ["invoices", "products", "categories"],
@@ -122,7 +123,7 @@ export default function Reports() {
     managed:        [],
     builder:        [],
     contracts:      ["contracts", "products", "clients"],
-    expenses:       ["expenses", "invoices", "products"],
+    expenses:       ["expenses", "invoices", "products", "partsorders"],
   };
 
   const LOADERS = {
@@ -133,7 +134,8 @@ export default function Reports() {
     expenses:  () => base44.entities.Expense.list(),
     clients:   () => base44.entities.Client.list(),
     products:  () => base44.entities.Product.list(),
-    categories:() => base44.entities.ProductCategory.list(),
+    categories:  () => base44.entities.ProductCategory.list(),
+    partsorders: () => base44.entities.PartsOrder.list(),
   };
 
   const SETTERS = {
@@ -144,7 +146,8 @@ export default function Reports() {
     expenses:   setExpenses,
     clients:    setClients,
     products:   setProducts,
-    categories: setCategories,
+    categories:  setCategories,
+    partsorders: setPartsOrders,
   };
 
   const loadTab = async (t) => {
@@ -184,6 +187,13 @@ export default function Reports() {
   const filteredInvoices = invoices.filter(i => inPeriod(i.invoice_date, range));
   const filteredTickets = tickets.filter(t => inPeriod(t.created_date, range));
   const filteredExpenses = expenses.filter(e => inPeriod(e.expense_date, range));
+  // Parts orders: count cost when received (or ordered if not yet received), exclude cancelled/draft
+  const filteredPartsOrders = partsOrders.filter(po => {
+    if (["draft", "cancelled"].includes(po.status)) return false;
+    const dateToUse = po.received_date || po.ordered_date;
+    return inPeriod(dateToUse, range);
+  });
+  const totalPartsOrderCost = filteredPartsOrders.reduce((s, po) => s + (po.total_cost || 0), 0);
 
   // Previous year data for comparison
   const prevYearInvoices = showYoYComparison && prevYearRange ? invoices.filter(i => inPeriod(i.invoice_date, prevYearRange)) : [];
@@ -303,7 +313,7 @@ export default function Reports() {
 
   // Financial & Reporting Metrics
   const totalExpenses = filteredExpenses.reduce((s, e) => s + (e.amount || 0), 0);
-  const netProfit = totalRevenue - totalExpenses;
+  const netProfit = totalRevenue - totalExpenses - totalPartsOrderCost;
   const profitMargin = totalRevenue ? ((netProfit / totalRevenue) * 100).toFixed(1) : 0;
   
   // Recurring Revenue (MRR from active contracts)
@@ -316,7 +326,7 @@ export default function Reports() {
   }, 0);
   const arr = mrr * 12;
   
-  // Profitability by Client (revenue minus parts cost and recorded expenses)
+  // Profitability by Client (revenue minus invoice line item costs and recorded expenses)
   const getInvCogs = (inv) => (inv.items || []).reduce((s, item) => {
     const qty = item.qty || item.quantity || 1;
     const unitCost = item.cost_price ?? products.find(p => p.id === item.product_id)?.cost_price ?? 0;
@@ -1097,7 +1107,7 @@ export default function Reports() {
       {!tabLoading && tab === "ticketvolume" && <TicketVolumeReport />}
 
       {!tabLoading && tab === "pnl" && (
-        <ProfitAndLossReport invoices={invoices} products={products} showVatInc={showVatInc} />
+        <ProfitAndLossReport invoices={invoices} products={products} showVatInc={showVatInc} partsOrders={partsOrders} />
       )}
 
       {!tabLoading && tab === "profitability" && (
@@ -1307,20 +1317,22 @@ export default function Reports() {
         });
         const totalPartsCost = partsLines.reduce((s, p) => s + p.total, 0);
         const totalExpensesOnly = filteredExpenses.reduce((s, e) => s + (e.amount || 0), 0);
-        const grandTotalExpenses = totalExpensesOnly + totalPartsCost;
+        const grandTotalExpenses = totalExpensesOnly + totalPartsCost + totalPartsOrderCost;
 
         const expenseCategoryData = ["Materials", "Labor", "Subcontractor", "Travel", "Equipment", "Software", "Other"].map(cat => ({
           name: cat, value: filteredExpenses.filter(e => e.category === cat).reduce((s, e) => s + (e.amount || 0), 0)
         })).filter(d => d.value > 0);
-        if (totalPartsCost > 0) expenseCategoryData.push({ name: "Parts (Cost)", value: totalPartsCost });
+        if (totalPartsCost > 0) expenseCategoryData.push({ name: "Parts on Invoices", value: totalPartsCost });
+        if (totalPartsOrderCost > 0) expenseCategoryData.push({ name: "Parts Orders", value: totalPartsOrderCost });
 
         return (
           <div className="space-y-4">
             {/* Summary cards */}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 { label: "Recorded Expenses", value: totalExpensesOnly },
-                { label: "Parts Cost (Invoices)", value: totalPartsCost },
+                { label: "Parts on Invoices", value: totalPartsCost },
+                { label: "Parts Orders Cost", value: totalPartsOrderCost },
                 { label: "Total Expenses", value: grandTotalExpenses },
               ].map(({ label, value }) => (
                 <div key={label} className="bg-card border border-border rounded-xl p-3">
@@ -1361,6 +1373,44 @@ export default function Reports() {
                 </div>
               </div>
             </div>
+
+            {/* Parts Orders breakdown table */}
+            {filteredPartsOrders.length > 0 && (
+              <div className="bg-card border border-border rounded-xl overflow-hidden">
+                <div className="px-4 py-3 border-b border-border">
+                  <h3 className="text-sm font-semibold text-foreground">Parts Orders — Cost Breakdown</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Received/ordered parts orders in this period (excluding draft & cancelled)</p>
+                </div>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-muted border-b border-border text-xs text-muted-foreground">
+                      <th className="px-4 py-2 text-left">Order #</th>
+                      <th className="px-4 py-2 text-left">Supplier</th>
+                      <th className="px-4 py-2 text-left">Status</th>
+                      <th className="px-4 py-2 text-right">Date</th>
+                      <th className="px-4 py-2 text-right">Total Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredPartsOrders.sort((a, b) => new Date(b.received_date || b.ordered_date) - new Date(a.received_date || a.ordered_date)).map(po => (
+                      <tr key={po.id} className="border-b border-border hover:bg-muted/50">
+                        <td className="px-4 py-2.5 font-medium">{po.order_number}</td>
+                        <td className="px-4 py-2.5 text-muted-foreground">{po.supplier || "—"}</td>
+                        <td className="px-4 py-2.5"><span className="text-xs px-2 py-0.5 rounded-full bg-muted capitalize">{po.status}</span></td>
+                        <td className="px-4 py-2.5 text-right text-muted-foreground text-xs">{new Date(po.received_date || po.ordered_date).toLocaleDateString("en-GB")}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold text-red-500">£{(po.total_cost || 0).toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-muted/50 border-t border-border font-semibold text-sm">
+                      <td colSpan={4} className="px-4 py-2.5 text-right text-muted-foreground">Total Parts Orders Cost:</td>
+                      <td className="px-4 py-2.5 text-right text-red-600">£{totalPartsOrderCost.toFixed(2)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
 
             {/* Parts cost breakdown table */}
             {partsLines.length > 0 && (
