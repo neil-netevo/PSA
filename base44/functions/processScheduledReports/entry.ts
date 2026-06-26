@@ -81,6 +81,23 @@ Deno.serve(async (req) => {
           });
         }
 
+        // Create CRM follow-up task for managed client reports
+        if (schedule.report_type === 'managed_client' && schedule.client_id) {
+          const followUpDate = new Date(today);
+          followUpDate.setDate(followUpDate.getDate() + 3); // 3 days after report to allow review
+          await base44.asServiceRole.entities.CRMTask.create({
+            client_id: schedule.client_id,
+            title: `Discuss Executive Report — ${subject.split(' — ')[1] || 'Client'}`,
+            task_type: 'Review',
+            contact_method: 'Phone Call',
+            status: 'Pending',
+            priority: 'Medium',
+            due_date: followUpDate.toISOString().split('T')[0],
+            notes: `Follow up on the Managed Client Executive Report sent on ${todayStr}. Discuss key findings, outstanding issues, and next steps with the client.`,
+            auto_triggered: true,
+          });
+        }
+
         // Update last run
         const nextRun = calcNextRun(schedule, today);
         await base44.asServiceRole.entities.ReportSchedule.update(schedule.id, {
