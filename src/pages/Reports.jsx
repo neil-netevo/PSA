@@ -1156,7 +1156,7 @@ export default function Reports() {
       )}
 
       {!tabLoading && tab === "forecast" && (
-        <RevenueForecastReport invoices={invoices} contracts={contracts} />
+        <RevenueForecastReport invoices={invoices} contracts={contracts} showVatInc={showVatInc} />
       )}
 
       {!tabLoading && tab === "topsellers" && (() => {

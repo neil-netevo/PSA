@@ -8,7 +8,9 @@ const tickStyle = { fill: "hsl(215 16% 47%)", fontSize: 11 };
 
 function fmt(n) { return `£${Number(n || 0).toFixed(2)}`; }
 
-export default function RevenueForecastReport({ invoices = [], contracts = [] }) {
+export default function RevenueForecastReport({ invoices = [], contracts = [], showVatInc = true }) {
+  const invVal = (inv) => showVatInc ? (inv.total || 0) : (inv.subtotal || (inv.total || 0) - (inv.vat_amount || 0));
+  const invBalance = (inv) => invVal(inv) - (inv.amount_paid || 0);
   const [schedules, setSchedules] = useState([]);
   const [recurringInvoices, setRecurringInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -50,7 +52,7 @@ export default function RevenueForecastReport({ invoices = [], contracts = [] })
       }, 0);
     } else {
       const templateInv = recurringInvoices.find(inv => inv.id === sched.reference_entity_id);
-      total = templateInv?.total || 0;
+      total = templateInv ? invVal(templateInv) : 0;
     }
     if (!total) return s;
     const monthly = sched.frequency === "Monthly" ? total / (sched.interval || 1)
@@ -68,14 +70,14 @@ export default function RevenueForecastReport({ invoices = [], contracts = [] })
     const d = new Date(inv.invoice_date || inv.created_date);
     return d >= threeMonthsAgo && d <= now && inv.source_type !== "Recurring";
   });
-  const nonRecurringMonthly = recentNonRecurring.reduce((s, i) => s + (i.total || 0), 0) / 3;
+  const nonRecurringMonthly = recentNonRecurring.reduce((s, i) => s + invVal(i), 0) / 3;
 
   // ── 4. Outstanding invoices (likely to be paid) ──
   const outstanding = invoices
     .filter(i => ["Sent", "Partial", "Overdue"].includes(i.status))
     .map(i => ({
       ...i,
-      balance: (i.total || 0) - (i.amount_paid || 0),
+      balance: invBalance(i),
       due: i.due_date ? new Date(i.due_date) : null,
     }))
     .filter(i => i.balance > 0);
@@ -117,7 +119,7 @@ export default function RevenueForecastReport({ invoices = [], contracts = [] })
         total = sched.line_items.reduce((acc, item) => acc + ((item.qty || 1) * (item.price || 0)), 0);
       } else {
         const tmpl = recurringInvoices.find(inv => inv.id === sched.reference_entity_id);
-        total = tmpl?.total || 0;
+        total = tmpl ? invVal(tmpl) : 0;
       }
       runs.push({ date: new Date(cur), total, name: sched.name });
       cur = new Date(cur); cur.setDate(cur.getDate() + stepDays);
