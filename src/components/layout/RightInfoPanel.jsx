@@ -199,7 +199,7 @@ const FONT_SIZES = [
   { label: '27"', key: "2xl", title: "text-[16px]", body: "text-[14px]" },
 ];
 
-export default function RightInfoPanel({ clients = [], currentUser }) {
+export default function RightInfoPanel({ clients = [], currentUser, width = 224, onResizeStart }) {
   const navigate = useNavigate();
 
   const { prefs, setPrefs } = useUserPreferences("rip_prefs", currentUser?.email, PREFS_DEFAULTS);
@@ -645,7 +645,13 @@ export default function RightInfoPanel({ clients = [], currentUser }) {
   return (
     <>
     <DetailPopup item={detail} onClose={() => setDetail(null)} onNavigate={navigate} />
-    <div className="flex flex-col bg-card border-l border-border w-56 flex-shrink-0 overflow-hidden h-full">
+    <div className="flex flex-col bg-card border-l border-border flex-shrink-0 overflow-hidden h-full relative" style={{ width }}> 
+      {/* Left-edge resize handle */}
+      <div
+        onMouseDown={onResizeStart}
+        className="absolute top-0 left-0 w-1.5 h-full cursor-ew-resize z-10 hover:bg-primary/30 transition-colors"
+        title="Drag to resize"
+      />
       <div className="flex items-center justify-between px-3 py-2 border-b border-border">
         <span className="text-xs font-semibold text-foreground">Info Panel</span>
         <div className="flex items-center gap-1.5">

@@ -61,6 +61,9 @@ const ROLE_DEFAULTS = {
 const MIN_WIDTH = 56;
 const COLLAPSED_WIDTH = 56;
 const DEFAULT_WIDTH = 224; // w-56
+const DEFAULT_RIGHT_WIDTH = 224; // w-56
+const MIN_RIGHT_WIDTH = 160;
+const MAX_RIGHT_WIDTH = 480;
 
 export default function AppLayout() {
   useTillMode(); // Applies till-mode CSS class to body when enabled
@@ -70,9 +73,41 @@ export default function AppLayout() {
     const saved = localStorage.getItem("sidebarWidth");
     return saved ? parseInt(saved, 10) : DEFAULT_WIDTH;
   });
+  const [rightPanelWidth, setRightPanelWidth] = useState(() => {
+    const saved = localStorage.getItem("rightPanelWidth");
+    return saved ? parseInt(saved, 10) : DEFAULT_RIGHT_WIDTH;
+  });
   const isResizing = useRef(false);
   const startX = useRef(0);
   const startWidth = useRef(0);
+  const isResizingRight = useRef(false);
+  const startXRight = useRef(0);
+  const startWidthRight = useRef(0);
+
+  const handleRightResizeStart = useCallback((e) => {
+    e.preventDefault();
+    isResizingRight.current = true;
+    startXRight.current = e.clientX;
+    startWidthRight.current = rightPanelWidth;
+    document.body.style.cursor = "ew-resize";
+    document.body.style.userSelect = "none";
+    const onMove = (e) => {
+      if (!isResizingRight.current) return;
+      const delta = startXRight.current - e.clientX;
+      const newWidth = Math.max(MIN_RIGHT_WIDTH, Math.min(MAX_RIGHT_WIDTH, startWidthRight.current + delta));
+      setRightPanelWidth(newWidth);
+    };
+    const onUp = () => {
+      isResizingRight.current = false;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      setRightPanelWidth(w => { localStorage.setItem("rightPanelWidth", w); return w; });
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }, [rightPanelWidth]);
 
   const handleResizeStart = useCallback((e) => {
     if (collapsed) return;
@@ -569,7 +604,7 @@ export default function AppLayout() {
         </main>
         <RecordWindowManager />
       </div>
-      <RightInfoPanel clients={clients} currentUser={currentUser} />
+      <RightInfoPanel clients={clients} currentUser={currentUser} width={rightPanelWidth} onResizeStart={handleRightResizeStart} />
       </div>
       <TicketWindowManager clients={clients} />
       <CLIPopup clients={clients} />
