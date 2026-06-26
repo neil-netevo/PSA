@@ -4,6 +4,7 @@ import { Plus, Trash2, Play, CheckCircle2, XCircle, Clock, Mail } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 const REPORT_TYPES = [
   { value: "managed_client", label: "Managed Client Executive Report" },
@@ -51,6 +52,7 @@ export default function ScheduledReportsTab() {
   const [schedules, setSchedules] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedClient, setSelectedClient] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -64,7 +66,7 @@ export default function ScheduledReportsTab() {
       base44.entities.Client.list(),
     ]).then(([s, c]) => {
       setSchedules(s);
-      setClients(c.filter(cl => cl.status === "Active" || cl.client_type === "Managed Services"));
+      setClients(c);
       setLoading(false);
     });
   }, []);
@@ -72,6 +74,7 @@ export default function ScheduledReportsTab() {
   const openNew = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setSelectedClient(null);
     setEmailInput("");
     setShowModal(true);
   };
@@ -79,6 +82,7 @@ export default function ScheduledReportsTab() {
   const openEdit = (s) => {
     setEditing(s);
     setForm({ ...EMPTY_FORM, ...s, send_to_emails: s.send_to_emails || [] });
+    setSelectedClient(s.client_id ? (clients.find(c => c.id === s.client_id) || null) : null);
     setEmailInput("");
     setShowModal(true);
   };
@@ -244,11 +248,14 @@ export default function ScheduledReportsTab() {
             {form.report_type === "managed_client" && (
               <div>
                 <label className="text-xs font-medium text-muted-foreground block mb-1">Client</label>
-                <select value={form.client_id} onChange={e => setForm(f => ({ ...f, client_id: e.target.value }))}
-                  className="w-full rounded-lg bg-muted border border-border text-foreground text-sm px-3 py-2">
-                  <option value="">— Select Client —</option>
-                  {clients.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
-                </select>
+                <ClientSearchPicker
+                  value={selectedClient}
+                  onChange={client => {
+                    setSelectedClient(client);
+                    setForm(f => ({ ...f, client_id: client?.id || "" }));
+                  }}
+                  placeholder="Search for a client..."
+                />
               </div>
             )}
             <div>
