@@ -1,5 +1,20 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
+async function sendEmail(to, subject, htmlBody) {
+  const resendKey = Deno.env.get('RESEND_API_KEY');
+  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'reports@clickit-uk.com';
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: fromEmail, to, subject, html: htmlBody }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Resend error: ${err}`);
+  }
+  return res.json();
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -70,14 +85,10 @@ Deno.serve(async (req) => {
           body = `Your scheduled Security & Backup Report is due today (${todayStr}).<br><br>Please log in to the portal to review Acronis and Webroot statuses.`;
         }
 
-        // Send emails
+        // Send emails via Resend (supports external addresses)
         const emails = schedule.send_to_emails || [];
         for (const email of emails) {
-          await base44.asServiceRole.integrations.Core.SendEmail({
-            to: email,
-            subject,
-            body: `<p>${body}</p>`,
-          });
+          await sendEmail(email, subject, `<p>${body}</p>`);
         }
 
         // In-app notification (only when a user session is present)
