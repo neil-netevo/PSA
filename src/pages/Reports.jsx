@@ -23,6 +23,7 @@ const PERIODS = [
   { label: "1 Week", value: "1w" },
   { label: "Last Month", value: "lastmonth" },
   { label: "1 Month", value: "1m" },
+  { label: "This Month", value: "thismonth" },
   { label: "This Quarter", value: "quarter" },
   { label: "6 Months", value: "6m" },
   { label: "1 Year", value: "1y" },
@@ -36,6 +37,7 @@ function getPeriodRange(period) {
     case "1d": start.setDate(now.getDate() - 1); break;
     case "1w": start.setDate(now.getDate() - 7); break;
     case "1m": start.setMonth(now.getMonth() - 1); break;
+    case "thismonth": start.setDate(1); start.setHours(0,0,0,0); break;
     case "quarter": start.setMonth(Math.floor(now.getMonth() / 3) * 3); start.setDate(1); start.setHours(0,0,0,0); break;
     case "6m": start.setMonth(now.getMonth() - 6); break;
     case "1y": start.setFullYear(now.getFullYear() - 1); break;

@@ -26,6 +26,7 @@ const REPORT_PERIODS = [
   { value: "1w",       label: "1 Week" },
   { value: "lastmonth",label: "Last Month" },
   { value: "1m",       label: "1 Month" },
+  { value: "thismonth",label: "This Month" },
   { value: "quarter",  label: "This Quarter" },
   { value: "6m",       label: "6 Months" },
   { value: "1y",       label: "1 Year" },
