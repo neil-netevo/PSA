@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { BarChart2, TrendingUp, ShoppingCart, Ticket, DollarSign, LineChart, AlertCircle } from "lucide-react";
@@ -151,23 +151,34 @@ export default function Reports() {
     partsorders: setPartsOrders,
   };
 
+  const loadedTabsRef = useRef({});
+
   const loadTab = async (t) => {
     const needs = TAB_DATA_NEEDS[t] || [];
-    const missing = needs.filter(k => !loadedTabs[k]);
+    const missing = needs.filter(k => !loadedTabsRef.current[k]);
     if (missing.length === 0) { setLoading(false); return; }
     setTabLoading(true);
     try {
-      const results = await Promise.all(missing.map(k => LOADERS[k]()));
-      missing.forEach((k, i) => SETTERS[k](results[i]));
-      setLoadedTabs(prev => { const next = { ...prev }; missing.forEach(k => { next[k] = true; }); return next; });
+      // Load sequentially to avoid rate limit bursts
+      for (const k of missing) {
+        if (loadedTabsRef.current[k]) continue;
+        const result = await LOADERS[k]();
+        SETTERS[k](result);
+        loadedTabsRef.current[k] = true;
+        setLoadedTabs(prev => ({ ...prev, [k]: true }));
+      }
     } finally {
       setTabLoading(false);
       setLoading(false);
     }
   };
 
-  // Always pre-load data needed for the global summary cards
-  useEffect(() => { loadTab("overview"); }, []);
+  // Load overview first, then current tab after a brief stagger
+  useEffect(() => {
+    loadTab("overview").then(() => {
+      if (tab !== "overview") loadTab(tab);
+    });
+  }, []);
   useEffect(() => { loadTab(tab); }, [tab]);
 
   const range = getPeriodRange(period);
