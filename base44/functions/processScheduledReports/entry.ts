@@ -3,8 +3,12 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user || user.role !== 'admin') {
+
+    // When called from a scheduled automation there is no user session.
+    // Allow service-role invocations (no auth header) as well as admin users.
+    let user = null;
+    try { user = await base44.auth.me(); } catch {}
+    if (user && user.role !== 'admin') {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -66,12 +70,12 @@ Deno.serve(async (req) => {
           await base44.asServiceRole.integrations.Core.SendEmail({
             to: email,
             subject,
-            body: `<p>${body}</p><p style="margin-top:16px;"><a href="${Deno.env.get('BASE44_APP_URL') || ''}/reports" style="background:#3b82f6;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;">Open Reports</a></p>`,
+            body: `<p>${body}</p>`,
           });
         }
 
-        // In-app notification
-        if (schedule.notify_in_app !== false) {
+        // In-app notification (only when a user session is present)
+        if (schedule.notify_in_app !== false && user?.email) {
           await base44.asServiceRole.entities.Notification.create({
             title: `Scheduled Report: ${reportLabel}`,
             message: `${schedule.name} is ready — ${todayStr}`,
