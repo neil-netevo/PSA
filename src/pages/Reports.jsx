@@ -159,13 +159,14 @@ export default function Reports() {
     if (missing.length === 0) { setLoading(false); return; }
     setTabLoading(true);
     try {
-      // Load sequentially to avoid rate limit bursts
+      // Load sequentially with a small delay between each to avoid rate limit bursts
       for (const k of missing) {
         if (loadedTabsRef.current[k]) continue;
         const result = await LOADERS[k]();
         SETTERS[k](result);
         loadedTabsRef.current[k] = true;
         setLoadedTabs(prev => ({ ...prev, [k]: true }));
+        await new Promise(r => setTimeout(r, 300));
       }
     } finally {
       setTabLoading(false);
@@ -173,13 +174,17 @@ export default function Reports() {
     }
   };
 
-  // Load overview first, then current tab after a brief stagger
+  // Load overview first, then current tab after overview completes
   useEffect(() => {
     loadTab("overview").then(() => {
-      if (tab !== "overview") loadTab(tab);
+      if (tab !== "overview") return loadTab(tab);
     });
   }, []);
-  useEffect(() => { loadTab(tab); }, [tab]);
+  useEffect(() => {
+    // Skip on initial mount — handled by the overview chain above
+    if (!loadedTabsRef.current["invoices"] && !loadedTabsRef.current["tickets"]) return;
+    loadTab(tab);
+  }, [tab]);
 
   const range = getPeriodRange(period);
 
