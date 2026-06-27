@@ -250,8 +250,8 @@ export default function ScheduledReportsTab() {
               <div>
                 <label className="text-xs font-medium text-muted-foreground block mb-1">Client</label>
                 <ClientSearchPicker
-                  value={selectedClient}
-                  onChange={client => {
+                  selectedClient={selectedClient}
+                  onSelect={client => {
                     setSelectedClient(client);
                     setForm(f => ({ ...f, client_id: client?.id || "" }));
                   }}
