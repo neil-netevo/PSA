@@ -38,6 +38,22 @@
       "title": "Day of Month (for monthly)",
       "default": 1
     },
+    "report_period": {
+      "type": "string",
+      "title": "Report Period",
+      "enum": [
+        "1d",
+        "lastweek",
+        "1w",
+        "lastmonth",
+        "1m",
+        "quarter",
+        "6m",
+        "1y",
+        "lastyear"
+      ],
+      "default": "lastmonth"
+    },
     "send_to_emails": {
       "type": "array",
       "title": "Send To (emails)",

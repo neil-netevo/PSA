@@ -20,6 +20,18 @@ const FREQUENCIES = [
 
 const DAYS_OF_WEEK = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 
+const REPORT_PERIODS = [
+  { value: "1d",       label: "1 Day" },
+  { value: "lastweek", label: "Last Week" },
+  { value: "1w",       label: "1 Week" },
+  { value: "lastmonth",label: "Last Month" },
+  { value: "1m",       label: "1 Month" },
+  { value: "quarter",  label: "This Quarter" },
+  { value: "6m",       label: "6 Months" },
+  { value: "1y",       label: "1 Year" },
+  { value: "lastyear", label: "Last Year" },
+];
+
 function calcNextRun(schedule) {
   const today = new Date();
   const d = new Date(today);
@@ -43,6 +55,7 @@ const EMPTY_FORM = {
   frequency: "monthly",
   day_of_week: 1,
   day_of_month: 1,
+  report_period: "lastmonth",
   send_to_emails: [],
   notify_in_app: true,
   create_crm_task: false,
@@ -259,6 +272,14 @@ export default function ScheduledReportsTab() {
                 />
               </div>
             )}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground block mb-1">Report Period</label>
+              <select value={form.report_period} onChange={e => setForm(f => ({ ...f, report_period: e.target.value }))}
+                className="w-full rounded-lg bg-muted border border-border text-foreground text-sm px-3 py-2">
+                {REPORT_PERIODS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+              <p className="text-xs text-muted-foreground mt-1">The date range of data included in the report</p>
+            </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground block mb-1">Frequency</label>
               <select value={form.frequency} onChange={e => setForm(f => ({ ...f, frequency: e.target.value }))}

@@ -1,5 +1,35 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
+function getPeriodDates(value) {
+  const now = new Date();
+  const toStr = (d) => d.toISOString().split('T')[0];
+  const start = new Date();
+  switch (value) {
+    case '1d':       start.setDate(now.getDate() - 1); break;
+    case '1w':       start.setDate(now.getDate() - 7); break;
+    case '1m':       start.setMonth(now.getMonth() - 1); break;
+    case 'quarter':  start.setMonth(Math.floor(now.getMonth() / 3) * 3); start.setDate(1); start.setHours(0,0,0,0); break;
+    case '6m':       start.setMonth(now.getMonth() - 6); break;
+    case '1y':       start.setFullYear(now.getFullYear() - 1); break;
+    case 'lastweek': {
+      const day = now.getDay();
+      const thisMonday = new Date(now); thisMonday.setDate(now.getDate() - (day === 0 ? 6 : day - 1)); thisMonday.setHours(0,0,0,0);
+      const lastMonday = new Date(thisMonday); lastMonday.setDate(thisMonday.getDate() - 7);
+      const lastSunday = new Date(thisMonday); lastSunday.setDate(thisMonday.getDate() - 1);
+      return { from: toStr(lastMonday), to: toStr(lastSunday) };
+    }
+    case 'lastmonth': {
+      const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const last  = new Date(now.getFullYear(), now.getMonth(), 0);
+      return { from: toStr(first), to: toStr(last) };
+    }
+    case 'lastyear':
+      return { from: `${now.getFullYear() - 1}-01-01`, to: `${now.getFullYear() - 1}-12-31` };
+    default: start.setMonth(now.getMonth() - 1);
+  }
+  return { from: toStr(start), to: toStr(now) };
+}
+
 async function sendEmail(to, subject, htmlBody) {
   const resendKey = Deno.env.get('RESEND_API_KEY');
   const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'reports@clickit-uk.com';
@@ -66,15 +96,16 @@ Deno.serve(async (req) => {
         if (schedule.report_type === 'managed_client') {
           reportLabel = 'Managed Client Executive Report';
           let clientName = schedule.client_id || 'All Clients';
-          // Try to get client name
           if (schedule.client_id) {
             try {
               const clients = await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id });
               if (clients[0]) clientName = clients[0].company_name;
             } catch {}
           }
+          const period = schedule.report_period || 'lastmonth';
+          const { from: dateFrom, to: dateTo } = getPeriodDates(period);
           subject = `${reportLabel} — ${clientName} — ${todayStr}`;
-          body = `Your scheduled Managed Client Executive Report for <strong>${clientName}</strong> is due today (${todayStr}).<br><br>Please log in to the portal to view and generate the full report.`;
+          body = `Your scheduled Managed Client Executive Report for <strong>${clientName}</strong> is due today.<br><br><strong>Period:</strong> ${dateFrom} → ${dateTo}<br><br>Please log in to the portal, navigate to Reports → Managed Client Report, select the client, set the period, and generate the report.`;
         } else if (schedule.report_type === 'aged_debtors') {
           reportLabel = 'Aged Debtors Report';
           subject = `${reportLabel} — ${todayStr}`;
