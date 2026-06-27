@@ -126,7 +126,7 @@ export default function ScheduledReportsTab() {
   const runNow = async (s) => {
     setRunningId(s.id);
     try {
-      await base44.functions.invoke("processScheduledReports", {});
+      await base44.functions.invoke("processScheduledReports", { force_id: s.id });
       // Refresh
       const updated = await base44.entities.ReportSchedule.list("-created_date");
       setSchedules(updated);

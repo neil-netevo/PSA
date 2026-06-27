@@ -17,24 +17,30 @@ Deno.serve(async (req) => {
     const todayDay = today.getDay(); // 0=Sun
     const todayDate = today.getDate();
 
-    const schedules = await base44.asServiceRole.entities.ReportSchedule.filter({ is_active: true });
+    const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+    const forceId = body.force_id || null; // Run a specific schedule regardless of due date
+
+    let schedules;
+    if (forceId) {
+      schedules = await base44.asServiceRole.entities.ReportSchedule.filter({ id: forceId });
+    } else {
+      schedules = await base44.asServiceRole.entities.ReportSchedule.filter({ is_active: true });
+    }
 
     const results = [];
 
     for (const schedule of schedules) {
-      // Check if due today
-      let isDue = false;
-      if (schedule.frequency === 'daily') {
-        isDue = true;
-      } else if (schedule.frequency === 'weekly') {
-        isDue = todayDay === (schedule.day_of_week ?? 1);
-      } else if (schedule.frequency === 'monthly') {
-        isDue = todayDate === (schedule.day_of_month ?? 1);
-      }
-
-      // Skip if already ran today
-      if (!isDue || schedule.last_run_date === todayStr) {
-        continue;
+      // Skip due-date check when forcing a specific schedule
+      if (!forceId) {
+        let isDue = false;
+        if (schedule.frequency === 'daily') {
+          isDue = true;
+        } else if (schedule.frequency === 'weekly') {
+          isDue = todayDay === (schedule.day_of_week ?? 1);
+        } else if (schedule.frequency === 'monthly') {
+          isDue = todayDate === (schedule.day_of_month ?? 1);
+        }
+        if (!isDue || schedule.last_run_date === todayStr) continue;
       }
 
       try {
