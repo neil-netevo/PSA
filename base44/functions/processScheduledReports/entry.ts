@@ -85,8 +85,8 @@ Deno.serve(async (req) => {
           });
         }
 
-        // Create CRM follow-up task for managed client reports
-        if (schedule.report_type === 'managed_client' && schedule.client_id) {
+        // Create CRM follow-up task if enabled on the schedule
+        if (schedule.create_crm_task && schedule.client_id) {
           const followUpDate = new Date(today);
           followUpDate.setDate(followUpDate.getDate() + 3); // 3 days after report to allow review
           await base44.asServiceRole.entities.CRMTask.create({

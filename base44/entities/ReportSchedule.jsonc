@@ -50,6 +50,11 @@
       "title": "In-App Notification",
       "default": true
     },
+    "create_crm_task": {
+      "type": "boolean",
+      "title": "Create CRM Follow-up Task",
+      "default": false
+    },
     "is_active": {
       "type": "boolean",
       "title": "Active",

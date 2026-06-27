@@ -45,6 +45,7 @@ const EMPTY_FORM = {
   day_of_month: 1,
   send_to_emails: [],
   notify_in_app: true,
+  create_crm_task: false,
   is_active: true,
 };
 
@@ -305,6 +306,10 @@ export default function ScheduledReportsTab() {
             <div className="flex items-center gap-2">
               <input type="checkbox" id="notif" checked={form.notify_in_app} onChange={e => setForm(f => ({ ...f, notify_in_app: e.target.checked }))} />
               <label htmlFor="notif" className="text-sm text-foreground cursor-pointer">Send in-app notification when report is due</label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="crm_task" checked={form.create_crm_task} onChange={e => setForm(f => ({ ...f, create_crm_task: e.target.checked }))} />
+              <label htmlFor="crm_task" className="text-sm text-foreground cursor-pointer">Create CRM follow-up task to call the client</label>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
