@@ -200,6 +200,19 @@ Deno.serve(async (req) => {
       submitted_at,
     });
 
+    // Create CRM task for follow-up
+    const dueDateStr = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+    await base44.asServiceRole.entities.CRMTask.create({
+      title: `IT Health Check Follow-up — ${company_name} (${rating} ${score}/50)`,
+      task_type: "Follow-up",
+      contact_method: "Email",
+      status: "Pending",
+      priority: rating === "At Risk" ? "High" : rating === "Fair" ? "Medium" : "Low",
+      due_date: dueDateStr,
+      notes: `Lead from IT Health Check.\nContact: ${contact_name}\nEmail: ${email}\nPhone: ${phone || "—"}\nScore: ${score}/50 — ${rating}\n\nTop risks:\n${highest_risk_flags.join("\n")}`,
+      auto_triggered: true,
+    });
+
     // Send email to submitter
     const resendKey = Deno.env.get("RESEND_API_KEY");
     const fromEmail = Deno.env.get("RESEND_FROM_EMAIL") || "noreply@clickitservice.co.uk";
