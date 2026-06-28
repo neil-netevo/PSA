@@ -26,7 +26,11 @@ export default function CallLogSidebar({ clients = [] }) {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    // Delay initial load to avoid rate limiting alongside CRM page fetches (~4 × 600ms)
+    const t = setTimeout(() => load(), 2800);
+    return () => clearTimeout(t);
+  }, []);
 
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
