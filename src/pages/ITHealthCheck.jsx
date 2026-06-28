@@ -104,38 +104,37 @@ export default function ITHealthCheck() {
   }
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: "#0A2A35" }}>
+    <div className="min-h-screen" style={{ backgroundColor: "#f0f4f8" }}>
       {/* Header */}
-      <header className="border-b border-white/10 px-6 py-4">
+      <header className="bg-white border-b border-gray-100 px-6 py-4">
         <div className="max-w-3xl mx-auto flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: "#00BCD4" }}>
             <span className="text-white font-bold text-sm">CK</span>
           </div>
           <div>
-            <div className="text-white font-semibold text-sm">ClickIT Group Ltd</div>
-            <div className="text-xs" style={{ color: "#00BCD4" }}>IT Health Check</div>
+            <div className="font-semibold text-sm text-gray-800">ClickIT Group Ltd</div>
+            <div className="text-xs text-gray-400">IT Health Check</div>
           </div>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-8">
-        {step === "form" && (
-          <ITHealthCheckForm onComplete={handleFormComplete} />
-        )}
+      <main>
+        {step === "form" && <ITHealthCheckForm onComplete={handleFormComplete} />}
         {step === "gate" && (
-          <ITHealthCheckGate
-            onSubmit={handleGateSubmit}
-            submitting={submitting}
-            error={error}
-          />
+          <div className="max-w-xl mx-auto px-4 py-8">
+            <ITHealthCheckGate onSubmit={handleGateSubmit} submitting={submitting} error={error} />
+          </div>
         )}
         {step === "results" && submission && (
-          <ITHealthCheckResults submission={submission} />
+          <div className="max-w-xl mx-auto px-4 py-8">
+            <ITHealthCheckResults submission={submission} />
+          </div>
         )}
       </main>
 
-      <footer className="text-center py-8 text-xs text-white/30">
-        © {new Date().getFullYear()} ClickIT Group Ltd · Rugeley, Staffordshire
+      <footer className="text-center py-8 text-xs text-gray-400">
+        © {new Date().getFullYear()} ClickIT Group Ltd · Rugeley, Staffordshire ·{" "}
+        <a href="mailto:support@clickitservice.co.uk" style={{ color: "#00BCD4" }}>support@clickitservice.co.uk</a>
       </footer>
     </div>
   );

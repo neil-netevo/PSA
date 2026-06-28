@@ -3,8 +3,8 @@ import { useState } from "react";
 const SECTIONS = [
   {
     id: "basics",
-    title: "The Basics",
-    icon: "🖥️",
+    title: "Business Basics",
+    subtitle: "Tell us about your organisation",
     questions: [
       {
         id: "user_count",
@@ -55,8 +55,8 @@ const SECTIONS = [
   },
   {
     id: "security",
-    title: "Security",
-    icon: "🔒",
+    title: "Cyber Security",
+    subtitle: "How well protected is your business?",
     questions: [
       {
         id: "mfa",
@@ -107,8 +107,8 @@ const SECTIONS = [
   },
   {
     id: "backup",
-    title: "Backup & Recovery",
-    icon: "💾",
+    title: "Data Backup",
+    subtitle: "How safe is your data?",
     questions: [
       {
         id: "backs_up",
@@ -160,7 +160,7 @@ const SECTIONS = [
   {
     id: "support",
     title: "IT Support",
-    icon: "🛠️",
+    subtitle: "How is your IT managed day-to-day?",
     questions: [
       {
         id: "support_model",
@@ -212,7 +212,7 @@ const SECTIONS = [
   {
     id: "risk",
     title: "Business Risk",
-    icon: "⚠️",
+    subtitle: "Understanding your risk exposure",
     questions: [
       {
         id: "sensitive_data",
@@ -271,7 +271,6 @@ export default function ITHealthCheckForm({ onComplete }) {
   const totalQuestions = SECTIONS.reduce((sum, s) => sum + s.questions.length, 0);
   const answeredSoFar = Object.keys(answers).length;
   const progress = Math.round((answeredSoFar / totalQuestions) * 100);
-
   const sectionAnswered = section.questions.every((q) => answers[q.id] !== undefined);
 
   const handleAnswer = (qId, value) => {
@@ -292,123 +291,81 @@ export default function ITHealthCheckForm({ onComplete }) {
   };
 
   return (
-    <div>
-      {/* Intro */}
-      {sectionIndex === 0 && answeredSoFar === 0 && (
-        <div className="text-center mb-10">
-          <h1 className="text-3xl font-bold text-white mb-3">
-            IT Health Check
-          </h1>
-          <p className="text-white/70 max-w-xl mx-auto text-sm leading-relaxed">
-            Answer 25 quick questions across 5 categories. Takes about 3 minutes.
-            You'll get an instant scored result with personalised recommendations —
-            completely free, no obligation.
-          </p>
-        </div>
-      )}
-
-      {/* Progress bar */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-white/50">
-            Section {sectionIndex + 1} of {SECTIONS.length}
-          </span>
-          <span className="text-xs font-semibold" style={{ color: "#00BCD4" }}>
-            {progress}% complete
-          </span>
-        </div>
-        <div className="w-full h-1.5 rounded-full bg-white/10">
-          <div
-            className="h-1.5 rounded-full transition-all duration-500"
-            style={{ width: `${progress}%`, backgroundColor: "#00BCD4" }}
-          />
-        </div>
-        {/* Section tabs */}
-        <div className="flex gap-1 mt-3">
-          {SECTIONS.map((s, i) => (
+    <div style={{ backgroundColor: "#f0f4f8" }} className="min-h-screen px-4 py-6">
+      <div className="max-w-xl mx-auto">
+        {/* Step label + progress */}
+        <div className="mb-5">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs font-semibold tracking-wide" style={{ color: "#00BCD4" }}>
+              STEP {sectionIndex + 1} OF {SECTIONS.length}
+            </span>
+            <span className="text-xs font-semibold text-gray-500">{progress}%</span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-gray-200">
             <div
-              key={s.id}
-              className="flex-1 h-1 rounded-full transition-all"
-              style={{
-                backgroundColor:
-                  i < sectionIndex
-                    ? "#00BCD4"
-                    : i === sectionIndex
-                    ? "#00BCD4AA"
-                    : "rgba(255,255,255,0.1)",
-              }}
+              className="h-2 rounded-full transition-all duration-500"
+              style={{ width: `${progress}%`, backgroundColor: "#00BCD4" }}
             />
+          </div>
+          <h2 className="text-xl font-black text-gray-900 mt-3">{section.title}</h2>
+          <p className="text-sm text-gray-500">{section.subtitle}</p>
+        </div>
+
+        {/* Questions */}
+        <div className="space-y-6">
+          {section.questions.map((q) => (
+            <div key={q.id} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+              <p className="text-sm font-bold text-gray-800 mb-4">{q.text}</p>
+              <div className="space-y-2">
+                {q.options.map((opt) => {
+                  const selected = answers[q.id] === opt.value;
+                  return (
+                    <button
+                      key={opt.label}
+                      onClick={() => handleAnswer(q.id, opt.value)}
+                      className="w-full text-left px-4 py-3 rounded-xl text-sm flex items-center gap-3 transition-all border"
+                      style={{
+                        backgroundColor: selected ? "#E0F7FA" : "#fff",
+                        borderColor: selected ? "#00BCD4" : "#e5e7eb",
+                        color: selected ? "#007B8A" : "#374151",
+                      }}
+                    >
+                      {/* Radio circle */}
+                      <span
+                        className="flex-shrink-0 w-4 h-4 rounded-full border-2 flex items-center justify-center"
+                        style={{ borderColor: selected ? "#00BCD4" : "#d1d5db" }}
+                      >
+                        {selected && (
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "#00BCD4" }} />
+                        )}
+                      </span>
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ))}
         </div>
-      </div>
 
-      {/* Section header */}
-      <div className="mb-6">
-        <div className="flex items-center gap-3 mb-1">
-          <span className="text-2xl">{section.icon}</span>
-          <h2 className="text-xl font-bold text-white">{section.title}</h2>
-        </div>
-      </div>
-
-      {/* Questions */}
-      <div className="space-y-5">
-        {section.questions.map((q, qi) => (
-          <div
-            key={q.id}
-            className="rounded-xl p-5"
-            style={{ backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+        {/* Navigation */}
+        <div className="flex items-center gap-3 mt-8">
+          <button
+            onClick={handleBack}
+            disabled={sectionIndex === 0}
+            className="px-5 py-3 rounded-xl text-sm font-medium border border-gray-300 bg-white text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition-colors"
           >
-            <p className="text-white font-medium mb-4 text-sm leading-relaxed">
-              <span className="mr-2 opacity-40 text-xs">
-                Q{SECTIONS.slice(0, sectionIndex).reduce((s, sec) => s + sec.questions.length, 0) + qi + 1}
-              </span>
-              {q.text}
-            </p>
-            <div className="space-y-2">
-              {q.options.map((opt) => {
-                const selected = answers[q.id] === opt.value;
-                return (
-                  <button
-                    key={opt.label}
-                    onClick={() => handleAnswer(q.id, opt.value)}
-                    className="w-full text-left px-4 py-3 rounded-lg text-sm transition-all"
-                    style={{
-                      backgroundColor: selected ? "#00BCD4" : "rgba(255,255,255,0.06)",
-                      border: selected ? "1px solid #00BCD4" : "1px solid rgba(255,255,255,0.1)",
-                      color: selected ? "#0A2A35" : "rgba(255,255,255,0.85)",
-                      fontWeight: selected ? 600 : 400,
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Navigation */}
-      <div className="flex items-center justify-between mt-8">
-        <button
-          onClick={handleBack}
-          disabled={sectionIndex === 0}
-          className="px-5 py-2.5 rounded-lg text-sm font-medium transition-all disabled:opacity-30"
-          style={{ color: "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.15)" }}
-        >
-          ← Back
-        </button>
-        <button
-          onClick={handleNext}
-          disabled={!sectionAnswered}
-          className="px-6 py-2.5 rounded-lg text-sm font-semibold transition-all disabled:opacity-30"
-          style={{
-            backgroundColor: sectionAnswered ? "#00BCD4" : "rgba(0,188,212,0.3)",
-            color: "#0A2A35",
-          }}
-        >
-          {sectionIndex === SECTIONS.length - 1 ? "See My Results →" : "Next Section →"}
-        </button>
+            ← Back
+          </button>
+          <button
+            onClick={handleNext}
+            disabled={!sectionAnswered}
+            className="flex-1 py-3 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-40"
+            style={{ backgroundColor: "#00BCD4" }}
+          >
+            {sectionIndex === SECTIONS.length - 1 ? "See My Results →" : "Next Section →"}
+          </button>
+        </div>
       </div>
     </div>
   );
