@@ -97,7 +97,7 @@ export default function ITHealthCheck() {
 
         <footer className="text-center py-6 text-xs text-gray-400">
           © {new Date().getFullYear()} ClickIT Group Ltd · Rugeley, Staffordshire ·{" "}
-          <a href="mailto:support@clickitservice.co.uk" style={{ color: "#00BCD4" }}>support@clickitservice.co.uk</a>
+          <a href="mailto:help@clickitservice.co.uk" style={{ color: "#00BCD4" }}>help@clickitservice.co.uk</a>
         </footer>
       </div>
     );
@@ -134,7 +134,7 @@ export default function ITHealthCheck() {
 
       <footer className="text-center py-8 text-xs text-gray-400">
         © {new Date().getFullYear()} ClickIT Group Ltd · Rugeley, Staffordshire ·{" "}
-        <a href="mailto:support@clickitservice.co.uk" style={{ color: "#00BCD4" }}>support@clickitservice.co.uk</a>
+        <a href="mailto:help@clickitservice.co.uk" style={{ color: "#00BCD4" }}>help@clickitservice.co.uk</a>
       </footer>
     </div>
   );

@@ -112,9 +112,9 @@ function buildUserEmailHtml({ contact_name, company_name, score, rating, recomme
     <div style="text-align:center;padding:24px;background:rgba(0,188,212,0.08);border:1px solid rgba(0,188,212,0.25);border-radius:16px;">
       <p style="color:white;font-size:16px;font-weight:700;margin:0 0 8px;">Want to fix these gaps?</p>
       <p style="color:rgba(255,255,255,0.6);font-size:13px;margin:0 0 16px;">Book a free 30-minute consultation with our IT specialists.</p>
-      <a href="mailto:support@clickitservice.co.uk?subject=IT Health Check - Free Consultation Request" style="display:inline-block;background:#00BCD4;color:#0A2A35;font-weight:700;font-size:14px;padding:12px 28px;border-radius:10px;text-decoration:none;">Book a Free Consultation →</a>
+      <a href="mailto:help@clickitservice.co.uk?subject=IT Health Check - Free Consultation Request" style="display:inline-block;background:#00BCD4;color:#0A2A35;font-weight:700;font-size:14px;padding:12px 28px;border-radius:10px;text-decoration:none;">Book a Free Consultation →</a>
     </div>
-    <p style="color:rgba(255,255,255,0.25);font-size:11px;text-align:center;margin-top:24px;">ClickIT Group Ltd · Rugeley, Staffordshire · support@clickitservice.co.uk</p>
+    <p style="color:rgba(255,255,255,0.25);font-size:11px;text-align:center;margin-top:24px;">ClickIT Group Ltd · Rugeley, Staffordshire · help@clickitservice.co.uk</p>
   </div>
 </body>
 </html>`;
@@ -244,7 +244,7 @@ Deno.serve(async (req) => {
         headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           from: fromEmail,
-          to: "support@clickitservice.co.uk",
+          to: "help@clickitservice.co.uk",
           subject: `New IT Health Check: ${company_name} — ${rating} (${score}/50)`,
           html: buildStaffEmailHtml({ contact_name, company_name, email, phone, score, rating, answers, recommendations, highest_risk_flags }),
         }),
