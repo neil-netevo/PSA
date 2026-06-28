@@ -143,7 +143,7 @@ function SubmissionDetail({ submission, onBack }) {
     setMsg(null);
     try {
       // Check if a client already exists by email or company name
-      const allClients = await base44.entities.Client.filter({ archived: false });
+      const allClients = await base44.entities.Client.filter({ archived: false }, "-created_date", 5000);
       const emailMatch = email ? allClients.find(c => c.email?.toLowerCase() === email.toLowerCase()) : null;
       const nameMatch = !emailMatch && company_name ? allClients.find(c => c.company_name?.toLowerCase() === company_name.toLowerCase()) : null;
       const existing = emailMatch || nameMatch;

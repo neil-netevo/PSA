@@ -203,7 +203,7 @@ Deno.serve(async (req) => {
     // Create CRM task for follow-up — find Unknown Client as placeholder
     try {
       const dueDateStr = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-      const unknownClients = await base44.asServiceRole.entities.Client.filter({ company_name: "Unknown Client" });
+      const unknownClients = await base44.asServiceRole.entities.Client.filter({ company_name: "Unknown Client" }, "-created_date", 10);
       const placeholderClientId = unknownClients?.[0]?.id;
       if (placeholderClientId) {
         await base44.asServiceRole.entities.CRMTask.create({

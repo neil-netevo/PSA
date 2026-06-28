@@ -162,7 +162,7 @@ export default function CRM() {
         submission = await base44.entities.ITHealthCheck.get(hcId);
       } else {
         // Find the most recent health check for this client
-        const all = await base44.entities.ITHealthCheck.list("-submitted_at", 50);
+        const all = await base44.entities.ITHealthCheck.list("-submitted_at", 500);
         const client = clientMap[task.client_id];
         submission = all.find(s =>
           s.linked_client_id === task.client_id ||
