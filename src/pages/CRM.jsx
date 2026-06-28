@@ -153,11 +153,23 @@ export default function CRM() {
   };
 
   const handleCreateQuoteFromHealthCheck = async (task) => {
-    const hcId = extractHealthCheckId(task.notes);
-    if (!hcId) return;
     setCreatingQuote(task.id);
     try {
-      const submission = await base44.entities.ITHealthCheck.get(hcId);
+      // Try embedded ID first, fall back to finding by client
+      let submission;
+      const hcId = extractHealthCheckId(task.notes);
+      if (hcId) {
+        submission = await base44.entities.ITHealthCheck.get(hcId);
+      } else {
+        // Find the most recent health check for this client
+        const all = await base44.entities.ITHealthCheck.list("-submitted_at", 50);
+        const client = clientMap[task.client_id];
+        submission = all.find(s =>
+          s.linked_client_id === task.client_id ||
+          (client && (s.email?.toLowerCase() === client.email?.toLowerCase() || s.company_name?.toLowerCase() === client.company_name?.toLowerCase()))
+        );
+        if (!submission) { setCreatingQuote(null); return; }
+      }
       const { contact_name, company_name, score, rating, highest_risk_flags, answers } = submission;
       const riskKeys = answers ? Object.entries(answers).filter(([, v]) => Number(v) === 0).map(([k]) => k) : [];
       const suggestedServices = riskKeys.filter(k => QUOTE_SERVICE_MAP[k]).map(k => QUOTE_SERVICE_MAP[k]);
@@ -330,7 +342,7 @@ export default function CRM() {
                 </div>
 
                 {/* Health Check Quote button */}
-                {extractHealthCheckId(task.notes) && (
+                {(extractHealthCheckId(task.notes) || (task.auto_triggered && task.task_type === "Follow-up")) && (
                   <div className="mt-3 pt-3 border-t border-border">
                     <Button
                       size="sm"
