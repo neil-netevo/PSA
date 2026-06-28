@@ -250,17 +250,17 @@ function SubmissionDetail({ submission, onBack }) {
     try {
       const due = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
       const task = await base44.entities.CRMTask.create({
-        client_id: linkedClientId,
-        title: `IT Health Check Follow-up — ${company_name} (${rating} ${score}/50)`,
-        task_type: "Follow-up",
-        contact_method: "Email",
-        status: "Pending",
-        priority: rating === "At Risk" ? "High" : rating === "Fair" ? "Medium" : "Low",
-        due_date: due,
-        notes: `Lead from IT Health Check.\nContact: ${contact_name}\nEmail: ${email}\nPhone: ${phone || "—"}\nScore: ${score}/50 — ${rating}\n\nTop risks:\n${(highest_risk_flags || []).join("\n")}`,
-        ...(linkedQuoteId ? { related_entity_type: "Quote", related_entity_id: linkedQuoteId } : {}),
-        auto_triggered: true,
-      });
+          client_id: linkedClientId,
+          title: `IT Health Check Follow-up — ${company_name} (${rating} ${score}/50)`,
+          task_type: "Follow-up",
+          contact_method: "Email",
+          status: "Pending",
+          priority: rating === "At Risk" ? "High" : rating === "Fair" ? "Medium" : "Low",
+          due_date: due,
+          notes: `Lead from IT Health Check.\nContact: ${contact_name}\nEmail: ${email}\nPhone: ${phone || "—"}\nScore: ${score}/50 — ${rating}\n\nTop risks:\n${(highest_risk_flags || []).join("\n")}\n\n[health_check_id:${submission.id}]`,
+          ...(linkedQuoteId ? { related_entity_type: "Quote", related_entity_id: linkedQuoteId } : {}),
+          auto_triggered: true,
+        });
       await base44.entities.ITHealthCheck.update(submission.id, { linked_crm_id: task.id });
       setLinkedCrmId(task.id);
       setMsg({ type: "success", text: "CRM follow-up task created." });

@@ -1,14 +1,35 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Phone, Mail, MessageSquare, Video, Users, Plus, CheckCircle2,
-  Clock, AlertTriangle, Calendar, Building2, Bell, FileText
+  Clock, AlertTriangle, Calendar, Building2, Bell, FileText, Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CRMTaskFormModal from "@/components/crm/CRMTaskFormModal";
 import CallLogSidebar from "@/components/crm/CallLogSidebar";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
+
+// Same service map as ITHealthCheckAdmin
+const QUOTE_SERVICE_MAP = {
+  mfa: { name: "Multi-Factor Authentication Setup", description: "Configuration and rollout of MFA across all user accounts", price: 299 },
+  antivirus: { name: "Business Endpoint Protection", description: "Deployment of business-grade endpoint security across all devices", price: 149 },
+  email_filtering: { name: "Advanced Email Filtering", description: "Setup and configuration of advanced email filtering and spam protection", price: 199 },
+  cyber_essentials: { name: "Cyber Essentials Certification Support", description: "Guided support through the Cyber Essentials certification process", price: 799 },
+  backs_up: { name: "Managed Backup Solution", description: "Implementation of automated daily backup with monitoring", price: 49 },
+  backup_location: { name: "Offsite / Cloud Backup", description: "Migration of backups to secure offsite or cloud storage", price: 99 },
+  restore_test: { name: "Backup Restore Testing & Report", description: "Quarterly backup restore test and written report", price: 149 },
+  m365_backup: { name: "Microsoft 365 Backup", description: "Third-party backup solution for Microsoft 365 (Exchange, OneDrive, SharePoint, Teams)", price: 79 },
+  ransomware_protection: { name: "Immutable Backup Protection", description: "Implementation of air-gapped or immutable backup strategy to protect against ransomware", price: 299 },
+  business_continuity: { name: "Business Continuity Plan", description: "Creation of a documented and tested BCDR plan tailored to your business", price: 599 },
+  password_policy: { name: "Password Manager Deployment", description: "Business password manager deployment and staff training", price: 199 },
+  dedicated_it: { name: "Managed IT Support (Monthly)", description: "Proactive managed IT support including monitoring, patching and helpdesk", price: 299 },
+  staff_training: { name: "Cybersecurity Awareness Training", description: "Staff cybersecurity awareness training programme (all staff)", price: 249 },
+  software_updates: { name: "Automated Patch Management", description: "Setup of automated security patching across all managed devices", price: 99 },
+  cyber_insurance: { name: "Cyber Insurance Consultation", description: "Assessment of cyber risk profile and recommendation of appropriate cover", price: 149 },
+  sensitive_data: { name: "GDPR Data Audit", description: "Audit of data handling practices and GDPR compliance review", price: 499 },
+  regulatory: { name: "Compliance Gap Assessment", description: "Assessment of regulatory compliance gaps with remediation roadmap", price: 699 },
+};
 
 const WORKING_DAYS_AHEAD = 5;
 
@@ -56,6 +77,7 @@ const typeColor = {
 };
 
 export default function CRM() {
+  const navigate = useNavigate();
   const [tasks, setTasks] = useState([]);
   const [clients, setClients] = useState([]);
   const [contracts, setContracts] = useState([]);
@@ -67,6 +89,7 @@ export default function CRM() {
   const [filterType, setFilterType] = useState("");
   const [autoTriggered, setAutoTriggered] = useState([]);
   const [editContract, setEditContract] = useState(null);
+  const [creatingQuote, setCreatingQuote] = useState(null); // task id being processed
 
   useEffect(() => { loadData(); }, []);
 
@@ -123,6 +146,79 @@ export default function CRM() {
   ];
 
   const currentList = filtered(activeTab === "upcoming" ? upcoming : activeTab === "active" ? active : completed);
+
+  const extractHealthCheckId = (notes) => {
+    const match = (notes || "").match(/\[health_check_id:([^\]]+)\]/);
+    return match ? match[1] : null;
+  };
+
+  const handleCreateQuoteFromHealthCheck = async (task) => {
+    const hcId = extractHealthCheckId(task.notes);
+    if (!hcId) return;
+    setCreatingQuote(task.id);
+    try {
+      const submission = await base44.entities.ITHealthCheck.get(hcId);
+      const { contact_name, company_name, score, rating, highest_risk_flags, answers } = submission;
+      const riskKeys = answers ? Object.entries(answers).filter(([, v]) => Number(v) === 0).map(([k]) => k) : [];
+      const suggestedServices = riskKeys.filter(k => QUOTE_SERVICE_MAP[k]).map(k => QUOTE_SERVICE_MAP[k]);
+
+      const today = new Date().toISOString().split("T")[0];
+      const validUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+      const quoteNumRes = await base44.functions.invoke("getNextInvoiceNumber", {});
+      const quoteNumber = `QT-${String(quoteNumRes?.data?.next_number || Date.now()).padStart(5, "0")}`;
+
+      const items = suggestedServices.map((svc, i) => ({
+        id: `item_${i}`,
+        name: svc.name,
+        description: svc.description,
+        quantity: 1,
+        unit_price: svc.price,
+        unit_price_inc_vat: parseFloat((svc.price * 1.2).toFixed(2)),
+        total_price: svc.price,
+        total_price_inc_vat: parseFloat((svc.price * 1.2).toFixed(2)),
+        margin_percent: 0,
+      }));
+
+      const sectionTotal = items.reduce((s, i) => s + i.total_price, 0);
+      const sectionTotalIncVat = parseFloat((sectionTotal * 1.2).toFixed(2));
+      const sections = [{
+        id: "sec_1",
+        title: "IT Health Check Recommendations",
+        description: `Based on the IT Health Check (Score: ${score}/50 — ${rating}), the following services are recommended to address highest-risk areas.`,
+        items,
+        section_total: sectionTotal,
+        section_total_inc_vat: sectionTotalIncVat,
+        layout: "lines",
+        is_optional: false,
+      }];
+
+      const subtotal = sectionTotal;
+      const vatAmount = parseFloat((subtotal * 0.2).toFixed(2));
+      const total = parseFloat((subtotal + vatAmount).toFixed(2));
+
+      const quote = await base44.entities.Quote.create({
+        quote_number: quoteNumber,
+        client_id: task.client_id,
+        title: `IT Health Check Remediation — ${company_name}`,
+        status: "draft",
+        quote_date: today,
+        valid_until: validUntil,
+        intro_text: `Dear ${contact_name},\n\nThank you for completing our IT Health Check. Based on your responses, we have prepared this proposal to address the key risks identified.\n\nYour IT health score was ${score}/50 (${rating}). The services below are recommended to improve your security posture and IT resilience.`,
+        sections,
+        subtotal,
+        vat_rate: 20,
+        vat_amount: vatAmount,
+        total,
+        notes: `Generated from IT Health Check submission. Original risk flags: ${(highest_risk_flags || []).join("; ")}`,
+      });
+
+      await base44.entities.ITHealthCheck.update(hcId, { linked_quote_id: quote.id });
+      navigate(`/quote/${quote.id}`);
+    } catch (e) {
+      console.error("Failed to create quote from health check:", e);
+    }
+    setCreatingQuote(null);
+  };
 
   const handleComplete = async (task) => {
     if (task._auto) {
@@ -232,6 +328,24 @@ export default function CRM() {
                     )}
                   </div>
                 </div>
+
+                {/* Health Check Quote button */}
+                {extractHealthCheckId(task.notes) && (
+                  <div className="mt-3 pt-3 border-t border-border">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50"
+                      onClick={() => handleCreateQuoteFromHealthCheck(task)}
+                      disabled={creatingQuote === task.id}
+                    >
+                      {creatingQuote === task.id
+                        ? <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Creating Quote...</>
+                        : <><FileText className="h-3 w-3 mr-1" /> Create Quote from Health Check</>
+                      }
+                    </Button>
+                  </div>
+                )}
 
                 {/* Client quick-actions + Contract button */}
                 {(client || linkedContract) && (

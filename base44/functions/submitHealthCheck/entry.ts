@@ -214,7 +214,7 @@ Deno.serve(async (req) => {
           status: "Pending",
           priority: rating === "At Risk" ? "High" : rating === "Fair" ? "Medium" : "Low",
           due_date: dueDateStr,
-          notes: `Lead from IT Health Check.\nContact: ${contact_name}\nEmail: ${email}\nPhone: ${phone || "—"}\nScore: ${score}/50 — ${rating}\n\nTop risks:\n${highest_risk_flags.join("\n")}`,
+          notes: `Lead from IT Health Check.\nContact: ${contact_name}\nEmail: ${email}\nPhone: ${phone || "—"}\nScore: ${score}/50 — ${rating}\n\nTop risks:\n${highest_risk_flags.join("\n")}\n\n[health_check_id:${submission.id}]`,
           auto_triggered: true,
         });
       }
