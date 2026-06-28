@@ -71,10 +71,10 @@ export default function Clients() {
     setLoading(false);
     // Load problem-map data sequentially with longer delays to avoid rate limits
     await new Promise(res => setTimeout(res, 1000));
-    const t = await base44.entities.Ticket.list("-created_date", 2000);
+    const t = await base44.entities.Ticket.list("-created_date", 500);
     setTickets(t);
-    await new Promise(res => setTimeout(res, 1000));
-    const inv = await base44.entities.Invoice.list("-invoice_date", 2000);
+    await new Promise(res => setTimeout(res, 1500));
+    const inv = await base44.entities.Invoice.list("-invoice_date", 500);
     setInvoices(inv);
   };
 
