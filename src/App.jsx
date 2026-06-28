@@ -48,6 +48,8 @@ import BookingsList from "@/pages/BookingsList";
 import BookingApproval from "@/pages/BookingApproval";
 import TicketStatus from "@/pages/TicketStatus";
 import AuthGuard from "@/components/AuthGuard";
+import ITHealthCheck from "@/pages/ITHealthCheck";
+import ITHealthCheckAdmin from "@/pages/ITHealthCheckAdmin";
 
 
 function AuthenticatedApp() {
@@ -55,13 +57,14 @@ function AuthenticatedApp() {
 
   // Truly public routes — no auth required (customer-facing only)
   const path = window.location.pathname;
-  const isPublicRoute = path.startsWith('/portal') || path.startsWith('/ticket-status') || path.startsWith('/view-quote');
+  const isPublicRoute = path.startsWith('/portal') || path.startsWith('/ticket-status') || path.startsWith('/view-quote') || path.startsWith('/it-health-check');
   if (isPublicRoute) {
     return (
       <Routes>
         <Route path="/portal" element={<ClientPortal />} />
         <Route path="/view-quote/:id" element={<CustomerView />} />
         <Route path="/ticket-status/:id" element={<TicketStatus />} />
+        <Route path="/it-health-check" element={<ITHealthCheck />} />
       </Routes>
     );
   }
@@ -128,6 +131,7 @@ function AuthenticatedApp() {
         <Route path="/stock-control" element={<StockControl />} />
         <Route path="/bookings" element={<BookingsList />} />
         <Route path="/bookings/:id" element={<BookingApproval />} />
+        <Route path="/health-check-leads" element={<ITHealthCheckAdmin />} />
 
       </Route>
       <Route path="/booking-in" element={<AuthGuard><BookingIn /></AuthGuard>} />

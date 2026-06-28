@@ -1,0 +1,81 @@
+{
+  "name": "ITHealthCheck",
+  "type": "object",
+  "properties": {
+    "contact_name": {
+      "type": "string",
+      "title": "Contact Name"
+    },
+    "company_name": {
+      "type": "string",
+      "title": "Company Name"
+    },
+    "email": {
+      "type": "string",
+      "title": "Email"
+    },
+    "phone": {
+      "type": "string",
+      "title": "Phone"
+    },
+    "answers": {
+      "type": "object",
+      "title": "Answers (JSON)"
+    },
+    "score": {
+      "type": "number",
+      "title": "Score"
+    },
+    "rating": {
+      "type": "string",
+      "title": "Rating",
+      "enum": [
+        "Good",
+        "Fair",
+        "At Risk"
+      ]
+    },
+    "recommendations": {
+      "type": "array",
+      "title": "Recommendations",
+      "items": {
+        "type": "string"
+      }
+    },
+    "highest_risk_flags": {
+      "type": "array",
+      "title": "Highest Risk Flags",
+      "items": {
+        "type": "string"
+      }
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Submitted At"
+    }
+  },
+  "required": [
+    "contact_name",
+    "company_name",
+    "email"
+  ],
+  "rls": {
+    "create": {},
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
