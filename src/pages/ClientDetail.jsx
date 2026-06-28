@@ -238,6 +238,23 @@ export default function ClientDetail() {
     );
   }
 
+  // Derive engagement status from most recent ticket or invoice date
+  const getEngagementStatus = () => {
+    const dates = [
+      ...tickets.map(t => t.custom_fields?.created_date_override || t.custom_fields?.syncro_created_at || t.created_date),
+      ...invoices.map(i => i.invoice_date || i.created_date),
+    ].filter(Boolean).map(d => new Date(d));
+
+    if (dates.length === 0) return null;
+    const latest = new Date(Math.max(...dates));
+    const now = new Date();
+    const diffDays = (now - latest) / (1000 * 60 * 60 * 24);
+
+    if (diffDays > 730) return { label: "Dormant", color: "bg-gray-100 text-gray-600 border border-gray-300", title: `Last contact: ${latest.toLocaleDateString('en-GB')} (${Math.round(diffDays / 365 * 10) / 10} years ago)` };
+    if (diffDays > 180) return { label: "Alive", color: "bg-yellow-100 text-yellow-700 border border-yellow-300", title: `Last contact: ${latest.toLocaleDateString('en-GB')} (${Math.round(diffDays)} days ago)` };
+    return { label: "Active", color: "bg-green-100 text-green-700 border border-green-300", title: `Last contact: ${latest.toLocaleDateString('en-GB')} (${Math.round(diffDays)} days ago)` };
+  };
+
   if (!client) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -280,6 +297,9 @@ export default function ClientDetail() {
             </Button>
           </div>
           <StatusBadge status={client.status} />
+          {(() => { const eng = getEngagementStatus(); return eng ? (
+            <span className={`text-xs px-2 py-0.5 rounded-full flex-shrink-0 ${eng.color}`} title={eng.title}>{eng.label}</span>
+          ) : null; })()}
           {client.archived && (
             <span className="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex-shrink-0">Archived</span>
           )}
