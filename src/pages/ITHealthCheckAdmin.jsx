@@ -183,10 +183,8 @@ function SubmissionDetail({ submission, onBack }) {
     try {
       const today = new Date().toISOString().split("T")[0];
       const validUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-
-      // Build quote number
-      const quoteNumRes = await base44.functions.invoke("getNextInvoiceNumber", {});
-      const quoteNumber = `QT-${String(quoteNumRes?.data?.next_number || Date.now()).padStart(5, "0")}`;
+      const d = new Date();
+      const quoteNumber = `CIT-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${Math.floor(1000 + Math.random() * 9000)}`;
 
       const items = suggestedServices.map((svc, i) => ({
         id: `item_${i}`,
