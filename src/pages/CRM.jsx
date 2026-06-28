@@ -72,9 +72,12 @@ export default function CRM() {
 
   const loadData = async () => {
     setLoading(true);
-    const [t, c, co, ct] = await Promise.all([
+    const [t, c] = await Promise.all([
       base44.entities.CRMTask.list("-due_date"),
       base44.entities.Client.filter({ archived: false }),
+    ]);
+    await new Promise(r => setTimeout(r, 300));
+    const [co, ct] = await Promise.all([
       base44.entities.Contract.list("-end_date"),
       base44.entities.ContractTemplate.list(),
     ]);
