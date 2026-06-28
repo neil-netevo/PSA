@@ -71,10 +71,10 @@ export default function Clients() {
     setLoading(false);
     // Load problem-map data sequentially with longer delays to avoid rate limits
     await new Promise(res => setTimeout(res, 1000));
-    const t = await base44.entities.Ticket.filter({ status: { $nin: ["Closed", "Resolved", "Completed"] } }, "-created_date", 200);
+    const t = await base44.entities.Ticket.list("-created_date", 2000);
     setTickets(t);
     await new Promise(res => setTimeout(res, 1000));
-    const inv = await base44.entities.Invoice.filter({ status: { $in: ["Overdue", "Sent", "Partial", "Draft"] } }, "-invoice_date", 200);
+    const inv = await base44.entities.Invoice.list("-invoice_date", 2000);
     setInvoices(inv);
   };
 
@@ -105,11 +105,32 @@ export default function Clients() {
     return () => unsubscribe();
   }, []);
 
+  // Build last-activity map per client (from loaded tickets + invoices)
+  const lastActivityMap = {};
+  tickets.forEach(t => {
+    const d = t.custom_fields?.created_date_override || t.custom_fields?.syncro_created_at || t.created_date;
+    if (d && (!lastActivityMap[t.client_id] || d > lastActivityMap[t.client_id])) lastActivityMap[t.client_id] = d;
+  });
+  invoices.forEach(i => {
+    const d = i.invoice_date || i.created_date;
+    if (d && (!lastActivityMap[i.client_id] || d > lastActivityMap[i.client_id])) lastActivityMap[i.client_id] = d;
+  });
+
+  const getEngagementBadge = (clientId) => {
+    const last = lastActivityMap[clientId];
+    if (!last) return null;
+    const diffDays = (new Date() - new Date(last)) / (1000 * 60 * 60 * 24);
+    const lastStr = new Date(last).toLocaleDateString('en-GB');
+    if (diffDays > 730) return { label: "Dormant", color: "bg-gray-100 text-gray-600 border border-gray-300", title: `Last contact: ${lastStr}` };
+    if (diffDays > 180) return { label: "Alive", color: "bg-yellow-100 text-yellow-700 border border-yellow-300", title: `Last contact: ${lastStr}` };
+    return { label: "Active", color: "bg-green-100 text-green-700 border border-green-300", title: `Last contact: ${lastStr}` };
+  };
+
   // Build problem map per client
   const problemMap = {};
   tickets.filter(t => !["Closed", "Resolved", "Completed"].includes(t.status) && ["Critical", "High"].includes(t.priority))
     .forEach(t => { if (t.client_id) problemMap[t.client_id] = true; });
-  invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled" && i.due_date && new Date(i.due_date) < new Date()))
+  invoices.filter(i => ["Overdue"].includes(i.status) || (!["Paid", "Cancelled"].includes(i.status) && i.due_date && new Date(i.due_date) < new Date()))
     .forEach(i => { if (i.client_id) problemMap[i.client_id] = true; });
 
   const handleSort = (field) => {
@@ -467,8 +488,13 @@ export default function Clients() {
                     );
                     if (col.key === "client_type") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>;
                     if (col.key === "status") return (
-                       <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
-                         <StatusBadge status={c.status} />
+                       <td key={col.key} style={style} className={`px-4 ${py}`}>
+                         <div className="flex flex-col gap-0.5">
+                           <StatusBadge status={c.status} />
+                           {(() => { const eng = getEngagementBadge(c.id); return eng ? (
+                             <span className={`text-xs px-1.5 py-0 rounded-full w-fit ${eng.color}`} title={eng.title}>{eng.label}</span>
+                           ) : null; })()}
+                         </div>
                        </td>
                      );
                     if (col.key === "netlock_tenant_id") {
