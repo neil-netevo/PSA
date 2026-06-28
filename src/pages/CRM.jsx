@@ -90,6 +90,7 @@ export default function CRM() {
   const [autoTriggered, setAutoTriggered] = useState([]);
   const [editContract, setEditContract] = useState(null);
   const [creatingQuote, setCreatingQuote] = useState(null); // task id being processed
+  const [createdQuotes, setCreatedQuotes] = useState({}); // taskId -> quoteId
 
   useEffect(() => { loadData(); }, []);
 
@@ -225,7 +226,7 @@ export default function CRM() {
       });
 
       await base44.entities.ITHealthCheck.update(hcId, { linked_quote_id: quote.id });
-      navigate(`/quote/${quote.id}`);
+      setCreatedQuotes(prev => ({ ...prev, [task.id]: quote.id }));
     } catch (e) {
       console.error("Failed to create quote from health check:", e);
     }
@@ -343,19 +344,28 @@ export default function CRM() {
 
                 {/* Health Check Quote button */}
                 {(extractHealthCheckId(task.notes) || (task.auto_triggered && task.task_type === "Follow-up")) && (
-                  <div className="mt-3 pt-3 border-t border-border">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50"
-                      onClick={() => handleCreateQuoteFromHealthCheck(task)}
-                      disabled={creatingQuote === task.id}
-                    >
-                      {creatingQuote === task.id
-                        ? <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Creating Quote...</>
-                        : <><FileText className="h-3 w-3 mr-1" /> Create Quote from Health Check</>
-                      }
-                    </Button>
+                  <div className="mt-3 pt-3 border-t border-border flex items-center gap-2">
+                    {createdQuotes[task.id] ? (
+                      <Link
+                        to={`/quote/${createdQuotes[task.id]}`}
+                        className="inline-flex items-center gap-1.5 text-xs bg-blue-50 text-blue-700 border border-blue-200 rounded-md px-2.5 py-1 hover:bg-blue-100 transition-colors font-medium"
+                      >
+                        <FileText className="h-3 w-3" /> View Created Quote →
+                      </Link>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50"
+                        onClick={() => handleCreateQuoteFromHealthCheck(task)}
+                        disabled={creatingQuote === task.id}
+                      >
+                        {creatingQuote === task.id
+                          ? <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Creating Quote...</>
+                          : <><FileText className="h-3 w-3 mr-1" /> Create Quote from Health Check</>
+                        }
+                      </Button>
+                    )}
                   </div>
                 )}
 
