@@ -142,24 +142,34 @@ function SubmissionDetail({ submission, onBack }) {
     setBusy("client");
     setMsg(null);
     try {
-      // Parse name
-      const nameParts = contact_name.trim().split(" ");
-      const first_name = nameParts[0] || "";
-      const last_name = nameParts.slice(1).join(" ") || "";
-      const client = await base44.entities.Client.create({
-        company_name,
-        first_name,
-        last_name,
-        email,
-        mobile: phone || "",
-        client_type: "Prospect",
-        status: "Prospect",
-        notes: `Lead from IT Health Check. Score: ${score}/50 — ${rating}`,
-      });
-      // Save link back to submission
-      await base44.entities.ITHealthCheck.update(submission.id, { linked_client_id: client.id });
-      setLinkedClientId(client.id);
-      setMsg({ type: "success", text: `Client "${company_name}" created successfully.` });
+      // Check if a client already exists by email or company name
+      const allClients = await base44.entities.Client.filter({ archived: false });
+      const emailMatch = email ? allClients.find(c => c.email?.toLowerCase() === email.toLowerCase()) : null;
+      const nameMatch = !emailMatch && company_name ? allClients.find(c => c.company_name?.toLowerCase() === company_name.toLowerCase()) : null;
+      const existing = emailMatch || nameMatch;
+
+      if (existing) {
+        await base44.entities.ITHealthCheck.update(submission.id, { linked_client_id: existing.id });
+        setLinkedClientId(existing.id);
+        setMsg({ type: "success", text: `Linked to existing client "${existing.company_name}" (matched by ${emailMatch ? "email" : "company name"}).` });
+      } else {
+        const nameParts = contact_name.trim().split(" ");
+        const first_name = nameParts[0] || "";
+        const last_name = nameParts.slice(1).join(" ") || "";
+        const client = await base44.entities.Client.create({
+          company_name,
+          first_name,
+          last_name,
+          email,
+          mobile: phone || "",
+          client_type: "Prospect",
+          status: "Prospect",
+          notes: `Lead from IT Health Check. Score: ${score}/50 — ${rating}`,
+        });
+        await base44.entities.ITHealthCheck.update(submission.id, { linked_client_id: client.id });
+        setLinkedClientId(client.id);
+        setMsg({ type: "success", text: `Client "${company_name}" created successfully.` });
+      }
     } catch (e) {
       setMsg({ type: "error", text: e.message });
     }
