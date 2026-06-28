@@ -280,7 +280,7 @@ export default function ITHealthCheckForm({ onComplete }) {
   const handleNext = () => {
     if (sectionIndex < SECTIONS.length - 1) {
       setSectionIndex((i) => i + 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 0);
     } else {
       onComplete(answers);
     }
