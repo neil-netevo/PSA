@@ -53,6 +53,18 @@
       "type": "string",
       "format": "date-time",
       "title": "Submitted At"
+    },
+    "linked_client_id": {
+      "type": "string",
+      "title": "Linked Client ID"
+    },
+    "linked_quote_id": {
+      "type": "string",
+      "title": "Linked Quote ID"
+    },
+    "linked_crm_id": {
+      "type": "string",
+      "title": "Linked CRM Task ID"
     }
   },
   "required": [
