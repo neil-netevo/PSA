@@ -232,7 +232,11 @@ export default function ClientCommsLogTab({ clientId }) {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [clientId]);
+  useEffect(() => {
+    // Delay load to avoid rate limiting alongside other ClientDetail fetches
+    const t = setTimeout(() => { load(); }, 3000);
+    return () => clearTimeout(t);
+  }, [clientId]);
 
   const createTicketFromComms = async (log) => {
     setCreatingTicketId(log.id);
