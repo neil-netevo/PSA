@@ -401,8 +401,9 @@ export default function InvoiceDetail() {
 
   const statusClass = STATUS_COLORS[invoice.status] || "bg-muted text-muted-foreground border-border";
     const isPaid = invoice.status === "Paid";
+    const isCancelled = invoice.status === "Cancelled";
     const isWriteoff = (invoice.status || "").toLowerCase().trim().replace(/\s+/g, "") === "writeoff";
-    const outstanding = isWriteoff ? 0 : Math.round(((invoice.total || 0) - (invoice.amount_paid || 0)) * 100) / 100;
+    const outstanding = (isWriteoff || isCancelled) ? 0 : Math.round(((invoice.total || 0) - (invoice.amount_paid || 0)) * 100) / 100;
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
@@ -455,7 +456,7 @@ export default function InvoiceDetail() {
 
           {/* Row 3: Action buttons */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            {!isPaid && !isWriteoff && (
+            {!isPaid && !isWriteoff && !isCancelled && (
               <Button onClick={() => setShowPaymentModal(invoice)} size="sm" variant="outline" className="border-green-600 text-green-600 hover:bg-green-50">
                 <CreditCard className="h-3.5 w-3.5" /> Payment
               </Button>

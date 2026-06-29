@@ -194,7 +194,7 @@ export default function ClientDetail() {
       const invs = await base44.entities.Invoice.filter({ client_id: cid }, "-invoice_date", 50);
       setInvoices(invs);
       const OPEN = ["New", "Sent", "Overdue", "Partial", "Draft"];
-      const outstanding = invs.filter(i => OPEN.includes(i.status))
+      const outstanding = invs.filter(i => OPEN.includes(i.status) && i.status !== "Cancelled")
         .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
       setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
 
@@ -365,7 +365,7 @@ export default function ClientDetail() {
             base44.entities.Invoice.filter({ client_id: client.id }, "-invoice_date", 50).then(invs => {
               setInvoices(invs);
               const OPEN = ["New", "Sent", "Overdue", "Partial", "Draft"];
-              const outstanding = invs.filter(i => OPEN.includes(i.status))
+              const outstanding = invs.filter(i => OPEN.includes(i.status) && i.status !== "Cancelled")
                 .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
               setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
             });

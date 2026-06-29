@@ -14,6 +14,7 @@ import WriteoffReport from "@/components/reports/WriteoffReport";
 import ProfitAndLossReport from "@/components/reports/ProfitAndLossReport";
 import TicketVolumeReport from "@/components/reports/TicketVolumeReport";
 import ScheduledReportsTab from "@/components/reports/ScheduledReportsTab";
+import CancelledInvoicesReport from "@/components/reports/CancelledInvoicesReport";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -434,7 +435,7 @@ export default function Reports() {
        </div>
 
       <div className="flex gap-1 border-b border-border overflow-x-auto">
-         {[["overview", "Overview"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales - Inv"], ["salespaid", "Sales - Paid"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["ticketvolume", "Ticket Volume"], ["pnl", "💰 P&L"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["writeoffs", "Write-offs"], ["security", "🔵 Security & Backup"], ["scheduled", "⏰ Scheduled"]].map(([k, l]) => (
+         {[["overview", "Overview"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales - Inv"], ["salespaid", "Sales - Paid"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["ticketvolume", "Ticket Volume"], ["pnl", "💰 P&L"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["writeoffs", "Write-offs"], ["cancelled", "❌ Cancelled Invoices"], ["security", "🔵 Security & Backup"], ["scheduled", "⏰ Scheduled"]].map(([k, l]) => (
            <button key={k} onClick={() => setTab(k)}
              className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
          ))}
@@ -1310,6 +1311,8 @@ export default function Reports() {
       {!tabLoading && tab === "debtors" && <AgedDebtorsReport />}
 
       {!tabLoading && tab === "writeoffs" && <WriteoffReport />}
+
+      {!tabLoading && tab === "cancelled" && <CancelledInvoicesReport />}
 
       {!tabLoading && tab === "security" && <AcronisReport />}
 

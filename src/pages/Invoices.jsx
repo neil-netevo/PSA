@@ -484,7 +484,7 @@ export default function Invoices() {
               </div>
               <div>
                 <span className="text-muted-foreground">Outstanding</span>
-                <p className="text-yellow-600 font-semibold">£{filtered.filter(i => i.status !== "Write-off").reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}</p>
+                <p className="text-yellow-600 font-semibold">£{filtered.filter(i => i.status !== "Write-off" && i.status !== "Cancelled").reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0).toFixed(2)}</p>
               </div>
             </div>
           )}
