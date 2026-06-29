@@ -563,10 +563,12 @@ export default function InvoiceDetail() {
                       <select value={invoice.status} onChange={e => {
                         const newStatus = e.target.value;
                         const isNewWriteoff = newStatus.toLowerCase().trim().replace(/\s+/g, "") === "writeoff";
+                        const isNewCancelled = newStatus === "Cancelled";
                         setInvoice(inv => ({
                           ...inv,
                           status: newStatus,
-                          ...(isNewWriteoff ? { amount_paid: inv.total || 0 } : {})
+                          ...(isNewWriteoff ? { amount_paid: inv.total || 0 } : {}),
+                          ...(isNewCancelled ? { cancelled_at: new Date().toISOString().split("T")[0], cancelled_by: user?.full_name || user?.email || "Unknown" } : {})
                         }));
                       }}
                         className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring">
@@ -629,7 +631,13 @@ export default function InvoiceDetail() {
                     Outstanding balance: <strong>£{outstanding.toFixed(2)}</strong>
                   </div>
                 )}
-                {sectionId === "invoice_details" && !isWriteoff && outstanding <= 0 && invoice.status !== "Paid" && (
+                {sectionId === "invoice_details" && isCancelled && (
+                  <div className="mt-3 p-3 bg-slate-50 dark:bg-slate-900/20 border border-slate-200 dark:border-slate-500/30 rounded-lg flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                    <span>Cancelled{invoice.cancelled_at ? ` on ${formatDate(invoice.cancelled_at)}` : ""}{invoice.cancelled_by ? ` by ${invoice.cancelled_by}` : ""} — consider marking as <strong>Paid</strong> if payment was received</span>
+                  </div>
+                )}
+                {sectionId === "invoice_details" && !isWriteoff && !isCancelled && outstanding <= 0 && invoice.status !== "Paid" && (
                   <div className="mt-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
                     <CheckCircle className="h-4 w-4 flex-shrink-0" />
                     Fully paid — consider marking as <strong>Paid</strong>

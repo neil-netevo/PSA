@@ -127,6 +127,15 @@
       "type": "string",
       "title": "Recurring Schedule"
     },
+    "cancelled_at": {
+      "type": "string",
+      "format": "date",
+      "title": "Cancelled Date"
+    },
+    "cancelled_by": {
+      "type": "string",
+      "title": "Cancelled By"
+    },
     "custom_fields": {
       "type": "object",
       "title": "Custom Fields"
