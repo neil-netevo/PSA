@@ -16,6 +16,11 @@ export default function ITHealthCheckResults({ submission }) {
     <div style={{ backgroundColor: "#f0f4f8" }} className="min-h-screen px-4 py-6">
       <div className="max-w-xl mx-auto space-y-5">
 
+        {/* Logo */}
+        <div className="flex justify-center">
+          <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-12 w-auto object-contain" />
+        </div>
+
         {/* Score card */}
         <div className="bg-white rounded-2xl p-8 text-center shadow-sm border border-gray-100">
           <p className="text-sm font-medium text-gray-500 mb-2">{band.emoji} Your IT Health Score</p>

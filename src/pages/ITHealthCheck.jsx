@@ -40,12 +40,7 @@ export default function ITHealthCheck() {
         {/* Header */}
         <header className="px-6 py-4 bg-white border-b border-gray-100">
           <div className="max-w-2xl mx-auto flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: "#00BCD4" }}>
-              <span className="text-white font-bold text-sm">CK</span>
-            </div>
-            <div>
-              <div className="font-semibold text-sm text-gray-800">ClickIT Group Ltd</div>
-            </div>
+            <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-10 w-auto object-contain" />
           </div>
         </header>
 
@@ -108,13 +103,8 @@ export default function ITHealthCheck() {
       {/* Header */}
       <header className="bg-white border-b border-gray-100 px-6 py-4">
         <div className="max-w-3xl mx-auto flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: "#00BCD4" }}>
-            <span className="text-white font-bold text-sm">CK</span>
-          </div>
-          <div>
-            <div className="font-semibold text-sm text-gray-800">ClickIT Group Ltd</div>
-            <div className="text-xs text-gray-400">IT Health Check</div>
-          </div>
+          <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-10 w-auto object-contain" />
+          <span className="text-xs text-gray-400 ml-1">IT Health Check</span>
         </div>
       </header>
 
