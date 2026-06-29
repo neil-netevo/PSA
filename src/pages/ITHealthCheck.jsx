@@ -39,8 +39,9 @@ export default function ITHealthCheck() {
       <div className="min-h-screen flex flex-col" style={{ backgroundColor: "#f0f4f8" }}>
         {/* Header */}
         <header className="px-6 py-4 bg-white border-b border-gray-100">
-          <div className="max-w-2xl mx-auto flex items-center gap-3">
-            <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-10 w-auto object-contain" />
+          <div className="max-w-2xl mx-auto flex flex-col items-center gap-2">
+            <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-12 w-auto object-contain" />
+            <span className="text-sm font-semibold text-gray-700">IT Health Check</span>
           </div>
         </header>
 
@@ -102,9 +103,9 @@ export default function ITHealthCheck() {
     <div className="min-h-screen" style={{ backgroundColor: "#f0f4f8" }}>
       {/* Header */}
       <header className="bg-white border-b border-gray-100 px-6 py-4">
-        <div className="max-w-3xl mx-auto flex items-center gap-3">
-          <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-10 w-auto object-contain" />
-          <span className="text-xs text-gray-400 ml-1">IT Health Check</span>
+        <div className="max-w-3xl mx-auto flex flex-col items-center gap-2">
+          <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-12 w-auto object-contain" />
+          <span className="text-sm font-semibold text-gray-700">IT Health Check</span>
         </div>
       </header>
 
