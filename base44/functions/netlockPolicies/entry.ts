@@ -392,7 +392,7 @@ Deno.serve(async (req) => {
       const deviceIds = deviceRows.map(r => r.device_id);
       if (!deviceIds.length) return Response.json({ success: true, triggered: 0, message: "No devices with approved pending patches" });
       for (const did of deviceIds) {
-        await conn.query(`UPDATE devices SET update_started=1 WHERE id=?`, [did]);
+        await conn.query(`UPDATE devices SET update_started=NOW() WHERE id=?`, [did]);
       }
       return Response.json({ success: true, triggered: deviceIds.length });
     }
@@ -401,7 +401,7 @@ Deno.serve(async (req) => {
       const { deviceIds } = body;
       if (!deviceIds || !deviceIds.length) return Response.json({ error: "deviceIds required" }, { status: 400 });
       for (const did of deviceIds) {
-        await conn.query(`UPDATE devices SET update_started=1 WHERE id=?`, [parseInt(did)]);
+        await conn.query(`UPDATE devices SET update_started=NOW() WHERE id=?`, [parseInt(did)]);
       }
       return Response.json({ success: true, count: deviceIds.length });
     }

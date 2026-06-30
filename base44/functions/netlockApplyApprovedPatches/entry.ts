@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
       }
 
       for (const did of toTrigger) {
-        await conn.query(`UPDATE devices SET update_started=1 WHERE id=?`, [did]);
+        await conn.query(`UPDATE devices SET update_started=NOW() WHERE id=?`, [did]);
       }
 
       await conn.end();
