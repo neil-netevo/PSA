@@ -1,17 +1,29 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Shield, RefreshCw, AlertTriangle, CheckCircle2, Clock, Search, Loader2, Play, ChevronDown, ChevronRight, X, Package } from "lucide-react";
+import { Shield, RefreshCw, AlertTriangle, CheckCircle2, Clock, Search, Loader2, Play, ChevronRight, X, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import ReactMarkdown from "react-markdown";
 
 const isOnline = (d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 24 * 60 * 60 * 1000;
+
+const getSeverityColor = (severity) => {
+  const s = (severity || "").toLowerCase();
+  if (s.includes("critical")) return "bg-red-100 text-red-700 border-red-200";
+  if (s.includes("important") || s.includes("high")) return "bg-orange-100 text-orange-700 border-orange-200";
+  if (s.includes("moderate") || s.includes("medium")) return "bg-yellow-100 text-yellow-700 border-yellow-200";
+  return "bg-muted text-muted-foreground border-border";
+};
 
 function DevicePatchDrawer({ device, onClose }) {
   const [patches, setPatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [source, setSource] = useState(null);
+  const [knownIssues, setKnownIssues] = useState(null); // { [patchKey]: { hasIssue, summary } }
+  const [checkingIssues, setCheckingIssues] = useState(false);
+  const [expandedPatch, setExpandedPatch] = useState(null);
 
   useEffect(() => {
     const load = async () => {
@@ -29,37 +41,94 @@ function DevicePatchDrawer({ device, onClose }) {
     load();
   }, [device.id]);
 
-  const getSeverityColor = (severity) => {
-    const s = (severity || "").toLowerCase();
-    if (s.includes("critical")) return "bg-red-100 text-red-700 border-red-200";
-    if (s.includes("important") || s.includes("high")) return "bg-orange-100 text-orange-700 border-orange-200";
-    if (s.includes("moderate") || s.includes("medium")) return "bg-yellow-100 text-yellow-700 border-yellow-200";
-    return "bg-muted text-muted-foreground border-border";
+  const checkKnownIssues = async () => {
+    if (!patches.length) return;
+    setCheckingIssues(true);
+    try {
+      // Build a concise list of patches for the AI to evaluate
+      const patchList = patches.slice(0, 30).map((p, i) => {
+        const title = p.title || p.Name || p.name || p.DisplayName || `Patch ${i + 1}`;
+        const kb = p.kb_article || p.kb || p.kb_number || p.HotFixID || "";
+        const version = p.version || p.Version || p.DisplayVersion || "";
+        return `${i + 1}. ${title}${kb ? ` (${kb})` : ""}${version ? ` v${version}` : ""}`;
+      }).join("\n");
+
+      const response = await base44.integrations.Core.InvokeLLM({
+        prompt: `You are a Windows patch management expert. Review the following list of installed Windows patches/updates on a ${device.operating_system || "Windows"} device and identify any that have known issues, bugs, or have caused problems for users (e.g. breaking printing, causing BSODs, breaking networking, etc.).
+
+PATCHES TO REVIEW:
+${patchList}
+
+Respond with a JSON object where each key is the patch number (e.g. "1", "2") and the value is an object with:
+- "hasIssue": boolean (true if there is a known issue with this patch)
+- "severity": "low" | "medium" | "high" (only if hasIssue is true)  
+- "summary": a brief 1-2 sentence description of the known issue (only if hasIssue is true)
+
+Only include entries where hasIssue is true. If no patches have known issues, return an empty object {}.`,
+        add_context_from_internet: true,
+        model: "gemini_3_flash",
+        response_json_schema: {
+          type: "object",
+          additionalProperties: {
+            type: "object",
+            properties: {
+              hasIssue: { type: "boolean" },
+              severity: { type: "string" },
+              summary: { type: "string" }
+            }
+          }
+        }
+      });
+      setKnownIssues(response || {});
+    } catch (e) {
+      setKnownIssues({});
+    }
+    setCheckingIssues(false);
   };
+
+  const issueCount = knownIssues ? Object.values(knownIssues).filter(v => v.hasIssue).length : 0;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
-      <div className="w-full max-w-xl bg-card h-full flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-2xl bg-card h-full flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
           <div>
             <h3 className="font-semibold text-foreground flex items-center gap-2">
               <Shield className="h-4 w-4 text-blue-500" /> {device.device_name}
             </h3>
-            <p className="text-xs text-muted-foreground">{device.tenant_name} · Patch Details</p>
+            <p className="text-xs text-muted-foreground">{device.tenant_name} · {device.operating_system || device.platform || "Windows"}</p>
           </div>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2">
+            {patches.length > 0 && !loading && (
+              <Button size="sm" variant="outline" className="gap-1.5 text-xs h-8" onClick={checkKnownIssues} disabled={checkingIssues}>
+                {checkingIssues
+                  ? <><Loader2 className="h-3 w-3 animate-spin" /> Checking...</>
+                  : <><Sparkles className="h-3 w-3 text-purple-500" /> Check Known Issues</>}
+              </Button>
+            )}
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
-        {/* Status banner */}
-        <div className="px-4 py-2 bg-muted/40 border-b border-border flex items-center gap-3 text-xs flex-shrink-0">
+        {/* Status bar */}
+        <div className="px-4 py-2 bg-muted/40 border-b border-border flex items-center gap-3 text-xs flex-shrink-0 flex-wrap">
           <span className={`px-2 py-0.5 rounded-full border font-medium ${device.update_started == 1 ? "bg-blue-100 text-blue-700 border-blue-200" : device.update_pending == 1 ? "bg-yellow-100 text-yellow-700 border-yellow-200" : "bg-green-100 text-green-700 border-green-200"}`}>
             {device.update_started == 1 ? "Updating" : device.update_pending == 1 ? "Updates Pending" : "Up to Date"}
           </span>
-          <span className="text-muted-foreground">{device.operating_system || device.platform || ""}</span>
-          {source && source !== "device_row" && <span className="text-muted-foreground ml-auto">Source: {source}</span>}
+          {knownIssues !== null && issueCount > 0 && (
+            <span className="flex items-center gap-1 text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-medium">
+              <AlertTriangle className="h-3 w-3" /> {issueCount} patch{issueCount !== 1 ? "es" : ""} with known issues
+            </span>
+          )}
+          {knownIssues !== null && issueCount === 0 && (
+            <span className="flex items-center gap-1 text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full font-medium">
+              <CheckCircle2 className="h-3 w-3" /> No known issues found
+            </span>
+          )}
+          {source && <span className="text-muted-foreground ml-auto">Source: {source}</span>}
         </div>
 
         {/* Content */}
@@ -79,42 +148,98 @@ function DevicePatchDrawer({ device, onClose }) {
               <p className="font-medium">No patch records found</p>
               <p className="text-xs mt-1">
                 {device.update_pending == 1
-                  ? "This device has pending updates flagged but no detail records were found in the database."
+                  ? "Updates are flagged pending but no detail records were found in the database."
                   : "This device appears to be up to date."}
               </p>
             </div>
           ) : (
             <div className="space-y-2">
-              <p className="text-xs text-muted-foreground mb-3">{patches.length} patch record{patches.length !== 1 ? "s" : ""} found</p>
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-xs text-muted-foreground">{patches.length} patch record{patches.length !== 1 ? "s" : ""}</p>
+                {!knownIssues && !checkingIssues && (
+                  <p className="text-xs text-muted-foreground italic">Click "Check Known Issues" to flag patches with problems</p>
+                )}
+              </div>
+
               {patches.map((p, i) => {
-                const title = p.title || p.name || p.kb_article || p.kb || p.update_id || `Patch ${i + 1}`;
-                const kb = p.kb_article || p.kb || p.kb_number || "";
-                const severity = p.severity || p.classification || p.type || "";
-                const status = p.status || p.state || "";
-                const description = p.description || p.details || "";
-                const installedOn = p.installed_on || p.install_date || p.date || p.updated_at || "";
+                const title = p.title || p.Name || p.name || p.DisplayName || `Patch ${i + 1}`;
+                const kb = p.kb_article || p.kb || p.kb_number || p.HotFixID || "";
+                const severity = p.severity || p.classification || p.type || p.Severity || "";
+                const status = p.status || p.state || p.Status || p.InstallState || "";
+                const description = p.description || p.details || p.Description || "";
+                const installedOn = p.installed_on || p.install_date || p.date || p.InstalledOn || p.updated_at || p.InstallDate || "";
+                const publisher = p.publisher || p.Publisher || "";
+                const version = p.version || p.Version || p.DisplayVersion || "";
+                const issueKey = String(i + 1);
+                const issue = knownIssues?.[issueKey];
+                const hasIssue = issue?.hasIssue;
+                const isExp = expandedPatch === i;
+
                 return (
-                  <div key={i} className="border border-border rounded-lg p-3 bg-background hover:bg-muted/30 transition-colors">
-                    <div className="flex items-start justify-between gap-2">
+                  <div key={i}
+                    className={`border rounded-lg bg-background transition-colors ${hasIssue ? "border-amber-300 dark:border-amber-600" : "border-border"}`}>
+                    {/* Patch header row — clickable to expand */}
+                    <div className="flex items-start gap-3 p-3 cursor-pointer hover:bg-muted/30" onClick={() => setExpandedPatch(isExp ? null : i)}>
+                      {hasIssue && (
+                        <AlertTriangle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                      )}
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">{title}</p>
-                        {kb && <p className="text-xs text-muted-foreground mt-0.5">KB: {kb}</p>}
-                        {description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{description}</p>}
-                        {installedOn && (
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {new Date(installedOn).toLocaleString("en-GB")}
-                          </p>
-                        )}
+                        <p className="text-sm font-medium text-foreground">{title}</p>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                          {kb && <span className="text-xs text-muted-foreground">KB: {kb}</span>}
+                          {version && <span className="text-xs text-muted-foreground">v{version}</span>}
+                          {publisher && publisher.toLowerCase() !== "microsoft corporation" && (
+                            <span className="text-xs text-muted-foreground">{publisher}</span>
+                          )}
+                          {installedOn && (
+                            <span className="text-xs text-muted-foreground">
+                              {(() => { try { return new Date(installedOn).toLocaleDateString("en-GB"); } catch(_) { return installedOn; } })()}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                        {hasIssue && (
+                          <Badge className={`text-xs border ${issue.severity === "high" ? "bg-red-100 text-red-700 border-red-200" : issue.severity === "medium" ? "bg-amber-100 text-amber-700 border-amber-200" : "bg-yellow-100 text-yellow-700 border-yellow-200"}`}>
+                            ⚠ Known Issue
+                          </Badge>
+                        )}
                         {severity && (
                           <Badge className={`text-xs border ${getSeverityColor(severity)}`}>{severity}</Badge>
                         )}
-                        {status && (
-                          <Badge variant="outline" className="text-xs">{status}</Badge>
-                        )}
+                        {status && <Badge variant="outline" className="text-xs">{status}</Badge>}
                       </div>
                     </div>
+
+                    {/* Expanded detail */}
+                    {isExp && (
+                      <div className="px-3 pb-3 border-t border-border bg-muted/20 pt-2 space-y-2">
+                        {hasIssue && (
+                          <div className="flex items-start gap-2 p-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg text-xs">
+                            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
+                            <div>
+                              <p className="font-semibold text-amber-800 dark:text-amber-300 mb-0.5">Known Issue</p>
+                              <p className="text-amber-700 dark:text-amber-400">{issue.summary}</p>
+                            </div>
+                          </div>
+                        )}
+                        {description && (
+                          <div className="text-xs text-muted-foreground">
+                            <p className="font-medium text-foreground mb-0.5">Description</p>
+                            <p>{description}</p>
+                          </div>
+                        )}
+                        {/* All raw fields as key/value pairs */}
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                          {Object.entries(p).filter(([k, v]) => v && typeof v !== "object" && !["Name", "name", "title", "description", "Description", "DisplayName"].includes(k)).map(([k, v]) => (
+                            <div key={k}>
+                              <span className="text-muted-foreground">{k}: </span>
+                              <span className="text-foreground font-medium">{String(v)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

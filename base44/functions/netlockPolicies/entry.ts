@@ -258,22 +258,50 @@ Deno.serve(async (req) => {
     if (action === "get_device_patches") {
       const { deviceId } = body;
       if (!deviceId) return Response.json({ error: "deviceId required" }, { status: 400 });
-      // Try the updates table (NetLock stores pending Windows Updates here)
+
+      // Get device base info including installed updates JSON blob
+      const [devRows] = await conn.query(
+        `SELECT id, device_name, update_pending, update_started, operating_system,
+                applications_installed, applications_logon
+         FROM devices WHERE id = ? LIMIT 1`,
+        [parseInt(deviceId)]
+      );
+      if (!devRows.length) return Response.json({ error: "Device not found" }, { status: 404 });
+      const devRow = devRows[0];
+
+      // Parse the applications_installed JSON — NetLock stores installed hotfixes/updates here
+      let installedUpdates = [];
+      if (devRow.applications_installed) {
+        try {
+          const apps = typeof devRow.applications_installed === 'string'
+            ? JSON.parse(devRow.applications_installed)
+            : devRow.applications_installed;
+          // Filter to Windows Update / Hotfix entries
+          if (Array.isArray(apps)) {
+            installedUpdates = apps.filter(a => {
+              const name = (a.Name || a.name || a.DisplayName || "").toLowerCase();
+              const pub = (a.Publisher || a.publisher || "").toLowerCase();
+              return name.includes("update") || name.includes("hotfix") || name.includes("kb") ||
+                     name.startsWith("security") || pub.includes("microsoft");
+            });
+          }
+        } catch(_) {}
+      }
+
+      // Try a dedicated updates table first
       const [tables] = await conn.query(`SHOW TABLES`);
       const tableNames = tables.map((t) => Object.values(t)[0]);
       const updatesTable = tableNames.find(t => t === 'updates' || t === 'windows_updates' || t === 'patches' || t === 'device_updates');
       if (updatesTable) {
         const [cols] = await conn.query(`SHOW COLUMNS FROM \`${updatesTable}\``);
         const colNames = cols.map(c => c.Field);
-        // Find the device FK column
         const deviceCol = colNames.find(c => c === 'device_id' || c === 'node_id' || c === 'computer_id') || 'device_id';
         const [rows] = await conn.query(`SELECT * FROM \`${updatesTable}\` WHERE \`${deviceCol}\` = ? ORDER BY id DESC LIMIT 200`, [parseInt(deviceId)]);
-        return Response.json({ success: true, patches: rows, source: updatesTable });
+        return Response.json({ success: true, patches: rows, installed_updates: installedUpdates, source: updatesTable });
       }
-      // Fallback: read update_pending/update_started fields from the device row directly
-      const [rows] = await conn.query(`SELECT id, device_name, update_pending, update_started, operating_system FROM devices WHERE id = ? LIMIT 1`, [parseInt(deviceId)]);
-      if (!rows.length) return Response.json({ error: "Device not found" }, { status: 404 });
-      return Response.json({ success: true, patches: [], device: rows[0], source: "device_row" });
+
+      // No dedicated table — return installed updates extracted from the JSON blob
+      return Response.json({ success: true, patches: installedUpdates, installed_updates: installedUpdates, source: "applications_installed" });
     }
 
     if (action === "trigger_updates") {
