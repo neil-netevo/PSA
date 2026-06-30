@@ -100,7 +100,6 @@ export default function RMM() {
           {view === "devices" && <RMMDevicesView {...sharedProps} />}
           {view === "alerts" && <RMMAlerts />}
           {view === "netlock-alerts" && <NetLockAlertRules tenants={tenants} />}
-          {view === "patching" && <RMMPatching devices={devices} loading={loading} />}
           {view === "nl-patching" && <NetLockPatching />}
           {view === "nl-monitoring" && <NetLockMonitoring />}
           {view === "scripts" && <RMMScripts devices={devices} />}

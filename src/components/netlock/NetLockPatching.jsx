@@ -1,11 +1,130 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Shield, RefreshCw, AlertTriangle, CheckCircle2, Clock, Search, Loader2, Play } from "lucide-react";
+import { Shield, RefreshCw, AlertTriangle, CheckCircle2, Clock, Search, Loader2, Play, ChevronDown, ChevronRight, X, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 const isOnline = (d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 24 * 60 * 60 * 1000;
+
+function DevicePatchDrawer({ device, onClose }) {
+  const [patches, setPatches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [source, setSource] = useState(null);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await base44.functions.invoke("netlockPolicies", { action: "get_device_patches", deviceId: device.id });
+        setPatches(res.data?.patches || []);
+        setSource(res.data?.source);
+      } catch (e) {
+        setError(e.message);
+      }
+      setLoading(false);
+    };
+    load();
+  }, [device.id]);
+
+  const getSeverityColor = (severity) => {
+    const s = (severity || "").toLowerCase();
+    if (s.includes("critical")) return "bg-red-100 text-red-700 border-red-200";
+    if (s.includes("important") || s.includes("high")) return "bg-orange-100 text-orange-700 border-orange-200";
+    if (s.includes("moderate") || s.includes("medium")) return "bg-yellow-100 text-yellow-700 border-yellow-200";
+    return "bg-muted text-muted-foreground border-border";
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
+      <div className="w-full max-w-xl bg-card h-full flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
+        {/* Header */}
+        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
+          <div>
+            <h3 className="font-semibold text-foreground flex items-center gap-2">
+              <Shield className="h-4 w-4 text-blue-500" /> {device.device_name}
+            </h3>
+            <p className="text-xs text-muted-foreground">{device.tenant_name} · Patch Details</p>
+          </div>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+
+        {/* Status banner */}
+        <div className="px-4 py-2 bg-muted/40 border-b border-border flex items-center gap-3 text-xs flex-shrink-0">
+          <span className={`px-2 py-0.5 rounded-full border font-medium ${device.update_started == 1 ? "bg-blue-100 text-blue-700 border-blue-200" : device.update_pending == 1 ? "bg-yellow-100 text-yellow-700 border-yellow-200" : "bg-green-100 text-green-700 border-green-200"}`}>
+            {device.update_started == 1 ? "Updating" : device.update_pending == 1 ? "Updates Pending" : "Up to Date"}
+          </span>
+          <span className="text-muted-foreground">{device.operating_system || device.platform || ""}</span>
+          {source && source !== "device_row" && <span className="text-muted-foreground ml-auto">Source: {source}</span>}
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto p-4">
+          {loading ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
+            </div>
+          ) : error ? (
+            <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 text-red-800 rounded-lg text-xs">
+              <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+              <div><p className="font-medium">Could not load patches</p><p className="opacity-70">{error}</p></div>
+            </div>
+          ) : patches.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <CheckCircle2 className="h-12 w-12 mx-auto mb-3 text-green-400 opacity-60" />
+              <p className="font-medium">No patch records found</p>
+              <p className="text-xs mt-1">
+                {device.update_pending == 1
+                  ? "This device has pending updates flagged but no detail records were found in the database."
+                  : "This device appears to be up to date."}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground mb-3">{patches.length} patch record{patches.length !== 1 ? "s" : ""} found</p>
+              {patches.map((p, i) => {
+                const title = p.title || p.name || p.kb_article || p.kb || p.update_id || `Patch ${i + 1}`;
+                const kb = p.kb_article || p.kb || p.kb_number || "";
+                const severity = p.severity || p.classification || p.type || "";
+                const status = p.status || p.state || "";
+                const description = p.description || p.details || "";
+                const installedOn = p.installed_on || p.install_date || p.date || p.updated_at || "";
+                return (
+                  <div key={i} className="border border-border rounded-lg p-3 bg-background hover:bg-muted/30 transition-colors">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">{title}</p>
+                        {kb && <p className="text-xs text-muted-foreground mt-0.5">KB: {kb}</p>}
+                        {description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{description}</p>}
+                        {installedOn && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {new Date(installedOn).toLocaleString("en-GB")}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                        {severity && (
+                          <Badge className={`text-xs border ${getSeverityColor(severity)}`}>{severity}</Badge>
+                        )}
+                        {status && (
+                          <Badge variant="outline" className="text-xs">{status}</Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function NetLockPatching() {
   const [devices, setDevices] = useState([]);
@@ -17,6 +136,7 @@ export default function NetLockPatching() {
   const [selected, setSelected] = useState([]);
   const [triggering, setTriggering] = useState(false);
   const [successMsg, setSuccessMsg] = useState(null);
+  const [drillDevice, setDrillDevice] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -81,7 +201,7 @@ export default function NetLockPatching() {
           <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
             <Shield className="h-5 w-5 text-blue-500" /> NetLock Patch Management
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Patch status from NetLock MySQL — {devices.length} devices</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Patch status from NetLock MySQL — {devices.length} devices · Click a row to drill down</p>
         </div>
         <div className="flex gap-2">
           {selected.length > 0 && (
@@ -99,17 +219,18 @@ export default function NetLockPatching() {
       {/* Summary cards */}
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: "Pending Updates", value: pendingCount, icon: Clock, color: "text-yellow-600", bg: "bg-yellow-50" },
-          { label: "Updating Now", value: updatingCount, icon: RefreshCw, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Up to Date", value: upToDateCount, icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50" },
-        ].map(({ label, value, icon: Icon, color, bg }) => (
-          <div key={label} className={`rounded-xl border border-border p-4 ${bg} flex items-center gap-3`}>
+          { label: "Pending Updates", value: pendingCount, icon: Clock, color: "text-yellow-600", bg: "bg-yellow-50", filter: "pending" },
+          { label: "Updating Now", value: updatingCount, icon: RefreshCw, color: "text-blue-600", bg: "bg-blue-50", filter: "updating" },
+          { label: "Up to Date", value: upToDateCount, icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50", filter: "uptodate" },
+        ].map(({ label, value, icon: Icon, color, bg, filter }) => (
+          <button key={label} onClick={() => setStatusFilter(statusFilter === filter ? "all" : filter)}
+            className={`rounded-xl border p-4 ${bg} flex items-center gap-3 text-left transition-all ${statusFilter === filter ? "ring-2 ring-blue-400" : "border-border hover:shadow-sm"}`}>
             <Icon className={`h-5 w-5 ${color}`} />
             <div>
               <div className={`text-2xl font-bold ${color}`}>{value}</div>
               <div className="text-xs text-muted-foreground">{label}</div>
             </div>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -164,6 +285,7 @@ export default function NetLockPatching() {
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Patch Status</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Online</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Last Access</th>
+                <th className="px-4 py-3 w-8" />
               </tr>
             </thead>
             <tbody>
@@ -172,8 +294,12 @@ export default function NetLockPatching() {
                 const { label, color } = getPatchStatus(d);
                 const isSel = selected.includes(d.id);
                 return (
-                  <tr key={d.id} className={`border-b border-border last:border-0 hover:bg-muted/30 transition-colors ${isSel ? "bg-blue-50/50 dark:bg-blue-900/10" : ""}`}>
-                    <td className="px-4 py-3 w-8">
+                  <tr
+                    key={d.id}
+                    className={`border-b border-border last:border-0 hover:bg-muted/40 transition-colors cursor-pointer ${isSel ? "bg-blue-50/50 dark:bg-blue-900/10" : ""}`}
+                    onClick={() => setDrillDevice(d)}
+                  >
+                    <td className="px-4 py-3 w-8" onClick={e => e.stopPropagation()}>
                       <input type="checkbox" className="rounded" checked={isSel} onChange={() => toggleSelect(d.id)} />
                     </td>
                     <td className="px-4 py-3">
@@ -195,12 +321,19 @@ export default function NetLockPatching() {
                     <td className="px-4 py-3 text-xs text-muted-foreground">
                       {d.last_access ? new Date(d.last_access).toLocaleString("en-GB") : "—"}
                     </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      <ChevronRight className="h-4 w-4" />
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+      )}
+
+      {drillDevice && (
+        <DevicePatchDrawer device={drillDevice} onClose={() => setDrillDevice(null)} />
       )}
     </div>
   );

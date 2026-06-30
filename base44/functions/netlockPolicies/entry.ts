@@ -254,6 +254,28 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, devices: rows });
     }
 
+    // ── PER-DEVICE PATCH DETAIL ───────────────────────────────────────────
+    if (action === "get_device_patches") {
+      const { deviceId } = body;
+      if (!deviceId) return Response.json({ error: "deviceId required" }, { status: 400 });
+      // Try the updates table (NetLock stores pending Windows Updates here)
+      const [tables] = await conn.query(`SHOW TABLES`);
+      const tableNames = tables.map((t) => Object.values(t)[0]);
+      const updatesTable = tableNames.find(t => t === 'updates' || t === 'windows_updates' || t === 'patches' || t === 'device_updates');
+      if (updatesTable) {
+        const [cols] = await conn.query(`SHOW COLUMNS FROM \`${updatesTable}\``);
+        const colNames = cols.map(c => c.Field);
+        // Find the device FK column
+        const deviceCol = colNames.find(c => c === 'device_id' || c === 'node_id' || c === 'computer_id') || 'device_id';
+        const [rows] = await conn.query(`SELECT * FROM \`${updatesTable}\` WHERE \`${deviceCol}\` = ? ORDER BY id DESC LIMIT 200`, [parseInt(deviceId)]);
+        return Response.json({ success: true, patches: rows, source: updatesTable });
+      }
+      // Fallback: read update_pending/update_started fields from the device row directly
+      const [rows] = await conn.query(`SELECT id, device_name, update_pending, update_started, operating_system FROM devices WHERE id = ? LIMIT 1`, [parseInt(deviceId)]);
+      if (!rows.length) return Response.json({ error: "Device not found" }, { status: 404 });
+      return Response.json({ success: true, patches: [], device: rows[0], source: "device_row" });
+    }
+
     if (action === "trigger_updates") {
       const { deviceIds } = body;
       if (!deviceIds || !deviceIds.length) return Response.json({ error: "deviceIds required" }, { status: 400 });
