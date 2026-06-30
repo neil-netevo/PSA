@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Shield, RefreshCw, AlertTriangle, CheckCircle2, Clock, Search, Loader2, Play, ChevronRight, X, Sparkles } from "lucide-react";
+import { Shield, RefreshCw, AlertTriangle, CheckCircle2, Clock, Search, Loader2, Play, ChevronRight, X, Sparkles, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import ReactMarkdown from "react-markdown";
+import PatchHistoryLog from "@/components/netlock/PatchHistoryLog";
 
 const isOnline = (d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 24 * 60 * 60 * 1000;
 
@@ -263,6 +264,7 @@ Only include entries where hasIssue is true. If no patches have known issues, re
 }
 
 export default function NetLockPatching() {
+  const [activeTab, setActiveTab] = useState("devices");
   const [devices, setDevices] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -329,8 +331,38 @@ export default function NetLockPatching() {
     return { label: "Up to date", color: "bg-green-100 text-green-700 border-green-200" };
   };
 
+  if (activeTab === "history") return (
+    <div>
+      <div className="flex gap-1 border-b border-border px-6 pt-4">
+        {[
+          { id: "devices", label: "Device Status", icon: Shield },
+          { id: "history", label: "Patch History Log", icon: RotateCcw },
+        ].map(({ id, label, icon: Icon }) => (
+          <button key={id} onClick={() => setActiveTab(id)}
+            className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px ${activeTab === id ? "border-blue-600 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            <Icon className="h-3.5 w-3.5" /> {label}
+          </button>
+        ))}
+      </div>
+      <PatchHistoryLog />
+    </div>
+  );
+
   return (
     <div className="p-6 space-y-4">
+      {/* Tab bar */}
+      <div className="flex gap-1 border-b border-border -mx-6 px-6 mb-2">
+        {[
+          { id: "devices", label: "Device Status", icon: Shield },
+          { id: "history", label: "Patch History Log", icon: RotateCcw },
+        ].map(({ id, label, icon: Icon }) => (
+          <button key={id} onClick={() => setActiveTab(id)}
+            className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px ${activeTab === id ? "border-blue-600 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            <Icon className="h-3.5 w-3.5" /> {label}
+          </button>
+        ))}
+      </div>
+
       {/* Header */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
