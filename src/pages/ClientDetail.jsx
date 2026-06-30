@@ -1025,12 +1025,18 @@ export default function ClientDetail() {
                     )}
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Postcode</p>
-                    {editing ? (
-                      <Input value={editForm.postcode || ""} onChange={e => setEditForm(f => ({ ...f, postcode: e.target.value }))} className="h-8" />
-                    ) : (
-                      <p className="text-foreground">{client.postcode || "—"}</p>
-                    )}
+                   <p className="text-xs text-muted-foreground">Postcode</p>
+                   {editing ? (
+                     <Input value={editForm.postcode || ""} onChange={e => setEditForm(f => ({ ...f, postcode: e.target.value }))} className="h-8" />
+                   ) : client.postcode ? (
+                     <p
+                       className="text-foreground cursor-pointer underline decoration-dotted hover:text-blue-500"
+                       title="Double-click to open in Google Maps"
+                       onDoubleClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(client.postcode)}`, "_blank")}
+                     >{client.postcode}</p>
+                   ) : (
+                     <p className="text-foreground">—</p>
+                   )}
                   </div>
                 </div>
                 {client.county && (
