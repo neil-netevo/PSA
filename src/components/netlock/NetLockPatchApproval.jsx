@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import {
   Shield, RefreshCw, AlertTriangle, CheckCircle2, Search, Loader2,
-  X, ChevronRight, Clock, Ban, Check, Play, ExternalLink, Moon
+  X, ChevronRight, Clock, Ban, Check, Play, ExternalLink, Moon,
+  ChevronsUpDown, ChevronUp, ChevronDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -119,9 +120,26 @@ function PatchDetailPanel({ patch, onClose, onApprove }) {
   );
 }
 
+const SEVERITY_ORDER = { Critical: 0, Important: 1, High: 2, Moderate: 3, Low: 4, Unspecified: 5 };
+
+function SortHeader({ label, col, sortCol, sortDir, onSort }) {
+  const active = sortCol === col;
+  return (
+    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground"
+      onClick={() => onSort(col)}>
+      <span className="flex items-center gap-1">
+        {label}
+        {active ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />) : <ChevronsUpDown className="h-3 w-3 opacity-40" />}
+      </span>
+    </th>
+  );
+}
+
 export default function NetLockPatchApproval() {
   const [tab, setTab] = useState("patches"); // "patches" | "schedule"
   const [patches, setPatches] = useState([]);
+  const [sortCol, setSortCol] = useState("severity");
+  const [sortDir, setSortDir] = useState("asc");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
@@ -192,6 +210,31 @@ export default function NetLockPatchApproval() {
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === patches.length ? [] : patches.map(p => p.id));
+
+  const handleSort = (col) => {
+    if (sortCol === col) setSortDir(d => d === "asc" ? "desc" : "asc");
+    else { setSortCol(col); setSortDir("asc"); }
+  };
+
+  const sortedPatches = [...patches].sort((a, b) => {
+    let va, vb;
+    if (sortCol === "severity") {
+      va = SEVERITY_ORDER[a.severity] ?? 99;
+      vb = SEVERITY_ORDER[b.severity] ?? 99;
+    } else if (sortCol === "name") {
+      va = (a.name || "").toLowerCase();
+      vb = (b.name || "").toLowerCase();
+      return sortDir === "asc" ? va.localeCompare(vb) : vb.localeCompare(va);
+    } else if (sortCol === "approval") {
+      va = (a.approval_status || "Pending").toLowerCase();
+      vb = (b.approval_status || "Pending").toLowerCase();
+      return sortDir === "asc" ? va.localeCompare(vb) : vb.localeCompare(va);
+    } else {
+      va = a[sortCol] ?? 0;
+      vb = b[sortCol] ?? 0;
+    }
+    return sortDir === "asc" ? va - vb : vb - va;
+  });
 
   const criticalCount = patches.filter(p => p.severity === "Critical").length;
   const importantCount = patches.filter(p => p.severity === "Important" || p.severity === "High").length;
@@ -281,21 +324,21 @@ export default function NetLockPatchApproval() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
-                <th className="px-4 py-3 w-8">
-                  <input type="checkbox" className="rounded" checked={selected.length === patches.length && patches.length > 0} onChange={toggleAll} />
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Patch Name</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Severity</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Approval</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Pending</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Installed</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Failed</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Warnings</th>
-                <th className="px-4 py-3 w-8" />
-              </tr>
+                 <th className="px-4 py-3 w-8">
+                   <input type="checkbox" className="rounded" checked={selected.length === patches.length && patches.length > 0} onChange={toggleAll} />
+                 </th>
+                 <SortHeader label="Patch Name" col="name" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
+                 <SortHeader label="Severity" col="severity" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
+                 <SortHeader label="Approval" col="approval" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
+                 <SortHeader label="Pending" col="pending_installs" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
+                 <SortHeader label="Installed" col="installed_count" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
+                 <SortHeader label="Failed" col="failed_count" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
+                 <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Warnings</th>
+                 <th className="px-4 py-3 w-8" />
+               </tr>
             </thead>
             <tbody>
-              {patches.map(p => {
+              {sortedPatches.map(p => {
                 const isCritical = p.severity === "Critical";
                 const isImportant = p.severity === "Important" || p.severity === "High";
                 const hasCVE = !!p.cve_ids;
