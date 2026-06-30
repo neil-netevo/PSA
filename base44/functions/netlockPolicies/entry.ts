@@ -344,7 +344,7 @@ Deno.serve(async (req) => {
       const { severity, status, search, tenantName } = body;
       let sql = `SELECT au.id, au.update_id, au.name, au.version, au.severity, au.update_type,
                         au.update_source, au.description, au.support_url, au.cve_ids,
-                        au.approval_status, au.platform, au.date_created,
+                        au.approval_status, au.platform,
                         COUNT(DISTINCT du.device_id) as affected_devices,
                         COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending_installs,
                         COUNT(CASE WHEN du.status='Installed' THEN 1 END) as installed_count,
