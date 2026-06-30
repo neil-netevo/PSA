@@ -264,6 +264,7 @@ Only include entries where hasIssue is true. If no patches have known issues, re
 
 export default function NetLockPatching() {
   const [devices, setDevices] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
@@ -278,8 +279,12 @@ export default function NetLockPatching() {
     setLoading(true);
     setError(null);
     try {
-      const res = await base44.functions.invoke("netlockPolicies", { action: "list_patch_status" });
-      setDevices(res.data?.devices || []);
+      const [devRes, sumRes] = await Promise.all([
+        base44.functions.invoke("netlockPolicies", { action: "list_patch_status" }),
+        base44.functions.invoke("netlockPolicies", { action: "get_patch_summary" }),
+      ]);
+      setDevices(devRes.data?.devices || []);
+      setSummary(sumRes.data || null);
     } catch (e) {
       setError(e.message);
     }
@@ -301,10 +306,6 @@ export default function NetLockPatching() {
       (statusFilter === "offline" && !isOnline(d));
     return matchSearch && matchTenant && matchStatus;
   });
-
-  const pendingCount = devices.filter(d => d.update_pending == 1).length;
-  const updatingCount = devices.filter(d => d.update_started == 1).length;
-  const upToDateCount = devices.filter(d => !d.update_pending && !d.update_started).length;
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === filtered.length ? [] : filtered.map(d => d.id));
@@ -353,15 +354,16 @@ export default function NetLockPatching() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: "Pending Updates", value: pendingCount, icon: Clock, color: "text-yellow-600", bg: "bg-yellow-50", filter: "pending" },
-          { label: "Updating Now", value: updatingCount, icon: RefreshCw, color: "text-blue-600", bg: "bg-blue-50", filter: "updating" },
-          { label: "Up to Date", value: upToDateCount, icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50", filter: "uptodate" },
-        ].map(({ label, value, icon: Icon, color, bg, filter }) => (
+          { label: "Updates Available", value: summary?.available ?? "—", icon: Clock, color: "text-yellow-600", bg: "bg-yellow-50 border-yellow-200", filter: "pending" },
+          { label: "Devices Up to Date", value: summary?.devices_up_to_date ?? "—", icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50 border-green-200", filter: "uptodate" },
+          { label: "Important / Critical", value: summary?.important_pending ?? "—", icon: AlertTriangle, color: "text-orange-600", bg: "bg-orange-50 border-orange-200", filter: "pending", warn: summary?.important_pending > 0 },
+          { label: "Failed Updates", value: summary?.failed ?? "—", icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50 border-red-200", filter: "all", warn: summary?.failed > 0 },
+        ].map(({ label, value, icon: Ic, color, bg, filter, warn }) => (
           <button key={label} onClick={() => setStatusFilter(statusFilter === filter ? "all" : filter)}
-            className={`rounded-xl border p-4 ${bg} flex items-center gap-3 text-left transition-all ${statusFilter === filter ? "ring-2 ring-blue-400" : "border-border hover:shadow-sm"}`}>
-            <Icon className={`h-5 w-5 ${color}`} />
+            className={`rounded-xl border p-4 ${bg} flex items-center gap-3 text-left transition-all ${statusFilter === filter ? "ring-2 ring-blue-400" : "hover:shadow-sm"} ${warn ? "ring-1 ring-orange-300" : ""}`}>
+            <Ic className={`h-5 w-5 ${color} flex-shrink-0`} />
             <div>
               <div className={`text-2xl font-bold ${color}`}>{value}</div>
               <div className="text-xs text-muted-foreground">{label}</div>
@@ -369,6 +371,24 @@ export default function NetLockPatching() {
           </button>
         ))}
       </div>
+
+      {/* Warning banner */}
+      {summary && (summary.important_pending > 0 || summary.failed > 0 || summary.devices_with_high_priority > 0) && (
+        <div className="flex flex-wrap gap-3">
+          {summary.important_pending > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 bg-orange-50 border border-orange-200 rounded-lg text-xs text-orange-800">
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+              <span><strong>{summary.important_pending}</strong> Important/Critical update{summary.important_pending !== 1 ? "s" : ""} pending across <strong>{summary.devices_with_high_priority}</strong> device{summary.devices_with_high_priority !== 1 ? "s" : ""} — review and apply promptly</span>
+            </div>
+          )}
+          {summary.failed > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+              <span><strong>{summary.failed}</strong> update{summary.failed !== 1 ? "s" : ""} failed to install on <strong>{summary.devices_with_failed}</strong> device{summary.devices_with_failed !== 1 ? "s" : ""} — investigate</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {successMsg && (
         <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 text-green-800 rounded-lg text-sm">

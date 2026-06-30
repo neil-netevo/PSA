@@ -243,6 +243,47 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, device: d });
     }
 
+    // ── PATCH SUMMARY METRICS ─────────────────────────────────────────────
+    if (action === "get_patch_summary") {
+      const [[statusRows], [severityRows], [deviceRows]] = await Promise.all([
+        conn.query(`SELECT du.status, COUNT(*) as count FROM device_updates du GROUP BY du.status`),
+        conn.query(`SELECT au.severity, COUNT(*) as count FROM device_updates du JOIN devices_available_updates au ON du.update_id = au.id WHERE du.status = 'Available' GROUP BY au.severity`),
+        conn.query(`SELECT d.id, d.device_name, d.tenant_name,
+            COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending,
+            COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed,
+            COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as high_priority
+          FROM devices d
+          LEFT JOIN device_updates du ON du.device_id = d.id
+          LEFT JOIN devices_available_updates au ON du.update_id = au.id
+          GROUP BY d.id`),
+      ]);
+      const statusMap = {};
+      for (const r of statusRows) statusMap[r.status] = r.count;
+      const severityMap = {};
+      for (const r of severityRows) severityMap[r.severity] = r.count;
+
+      const devicesWithPending = deviceRows.filter(d => d.pending > 0).length;
+      const devicesUpToDate = deviceRows.filter(d => d.pending === 0 && d.failed === 0).length;
+      const devicesWithFailed = deviceRows.filter(d => d.failed > 0).length;
+      const devicesWithHighPriority = deviceRows.filter(d => d.high_priority > 0).length;
+      const importantPending = (severityMap['Critical'] || 0) + (severityMap['Important'] || 0) + (severityMap['High'] || 0);
+
+      return Response.json({
+        success: true,
+        available: statusMap['Available'] || 0,
+        installed: statusMap['Installed'] || 0,
+        failed: statusMap['Failed'] || 0,
+        installing: statusMap['Installing'] || 0,
+        important_pending: importantPending,
+        severity_breakdown: severityMap,
+        devices_with_pending: devicesWithPending,
+        devices_up_to_date: devicesUpToDate,
+        devices_with_failed: devicesWithFailed,
+        devices_with_high_priority: devicesWithHighPriority,
+        total_devices: deviceRows.length,
+      });
+    }
+
     // ── PATCH STATUS FROM DEVICES TABLE ──────────────────────────────────
     if (action === "list_patch_status") {
       const [rows] = await conn.query(
