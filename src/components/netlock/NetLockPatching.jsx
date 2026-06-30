@@ -47,10 +47,10 @@ function DevicePatchDrawer({ device, onClose }) {
     try {
       // Build a concise list of patches for the AI to evaluate
       const patchList = patches.slice(0, 30).map((p, i) => {
-        const title = p.title || p.Name || p.name || p.DisplayName || `Patch ${i + 1}`;
-        const kb = p.kb_article || p.kb || p.kb_number || p.HotFixID || "";
-        const version = p.version || p.Version || p.DisplayVersion || "";
-        return `${i + 1}. ${title}${kb ? ` (${kb})` : ""}${version ? ` v${version}` : ""}`;
+        const title = p.name || `Patch ${i + 1}`;
+        const version = p.version || "";
+        const cves = p.cve_ids || "";
+        return `${i + 1}. ${title}${version ? ` v${version}` : ""}${cves ? ` [${cves}]` : ""}`;
       }).join("\n");
 
       const response = await base44.integrations.Core.InvokeLLM({
@@ -162,14 +162,17 @@ Only include entries where hasIssue is true. If no patches have known issues, re
               </div>
 
               {patches.map((p, i) => {
-                const title = p.title || p.Name || p.name || p.DisplayName || `Patch ${i + 1}`;
-                const kb = p.kb_article || p.kb || p.kb_number || p.HotFixID || "";
-                const severity = p.severity || p.classification || p.type || p.Severity || "";
-                const status = p.status || p.state || p.Status || p.InstallState || "";
-                const description = p.description || p.details || p.Description || "";
-                const installedOn = p.installed_on || p.install_date || p.date || p.InstalledOn || p.updated_at || p.InstallDate || "";
-                const publisher = p.publisher || p.Publisher || "";
-                const version = p.version || p.Version || p.DisplayVersion || "";
+                const title = p.name || `Patch ${i + 1}`;
+                const kb = p.update_id || "";
+                const severity = p.severity || "";
+                const status = p.status || "";
+                const description = p.description || "";
+                const installedOn = p.installed_date || p.reported_date || "";
+                const version = p.version || "";
+                const cveIds = p.cve_ids ? (typeof p.cve_ids === "string" ? p.cve_ids : JSON.stringify(p.cve_ids)) : "";
+                const supportUrl = p.support_url || "";
+                const updateType = p.update_type || "";
+                const approvalStatus = p.approval_status || "";
                 const issueKey = String(i + 1);
                 const issue = knownIssues?.[issueKey];
                 const hasIssue = issue?.hasIssue;
@@ -185,17 +188,15 @@ Only include entries where hasIssue is true. If no patches have known issues, re
                       )}
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground">{title}</p>
-                        <div className="flex flex-wrap gap-2 mt-1">
-                          {kb && <span className="text-xs text-muted-foreground">KB: {kb}</span>}
+                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1">
+                          {updateType && <span className="text-xs text-muted-foreground">{updateType}</span>}
                           {version && <span className="text-xs text-muted-foreground">v{version}</span>}
-                          {publisher && publisher.toLowerCase() !== "microsoft corporation" && (
-                            <span className="text-xs text-muted-foreground">{publisher}</span>
-                          )}
                           {installedOn && (
                             <span className="text-xs text-muted-foreground">
                               {(() => { try { return new Date(installedOn).toLocaleDateString("en-GB"); } catch(_) { return installedOn; } })()}
                             </span>
                           )}
+                          {cveIds && <span className="text-xs text-red-600 font-mono">{cveIds}</span>}
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1 flex-shrink-0">
@@ -204,10 +205,14 @@ Only include entries where hasIssue is true. If no patches have known issues, re
                             ⚠ Known Issue
                           </Badge>
                         )}
-                        {severity && (
+                        {severity && severity !== "Unspecified" && (
                           <Badge className={`text-xs border ${getSeverityColor(severity)}`}>{severity}</Badge>
                         )}
-                        {status && <Badge variant="outline" className="text-xs">{status}</Badge>}
+                        {status && (
+                          <Badge className={`text-xs border ${status === "Installed" ? "bg-green-100 text-green-700 border-green-200" : status === "Available" ? "bg-blue-100 text-blue-700 border-blue-200" : status === "Failed" ? "bg-red-100 text-red-700 border-red-200" : "bg-muted text-muted-foreground border-border"}`}>
+                            {status}
+                          </Badge>
+                        )}
                       </div>
                     </div>
 
@@ -224,20 +229,26 @@ Only include entries where hasIssue is true. If no patches have known issues, re
                           </div>
                         )}
                         {description && (
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-xs">
                             <p className="font-medium text-foreground mb-0.5">Description</p>
-                            <p>{description}</p>
+                            <p className="text-muted-foreground">{description}</p>
                           </div>
                         )}
-                        {/* All raw fields as key/value pairs */}
                         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                          {Object.entries(p).filter(([k, v]) => v && typeof v !== "object" && !["Name", "name", "title", "description", "Description", "DisplayName"].includes(k)).map(([k, v]) => (
-                            <div key={k}>
-                              <span className="text-muted-foreground">{k}: </span>
-                              <span className="text-foreground font-medium">{String(v)}</span>
-                            </div>
-                          ))}
+                          {kb && <div><span className="text-muted-foreground">Update ID: </span><span className="text-foreground font-mono">{kb}</span></div>}
+                          {approvalStatus && <div><span className="text-muted-foreground">Approval: </span><span className="text-foreground font-medium">{approvalStatus}</span></div>}
+                          {p.update_source && <div><span className="text-muted-foreground">Source: </span><span className="text-foreground">{p.update_source}</span></div>}
+                          {p.platform && <div><span className="text-muted-foreground">Platform: </span><span className="text-foreground">{p.platform}</span></div>}
+                          {installedOn && <div><span className="text-muted-foreground">Installed: </span><span className="text-foreground">{new Date(installedOn).toLocaleString("en-GB")}</span></div>}
                         </div>
+                        {supportUrl && (
+                          <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-500 hover:underline block">
+                            📖 Microsoft Support Article →
+                          </a>
+                        )}
+                        {cveIds && (
+                          <div className="text-xs"><span className="text-muted-foreground">CVEs: </span><span className="text-red-600 font-mono">{cveIds}</span></div>
+                        )}
                       </div>
                     )}
                   </div>

@@ -259,49 +259,36 @@ Deno.serve(async (req) => {
       const { deviceId } = body;
       if (!deviceId) return Response.json({ error: "deviceId required" }, { status: 400 });
 
-      // Get device base info including installed updates JSON blob
-      const [devRows] = await conn.query(
-        `SELECT id, device_name, update_pending, update_started, operating_system,
-                applications_installed, applications_logon
-         FROM devices WHERE id = ? LIMIT 1`,
+      // JOIN device_updates (per-device status) with devices_available_updates (patch catalogue)
+      const [rows] = await conn.query(
+        `SELECT
+           du.id,
+           du.status,
+           du.installed_date,
+           du.reported_date,
+           au.update_id,
+           au.name,
+           au.version,
+           au.severity,
+           au.update_type,
+           au.update_source,
+           au.description,
+           au.support_url,
+           au.cve_ids,
+           au.approval_status,
+           au.platform
+         FROM device_updates du
+         LEFT JOIN devices_available_updates au ON du.update_id = au.id
+         WHERE du.device_id = ?
+         ORDER BY
+           FIELD(du.status, 'Available', 'Installing', 'Installed', 'Failed'),
+           FIELD(au.severity, 'Critical', 'High', 'Important', 'Moderate', 'Low', 'Unspecified'),
+           du.installed_date DESC
+         LIMIT 300`,
         [parseInt(deviceId)]
       );
-      if (!devRows.length) return Response.json({ error: "Device not found" }, { status: 404 });
-      const devRow = devRows[0];
 
-      // Parse the applications_installed JSON — NetLock stores installed hotfixes/updates here
-      let installedUpdates = [];
-      if (devRow.applications_installed) {
-        try {
-          const apps = typeof devRow.applications_installed === 'string'
-            ? JSON.parse(devRow.applications_installed)
-            : devRow.applications_installed;
-          // Filter to Windows Update / Hotfix entries
-          if (Array.isArray(apps)) {
-            installedUpdates = apps.filter(a => {
-              const name = (a.Name || a.name || a.DisplayName || "").toLowerCase();
-              const pub = (a.Publisher || a.publisher || "").toLowerCase();
-              return name.includes("update") || name.includes("hotfix") || name.includes("kb") ||
-                     name.startsWith("security") || pub.includes("microsoft");
-            });
-          }
-        } catch(_) {}
-      }
-
-      // Try a dedicated updates table first
-      const [tables] = await conn.query(`SHOW TABLES`);
-      const tableNames = tables.map((t) => Object.values(t)[0]);
-      const updatesTable = tableNames.find(t => t === 'updates' || t === 'windows_updates' || t === 'patches' || t === 'device_updates');
-      if (updatesTable) {
-        const [cols] = await conn.query(`SHOW COLUMNS FROM \`${updatesTable}\``);
-        const colNames = cols.map(c => c.Field);
-        const deviceCol = colNames.find(c => c === 'device_id' || c === 'node_id' || c === 'computer_id') || 'device_id';
-        const [rows] = await conn.query(`SELECT * FROM \`${updatesTable}\` WHERE \`${deviceCol}\` = ? ORDER BY id DESC LIMIT 200`, [parseInt(deviceId)]);
-        return Response.json({ success: true, patches: rows, installed_updates: installedUpdates, source: updatesTable });
-      }
-
-      // No dedicated table — return installed updates extracted from the JSON blob
-      return Response.json({ success: true, patches: installedUpdates, installed_updates: installedUpdates, source: "applications_installed" });
+      return Response.json({ success: true, patches: rows, source: "device_updates" });
     }
 
     if (action === "trigger_updates") {
@@ -346,6 +333,18 @@ Deno.serve(async (req) => {
       const [cols] = await conn.query(`SHOW COLUMNS FROM \`${tableName}\``);
       const [sample] = await conn.query(`SELECT * FROM \`${tableName}\` LIMIT 3`);
       return Response.json({ success: true, columns: cols, sample });
+    }
+
+    if (action === "list_all_tables") {
+      const [tables] = await conn.query(`SHOW TABLES`);
+      return Response.json({ success: true, tables: tables.map(t => Object.values(t)[0]) });
+    }
+
+    if (action === "raw_query") {
+      const { sql } = body;
+      if (!sql) return Response.json({ error: "sql required" }, { status: 400 });
+      const [rows] = await conn.query(sql);
+      return Response.json({ success: true, rows });
     }
 
     return Response.json({ error: "Unknown action" }, { status: 400 });
