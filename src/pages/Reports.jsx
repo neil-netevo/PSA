@@ -165,11 +165,24 @@ export default function Reports() {
       // Load sequentially with a delay between each to avoid rate limit bursts
       for (const k of missing) {
         if (loadedTabsRef.current[k]) continue;
-        const result = await LOADERS[k]();
-        SETTERS[k](result);
-        loadedTabsRef.current[k] = true;
-        setLoadedTabs(prev => ({ ...prev, [k]: true }));
-        await new Promise(r => setTimeout(r, 600));
+        try {
+          const result = await LOADERS[k]();
+          SETTERS[k](result);
+          loadedTabsRef.current[k] = true;
+          setLoadedTabs(prev => ({ ...prev, [k]: true }));
+        } catch (err) {
+          if (err?.message?.includes('Rate limit')) {
+            // Back off and retry once
+            await new Promise(r => setTimeout(r, 3000));
+            const result = await LOADERS[k]();
+            SETTERS[k](result);
+            loadedTabsRef.current[k] = true;
+            setLoadedTabs(prev => ({ ...prev, [k]: true }));
+          } else {
+            throw err;
+          }
+        }
+        await new Promise(r => setTimeout(r, 1000));
       }
     } finally {
       setTabLoading(false);
@@ -181,7 +194,7 @@ export default function Reports() {
   useEffect(() => {
     loadTab("overview").then(async () => {
       if (tab !== "overview") {
-        await new Promise(r => setTimeout(r, 800));
+        await new Promise(r => setTimeout(r, 2000));
         return loadTab(tab);
       }
     });
