@@ -341,7 +341,7 @@ Deno.serve(async (req) => {
 
     // ── PATCH CATALOG WITH FILTERS ───────────────────────────────────────
     if (action === "list_patches_catalog") {
-      const { severity, status, search, tenantName } = body;
+      const { severity, status, search, tenantName, platform } = body;
       let sql = `SELECT au.id, au.update_id, au.name, au.version, au.severity, au.update_type,
                         au.update_source, au.description, au.support_url, au.cve_ids,
                         au.approval_status, au.platform,
@@ -359,6 +359,7 @@ Deno.serve(async (req) => {
       }
       if (severity && severity !== 'all') { wheres.push(`au.severity = ?`); params.push(severity); }
       if (status && status !== 'all') { wheres.push(`au.approval_status = ?`); params.push(status); }
+      if (platform && platform !== 'all') { wheres.push(`au.platform LIKE ?`); params.push(`%${platform}%`); }
       if (search) { wheres.push(`(au.name LIKE ? OR au.update_id LIKE ? OR au.cve_ids LIKE ?)`); params.push(`%${search}%`, `%${search}%`, `%${search}%`); }
       if (wheres.length) sql += ` WHERE ` + wheres.join(' AND ');
       sql += ` GROUP BY au.id ORDER BY FIELD(au.severity,'Critical','Important','High','Moderate','Low','Unspecified'), pending_installs DESC LIMIT 300`;

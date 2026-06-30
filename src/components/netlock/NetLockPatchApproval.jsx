@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import PatchScheduleSettings from "@/components/netlock/PatchScheduleSettings";
 
 const SEVERITIES = ["Critical", "Important", "High", "Moderate", "Low", "Unspecified"];
+const PLATFORMS = ["Windows", "Linux", "macOS", "Apple"];
 
 const severityColor = (s) => {
   const v = (s || "").toLowerCase();
@@ -126,6 +127,7 @@ export default function NetLockPatchApproval() {
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [approvalFilter, setApprovalFilter] = useState("all");
+  const [platformFilter, setPlatformFilter] = useState("all");
   const [selected, setSelected] = useState([]);
   const [detailPatch, setDetailPatch] = useState(null);
   const [applying, setApplying] = useState(false);
@@ -140,6 +142,7 @@ export default function NetLockPatchApproval() {
         action: "list_patches_catalog",
         severity: severityFilter !== "all" ? severityFilter : undefined,
         status: approvalFilter !== "all" ? approvalFilter : undefined,
+        platform: platformFilter !== "all" ? platformFilter : undefined,
         search: search || undefined,
       });
       setPatches(res.data?.patches || []);
@@ -149,7 +152,7 @@ export default function NetLockPatchApproval() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [severityFilter, approvalFilter]);
+  useEffect(() => { load(); }, [severityFilter, approvalFilter, platformFilter]);
 
   const handleSearch = (e) => {
     if (e.key === "Enter") load();
@@ -258,6 +261,11 @@ export default function NetLockPatchApproval() {
           <option value="Approved">Approved</option>
           <option value="Declined">Declined</option>
           <option value="Pending">Pending</option>
+        </select>
+        <select value={platformFilter} onChange={e => setPlatformFilter(e.target.value)}
+          className="border border-input bg-background text-sm rounded-md px-3 py-1.5 h-8">
+          <option value="all">All Platforms</option>
+          {PLATFORMS.map(p => <option key={p} value={p}>{p}</option>)}
         </select>
       </div>
 
