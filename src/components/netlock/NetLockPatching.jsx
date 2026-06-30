@@ -356,13 +356,13 @@ export default function NetLockPatching() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: "Updates Available", value: summary?.available ?? "—", icon: Clock, color: "text-yellow-600", bg: "bg-yellow-50 border-yellow-200", filter: "pending" },
-          { label: "Devices Up to Date", value: summary?.devices_up_to_date ?? "—", icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50 border-green-200", filter: "uptodate" },
-          { label: "Important / Critical", value: summary?.important_pending ?? "—", icon: AlertTriangle, color: "text-orange-600", bg: "bg-orange-50 border-orange-200", filter: "pending", warn: summary?.important_pending > 0 },
-          { label: "Failed Updates", value: summary?.failed ?? "—", icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50 border-red-200", filter: "all", warn: summary?.failed > 0 },
-        ].map(({ label, value, icon: Ic, color, bg, filter, warn }) => (
-          <button key={label} onClick={() => setStatusFilter(statusFilter === filter ? "all" : filter)}
-            className={`rounded-xl border p-4 ${bg} flex items-center gap-3 text-left transition-all ${statusFilter === filter ? "ring-2 ring-blue-400" : "hover:shadow-sm"} ${warn ? "ring-1 ring-orange-300" : ""}`}>
+          { label: "Updates Available", value: summary?.available ?? "—", icon: Clock, color: "text-yellow-600", bg: "bg-yellow-50 border-yellow-200", pickDevice: () => devices.find(d => d.update_pending == 1) },
+          { label: "Devices Up to Date", value: summary?.devices_up_to_date ?? "—", icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50 border-green-200", pickDevice: () => devices.find(d => !d.update_pending && !d.update_started) },
+          { label: "Important / Critical", value: summary?.important_pending ?? "—", icon: AlertTriangle, color: "text-orange-600", bg: "bg-orange-50 border-orange-200", warn: summary?.important_pending > 0, pickDevice: () => devices.find(d => d.update_pending == 1) },
+          { label: "Failed Updates", value: summary?.failed ?? "—", icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50 border-red-200", warn: summary?.failed > 0, pickDevice: () => devices.find(d => d.update_started == 1) || devices[0] },
+        ].map(({ label, value, icon: Ic, color, bg, warn, pickDevice }) => (
+          <button key={label} onClick={() => { const d = pickDevice(); if (d) setDrillDevice(d); }}
+            className={`rounded-xl border p-4 ${bg} flex items-center gap-3 text-left transition-all hover:shadow-md ${warn ? "ring-1 ring-orange-300" : ""}`}>
             <Ic className={`h-5 w-5 ${color} flex-shrink-0`} />
             <div>
               <div className={`text-2xl font-bold ${color}`}>{value}</div>
