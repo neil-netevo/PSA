@@ -18,28 +18,31 @@ export default function RMMAIAssistant({ devices, tenants }) {
   const [loading, setLoading] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState("all");
 
-  const onlineCount = devices.filter(d => d.online === 1).length;
-  const highCpu = devices.filter(d => d.info?.CpuUsage > 80);
-  const highRam = devices.filter(d => d.info?.RamUsage > 85);
+  const isOnline = (d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 24 * 60 * 60 * 1000;
+  const onlineCount = devices.filter(isOnline).length;
+  const highCpu = devices.filter(d => (d.cpu_usage || d.info?.CpuUsage) > 80);
+  const highRam = devices.filter(d => (d.ram_usage || d.info?.RamUsage) > 85);
 
   const buildContext = () => {
     const target = selectedDevice === "all" ? devices : devices.filter(d => String(d.id) === selectedDevice);
     const summary = target.map(d => ({
       name: d.device_name,
       tenant: d.tenant_name,
-      online: d.online === 1,
-      os: d.info?.OperatingSystem || d.platform,
-      cpu: d.info?.CpuUsage,
-      ram: d.info?.RamUsage,
-      ip: d.info?.IpAddresses?.[0],
+      online: isOnline(d),
+      last_access: d.last_access,
+      os: d.operating_system || d.info?.OperatingSystem || d.platform,
+      cpu: d.cpu_usage ?? d.info?.CpuUsage,
+      ram: d.ram_usage ?? d.info?.RamUsage,
+      ip: d.ip_address_internal || d.info?.IpAddresses?.[0],
       disks: d.info?.Disks?.map(disk => ({ drive: disk.Drive, used: disk.UsedPercent })),
     }));
     return JSON.stringify({
       total_devices: target.length,
-      online: target.filter(d => d.online === 1).length,
-      offline: target.filter(d => d.online !== 1).length,
+      online: target.filter(isOnline).length,
+      offline: target.filter(d => !isOnline(d)).length,
       high_cpu_devices: highCpu.map(d => d.device_name),
       high_ram_devices: highRam.map(d => d.device_name),
+      offline_devices: target.filter(d => !isOnline(d)).map(d => d.device_name),
       tenants: tenants.length,
       devices: summary,
     }, null, 2);
