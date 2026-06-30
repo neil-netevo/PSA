@@ -1,4 +1,57 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createConnection } from 'npm:mysql2@3.11.0/promise';
+
+const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
+const dbConfig = {
+  host: rawHost,
+  port: parseInt(Deno.env.get("NETLOCK_MYSQL_PORT") || "3307"),
+  database: (Deno.env.get("NETLOCK_MYSQL_DATABASE") || "").trim(),
+  user: (Deno.env.get("NETLOCK_MYSQL_USER") || "").trim(),
+  password: Deno.env.get("NETLOCK_MYSQL_PASSWORD"),
+  ssl: false,
+  connectTimeout: 8000,
+};
+
+async function getPatchData(tenantName) {
+  if (!tenantName) return null;
+  let conn;
+  try {
+    conn = await createConnection(dbConfig);
+    const [[summary]] = await conn.query(`
+      SELECT
+        COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending,
+        COUNT(CASE WHEN du.status='Installed' THEN 1 END) as installed,
+        COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed,
+        COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as critical_pending,
+        COUNT(DISTINCT d.id) as total_devices,
+        COUNT(DISTINCT CASE WHEN du.status='Available' THEN d.id END) as devices_with_pending
+      FROM devices d
+      LEFT JOIN device_updates du ON du.device_id = d.id
+      LEFT JOIN devices_available_updates au ON du.update_id = au.id
+      WHERE d.tenant_name = ?`, [tenantName]);
+
+    const [deviceRows] = await conn.query(`
+      SELECT d.device_name,
+        COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending_count,
+        COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed_count,
+        COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as critical_count
+      FROM devices d
+      LEFT JOIN device_updates du ON du.device_id = d.id
+      LEFT JOIN devices_available_updates au ON du.update_id = au.id
+      WHERE d.tenant_name = ?
+      GROUP BY d.id
+      HAVING pending_count > 0 OR failed_count > 0
+      ORDER BY critical_count DESC, pending_count DESC
+      LIMIT 20`, [tenantName]);
+
+    return { ...summary, devices_needing_patches: deviceRows };
+  } catch(e) {
+    console.log('[generateManagedReport] NetLock patch fetch failed:', e.message);
+    return null;
+  } finally {
+    if (conn) await conn.end();
+  }
+}
 
 const BASE_API = 'https://unityapi.webrootcloudav.com/service/api';
 const GSM_API = `${BASE_API}/console/gsm`;
@@ -182,7 +235,10 @@ Deno.serve(async (req) => {
   const openTickets = tickets.filter(t => !['Resolved','Closed','Cancelled'].includes(t.status));
   const resolvedLast30 = recentTickets.filter(t => t.resolved_date).length;
 
-  // 6. Webroot security data
+  // 6. NetLock patch data
+  const patchData = await getPatchData(client.netlock_location || client.company_name);
+
+  // 7. Webroot security data
   let webrootData = null;
   try {
     const webrootToken = await getWebrootToken();
@@ -374,6 +430,15 @@ Respond in JSON with this structure:
     } : null,
     devices,
     ai_review: aiReview,
+    patching: patchData ? {
+      total_devices: patchData.total_devices || 0,
+      devices_with_pending: patchData.devices_with_pending || 0,
+      pending: patchData.pending || 0,
+      installed: patchData.installed || 0,
+      failed: patchData.failed || 0,
+      critical_pending: patchData.critical_pending || 0,
+      devices_needing_patches: patchData.devices_needing_patches || [],
+    } : null,
   };
 
   // Optionally send by email

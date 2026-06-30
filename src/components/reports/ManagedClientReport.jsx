@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import {
   FileText, Loader2, Send, ChevronDown, ChevronRight, Shield,
   Server, Receipt, Ticket, Cpu, AlertCircle, CheckCircle2, RefreshCw,
-  Building2, Wifi, WifiOff, AlertTriangle, Pencil, Download, X, Check
+  Building2, Wifi, WifiOff, AlertTriangle, Pencil, Download, X, Check, ShieldCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -478,6 +478,46 @@ export default function ManagedClientReport() {
                         : <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-600 flex items-center gap-1"><CheckCircle2 className="h-3 w-3" />Clean</span>}
                     </div>
                   ))}
+                </div>
+              )}
+            </Section>
+          )}
+
+          {/* Patching */}
+          {report.patching && (
+            <Section icon={ShieldCheck} title="Patch Management" description="Windows and software update status across all NetLock-managed devices in your environment.">
+              {report.patching.critical_pending > 0 && (
+                <div className="flex items-start gap-3 p-3 bg-red-100 border border-red-400 rounded-lg mb-4">
+                  <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-sm text-red-800">Critical Patches Pending</p>
+                    <p className="text-xs text-red-700">{report.patching.critical_pending} critical/important update{report.patching.critical_pending !== 1 ? "s" : ""} are outstanding — these should be applied promptly to reduce security risk.</p>
+                  </div>
+                </div>
+              )}
+              <MetricGrid metrics={[
+                { label: "Updates Pending", value: report.patching.pending, color: report.patching.pending > 0 ? "text-amber-600" : "text-green-600" },
+                { label: "Critical / Important", value: report.patching.critical_pending, color: report.patching.critical_pending > 0 ? "text-red-600" : "text-green-600" },
+                { label: "Failed Updates", value: report.patching.failed, color: report.patching.failed > 0 ? "text-red-600" : "text-green-600" },
+                { label: "Installed (All Time)", value: report.patching.installed, color: "text-green-600" },
+                { label: "Devices with Pending", value: report.patching.devices_with_pending },
+                { label: "Total Devices", value: report.patching.total_devices },
+              ]} />
+              {report.patching.devices_needing_patches?.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-xs font-medium text-muted-foreground mb-2">Devices Requiring Attention</p>
+                  <div className="space-y-1.5">
+                    {report.patching.devices_needing_patches.map((d, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs bg-muted rounded px-3 py-2">
+                        <span className="font-medium text-foreground">{d.device_name}</span>
+                        <div className="flex items-center gap-2">
+                          {d.critical_count > 0 && <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-600 font-medium">{d.critical_count} critical</span>}
+                          {d.pending_count > 0 && <span className="px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700">{d.pending_count} pending</span>}
+                          {d.failed_count > 0 && <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-600">{d.failed_count} failed</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </Section>
