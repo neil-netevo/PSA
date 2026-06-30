@@ -339,6 +339,63 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, patches: rows, source: "device_updates" });
     }
 
+    // ── PATCH CATALOG WITH FILTERS ───────────────────────────────────────
+    if (action === "list_patches_catalog") {
+      const { severity, status, search, tenantName } = body;
+      let sql = `SELECT au.id, au.update_id, au.name, au.version, au.severity, au.update_type,
+                        au.update_source, au.description, au.support_url, au.cve_ids,
+                        au.approval_status, au.platform, au.date_created,
+                        COUNT(DISTINCT du.device_id) as affected_devices,
+                        COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending_installs,
+                        COUNT(CASE WHEN du.status='Installed' THEN 1 END) as installed_count,
+                        COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed_count
+                 FROM devices_available_updates au
+                 LEFT JOIN device_updates du ON du.update_id = au.id`;
+      const params = [];
+      const wheres = [];
+      if (tenantName && tenantName !== 'all') {
+        sql += ` LEFT JOIN devices d ON du.device_id = d.id`;
+        wheres.push(`d.tenant_name = ?`); params.push(tenantName);
+      }
+      if (severity && severity !== 'all') { wheres.push(`au.severity = ?`); params.push(severity); }
+      if (status && status !== 'all') { wheres.push(`au.approval_status = ?`); params.push(status); }
+      if (search) { wheres.push(`(au.name LIKE ? OR au.update_id LIKE ? OR au.cve_ids LIKE ?)`); params.push(`%${search}%`, `%${search}%`, `%${search}%`); }
+      if (wheres.length) sql += ` WHERE ` + wheres.join(' AND ');
+      sql += ` GROUP BY au.id ORDER BY FIELD(au.severity,'Critical','Important','High','Moderate','Low','Unspecified'), au.pending_installs DESC LIMIT 300`;
+      const [rows] = await conn.query(sql, params);
+      return Response.json({ success: true, patches: rows });
+    }
+
+    // ── APPROVE / REJECT PATCHES ──────────────────────────────────────────
+    if (action === "approve_patches") {
+      const { patchIds, approvalStatus } = body; // approvalStatus: 'Approved' | 'Declined'
+      if (!patchIds?.length) return Response.json({ error: "patchIds required" }, { status: 400 });
+      const placeholders = patchIds.map(() => '?').join(',');
+      await conn.query(`UPDATE devices_available_updates SET approval_status=? WHERE id IN (${placeholders})`, [approvalStatus, ...patchIds]);
+      return Response.json({ success: true, updated: patchIds.length });
+    }
+
+    // ── APPLY APPROVED PATCHES (trigger install on affected devices) ───────
+    if (action === "apply_approved_patches") {
+      const { patchIds } = body;
+      let sql = `SELECT DISTINCT du.device_id FROM device_updates du
+                 JOIN devices_available_updates au ON du.update_id = au.id
+                 WHERE au.approval_status = 'Approved' AND du.status = 'Available'`;
+      const params = [];
+      if (patchIds?.length) {
+        const placeholders = patchIds.map(() => '?').join(',');
+        sql += ` AND au.id IN (${placeholders})`;
+        params.push(...patchIds);
+      }
+      const [deviceRows] = await conn.query(sql, params);
+      const deviceIds = deviceRows.map(r => r.device_id);
+      if (!deviceIds.length) return Response.json({ success: true, triggered: 0, message: "No devices with approved pending patches" });
+      for (const did of deviceIds) {
+        await conn.query(`UPDATE devices SET update_started=1 WHERE id=?`, [did]);
+      }
+      return Response.json({ success: true, triggered: deviceIds.length });
+    }
+
     if (action === "trigger_updates") {
       const { deviceIds } = body;
       if (!deviceIds || !deviceIds.length) return Response.json({ error: "deviceIds required" }, { status: 400 });

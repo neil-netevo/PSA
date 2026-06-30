@@ -1,11 +1,11 @@
-import { Monitor, LayoutDashboard, Bell, Shield, Terminal, BarChart2, Sparkles, RefreshCw, Settings, ChevronLeft, ChevronRight, Wifi, WifiOff, ShieldCheck, Zap, Briefcase, Activity, Lock } from "lucide-react";
-// Activity and Shield already imported above — used for nl-monitoring and nl-patching nav items
+import { Monitor, LayoutDashboard, Bell, Shield, Terminal, BarChart2, Sparkles, RefreshCw, Settings, ChevronLeft, ChevronRight, Wifi, WifiOff, ShieldCheck, Zap, Briefcase, Activity, Lock, ClipboardCheck } from "lucide-react";
 
 const NAV = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "devices", label: "Devices", icon: Monitor },
   { id: "netlock-alerts", label: "Alert Rules", icon: Bell },
-  { id: "nl-patching", label: "Patch Management", icon: Shield },
+  { id: "nl-patching", label: "Patch Status", icon: Shield },
+  { id: "nl-patch-approval", label: "Patch Approval", icon: ClipboardCheck },
   { id: "nl-monitoring", label: "Device Monitoring", icon: Activity },
   { id: "scripts", label: "Scripts", icon: Terminal },
   { id: "policies", label: "Policies", icon: ShieldCheck },

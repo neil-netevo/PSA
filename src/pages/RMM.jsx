@@ -18,6 +18,7 @@ import NetLockManagement from "@/components/netlock/NetLockManagement";
 import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
 import NetLockAlertRules from "@/components/netlock/NetLockAlertRules";
 import NetLockPatching from "@/components/netlock/NetLockPatching";
+import NetLockPatchApproval from "@/components/netlock/NetLockPatchApproval";
 import NetLockMonitoring from "@/components/netlock/NetLockMonitoring";
 import { RefreshCw, ExternalLink, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -101,6 +102,7 @@ export default function RMM() {
           {view === "alerts" && <RMMAlerts />}
           {view === "netlock-alerts" && <NetLockAlertRules tenants={tenants} />}
           {view === "nl-patching" && <NetLockPatching />}
+          {view === "nl-patch-approval" && <NetLockPatchApproval />}
           {view === "nl-monitoring" && <NetLockMonitoring />}
           {view === "scripts" && <RMMScripts devices={devices} />}
           {view === "reports" && <RMMReports devices={devices} tenants={tenants} clients={clients} />}
