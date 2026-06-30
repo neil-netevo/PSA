@@ -287,10 +287,17 @@ Deno.serve(async (req) => {
     // ── PATCH STATUS FROM DEVICES TABLE ──────────────────────────────────
     if (action === "list_patch_status") {
       const [rows] = await conn.query(
-        `SELECT id, device_name, tenant_name, group_name, platform, operating_system,
-                update_pending, update_started, last_access, authorized,
-                ip_address_internal, agent_version
-         FROM devices ORDER BY device_name ASC LIMIT 500`
+        `SELECT d.id, d.device_name, d.tenant_name, d.group_name, d.platform, d.operating_system,
+                d.update_pending, d.update_started, d.last_access, d.authorized,
+                d.ip_address_internal, d.agent_version,
+                COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending_count,
+                COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed_count,
+                COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as urgent_count
+         FROM devices d
+         LEFT JOIN device_updates du ON du.device_id = d.id
+         LEFT JOIN devices_available_updates au ON du.update_id = au.id
+         GROUP BY d.id
+         ORDER BY d.device_name ASC LIMIT 500`
       );
       return Response.json({ success: true, devices: rows });
     }

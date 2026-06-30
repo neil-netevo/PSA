@@ -115,8 +115,8 @@ Only include entries where hasIssue is true. If no patches have known issues, re
 
         {/* Status bar */}
         <div className="px-4 py-2 bg-muted/40 border-b border-border flex items-center gap-3 text-xs flex-shrink-0 flex-wrap">
-          <span className={`px-2 py-0.5 rounded-full border font-medium ${device.update_started == 1 ? "bg-blue-100 text-blue-700 border-blue-200" : device.update_pending == 1 ? "bg-yellow-100 text-yellow-700 border-yellow-200" : "bg-green-100 text-green-700 border-green-200"}`}>
-            {device.update_started == 1 ? "Updating" : device.update_pending == 1 ? "Updates Pending" : "Up to Date"}
+          <span className={`px-2 py-0.5 rounded-full border font-medium ${device.failed_count > 0 ? "bg-red-100 text-red-700 border-red-200" : device.pending_count > 0 ? "bg-yellow-100 text-yellow-700 border-yellow-200" : "bg-green-100 text-green-700 border-green-200"}`}>
+            {device.failed_count > 0 ? `${device.failed_count} Failed` : device.pending_count > 0 ? `${device.pending_count} Pending` : "Up to Date"}
           </span>
           {knownIssues !== null && issueCount > 0 && (
             <span className="flex items-center gap-1 text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-medium">
@@ -300,9 +300,8 @@ export default function NetLockPatching() {
     const matchSearch = !search || (d.device_name || "").toLowerCase().includes(q) || (d.tenant_name || "").toLowerCase().includes(q);
     const matchTenant = tenantFilter === "all" || d.tenant_name === tenantFilter;
     const matchStatus = statusFilter === "all" ||
-      (statusFilter === "pending" && d.update_pending == 1) ||
-      (statusFilter === "updating" && d.update_started == 1) ||
-      (statusFilter === "uptodate" && !d.update_pending && !d.update_started) ||
+      (statusFilter === "pending" && d.pending_count > 0) ||
+      (statusFilter === "uptodate" && d.pending_count === 0 && d.failed_count === 0) ||
       (statusFilter === "offline" && !isOnline(d));
     return matchSearch && matchTenant && matchStatus;
   });
@@ -325,8 +324,8 @@ export default function NetLockPatching() {
   };
 
   const getPatchStatus = (d) => {
-    if (d.update_started == 1) return { label: "Updating", color: "bg-blue-100 text-blue-700 border-blue-200" };
-    if (d.update_pending == 1) return { label: "Pending", color: "bg-yellow-100 text-yellow-700 border-yellow-200" };
+    if (d.failed_count > 0) return { label: `${d.failed_count} Failed`, color: "bg-red-100 text-red-700 border-red-200" };
+    if (d.pending_count > 0) return { label: `${d.pending_count} Pending`, color: "bg-yellow-100 text-yellow-700 border-yellow-200" };
     return { label: "Up to date", color: "bg-green-100 text-green-700 border-green-200" };
   };
 
@@ -356,10 +355,10 @@ export default function NetLockPatching() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: "Updates Available", value: summary?.available ?? "—", icon: Clock, color: "text-yellow-600", bg: "bg-yellow-50 border-yellow-200", pickDevice: () => devices.find(d => d.update_pending == 1) },
-          { label: "Devices Up to Date", value: summary?.devices_up_to_date ?? "—", icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50 border-green-200", pickDevice: () => devices.find(d => !d.update_pending && !d.update_started) },
-          { label: "Important / Critical", value: summary?.important_pending ?? "—", icon: AlertTriangle, color: "text-orange-600", bg: "bg-orange-50 border-orange-200", warn: summary?.important_pending > 0, pickDevice: () => devices.find(d => d.update_pending == 1) },
-          { label: "Failed Updates", value: summary?.failed ?? "—", icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50 border-red-200", warn: summary?.failed > 0, pickDevice: () => devices.find(d => d.update_started == 1) || devices[0] },
+          { label: "Updates Available", value: summary?.available ?? "—", icon: Clock, color: "text-yellow-600", bg: "bg-yellow-50 border-yellow-200", pickDevice: () => devices.find(d => d.pending_count > 0) },
+          { label: "Devices Up to Date", value: summary?.devices_up_to_date ?? "—", icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50 border-green-200", pickDevice: () => devices.find(d => d.pending_count === 0 && d.failed_count === 0) },
+          { label: "Important / Critical", value: summary?.important_pending ?? "—", icon: AlertTriangle, color: "text-orange-600", bg: "bg-orange-50 border-orange-200", warn: summary?.important_pending > 0, pickDevice: () => devices.find(d => d.urgent_count > 0) || devices.find(d => d.pending_count > 0) },
+          { label: "Failed Updates", value: summary?.failed ?? "—", icon: AlertTriangle, color: "text-red-600", bg: "bg-red-50 border-red-200", warn: summary?.failed > 0, pickDevice: () => devices.find(d => d.failed_count > 0) },
         ].map(({ label, value, icon: Ic, color, bg, warn, pickDevice }) => (
           <button key={label} onClick={() => { const d = pickDevice(); if (d) setDrillDevice(d); }}
             className={`rounded-xl border p-4 ${bg} flex items-center gap-3 text-left transition-all hover:shadow-md ${warn ? "ring-1 ring-orange-300" : ""}`}>
