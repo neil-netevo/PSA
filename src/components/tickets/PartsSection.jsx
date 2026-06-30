@@ -166,8 +166,8 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
           <Search className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
           <input
             value={search}
-            onChange={e => { setSearch(e.target.value); setShowDropdown(true); }}
-            onFocus={() => setShowDropdown(true)}
+            onChange={e => { setSearch(e.target.value); setShowDropdown(e.target.value.trim().length > 0); }}
+            onFocus={() => { if (search.trim()) setShowDropdown(true); }}
             onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
             placeholder="Search products to add..."
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
