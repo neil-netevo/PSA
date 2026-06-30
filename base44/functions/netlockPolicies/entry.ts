@@ -243,6 +243,44 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, device: d });
     }
 
+    // ── PATCH STATUS FROM DEVICES TABLE ──────────────────────────────────
+    if (action === "list_patch_status") {
+      const [rows] = await conn.query(
+        `SELECT id, device_name, tenant_name, group_name, platform, operating_system,
+                update_pending, update_started, last_access, authorized,
+                ip_address_internal, agent_version
+         FROM devices ORDER BY device_name ASC LIMIT 500`
+      );
+      return Response.json({ success: true, devices: rows });
+    }
+
+    if (action === "trigger_updates") {
+      const { deviceIds } = body;
+      if (!deviceIds || !deviceIds.length) return Response.json({ error: "deviceIds required" }, { status: 400 });
+      for (const did of deviceIds) {
+        await conn.query(`UPDATE devices SET update_started=1 WHERE id=?`, [parseInt(did)]);
+      }
+      return Response.json({ success: true, count: deviceIds.length });
+    }
+
+    // ── DEVICE MONITORING ─────────────────────────────────────────────────
+    if (action === "list_device_monitoring") {
+      const [rows] = await conn.query(
+        `SELECT id, device_name, tenant_name, group_name, platform, operating_system,
+                cpu, cpu_usage, ram, ram_usage, disks, network_adapters,
+                last_access, last_boot, last_active_user, uptime_monitoring_enabled,
+                ip_address_internal, ip_address_external, authorized, antivirus_solution, firewall_status
+         FROM devices ORDER BY device_name ASC LIMIT 500`
+      );
+      const jsonFields = ['disks', 'network_adapters'];
+      const devices = rows.map(r => {
+        const d = { ...r };
+        for (const f of jsonFields) { if (d[f]) { try { d[f] = typeof d[f] === 'string' ? JSON.parse(d[f]) : d[f]; } catch(_) {} } }
+        return d;
+      });
+      return Response.json({ success: true, devices });
+    }
+
     // ── INSPECT ANY TABLE ─────────────────────────────────────────────────
     if (action === "inspect_devices") {
       const [cols] = await conn.query(`SHOW COLUMNS FROM devices`);
