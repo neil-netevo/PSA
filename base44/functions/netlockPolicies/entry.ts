@@ -251,7 +251,7 @@ Deno.serve(async (req) => {
         conn.query(`SELECT d.id, d.device_name, d.tenant_name,
             COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending,
             COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed,
-            COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as high_priority
+            COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as urgent_count
           FROM devices d
           LEFT JOIN device_updates du ON du.device_id = d.id
           LEFT JOIN devices_available_updates au ON du.update_id = au.id
@@ -265,7 +265,7 @@ Deno.serve(async (req) => {
       const devicesWithPending = deviceRows.filter(d => d.pending > 0).length;
       const devicesUpToDate = deviceRows.filter(d => d.pending === 0 && d.failed === 0).length;
       const devicesWithFailed = deviceRows.filter(d => d.failed > 0).length;
-      const devicesWithHighPriority = deviceRows.filter(d => d.high_priority > 0).length;
+      const devicesWithHighPriority = deviceRows.filter(d => d.urgent_count > 0).length;
       const importantPending = (severityMap['Critical'] || 0) + (severityMap['Important'] || 0) + (severityMap['High'] || 0);
 
       return Response.json({
