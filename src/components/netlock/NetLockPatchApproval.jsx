@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import {
   Shield, RefreshCw, AlertTriangle, CheckCircle2, Search, Loader2,
-  X, ChevronRight, Clock, Ban, Check, Play, Sparkles, ExternalLink, Info
+  X, ChevronRight, Clock, Ban, Check, Play, ExternalLink, Moon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import PatchScheduleSettings from "@/components/netlock/PatchScheduleSettings";
 
 const SEVERITIES = ["Critical", "Important", "High", "Moderate", "Low", "Unspecified"];
 
@@ -118,6 +119,7 @@ function PatchDetailPanel({ patch, onClose, onApprove }) {
 }
 
 export default function NetLockPatchApproval() {
+  const [tab, setTab] = useState("patches"); // "patches" | "schedule"
   const [patches, setPatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -193,38 +195,8 @@ export default function NetLockPatchApproval() {
   const pendingApprovalCount = patches.filter(p => !p.approval_status || p.approval_status === "Pending" || p.approval_status === "None").length;
   const approvedCount = patches.filter(p => p.approval_status === "Approved").length;
 
-  return (
-    <div className="p-6 space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-            <Shield className="h-5 w-5 text-blue-500" /> Patch Approval & Deployment
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Review, approve, and deploy patches across all managed devices</p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          {selected.length > 0 && (
-            <>
-              <Button size="sm" className="gap-1.5 bg-green-600 hover:bg-green-700" onClick={() => handleApprove(selected, "Approved")} disabled={approving}>
-                {approving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                Approve ({selected.length})
-              </Button>
-              <Button size="sm" variant="outline" className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleApprove(selected, "Declined")} disabled={approving}>
-                <Ban className="h-3.5 w-3.5" /> Decline ({selected.length})
-              </Button>
-            </>
-          )}
-          <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700" onClick={handleApplyApproved} disabled={applying}>
-            {applying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-            {selected.length ? `Deploy Selected (${selected.length})` : "Deploy All Approved"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1.5">
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
-          </Button>
-        </div>
-      </div>
-
+  const renderPatchesTab = () => (
+    <div className="space-y-4">
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <button onClick={() => setSeverityFilter("Critical")}
@@ -249,7 +221,6 @@ export default function NetLockPatchApproval() {
         </button>
       </div>
 
-      {/* Warning banner for critical patches */}
       {criticalCount > 0 && (
         <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
           <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
@@ -290,7 +261,6 @@ export default function NetLockPatchApproval() {
         </select>
       </div>
 
-      {/* Table */}
       {loading ? (
         <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>
       ) : patches.length === 0 ? (
@@ -327,7 +297,6 @@ export default function NetLockPatchApproval() {
                 if (isCritical) warnings.push("Critical severity");
                 if (hasCVE) warnings.push(`CVE: ${p.cve_ids}`);
                 if (hasFailed) warnings.push(`${p.failed_count} install failure${p.failed_count !== 1 ? "s" : ""}`);
-
                 return (
                   <tr key={p.id}
                     className={`border-b border-border last:border-0 hover:bg-muted/40 transition-colors cursor-pointer ${isSel ? "bg-blue-50/50 dark:bg-blue-900/10" : ""} ${isCritical ? "border-l-2 border-l-red-400" : isImportant ? "border-l-2 border-l-orange-400" : ""}`}
@@ -382,6 +351,53 @@ export default function NetLockPatchApproval() {
           onApprove={handleApprove}
         />
       )}
+    </div>
+  );
+
+  return (
+    <div className="p-6 space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+            <Shield className="h-5 w-5 text-blue-500" /> Patch Approval & Deployment
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">Review, approve, and deploy patches across all managed devices</p>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          {selected.length > 0 && tab === "patches" && (
+            <>
+              <Button size="sm" className="gap-1.5 bg-green-600 hover:bg-green-700" onClick={() => handleApprove(selected, "Approved")} disabled={approving}>
+                {approving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                Approve ({selected.length})
+              </Button>
+              <Button size="sm" variant="outline" className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleApprove(selected, "Declined")} disabled={approving}>
+                <Ban className="h-3.5 w-3.5" /> Decline ({selected.length})
+              </Button>
+            </>
+          )}
+          <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700" onClick={handleApplyApproved} disabled={applying}>
+            {applying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+            {selected.length ? `Deploy Selected (${selected.length})` : "Deploy All Approved"}
+          </Button>
+          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1.5">
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+          </Button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 border-b border-border">
+        {[{ id: "patches", label: "Patch Catalogue", icon: Shield }, { id: "schedule", label: "Out of Hours Schedule", icon: Moon }].map(({ id, label, icon: Icon }) => (
+          <button key={id} onClick={() => setTab(id)}
+            className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px ${tab === id ? "border-blue-600 text-blue-600" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            <Icon className="h-3.5 w-3.5" /> {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "schedule" && <PatchScheduleSettings />}
+      {tab === "patches" && renderPatchesTab()}
     </div>
   );
 }

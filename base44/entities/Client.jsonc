@@ -204,6 +204,21 @@
       "type": "string",
       "title": "NetLock Location"
     },
+    "patch_out_of_hours": {
+      "type": "boolean",
+      "title": "Patch Out of Hours Only",
+      "default": false
+    },
+    "patch_window_start": {
+      "type": "string",
+      "title": "Patch Window Start (HH:MM)",
+      "default": "20:00"
+    },
+    "patch_window_end": {
+      "type": "string",
+      "title": "Patch Window End (HH:MM)",
+      "default": "06:00"
+    },
     "custom_fields": {
       "type": "object",
       "title": "Custom Fields"
