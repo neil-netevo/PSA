@@ -361,7 +361,7 @@ Deno.serve(async (req) => {
       if (status && status !== 'all') { wheres.push(`au.approval_status = ?`); params.push(status); }
       if (search) { wheres.push(`(au.name LIKE ? OR au.update_id LIKE ? OR au.cve_ids LIKE ?)`); params.push(`%${search}%`, `%${search}%`, `%${search}%`); }
       if (wheres.length) sql += ` WHERE ` + wheres.join(' AND ');
-      sql += ` GROUP BY au.id ORDER BY FIELD(au.severity,'Critical','Important','High','Moderate','Low','Unspecified'), au.pending_installs DESC LIMIT 300`;
+      sql += ` GROUP BY au.id ORDER BY FIELD(au.severity,'Critical','Important','High','Moderate','Low','Unspecified'), pending_installs DESC LIMIT 300`;
       const [rows] = await conn.query(sql, params);
       return Response.json({ success: true, patches: rows });
     }
