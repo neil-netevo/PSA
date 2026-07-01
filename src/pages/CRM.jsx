@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Phone, Mail, MessageSquare, Video, Users, Plus, CheckCircle2,
-  Clock, AlertTriangle, Calendar, Building2, Bell, FileText, Loader2
+  Clock, AlertTriangle, Calendar, Building2, Bell, FileText, Loader2, Trash2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CRMTaskFormModal from "@/components/crm/CRMTaskFormModal";
@@ -235,10 +235,20 @@ export default function CRM() {
 
   const handleComplete = async (task) => {
     if (task._auto) {
-      // Create real task as completed
       await base44.entities.CRMTask.create({ ...task, _auto: undefined, id: undefined, status: "Completed", completed_date: new Date().toISOString().split("T")[0], related_entity_type: "Contract", related_entity_id: task.contract_id });
     } else {
       await base44.entities.CRMTask.update(task.id, { status: "Completed", completed_date: new Date().toISOString().split("T")[0] });
+    }
+    loadData();
+  };
+
+  const handleDelete = async (task) => {
+    if (!window.confirm("Delete this CRM task? This cannot be undone.")) return;
+    if (task._auto) {
+      // Auto tasks aren't persisted — just dismiss by creating a cancelled record
+      await base44.entities.CRMTask.create({ ...task, _auto: undefined, id: undefined, status: "Cancelled", related_entity_type: "Contract", related_entity_id: task.contract_id });
+    } else {
+      await base44.entities.CRMTask.delete(task.id);
     }
     loadData();
   };
@@ -337,7 +347,15 @@ export default function CRM() {
                         <Button size="sm" className="h-7 text-xs bg-primary hover:bg-primary/90" onClick={() => handleComplete(task)}>
                           <CheckCircle2 className="h-3.5 w-3.5" />
                         </Button>
+                        <Button size="sm" variant="outline" className="h-7 text-xs text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleDelete(task)}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
+                    )}
+                    {task.status === "Completed" && (
+                      <Button size="sm" variant="outline" className="h-7 text-xs text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleDelete(task)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     )}
                   </div>
                 </div>
