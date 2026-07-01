@@ -25,10 +25,24 @@ const TYPE_ICON = {
   sla:     Clock,
 };
 
+const STORAGE_KEY = "dailyTaskList_cache";
+
+function loadCache() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const { tasks, generatedAt, date } = JSON.parse(raw);
+    // Only restore if it was generated today
+    if (date !== new Date().toISOString().split("T")[0]) return null;
+    return { tasks, generatedAt: new Date(generatedAt) };
+  } catch { return null; }
+}
+
 export default function DailyTaskList({ tickets, alerts, nodes, clients, crmTasks }) {
-  const [tasks, setTasks] = useState(null);
+  const cached = loadCache();
+  const [tasks, setTasks] = useState(cached?.tasks || null);
   const [loading, setLoading] = useState(false);
-  const [generatedAt, setGeneratedAt] = useState(null);
+  const [generatedAt, setGeneratedAt] = useState(cached?.generatedAt || null);
   const [error, setError] = useState(null);
 
   const generate = useCallback(async () => {
@@ -162,8 +176,14 @@ Return JSON in this exact structure:
         }
       });
 
+      const now = new Date();
       setTasks(result);
-      setGeneratedAt(new Date());
+      setGeneratedAt(now);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        tasks: result,
+        generatedAt: now.toISOString(),
+        date: now.toISOString().split("T")[0],
+      }));
     } catch (e) {
       setError("Failed to generate task list. Please try again.");
       console.error(e);
