@@ -94,20 +94,30 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     return Math.round(basePrice * (1 + markupPct / 100) * 100) / 100;
   };
 
-  const calcTotals = (items) => {
+  const calcTotals = (items, discountPct = 0, discountAmt = 0) => {
     const subtotal = Math.round(items.reduce((s, i) => {
       const price = parseFloat(i.price ?? i.unit_price ?? 0) || 0;
       const qty = parseFloat(i.qty || 1) || 1;
-      return s + (price * qty);
+      const itemDiscount = parseFloat(i.discount_percent || 0) / 100;
+      return s + (price * qty * (1 - itemDiscount));
     }, 0) * 100) / 100;
+    // Apply invoice-level discount
+    const invDiscountAmt = discountPct > 0
+      ? Math.round(subtotal * (discountPct / 100) * 100) / 100
+      : Math.round((parseFloat(discountAmt) || 0) * 100) / 100;
+    const discountedSubtotal = Math.max(0, subtotal - invDiscountAmt);
     const vat_amount = Math.round(items.reduce((s, i) => {
       const price = parseFloat(i.price ?? i.unit_price ?? 0) || 0;
       const qty = parseFloat(i.qty || 1) || 1;
       const vatRate = parseFloat(i.vat_rate || 20) || 20;
-      return s + (price * qty * (vatRate / 100));
+      const itemDiscount = parseFloat(i.discount_percent || 0) / 100;
+      return s + (price * qty * (1 - itemDiscount) * (vatRate / 100));
     }, 0) * 100) / 100;
-    const total = Math.round((subtotal + vat_amount) * 100) / 100;
-    return { subtotal, vat_amount, total };
+    // Scale VAT proportionally if invoice discount applied
+    const vatScale = subtotal > 0 ? discountedSubtotal / subtotal : 1;
+    const discounted_vat = Math.round(vat_amount * vatScale * 100) / 100;
+    const total = Math.round((discountedSubtotal + discounted_vat) * 100) / 100;
+    return { subtotal: discountedSubtotal, vat_amount: discounted_vat, total, _raw_subtotal: subtotal };
   };
 
   const addProductAsItem = (p) => {
@@ -123,7 +133,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     };
     setForm(f => {
       const items = [...(f.items || []), newItem];
-      return { ...f, items, ...calcTotals(items) };
+      return { ...f, items, ...calcTotals(items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) };
     });
   };
 
@@ -131,8 +141,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
   const addItem = () => {
     setForm(f => {
-      const items = [...(f.items || []), { description: "", qty: 1, price: 0, vat_rate: 20 }];
-      return { ...f, items, ...calcTotals(items) };
+      const items = [...(f.items || []), { description: "", qty: 1, price: 0, vat_rate: 20, discount_percent: 0 }];
+      return { ...f, items, ...calcTotals(items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) };
     });
   };
 
@@ -141,7 +151,6 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       let newVal = val;
       if (field === "price") {
         const parsed = val ? parseFloat(val) : 0;
-        // If entering inc-VAT, convert to ex-VAT for storage
         if (priceIncVat) {
           const vatRate = parseFloat(f.items[idx]?.vat_rate || 20) / 100;
           newVal = Math.round((parsed / (1 + vatRate)) * 100) / 100;
@@ -151,14 +160,14 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       }
       const updatedItem = { ...f.items[idx], [field]: newVal };
       const items = f.items.map((item, i) => i === idx ? updatedItem : item);
-      return { ...f, items, ...calcTotals(items) };
+      return { ...f, items, ...calcTotals(items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) };
     });
   };
 
   const removeItem = (idx) => {
     setForm(f => {
       const items = f.items.filter((_, i) => i !== idx);
-      return { ...f, items, ...calcTotals(items) };
+      return { ...f, items, ...calcTotals(items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) };
     });
   };
 
@@ -440,7 +449,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
           <div>
             <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-            <label className="text-sm font-medium text-slate-700">Line Items <span className="text-xs text-slate-400 font-normal">(Qty · Price ex-VAT · VAT% · Markup%)</span></label>
+            <label className="text-sm font-medium text-slate-700">Line Items <span className="text-xs text-slate-400 font-normal">(Qty · Price ex-VAT · VAT% · Markup% · Disc%)</span></label>
             <div className="flex items-center gap-2 flex-wrap">
               {/* VAT entry mode toggle */}
               <div className="flex items-center rounded-md border border-slate-200 overflow-hidden text-xs">
@@ -524,7 +533,28 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                   />
                   <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">%</span>
                 </div>
-                <span className="col-span-1 text-green-700 text-sm text-right font-medium">£{(Math.round((parseFloat(item.price ?? item.unit_price ?? 0)) * (parseFloat(item.qty) || 1) * 100) / 100).toFixed(2)}</span>
+                <div className="col-span-1 relative">
+                  <Input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={item.discount_percent || ""}
+                    onChange={e => updateItem(idx, "discount_percent", parseFloat(e.target.value) || 0)}
+                    placeholder="Disc%"
+                    disabled={isPaid}
+                    className="bg-white border-red-200 text-slate-900 text-sm h-8 pr-5"
+                  />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">%</span>
+                </div>
+                <span className="col-span-1 text-green-700 text-sm text-right font-medium">
+                  £{(() => {
+                    const price = parseFloat(item.price ?? item.unit_price ?? 0) || 0;
+                    const qty = parseFloat(item.qty) || 1;
+                    const disc = parseFloat(item.discount_percent || 0) / 100;
+                    return (Math.round(price * qty * (1 - disc) * 100) / 100).toFixed(2);
+                  })()}
+                </span>
                 {!isPaid && <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-400 hover:text-red-500 flex justify-center"><Trash2 className="h-4 w-4" /></button>}
                 {isPaid && <span className="col-span-1" />}
               </div>
@@ -539,6 +569,74 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               <div className="flex gap-8 text-lg font-bold text-slate-900"><span>Total</span><span>£{(form.total || 0).toFixed(2)}</span></div>
             </div>
           </div>
+
+          {/* Invoice-level discount */}
+          {!isPaid && (
+            <div className="flex items-end gap-3 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5">
+              <div className="flex-1">
+                <label className="text-xs text-red-700 font-medium mb-1 block">Invoice Discount</label>
+                <p className="text-xs text-red-600">Apply a discount to the whole invoice — enter % or fixed £ amount, then click Apply.</p>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="relative">
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 10"
+                    id="invoice-discount-pct"
+                    className="w-24 text-sm bg-white border-red-300 pr-5"
+                  />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">%</span>
+                </div>
+                <span className="text-xs text-slate-400">or</span>
+                <div className="relative">
+                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">£</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    id="invoice-discount-amt"
+                    className="w-24 text-sm bg-white border-red-300 pl-5"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pct = parseFloat(document.getElementById("invoice-discount-pct").value) || 0;
+                    const amt = parseFloat(document.getElementById("invoice-discount-amt").value) || 0;
+                    setForm(f => {
+                      const totals = calcTotals(f.items || [], pct, pct > 0 ? 0 : amt);
+                      return { ...f, invoice_discount_percent: pct, invoice_discount_amount: pct > 0 ? 0 : amt, ...totals };
+                    });
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors whitespace-nowrap"
+                >
+                  Apply
+                </button>
+                {(form.invoice_discount_percent > 0 || form.invoice_discount_amount > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => setForm(f => {
+                      const totals = calcTotals(f.items || [], 0, 0);
+                      return { ...f, invoice_discount_percent: 0, invoice_discount_amount: 0, ...totals };
+                    })}
+                    className="px-2 py-1.5 text-xs text-red-600 hover:text-red-800 border border-red-300 rounded-md transition-colors"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          {(form.invoice_discount_percent > 0 || form.invoice_discount_amount > 0) && (
+            <div className="flex justify-end">
+              <span className="text-xs text-red-600 bg-red-50 border border-red-200 px-2 py-1 rounded">
+                Invoice discount applied: {form.invoice_discount_percent > 0 ? `${form.invoice_discount_percent}%` : `£${(form.invoice_discount_amount || 0).toFixed(2)}`}
+              </span>
+            </div>
+          )}
 
           {/* Whole-invoice markup */}
           {!isPaid && (
@@ -567,7 +665,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                         const newPrice = Math.round(base * (1 + pct / 100) * 100) / 100;
                         return { ...item, price: newPrice, margin_percent: pct };
                       });
-                      return { ...f, items, ...calcTotals(items) };
+                      return { ...f, items, ...calcTotals(items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) };
                     });
                   }}
                   className="px-3 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-md transition-colors whitespace-nowrap"
