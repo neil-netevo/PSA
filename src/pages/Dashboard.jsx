@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import SecurityMetricsDashboard from "@/components/dashboard/SecurityMetricsDashboard";
+import DailyTaskList from "@/components/dashboard/DailyTaskList";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from "recharts";
 import { Button } from "@/components/ui/button";
 
@@ -261,6 +262,15 @@ export default function Dashboard() {
           {/* formatDate imported for use in overdue invoices */}
         </div>
       </div>
+
+      {/* AI Daily Task List */}
+      <DailyTaskList
+        tickets={tickets}
+        alerts={alerts}
+        nodes={nodes}
+        clients={clients}
+        crmTasks={crmTasks}
+      />
 
       {/* KPI Cards with Quick Stats */}
       <div className="space-y-4">
