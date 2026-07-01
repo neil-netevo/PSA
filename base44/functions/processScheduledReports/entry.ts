@@ -140,13 +140,13 @@ Deno.serve(async (req) => {
           followUpDate.setDate(followUpDate.getDate() + 3); // 3 days after report to allow review
           await base44.asServiceRole.entities.CRMTask.create({
             client_id: schedule.client_id,
-            title: `Discuss Executive Report — ${subject.split(' — ')[1] || 'Client'}`,
+            title: `Discuss ${reportLabel} — ${subject.split(' — ')[1] || 'Client'}`,
             task_type: 'Review',
             contact_method: 'Phone Call',
             status: 'Pending',
             priority: 'Medium',
             due_date: followUpDate.toISOString().split('T')[0],
-            notes: `Follow up on the Managed Client Executive Report sent on ${todayStr}. Discuss key findings, outstanding issues, and next steps with the client.`,
+            notes: `Follow up on the ${reportLabel} sent on ${todayStr}.\n\nReport: ${schedule.name}\nPeriod: ${schedule.report_period || 'lastmonth'}\n\nDiscuss key findings, outstanding issues, and next steps with the client.\n\n[report_schedule_id:${schedule.id}]`,
             auto_triggered: true,
           });
         }

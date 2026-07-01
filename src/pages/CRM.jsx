@@ -153,6 +153,16 @@ export default function CRM() {
     return match ? match[1] : null;
   };
 
+  const extractReportScheduleId = (notes) => {
+    const match = (notes || "").match(/\[report_schedule_id:([^\]]+)\]/);
+    return match ? match[1] : null;
+  };
+
+  const cleanNotes = (notes) => (notes || "")
+    .replace(/\[report_schedule_id:[^\]]+\]/g, "")
+    .replace(/\[health_check_id:[^\]]+\]/g, "")
+    .trim();
+
   const handleCreateQuoteFromHealthCheck = async (task) => {
     setCreatingQuote(task.id);
     try {
@@ -330,7 +340,7 @@ export default function CRM() {
                         <Building2 className="h-3 w-3" /> {client.company_name}
                       </Link>
                     )}
-                    {task.notes && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{task.notes}</p>}
+                    {task.notes && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{cleanNotes(task.notes)}</p>}
                     {task.outcome && <p className="text-xs text-green-700 mt-1 italic">✓ {task.outcome}</p>}
                   </div>
                   <div className="flex flex-col items-end gap-2 flex-shrink-0">
@@ -359,6 +369,18 @@ export default function CRM() {
                     )}
                   </div>
                 </div>
+
+                {/* Report Schedule link */}
+                {extractReportScheduleId(task.notes) && (
+                  <div className="mt-3 pt-3 border-t border-border flex items-center gap-2">
+                    <Link
+                      to="/reports"
+                      className="inline-flex items-center gap-1.5 text-xs bg-cyan-50 text-cyan-700 border border-cyan-200 rounded-md px-2.5 py-1 hover:bg-cyan-100 transition-colors font-medium"
+                    >
+                      <FileText className="h-3 w-3" /> View Report →
+                    </Link>
+                  </div>
+                )}
 
                 {/* Health Check Quote button */}
                 {(extractHealthCheckId(task.notes) || (task.auto_triggered && task.task_type === "Follow-up")) && (
