@@ -32,13 +32,17 @@ function TaskbarItem({ win, onRestore, onClose }) {
   return (
     <div
       className={`flex items-center gap-1.5 max-w-[200px] px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors select-none
-        ${win.minimised
-          ? "bg-card border-border text-foreground hover:bg-muted"
-          : "bg-blue-600/15 border-blue-500/40 text-blue-600 hover:bg-blue-600/25"
+        ${win.pulsing
+          ? "bg-amber-500/20 border-amber-400/60 text-amber-600 hover:bg-amber-500/30 animate-pulse"
+          : win.minimised
+            ? "bg-card border-border text-foreground hover:bg-muted"
+            : "bg-blue-600/15 border-blue-500/40 text-blue-600 hover:bg-blue-600/25"
         }`}
       onClick={onRestore}
+      title={win.pulsing ? "New inbound message — click to open" : label}
     >
       <Icon className="h-3 w-3 flex-shrink-0" />
+      {win.pulsing && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />}
       <span className="truncate">{label}</span>
       <button
         onClick={e => { e.stopPropagation(); onClose(); }}
@@ -101,10 +105,48 @@ export default function RecordWindowManager() {
     };
   }, []);
 
+  // Auto-open inbound comms as pulsing minimised taskbar items
+  useEffect(() => {
+    const unsubInbound = base44.entities.Notification.subscribe(async (event) => {
+      if (event.type !== "create") return;
+      const notif = event.data;
+      if (!notif) return;
+      // Only react to inbound comms notifications
+      const inboundTypes = ["inbound_sms", "inbound_email", "general", "client_chat"];
+      if (!inboundTypes.includes(notif.type)) return;
+
+      const link = notif.link || "";
+
+      // Determine entity type + ID from the link
+      const ticketMatch = link.match(/\/tickets\/([^/?#]+)/);
+      const invoiceMatch = link.match(/\/invoices\/([^/?#]+)/);
+      const clientMatch = link.match(/\/clients\/([^/?#]+)/);
+
+      if (ticketMatch) {
+        try {
+          const ticket = await base44.entities.Ticket.get(ticketMatch[1]);
+          if (ticket) recordWindowStore.open("Ticket", ticket, { minimised: true, pulsing: true });
+        } catch {}
+      } else if (invoiceMatch) {
+        try {
+          const invoice = await base44.entities.Invoice.get(invoiceMatch[1]);
+          if (invoice) recordWindowStore.open("Invoice", invoice, { minimised: true, pulsing: true });
+        } catch {}
+      } else if (clientMatch) {
+        try {
+          const client = await base44.entities.Client.get(clientMatch[1]);
+          if (client) recordWindowStore.open("Client", client, { minimised: true, pulsing: true });
+        } catch {}
+      }
+    });
+    return () => unsubInbound();
+  }, []);
+
   const visibleItems = showAll ? windows : windows.slice(0, TASKBAR_MAX);
   const hiddenCount = windows.length - TASKBAR_MAX;
 
   const handleRestore = (win) => {
+    recordWindowStore.clearPulse(win.id);
     recordWindowStore.restore(win.id);
     const routes = {
       Invoice: `/invoices`,

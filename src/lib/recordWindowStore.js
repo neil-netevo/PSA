@@ -30,6 +30,7 @@ function saveToStorage(wins) {
       entityName: w.entityName,
       record: w.record,
       minimised: true,
+      pulsing: false, // never persist pulse — fresh sessions are calm
     }));
     localStorage.setItem(getStorageKey(), JSON.stringify(toSave));
   } catch {}
@@ -59,21 +60,26 @@ export const recordWindowStore = {
   },
 
   // Open a record — returns window id. Prevents duplicates for same entity+recordId
-  open(entityName, record = null) {
+  open(entityName, record = null, { minimised = false, pulsing = false } = {}) {
     // Check if this record is already open
     const existing = windows.find(w =>
       w.entityName === entityName &&
       w.record?.id === record?.id
     );
     if (existing) {
-      windows = windows.map(w => w.id === existing.id ? { ...w, minimised: false } : w);
+      // If requesting a pulse on an already-open window, apply it
+      windows = windows.map(w => w.id === existing.id ? {
+        ...w,
+        minimised: minimised !== undefined ? minimised : w.minimised,
+        pulsing: pulsing ? true : w.pulsing,
+      } : w);
       saveToStorage(windows);
       notify();
       return existing.id;
     }
 
     const id = Date.now() + Math.random();
-    windows = [...windows, { id, entityName, record, minimised: false }];
+    windows = [...windows, { id, entityName, record, minimised, pulsing }];
     saveToStorage(windows);
     notify();
     return id;
@@ -92,7 +98,14 @@ export const recordWindowStore = {
   },
 
   restore(id) {
-    windows = windows.map(w => w.id === id ? { ...w, minimised: false } : w);
+    // Restoring also clears the pulse — user has seen it
+    windows = windows.map(w => w.id === id ? { ...w, minimised: false, pulsing: false } : w);
+    saveToStorage(windows);
+    notify();
+  },
+
+  clearPulse(id) {
+    windows = windows.map(w => w.id === id ? { ...w, pulsing: false } : w);
     saveToStorage(windows);
     notify();
   },
