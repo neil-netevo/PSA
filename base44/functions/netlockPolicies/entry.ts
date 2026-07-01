@@ -171,20 +171,34 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, automations });
     }
 
+    if (action === "list_tenants") {
+      const [rows] = await conn.query(`SELECT id, name FROM tenants ORDER BY name`);
+      return Response.json({ success: true, tenants: rows });
+    }
+
+    if (action === "list_devices_simple") {
+      const [rows] = await conn.query(`SELECT id, device_name, tenant_id FROM devices ORDER BY device_name`);
+      return Response.json({ success: true, devices: rows });
+    }
+
     if (action === "create_automation") {
       const d = data || {};
       const [result] = await conn.query(
-        `INSERT INTO automations (name, description, author, date, category, sub_category, \`condition\`, expected_result, \`trigger\`, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO automations (name, description, author, date, category, sub_category, \`condition\`, expected_result, \`trigger\`, device_id, tenant_id, location_id, group_id, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           d.name || 'New Automation',
           d.description || '',
           user.email || 'admin',
           now(),
-          d.category || 0,
-          d.sub_category || 0,
-          d.condition || 1,
+          d.category != null ? parseInt(d.category) : 0,
+          d.sub_category != null ? parseInt(d.sub_category) : 0,
+          d.condition != null ? parseInt(d.condition) : 1,
           d.expected_result || '',
-          d.trigger || 'Default',
+          d.trigger || '',
+          d.device_id ? parseInt(d.device_id) : null,
+          d.tenant_id ? parseInt(d.tenant_id) : null,
+          d.location_id ? parseInt(d.location_id) : null,
+          d.group_id ? parseInt(d.group_id) : null,
           JSON.stringify(d),
         ]
       );
@@ -194,8 +208,22 @@ Deno.serve(async (req) => {
     if (action === "update_automation" && automationId) {
       const d = data || {};
       await conn.query(
-        `UPDATE automations SET name=?, description=?, json=? WHERE id=?`,
-        [d.name, d.description || '', JSON.stringify(d), parseInt(automationId)]
+        `UPDATE automations SET name=?, description=?, category=?, sub_category=?, \`condition\`=?, expected_result=?, \`trigger\`=?, device_id=?, tenant_id=?, location_id=?, group_id=?, json=? WHERE id=?`,
+        [
+          d.name,
+          d.description || '',
+          d.category != null ? parseInt(d.category) : 0,
+          d.sub_category != null ? parseInt(d.sub_category) : 0,
+          d.condition != null ? parseInt(d.condition) : 1,
+          d.expected_result || '',
+          d.trigger || '',
+          d.device_id ? parseInt(d.device_id) : null,
+          d.tenant_id ? parseInt(d.tenant_id) : null,
+          d.location_id ? parseInt(d.location_id) : null,
+          d.group_id ? parseInt(d.group_id) : null,
+          JSON.stringify(d),
+          parseInt(automationId),
+        ]
       );
       return Response.json({ success: true });
     }

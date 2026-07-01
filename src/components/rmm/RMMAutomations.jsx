@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Zap, Plus, Pencil, Trash2, RefreshCw, Search, X, Save, Loader2,
-  AlertTriangle, Play, ChevronRight, ToggleLeft, ToggleRight
+  AlertTriangle, Building2, Monitor
 } from "lucide-react";
 
-// NetLock category codes (category field)
+// Real NetLock category codes
 const CATEGORIES = [
   { value: 0, label: "General" },
   { value: 1, label: "Security" },
@@ -17,7 +17,7 @@ const CATEGORIES = [
   { value: 5, label: "Scripting" },
 ];
 
-// NetLock sub-category codes
+// Real NetLock sub-category codes
 const SUB_CATEGORIES = [
   { value: 0, label: "None" },
   { value: 1, label: "Antivirus" },
@@ -27,7 +27,7 @@ const SUB_CATEGORIES = [
   { value: 5, label: "Custom Script" },
 ];
 
-// NetLock condition codes (condition field = int)
+// Real NetLock condition codes
 const CONDITIONS = [
   { value: 0, label: "Always run" },
   { value: 1, label: "Run if condition met" },
@@ -35,32 +35,59 @@ const CONDITIONS = [
   { value: 3, label: "Run on change" },
 ];
 
+// Real trigger strings used by NetLock
+const TRIGGER_OPTIONS = [
+  "Remote(Auth) + Monitoring",
+  "Remote(Auth) + No Monitoring",
+  "Remote(NoAuth) + Monitoring",
+  "Remote(NoAuth) + No Monitoring",
+  "Schedule",
+  "On Alert",
+  "On Login",
+  "On Startup",
+  "Manual",
+];
+
 const DEFAULT_AUTO = {
   name: "",
   description: "",
   category: 0,
   sub_category: 0,
-  condition: 0,
-  trigger: "",
+  condition: 1,
+  trigger: "Remote(Auth) + Monitoring",
   expected_result: "",
+  device_id: null,
+  tenant_id: null,
+  group_id: null,
 };
 
-function AutomationModal({ automation, onSave, onClose }) {
-  const initialForm = automation
-    ? { ...DEFAULT_AUTO, ...automation }
-    : { ...DEFAULT_AUTO };
-  const [form, setForm] = useState(initialForm);
+function AutomationModal({ automation, tenants, devices, onSave, onClose }) {
+  const [form, setForm] = useState(automation ? { ...DEFAULT_AUTO, ...automation } : { ...DEFAULT_AUTO });
   const [saving, setSaving] = useState(false);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
+  // Filter devices by selected tenant
+  const filteredDevices = form.tenant_id
+    ? devices.filter(d => d.tenant_id === Number(form.tenant_id))
+    : devices;
+
   const save = async () => {
+    if (!form.name.trim()) return;
     setSaving(true);
     const action = form.id ? "update_automation" : "create_automation";
     await base44.functions.invoke("netlockPolicies", {
       action,
       automationId: form.id,
-      data: form,
+      data: {
+        ...form,
+        device_id: form.device_id ? Number(form.device_id) : null,
+        tenant_id: form.tenant_id ? Number(form.tenant_id) : null,
+        group_id: form.group_id ? Number(form.group_id) : null,
+        category: Number(form.category),
+        sub_category: Number(form.sub_category),
+        condition: Number(form.condition),
+      },
     });
     setSaving(false);
     onSave();
@@ -68,8 +95,8 @@ function AutomationModal({ automation, onSave, onClose }) {
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-card border border-border rounded-xl w-full max-w-lg flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-border">
+      <div className="bg-card border border-border rounded-xl w-full max-w-lg flex flex-col max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-4 border-b border-border sticky top-0 bg-card z-10">
           <h2 className="font-semibold text-foreground flex items-center gap-2">
             <Zap className="h-4 w-4 text-yellow-500" />
             {form.id ? "Edit Automation" : "New Automation"}
@@ -87,9 +114,42 @@ function AutomationModal({ automation, onSave, onClose }) {
           {/* Description */}
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Description</label>
-            <textarea value={form.description} onChange={e => set("description", e.target.value)}
+            <textarea value={form.description || ""} onChange={e => set("description", e.target.value)}
               rows={2} placeholder="Optional description"
               className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
+          </div>
+
+          {/* Tenant */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1">
+              <Building2 className="h-3 w-3" /> Tenant (Client)
+            </label>
+            <select value={form.tenant_id || ""} onChange={e => { set("tenant_id", e.target.value || null); set("device_id", null); }}
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+              <option value="">— All Tenants —</option>
+              {tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </div>
+
+          {/* Device */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block flex items-center gap-1">
+              <Monitor className="h-3 w-3" /> Target Device
+            </label>
+            <select value={form.device_id || ""} onChange={e => set("device_id", e.target.value || null)}
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+              <option value="">— All Devices (for tenant) —</option>
+              {filteredDevices.map(d => <option key={d.id} value={d.id}>{d.device_name}</option>)}
+            </select>
+          </div>
+
+          {/* Trigger */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Trigger</label>
+            <select value={form.trigger || ""} onChange={e => set("trigger", e.target.value)}
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+              {TRIGGER_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
           </div>
 
           {/* Category & Sub-category */}
@@ -110,14 +170,6 @@ function AutomationModal({ automation, onSave, onClose }) {
             </div>
           </div>
 
-          {/* Trigger */}
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Trigger</label>
-            <Input value={form.trigger} onChange={e => set("trigger", e.target.value)}
-              placeholder="e.g. Remote(Auth) + Monitoring, Schedule, On Alert" />
-            <p className="text-xs text-muted-foreground mt-1">Describes what triggers this automation on the NetLock server.</p>
-          </div>
-
           {/* Condition */}
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Condition</label>
@@ -129,16 +181,15 @@ function AutomationModal({ automation, onSave, onClose }) {
 
           {/* Expected Result */}
           <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Expected Result / Target</label>
-            <Input value={form.expected_result} onChange={e => set("expected_result", e.target.value)}
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Expected Result</label>
+            <Input value={form.expected_result || ""} onChange={e => set("expected_result", e.target.value)}
               placeholder="e.g. device name, policy name, outcome description" />
-            <p className="text-xs text-muted-foreground mt-1">What this automation should do or which device/policy it targets.</p>
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 p-4 border-t border-border">
+        <div className="flex justify-end gap-2 p-4 border-t border-border sticky bottom-0 bg-card">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={save} disabled={saving || !form.name} className="bg-yellow-600 hover:bg-yellow-700 gap-1.5">
+          <Button onClick={save} disabled={saving || !form.name.trim()} className="bg-yellow-600 hover:bg-yellow-700 gap-1.5">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             {saving ? "Saving..." : "Save Automation"}
           </Button>
@@ -148,21 +199,28 @@ function AutomationModal({ automation, onSave, onClose }) {
   );
 }
 
-export default function RMMAutomations({ devices = [] }) {
+export default function RMMAutomations({ devices: propDevices = [] }) {
   const [automations, setAutomations] = useState([]);
+  const [tenants, setTenants] = useState([]);
+  const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editAuto, setEditAuto] = useState(null);
-  const [runningId, setRunningId] = useState(null);
   const [apiError, setApiError] = useState(null);
 
   const load = async () => {
     setLoading(true);
     setApiError(null);
     try {
-      const aRes = await base44.functions.invoke("netlockPolicies", { action: "list_automations" });
+      const [aRes, tRes, dRes] = await Promise.all([
+        base44.functions.invoke("netlockPolicies", { action: "list_automations" }),
+        base44.functions.invoke("netlockPolicies", { action: "list_tenants" }),
+        base44.functions.invoke("netlockPolicies", { action: "list_devices_simple" }),
+      ]);
       setAutomations(aRes.data?.automations || []);
+      setTenants(tRes.data?.tenants || []);
+      setDevices(dRes.data?.devices || []);
     } catch (e) {
       setApiError(e.message);
     }
@@ -172,31 +230,21 @@ export default function RMMAutomations({ devices = [] }) {
   useEffect(() => { load(); }, []);
 
   const deleteAuto = async (id) => {
+    if (!window.confirm("Delete this automation from NetLock?")) return;
     await base44.functions.invoke("netlockPolicies", { action: "delete_automation", automationId: id });
     load();
   };
 
-  const toggleAuto = async (auto) => {
-    await base44.functions.invoke("netlockPolicies", {
-      action: "toggle_automation",
-      automationId: auto.id || auto._id,
-      enabled: !auto.enabled
-    });
-    load();
-  };
-
-  const runNow = async (id) => {
-    setRunningId(id);
-    await base44.functions.invoke("netlockPolicies", { action: "run_automation", automationId: id });
-    setRunningId(null);
-  };
-
   const filtered = automations.filter(a =>
-    (a.name || "").toLowerCase().includes(search.toLowerCase())
+    (a.name || "").toLowerCase().includes(search.toLowerCase()) ||
+    (a.description || "").toLowerCase().includes(search.toLowerCase())
   );
 
-  const getTriggerLabel = (a) => a.trigger || "—";
-  const getActionLabel = (a) => a.expected_result || "—";
+  const tenantMap = Object.fromEntries(tenants.map(t => [t.id, t.name]));
+  const deviceMap = Object.fromEntries(devices.map(d => [d.id, d.device_name]));
+
+  const getCategoryLabel = (val) => CATEGORIES.find(c => c.value === val)?.label || "General";
+  const getConditionLabel = (val) => CONDITIONS.find(c => c.value === val)?.label || "—";
 
   return (
     <div className="p-6 space-y-4">
@@ -205,7 +253,7 @@ export default function RMMAutomations({ devices = [] }) {
           <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
             <Zap className="h-5 w-5 text-yellow-500" /> RMM Automations
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Automate tasks, scripts, alerts and policies on the NetLock RMM server</p>
+          <p className="text-xs text-muted-foreground mt-0.5">NetLock automation rules — per tenant, device, trigger and condition</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1.5">
@@ -244,64 +292,67 @@ export default function RMMAutomations({ devices = [] }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map(a => {
-            return (
-              <div key={a.id || a._id} className={`bg-card border rounded-xl p-4 transition-colors ${a.enabled !== false ? "border-border hover:border-yellow-500/40" : "border-border opacity-60"}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div className={`h-9 w-9 rounded-lg flex items-center justify-center flex-shrink-0 ${a.enabled !== false ? "bg-yellow-500/10" : "bg-muted"}`}>
-                      <Zap className={`h-4 w-4 ${a.enabled !== false ? "text-yellow-500" : "text-muted-foreground"}`} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-medium text-sm text-foreground">{a.name}</p>
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${a.enabled !== false ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-muted text-muted-foreground"}`}>
-                          {a.enabled !== false ? "Enabled" : "Disabled"}
-                        </span>
-                      </div>
-                      {a.description && <p className="text-xs text-muted-foreground mt-0.5 truncate">{a.description}</p>}
-                      <div className="flex items-center gap-3 mt-2 flex-wrap">
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <ChevronRight className="h-3 w-3" />
-                          <span className="text-foreground font-medium">{getTriggerLabel(a)}</span>
-                        </span>
-                        <span className="text-xs text-muted-foreground">→</span>
-                        <span className="text-xs font-medium text-blue-500">{getActionLabel(a)}</span>
-                      </div>
-                    </div>
+          {filtered.map(a => (
+            <div key={a.id} className="bg-card border border-border rounded-xl p-4 hover:border-yellow-500/40 transition-colors">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="h-9 w-9 rounded-lg flex items-center justify-center flex-shrink-0 bg-yellow-500/10">
+                    <Zap className="h-4 w-4 text-yellow-500" />
                   </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title={a.enabled !== false ? "Disable" : "Enable"}
-                      onClick={() => toggleAuto(a)}>
-                      {a.enabled !== false
-                        ? <ToggleRight className="h-4 w-4 text-green-500" />
-                        : <ToggleLeft className="h-4 w-4 text-muted-foreground" />}
-                    </Button>
-                    {a.trigger_type !== "manual" ? null : null}
-                    <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" title="Run now"
-                      disabled={runningId === (a.id || a._id)}
-                      onClick={() => runNow(a.id || a._id)}>
-                      {runningId === (a.id || a._id) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-                    </Button>
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0"
-                      onClick={() => { setEditAuto(a); setShowModal(true); }}>
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-                      onClick={() => deleteAuto(a.id || a._id)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <p className="font-medium text-sm text-foreground">{a.name}</p>
+                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">{getCategoryLabel(a.category)}</span>
+                    </div>
+                    {a.description && <p className="text-xs text-muted-foreground mb-2">{a.description}</p>}
+                    <div className="flex flex-wrap gap-3 text-xs">
+                      {a.tenant_id && (
+                        <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
+                          <Building2 className="h-3 w-3" />{tenantMap[a.tenant_id] || `Tenant #${a.tenant_id}`}
+                        </span>
+                      )}
+                      {a.device_id && (
+                        <span className="flex items-center gap-1 text-purple-600 dark:text-purple-400">
+                          <Monitor className="h-3 w-3" />{deviceMap[a.device_id] || `Device #${a.device_id}`}
+                        </span>
+                      )}
+                      {a.trigger && (
+                        <span className="text-muted-foreground">
+                          Trigger: <span className="text-foreground font-medium">{a.trigger}</span>
+                        </span>
+                      )}
+                      <span className="text-muted-foreground">
+                        Condition: <span className="text-foreground">{getConditionLabel(a.condition)}</span>
+                      </span>
+                      {a.expected_result && (
+                        <span className="text-muted-foreground">
+                          Result: <span className="text-foreground">{a.expected_result}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0"
+                    onClick={() => { setEditAuto(a); setShowModal(true); }}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                    onClick={() => deleteAuto(a.id)}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
 
       {showModal && (
         <AutomationModal
           automation={editAuto}
+          tenants={tenants}
+          devices={devices}
           onSave={() => { setShowModal(false); load(); }}
           onClose={() => setShowModal(false)}
         />
