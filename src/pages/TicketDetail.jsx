@@ -1115,9 +1115,10 @@ export default function TicketDetail() {
     base44.auth.me().then(setUser).catch(() => {});
     base44.entities.Ticket.list('-created_date', 5000).then(setTicketList).catch(() => {});
     Promise.all([
-      base44.entities.Ticket.get(id),
+      base44.entities.Ticket.get(id).catch(() => null),
       base44.entities.Client.list('company_name', 5000)
     ]).then(async ([t, clients]) => {
+      if (!t) { setLoading(false); return; }
       setAllClients(clients);
       setTicket(t);
       setTitleValue(t?.title || "");
