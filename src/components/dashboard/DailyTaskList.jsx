@@ -44,6 +44,15 @@ export default function DailyTaskList({ tickets, alerts, nodes, clients, crmTask
   const [loading, setLoading] = useState(false);
   const [generatedAt, setGeneratedAt] = useState(cached?.generatedAt || null);
   const [error, setError] = useState(null);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem("dailyTaskList_collapsed") === "true"; } catch { return false; }
+  });
+
+  const toggleCollapsed = () => setCollapsed(v => {
+    const next = !v;
+    localStorage.setItem("dailyTaskList_collapsed", next);
+    return next;
+  });
 
   const generate = useCallback(async () => {
     setLoading(true);
@@ -199,109 +208,145 @@ Return JSON in this exact structure:
     return null;
   };
 
+  // Build summary card counts from tasks list
+  const taskList = tasks?.tasks || [];
+  const summaryCounts = [
+    { priority: "critical", label: "Critical", color: "red" },
+    { priority: "high",     label: "High",     color: "orange" },
+    { priority: "medium",   label: "Medium",   color: "yellow" },
+    { priority: "low",      label: "Low",      color: "slate" },
+  ].map(s => ({ ...s, count: taskList.filter(t => t.priority === s.priority).length }))
+   .filter(s => s.count > 0);
+
   return (
     <div className="bg-card border border-border rounded-xl p-4">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-purple-500" />
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <button onClick={toggleCollapsed} className="flex items-center gap-2 hover:opacity-70 transition-opacity flex-1 text-left">
+          <Sparkles className="h-4 w-4 text-purple-500 flex-shrink-0" />
           <h2 className="text-base font-semibold text-foreground">AI Daily Task List</h2>
           {generatedAt && (
             <span className="text-xs text-muted-foreground">
               Generated {generatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
-        </div>
+          <span className="text-muted-foreground text-xs ml-1">{collapsed ? "▶" : "▼"}</span>
+        </button>
         <Button
           size="sm"
           variant={tasks ? "outline" : "default"}
           onClick={generate}
           disabled={loading}
-          className="gap-1.5 text-xs h-7"
+          className="gap-1.5 text-xs h-7 flex-shrink-0"
         >
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
           {tasks ? "Refresh" : "Generate Today's Tasks"}
         </Button>
       </div>
 
-      {!tasks && !loading && !error && (
-        <div className="flex flex-col items-center py-8 text-center text-muted-foreground">
-          <Sparkles className="h-8 w-8 mb-2 text-purple-400/60" />
-          <p className="text-sm font-medium">AI-Powered Daily Briefing</p>
-          <p className="text-xs mt-1 max-w-xs">Click "Generate" to get a prioritised task list based on your tickets, RMM alerts, and CRM tasks — Managed Services clients first.</p>
+      {/* Collapsed summary cards */}
+      {collapsed && tasks && !loading && taskList.length > 0 && (
+        <div className="flex flex-wrap gap-2 mt-3">
+          {summaryCounts.map(({ priority, label, color, count }) => (
+            <button
+              key={priority}
+              onClick={toggleCollapsed}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-semibold transition-colors hover:opacity-80 bg-${color}-500/10 border-${color}-500/30 text-${color}-600`}
+            >
+              <span className={`w-2 h-2 rounded-full bg-${color}-500 flex-shrink-0`} />
+              {count} {label}
+            </button>
+          ))}
+          <button onClick={toggleCollapsed} className="text-xs text-muted-foreground hover:text-foreground ml-1 underline self-center">
+            View all {taskList.length} tasks
+          </button>
         </div>
       )}
 
-      {loading && (
-        <div className="flex flex-col items-center py-8 text-muted-foreground">
-          <Loader2 className="h-7 w-7 animate-spin text-purple-500 mb-2" />
-          <p className="text-sm">Analysing tickets, RMM and CRM data…</p>
+      {collapsed && tasks && !loading && taskList.length === 0 && (
+        <div className="flex items-center gap-2 mt-3 text-sm text-green-600">
+          <CheckCircle2 className="h-4 w-4" />
+          No urgent tasks today
         </div>
       )}
 
-      {error && (
-        <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-600">
-          <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-          {error}
-        </div>
-      )}
-
-      {tasks && !loading && (
-        <div className="space-y-3">
-          {/* Summary */}
-          <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-lg text-sm text-foreground flex items-start gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-purple-500 flex-shrink-0 mt-0.5" />
-            <span>{tasks.summary}</span>
-          </div>
-
-          {/* Task list */}
-          <div className="space-y-1.5">
-            {(tasks.tasks || []).map((task, i) => {
-              const Icon = TYPE_ICON[task.type] || Wrench;
-              const link = getLink(task);
-              const Wrapper = link ? Link : "div";
-              const wrapperProps = link ? { to: link } : {};
-              return (
-                <Wrapper
-                  key={i}
-                  {...wrapperProps}
-                  className={`flex items-start gap-3 p-2.5 rounded-lg border-l-4 transition-colors ${PRIORITY_COLORS[task.priority] || PRIORITY_COLORS.low} ${link ? "hover:opacity-80 cursor-pointer" : ""}`}
-                >
-                  {/* Rank */}
-                  <span className="text-xs font-bold text-muted-foreground w-5 flex-shrink-0 mt-0.5">{i + 1}.</span>
-
-                  {/* Icon */}
-                  <Icon className="h-3.5 w-3.5 flex-shrink-0 mt-0.5 text-muted-foreground" />
-
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-sm font-medium text-foreground">{task.title}</span>
-                      {task.isManaged && (
-                        <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 font-medium">
-                          <Star className="h-2.5 w-2.5" /> MSP
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">{task.client} — {task.reason}</p>
-                  </div>
-
-                  {/* Priority badge + arrow */}
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase ${PRIORITY_BADGE[task.priority] || PRIORITY_BADGE.low}`}>
-                      {task.priority}
-                    </span>
-                    {link && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
-                  </div>
-                </Wrapper>
-              );
-            })}
-          </div>
-
-          {tasks.tasks?.length === 0 && (
-            <div className="flex flex-col items-center py-4 text-muted-foreground">
-              <CheckCircle2 className="h-7 w-7 mb-1 text-green-500" />
-              <p className="text-sm">No urgent tasks identified today!</p>
+      {/* Expanded content */}
+      {!collapsed && (
+        <div className="mt-4 space-y-3">
+          {!tasks && !loading && !error && (
+            <div className="flex flex-col items-center py-8 text-center text-muted-foreground">
+              <Sparkles className="h-8 w-8 mb-2 text-purple-400/60" />
+              <p className="text-sm font-medium">AI-Powered Daily Briefing</p>
+              <p className="text-xs mt-1 max-w-xs">Click "Generate" to get a prioritised task list based on your tickets, RMM alerts, and CRM tasks — Managed Services clients first.</p>
             </div>
+          )}
+
+          {loading && (
+            <div className="flex flex-col items-center py-8 text-muted-foreground">
+              <Loader2 className="h-7 w-7 animate-spin text-purple-500 mb-2" />
+              <p className="text-sm">Analysing tickets, RMM and CRM data…</p>
+            </div>
+          )}
+
+          {error && (
+            <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-600">
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+              {error}
+            </div>
+          )}
+
+          {tasks && !loading && (
+            <>
+              {/* Summary */}
+              <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-lg text-sm text-foreground flex items-start gap-2">
+                <Sparkles className="h-3.5 w-3.5 text-purple-500 flex-shrink-0 mt-0.5" />
+                <span>{tasks.summary}</span>
+              </div>
+
+              {/* Task list */}
+              <div className="space-y-1.5">
+                {taskList.map((task, i) => {
+                  const Icon = TYPE_ICON[task.type] || Wrench;
+                  const link = getLink(task);
+                  const Wrapper = link ? Link : "div";
+                  const wrapperProps = link ? { to: link } : {};
+                  return (
+                    <Wrapper
+                      key={i}
+                      {...wrapperProps}
+                      className={`flex items-start gap-3 p-2.5 rounded-lg border-l-4 transition-colors ${PRIORITY_COLORS[task.priority] || PRIORITY_COLORS.low} ${link ? "hover:opacity-80 cursor-pointer" : ""}`}
+                    >
+                      <span className="text-xs font-bold text-muted-foreground w-5 flex-shrink-0 mt-0.5">{i + 1}.</span>
+                      <Icon className="h-3.5 w-3.5 flex-shrink-0 mt-0.5 text-muted-foreground" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-medium text-foreground">{task.title}</span>
+                          {task.isManaged && (
+                            <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 font-medium">
+                              <Star className="h-2.5 w-2.5" /> MSP
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">{task.client} — {task.reason}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase ${PRIORITY_BADGE[task.priority] || PRIORITY_BADGE.low}`}>
+                          {task.priority}
+                        </span>
+                        {link && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
+                      </div>
+                    </Wrapper>
+                  );
+                })}
+              </div>
+
+              {taskList.length === 0 && (
+                <div className="flex flex-col items-center py-4 text-muted-foreground">
+                  <CheckCircle2 className="h-7 w-7 mb-1 text-green-500" />
+                  <p className="text-sm">No urgent tasks identified today!</p>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

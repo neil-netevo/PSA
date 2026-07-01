@@ -7,6 +7,9 @@ export default {
     { pattern: /text-(red|green|blue|yellow|orange|purple|slate|cyan)-(\d+)/ },
     { pattern: /border-(red|green|blue|yellow|orange|purple|slate|cyan)-(\d+)(\/\d+)?/ },
     { pattern: /border-l-(red|green|blue|yellow|orange|purple|slate|cyan)-(\d+)/ },
+    { pattern: /bg-(red|green|blue|yellow|orange|purple|slate|cyan)-500\/(10|15|20|30)/ },
+    { pattern: /border-(red|green|blue|yellow|orange|purple|slate|cyan)-500\/(20|30)/ },
+    { pattern: /text-(red|green|blue|yellow|orange|purple|slate|cyan)-600/ },
   ],
   theme: {
     extend: {
