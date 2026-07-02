@@ -67,6 +67,9 @@ export default function ProductDetail() {
     base44.entities.ProductCategory.list()
       .then(c => { setCategories(c); setCategoriesLoading(false); })
       .catch(() => setCategoriesLoading(false));
+    base44.entities.AppSetting.filter({ key: "product_types" })
+      .then(r => { if (r[0]?.value) { try { setProductTypes(JSON.parse(r[0].value)); } catch {} } })
+      .catch(() => {});
     base44.entities.Vendor.list()
       .then(v => setVendors(v))
       .catch(() => {});
@@ -104,6 +107,7 @@ export default function ProductDetail() {
     setSaving(false);
   };
 
+  const [productTypes, setProductTypes] = useState(["Physical", "Service", "Software", "Part", "Consumable"]);
   const [generatingShortDesc, setGeneratingShortDesc] = useState(false);
   const [scrapingWeb, setScrapingWeb] = useState(false);
 
@@ -408,7 +412,7 @@ export default function ProductDetail() {
                       <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
                       <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
                         <option value="">— Select —</option>
-                        {["Physical", "Service", "Software", "Part", "Consumable"].map(t => <option key={t}>{t}</option>)}
+                        {productTypes.map(t => <option key={t}>{t}</option>)}
                       </select>
                     </div>
                     <div>
