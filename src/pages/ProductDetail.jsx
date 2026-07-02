@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import ReactQuill from "react-quill";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,7 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [product, setProduct] = useState(null);
   const [categories, setCategories] = useState([]);
   const [vendors, setVendors] = useState([]);
@@ -74,7 +75,8 @@ export default function ProductDetail() {
       .catch(() => {});
 
     if (!id || id === "new") {
-      setProduct(defaults);
+      const cloned = location.state?.clonedProduct;
+      setProduct(cloned ? { ...defaults, ...cloned } : defaults);
       setLoading(false);
       return;
     }
