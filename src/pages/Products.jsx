@@ -52,33 +52,46 @@ const BOOL_FIELDS = ["taxable", "maintain_stock", "is_active", "disabled", "can_
 export default function Products() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [pageView, setPageView] = useState("list"); // "list" | "browser"
-  const [activeL1, setActiveL1] = useState(null);
-  const [activeL2, setActiveL2] = useState(null);
-  const [browserCatFilter, setBrowserCatFilter] = useState("All");
-  const [browserViewMode, setBrowserViewMode] = useState("tiles"); // "tiles" | "list"
+
+  // Restore filter state from sessionStorage on mount
+  const savedFilters = (() => { try { return JSON.parse(sessionStorage.getItem("products_filters") || "{}"); } catch { return {}; } })();
+
+  const [pageView, setPageView] = useState(savedFilters.pageView || "list");
+  const [activeL1, setActiveL1] = useState(savedFilters.activeL1 || null);
+  const [activeL2, setActiveL2] = useState(savedFilters.activeL2 || null);
+  const [browserCatFilter, setBrowserCatFilter] = useState(savedFilters.browserCatFilter || "All");
+  const [browserViewMode, setBrowserViewMode] = useState(savedFilters.browserViewMode || "tiles");
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [search, setSearch] = useState("");
-  const [catFilter, setCatFilter] = useState("All"); // "All" or category ID
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [sortField, setSortField] = useState("name");
-  const [sortDir, setSortDir] = useState("asc");
+  const [search, setSearch] = useState(savedFilters.search || "");
+  const [catFilter, setCatFilter] = useState(savedFilters.catFilter || "All");
+  const [typeFilter, setTypeFilter] = useState(savedFilters.typeFilter || "All");
+  const [sortField, setSortField] = useState(savedFilters.sortField || "name");
+  const [sortDir, setSortDir] = useState(savedFilters.sortDir || "asc");
 
   const [loading, setLoading] = useState(true);
   const [allVendors, setAllVendors] = useState([]);
   const [selected, setSelected] = useState([]);
   const [showTargetImport, setShowTargetImport] = useState(false);
   const [showBulkCategory, setShowBulkCategory] = useState(false);
-  const [showDisabled, setShowDisabled] = useState(false);
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [tagFilter, setTagFilter] = useState("");
+  const [showDisabled, setShowDisabled] = useState(savedFilters.showDisabled || false);
+  const [inStockOnly, setInStockOnly] = useState(savedFilters.inStockOnly || false);
+  const [tagFilter, setTagFilter] = useState(savedFilters.tagFilter || "");
   const [availableProductTags, setAvailableProductTags] = useState([]);
-  const [flagFilters, setFlagFilters] = useState([]); // array of flag keys
-  const [flagFilterMode, setFlagFilterMode] = useState("include"); // "include" | "exclude"
+  const [flagFilters, setFlagFilters] = useState(savedFilters.flagFilters || []);
+  const [flagFilterMode, setFlagFilterMode] = useState(savedFilters.flagFilterMode || "include");
   const [showFlagDropdown, setShowFlagDropdown] = useState(false);
   const flagDropdownRef = useRef(null);
-  const [showVatInc, setShowVatInc] = useState(false);
+  const [showVatInc, setShowVatInc] = useState(savedFilters.showVatInc || false);
+
+  // Persist filters to sessionStorage whenever they change
+  useEffect(() => {
+    sessionStorage.setItem("products_filters", JSON.stringify({
+      pageView, activeL1, activeL2, browserCatFilter, browserViewMode,
+      search, catFilter, typeFilter, sortField, sortDir,
+      showDisabled, inStockOnly, tagFilter, flagFilters, flagFilterMode, showVatInc,
+    }));
+  }, [pageView, activeL1, activeL2, browserCatFilter, browserViewMode, search, catFilter, typeFilter, sortField, sortDir, showDisabled, inStockOnly, tagFilter, flagFilters, flagFilterMode, showVatInc]);
   const [importStatus, setImportStatus] = useState(null); // { total, done, errors, errorLog }
   const [vendorPopup, setVendorPopup] = useState(null);
   const fileRef = useRef();
