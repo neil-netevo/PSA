@@ -1,4 +1,8 @@
 import { useState, useEffect, useRef } from "react";
+
+// Module-level cache so the full product list is only fetched once per session
+let _productListCache = null;
+let _productListFetching = null;
 import ReactQuill from "react-quill";
 import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -75,9 +79,16 @@ export default function ProductDetail() {
     base44.entities.Vendor.list()
       .then(v => setVendors(v))
       .catch(() => {});
-    base44.entities.Product.list("name", 5000)
-      .then(ps => setProductList(ps))
-      .catch(() => {});
+    if (_productListCache) {
+      setProductList(_productListCache);
+    } else {
+      if (!_productListFetching) {
+        _productListFetching = base44.entities.Product.list("name", 5000)
+          .then(ps => { _productListCache = ps; return ps; })
+          .catch(() => []);
+      }
+      _productListFetching.then(ps => setProductList(ps));
+    }
 
     if (!id || id === "new") {
       const cloned = location.state?.clonedProduct;
