@@ -179,6 +179,8 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
   const totalPages = Math.ceil(totalImgHeight / usableHeight);
   const pxPerMm = canvas.width / imgWidth;
 
+  const isPaid = inv.status === "Paid";
+
   for (let page = 0; page < totalPages; page++) {
     if (page > 0) pdf.addPage();
     const srcY = page * usableHeight * pxPerMm;
@@ -193,6 +195,22 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
 
     const sliceData = sliceCanvas.toDataURL('image/png');
     pdf.addImage(sliceData, 'PNG', marginSides, marginTop, imgWidth, sliceHeightMm);
+
+    // PAID watermark overlay — drawn on the PDF layer (not the canvas)
+    if (isPaid) {
+      const cx = pageWidth / 2;
+      const cy = marginTop + sliceHeightMm / 2;
+      pdf.saveGraphicsState();
+      pdf.setGState(new pdf.GState({ opacity: 0.12 }));
+      pdf.setTextColor(0, 140, 0);
+      pdf.setFontSize(90);
+      pdf.setFont("helvetica", "bold");
+      // Rotate around page centre
+      pdf.text("PAID", cx, cy, { align: "center", angle: 45 });
+      pdf.restoreGraphicsState();
+      // Reset colour for anything that follows
+      pdf.setTextColor(0, 0, 0);
+    }
   }
 
   return pdf;
