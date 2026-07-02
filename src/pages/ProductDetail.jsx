@@ -18,6 +18,7 @@ import {
 import { printProductSheet } from "@/utils/productSheetPdf";
 import ProductSuppliers from "@/components/products/ProductSuppliers";
 import ProductWarrantyRMA from "@/components/products/ProductWarrantyRMA";
+import ServiceProvisioningSection from "@/components/products/ServiceProvisioningSection";
 
 /* ── Collapsible Section ── */
 function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children }) {
@@ -811,6 +812,11 @@ export default function ProductDetail() {
             badge={product.warranty_duration || product.warranty_type || undefined}>
             <ProductWarrantyRMA product={product} setProduct={setProduct} />
           </CollapsibleSection>
+
+          {/* Service Provisioning — only for Subscription and Trial types */}
+          {(product.product_type === "Subscription" || product.product_type === "Trial" || product.billing_period) && (
+            <ServiceProvisioningSection product={product} setProduct={setProduct} />
+          )}
 
 
 

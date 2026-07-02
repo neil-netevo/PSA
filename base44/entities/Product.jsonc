@@ -273,6 +273,13 @@
         "type": "string"
       },
       "title": "Related Products"
+    },
+    "provisioning_tasks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Provisioning Task IDs"
     }
   },
   "required": [

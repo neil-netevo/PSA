@@ -1,0 +1,83 @@
+{
+  "name": "ProvisioningTask",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Task Name"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "task_type": {
+      "type": "string",
+      "title": "Task Type",
+      "enum": [
+        "netlock_create_tenant",
+        "webroot_create_site",
+        "send_welcome_email",
+        "create_crm_task",
+        "custom_webhook",
+        "manual"
+      ]
+    },
+    "config": {
+      "type": "object",
+      "title": "Task Configuration (JSON)"
+    },
+    "is_active": {
+      "type": "boolean",
+      "title": "Active",
+      "default": true
+    },
+    "icon": {
+      "type": "string",
+      "title": "Icon"
+    },
+    "category": {
+      "type": "string",
+      "title": "Category"
+    }
+  },
+  "required": [
+    "name",
+    "task_type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
