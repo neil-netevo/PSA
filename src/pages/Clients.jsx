@@ -41,21 +41,29 @@ const CLIENT_TYPES = ["Managed Services", "Break/Fix", "Retail", "Internal", "Pr
 export default function Clients() {
   const navigate = useNavigate();
   const { user } = useAuth();
+
+  const _sf = (() => { try { return JSON.parse(sessionStorage.getItem("clients_filters") || "{}"); } catch { return {}; } })();
+
   const [clients, setClients] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [invoices, setInvoices] = useState([]);
-  const [search, setSearch] = useState("");
-  const [sortField, setSortField] = useState("company_name");
-  const [sortDir, setSortDir] = useState("asc");
+  const [search, setSearch] = useState(_sf.search || "");
+  const [sortField, setSortField] = useState(_sf.sortField || "company_name");
+  const [sortDir, setSortDir] = useState(_sf.sortDir || "asc");
   const [showModal, setShowModal] = useState(false);
   const [editClient, setEditClient] = useState(null);
-  const [filterType, setFilterType] = useState("All");
+  const [filterType, setFilterType] = useState(_sf.filterType || "All");
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
-  const [showArchived, setShowArchived] = useState(false);
+  const [showArchived, setShowArchived] = useState(_sf.showArchived || false);
   const [showMerge, setShowMerge] = useState(false);
-  const [tagFilter, setTagFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState(_sf.tagFilter || "");
+
+  // Persist client filters
+  useEffect(() => {
+    sessionStorage.setItem("clients_filters", JSON.stringify({ search, sortField, sortDir, filterType, showArchived, tagFilter }));
+  }, [search, sortField, sortDir, filterType, showArchived, tagFilter]);
   const [availableClientTags, setAvailableClientTags] = useState([]);
   const [selected, setSelected] = useState([]);
   const [tenants, setTenants] = useState([]);

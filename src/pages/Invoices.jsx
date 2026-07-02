@@ -29,10 +29,13 @@ export default function Invoices() {
   const [clientMap, setClientMap] = useState({});
   const [products, setProducts] = useState([]);
   const urlParams = new URLSearchParams(window.location.search);
+
+  const _sf = (() => { try { return JSON.parse(sessionStorage.getItem("invoices_filters") || "{}"); } catch { return {}; } })();
+
   const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [sortField, setSortField] = useState("invoice_date");
-  const [sortDir, setSortDir] = useState("desc"); // default: newest first
+  const [statusFilter, setStatusFilter] = useState(_sf.statusFilter || "All");
+  const [sortField, setSortField] = useState(_sf.sortField || "invoice_date");
+  const [sortDir, setSortDir] = useState(_sf.sortDir || "desc");
   const [showModal, setShowModal] = useState(false);
   const [editInvoice, setEditInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -40,30 +43,38 @@ export default function Invoices() {
   const [selected, setSelected] = useState([]);
   const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [managePaymentsInvoice, setManagePaymentsInvoice] = useState(null);
-  const [recurringInvoice, setRecurringInvoice] = useState(null); // invoice to create recurring schedule from
+  const [recurringInvoice, setRecurringInvoice] = useState(null);
   const [showTakePayment, setShowTakePayment] = useState(false);
   const [selectedPaymentInvoiceId, setSelectedPaymentInvoiceId] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [deduping, setDeduping] = useState(false);
   const [showPCPP, setShowPCPP] = useState(false);
-  const [view, setView] = useState("invoices"); // "invoices" | "payments"
+  const [view, setView] = useState(_sf.view || "invoices");
   const [hiddenStatuses, setHiddenStatuses] = useState(() => {
     try { return JSON.parse(localStorage.getItem("invoices_hidden_statuses") || "[]"); } catch { return []; }
   });
   const [showHideStatusDropdown, setShowHideStatusDropdown] = useState(false);
   const hideStatusRef = useRef(null);
   // Shared filters
-  const [tagFilter, setTagFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState(_sf.tagFilter || "");
   const [availableInvoiceTags, setAvailableInvoiceTags] = useState([]);
-  const [filterPeriod, setFilterPeriod] = useState("all");
-  const [filterMethod, setFilterMethod] = useState("all");
-  const [filterSearch, setFilterSearch] = useState("");
-  const [filterDateFrom, setFilterDateFrom] = useState("");
-  const [filterDateTo, setFilterDateTo] = useState("");
-  const [filterAmountMin, setFilterAmountMin] = useState("");
-  const [filterAmountMax, setFilterAmountMax] = useState("");
-  const [filterProduct, setFilterProduct] = useState("");
+  const [filterPeriod, setFilterPeriod] = useState(_sf.filterPeriod || "all");
+  const [filterMethod, setFilterMethod] = useState(_sf.filterMethod || "all");
+  const [filterSearch, setFilterSearch] = useState(_sf.filterSearch || "");
+  const [filterDateFrom, setFilterDateFrom] = useState(_sf.filterDateFrom || "");
+  const [filterDateTo, setFilterDateTo] = useState(_sf.filterDateTo || "");
+  const [filterAmountMin, setFilterAmountMin] = useState(_sf.filterAmountMin || "");
+  const [filterAmountMax, setFilterAmountMax] = useState(_sf.filterAmountMax || "");
+  const [filterProduct, setFilterProduct] = useState(_sf.filterProduct || "");
+
+  // Persist invoice filters
+  useEffect(() => {
+    sessionStorage.setItem("invoices_filters", JSON.stringify({
+      statusFilter, sortField, sortDir, view, tagFilter, filterPeriod, filterMethod,
+      filterSearch, filterDateFrom, filterDateTo, filterAmountMin, filterAmountMax, filterProduct,
+    }));
+  }, [statusFilter, sortField, sortDir, view, tagFilter, filterPeriod, filterMethod, filterSearch, filterDateFrom, filterDateTo, filterAmountMin, filterAmountMax, filterProduct]);
   const { py } = useRowHeight();
   const settingsPaymentMethods = usePaymentMethods();
 

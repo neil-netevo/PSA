@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
@@ -39,8 +39,13 @@ function StatsCard({ label, value, icon: Icon, color }) {
 }
 
 export default function QuotesDashboard() {
-  const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState("active");
+  const _sf = (() => { try { return JSON.parse(sessionStorage.getItem("quotes_filters") || "{}"); } catch { return {}; } })();
+  const [search, setSearch] = useState(_sf.search || "");
+  const [activeTab, setActiveTab] = useState(_sf.activeTab || "active");
+
+  useEffect(() => {
+    sessionStorage.setItem("quotes_filters", JSON.stringify({ search, activeTab }));
+  }, [search, activeTab]);
   const [cloningQuote, setCloningQuote] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [statusMenuOpen, setStatusMenuOpen] = useState(null);

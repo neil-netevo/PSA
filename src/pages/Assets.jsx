@@ -68,16 +68,19 @@ export default function Assets() {
   const { py } = useRowHeight();
   const { columns: assetCols, visibleColumns, toggleColumn, setWidth, resetColumns, reorderColumns } = useColumnConfig("assets_columns", DEFAULT_ASSET_COLUMNS, user?.id);
   const { savedViews, defaultViewId, saveView, deleteView, setDefault, getDefaultView } = useListViews("assets", user?.id);
+
+  const _sf = (() => { try { return JSON.parse(sessionStorage.getItem("assets_filters") || "{}"); } catch { return {}; } })();
+
   const [assets, setAssets] = useState([]);
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
   const [rmmNodes, setRmmNodes] = useState([]);
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [groupBy, setGroupBy] = useState("None");
-  const [sortField, setSortField] = useState("name");
-  const [sortDir, setSortDir] = useState("asc");
+  const [search, setSearch] = useState(_sf.search || "");
+  const [typeFilter, setTypeFilter] = useState(_sf.typeFilter || "All");
+  const [statusFilter, setStatusFilter] = useState(_sf.statusFilter || "All");
+  const [groupBy, setGroupBy] = useState(_sf.groupBy || "None");
+  const [sortField, setSortField] = useState(_sf.sortField || "name");
+  const [sortDir, setSortDir] = useState(_sf.sortDir || "asc");
   const [showModal, setShowModal] = useState(false);
   const [editAsset, setEditAsset] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -85,7 +88,12 @@ export default function Assets() {
   const [importKey, setImportKey] = useState(0);
   const [openRmmDevice, setOpenRmmDevice] = useState(null);
   const [selected, setSelected] = useState([]);
-  const [showRetired, setShowRetired] = useState(false);
+  const [showRetired, setShowRetired] = useState(_sf.showRetired || false);
+
+  // Persist asset filters
+  useEffect(() => {
+    sessionStorage.setItem("assets_filters", JSON.stringify({ search, typeFilter, statusFilter, groupBy, sortField, sortDir, showRetired }));
+  }, [search, typeFilter, statusFilter, groupBy, sortField, sortDir, showRetired]);
   const clientIdParam = searchParams.get("client_id") || "";
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);

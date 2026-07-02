@@ -47,22 +47,32 @@ export default function Tickets() {
   const [userProfile, setUserProfile] = useState(null);
   const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
-  const [search, setSearch] = useState("");
-  const [tagFilter, setTagFilter] = useState("");
-  const [availableTicketTags, setAvailableTicketTags] = useState([]);
+
+  const _sf = (() => { try { return JSON.parse(sessionStorage.getItem("tickets_filters") || "{}"); } catch { return {}; } })();
   const urlParams = new URLSearchParams(window.location.search);
+
+  const [search, setSearch] = useState(_sf.search || "");
+  const [tagFilter, setTagFilter] = useState(_sf.tagFilter || "");
+  const [availableTicketTags, setAvailableTicketTags] = useState([]);
   const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
-  const [typeFilter, _setTypeFilter] = useState(urlParams.get("type") || "All");
+  const [typeFilter, _setTypeFilter] = useState(urlParams.get("type") || _sf.typeFilter || "All");
   const setTypeFilter = (v) => { _setTypeFilter(v); setTicketPref("typeFilter", v); };
-  const [statusFilter, setStatusFilter] = useState([]); // empty = All
-  const [priorityFilter, _setPriorityFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState(_sf.statusFilter || []); // empty = All
+  const [priorityFilter, _setPriorityFilter] = useState(_sf.priorityFilter || "All");
   const setPriorityFilter = (v) => { _setPriorityFilter(v); setTicketPref("priorityFilter", v); };
-  const [assigneeFilter, _setAssigneeFilter] = useState("All"); // "All" | "me"
-  const [periodFilter, setPeriodFilter] = useState("all"); // "all" | "today" | "week" | "month" | "custom"
-  const [periodFrom, setPeriodFrom] = useState("");
-  const [periodTo, setPeriodTo] = useState("");
+  const [assigneeFilter, _setAssigneeFilter] = useState(_sf.assigneeFilter || "All");
+  const [periodFilter, setPeriodFilter] = useState(_sf.periodFilter || "all");
+  const [periodFrom, setPeriodFrom] = useState(_sf.periodFrom || "");
+  const [periodTo, setPeriodTo] = useState(_sf.periodTo || "");
   const setAssigneeFilter = (v) => { _setAssigneeFilter(v); setTicketPref("assigneeFilter", v); };
-  const [view, setView] = useState("list");
+  const [view, setView] = useState(_sf.view || "list");
+
+  // Persist ticket filters
+  useEffect(() => {
+    sessionStorage.setItem("tickets_filters", JSON.stringify({
+      search, tagFilter, typeFilter, statusFilter, priorityFilter, assigneeFilter, periodFilter, periodFrom, periodTo, view,
+    }));
+  }, [search, tagFilter, typeFilter, statusFilter, priorityFilter, assigneeFilter, periodFilter, periodFrom, periodTo, view]);
   const { prefs: ticketPrefs, setPref: setTicketPref, prefsLoaded: prefsLoaded } = useUserPreferences("tickets_prefs", user?.id, {
     sortField: "created_date",
     sortDir: "desc",
