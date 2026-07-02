@@ -59,7 +59,9 @@ export default function Invoices() {
   // Shared filters
   const [tagFilter, setTagFilter] = useState(_sf.tagFilter || "");
   const [availableInvoiceTags, setAvailableInvoiceTags] = useState([]);
-  const [filterPeriod, setFilterPeriod] = useState(_sf.filterPeriod || "all");
+  const [filterPeriod, setFilterPeriod] = useState(_sf.filterPeriod || "this_year");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 50;
   const [filterMethod, setFilterMethod] = useState(_sf.filterMethod || "all");
   const [filterSearch, setFilterSearch] = useState(_sf.filterSearch || "");
   const [filterDateFrom, setFilterDateFrom] = useState(_sf.filterDateFrom || "");
@@ -67,6 +69,9 @@ export default function Invoices() {
   const [filterAmountMin, setFilterAmountMin] = useState(_sf.filterAmountMin || "");
   const [filterAmountMax, setFilterAmountMax] = useState(_sf.filterAmountMax || "");
   const [filterProduct, setFilterProduct] = useState(_sf.filterProduct || "");
+
+  // Reset to page 1 when filters change
+  useEffect(() => { setPage(1); }, [statusFilter, filterPeriod, filterMethod, filterSearch, filterDateFrom, filterDateTo, filterAmountMin, filterAmountMax, filterProduct, tagFilter, clientFilter]);
 
   // Persist invoice filters
   useEffect(() => {
@@ -675,6 +680,7 @@ export default function Invoices() {
       </div>
       <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
       {view === "invoices" ? (
+      <div className="space-y-2">
       <div className="bg-card border border-border rounded-xl">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">
@@ -692,7 +698,7 @@ export default function Invoices() {
           <tbody>
             {loading ? <tr><td colSpan={8} className="py-16"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="h-7 w-7 animate-spin text-primary" /><span className="text-sm font-medium">Loading invoices and client data.....</span></div></td></tr>
               : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No invoices found</td></tr>
-                : filtered.map(inv => (
+                : filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(inv => (
                   <tr key={inv.id}
                    onClick={() => navigate(`/invoices/${inv.id}`)}
                    className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(inv.id) ? "bg-primary/10 dark:bg-primary/10" : ""}`}>
@@ -746,6 +752,34 @@ export default function Invoices() {
                 ))}
           </tbody>
         </table>
+      </div>
+      {/* Pagination */}
+      {filtered.length > PAGE_SIZE && (
+        <div className="flex items-center justify-between px-2 py-1">
+          <span className="text-xs text-muted-foreground">
+            Showing {Math.min((page - 1) * PAGE_SIZE + 1, filtered.length)}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length} invoices
+          </span>
+          <div className="flex items-center gap-1">
+            <button disabled={page === 1} onClick={() => setPage(1)} className="px-2 py-1 rounded text-xs border border-border disabled:opacity-30 hover:bg-muted">«</button>
+            <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="px-2 py-1 rounded text-xs border border-border disabled:opacity-30 hover:bg-muted">‹ Prev</button>
+            {Array.from({ length: Math.ceil(filtered.length / PAGE_SIZE) }, (_, i) => i + 1)
+              .filter(p => p === 1 || p === Math.ceil(filtered.length / PAGE_SIZE) || Math.abs(p - page) <= 2)
+              .reduce((acc, p, idx, arr) => {
+                if (idx > 0 && p - arr[idx - 1] > 1) acc.push("...");
+                acc.push(p);
+                return acc;
+              }, [])
+              .map((p, i) => p === "..." ? (
+                <span key={`ellipsis-${i}`} className="px-1 text-xs text-muted-foreground">…</span>
+              ) : (
+                <button key={p} onClick={() => setPage(p)} className={`px-2.5 py-1 rounded text-xs border ${page === p ? "bg-primary text-white border-primary" : "border-border hover:bg-muted"}`}>{p}</button>
+              ))
+            }
+            <button disabled={page >= Math.ceil(filtered.length / PAGE_SIZE)} onClick={() => setPage(p => p + 1)} className="px-2 py-1 rounded text-xs border border-border disabled:opacity-30 hover:bg-muted">Next ›</button>
+            <button disabled={page >= Math.ceil(filtered.length / PAGE_SIZE)} onClick={() => setPage(Math.ceil(filtered.length / PAGE_SIZE))} className="px-2 py-1 rounded text-xs border border-border disabled:opacity-30 hover:bg-muted">»</button>
+          </div>
+        </div>
+      )}
       </div>
       ) : (
       /* All Payments view */
