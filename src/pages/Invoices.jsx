@@ -30,7 +30,12 @@ export default function Invoices() {
   const [products, setProducts] = useState([]);
   const urlParams = new URLSearchParams(window.location.search);
 
-  const _sf = (() => { try { return JSON.parse(sessionStorage.getItem("invoices_filters") || "{}"); } catch { return {}; } })();
+  const _sf = (() => { try { const s = JSON.parse(sessionStorage.getItem("invoices_filters") || "{}"); return s; } catch { return {}; } })();
+  // Clear stale default — migrate from old "this_year" default to "last_30_days"
+  if (_sf.filterPeriod === "this_year" && !sessionStorage.getItem("invoices_period_migrated")) {
+    _sf.filterPeriod = "last_30_days";
+    sessionStorage.setItem("invoices_period_migrated", "1");
+  }
 
   const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
   const [statusFilter, setStatusFilter] = useState(_sf.statusFilter || "All");
