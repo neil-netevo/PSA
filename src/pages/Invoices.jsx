@@ -144,27 +144,30 @@ export default function Invoices() {
     { key: "status", label: "Status" }
   ];
 
-  const load = (reloadProducts = false) => {
-    // Load invoices and clients together (needed for display)
-    Promise.all([
-      base44.entities.Invoice.list("-invoice_date", 5000),
-      base44.entities.Client.list("company_name", 5000),
-    ]).then(([inv, cl]) => {
-      setInvoices(inv);
+  const load = async (reloadProducts = false) => {
+    try {
+      // Load clients first, then invoices — stagger to avoid rate limit
+      const cl = await base44.entities.Client.list("company_name", 5000);
       setClients(cl);
       const map = {};
       for (const c of cl) map[c.id] = c;
       setClientMap(map);
+
+      const inv = await base44.entities.Invoice.list("-invoice_date", 5000);
+      setInvoices(inv);
       setLoading(false);
-      // Navigate to highlighted invoice detail page
+
       const highlightId = new URLSearchParams(location.search).get("highlight");
-      if (highlightId) {
-        navigate(`/invoices/${highlightId}`);
-      }
-    });
+      if (highlightId) navigate(`/invoices/${highlightId}`);
+    } catch (err) {
+      console.error("Failed to load invoices:", err);
+      setLoading(false);
+    }
     // Products only needed for filtering — load once and cache
     if (reloadProducts || products.length === 0) {
-      base44.entities.Product.list("name", 1000).then(setProducts).catch(() => {});
+      setTimeout(() => {
+        base44.entities.Product.list("name", 1000).then(setProducts).catch(() => {});
+      }, 500);
     }
   };
   useEffect(() => load(true), []);
