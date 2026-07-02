@@ -194,36 +194,49 @@ export default function Products() {
 
   const [productTypes, setProductTypes] = useState(["Physical", "Service", "Software", "Part", "Consumable"]);
 
-  const load = async () => {
+  // Cache static data (categories, vendors, settings) for the session
+  const staticCacheRef = useRef(null);
+
+  const load = async (forceRefreshStatic = false) => {
     setLoading(true);
     try {
-      const [p, c, settings, v] = await Promise.all([
-        base44.entities.Product.list(undefined, 2000),
-        base44.entities.ProductCategory.list(),
-        base44.entities.AppSetting.filter({ key: "product_types" }),
-        base44.entities.Vendor.list(undefined, 500),
-      ]);
-      setProducts(p);
-      setCategories(c);
-      setAllVendors(v);
-      if (settings[0]?.value) {
-        try { setProductTypes(JSON.parse(settings[0].value)); } catch {}
+      let staticData = staticCacheRef.current;
+      if (!staticData || forceRefreshStatic) {
+        // Stagger static fetches to avoid simultaneous requests
+        const c = await base44.entities.ProductCategory.list();
+        await new Promise(r => setTimeout(r, 150));
+        const settings = await base44.entities.AppSetting.filter({ key: "product_types" });
+        await new Promise(r => setTimeout(r, 150));
+        const v = await base44.entities.Vendor.list(undefined, 500);
+        staticData = { c, settings, v };
+        staticCacheRef.current = staticData;
       }
+      setCategories(staticData.c);
+      setAllVendors(staticData.v);
+      if (staticData.settings[0]?.value) {
+        try { setProductTypes(JSON.parse(staticData.settings[0].value)); } catch {}
+      }
+      await new Promise(r => setTimeout(r, 150));
+      const p = await base44.entities.Product.list(undefined, 2000);
+      setProducts(p);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    // Small delay to avoid colliding with AppLayout's parallel client fetch on mount
-    const t = setTimeout(load, 300);
+    // Delay to avoid colliding with AppLayout's parallel client fetch on mount
+    const t = setTimeout(() => load(), 500);
     return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
-    base44.entities.AppSetting.filter({ key: "tags_product" }).then(r => {
-      if (r[0]) { try { setAvailableProductTags(JSON.parse(r[0].value || "[]")); } catch {} }
-    }).catch(() => {});
+    const t = setTimeout(() => {
+      base44.entities.AppSetting.filter({ key: "tags_product" }).then(r => {
+        if (r[0]) { try { setAvailableProductTags(JSON.parse(r[0].value || "[]")); } catch {} }
+      }).catch(() => {});
+    }, 800);
+    return () => clearTimeout(t);
   }, []);
 
   // Auto-open new product modal from URL params (e.g. from EPOS "barcode not found" banner)
