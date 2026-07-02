@@ -408,28 +408,83 @@ export default function ProductDetail() {
                   </div>
                   {/* Type & Condition */}
                   <div className="grid grid-cols-3 gap-3 pt-2">
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
-                      <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
-                        <option value="">— Select —</option>
-                        {productTypes.map(t => <option key={t}>{t}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Condition</label>
-                      <select value={product.condition || ""} onChange={e => setProduct(p => ({ ...p, condition: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
-                        <option value="">— Select —</option>
-                        {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Billing Period <span className="text-muted-foreground/60">(subscriptions/services)</span></label>
-                      <select value={product.billing_period || ""} onChange={e => setProduct(p => ({ ...p, billing_period: e.target.value || null }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
-                        <option value="">— None —</option>
-                        {["Daily", "Weekly", "Monthly", "Annually"].map(p => <option key={p}>{p}</option>)}
-                      </select>
-                    </div>
+                   <div>
+                     <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
+                     <select value={product.product_type || ""} onChange={e => setProduct(p => ({ ...p, product_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                       <option value="">— Select —</option>
+                       {productTypes.map(t => <option key={t}>{t}</option>)}
+                     </select>
+                   </div>
+                   <div>
+                     <label className="text-xs font-medium text-muted-foreground mb-1 block">Condition</label>
+                     <select value={product.condition || ""} onChange={e => setProduct(p => ({ ...p, condition: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                       <option value="">— Select —</option>
+                       {["New", "Refurbished", "Used", "For Parts"].map(c => <option key={c}>{c}</option>)}
+                     </select>
+                   </div>
+                   <div>
+                     <label className="text-xs font-medium text-muted-foreground mb-1 block">Billing Period <span className="text-muted-foreground/60">(subscriptions/services)</span></label>
+                     <select value={product.billing_period || ""} onChange={e => setProduct(p => ({ ...p, billing_period: e.target.value || null }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                       <option value="">— None —</option>
+                       {["Daily", "Weekly", "Monthly", "Annually"].map(p => <option key={p}>{p}</option>)}
+                     </select>
+                   </div>
                   </div>
+
+                  {/* Trial Duration — shown only for Trial product type */}
+                  {product.product_type === "Trial" && (
+                   <div className="grid grid-cols-2 gap-3 pt-2 p-3 bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-600/30 rounded-lg">
+                     <div className="col-span-2">
+                       <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-2">⏱ Trial Duration</p>
+                     </div>
+                     <div>
+                       <label className="text-xs font-medium text-muted-foreground mb-1 block">Duration Preset</label>
+                       <select
+                         value={product.custom_fields?.trial_duration_preset || "1_month"}
+                         onChange={e => {
+                           const preset = e.target.value;
+                           setProduct(p => ({
+                             ...p,
+                             custom_fields: {
+                               ...(p.custom_fields || {}),
+                               trial_duration_preset: preset,
+                               trial_custom_end_date: preset === "custom" ? (p.custom_fields?.trial_custom_end_date || "") : null,
+                             }
+                           }));
+                         }}
+                         className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8"
+                       >
+                         <option value="14_days">14 Days</option>
+                         <option value="1_month">1 Month (default)</option>
+                         <option value="2_months">2 Months</option>
+                         <option value="3_months">3 Months</option>
+                         <option value="custom">Custom End Date</option>
+                       </select>
+                     </div>
+                     {product.custom_fields?.trial_duration_preset === "custom" && (
+                       <div>
+                         <label className="text-xs font-medium text-muted-foreground mb-1 block">Custom End Date</label>
+                         <Input
+                           type="date"
+                           value={product.custom_fields?.trial_custom_end_date || ""}
+                           onChange={e => setProduct(p => ({
+                             ...p,
+                             custom_fields: { ...(p.custom_fields || {}), trial_custom_end_date: e.target.value }
+                           }))}
+                           className="h-8 text-sm"
+                         />
+                       </div>
+                     )}
+                     {product.custom_fields?.trial_duration_preset !== "custom" && (
+                       <div className="flex items-end pb-1">
+                         <p className="text-xs text-amber-700 dark:text-amber-400">
+                           Trial end will be calculated from invoice payment date.
+                           A CRM follow-up call will be created <strong>1 week before</strong> the trial ends.
+                         </p>
+                       </div>
+                     )}
+                   </div>
+                  )}
                   {/* Category */}
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div className="col-span-2 space-y-2">

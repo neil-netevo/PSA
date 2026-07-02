@@ -125,6 +125,50 @@ export default function RecordPaymentModal({ invoice, clients, onClose, onSave }
     const updatedInvoice = { ...invoice, payments, amount_paid: newAmountPaid, status: newStatus };
     setSavedInvoice(updatedInvoice);
 
+    // If invoice is now fully paid, check for Trial items and create CRM tasks
+    if (newStatus === "Paid") {
+      const trialItems = (invoice.items || []).filter(item => item.product_id);
+      if (trialItems.length > 0) {
+        // Fetch product details for each item to check for Trial type
+        const productIds = [...new Set(trialItems.map(i => i.product_id))];
+        for (const pid of productIds) {
+          try {
+            const prod = await base44.entities.Product.get(pid);
+            if (prod?.product_type === "Trial") {
+              const startDate = new Date();
+              const preset = prod.custom_fields?.trial_duration_preset || "1_month";
+              let endDate = new Date(startDate);
+              if (preset === "14_days") endDate.setDate(endDate.getDate() + 14);
+              else if (preset === "2_months") endDate.setMonth(endDate.getMonth() + 2);
+              else if (preset === "3_months") endDate.setMonth(endDate.getMonth() + 3);
+              else if (preset === "custom" && prod.custom_fields?.trial_custom_end_date) {
+                endDate = new Date(prod.custom_fields.trial_custom_end_date);
+              } else {
+                endDate.setMonth(endDate.getMonth() + 1); // default 1 month
+              }
+              const followUpDate = new Date(endDate);
+              followUpDate.setDate(followUpDate.getDate() - 7);
+              const endDateStr = endDate.toISOString().split("T")[0];
+              const followUpDateStr = followUpDate.toISOString().split("T")[0];
+              await base44.entities.CRMTask.create({
+                client_id: invoice.client_id,
+                title: `Trial Follow-up: ${prod.name}`,
+                task_type: "Follow-up",
+                contact_method: "Phone Call",
+                status: "Pending",
+                priority: "High",
+                due_date: followUpDateStr,
+                auto_triggered: true,
+                notes: `Trial initiated on ${startDate.toLocaleDateString("en-GB")} for product: ${prod.name}.\n\nTrial end date: ${new Date(endDateStr).toLocaleDateString("en-GB")}.\n\nCall the client at least 1 week before the trial ends to discuss next steps.\n\nInvoice: ${invoice.invoice_number || invoice.id}`,
+                related_entity_type: "Invoice",
+                related_entity_id: invoice.id,
+              });
+            }
+          } catch {}
+        }
+      }
+    }
+
     // If invoice is now fully paid and has a linked ticket, prompt to resolve it
     if (newStatus === "Paid" && invoice.ticket_id) {
       try {
