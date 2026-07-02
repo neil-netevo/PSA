@@ -59,7 +59,7 @@ export default function Invoices() {
   // Shared filters
   const [tagFilter, setTagFilter] = useState(_sf.tagFilter || "");
   const [availableInvoiceTags, setAvailableInvoiceTags] = useState([]);
-  const [filterPeriod, setFilterPeriod] = useState(_sf.filterPeriod || "this_year");
+  const [filterPeriod, setFilterPeriod] = useState(_sf.filterPeriod || "last_30_days");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 50;
   const [filterMethod, setFilterMethod] = useState(_sf.filterMethod || "all");
@@ -236,6 +236,7 @@ export default function Invoices() {
       const qq = ((q % 4) + 4) % 4;
       return [new Date(qy, qq * 3, 1), new Date(qy, qq * 3 + 3, 0, 23, 59, 59)];
     }
+    if (period === "last_30_days") return [new Date(y, m, d - 30), new Date(y, m, d, 23, 59, 59)];
     if (period === "this_year") return [new Date(y, 0, 1), new Date(y, 11, 31, 23, 59, 59)];
     if (period === "last_year") return [new Date(y - 1, 0, 1), new Date(y - 1, 11, 31, 23, 59, 59)];
     return null;
@@ -587,6 +588,7 @@ export default function Invoices() {
              <option value="today">Today</option>
              <option value="this_week">This Week</option>
              <option value="last_week">Last Week</option>
+             <option value="last_30_days">Last 30 Days</option>
              <option value="this_month">This Month</option>
              <option value="last_month">Last Month</option>
              <option value="this_quarter">This Quarter</option>
