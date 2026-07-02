@@ -42,6 +42,8 @@ export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  // Remember the page we came from before entering any product detail (survive prev/next navigation)
+  const originRef = useRef(location.state?.origin || (location.key !== "default" ? null : "/products"));
   const [product, setProduct] = useState(null);
   const [categories, setCategories] = useState([]);
   const [vendors, setVendors] = useState([]);
@@ -95,11 +97,11 @@ export default function ProductDetail() {
     try {
       if (product.id) {
         await base44.entities.Product.update(product.id, product);
-        if (andClose) navigate(-1);
+        if (andClose) originRef.current ? navigate(originRef.current) : navigate(-1);
       } else {
         const created = await base44.entities.Product.create(product);
-        if (andClose) navigate(-1);
-        else navigate(`/products/${created.id}`);
+        if (andClose) originRef.current ? navigate(originRef.current) : navigate(-1);
+        else navigate(`/products/${created.id}`, { state: { origin: originRef.current } });
       }
     } catch (err) {
       alert("Error saving product: " + err.message);
@@ -246,7 +248,7 @@ export default function ProductDetail() {
         {/* Top header bar */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-card flex-shrink-0 gap-3">
           <div className="flex items-center gap-3 min-w-0">
-          <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="h-8 w-8 p-0 flex-shrink-0">
+          <Button variant="ghost" size="sm" onClick={() => originRef.current ? navigate(originRef.current) : navigate(-1)} className="h-8 w-8 p-0 flex-shrink-0">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           {id !== "new" && (
@@ -302,7 +304,7 @@ export default function ProductDetail() {
                     size="sm"
                     variant="ghost"
                     disabled={!prevProduct}
-                    onClick={() => navigate(`/products/${prevProduct.id}`)}
+                    onClick={() => navigate(`/products/${prevProduct.id}`, { state: { origin: originRef.current } })}
                     className="h-8 px-2 rounded-none border-r border-border"
                     title={prevProduct ? `Previous: ${prevProduct.name}` : "No previous product"}
                   >
@@ -315,7 +317,7 @@ export default function ProductDetail() {
                     size="sm"
                     variant="ghost"
                     disabled={!nextProduct}
-                    onClick={() => navigate(`/products/${nextProduct.id}`)}
+                    onClick={() => navigate(`/products/${nextProduct.id}`, { state: { origin: originRef.current } })}
                     className="h-8 px-2 rounded-none border-l border-border"
                     title={nextProduct ? `Next: ${nextProduct.name}` : "No next product"}
                   >
@@ -332,7 +334,7 @@ export default function ProductDetail() {
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save & Close"}
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => navigate("/products")} className="h-8 w-8 p-0 flex-shrink-0">
+            <Button variant="ghost" size="icon" onClick={() => originRef.current ? navigate(originRef.current) : navigate("/products")} className="h-8 w-8 p-0 flex-shrink-0">
               <XIcon className="h-4 w-4" />
             </Button>
           </div>
