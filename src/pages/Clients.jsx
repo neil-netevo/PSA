@@ -23,6 +23,7 @@ const DEFAULT_CLIENT_COLUMNS = [
   { key: "contact", label: "Contact", width: 140 },
   { key: "email", label: "Email", width: 180 },
   { key: "phone", label: "Phone", width: 130 },
+  { key: "client_category", label: "Category", width: 110 },
   { key: "client_type", label: "Type", width: 120 },
   { key: "status", label: "Status", width: 100 },
   { key: "netlock_tenant_id", label: "NetLock Tenant", width: 140 },
@@ -37,6 +38,8 @@ const DEFAULT_CLIENT_COLUMNS = [
 
 const statusColors = { Active: "green", Inactive: "slate", Prospect: "blue", "On Hold": "yellow" };
 const CLIENT_TYPES = ["Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"];
+const CLIENT_CATEGORIES = ["Business", "Domestic", "Both"];
+const categoryColors = { Business: "bg-blue-100 text-blue-700", Domestic: "bg-purple-100 text-purple-700", Both: "bg-teal-100 text-teal-700" };
 
 export default function Clients() {
   const navigate = useNavigate();
@@ -53,6 +56,7 @@ export default function Clients() {
   const [showModal, setShowModal] = useState(false);
   const [editClient, setEditClient] = useState(null);
   const [filterType, setFilterType] = useState(_sf.filterType || "All");
+  const [filterCategory, setFilterCategory] = useState(_sf.filterCategory || "All");
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
@@ -62,8 +66,8 @@ export default function Clients() {
 
   // Persist client filters
   useEffect(() => {
-    sessionStorage.setItem("clients_filters", JSON.stringify({ search, sortField, sortDir, filterType, showArchived, tagFilter }));
-  }, [search, sortField, sortDir, filterType, showArchived, tagFilter]);
+    sessionStorage.setItem("clients_filters", JSON.stringify({ search, sortField, sortDir, filterType, filterCategory, showArchived, tagFilter }));
+  }, [search, sortField, sortDir, filterType, filterCategory, showArchived, tagFilter]);
   const [availableClientTags, setAvailableClientTags] = useState([]);
   const [selected, setSelected] = useState([]);
   const [tenants, setTenants] = useState([]);
@@ -160,12 +164,13 @@ export default function Clients() {
         return (c.company_name?.toLowerCase().includes(q) || contact.includes(q) || c.email?.toLowerCase().includes(q) || c.phone?.includes(q));
       })
       .filter(c => filterType === "All" || c.client_type === filterType)
+      .filter(c => filterCategory === "All" || c.client_category === filterCategory)
       .filter(c => !tagFilter || (c.tags || []).includes(tagFilter))
       .sort((a, b) => {
         const av = a[sortField] || ""; const bv = b[sortField] || "";
         return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
       });
-  }, [clients, search, filterType, tagFilter, showArchived, sortField, sortDir]);
+  }, [clients, search, filterType, filterCategory, tagFilter, showArchived, sortField, sortDir]);
 
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 100;
@@ -429,6 +434,11 @@ export default function Clients() {
           <button key={t} onClick={() => setFilterType(t)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterType === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{t}</button>
         ))}
+        <span className="text-muted-foreground text-xs">|</span>
+        {["All", ...CLIENT_CATEGORIES].map(t => (
+          <button key={t} onClick={() => setFilterCategory(t)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterCategory === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{t}</button>
+        ))}
         <button onClick={() => setShowArchived(v => !v)}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${showArchived ? "bg-orange-500 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
           {showArchived ? "Archived" : "Active"}
@@ -492,6 +502,13 @@ export default function Clients() {
                     if (col.key === "phone") return (
                       <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>
                         {c.phone && <a href={`tel:${c.phone}`} onClick={e => { e.stopPropagation(); logOutboundCall(c.id, c.phone); }} className="hover:text-green-500">{c.phone}</a>}
+                      </td>
+                    );
+                    if (col.key === "client_category") return (
+                      <td key={col.key} style={style} className={`px-4 ${py} truncate`}>
+                        {c.client_category ? (
+                          <span className={`px-2 py-0.5 rounded text-xs font-medium ${categoryColors[c.client_category] || "bg-muted text-muted-foreground"}`}>{c.client_category}</span>
+                        ) : <span className="text-xs text-muted-foreground">—</span>}
                       </td>
                     );
                     if (col.key === "client_type") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.client_type}</span></td>;

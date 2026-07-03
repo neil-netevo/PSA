@@ -74,6 +74,15 @@
         "Prospect"
       ]
     },
+    "client_category": {
+      "type": "string",
+      "title": "Client Category",
+      "enum": [
+        "Business",
+        "Domestic",
+        "Both"
+      ]
+    },
     "status": {
       "type": "string",
       "title": "Status",

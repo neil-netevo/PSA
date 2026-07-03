@@ -228,6 +228,13 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                 </select>
               </div>
               <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Client Category</label>
+                <select value={form.client_category || ""} onChange={e => set("client_category", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                  <option value="">— Select —</option>
+                  {["Business", "Domestic", "Both"].map(v => <option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Status</label>
                 <select value={form.status || ""} onChange={e => set("status", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   {["Active", "Inactive", "Prospect", "On Hold"].map(v => <option key={v}>{v}</option>)}
