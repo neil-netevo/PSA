@@ -1,12 +1,12 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { jsPDF } from 'npm:jspdf@2.5.1';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
 }
 
-function buildInvoicePdfBase64(inv, client, company = {}) {
+async function buildInvoicePdfBase64(inv, client, company = {}) {
+  const { jsPDF } = await import('npm:jspdf@2.5.1');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageW = 210;
   let y = 20;
@@ -189,7 +189,7 @@ Deno.serve(async (req) => {
       }
     }
     if (!emailPayload.attachments && invoice) {
-      const pdfBase64 = buildInvoicePdfBase64(invoice, client, company);
+      const pdfBase64 = await buildInvoicePdfBase64(invoice, client, company);
       emailPayload.attachments = [{
         filename: `invoice-${vars.invoice_number || invoice_id}.pdf`,
         content: pdfBase64,
