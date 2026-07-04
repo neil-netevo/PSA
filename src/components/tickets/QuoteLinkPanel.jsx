@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { FileText, Plus, ExternalLink, CheckCircle, Clock, Eye, Link2, X, ShoppingCart } from "lucide-react";
+import { FileText, Plus, ExternalLink, CheckCircle, Clock, Eye, Link2, X, ShoppingCart, Package, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import PCPartPickerQuoteModal from "@/components/quotes/PCPartPickerQuoteModal";
+import CreatePartsOrderFromQuoteModal from "@/components/quotes/CreatePartsOrderFromQuoteModal";
+import QuoteInvoiceModal from "@/components/tickets/QuoteInvoiceModal";
 
 const STATUS_COLORS = {
   draft: "bg-slate-100 text-slate-600",
@@ -23,6 +26,8 @@ export default function QuoteLinkPanel({ ticket, client, onTicketUpdate }) {
   const [showLinkPicker, setShowLinkPicker] = useState(false);
   const [showPCPicker, setShowPCPicker] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [partsOrderQuote, setPartsOrderQuote] = useState(null);
+  const [invoiceQuote, setInvoiceQuote] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -124,13 +129,23 @@ export default function QuoteLinkPanel({ ticket, client, onTicketUpdate }) {
         </p>
       )}
 
-      {/* Approval summary banner */}
+      {/* Approval summary banner with actions */}
       {linkedQuotes.some(q => q.status === "approved") && (
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700/30">
-          <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0" />
-          <div>
-            <p className="text-sm font-medium text-green-700 dark:text-green-400">Quote Approved</p>
-            <p className="text-xs text-green-600 dark:text-green-500">Parts can now be ordered and invoice raised.</p>
+        <div className="rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700/30 p-3 space-y-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0" />
+            <div>
+              <p className="text-sm font-medium text-green-700 dark:text-green-400">Quote Approved</p>
+              <p className="text-xs text-green-600 dark:text-green-500">Order parts and raise invoices below.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setPartsOrderQuote(linkedQuotes.find(q => q.status === "approved"))} className="gap-1.5 text-xs border-blue-300 text-blue-700 hover:bg-blue-50">
+              <Package className="h-3.5 w-3.5" /> Order Parts
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setInvoiceQuote(linkedQuotes.find(q => q.status === "approved"))} className="gap-1.5 text-xs border-green-300 text-green-700 hover:bg-green-50">
+              <CreditCard className="h-3.5 w-3.5" /> Create Invoice
+            </Button>
           </div>
         </div>
       )}
@@ -193,6 +208,26 @@ export default function QuoteLinkPanel({ ticket, client, onTicketUpdate }) {
             if (onTicketUpdate) onTicketUpdate({ custom_fields: { ...(ticket.custom_fields || {}), linked_quote_ids: linkedIds } });
             load();
           }}
+        />
+      )}
+
+      {/* Parts order from quote modal */}
+      {partsOrderQuote && (
+        <CreatePartsOrderFromQuoteModal
+          quote={partsOrderQuote}
+          client={client}
+          onClose={() => setPartsOrderQuote(null)}
+        />
+      )}
+
+      {/* Invoice from quote modal */}
+      {invoiceQuote && (
+        <QuoteInvoiceModal
+          quote={invoiceQuote}
+          ticket={ticket}
+          client={client}
+          onClose={() => setInvoiceQuote(null)}
+          onCreated={() => load()}
         />
       )}
     </div>
