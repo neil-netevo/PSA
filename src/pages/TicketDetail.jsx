@@ -37,7 +37,7 @@ import TicketTimer from "@/components/tickets/TicketTimer";
 import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigModal";
-import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP } from "@/lib/ticketSections";
+import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_ORDER } from "@/lib/ticketSections";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -1057,8 +1057,8 @@ export default function TicketDetail() {
   const [activeWorkflow, setActiveWorkflow] = useState(null);
   const [showSectionConfig, setShowSectionConfig] = useState(false);
   const [sectionOrder, setSectionOrder] = useState(() => {
-  if (sectionPrefs?.order) return sectionPrefs.order;
-  return ["ticket_timer", "ticket_reminders", "ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+    if (sectionPrefs?.order) return sectionPrefs.order;
+    return [...DEFAULT_SECTION_ORDER];
   });
 
   // ALL_SECTIONS is now imported from @/lib/ticketSections (single source of truth)
@@ -1590,6 +1590,20 @@ export default function TicketDetail() {
               })()}
             </div>
             <DescriptionFromComms fallback={ticket.description} status={ticket.status} onChange={v => set("description", v)} />
+          </div>
+
+          {/* ── Debug: Workflow & Section Status ── */}
+          <div className="px-5 py-1.5 bg-slate-50 dark:bg-slate-900/50 border-b border-border text-xs text-muted-foreground flex items-center gap-3">
+            <span>Workflow: <strong className="text-foreground">{activeWorkflow?.name || "none loaded"}</strong></span>
+            <span>·</span>
+            <span>Visible sections: <strong className="text-foreground">{workflowSections.length}/{ALL_SECTIONS.length}</strong></span>
+            <span>·</span>
+            <span>Enabled (incl. data): <strong className="text-foreground">{enabledSections.length}</strong></span>
+            <span>·</span>
+            <span>Rendering: <strong className="text-foreground">{sectionOrder.filter(s => enabledSections.includes(s)).length}</strong></span>
+            {activeWorkflow?.visible_sections && (
+              <span className="text-blue-500">[{activeWorkflow.visible_sections.join(", ")}]</span>
+            )}
           </div>
 
           {/* ── Sections in user-defined order ── */}
