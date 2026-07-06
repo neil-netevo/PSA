@@ -622,7 +622,8 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     if (workflowSteps.length > 0) return workflowSteps;
     if (!ticket?.ticket_type) return [];
     const ws = await base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true }).catch(() => []);
-    const wt = ws[0] || null;
+    // Pick the one with the most steps — consistent with useWorkflowStatuses and activeWorkflow
+    const wt = ws.length > 0 ? ws.reduce((a, b) => (b.steps?.length || 0) > (a.steps?.length || 0) ? b : a) : null;
     const steps = wt?.steps || [];
     setWorkflowTemplate(wt);
     setWorkflowSteps(steps);
@@ -1075,10 +1076,16 @@ export default function TicketDetail() {
   }, [sectionPrefs?.order]);
 
   // Load active workflow for this ticket type (provides visible_sections config)
+  // Pick the same workflow as useWorkflowStatuses: the one with the most steps,
+  // so sections and statuses always come from the same workflow.
   useEffect(() => {
     if (!ticket?.ticket_type) { setActiveWorkflow(null); return; }
     base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
-      .then(wfs => setActiveWorkflow(wfs[0] || null))
+      .then(wfs => {
+        if (wfs.length === 0) { setActiveWorkflow(null); return; }
+        const best = wfs.reduce((a, b) => (b.steps?.length || 0) > (a.steps?.length || 0) ? b : a);
+        setActiveWorkflow(best);
+      })
       .catch(() => setActiveWorkflow(null));
   }, [ticket?.ticket_type]);
 
