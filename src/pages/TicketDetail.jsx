@@ -1520,9 +1520,7 @@ export default function TicketDetail() {
                 </Button>
               )}
             </>}
-            <span className="text-[10px] text-muted-foreground bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700 rounded px-2 py-1 flex-shrink-0" title="Debug info">
-              WF: {activeWorkflow?.name || "NONE"} | {workflowSections.length}/{ALL_SECTIONS.length} | Render: {sectionOrder.filter(s => enabledSections.includes(s)).length}
-            </span>
+
             {!isNew && ticketList.length > 0 && (() => {
               const currentIdx = ticketList.findIndex(t => t.id === id);
               const prevTicket = currentIdx > 0 ? ticketList[currentIdx - 1] : null;
@@ -1654,19 +1652,7 @@ export default function TicketDetail() {
             <DescriptionFromComms fallback={ticket.description} status={ticket.status} onChange={v => set("description", v)} />
           </div>
 
-          {/* ── Debug: Workflow & Section Status ── */}
-          <div className="px-5 py-1.5 bg-slate-50 dark:bg-slate-900/50 border-b border-border text-xs text-muted-foreground flex items-center gap-3">
-            <span>Workflow: <strong className="text-foreground">{activeWorkflow?.name || "none loaded"}</strong></span>
-            <span>·</span>
-            <span>Visible sections: <strong className="text-foreground">{workflowSections.length}/{ALL_SECTIONS.length}</strong></span>
-            <span>·</span>
-            <span>Enabled (incl. data): <strong className="text-foreground">{enabledSections.length}</strong></span>
-            <span>·</span>
-            <span>Rendering: <strong className="text-foreground">{sectionOrder.filter(s => enabledSections.includes(s)).length}</strong></span>
-            {activeWorkflow?.visible_sections && (
-              <span className="text-blue-500">[{activeWorkflow.visible_sections.join(", ")}]</span>
-            )}
-          </div>
+
 
           {/* ── Sections in user-defined order ── */}
           {sectionOrder.filter(sectionId => enabledSections.includes(sectionId)).map(sectionId => {
