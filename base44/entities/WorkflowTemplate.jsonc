@@ -21,6 +21,13 @@
       },
       "title": "Steps"
     },
+    "visible_sections": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Visible Ticket Sections"
+    },
     "is_active": {
       "type": "boolean",
       "title": "Active",

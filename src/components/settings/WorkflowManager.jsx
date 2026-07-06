@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
+import { LayoutGrid } from "lucide-react";
+import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigModal";
+import { TICKET_SECTION_DEFINITIONS } from "@/lib/ticketSections";
 
 const DEFAULT_WORKFLOWS = {
   "Managed Services": ["New", "Assigned", "In Progress", "Waiting on Client", "Escalated", "Resolved"],
@@ -177,6 +180,7 @@ export default function WorkflowManager() {
   const [expandedDetails, setExpandedDetails] = useState({}); // key: `${workflowId}-${idx}`
   const [editingWorkflowName, setEditingWorkflowName] = useState(null);
   const [workflowNameValue, setWorkflowNameValue] = useState("");
+  const [sectionWorkflow, setSectionWorkflow] = useState(null);
 
   const load = () => {
     base44.entities.WorkflowTemplate.list().then(w => {
@@ -354,9 +358,15 @@ export default function WorkflowManager() {
                       {workflow.is_active ? "Active" : "Inactive"}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">{(workflow.steps || []).length} steps</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {(workflow.steps || []).length} steps
+                    {workflow.visible_sections?.length ? ` · ${workflow.visible_sections.length} sections` : " · all sections"}
+                  </p>
                 </div>
                 <div className="flex gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                  <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setSectionWorkflow(workflow)} title="Choose which ticket sections appear for this workflow">
+                    <LayoutGrid className="h-3.5 w-3.5" /> Sections
+                  </Button>
                   <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => toggleActive(workflow)}>
                     {workflow.is_active ? "Deactivate" : "Activate"}
                   </Button>
@@ -488,6 +498,17 @@ export default function WorkflowManager() {
           ));
         })}
       </div>
+
+      {sectionWorkflow && (
+        <TicketSectionConfigModal
+          workflow={sectionWorkflow}
+          onClose={() => setSectionWorkflow(null)}
+          onSaved={(updated) => {
+            setWorkflows(prev => prev.map(w => w.id === updated.id ? updated : w));
+            setSectionWorkflow(null);
+          }}
+        />
+      )}
     </div>
   );
 }

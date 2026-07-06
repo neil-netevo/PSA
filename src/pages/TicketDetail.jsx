@@ -1052,7 +1052,7 @@ export default function TicketDetail() {
   const [user, setUser] = useState(null);
   const { prefs: sectionPrefs, setPrefs: savePrefs } = useUserPreferences("ticket_detail_sections", user?.email, {});
   const [draggedSection, setDraggedSection] = useState(null);
-  const [sectionConfig, setSectionConfig] = useState({});
+  const [activeWorkflow, setActiveWorkflow] = useState(null);
   const [showSectionConfig, setShowSectionConfig] = useState(false);
   const [sectionOrder, setSectionOrder] = useState(() => {
   if (sectionPrefs?.order) return sectionPrefs.order;
@@ -1074,16 +1074,13 @@ export default function TicketDetail() {
     }
   }, [sectionPrefs?.order]);
 
-  // Load per-ticket-type section visibility config
+  // Load active workflow for this ticket type (provides visible_sections config)
   useEffect(() => {
-    base44.entities.AppSetting.filter({ key: "ticket_type_sections_config" })
-      .then(settings => {
-        if (settings[0]?.value) {
-          try { setSectionConfig(JSON.parse(settings[0].value)); } catch {}
-        }
-      })
-      .catch(() => {});
-  }, []);
+    if (!ticket?.ticket_type) { setActiveWorkflow(null); return; }
+    base44.entities.WorkflowTemplate.filter({ ticket_type: ticket.ticket_type, is_active: true })
+      .then(wfs => setActiveWorkflow(wfs[0] || null))
+      .catch(() => setActiveWorkflow(null));
+  }, [ticket?.ticket_type]);
 
   const handleDragStart = (e, sectionId) => {
     setDraggedSection(sectionId);
@@ -1286,7 +1283,7 @@ export default function TicketDetail() {
   // statusOptions: use hook result; while loading just show the current status so the select isn't blank
   const statusOptions = workflowStatuses.length > 0 ? workflowStatuses : (ticket.status ? [ticket.status] : []);
 
-  const enabledSections = sectionConfig[ticket.ticket_type] || ALL_SECTIONS;
+  const enabledSections = activeWorkflow?.visible_sections?.length ? activeWorkflow.visible_sections : ALL_SECTIONS;
   const priorityClass = PRIORITY_COLORS[ticket.priority] || "bg-muted text-muted-foreground border-border";
   const statusClass = STATUS_COLORS[ticket.status] || "bg-muted text-muted-foreground";
   const isSLABreached = ticket.sla_due_date && new Date(ticket.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(ticket.status);
@@ -1429,7 +1426,7 @@ export default function TicketDetail() {
               <Link2 className="h-3 w-3" /> Link
             </Button>
             <TicketPrintMenu ticket={ticket} clients={client} />
-            <Button onClick={() => setShowSectionConfig(true)} size="sm" variant="outline" className="gap-1.5 h-7 text-xs" title={`Configure sections for ${ticket.ticket_type || "this ticket type"}`}>
+            <Button onClick={() => setShowSectionConfig(true)} disabled={!activeWorkflow} size="sm" variant="outline" className="gap-1.5 h-7 text-xs" title={activeWorkflow ? `Configure sections for ${activeWorkflow.name}` : "No active workflow for this ticket type"}>
               <LayoutGrid className="h-3 w-3" /> Sections
             </Button>
             {ticket.status === 'Ready for Collection' && (
@@ -1776,11 +1773,11 @@ export default function TicketDetail() {
         />
       )}
 
-      {showSectionConfig && (
+      {showSectionConfig && activeWorkflow && (
         <TicketSectionConfigModal
-          ticketType={ticket.ticket_type}
+          workflow={activeWorkflow}
           onClose={() => setShowSectionConfig(false)}
-          onSaved={(updated) => setSectionConfig(updated)}
+          onSaved={(updated) => setActiveWorkflow(updated)}
         />
       )}
 
