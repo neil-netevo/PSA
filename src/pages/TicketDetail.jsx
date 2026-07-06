@@ -1356,7 +1356,10 @@ export default function TicketDetail() {
     (ticket.file_attachments?.length > 0) && "ticket_attachments",
   ].filter(Boolean);
 
-  const workflowSections = activeWorkflow?.visible_sections?.length ? activeWorkflow.visible_sections : ALL_SECTIONS;
+  // Sections that only make sense with existing data — never shown by default on empty tickets
+  const DATA_ONLY_SECTIONS = new Set(["ticket_supplier_orders"]);
+  const workflowSections = (activeWorkflow?.visible_sections?.length ? activeWorkflow.visible_sections : ALL_SECTIONS)
+    .filter(s => !DATA_ONLY_SECTIONS.has(s));
   const enabledSections = [...new Set([...workflowSections, ...sectionsWithData])];
   const priorityClass = PRIORITY_COLORS[ticket.priority] || "bg-muted text-muted-foreground border-border";
   const statusClass = STATUS_COLORS[ticket.status] || "bg-muted text-muted-foreground";
