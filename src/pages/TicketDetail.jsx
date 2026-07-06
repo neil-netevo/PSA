@@ -1023,6 +1023,7 @@ function DescriptionFromComms({ fallback, status, onChange }) {
 export default function TicketDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const isNew = !id || id === "new";
   const [ticket, setTicket] = useState(null);
   const [client, setClient] = useState(null);
   const [contracts, setContracts] = useState([]);
@@ -1133,6 +1134,44 @@ export default function TicketDetail() {
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
     base44.entities.Ticket.list('-created_date', 5000).then(setTicketList).catch(() => {});
+    
+    // New ticket mode — start with empty template
+    if (isNew) {
+      const urlParams = new URLSearchParams(window.location.search);
+      const presetClientId = urlParams.get("client_id");
+      base44.entities.Client.list('company_name', 5000).then(async (clients) => {
+        setAllClients(clients);
+        const newTicket = {
+          title: "",
+          description: "",
+          ticket_type: "Managed Services",
+          status: "New",
+          priority: "Normal",
+          client_id: presetClientId || "",
+          custom_fields: {},
+          tags: [],
+          parts: [],
+          file_attachments: [],
+        };
+        setTicket(newTicket);
+        setTitleValue("");
+        if (presetClientId) {
+          const c = clients.find(cl => cl.id === presetClientId) || await base44.entities.Client.get(presetClientId).catch(() => null);
+          if (c) {
+            setClient(c);
+            const [conts, ass] = await Promise.all([
+              base44.entities.Contract.filter({ client_id: c.id }),
+              base44.entities.Asset.filter({ client_id: c.id }),
+            ]);
+            setContracts(conts.filter(x => x.status === "Active"));
+            setAssets(ass);
+          }
+        }
+        setLoading(false);
+      }).catch(() => setLoading(false));
+      return;
+    }
+    
     Promise.all([
       base44.entities.Ticket.get(id).catch(() => null),
       base44.entities.Client.list('company_name', 5000)
@@ -1192,6 +1231,8 @@ export default function TicketDetail() {
 
   const save = async () => {
     if (!ticket) return;
+    if (!ticket.title?.trim()) { alert("Title is required"); return; }
+    if (!ticket.ticket_type) { alert("Ticket type is required"); return; }
     setSaving(true);
     let dataToSave = { ...ticket };
 
@@ -1206,6 +1247,16 @@ export default function TicketDetail() {
       setTicket(t => ({ ...t, asset_id: createdAsset.id }));
       setAssets(prev => [...prev, createdAsset]);
       setNewAssetData(null);
+    }
+
+    if (isNew) {
+      // Generate ticket number and create
+      const numRes = await base44.functions.invoke('getNextTicketNumber', {}).catch(() => ({ data: {} }));
+      dataToSave.ticket_number = numRes.data?.ticket_number || `TK${Date.now().toString().slice(-6)}`;
+      const created = await base44.entities.Ticket.create(dataToSave);
+      setSaving(false);
+      navigate(`/tickets/${created.id}`, { replace: true });
+      return;
     }
 
     await base44.entities.Ticket.update(ticket.id, dataToSave);
@@ -1372,17 +1423,23 @@ export default function TicketDetail() {
               <Button variant="ghost" size="sm" onClick={() => navigate("/tickets")} className="h-8 w-8 p-0">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Minimise to taskbar"
-                className="h-8 w-8 p-0"
-                onClick={() => { const winId = recordWindowStore.open("Ticket", ticket); recordWindowStore.minimize(winId); navigate("/tickets"); }}
-              >
-                <Minus className="h-4 w-4" />
-              </Button>
+              {!isNew && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  title="Minimise to taskbar"
+                  className="h-8 w-8 p-0"
+                  onClick={() => { const winId = recordWindowStore.open("Ticket", ticket); recordWindowStore.minimize(winId); navigate("/tickets"); }}
+                >
+                  <Minus className="h-4 w-4" />
+                </Button>
+              )}
             </div>
-            <span className="text-xs font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1 flex-shrink-0"><Hash className="h-3 w-3" />{ticket.ticket_number || ticket.id?.slice(0, 6)}</span>
+            {isNew ? (
+              <span className="text-xs font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded flex items-center gap-1 flex-shrink-0"><Plus className="h-3 w-3" />New Ticket</span>
+            ) : (
+              <span className="text-xs font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1 flex-shrink-0"><Hash className="h-3 w-3" />{ticket.ticket_number || ticket.id?.slice(0, 6)}</span>
+            )}
             <span className={`text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0 ${priorityClass}`}>{ticket.priority}</span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${statusClass}`}>{ticket.status}</span>
             <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">{ticket.ticket_type}</span>
@@ -1424,47 +1481,49 @@ export default function TicketDetail() {
 
           {/* Row 3: Action buttons — right-aligned */}
           <div className="flex items-center gap-1.5 flex-wrap justify-end">
-            {linkedInvoices.map(inv => (
-              <button
-                key={inv.id}
-                onClick={() => setEditInvoice(inv)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors flex-shrink-0"
-                title={`View Invoice #${inv.invoice_number}`}
-              >
-                <FileText className="h-3 w-3" />
-                {inv.invoice_number || inv.id.slice(0, 6)}
-                <span className={`ml-1 px-1 py-0 rounded text-[10px] font-semibold ${
-                  inv.status === "Paid" ? "bg-green-100 text-green-700" :
-                  inv.status === "Overdue" ? "bg-red-100 text-red-700" :
-                  inv.status === "Sent" ? "bg-blue-100 text-blue-700" :
-                  "bg-gray-100 text-gray-600"
-                }`}>{inv.status}</span>
-              </button>
-            ))}
-            <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50 h-7 text-xs">
-              {creatingInvoice ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
-              {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New" : "Create"}
-            </Button>
-            <Button onClick={() => setShowLinkInvoice(true)} disabled={!client} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50 h-7 text-xs">
-              <Link2 className="h-3 w-3" /> Link
-            </Button>
-            <TicketPrintMenu ticket={ticket} clients={client} />
+            {!isNew && <>
+              {linkedInvoices.map(inv => (
+                <button
+                  key={inv.id}
+                  onClick={() => setEditInvoice(inv)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors flex-shrink-0"
+                  title={`View Invoice #${inv.invoice_number}`}
+                >
+                  <FileText className="h-3 w-3" />
+                  {inv.invoice_number || inv.id.slice(0, 6)}
+                  <span className={`ml-1 px-1 py-0 rounded text-[10px] font-semibold ${
+                    inv.status === "Paid" ? "bg-green-100 text-green-700" :
+                    inv.status === "Overdue" ? "bg-red-100 text-red-700" :
+                    inv.status === "Sent" ? "bg-blue-100 text-blue-700" :
+                    "bg-gray-100 text-gray-600"
+                  }`}>{inv.status}</span>
+                </button>
+              ))}
+              <Button onClick={createInvoice} disabled={creatingInvoice || saving} size="sm" variant="outline" className="gap-1.5 border-green-500 text-green-600 hover:bg-green-50 h-7 text-xs">
+                {creatingInvoice ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
+                {creatingInvoice ? "Creating..." : linkedInvoices.length > 0 ? "New" : "Create"}
+              </Button>
+              <Button onClick={() => setShowLinkInvoice(true)} disabled={!client} size="sm" variant="outline" className="gap-1.5 border-blue-500 text-blue-600 hover:bg-blue-50 h-7 text-xs">
+                <Link2 className="h-3 w-3" /> Link
+              </Button>
+              <TicketPrintMenu ticket={ticket} clients={client} />
+              <Button onClick={() => setShowSectionConfig(true)} disabled={!activeWorkflow} size="sm" variant="outline" className={`gap-1.5 h-7 text-xs ${activeWorkflow?.visible_sections?.length && activeWorkflow.visible_sections.length < ALL_SECTIONS.length ? "border-blue-500 text-blue-600 bg-blue-50" : ""}`} title={activeWorkflow ? `Configure sections for ${activeWorkflow.name}` : "No active workflow for this ticket type"}>
+                <LayoutGrid className="h-3 w-3" /> Sections{activeWorkflow?.visible_sections?.length ? ` ${activeWorkflow.visible_sections.length}/${ALL_SECTIONS.length}` : ""}
+              </Button>
+              {ticket.status === 'Ready for Collection' && (
+                <Button
+                  onClick={() => navigate(`/booking-out?ticket_id=${ticket.id}`)}
+                  size="sm"
+                  className="bg-green-600 hover:bg-green-700 gap-1.5 h-7 text-xs flex-shrink-0"
+                >
+                  <PackageCheck className="h-3 w-3" /> Book Out
+                </Button>
+              )}
+            </>}
             <span className="text-[10px] text-muted-foreground bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700 rounded px-2 py-1 flex-shrink-0" title="Debug info">
               WF: {activeWorkflow?.name || "NONE"} | {workflowSections.length}/{ALL_SECTIONS.length} | Render: {sectionOrder.filter(s => enabledSections.includes(s)).length}
             </span>
-            <Button onClick={() => setShowSectionConfig(true)} disabled={!activeWorkflow} size="sm" variant="outline" className={`gap-1.5 h-7 text-xs ${activeWorkflow?.visible_sections?.length && activeWorkflow.visible_sections.length < ALL_SECTIONS.length ? "border-blue-500 text-blue-600 bg-blue-50" : ""}`} title={activeWorkflow ? `Configure sections for ${activeWorkflow.name}` : "No active workflow for this ticket type"}>
-              <LayoutGrid className="h-3 w-3" /> Sections{activeWorkflow?.visible_sections?.length ? ` ${activeWorkflow.visible_sections.length}/${ALL_SECTIONS.length}` : ""}
-            </Button>
-            {ticket.status === 'Ready for Collection' && (
-              <Button
-                onClick={() => navigate(`/booking-out?ticket_id=${ticket.id}`)}
-                size="sm"
-                className="bg-green-600 hover:bg-green-700 gap-1.5 h-7 text-xs flex-shrink-0"
-              >
-                <PackageCheck className="h-3 w-3" /> Book Out
-              </Button>
-            )}
-            {ticketList.length > 0 && (() => {
+            {!isNew && ticketList.length > 0 && (() => {
               const currentIdx = ticketList.findIndex(t => t.id === id);
               const prevTicket = currentIdx > 0 ? ticketList[currentIdx - 1] : null;
               const nextTicket = currentIdx < ticketList.length - 1 ? ticketList[currentIdx + 1] : null;
@@ -1482,7 +1541,7 @@ export default function TicketDetail() {
             })()}
             <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 h-7 text-xs flex-shrink-0">
               {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-              {saving ? "Saving..." : "Save"}
+              {saving ? "Saving..." : isNew ? "Create Ticket" : "Save"}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => navigate("/tickets")} className="h-7 w-7 p-0 flex-shrink-0 text-muted-foreground hover:text-foreground" title="Close">
               <X className="h-4 w-4" />
