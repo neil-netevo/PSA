@@ -1433,8 +1433,8 @@ export default function TicketDetail() {
               <Link2 className="h-3 w-3" /> Link
             </Button>
             <TicketPrintMenu ticket={ticket} clients={client} />
-            <Button onClick={() => setShowSectionConfig(true)} disabled={!activeWorkflow} size="sm" variant="outline" className="gap-1.5 h-7 text-xs" title={activeWorkflow ? `Configure sections for ${activeWorkflow.name}` : "No active workflow for this ticket type"}>
-              <LayoutGrid className="h-3 w-3" /> Sections
+            <Button onClick={() => setShowSectionConfig(true)} disabled={!activeWorkflow} size="sm" variant="outline" className={`gap-1.5 h-7 text-xs ${activeWorkflow?.visible_sections?.length && activeWorkflow.visible_sections.length < ALL_SECTIONS.length ? "border-blue-500 text-blue-600 bg-blue-50" : ""}`} title={activeWorkflow ? `Configure sections for ${activeWorkflow.name}` : "No active workflow for this ticket type"}>
+              <LayoutGrid className="h-3 w-3" /> Sections{activeWorkflow?.visible_sections?.length ? ` ${activeWorkflow.visible_sections.length}/${ALL_SECTIONS.length}` : ""}
             </Button>
             {ticket.status === 'Ready for Collection' && (
               <Button
