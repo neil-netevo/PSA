@@ -1290,7 +1290,22 @@ export default function TicketDetail() {
   // statusOptions: use hook result; while loading just show the current status so the select isn't blank
   const statusOptions = workflowStatuses.length > 0 ? workflowStatuses : (ticket.status ? [ticket.status] : []);
 
-  const enabledSections = activeWorkflow?.visible_sections?.length ? activeWorkflow.visible_sections : ALL_SECTIONS;
+  // Sections that already contain data — never hide these even if the workflow excludes them
+  const sectionsWithData = [
+    (ticket.custom_fields?.timer_sessions?.length > 0) && "ticket_timer",
+    (ticket.custom_fields?.reminders?.length > 0) && "ticket_reminders",
+    (ticket.custom_fields?.linked_quote_ids?.length > 0) && "ticket_quote",
+    (ticket.parts?.length > 0) && "ticket_parts",
+    (linkedInvoices.length > 0) && "ticket_supplier_orders",
+    !!ticket.custom_fields?.build_phases && "ticket_build_test",
+    (ticket.custom_fields?.accessories?.accessories?.length > 0) && "ticket_accessories",
+    intakeFormExists && "ticket_intake",
+    (notesCount > 0) && "ticket_comms",
+    (ticket.file_attachments?.length > 0) && "ticket_attachments",
+  ].filter(Boolean);
+
+  const workflowSections = activeWorkflow?.visible_sections?.length ? activeWorkflow.visible_sections : ALL_SECTIONS;
+  const enabledSections = [...new Set([...workflowSections, ...sectionsWithData])];
   const priorityClass = PRIORITY_COLORS[ticket.priority] || "bg-muted text-muted-foreground border-border";
   const statusClass = STATUS_COLORS[ticket.status] || "bg-muted text-muted-foreground";
   const isSLABreached = ticket.sla_due_date && new Date(ticket.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(ticket.status);
