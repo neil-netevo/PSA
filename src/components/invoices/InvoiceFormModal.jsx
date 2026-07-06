@@ -127,6 +127,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       notes: "",
       qty: 1, 
       price: Number(p.sell_price) || 0, 
+      cost_price: Number(p.cost_price) || 0,
       vat_rate: Number(p.vat_rate) || 20, 
       product_id: p.id,
       product_type: p.product_type || ""
@@ -141,7 +142,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
   const addItem = () => {
     setForm(f => {
-      const items = [...(f.items || []), { description: "", qty: 1, price: 0, vat_rate: 20, discount_percent: 0 }];
+      const items = [...(f.items || []), { description: "", qty: 1, price: 0, cost_price: 0, product_id: "", vat_rate: 20, discount_percent: 0 }];
       return { ...f, items, ...calcTotals(items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) };
     });
   };

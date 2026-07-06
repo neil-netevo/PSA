@@ -1289,6 +1289,8 @@ export default function TicketDetail() {
       description: r.name,
       quantity: parseFloat(r.qty) || 1,
       unit_price: parseFloat(r.unit_price) || 0,
+      cost_price: parseFloat(r.cost_price) || 0,
+      product_id: r.product_id || "",
       vat_rate: parseFloat(r.vat_rate) || 0,
       total: (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0),
     }));

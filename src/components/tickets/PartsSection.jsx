@@ -40,6 +40,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
         name: l.product_name,
         qty: l.quantity || 1,
         unit_price: l.sell_price || 0,
+        cost_price: l.cost_price || 0,
         vat_rate: 20,
         product_id: l.product_id || "",
       }));
@@ -78,6 +79,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
       name: p.name,
       qty: 1,
       unit_price: p.sell_price || 0,
+      cost_price: p.cost_price || 0,
       vat_rate: p.vat_rate ?? 20,
       product_id: p.id,
     }]);
@@ -85,7 +87,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
     setShowDropdown(false);
   };
 
-  const addManual = () => onChange([...parts, { name: "", qty: 1, unit_price: 0, vat_rate: 20 }]);
+  const addManual = () => onChange([...parts, { name: "", qty: 1, unit_price: 0, cost_price: 0, vat_rate: 20 }]);
 
   const createPartsOrder = async () => {
     setCreatingOrder(true);
@@ -101,9 +103,10 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
       await Promise.all(parts.map(p => base44.entities.PartsOrderLine.create({
         order_id: order.id,
         product_name: p.name || "Unnamed",
+        product_id: p.product_id || "",
         quantity: parseFloat(p.qty) || 1,
         sell_price: parseFloat(p.unit_price) || 0,
-        cost_price: 0,
+        cost_price: parseFloat(p.cost_price) || 0,
         linked_tickets: ticketId ? [ticketId] : [],
         received: false,
         invoiced: false,
