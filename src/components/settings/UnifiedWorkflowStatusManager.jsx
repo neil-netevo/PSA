@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
+import { LayoutGrid } from "lucide-react";
+import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigModal";
 
 const DEFAULT_STATUSES = [
   { name: "New", color: "#3b82f6", pauses_sla: false, is_closed: false },
@@ -304,6 +306,7 @@ export default function UnifiedWorkflowStatusManager() {
   const [editingWorkflowName, setEditingWorkflowName] = useState(null);
   const [workflowNameValue, setWorkflowNameValue] = useState("");
   const [showNewModal, setShowNewModal] = useState(false);
+  const [sectionWorkflow, setSectionWorkflow] = useState(null);
 
   const load = () => {
     base44.entities.WorkflowTemplate.list().then(w => {
@@ -509,9 +512,15 @@ export default function UnifiedWorkflowStatusManager() {
                       {workflow.is_active ? "Active" : "Inactive"}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">{(workflow.steps || []).length} steps</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {(workflow.steps || []).length} steps
+                    {workflow.visible_sections?.length ? ` · ${workflow.visible_sections.length} sections` : " · all sections"}
+                  </p>
                 </div>
                 <div className="flex gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                  <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setSectionWorkflow(workflow)} title="Choose which ticket sections appear for this workflow">
+                    <LayoutGrid className="h-3.5 w-3.5" /> Sections
+                  </Button>
                   <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => toggleActive(workflow)}>
                     {workflow.is_active ? "Deactivate" : "Activate"}
                   </Button>
@@ -660,6 +669,17 @@ export default function UnifiedWorkflowStatusManager() {
           <span className="flex items-center gap-1"><div className="w-3 h-3 rounded-full bg-blue-500 border border-border" /> Color = Visual status indicator</span>
         </div>
       </div>
+
+      {sectionWorkflow && (
+        <TicketSectionConfigModal
+          workflow={sectionWorkflow}
+          onClose={() => setSectionWorkflow(null)}
+          onSaved={(updated) => {
+            setWorkflows(prev => prev.map(w => w.id === updated.id ? updated : w));
+            setSectionWorkflow(null);
+          }}
+        />
+      )}
     </div>
   );
 }
