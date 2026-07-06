@@ -37,6 +37,7 @@ import TicketTimer from "@/components/tickets/TicketTimer";
 import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigModal";
+import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP } from "@/lib/ticketSections";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -1060,7 +1061,7 @@ export default function TicketDetail() {
   return ["ticket_timer", "ticket_reminders", "ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
   });
 
-  const ALL_SECTIONS = ["ticket_timer", "ticket_reminders", "ticket_quote", "ticket_parts", "ticket_supplier_orders", "ticket_build_test", "ticket_accessories", "ticket_intake", "ticket_comms", "ticket_ai", "ticket_attachments", "ticket_vault"];
+  // ALL_SECTIONS is now imported from @/lib/ticketSections (single source of truth)
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -1594,23 +1595,9 @@ export default function TicketDetail() {
           {/* ── Sections in user-defined order ── */}
           {sectionOrder.filter(sectionId => enabledSections.includes(sectionId)).map(sectionId => {
             
-            const config = {
-              ticket_timer: { icon: Clock, title: "Time Tracker", color: "text-teal-500", defaultOpen: true },
-              ticket_reminders: { icon: Bell, title: "Reminders", color: "text-yellow-500", defaultOpen: true },
-              ticket_quote: { icon: FileText, title: "Quote", color: "text-blue-500", defaultOpen: true },
-              ticket_parts: { icon: Package, title: "Parts & Services", color: "text-orange-500", defaultOpen: true },
-              ticket_supplier_orders: { icon: Package, title: "Supplier Parts Orders", color: "text-orange-600", defaultOpen: true },
-              ticket_build_test: { icon: CheckCircle2, title: "Build & Test", color: "text-purple-500", defaultOpen: false },
-              ticket_accessories: { icon: Monitor, title: "Items Left with Asset", color: "text-blue-500", defaultOpen: true },
-              ticket_intake: { icon: ClipboardList, title: "Customer Intake Form", color: "text-green-600", defaultOpen: true },
-              ticket_comms: { icon: MessageSquare, title: "Communications & Notes", color: "text-green-500", defaultOpen: true },
-              ticket_ai: { icon: Zap, title: "AI Recommendations", color: "text-purple-500", defaultOpen: false },
-              ticket_attachments: { icon: Paperclip, title: "Attachments", color: "text-purple-500", defaultOpen: false },
-              ticket_vault: { icon: Lock, title: "Vault", color: "text-amber-600", defaultOpen: false },
-            };
-            
-            const { icon, title, color, defaultOpen } = config[sectionId] || {};
-            if (!icon) return null;
+            const config = SECTION_CONFIG_MAP[sectionId];
+            if (!config) return null;
+            const { icon, title, color, defaultOpen } = config;
 
             const accessoriesList = ticket.custom_fields?.accessories?.accessories || [];
             const linkedQuoteIds = ticket.custom_fields?.linked_quote_ids || [];
