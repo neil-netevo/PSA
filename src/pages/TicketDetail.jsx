@@ -1449,6 +1449,9 @@ export default function TicketDetail() {
               <Link2 className="h-3 w-3" /> Link
             </Button>
             <TicketPrintMenu ticket={ticket} clients={client} />
+            <span className="text-[10px] text-muted-foreground bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700 rounded px-2 py-1 flex-shrink-0" title="Debug info">
+              WF: {activeWorkflow?.name || "NONE"} | {workflowSections.length}/{ALL_SECTIONS.length} | Render: {sectionOrder.filter(s => enabledSections.includes(s)).length}
+            </span>
             <Button onClick={() => setShowSectionConfig(true)} disabled={!activeWorkflow} size="sm" variant="outline" className={`gap-1.5 h-7 text-xs ${activeWorkflow?.visible_sections?.length && activeWorkflow.visible_sections.length < ALL_SECTIONS.length ? "border-blue-500 text-blue-600 bg-blue-50" : ""}`} title={activeWorkflow ? `Configure sections for ${activeWorkflow.name}` : "No active workflow for this ticket type"}>
               <LayoutGrid className="h-3 w-3" /> Sections{activeWorkflow?.visible_sections?.length ? ` ${activeWorkflow.visible_sections.length}/${ALL_SECTIONS.length}` : ""}
             </Button>
