@@ -577,6 +577,28 @@ Current Status: ${ticket.status}`,
 
 
 
+/* ── Note body renderer (supports inline images via ![](url) markdown) ── */
+function NoteBody({ content, isRichText }) {
+  if (!content) return <p className="text-sm text-muted-foreground italic">No content.</p>;
+  // For rich-text notes, strip HTML tags but preserve image markdown
+  const text = isRichText
+    ? content.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').trim()
+    : content;
+  // Split by image markdown pattern: ![](url)
+  const parts = text.split(/(!\[\]\([^)]+\))/g);
+  return (
+    <div className="text-sm text-foreground whitespace-pre-wrap">
+      {parts.map((part, i) => {
+        const imgMatch = part.match(/^!\[\]\(([^)]+)\)$/);
+        if (imgMatch) {
+          return <img key={i} src={imgMatch[1]} alt="attachment" className="max-w-full rounded-lg border border-border my-2" />;
+        }
+        return <span key={i}>{part}</span>;
+      })}
+    </div>
+  );
+}
+
 /* ── Comms & Logs section ── */
 function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange, onNotesCountChange, availableStatuses = [] }) {
   const [notes, setNotes] = useState([]);
@@ -587,11 +609,37 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const [contacts, setContacts] = useState([]);
   const [saving, setSaving] = useState(false);
   const [user, setUser] = useState(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const textareaRef = useRef(null);
+  const imageInputRef = useRef(null);
   // Workflow state
   const [workflowSteps, setWorkflowSteps] = useState([]);
   const [selectedWorkflowStep, setSelectedWorkflowStep] = useState("");
   const [workflowTemplate, setWorkflowTemplate] = useState(null);
   const [workflowCommMethod, setWorkflowCommMethod] = useState(""); // "sms" or "email"
+
+  const handleImageUpload = async (file) => {
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const marker = `\n![](${file_url})\n`;
+      const ta = textareaRef.current;
+      if (ta) {
+        const start = ta.selectionStart ?? content.length;
+        const end = ta.selectionEnd ?? content.length;
+        const newContent = content.slice(0, start) + marker + content.slice(end);
+        setContent(newContent);
+      } else {
+        setContent(prev => prev + marker);
+      }
+    } catch (err) {
+      console.error("Image upload failed:", err);
+    } finally {
+      setUploadingImage(false);
+      if (imageInputRef.current) imageInputRef.current.value = "";
+    }
+  };
 
   // Merge: availableStatuses for the dropdown, workflow steps for template lookups
   const stageOptions = availableStatuses.length > 0 ? availableStatuses : workflowSteps.map(s => s.name);
@@ -890,7 +938,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
               )}
             </div>
           )}
-          <textarea value={content} onChange={e => setContent(e.target.value)}
+          <textarea ref={textareaRef} value={content} onChange={e => setContent(e.target.value)}
             placeholder={
               noteType === "public" ? "Write a public note..." :
               noteType === "private" ? "Add a private note..." :
@@ -901,6 +949,17 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
             }
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+          {(noteType === "public" || noteType === "private" || noteType === "workflow") && (
+            <div className="flex items-center gap-2">
+              <input ref={imageInputRef} type="file" accept="image/*" className="hidden"
+                onChange={e => { const f = e.target.files?.[0]; if (f) handleImageUpload(f); }} />
+              <Button size="sm" variant="ghost" onClick={() => imageInputRef.current?.click()} disabled={uploadingImage}
+                className="gap-1.5 text-xs h-7 text-muted-foreground hover:text-foreground" title="Attach image">
+                {uploadingImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Paperclip className="h-3.5 w-3.5" />}
+                Image
+              </Button>
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={async () => {
               if (selectedWorkflowStep) {
@@ -974,11 +1033,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <p className="text-sm text-foreground whitespace-pre-wrap">
-                  {note.is_rich_text
-                    ? note.content?.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').trim()
-                    : note.content}
-                </p>
+                <NoteBody content={note.content} isRichText={note.is_rich_text} />
               </div>
             );
           })}
