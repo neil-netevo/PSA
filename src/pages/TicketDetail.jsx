@@ -951,6 +951,24 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
             }
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+          {/* Image previews */}
+          {(noteType === "public" || noteType === "private" || noteType === "workflow") && (() => {
+            const imgs = [...content.matchAll(/!\[\]\(([^)]+)\)/g)].map(m => m[1]);
+            if (imgs.length === 0) return null;
+            return (
+              <div className="flex flex-wrap gap-2">
+                {imgs.map((url, i) => (
+                  <div key={i} className="relative group">
+                    <img src={url} alt="preview" className="h-20 w-20 object-cover rounded-md border border-border" />
+                    <button onClick={() => setContent(content.replace(url, "").replace(/!\[\]\(\s*\)/g, "").trim())}
+                      className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity" title="Remove image">
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
           {(noteType === "public" || noteType === "private" || noteType === "workflow") && (
             <div className="flex items-center gap-2">
               <input ref={imageInputRef} type="file" accept="image/*" className="hidden"
