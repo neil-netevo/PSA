@@ -70,7 +70,8 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
   const filtered = search.trim()
     ? products.filter(p =>
         p.name?.toLowerCase().includes(search.toLowerCase()) ||
-        p.sku?.toLowerCase().includes(search.toLowerCase())
+        p.sku?.toLowerCase().includes(search.toLowerCase()) ||
+        p.barcode?.toLowerCase().includes(search.toLowerCase())
       ).slice(0, 20)
     : products.slice(0, 20);
 
