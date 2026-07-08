@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Lock, Globe, Plus, Trash2, Mail, ChevronDown, ChevronUp } from "lucide-react";
+import { Lock, Globe, Plus, Trash2, Mail, ChevronDown, ChevronUp, Image as ImageIcon, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactQuill from "react-quill";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
@@ -102,8 +102,30 @@ export default function TicketNotes({ ticketId, ticket }) {
   const [sendNotification, setSendNotification] = useState("both");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [user, setUser] = useState(null);
+  const quillRef = useRef(null);
+  const fileInputRef = useRef(null);
   const { statusOptions } = useWorkflowStatuses(ticket?.ticket_type, ticket?.status);
+
+  const handleImageUpload = async (file) => {
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const quill = quillRef.current?.getEditor();
+      if (quill) {
+        const range = quill.getSelection(true) || { index: quill.getLength(), length: 0 };
+        quill.insertEmbed(range.index, "image", file_url, "user");
+        quill.setSelection(range.index + 1, 0);
+      }
+    } catch (err) {
+      console.error("Image upload failed:", err);
+    } finally {
+      setUploadingImage(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   useEffect(() => {
     base44.auth.me().then(u => setUser(u)).catch(() => {});
@@ -167,18 +189,36 @@ export default function TicketNotes({ ticketId, ticket }) {
       <div className="bg-slate-800 border border-slate-700 rounded-lg p-3 space-y-3">
         <div className="rounded-md overflow-hidden [&_.ql-toolbar]:bg-slate-700 [&_.ql-toolbar]:border-slate-600 [&_.ql-container]:border-slate-600 [&_.ql-editor]:bg-slate-900 [&_.ql-editor]:text-white [&_.ql-editor]:min-h-[80px] [&_.ql-editor]:text-sm [&_.ql-stroke]:stroke-slate-300 [&_.ql-fill]:fill-slate-300 [&_.ql-picker-label]:text-slate-300">
           <ReactQuill
+            ref={quillRef}
             value={content}
             onChange={(val) => { setContent(val); ticketWindowStore.saveDraftNote(ticketId, val); }}
             placeholder="Add a note..."
             modules={{
-              toolbar: [
-                ["bold", "italic", "underline", "strike"],
-                [{ list: "ordered" }, { list: "bullet" }],
-                ["link"],
-                ["clean"],
-              ],
+              toolbar: {
+                container: [
+                  ["bold", "italic", "underline", "strike"],
+                  [{ list: "ordered" }, { list: "bullet" }],
+                  ["link", "image"],
+                  ["clean"],
+                ],
+                handlers: {
+                  image: () => fileInputRef.current?.click(),
+                },
+              },
             }}
           />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={e => { const f = e.target.files?.[0]; if (f) handleImageUpload(f); }}
+          />
+          {uploadingImage && (
+            <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-1">
+              <Loader2 className="h-3 w-3 animate-spin" /> Uploading image...
+            </div>
+          )}
         </div>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
