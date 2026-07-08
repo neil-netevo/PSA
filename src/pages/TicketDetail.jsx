@@ -580,10 +580,12 @@ Current Status: ${ticket.status}`,
 /* ── Note body renderer (supports inline images via ![](url) markdown) ── */
 function NoteBody({ content, isRichText }) {
   if (!content) return <p className="text-sm text-muted-foreground italic">No content.</p>;
-  // For rich-text notes, strip HTML tags but preserve image markdown
-  const text = isRichText
-    ? content.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').trim()
-    : content;
+  // For rich-text notes, extract <img src="..."> tags as markdown before stripping HTML
+  let text = content;
+  if (isRichText) {
+    text = text.replace(/<img[^>]*src=["']([^"']+)["'][^>]*\/?>/g, '\n![]($1)\n');
+    text = text.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').trim();
+  }
   // Split by image markdown pattern: ![](url)
   const parts = text.split(/(!\[\]\([^)]+\))/g);
   return (
