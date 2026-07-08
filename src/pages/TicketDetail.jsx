@@ -37,6 +37,7 @@ import TicketTimer from "@/components/tickets/TicketTimer";
 import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigModal";
+import PhotoLightbox from "@/components/shared/PhotoLightbox";
 import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_ORDER } from "@/lib/ticketSections";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
@@ -579,6 +580,7 @@ Current Status: ${ticket.status}`,
 
 /* ── Note body renderer (supports inline images via ![](url) markdown) ── */
 function NoteBody({ content, isRichText }) {
+  const [lightboxIdx, setLightboxIdx] = useState(null);
   if (!content) return <p className="text-sm text-muted-foreground italic">No content.</p>;
   // For rich-text notes, extract <img src="..."> tags as markdown before stripping HTML
   let text = content;
@@ -588,16 +590,24 @@ function NoteBody({ content, isRichText }) {
   }
   // Split by image markdown pattern: ![](url)
   const parts = text.split(/(!\[\]\([^)]+\))/g);
+  const imageUrls = [...text.matchAll(/!\[\]\(([^)]+)\)/g)].map(m => m[1]);
   return (
-    <div className="text-sm text-foreground whitespace-pre-wrap">
-      {parts.map((part, i) => {
-        const imgMatch = part.match(/^!\[\]\(([^)]+)\)$/);
-        if (imgMatch) {
-          return <img key={i} src={imgMatch[1]} alt="attachment" className="max-w-full rounded-lg border border-border my-2" />;
-        }
-        return <span key={i}>{part}</span>;
-      })}
-    </div>
+    <>
+      <div className="text-sm text-foreground whitespace-pre-wrap">
+        {parts.map((part, i) => {
+          const imgMatch = part.match(/^!\[\]\(([^)]+)\)$/);
+          if (imgMatch) {
+            const idx = imageUrls.indexOf(imgMatch[1]);
+            return <img key={i} src={imgMatch[1]} alt="attachment" onClick={() => setLightboxIdx(idx)}
+              className="max-w-full max-h-60 rounded-lg border border-border my-2 cursor-zoom-in object-cover" />;
+          }
+          return <span key={i}>{part}</span>;
+        })}
+      </div>
+      {lightboxIdx !== null && imageUrls.length > 0 && (
+        <PhotoLightbox photos={imageUrls} initialIndex={lightboxIdx} onClose={() => setLightboxIdx(null)} />
+      )}
+    </>
   );
 }
 
@@ -612,6 +622,9 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const [saving, setSaving] = useState(false);
   const [user, setUser] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [attachedImages, setAttachedImages] = useState([]);
+  const [lightboxImages, setLightboxImages] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
   const textareaRef = useRef(null);
   const imageInputRef = useRef(null);
   // Workflow state
@@ -625,16 +638,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     setUploadingImage(true);
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      const marker = `\n![](${file_url})\n`;
-      const ta = textareaRef.current;
-      if (ta) {
-        const start = ta.selectionStart ?? content.length;
-        const end = ta.selectionEnd ?? content.length;
-        const newContent = content.slice(0, start) + marker + content.slice(end);
-        setContent(newContent);
-      } else {
-        setContent(prev => prev + marker);
-      }
+      setAttachedImages(prev => [...prev, file_url]);
     } catch (err) {
       console.error("Image upload failed:", err);
     } finally {
@@ -832,7 +836,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   ];
   const recipientOptions = allRecipientOptions.filter(o => o.type === noteType);
 
-  const hasContent = content.trim().length > 0;
+  const hasContent = content.trim().length > 0 || attachedImages.length > 0;
 
   const send = async () => {
      if (!hasContent) return;
@@ -849,6 +853,10 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
      if (repairs.length > 0 && noteType !== "sms" && noteType !== "email") {
        const repairSummary = repairs.map(r => `• ${r.vendor_name}: £${(r.cost || 0).toFixed(2)} (${r.status})`).join("\n");
        finalContent = `Equipment Sent to Third Party:\n${repairSummary}\n\n${content}`;
+     }
+     // Append attached images as markdown
+     if (attachedImages.length > 0) {
+       finalContent = finalContent + "\n" + attachedImages.map(url => `![](${url})`).join("\n");
      }
      const savedContent = finalContent.trim();
      const storedNoteType = noteType === "workflow" ? "private" : noteType;
@@ -875,11 +883,12 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
        note.send_status = r.data?.error ? "failed" : "sent";
      } else { note.send_status = "sent"; }
      setContent("");
-    if (noteType === "workflow") {
-      setSelectedWorkflowStep("");
-    }
-    setSaving(false);
-  };
+     setAttachedImages([]);
+     if (noteType === "workflow") {
+     setSelectedWorkflowStep("");
+     }
+     setSaving(false);
+     };
 
   return (
     <div className="space-y-4">
@@ -952,23 +961,20 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
           {/* Image previews */}
-          {(noteType === "public" || noteType === "private" || noteType === "workflow") && (() => {
-            const imgs = [...content.matchAll(/!\[\]\(([^)]+)\)/g)].map(m => m[1]);
-            if (imgs.length === 0) return null;
-            return (
-              <div className="flex flex-wrap gap-2">
-                {imgs.map((url, i) => (
-                  <div key={i} className="relative group">
-                    <img src={url} alt="preview" className="h-20 w-20 object-cover rounded-md border border-border" />
-                    <button onClick={() => setContent(content.replace(url, "").replace(/!\[\]\(\s*\)/g, "").trim())}
-                      className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity" title="Remove image">
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            );
-          })()}
+          {(noteType === "public" || noteType === "private" || noteType === "workflow") && attachedImages.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {attachedImages.map((url, i) => (
+                <div key={i} className="relative group">
+                  <img src={url} alt="preview" onClick={() => { setLightboxImages(attachedImages); setLightboxIndex(i); }}
+                    className="h-20 w-20 object-cover rounded-md border border-border cursor-zoom-in hover:opacity-80 transition-opacity" />
+                  <button onClick={() => setAttachedImages(prev => prev.filter((_, idx) => idx !== i))}
+                    className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity" title="Remove image">
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           {(noteType === "public" || noteType === "private" || noteType === "workflow") && (
             <div className="flex items-center gap-2">
               <input ref={imageInputRef} type="file" accept="image/*" className="hidden"
@@ -1058,6 +1064,9 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
             );
           })}
         </div>
+      )}
+      {lightboxImages && (
+        <PhotoLightbox photos={lightboxImages} initialIndex={lightboxIndex} onClose={() => setLightboxImages(null)} />
       )}
     </div>
   );
