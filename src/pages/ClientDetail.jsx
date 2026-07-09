@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays, Bell } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays, Bell, Receipt } from "lucide-react";
 import StatementActionModal from "@/components/clients/StatementActionModal";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
@@ -47,6 +47,7 @@ export default function ClientDetail() {
   const [showRecurringModal, setShowRecurringModal] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState(null);
   const [contracts, setContracts] = useState([]);
+  const [quotes, setQuotes] = useState([]);
   const [appointments, setAppointments] = useState([]);
   const [showAppointmentModal, setShowAppointmentModal] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState(null);
@@ -102,7 +103,7 @@ export default function ClientDetail() {
     created_date: a.created_date || "",
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
+    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_assets", "client_recurring", "client_contracts", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       const merged = [...sectionPrefs.order, ...missing].filter(s => s !== "client_details");
@@ -120,7 +121,7 @@ export default function ClientDetail() {
     return () => clearTimeout(t);
   }, []);
 
-  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_assets", "client_recurring", "client_contracts", "client_details"];
+  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_assets", "client_recurring", "client_contracts", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -212,6 +213,11 @@ export default function ClientDetail() {
 
       const contracts = await base44.entities.Contract.filter({ client_id: cid }, "-created_date");
       setContracts(contracts);
+
+      await delay(600);
+
+      const quotesData = await base44.entities.Quote.filter({ client_id: cid }, "-quote_date", 50);
+      setQuotes(quotesData);
 
       await delay(600);
 
@@ -429,6 +435,7 @@ export default function ClientDetail() {
             client_comms: { icon: MessageSquare, title: "Communications", color: "text-cyan-500", defaultOpen: false },
             client_tickets: { icon: Ticket, title: "Tickets", color: "text-purple-500", defaultOpen: true },
             client_invoices: { icon: FileText, title: "Invoices", color: "text-green-500", defaultOpen: true },
+            client_quotes: { icon: Receipt, title: "Quotes", color: "text-violet-500", defaultOpen: true },
             client_assets: { icon: Monitor, title: "Assets", color: "text-orange-500", defaultOpen: true },
             client_recurring: { icon: RefreshCw, title: "Recurring Schedules", color: "text-teal-500", defaultOpen: true },
             client_appointments: { icon: CalendarDays, title: "Appointments", color: "text-rose-500", defaultOpen: true },
@@ -462,6 +469,7 @@ export default function ClientDetail() {
             })() :
             sectionId === "client_assets" ? `${assets.length} asset${assets.length !== 1 ? "s" : ""}` :
             sectionId === "client_recurring" ? `${recurringSchedules.length} schedule${recurringSchedules.length !== 1 ? "s" : ""}` :
+            sectionId === "client_quotes" ? `${quotes.length} quote${quotes.length !== 1 ? "s" : ""}` :
             sectionId === "client_contracts" ? `${contracts.length} contract${contracts.length !== 1 ? "s" : ""}` :
             sectionId === "client_comms" ? "Communications log" :
             client.status;
@@ -472,6 +480,7 @@ export default function ClientDetail() {
             (sectionId === "client_tickets" && tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length > 0) ||
             (sectionId === "client_invoices" && invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled")).length > 0) ||
             (sectionId === "client_assets" && assets.length > 0) ||
+            (sectionId === "client_quotes" && quotes.some(q => q.status === "draft" || q.status === "sent" || q.status === "viewed")) ||
             (sectionId === "client_contracts" && contracts.some(c => c.status === "Active")) ||
             (sectionId === "client_details" && client.status === "Active");
 
@@ -727,6 +736,54 @@ export default function ClientDetail() {
                               <td className="px-4 py-3 text-foreground">£{(invoice.total || 0).toFixed(2)}</td>
                               <td className="px-4 py-3 text-green-600">£{(invoice.amount_paid || 0).toFixed(2)}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(invoice.due_date)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+              {sectionId === "client_quotes" && (
+                <>
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" onClick={() => navigate(`/new-quote?client_id=${id}`)}>
+                      <Plus className="h-4 w-4 mr-1" /> New Quote
+                    </Button>
+                  </div>
+                  {quotes.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No quotes found for this client.</p>
+                  ) : (
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted">
+                          <tr className="border-b border-border">
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Quote #</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Title</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Valid Until</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {quotes.map(q => (
+                            <tr key={q.id} className="border-b border-border hover:bg-muted/50 cursor-pointer" onClick={() => navigate(`/quote/${q.id}`)}>
+                              <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{q.quote_number || "—"}</td>
+                              <td className="px-4 py-3 text-foreground">{q.title || "—"}</td>
+                              <td className="px-4 py-3">
+                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                                  q.status === "approved" ? "bg-green-100 text-green-700" :
+                                  q.status === "sent" ? "bg-blue-100 text-blue-700" :
+                                  q.status === "viewed" ? "bg-purple-100 text-purple-700" :
+                                  q.status === "rejected" || q.status === "expired" ? "bg-red-100 text-red-700" :
+                                  q.status === "fulfilled" ? "bg-teal-100 text-teal-700" :
+                                  "bg-muted text-muted-foreground"
+                                }`}>{q.status}</span>
+                              </td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(q.quote_date)}</td>
+                              <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(q.valid_until)}</td>
+                              <td className="px-4 py-3 text-foreground">£{(q.total || 0).toFixed(2)}</td>
                             </tr>
                           ))}
                         </tbody>
