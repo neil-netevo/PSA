@@ -229,10 +229,13 @@ export default function QuotesDashboard() {
                     <td className="px-6 py-4">
                       <div className="relative">
                         <button onClick={e => {
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          setMenuPos({ top: rect.bottom + 4, left: rect.left });
-                          setStatusMenuOpen(statusMenuOpen === quote.id ? null : quote.id);
-                        }} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+                           const rect = e.currentTarget.getBoundingClientRect();
+                           const menuHeight = ALL_STATUSES.length * 36 + 8;
+                           const spaceBelow = window.innerHeight - rect.bottom;
+                           const top = spaceBelow < menuHeight ? rect.top - menuHeight - 4 : rect.bottom + 4;
+                           setMenuPos({ top, left: rect.left });
+                           setStatusMenuOpen(statusMenuOpen === quote.id ? null : quote.id);
+                         }} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
                           <QuoteStatusBadge status={quote.status} />
                           <ChevronDown className="w-3 h-3 text-muted-foreground" />
                         </button>
