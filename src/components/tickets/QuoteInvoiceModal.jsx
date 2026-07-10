@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
   const [paymentOption, setPaymentOption] = useState("full");
   const [split5050, setSplit5050] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [existingInvoices, setExistingInvoices] = useState([]);
 
   // Flatten approved items from quote sections
   const allItems = useMemo(() => {
@@ -56,8 +57,28 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
     return items;
   }, [quote]);
 
-  const partsItems = allItems.filter(i => i.category === "parts");
-  const labourItems = allItems.filter(i => i.category === "labour");
+  // Fetch existing invoices linked to this quote to determine what's already been invoiced
+  useEffect(() => {
+    base44.entities.Invoice.filter({ quote_id: quote.id }).then(invs => {
+      setExistingInvoices(invs.filter(i => i.status !== "Cancelled"));
+    }).catch(() => setExistingInvoices([]));
+  }, [quote.id]);
+
+  // Determine which item names have already been invoiced
+  const invoicedItemNames = useMemo(() => {
+    const names = new Set();
+    existingInvoices.forEach(inv => {
+      (inv.items || []).forEach(it => { if (it.description) names.add(it.description); });
+    });
+    return names;
+  }, [existingInvoices]);
+
+  // Items not yet invoiced — only these are available for new invoices
+  const availableItems = useMemo(() => allItems.filter(i => !invoicedItemNames.has(i.name)), [allItems, invoicedItemNames]);
+  const alreadyInvoicedItems = useMemo(() => allItems.filter(i => invoicedItemNames.has(i.name)), [allItems, invoicedItemNames]);
+
+  const partsItems = availableItems.filter(i => i.category === "parts");
+  const labourItems = availableItems.filter(i => i.category === "labour");
 
   const calcTotals = (items) => {
     const subtotal = round2(items.reduce((s, i) => s + (i.unit_price || 0) * (i.quantity || 1), 0));
@@ -73,7 +94,10 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
   const invoicePlans = useMemo(() => {
     const plans = [];
     if (paymentOption === "full") {
-      plans.push({ label: "Full Payment", items: allItems, ...fullTotals });
+      plans.push({ label: "Full Payment", items: availableItems, ...fullTotals });
+    } else if (paymentOption === "separate") {
+      if (partsItems.length > 0) plans.push({ label: "Hardware / Parts", items: partsItems, ...partsTotals });
+      if (labourItems.length > 0) plans.push({ label: "Labour & Install", items: labourItems, ...labourTotals });
     } else if (paymentOption === "parts") {
       plans.push({ label: "Parts Only", items: partsItems, ...partsTotals });
     } else if (paymentOption === "labour") {
@@ -86,7 +110,7 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
       }
     }
     return plans;
-  }, [paymentOption, split5050, allItems, partsItems, labourItems]);
+  }, [paymentOption, split5050, availableItems, partsItems, labourItems]);
 
   const canCreate = invoicePlans.every(p => p.items.length > 0);
 
@@ -132,10 +156,15 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
         createdInvoices.push(invoice);
       }
 
-      // Mark quote as fulfilled
-      try {
-        await base44.entities.Quote.update(quote.id, { status: "fulfilled", invoice_id: createdInvoices[0]?.id });
-      } catch (_) {}
+      // Only mark quote as fulfilled when ALL items are now invoiced
+      const invoicedInThisRun = new Set();
+      invoicePlans.forEach(p => p.items.forEach(i => invoicedInThisRun.add(i.name)));
+      const stillRemaining = allItems.filter(i => !invoicedItemNames.has(i.name) && !invoicedInThisRun.has(i.name));
+      if (stillRemaining.length === 0) {
+        try {
+          await base44.entities.Quote.update(quote.id, { status: "fulfilled", invoice_id: createdInvoices[0]?.id });
+        } catch (_) {}
+      }
 
       toast.success(`${createdInvoices.length} invoice${createdInvoices.length > 1 ? "s" : ""} created and linked to ticket`);
       if (onCreated) onCreated(createdInvoices);
@@ -198,6 +227,30 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
             </div>
           )}
 
+          {/* Already invoiced items */}
+          {alreadyInvoicedItems.length > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Already Invoiced ({alreadyInvoicedItems.length} items)</p>
+              <div className="space-y-1">
+                {alreadyInvoicedItems.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2 text-xs text-slate-500">
+                    <CheckCircle className="w-3 h-3 text-green-500 flex-shrink-0" />
+                    <span className="line-through">{item.name}</span>
+                    <span className="ml-auto">£{((item.unit_price || 0) * (item.quantity || 1)).toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* All invoiced notice */}
+          {allItems.length > 0 && availableItems.length === 0 && (
+            <div className="text-center py-4 text-slate-500 text-sm flex flex-col items-center gap-2">
+              <CheckCircle className="w-6 h-6 text-green-500" />
+              All items from this quote have already been invoiced
+            </div>
+          )}
+
           {/* Payment options */}
           <div>
             <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Payment Option</p>
@@ -224,6 +277,14 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
                   <p className="text-sm font-semibold text-slate-900">Labour & Install / Setup</p>
                   <p className="text-xs text-slate-500">One invoice for services / labour items</p>
                   <p className="text-xs text-slate-700 mt-1 font-medium">Total: £{labourTotals.total.toFixed(2)}</p>
+                </div>
+              </label>
+              <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${paymentOption === "separate" ? "border-blue-400 bg-blue-50" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                <input type="radio" checked={paymentOption === "separate"} onChange={() => { setPaymentOption("separate"); setSplit5050(false); }} className="mt-1" />
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-slate-900">Separate Parts &amp; Labour</p>
+                  <p className="text-xs text-slate-500">Two invoices — one for hardware/parts, one for labour &amp; install</p>
+                  <p className="text-xs text-slate-700 mt-1 font-medium">Parts: £{partsTotals.total.toFixed(2)} · Labour: £{labourTotals.total.toFixed(2)}</p>
                 </div>
               </label>
             </div>
