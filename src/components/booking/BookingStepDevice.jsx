@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, X, ChevronDown, Eye, EyeOff, Camera, Loader2, Sparkles } from 'lucide-react';
+import { Search, X, ChevronDown, Eye, EyeOff, Camera, Loader2, Sparkles, Monitor, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { base44 } from '@/api/base44Client';
@@ -19,6 +19,8 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
   const [showMakeDropdown, setShowMakeDropdown] = useState(false);
   const [labelPhoto, setLabelPhoto] = useState(null);
   const [scanningLabel, setScanningLabel] = useState(false);
+  const [clientAssets, setClientAssets] = useState([]);
+  const [loadingClientAssets, setLoadingClientAssets] = useState(false);
   const makeRef = useRef(null);
   const assetTimer = useRef(null);
 
@@ -27,6 +29,16 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
       .then(list => setManufacturers(list.map(m => m.name).sort()))
       .catch(() => {});
   }, []);
+
+  // Fetch assets for known client automatically
+  useEffect(() => {
+    if (!data.client_id) { setClientAssets([]); return; }
+    setLoadingClientAssets(true);
+    base44.entities.Asset.filter({ client_id: data.client_id })
+      .then(assets => setClientAssets(assets))
+      .catch(() => setClientAssets([]))
+      .finally(() => setLoadingClientAssets(false));
+  }, [data.client_id]);
 
   useEffect(() => {
     const handler = (e) => { if (makeRef.current && !makeRef.current.contains(e.target)) setShowMakeDropdown(false); };
@@ -109,6 +121,39 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
     <div>
       <h2 className="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">About Your Device</h2>
       <p className="text-slate-500 mb-6 text-lg">Search for your device or enter its details.</p>
+
+      {/* Known client's assets — quick pick */}
+      {data.client_id && (loadingClientAssets || clientAssets.length > 0) && (
+        <div className="mb-5 bg-blue-50 border-2 border-blue-200 rounded-2xl p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Monitor className="h-5 w-5 text-blue-600" />
+            <p className="text-sm font-bold text-blue-800">Your Registered Devices</p>
+            {loadingClientAssets && <Loader2 className="h-4 w-4 animate-spin text-blue-500 ml-auto" />}
+          </div>
+          {!loadingClientAssets && clientAssets.length > 0 && (
+            <div className="space-y-2">
+              {clientAssets.map(a => (
+                <button key={a.id} type="button" onClick={() => selectExistingAsset(a)}
+                  className={`w-full text-left flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-colors ${
+                    selectedAsset?.id === a.id
+                      ? 'border-green-400 bg-green-50'
+                      : 'border-slate-200 bg-white hover:border-blue-400 hover:bg-blue-50'
+                  }`}>
+                  <Monitor className="h-5 w-5 text-slate-400 flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-slate-800 truncate">{a.name}</div>
+                    <div className="text-sm text-slate-500 truncate">
+                      {[a.manufacturer, a.model].filter(Boolean).join(' ')}
+                      {a.serial_number ? ` · S/N: ${a.serial_number}` : ''}
+                    </div>
+                  </div>
+                  {selectedAsset?.id === a.id && <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Asset search */}
       <div className="mb-5">
