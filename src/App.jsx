@@ -49,6 +49,7 @@ import TicketStatus from "@/pages/TicketStatus";
 import AuthGuard from "@/components/AuthGuard";
 import ITHealthCheck from "@/pages/ITHealthCheck";
 import ITHealthCheckAdmin from "@/pages/ITHealthCheckAdmin";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 
 function AuthenticatedApp() {
@@ -145,7 +146,9 @@ export default function App() {
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
           <Router>
-            <AuthenticatedApp />
+            <ErrorBoundary>
+              <AuthenticatedApp />
+            </ErrorBoundary>
           </Router>
           <Toaster />
         </QueryClientProvider>
