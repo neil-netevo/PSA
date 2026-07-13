@@ -258,12 +258,12 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
               </div>
             )}
             {displayPhone && (
-              <a href={`tel:${displayPhone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, displayPhone, client.company_name, ticketId)}>
+              <a href={`tel:${displayPhone}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={e => { e.stopPropagation(); logOutboundCall(client.id, displayPhone, client.company_name, ticketId); }}>
                 <Phone className="h-3 w-3 text-muted-foreground" />{displayPhone}
               </a>
             )}
             {displayMobile && (
-              <a href={`tel:${displayMobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={() => logOutboundCall(client.id, displayMobile, client.company_name, ticketId)}>
+              <a href={`tel:${displayMobile}`} className="flex items-center gap-1.5 text-xs text-foreground hover:text-blue-500" onClick={e => { e.stopPropagation(); logOutboundCall(client.id, displayMobile, client.company_name, ticketId); }}>
                 <Phone className="h-3 w-3 text-muted-foreground" />{displayMobile} <span className="text-muted-foreground">(mob)</span>
               </a>
             )}
