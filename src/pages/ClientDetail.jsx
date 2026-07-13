@@ -1004,6 +1004,34 @@ export default function ClientDetail() {
               </div>
             </div>
 
+            {/* Account Balance */}
+            <div className="bg-card border border-border rounded-xl p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <CreditCard className="h-4 w-4 text-muted-foreground" />
+                <h3 className="text-sm font-semibold text-foreground">Account Balance</h3>
+              </div>
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-muted-foreground">Outstanding</p>
+                  <p className={`font-semibold ${clientFinancials.outstanding > 0 ? "text-red-600" : "text-green-600"}`}>
+                    £{clientFinancials.outstanding.toFixed(2)}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-muted-foreground">Account Credit</p>
+                  <p className={`font-semibold ${clientFinancials.credit > 0 ? "text-green-600" : "text-muted-foreground"}`}>
+                    £{clientFinancials.credit.toFixed(2)}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-border">
+                  <p className="text-xs text-muted-foreground">Net Balance</p>
+                  <p className={`font-bold ${clientFinancials.outstanding - clientFinancials.credit > 0 ? "text-red-600" : "text-green-600"}`}>
+                    £{(clientFinancials.outstanding - clientFinancials.credit).toFixed(2)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
             {/* Contact Info */}
             <div className="bg-card border border-border rounded-xl p-4">
               <div className="flex items-center gap-2 mb-3">
