@@ -66,6 +66,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     send_notification: schedule?.send_notification || false,
     notify_email: schedule?.notify_email || "",
     advance_days: schedule?.advance_days || 0,
+    payment_terms: schedule?.payment_terms || ({ 0: "Immediate", 7: "7 Days", 14: "14 Days" }[schedule?.advance_days || 0] || "Immediate"),
   });
   const [saving, setSaving] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
@@ -559,7 +560,12 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Generate Invoice In Advance</label>
               <select
                 value={form.advance_days || 0}
-                onChange={e => set('advance_days', parseInt(e.target.value))}
+                onChange={e => {
+                  const days = parseInt(e.target.value);
+                  const termMap = { 0: "Immediate", 7: "7 Days", 14: "14 Days" };
+                  set('advance_days', days);
+                  set('payment_terms', termMap[days] || "Immediate");
+                }}
                 className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2"
               >
                 <option value={0}>On due date (no advance)</option>
@@ -569,6 +575,19 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
               {(form.advance_days > 0) && (
                 <p className="text-xs text-muted-foreground mt-1">Invoice will be generated {form.advance_days === 7 ? "1 week" : "2 weeks"} before the scheduled run date.</p>
               )}
+            </div>
+          )}
+
+          {!isTicket && (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Payment Terms</label>
+              <select
+                value={form.payment_terms || "Immediate"}
+                onChange={e => set('payment_terms', e.target.value)}
+                className="w-full bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2"
+              >
+                {["Immediate", "7 Days", "14 Days", "30 Days", "60 Days"].map(t => <option key={t}>{t}</option>)}
+              </select>
             </div>
           )}
 
