@@ -229,13 +229,36 @@ export default function RecurringSchedules() {
 
   const editTemplateInvoice = async (s) => {
     if (s.reference_entity_type !== "Invoice") return;
-    if (!s.reference_entity_id) {
-      alert("This schedule has no template invoice. Please edit the schedule and select a source invoice first.");
+    let original = null;
+    if (s.reference_entity_id) {
+      const templates = await base44.entities.Invoice.filter({ id: s.reference_entity_id });
+      original = templates[0] || null;
+    }
+    if (!original) {
+      // No template — create a new blank draft linked to this schedule to act as the template
+      const res = await base44.functions.invoke("getNextInvoiceNumber", {});
+      const blank = await base44.entities.Invoice.create({
+        client_id: s.client_id,
+        invoice_number: "",
+        invoice_date: "",
+        due_date: "",
+        status: "Draft",
+        items: s.line_items || [],
+        subtotal: 0,
+        vat_amount: 0,
+        total: 0,
+        amount_paid: 0,
+        payments: [],
+        payment_audit_log: [],
+        is_recurring: true,
+        recurring_schedule_id: s.id,
+        source_type: "Recurring",
+      });
+      await base44.entities.RecurringSchedule.update(s.id, { reference_entity_id: blank.id });
+      await load();
+      setEditingTemplate(blank);
       return;
     }
-    const templates = await base44.entities.Invoice.filter({ id: s.reference_entity_id });
-    const original = templates[0];
-    if (!original) { alert("Template invoice not found. It may have been deleted."); return; }
 
     // If the original has been paid or has payments, create a clean copy to use as the template
     const needsCopy = original.status === "Paid" || original.status === "Partial" ||
@@ -300,41 +323,68 @@ export default function RecurringSchedules() {
       alert("Only Invoice-type schedules can generate invoices here.");
       return;
     }
-    if (!s.reference_entity_id) {
-      alert("This schedule has no template invoice. Please edit the schedule and select a source invoice first.");
-      return;
-    }
     setGeneratingInvoice(s.id);
     try {
-      // Load the template invoice
-      const templates = await base44.entities.Invoice.filter({ id: s.reference_entity_id });
-      const template = templates[0];
-      if (!template) { alert("Template invoice not found. It may have been deleted."); setGeneratingInvoice(null); return; }
+      // Load the template invoice if one is linked
+      let template = null;
+      if (s.reference_entity_id) {
+        const templates = await base44.entities.Invoice.filter({ id: s.reference_entity_id });
+        template = templates[0] || null;
+      }
       // Get next invoice number
       const res = await base44.functions.invoke("getNextInvoiceNumber", {});
       const invoiceNumber = res.data?.invoice_number || `INV-${Date.now().toString().slice(-6)}`;
       const today = new Date().toISOString().split("T")[0];
-      // Build new invoice from template (strip id, dates, status)
-       const created = await base44.entities.Invoice.create({
-         client_id: template.client_id,
-         invoice_number: invoiceNumber,
-         invoice_date: today,
-         due_date: template.due_date || "",
-         status: "Draft",
-         items: template.items || [],
-         subtotal: template.subtotal || 0,
-         vat_amount: template.vat_amount || 0,
-         total: template.total || 0,
-         payment_terms: template.payment_terms || "",
-         notes: template.notes || "",
-         client_po_ref: template.client_po_ref || "",
-         amount_paid: 0,
-         payments: [],
-         payment_audit_log: [],
-         source_type: "Recurring",
-         recurring_schedule_id: s.id,
-         is_recurring: true,
-       });
+
+      let created;
+      if (template) {
+        // Build new invoice from template (strip id, dates, status)
+        created = await base44.entities.Invoice.create({
+          client_id: template.client_id,
+          invoice_number: invoiceNumber,
+          invoice_date: today,
+          due_date: template.due_date || "",
+          status: "Draft",
+          items: template.items || [],
+          subtotal: template.subtotal || 0,
+          vat_amount: template.vat_amount || 0,
+          total: template.total || 0,
+          payment_terms: template.payment_terms || "",
+          notes: template.notes || "",
+          client_po_ref: template.client_po_ref || "",
+          amount_paid: 0,
+          payments: [],
+          payment_audit_log: [],
+          source_type: "Recurring",
+          recurring_schedule_id: s.id,
+          is_recurring: true,
+        });
+      } else {
+        // No template — create a new invoice from scratch using schedule line items
+        const items = s.line_items || [];
+        const subtotal = Math.round(items.reduce((sum, i) => sum + (i.price || 0) * (i.qty || 1), 0) * 100) / 100;
+        const vat_amount = Math.round(items.reduce((sum, i) => sum + (i.price || 0) * (i.qty || 1) * ((i.vat_rate || 20) / 100), 0) * 100) / 100;
+        const total = Math.round((subtotal + vat_amount) * 100) / 100;
+        created = await base44.entities.Invoice.create({
+          client_id: s.client_id,
+          invoice_number: invoiceNumber,
+          invoice_date: today,
+          due_date: "",
+          status: "Draft",
+          items,
+          subtotal,
+          vat_amount,
+          total,
+          payment_terms: s.payment_terms || "",
+          notes: s.invoice_notes || "",
+          amount_paid: 0,
+          payments: [],
+          payment_audit_log: [],
+          source_type: "Recurring",
+          recurring_schedule_id: s.id,
+          is_recurring: true,
+        });
+      }
       setNewInvoice(created);
     } finally {
       setGeneratingInvoice(null);
