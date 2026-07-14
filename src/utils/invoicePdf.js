@@ -163,7 +163,7 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
   container.style.width = '1200px';
   document.body.appendChild(container);
 
-  const canvas = await html2canvas(container, { scale: 2, logging: false, useCORS: true, allowTaint: false, imageTimeout: 5000 });
+  const canvas = await html2canvas(container, { scale: 1.5, logging: false, useCORS: true, allowTaint: false, imageTimeout: 5000, backgroundColor: '#ffffff' });
   document.body.removeChild(container);
 
   const pdf = new jsPDF('p', 'mm', 'a4');
@@ -193,8 +193,8 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
     const ctx = sliceCanvas.getContext('2d');
     ctx.drawImage(canvas, 0, srcY, canvas.width, sliceHeightPx, 0, 0, canvas.width, sliceHeightPx);
 
-    const sliceData = sliceCanvas.toDataURL('image/png');
-    pdf.addImage(sliceData, 'PNG', marginSides, marginTop, imgWidth, sliceHeightMm);
+    const sliceData = sliceCanvas.toDataURL('image/jpeg', 0.82);
+    pdf.addImage(sliceData, 'JPEG', marginSides, marginTop, imgWidth, sliceHeightMm, undefined, 'FAST');
 
     // PAID watermark overlay — drawn on the PDF layer (not the canvas)
     if (isPaid) {
