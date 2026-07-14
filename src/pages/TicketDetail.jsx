@@ -632,6 +632,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const [selectedWorkflowStep, setSelectedWorkflowStep] = useState("");
   const [workflowTemplate, setWorkflowTemplate] = useState(null);
   const [workflowCommMethod, setWorkflowCommMethod] = useState(""); // "sms" or "email"
+  const [noteFilter, setNoteFilter] = useState("all");
 
   const handleImageUpload = async (file) => {
     if (!file) return;
@@ -1026,45 +1027,86 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
         </div>
       </div>
 
-      {/* Notes log */}
-      {notes.length === 0 ? (
-        <p className="text-center text-sm text-muted-foreground py-6">No notes or communications yet.</p>
-      ) : (
-        <div className="space-y-2">
-          {notes.map(note => {
-            const isInboundSMS = note.note_type === "sms" && note.send_status === "received";
-            const t = isInboundSMS ? "sms_reply" : (note.note_type || (note.is_public ? "public" : "private"));
-            const c = TYPE_CONFIG[t] || TYPE_CONFIG.private;
-            const Icon = c.icon;
-            return (
-              <div key={note.id} className={`rounded-lg border p-3 space-y-2 ${c.bg}`}>
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${c.badge}`}>
-                      <Icon className="h-3 w-3" /> {c.label}
-                    </span>
-                    {note.workflow_status && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300">
-                        → {note.workflow_status}
-                      </span>
-                    )}
-                    {note.recipient_name && <span className="text-xs text-muted-foreground">→ {note.recipient_name}</span>}
-                    <span className="text-xs font-medium text-foreground">{note.author_name}</span>
-                    <span className="text-xs text-muted-foreground">{new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-                    {note.send_status === "sent" && <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />}
-                    {note.send_status === "failed" && <span className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{note.send_error || "Failed"}</span>}
-                  </div>
-                  <button onClick={async () => { await base44.entities.TicketNote.delete(note.id); setNotes(prev => { const updated = prev.filter(n => n.id !== note.id); if (onNotesCountChange) onNotesCountChange(updated.length); return updated; }); }}
-                    className="text-muted-foreground hover:text-red-500 transition-colors">
-                    <Trash2 className="h-3.5 w-3.5" />
+      {/* Filter pills + Notes log */}
+      {(() => {
+        const getDisplayType = (n) => {
+          const inbound = n.note_type === "sms" && n.send_status === "received";
+          const ty = inbound ? "sms_reply" : (n.note_type || (n.is_public ? "public" : "private"));
+          return n.workflow_status ? "workflow" : ty;
+        };
+        const FILTERS = [
+          { key: "all", label: "All" },
+          { key: "private", label: "Private" },
+          { key: "public", label: "Public" },
+          { key: "sms", label: "SMS" },
+          { key: "sms_reply", label: "SMS Reply" },
+          { key: "email", label: "Email" },
+          { key: "call", label: "Call" },
+          { key: "workflow", label: "Workflow" },
+        ];
+        const counts = notes.reduce((acc, n) => { const dt = getDisplayType(n); acc[dt] = (acc[dt] || 0) + 1; return acc; }, {});
+        const filteredNotes = noteFilter === "all" ? notes : notes.filter(n => getDisplayType(n) === noteFilter);
+        const activeFilter = FILTERS.find(f => f.key === noteFilter);
+
+        if (notes.length === 0) {
+          return <p className="text-center text-sm text-muted-foreground py-6">No notes or communications yet.</p>;
+        }
+        return (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-1.5 items-center">
+              {FILTERS.map(f => {
+                const count = f.key === "all" ? notes.length : (counts[f.key] || 0);
+                if (f.key !== "all" && count === 0) return null;
+                const active = noteFilter === f.key;
+                return (
+                  <button key={f.key} onClick={() => setNoteFilter(active ? "all" : f.key)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border transition-colors ${active ? "border-blue-500 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-500/50" : "border-transparent bg-muted text-muted-foreground hover:opacity-80"}`}>
+                    {f.label} <span className="opacity-60">{count}</span>
                   </button>
-                </div>
-                <NoteBody content={note.content} isRichText={note.is_rich_text} />
+                );
+              })}
+            </div>
+            {filteredNotes.length === 0 ? (
+              <p className="text-center text-sm text-muted-foreground py-4">No {activeFilter?.label.toLowerCase()} notes for this filter.</p>
+            ) : (
+              <div className="space-y-2">
+                {filteredNotes.map(note => {
+                  const isInboundSMS = note.note_type === "sms" && note.send_status === "received";
+                  const t = isInboundSMS ? "sms_reply" : (note.note_type || (note.is_public ? "public" : "private"));
+                  const c = TYPE_CONFIG[t] || TYPE_CONFIG.private;
+                  const Icon = c.icon;
+                  return (
+                    <div key={note.id} className={`rounded-lg border p-3 space-y-2 ${c.bg}`}>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${c.badge}`}>
+                            <Icon className="h-3 w-3" /> {c.label}
+                          </span>
+                          {note.workflow_status && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300">
+                              → {note.workflow_status}
+                            </span>
+                          )}
+                          {note.recipient_name && <span className="text-xs text-muted-foreground">→ {note.recipient_name}</span>}
+                          <span className="text-xs font-medium text-foreground">{note.author_name}</span>
+                          <span className="text-xs text-muted-foreground">{new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                          {note.send_status === "sent" && <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />}
+                          {note.send_status === "failed" && <span className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{note.send_error || "Failed"}</span>}
+                        </div>
+                        <button onClick={async () => { await base44.entities.TicketNote.delete(note.id); setNotes(prev => { const updated = prev.filter(n => n.id !== note.id); if (onNotesCountChange) onNotesCountChange(updated.length); return updated; }); }}
+                          className="text-muted-foreground hover:text-red-500 transition-colors">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <NoteBody content={note.content} isRichText={note.is_rich_text} />
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-      )}
+            )}
+          </div>
+        );
+      })()}
       {lightboxImages && (
         <PhotoLightbox photos={lightboxImages} initialIndex={lightboxIndex} onClose={() => setLightboxImages(null)} />
       )}
