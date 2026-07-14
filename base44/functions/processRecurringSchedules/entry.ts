@@ -202,24 +202,19 @@ Deno.serve(async (req) => {
 
     // ── Invoice schedule ──
     if (schedule.reference_entity_type === 'Invoice') {
-      // Must have line_items snapshot stored on the schedule
-      const storedItems = schedule.line_items || [];
-      if (!storedItems.length) {
-        results.push({ id: schedule.id, name: schedule.name, action: 'skipped - no line items on schedule' });
-        continue;
-      }
-
-      let items = storedItems;
+      // Use the stored line_items template if present; otherwise create a fresh (empty) invoice
+      const fromTemplate = Array.isArray(schedule.line_items) && schedule.line_items.length > 0;
+      let items = fromTemplate ? schedule.line_items : [];
 
       // If keep_prices_updated: re-fetch current sell prices for each item that has a product_id
-      if (schedule.keep_prices_updated) {
-        const productIds = [...new Set(storedItems.map(i => i.product_id).filter(Boolean))];
+      if (schedule.keep_prices_updated && fromTemplate) {
+        const productIds = [...new Set(items.map(i => i.product_id).filter(Boolean))];
         const freshProducts = {};
         for (const pid of productIds) {
           const prods = await base44.asServiceRole.entities.Product.filter({ id: pid });
           if (prods[0]) freshProducts[pid] = prods[0];
         }
-        items = storedItems.map(item => {
+        items = items.map(item => {
           if (item.product_id && freshProducts[item.product_id]) {
             const prod = freshProducts[item.product_id];
             return {
@@ -278,7 +273,7 @@ Deno.serve(async (req) => {
       const newInvoice = {
         invoice_number: invoiceNumber,
         client_id: schedule.client_id,
-        status: schedule.send_notification ? 'Sent' : 'Draft',
+        status: (schedule.send_notification && total > 0) ? 'Sent' : 'Draft',
         invoice_date: today,
         due_date: dueDate,
         items,
@@ -336,8 +331,8 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Send email notification
-      if (schedule.send_notification) {
+      // Send email notification (skip for blank invoices created from new)
+      if (schedule.send_notification && total > 0) {
         try {
           let client = null;
           if (schedule.client_id) {
@@ -366,7 +361,7 @@ Deno.serve(async (req) => {
         next_run_date: nextRun,
       });
 
-      results.push({ id: schedule.id, name: schedule.name, action: 'invoice_created', invoice_id: createdInvoice.id, prices_refreshed: !!schedule.keep_prices_updated, next_run_date: nextRun });
+      results.push({ id: schedule.id, name: schedule.name, action: fromTemplate ? 'invoice_created_from_template' : 'invoice_created_from_new', invoice_id: createdInvoice.id, prices_refreshed: !!(schedule.keep_prices_updated && fromTemplate), next_run_date: nextRun });
 
     } else if (schedule.reference_entity_type === 'Ticket') {
       // Ticket schedule — use existing reference_entity_id as template
