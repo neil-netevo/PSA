@@ -269,12 +269,18 @@ Deno.serve(async (req) => {
         invoiceNumber = `INV${Date.now().toString().slice(-6)}`;
       }
 
+      // Calculate due date from payment terms
+      const termsDays = parseInt((schedule.payment_terms || "Immediate").match(/\d+/)?.[0] || "0", 10);
+      const dueDate = termsDays > 0
+        ? new Date(Date.now() + termsDays * 86400000).toISOString().split('T')[0]
+        : today;
+
       const newInvoice = {
         invoice_number: invoiceNumber,
         client_id: schedule.client_id,
         status: schedule.send_notification ? 'Sent' : 'Draft',
         invoice_date: today,
-        due_date: today,
+        due_date: dueDate,
         items,
         subtotal,
         vat_amount,
