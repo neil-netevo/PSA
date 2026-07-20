@@ -18,6 +18,27 @@ export async function fetchImageAsBase64(url) {
 }
 
 /**
+ * Strips embedded HTML tags and unescapes common entities so footer/disclaimer
+ * text stored as rich HTML renders as clean plain text in the PDF.
+ */
+function stripHtml(input) {
+  if (!input) return '';
+  return String(input)
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Builds an invoice PDF (base64) that matches the in-app InvoiceDetail PDF:
  * logo, company header, line items with sub-descriptions, totals, notes,
  * and a footer containing the disclaimer, full payment details and queries text.
@@ -171,17 +192,20 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
   }
 
   // ── Footer: disclaimer + payment details + queries ──
-  const disclaimer = company.invoice_disclaimer || 'Cleared payment for all hardware is required prior to the placement of any orders.';
-  const queriesText = company.invoice_queries_text ||
-    `Any queries or questions to be raised within 5 days of invoice - ${company.company_email || ''}\nAll goods remain the property of ${companyName} until payment has been received in full`;
+  // Strip any embedded HTML (e.g. </p>, <br>) from stored settings so the
+  // footer/disclaimer renders as clean plain text.
+  const disclaimer = stripHtml(company.invoice_disclaimer) ||
+    'Cleared payment for all hardware is required prior to the placement of any orders.';
+  const queriesText = stripHtml(company.invoice_queries_text) ||
+    `Any queries or questions to be raised within 5 days of invoice - ${stripHtml(company.company_email) || ''}\nAll goods remain the property of ${companyName} until payment has been received in full`;
 
-  const bankName = company.bank_name || '';
-  const bankAccountName = company.bank_account_name || '';
-  const bankAccountNumber = company.bank_account_number || '';
-  const bankSortCode = company.bank_sort_code || '';
-  const bankSwift = company.bank_swift_bic || '';
-  const bankIban = company.bank_iban || '';
-  const paymentLink = company.payment_link || '';
+  const bankName = stripHtml(company.bank_name);
+  const bankAccountName = stripHtml(company.bank_account_name);
+  const bankAccountNumber = stripHtml(company.bank_account_number);
+  const bankSortCode = stripHtml(company.bank_sort_code);
+  const bankSwift = stripHtml(company.bank_swift_bic);
+  const bankIban = stripHtml(company.bank_iban);
+  const paymentLink = stripHtml(company.payment_link);
 
   // Ensure footer starts on a fresh page if not enough room
   if (y > pageH - 55) { doc.addPage(); y = 20; }
