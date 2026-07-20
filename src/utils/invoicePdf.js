@@ -194,7 +194,7 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
     ctx.drawImage(canvas, 0, srcY, canvas.width, sliceHeightPx, 0, 0, canvas.width, sliceHeightPx);
 
     const sliceData = sliceCanvas.toDataURL('image/jpeg', 0.82);
-    pdf.addImage(sliceData, 'JPEG', marginSides, marginTop, imgWidth, sliceHeightMm, undefined, 'FAST');
+    pdf.addImage(sliceData, 'JPEG', marginSides, marginTop, imgWidth, sliceHeightMm);
 
     // PAID watermark overlay — drawn on the PDF layer (not the canvas)
     if (isPaid) {
