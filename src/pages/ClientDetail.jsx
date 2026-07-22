@@ -591,7 +591,7 @@ export default function ClientDetail() {
                 </>
               )}
               {sectionId === "client_comms" && (
-                <ClientCommsLogTab clientId={client.id} />
+                <ClientCommsLogTab clientId={client.id} client={client} />
               )}
               {sectionId === "client_contacts" && (
                 <>

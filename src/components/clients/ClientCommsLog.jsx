@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Pencil, TicketCheck } from "lucide-react";
+import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Pencil, TicketCheck, Send } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { useNavigate } from "react-router-dom";
 
@@ -105,7 +105,7 @@ function ReassignPanel({ log, onDone }) {
 }
 
 /* ── Log form ── */
-function LogForm({ clientId, onSave, onCancel }) {
+function LogForm({ clientId, client, onSave, onCancel }) {
   const [form, setForm] = useState({
     channel: "Email",
     direction: "Outbound",
@@ -116,15 +116,61 @@ function LogForm({ clientId, onSave, onCancel }) {
     related_entity_type: "None",
     related_entity_id: "",
     source: "Manual",
+    recipient: "",
   });
   const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  // Pre-fill recipient from the client record when channel changes
+  useEffect(() => {
+    if (!client) return;
+    if (form.channel === "Email") set("recipient", client.email || "");
+    else if (form.channel === "SMS") set("recipient", client.mobile || client.phone || "");
+  }, [form.channel]);
 
   const save = async () => {
     if (!form.subject && !form.body) return alert("Please enter a subject or message.");
     setSaving(true);
     await base44.entities.ClientCommsLog.create({ ...form, client_id: clientId, sent_at: new Date(form.sent_at).toISOString() });
     setSaving(false);
+    onSave();
+  };
+
+  const canSend = (form.channel === "Email" || form.channel === "SMS") && form.direction === "Outbound" && !!form.recipient && (!!form.subject || !!form.body);
+
+  const sendAndLog = async () => {
+    if (!canSend) return;
+    setSending(true);
+    try {
+      let res;
+      if (form.channel === "Email") {
+        res = await base44.functions.invoke("sendTicketEmail", {
+          to: form.recipient,
+          subject: form.subject || "(no subject)",
+          body: form.body || "",
+          client_id: clientId,
+        });
+      } else {
+        res = await base44.functions.invoke("sendTicketSMS", {
+          to: form.recipient,
+          message: form.body || form.subject || "",
+          client_id: clientId,
+        });
+      }
+      const data = res?.data || res;
+      if (data?.queued) {
+        alert(`Message queued for sending after quiet hours (will send ${new Date(data.send_after).toLocaleString("en-GB")}).`);
+      } else if (data?.error) {
+        alert(`Send failed: ${data.error}`);
+        return;
+      }
+    } catch (e) {
+      alert(`Send failed: ${e.message || e}`);
+      return;
+    } finally {
+      setSending(false);
+    }
     onSave();
   };
 
@@ -157,25 +203,41 @@ function LogForm({ clientId, onSave, onCancel }) {
           <label className="text-xs text-muted-foreground mb-1 block">Contact Name</label>
           <Input value={form.contact_name} onChange={e => set("contact_name", e.target.value)} placeholder="Who did you speak to?" className="text-sm" />
         </div>
-      </div>
-      <div>
-        <label className="text-xs text-muted-foreground mb-1 block">Subject / Summary</label>
-        <Input value={form.subject} onChange={e => set("subject", e.target.value)} placeholder="Brief summary..." className="text-sm" />
-      </div>
-      <div>
-        <label className="text-xs text-muted-foreground mb-1 block">Notes / Message</label>
-        <textarea value={form.body} onChange={e => set("body", e.target.value)} rows={3} placeholder="Full details..."
-          className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={save} disabled={saving}>
-          {saving ? "Saving..." : "Save Log"}
-        </Button>
-      </div>
-    </div>
-  );
-}
+        </div>
+        {(form.channel === "Email" || form.channel === "SMS") && form.direction === "Outbound" && (
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">
+              Send To {form.channel === "Email" ? "(email address)" : "(mobile number)"}
+            </label>
+            <Input value={form.recipient} onChange={e => set("recipient", e.target.value)}
+              placeholder={form.channel === "Email" ? "client@email.com" : "+447..."}
+              className="text-sm" />
+          </div>
+        )}
+        <div>
+          <label className="text-xs text-muted-foreground mb-1 block">Subject / Summary</label>
+          <Input value={form.subject} onChange={e => set("subject", e.target.value)} placeholder="Brief summary..." className="text-sm" />
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground mb-1 block">Notes / Message</label>
+          <textarea value={form.body} onChange={e => set("body", e.target.value)} rows={3} placeholder="Full details..."
+            className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={onCancel}>Cancel</Button>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={save} disabled={saving || sending}>
+            {saving ? "Saving..." : "Save Log"}
+          </Button>
+          {canSend && (
+            <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white gap-1" onClick={sendAndLog} disabled={saving || sending}>
+              <Send className="h-3.5 w-3.5" />
+              {sending ? "Sending..." : `Send ${form.channel === "Email" ? "Email" : "SMS"} & Log`}
+            </Button>
+          )}
+        </div>
+        </div>
+        );
+        }
 
 /* ── Edit Panel ── */
 function EditPanel({ log, onDone }) {
@@ -214,7 +276,7 @@ function EditPanel({ log, onDone }) {
   );
 }
 
-export default function ClientCommsLogTab({ clientId }) {
+export default function ClientCommsLogTab({ clientId, client }) {
   const navigate = useNavigate();
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -298,7 +360,7 @@ export default function ClientCommsLogTab({ clientId }) {
       </div>
 
       {showForm && (
-        <LogForm clientId={clientId} onSave={() => { setShowForm(false); load(); }} onCancel={() => setShowForm(false)} />
+        <LogForm clientId={clientId} client={client} onSave={() => { setShowForm(false); load(); }} onCancel={() => setShowForm(false)} />
       )}
 
       {loading && <div className="text-center py-10 text-muted-foreground text-sm">Loading...</div>}
