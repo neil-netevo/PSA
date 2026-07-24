@@ -18,6 +18,7 @@ export default function CallLogSidebar({ clients = [] }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all"); // all | unknown | matched
 
   const load = async () => {
     setLoading(true);
@@ -34,8 +35,15 @@ export default function CallLogSidebar({ clients = [] }) {
 
   const clientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
+  const isUnknown = (l) => !l.client_id || l.client_id === "unknown";
+
+  const unknownCount = logs.filter(isUnknown).length;
+  const matchedCount = logs.filter(l => !isUnknown(l)).length;
+
   const filtered = logs
     .filter(l => {
+      if (statusFilter === "unknown" && !isUnknown(l)) return false;
+      if (statusFilter === "matched" && isUnknown(l)) return false;
       if (!search) return true;
       const s = search.toLowerCase();
       return (
@@ -45,9 +53,6 @@ export default function CallLogSidebar({ clients = [] }) {
         (clientMap[l.client_id]?.company_name || "").toLowerCase().includes(s)
       );
     });
-
-  const unknownCount = logs.filter(l => !l.client_id || l.client_id === "unknown").length;
-  const matchedCount = logs.filter(l => l.client_id && l.client_id !== "unknown").length;
 
   return (
     <div className="flex flex-col h-full border-l border-border bg-card">
@@ -63,21 +68,38 @@ export default function CallLogSidebar({ clients = [] }) {
           </button>
         </div>
 
-        {/* Mini stats */}
+        {/* Mini stats — click to filter */}
          <div className="grid grid-cols-3 gap-1.5 text-center">
-           <div className="rounded-lg bg-amber-50 border border-amber-100 px-2 py-1.5">
+           <button
+             onClick={() => setStatusFilter(f => f === "unknown" ? "all" : "unknown")}
+             className={`rounded-lg border px-2 py-1.5 transition-all ${statusFilter === "unknown" ? "bg-amber-100 border-amber-400 ring-1 ring-amber-400" : "bg-amber-50 border-amber-100 hover:bg-amber-100/70"}`}
+           >
              <div className="text-lg font-bold text-amber-600">{unknownCount}</div>
              <div className="text-[10px] text-muted-foreground leading-tight">Unknown</div>
-           </div>
-           <div className="rounded-lg bg-blue-50 border border-blue-100 px-2 py-1.5">
+           </button>
+           <button
+             onClick={() => setStatusFilter("all")}
+             className={`rounded-lg border px-2 py-1.5 transition-all ${statusFilter === "all" ? "bg-blue-100 border-blue-400 ring-1 ring-blue-400" : "bg-blue-50 border-blue-100 hover:bg-blue-100/70"}`}
+           >
              <div className="text-lg font-bold text-blue-600">{logs.length}</div>
              <div className="text-[10px] text-muted-foreground leading-tight">Total</div>
-           </div>
-           <div className="rounded-lg bg-green-50 border border-green-100 px-2 py-1.5">
+           </button>
+           <button
+             onClick={() => setStatusFilter(f => f === "matched" ? "all" : "matched")}
+             className={`rounded-lg border px-2 py-1.5 transition-all ${statusFilter === "matched" ? "bg-green-100 border-green-400 ring-1 ring-green-400" : "bg-green-50 border-green-100 hover:bg-green-100/70"}`}
+           >
              <div className="text-lg font-bold text-green-600">{matchedCount}</div>
              <div className="text-[10px] text-muted-foreground leading-tight">Matched</div>
-           </div>
+           </button>
          </div>
+         {statusFilter !== "all" && (
+           <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+             <span>Filtered: {statusFilter === "unknown" ? "Unknown callers" : "Matched clients"}</span>
+             <button onClick={() => setStatusFilter("all")} className="text-blue-600 hover:underline flex items-center gap-0.5">
+               <X className="h-2.5 w-2.5" /> clear
+             </button>
+           </div>
+         )}
 
         {/* Search */}
         <div className="relative">
