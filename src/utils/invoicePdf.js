@@ -193,8 +193,9 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
     const ctx = sliceCanvas.getContext('2d');
     ctx.drawImage(canvas, 0, srcY, canvas.width, sliceHeightPx, 0, 0, canvas.width, sliceHeightPx);
 
-    const sliceData = sliceCanvas.toDataURL('image/jpeg', 0.82);
-    pdf.addImage(sliceData, 'JPEG', marginSides, marginTop, imgWidth, sliceHeightMm);
+    // Pass the canvas element directly to jsPDF (avoids the "L is not a function"
+    // crash in jsPDF v4 when handing it a JPEG data-URL string).
+    pdf.addImage(sliceCanvas, 'JPEG', marginSides, marginTop, imgWidth, sliceHeightMm);
 
     // PAID watermark overlay — drawn on the PDF layer (not the canvas)
     if (isPaid) {
