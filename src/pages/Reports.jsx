@@ -241,7 +241,13 @@ export default function Reports() {
   const activityResolvedTickets = tickets.filter(t => t.resolved_date && inPeriod(t.resolved_date, range));
   const activityNewQuotes = quotes.filter(q => inPeriod(q.quote_date, range));
   const activityEposSales = filteredSales;
-  const activityNewClients = clients.filter(c => inPeriod(c.created_date, range));
+  const activityNewClients = clients.filter(c => {
+    if (!inPeriod(c.created_date, range)) return false;
+    const name = (c.company_name || "").toLowerCase();
+    if (name.includes("till") && name.includes("register")) return false;
+    if (/^till\d*\s*register$/i.test(name.trim())) return false;
+    return true;
+  });
   const activityClientMap = Object.fromEntries(clients.map(c => [c.id, c]));
   const activityNewInvoices = filteredInvoices.filter(i => !["EPOS", "Sale"].includes(i.source_type));
   const activityPayments = invoices
