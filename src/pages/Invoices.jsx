@@ -170,7 +170,7 @@ export default function Invoices() {
       }, 500);
     }
   };
-  useEffect(() => load(true), []);
+  useEffect(() => { load(true); }, []);
 
   useEffect(() => {
     const handler = (e) => {
