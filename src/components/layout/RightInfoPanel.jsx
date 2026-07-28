@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
+import { logOutboundCall } from "@/lib/logOutboundCall";
 
 function formatPhone(raw) {
   if (!raw) return raw;
@@ -518,7 +519,16 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
           <div className="space-y-1.5">
             {lastCalls.map(c => {
               const client = c.client_id && c.client_id !== "unknown" ? clients.find(cl => cl.id === c.client_id) : null;
-              const copyPhone = (e, phone) => { e.stopPropagation(); navigator.clipboard.writeText(phone); };
+              const rawPhone = c.contact_name || client?.mobile || client?.phone || "";
+              const callPhone = (e) => {
+                e.stopPropagation();
+                if (!rawPhone) return;
+                const digits = String(rawPhone).replace(/[^\d+]/g, "");
+                window.location.href = `tel:${digits}`;
+                if (client) {
+                  logOutboundCall(client.id, rawPhone, client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim());
+                }
+              };
               return (
                 <div key={c.id} className="flex items-start gap-1.5 cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
                   onDoubleClick={() => openCallDetail(c, client)}>
@@ -527,10 +537,11 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
                     <p className={`${fs.title} font-medium text-foreground truncate`}>
                       {client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : (c.contact_name || "Unknown")}
                     </p>
-                    {(c.contact_name || client?.mobile || client?.phone) && (
+                    {rawPhone && (
                       <p className={`${fs.body} text-muted-foreground cursor-pointer hover:text-primary`}
-                        onDoubleClick={(e) => copyPhone(e, c.contact_name || client?.mobile || client?.phone || "")}>
-                        {formatPhone(c.contact_name || client?.mobile || client?.phone || "")}
+                        title="Double-click to call"
+                        onDoubleClick={callPhone}>
+                        {formatPhone(rawPhone)}
                       </p>
                     )}
                     <p className={`${fs.body} text-muted-foreground`}>{c.direction} · {timeAgo(c.sent_at)}</p>
