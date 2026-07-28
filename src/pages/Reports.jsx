@@ -130,7 +130,7 @@ export default function Reports() {
     builder:        [],
     contracts:      ["contracts", "products", "clients"],
     expenses:       ["expenses", "invoices", "products", "partsorders"],
-    activity:       ["tickets", "quotes", "partsorders", "clients", "sales"],
+    activity:       ["tickets", "quotes", "partsorders", "clients", "sales", "invoices"],
   };
 
   const LOADERS = {
@@ -243,6 +243,20 @@ export default function Reports() {
   const activityEposSales = filteredSales;
   const activityNewClients = clients.filter(c => inPeriod(c.created_date, range));
   const activityClientMap = Object.fromEntries(clients.map(c => [c.id, c]));
+  const activityNewInvoices = filteredInvoices;
+  const activityPayments = invoices
+    .flatMap(inv => (inv.payments || []).map(p => ({
+      id: `${inv.id}_${p.payment_date}_${p.amount}`,
+      invoice_id: inv.id,
+      invoice_number: inv.invoice_number,
+      client_id: inv.client_id,
+      payment_date: p.payment_date,
+      amount: parseFloat(p.amount) || 0,
+      payment_type: p.payment_type || "Other",
+      invoice_status: inv.status,
+    })))
+    .filter(p => inPeriod(p.payment_date, range))
+    .sort((a, b) => new Date(b.payment_date) - new Date(a.payment_date));
 
   // Previous year data for comparison
   const prevYearInvoices = showYoYComparison && prevYearRange ? invoices.filter(i => inPeriod(i.invoice_date, prevYearRange)) : [];
@@ -517,6 +531,8 @@ export default function Reports() {
            partsOrders={filteredPartsOrders}
            newClients={activityNewClients}
            clientMap={activityClientMap}
+           newInvoices={activityNewInvoices}
+           payments={activityPayments}
            periodLabel={PERIODS.find(p => p.value === period)?.label}
          />
        )}

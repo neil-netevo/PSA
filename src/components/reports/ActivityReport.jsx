@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Ticket, CheckCircle2, FileText, Package, ShoppingCart, UserPlus,
-  ChevronDown, ChevronRight
+  Receipt, Banknote, ChevronDown, ChevronRight
 } from "lucide-react";
 
 function fmtDate(d) {
@@ -19,6 +19,8 @@ function Section({ title, icon: Icon, color, count, children, defaultOpen = true
     amber: "bg-amber-50 text-amber-600 border-amber-200",
     cyan: "bg-cyan-50 text-cyan-600 border-cyan-200",
     slate: "bg-slate-50 text-slate-600 border-slate-200",
+    indigo: "bg-indigo-50 text-indigo-600 border-indigo-200",
+    emerald: "bg-emerald-50 text-emerald-600 border-emerald-200",
   };
   return (
     <div className="bg-card border border-border rounded-xl overflow-hidden">
@@ -55,17 +57,21 @@ export default function ActivityReport({
   eposSales = [],
   partsOrders = [],
   newClients = [],
+  newInvoices = [],
+  payments = [],
   clientMap = {},
   periodLabel = "",
 }) {
   const totalEpos = eposSales.reduce((s, sale) => s + (sale.total || 0), 0);
   const totalPartsCost = partsOrders.reduce((s, po) => s + (po.total_cost || 0), 0);
   const totalQuoteValue = newQuotes.reduce((s, q) => s + (q.total || 0), 0);
+  const totalInvoiceValue = newInvoices.reduce((s, i) => s + (i.total || 0), 0);
+  const totalPayments = payments.reduce((s, p) => s + (p.amount || 0), 0);
 
   return (
     <div className="space-y-4">
       {/* Summary cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: "New Tickets", value: newTickets.length, icon: Ticket, color: "text-blue-600 bg-blue-50" },
           { label: "Resolved", value: resolvedTickets.length, icon: CheckCircle2, color: "text-green-600 bg-green-50" },
@@ -73,6 +79,8 @@ export default function ActivityReport({
           { label: "Parts Orders", value: partsOrders.length, icon: Package, color: "text-amber-600 bg-amber-50" },
           { label: "EPOS Sales", value: eposSales.length, icon: ShoppingCart, color: "text-cyan-600 bg-cyan-50" },
           { label: "New Clients", value: newClients.length, icon: UserPlus, color: "text-slate-600 bg-slate-50" },
+          { label: "New Invoices", value: newInvoices.length, icon: Receipt, color: "text-indigo-600 bg-indigo-50" },
+          { label: "Payments", value: payments.length, icon: Banknote, color: "text-emerald-600 bg-emerald-50" },
         ].map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="bg-card border border-border rounded-xl p-3 flex items-center gap-3">
             <span className={`h-9 w-9 rounded-lg flex items-center justify-center ${color}`}>
@@ -211,6 +219,68 @@ export default function ActivityReport({
                 <span className="text-xs text-muted-foreground flex-shrink-0">{fmtDate(s.created_date)}</span>
               </div>
             ))}
+          </div>
+        </Section>
+
+        {/* New Invoices */}
+        <Section title="New Invoices" icon={Receipt} color="indigo" count={newInvoices.length}
+          defaultOpen={newInvoices.length > 0}>
+          {newInvoices.length > 0 && (
+            <div className="px-4 py-2 border-b border-border flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Total invoiced value</span>
+              <span className="font-semibold text-indigo-600">£{totalInvoiceValue.toFixed(2)}</span>
+            </div>
+          )}
+          <div className="divide-y divide-border">
+            {[...newInvoices].sort((a, b) => new Date(b.invoice_date) - new Date(a.invoice_date)).map(inv => {
+              const client = clientMap[inv.client_id];
+              return (
+                <div key={inv.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40">
+                  <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0">{inv.invoice_number || "—"}</span>
+                  <div className="flex-1 min-w-0">
+                    <Link to={`/invoices/${inv.id}`} className="text-sm font-medium text-foreground hover:text-primary truncate block">
+                      {client?.company_name || "Unknown client"}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">
+                      <span className="capitalize">{inv.status}</span>{inv.source_type ? ` · ${inv.source_type}` : ""}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-foreground flex-shrink-0">£{(inv.total || 0).toFixed(2)}</span>
+                  <span className="text-xs text-muted-foreground flex-shrink-0">{fmtDate(inv.invoice_date)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+
+        {/* Payments Received */}
+        <Section title="Payments Received" icon={Banknote} color="emerald" count={payments.length}
+          defaultOpen={payments.length > 0}>
+          {payments.length > 0 && (
+            <div className="px-4 py-2 border-b border-border flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Total received</span>
+              <span className="font-semibold text-emerald-600">£{totalPayments.toFixed(2)}</span>
+            </div>
+          )}
+          <div className="divide-y divide-border">
+            {payments.map(p => {
+              const client = clientMap[p.client_id];
+              return (
+                <div key={p.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40">
+                  <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0">{p.invoice_number || "—"}</span>
+                  <div className="flex-1 min-w-0">
+                    <Link to={`/invoices/${p.invoice_id}`} className="text-sm font-medium text-foreground hover:text-primary truncate block">
+                      {client?.company_name || "Unknown client"}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">
+                      <span className="capitalize">{p.payment_type}</span>{p.invoice_status ? ` · ${p.invoice_status}` : ""}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-600 flex-shrink-0">£{(p.amount || 0).toFixed(2)}</span>
+                  <span className="text-xs text-muted-foreground flex-shrink-0">{fmtDate(p.payment_date)}</span>
+                </div>
+              );
+            })}
           </div>
         </Section>
 
