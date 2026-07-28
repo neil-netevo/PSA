@@ -243,8 +243,9 @@ export default function Reports() {
   const activityEposSales = filteredSales;
   const activityNewClients = clients.filter(c => inPeriod(c.created_date, range));
   const activityClientMap = Object.fromEntries(clients.map(c => [c.id, c]));
-  const activityNewInvoices = filteredInvoices;
+  const activityNewInvoices = filteredInvoices.filter(i => !["EPOS", "Sale"].includes(i.source_type));
   const activityPayments = invoices
+    .filter(i => !["EPOS", "Sale"].includes(i.source_type))
     .flatMap(inv => (inv.payments || []).map(p => ({
       id: `${inv.id}_${p.payment_date}_${p.amount}`,
       invoice_id: inv.id,
