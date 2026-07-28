@@ -15,6 +15,7 @@ import ProfitAndLossReport from "@/components/reports/ProfitAndLossReport";
 import TicketVolumeReport from "@/components/reports/TicketVolumeReport";
 import ScheduledReportsTab from "@/components/reports/ScheduledReportsTab";
 import CancelledInvoicesReport from "@/components/reports/CancelledInvoicesReport";
+import ActivityReport from "@/components/reports/ActivityReport";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -84,6 +85,7 @@ export default function Reports() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [partsOrders, setPartsOrders] = useState([]);
+  const [quotes, setQuotes] = useState([]);
   const [topSellerSort, setTopSellerSort] = useState("qty");
   const [topSellerView, setTopSellerView] = useState("product"); // "product" | "category"
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -128,6 +130,7 @@ export default function Reports() {
     builder:        [],
     contracts:      ["contracts", "products", "clients"],
     expenses:       ["expenses", "invoices", "products", "partsorders"],
+    activity:       ["tickets", "quotes", "partsorders", "clients", "sales"],
   };
 
   const LOADERS = {
@@ -140,6 +143,7 @@ export default function Reports() {
     products:  () => base44.entities.Product.list(),
     categories:  () => base44.entities.ProductCategory.list(),
     partsorders: () => base44.entities.PartsOrder.list(),
+    quotes:     () => base44.entities.Quote.list("-quote_date", 5000),
   };
 
   const SETTERS = {
@@ -152,6 +156,7 @@ export default function Reports() {
     products:   setProducts,
     categories:  setCategories,
     partsorders: setPartsOrders,
+    quotes:     setQuotes,
   };
 
   const loadedTabsRef = useRef({});
@@ -230,6 +235,14 @@ export default function Reports() {
     return inPeriod(dateToUse, range);
   });
   const totalPartsOrderCost = filteredPartsOrders.reduce((s, po) => s + (po.total_cost || 0), 0);
+
+  // Activity report data
+  const activityNewTickets = filteredTickets;
+  const activityResolvedTickets = tickets.filter(t => t.resolved_date && inPeriod(t.resolved_date, range));
+  const activityNewQuotes = quotes.filter(q => inPeriod(q.quote_date, range));
+  const activityEposSales = filteredSales;
+  const activityNewClients = clients.filter(c => inPeriod(c.created_date, range));
+  const activityClientMap = Object.fromEntries(clients.map(c => [c.id, c]));
 
   // Previous year data for comparison
   const prevYearInvoices = showYoYComparison && prevYearRange ? invoices.filter(i => inPeriod(i.invoice_date, prevYearRange)) : [];
@@ -451,7 +464,7 @@ export default function Reports() {
        </div>
 
       <div className="flex gap-1 border-b border-border overflow-x-auto">
-         {[["overview", "Overview"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales - Inv"], ["salespaid", "Sales - Paid"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["ticketvolume", "Ticket Volume"], ["pnl", "💰 P&L"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["writeoffs", "Write-offs"], ["cancelled", "❌ Cancelled Invoices"], ["security", "🔵 Security & Backup"], ["scheduled", "⏰ Scheduled"]].map(([k, l]) => (
+         {[["overview", "Overview"], ["activity", "📊 Activity"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales - Inv"], ["salespaid", "Sales - Paid"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["ticketvolume", "Ticket Volume"], ["pnl", "💰 P&L"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["writeoffs", "Write-offs"], ["cancelled", "❌ Cancelled Invoices"], ["security", "🔵 Security & Backup"], ["scheduled", "⏰ Scheduled"]].map(([k, l]) => (
            <button key={k} onClick={() => setTab(k)}
              className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
          ))}
@@ -495,6 +508,18 @@ export default function Reports() {
        )}
 
        {!tabLoading && tab === "managed" && <ManagedClientReport />}
+       {!tabLoading && tab === "activity" && (
+         <ActivityReport
+           newTickets={activityNewTickets}
+           resolvedTickets={activityResolvedTickets}
+           newQuotes={activityNewQuotes}
+           eposSales={activityEposSales}
+           partsOrders={filteredPartsOrders}
+           newClients={activityNewClients}
+           clientMap={activityClientMap}
+           periodLabel={PERIODS.find(p => p.value === period)?.label}
+         />
+       )}
        {!tabLoading && tab === "builder" && <ReportGenerator />}
        {!tabLoading && tab === "contracts" && <ContractPerformanceReport contracts={contracts} products={products} clients={clients} />}
 
