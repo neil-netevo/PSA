@@ -240,8 +240,8 @@ export default function PartsOrderList() {
           return (
             <Card key={order.id} className="p-4">
               {/* Header */}
-              <div className="flex justify-between items-start mb-3">
-                <div>
+              <div className="flex justify-between items-start mb-3 gap-2">
+                <div className="min-w-0 flex-1">
                   <h3 className="font-semibold text-lg">{order.order_number}</h3>
                   <p className="text-xs text-muted-foreground">
                     Created {new Date(order.created_date).toLocaleDateString('en-GB')}
@@ -249,7 +249,7 @@ export default function PartsOrderList() {
                     {order.received_date && ` · Received ${new Date(order.received_date + 'T00:00:00').toLocaleDateString('en-GB')}`}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-shrink-0">
                   <span className={`px-2 py-1 rounded text-xs font-medium ${STATUS_COLORS[order.status] || STATUS_COLORS.draft}`}>
                     {(order.status || 'draft').charAt(0).toUpperCase() + (order.status || 'draft').slice(1)}
                   </span>

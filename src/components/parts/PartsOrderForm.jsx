@@ -140,7 +140,7 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <Card className="w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <div className="flex justify-between items-center mb-4">
           <div>
             <h2 className="text-xl font-bold">Parts Order {order?.order_number}</h2>
