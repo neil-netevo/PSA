@@ -206,19 +206,37 @@ export default function ActivityReport({
             </div>
           )}
           <div className="divide-y divide-border">
-            {[...eposSales].sort((a, b) => new Date(b.created_date) - new Date(a.created_date)).map(s => (
-              <div key={s.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40">
-                <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0">{s.sale_number || "—"}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{s.client_name || "Walk-in sale"}</p>
-                  <p className="text-xs text-muted-foreground">
-                    <span className="capitalize">{s.status}</span> · {s.payment_type || "—"}{s.served_by ? ` · ${s.served_by}` : ""}
-                  </p>
+            {[...eposSales].sort((a, b) => new Date(b.created_date) - new Date(a.created_date)).map(s => {
+              const items = s.items || [];
+              const itemCount = items.reduce((sum, it) => sum + (it.qty || it.quantity || 1), 0);
+              const firstItem = items[0];
+              const itemSummary = items.length === 0
+                ? "No items"
+                : items.length === 1
+                  ? (firstItem.name || firstItem.description || "Item")
+                  : `${firstItem?.name || firstItem?.description || "Item"} +${items.length - 1} more`;
+              return (
+                <div key={s.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40">
+                  <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0">{s.sale_number || "—"}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{s.client_name || "Walk-in sale"}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {itemSummary}{itemCount > 0 ? ` · ${itemCount} item${itemCount === 1 ? "" : "s"}` : ""}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      <span className="capitalize">{s.status}</span> · {s.payment_type || "—"}{s.served_by ? ` · ${s.served_by}` : ""}
+                    </p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-xs font-semibold text-foreground">£{(s.total || 0).toFixed(2)}</p>
+                    {s.subtotal != null && s.total != null && s.subtotal !== s.total && (
+                      <p className="text-xs text-muted-foreground">inc. £{((s.total || 0) - (s.subtotal || 0)).toFixed(2)} VAT</p>
+                    )}
+                  </div>
+                  <span className="text-xs text-muted-foreground flex-shrink-0">{fmtDate(s.created_date)}</span>
                 </div>
-                <span className="text-xs font-semibold text-foreground flex-shrink-0">£{(s.total || 0).toFixed(2)}</span>
-                <span className="text-xs text-muted-foreground flex-shrink-0">{fmtDate(s.created_date)}</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Section>
 
@@ -234,6 +252,9 @@ export default function ActivityReport({
           <div className="divide-y divide-border">
             {[...newInvoices].sort((a, b) => new Date(b.invoice_date) - new Date(a.invoice_date)).map(inv => {
               const client = clientMap[inv.client_id];
+              const itemCount = (inv.items || []).reduce((sum, it) => sum + (it.qty || it.quantity || 1), 0);
+              const amountPaid = inv.amount_paid || 0;
+              const outstanding = (inv.total || 0) - amountPaid;
               return (
                 <div key={inv.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40">
                   <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0">{inv.invoice_number || "—"}</span>
@@ -241,11 +262,22 @@ export default function ActivityReport({
                     <Link to={`/invoices/${inv.id}`} className="text-sm font-medium text-foreground hover:text-primary truncate block">
                       {client?.company_name || "Unknown client"}
                     </Link>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {itemCount} line item{itemCount === 1 ? "" : "s"}{(inv.items || []).length > 0 ? ` · ${(inv.items || []).slice(0, 2).map(i => i.name || i.description).filter(Boolean).join(", ")}${(inv.items || []).length > 2 ? "…" : ""}` : ""}
+                    </p>
                     <p className="text-xs text-muted-foreground">
-                      <span className="capitalize">{inv.status}</span>{inv.source_type ? ` · ${inv.source_type}` : ""}
+                      <span className="capitalize">{inv.status}</span>{inv.source_type ? ` · ${inv.source_type}` : ""}{inv.payment_terms ? ` · ${inv.payment_terms}` : ""}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-foreground flex-shrink-0">£{(inv.total || 0).toFixed(2)}</span>
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-xs font-semibold text-foreground">£{(inv.total || 0).toFixed(2)}</p>
+                    {amountPaid > 0 && outstanding > 0 && (
+                      <p className="text-xs text-amber-600">£{outstanding.toFixed(2)} due</p>
+                    )}
+                    {amountPaid > 0 && outstanding <= 0 && (
+                      <p className="text-xs text-green-600">Paid</p>
+                    )}
+                  </div>
                   <span className="text-xs text-muted-foreground flex-shrink-0">{fmtDate(inv.invoice_date)}</span>
                 </div>
               );
