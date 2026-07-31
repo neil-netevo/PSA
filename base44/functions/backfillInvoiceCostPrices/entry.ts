@@ -30,8 +30,8 @@ Deno.serve(async (req) => {
       if (!inv.items || inv.items.length === 0) continue;
       let changed = false;
       const newItems = inv.items.map(item => {
-        // Skip if cost_price already set and non-null
-        if (item.cost_price != null) return item;
+        // Skip only if a positive cost price is already set (0 means "not entered")
+        if (item.cost_price != null && item.cost_price > 0) return item;
 
         let costPrice = null;
         let productId = item.product_id || null;

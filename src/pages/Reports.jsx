@@ -399,7 +399,7 @@ export default function Reports() {
   // Profitability by Client (revenue minus invoice line item costs and recorded expenses)
   const getInvCogs = (inv) => (inv.items || []).reduce((s, item) => {
     const qty = item.qty || item.quantity || 1;
-    const unitCost = item.cost_price ?? products.find(p => p.id === item.product_id)?.cost_price ?? 0;
+    const unitCost = item.cost_price || products.find(p => p.id === item.product_id)?.cost_price || 0;
     return s + unitCost * qty;
   }, 0);
 
@@ -1388,7 +1388,7 @@ export default function Reports() {
         filteredInvoices.forEach(inv => {
           (inv.items || []).forEach(item => {
             const prod = item.product_id ? products.find(p => p.id === item.product_id) : null;
-            const unitCost = item.cost_price ?? prod?.cost_price ?? 0;
+            const unitCost = item.cost_price || prod?.cost_price || 0;
             if (!unitCost) return;
             const qty = item.qty || item.quantity || 1;
             const lineCost = unitCost * qty;

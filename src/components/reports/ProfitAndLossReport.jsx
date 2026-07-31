@@ -53,8 +53,8 @@ function getInvCogs(inv, products) {
   let cost = 0;
   (inv.items || []).forEach(item => {
     const qty = item.qty || item.quantity || 1;
-    // Prefer cost price stored on the line item itself, fall back to product catalogue
-    const unitCost = item.cost_price ?? products.find(p => p.id === item.product_id)?.cost_price ?? 0;
+    // Prefer cost price stored on the line item; fall back to product catalogue (treat 0 as "not entered")
+    const unitCost = item.cost_price || products.find(p => p.id === item.product_id)?.cost_price || 0;
     cost += unitCost * qty;
   });
   return cost;
@@ -673,7 +673,7 @@ function InvoiceLineBreakdown({ inv, products, showVatInc }) {
     const prod = products.find(p => p.id === item.product_id);
     const qty = item.qty || item.quantity || 1;
     const lineRevenue = (item.unit_price || item.price || 0) * qty;
-    const lineCost = prod?.cost_price ? prod.cost_price * qty : 0;
+    const lineCost = (item.cost_price || prod?.cost_price || 0) * qty;
     const lineProfit = lineRevenue - lineCost;
     const lineMargin = lineRevenue > 0 ? (lineProfit / lineRevenue * 100) : 0;
     return { i, name: item.description || item.name || prod?.name || "Item", qty, lineRevenue, lineCost, lineProfit, lineMargin };
