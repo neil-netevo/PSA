@@ -238,7 +238,7 @@ export default function PartsOrderList() {
           const lines = orderLines[order.id] || [];
 
           return (
-            <Card key={order.id} className="p-4">
+            <Card key={order.id} className="p-4 min-w-0 overflow-hidden">
               {/* Header */}
               <div className="flex justify-between items-start mb-3 gap-2">
                 <div className="min-w-0 flex-1">
@@ -273,9 +273,9 @@ export default function PartsOrderList() {
               </div>
 
               {/* Status stepper */}
-              <div className="flex items-start mb-3">
+              <div className="flex items-start mb-3 overflow-x-auto min-w-0">
                 {STATUS_STEPS.map((step, idx) => (
-                  <div key={step} className="flex items-start flex-1">
+                  <div key={step} className="flex items-start flex-1 min-w-0">
                     <div className="flex flex-col items-center gap-1">
                       <button
                         onClick={() => updateOrderStatus(order.id, step)}
@@ -291,7 +291,7 @@ export default function PartsOrderList() {
                       <span className="text-[10px] text-muted-foreground capitalize">{step}</span>
                     </div>
                     {idx < STATUS_STEPS.length - 1 && (
-                      <div className={`flex-1 h-1 mx-1 mt-4 rounded ${idx < currentStatusIdx ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'}`} />
+                      <div className={`flex-1 h-1 mx-1 mt-4 rounded min-w-0 ${idx < currentStatusIdx ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'}`} />
                     )}
                   </div>
                 ))}
