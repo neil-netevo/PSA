@@ -2,9 +2,10 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Pencil, TicketCheck, Send } from "lucide-react";
+import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Pencil, TicketCheck, Send, Trash2 } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
 
 const CHANNEL_ICONS = {
   Email: Mail,
@@ -278,6 +279,9 @@ function EditPanel({ log, onDone }) {
 
 export default function ClientCommsLogTab({ clientId, client }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const isUnknownClient = client?.company_name === "Unknown Client";
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -286,6 +290,8 @@ export default function ClientCommsLogTab({ clientId, client }) {
   const [reassigningId, setReassigningId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [creatingTicketId, setCreatingTicketId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -332,6 +338,32 @@ export default function ClientCommsLogTab({ clientId, client }) {
     }
   };
 
+  const deleteLog = async (logId) => {
+    if (!confirm("Delete this communication entry? This cannot be undone.")) return;
+    setDeletingId(logId);
+    try {
+      await base44.entities.ClientCommsLog.delete(logId);
+      setLogs(prev => prev.filter(l => l.id !== logId));
+    } catch (e) {
+      alert("Failed to delete: " + (e.message || e));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const bulkDeleteUnknown = async () => {
+    if (!confirm(`Delete ALL ${logs.length} communications for Unknown Client? This cannot be undone.`)) return;
+    setBulkDeleting(true);
+    try {
+      await base44.entities.ClientCommsLog.deleteMany({ client_id: clientId });
+      setLogs([]);
+    } catch (e) {
+      alert("Failed to bulk delete: " + (e.message || e));
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
   const filtered = channelFilter === "All" ? logs : logs.filter(l => l.channel === channelFilter);
 
   const fmt = (iso) => {
@@ -354,9 +386,17 @@ export default function ClientCommsLogTab({ clientId, client }) {
             </button>
           ))}
         </div>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1" onClick={() => setShowForm(true)}>
-          <Plus className="h-3.5 w-3.5" /> Log Communication
-        </Button>
+        <div className="flex items-center gap-2">
+          {isAdmin && isUnknownClient && logs.length > 0 && (
+            <Button size="sm" variant="destructive" className="gap-1" onClick={bulkDeleteUnknown} disabled={bulkDeleting}>
+              <Trash2 className="h-3.5 w-3.5" />
+              {bulkDeleting ? "Deleting..." : "Delete All"}
+            </Button>
+          )}
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1" onClick={() => setShowForm(true)}>
+            <Plus className="h-3.5 w-3.5" /> Log Communication
+          </Button>
+        </div>
       </div>
 
       {showForm && (
@@ -457,6 +497,15 @@ export default function ClientCommsLogTab({ clientId, client }) {
                             className="text-xs text-green-600 hover:underline flex items-center gap-1 disabled:opacity-50">
                             <TicketCheck className="h-3 w-3" />
                             {creatingTicketId === log.id ? "Creating..." : "New Ticket"}
+                          </button>
+                        )}
+                        {isAdmin && (
+                          <button
+                            onClick={() => deleteLog(log.id)}
+                            disabled={deletingId === log.id}
+                            className="text-xs text-red-600 hover:underline flex items-center gap-1 disabled:opacity-50">
+                            <Trash2 className="h-3 w-3" />
+                            {deletingId === log.id ? "Deleting..." : "Delete"}
                           </button>
                         )}
                       </div>
