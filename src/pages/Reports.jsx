@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { BarChart2, TrendingUp, ShoppingCart, Ticket, DollarSign, LineChart, AlertCircle } from "lucide-react";
+import { BarChart2, TrendingUp, ShoppingCart, Ticket, DollarSign, LineChart, AlertCircle, Printer } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart as LineChartRecharts, Line } from "recharts";
 import ReportGenerator from "@/components/reports/ReportGenerator";
 import ManagedClientReport from "@/components/reports/ManagedClientReport";
@@ -433,7 +433,7 @@ export default function Reports() {
   if (loading && tabLoading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" /></div>;
 
   return (
-    <div className="p-6 space-y-6 pb-32">
+    <div className="p-6 space-y-6 pb-32 printable-report">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-primary" /> Reports</h1>
         <div className="flex items-center gap-3 flex-wrap">
@@ -448,7 +448,14 @@ export default function Reports() {
             <span>Compare to Last Year</span>
           </label>
           {tabLoading && <div className="animate-spin h-4 w-4 border-b-2 border-primary rounded-full" />}
-          <div className="flex gap-1 flex-wrap">
+          <button
+            onClick={() => window.print()}
+            className="text-xs px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted transition-colors font-medium text-foreground flex items-center gap-1.5 print:hidden"
+            title="Print or save as PDF"
+          >
+            <Printer className="h-3.5 w-3.5" /> Print / PDF
+          </button>
+          <div className="flex gap-1 flex-wrap print:hidden">
             {PERIODS.map(p => (
               <button key={p.value} onClick={() => setPeriod(p.value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${period === p.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
