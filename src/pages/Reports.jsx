@@ -436,7 +436,7 @@ export default function Reports() {
     <div className="p-6 space-y-6 pb-32 printable-report">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><BarChart2 className="h-6 w-6 text-primary" /> Reports</h1>
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-3 flex-wrap print:hidden">
           <button
             onClick={toggleVat}
             className="text-xs px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted transition-colors font-medium text-muted-foreground"
@@ -491,7 +491,7 @@ export default function Reports() {
          ))}
        </div>
 
-      <div className="flex gap-1 border-b border-border overflow-x-auto">
+      <div className="flex gap-1 border-b border-border overflow-x-auto print:hidden">
          {[["overview", "Overview"], ["activity", "📊 Activity"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales - Inv"], ["salespaid", "Sales - Paid"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["ticketvolume", "Ticket Volume"], ["pnl", "💰 P&L"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["writeoffs", "Write-offs"], ["cancelled", "❌ Cancelled Invoices"], ["security", "🔵 Security & Backup"], ["scheduled", "⏰ Scheduled"]].map(([k, l]) => (
            <button key={k} onClick={() => setTab(k)}
              className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>

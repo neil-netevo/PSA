@@ -59,15 +59,11 @@
 
 /* Print styles for Reports page */
 @media print {
-  /* Hide app shell chrome */
-  .no-print, .no-print * { display: none !important; }
-  /* Show only the report content area, full width */
-  body * { visibility: hidden; }
-  .printable-report, .printable-report * { visibility: visible; }
-  .printable-report { position: absolute; left: 0; top: 0; width: 100%; padding: 0 !important; }
   /* Ensure colors/backgrounds render in PDF */
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   @page { margin: 1cm; }
+  /* Report content fills the page */
+  .printable-report { padding: 0 !important; }
 }
 
 /* Fix ReactQuill inside Dialog — ensure toolbar clicks register */

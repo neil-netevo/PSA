@@ -413,10 +413,10 @@ export default function AppLayout() {
   }, [theme]);
 
   return (
-    <div className="flex h-screen w-screen bg-background text-foreground overflow-hidden">
+    <div className="flex h-screen w-screen bg-background text-foreground overflow-hidden print:block print:h-auto print:overflow-visible">
       {/* Sidebar */}
       <aside
-        className="flex flex-col bg-card border-r border-border relative flex-shrink-0"
+        className="flex flex-col bg-card border-r border-border relative flex-shrink-0 print:hidden"
         style={{ width: collapsed ? COLLAPSED_WIDTH : sidebarWidth, transition: isResizing.current ? "none" : "width 0.3s" }}
       >
         <div className="flex items-center justify-between px-3 py-4 border-b border-border">
@@ -530,9 +530,9 @@ export default function AppLayout() {
       </aside>
 
       {/* Main Content + Right Panel */}
-      <div className="flex-1 flex overflow-hidden min-w-0">
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-        <header className="bg-card border-b border-border px-4 py-2 flex items-center gap-3">
+      <div className="flex-1 flex overflow-hidden min-w-0 print:block print:overflow-visible">
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0 print:block print:overflow-visible">
+        <header className="bg-card border-b border-border px-4 py-2 flex items-center gap-3 print:hidden">
           <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={goBack} disabled={!canGoBack} title="Go back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -591,7 +591,7 @@ export default function AppLayout() {
             </Button>
           </div>
         </header>
-        <main className={`flex-1 overflow-y-auto bg-background relative ${hasWindows ? "pb-[38px]" : ""}`}>
+        <main className={`flex-1 overflow-y-auto bg-background relative print:overflow-visible print:h-auto ${hasWindows ? "pb-[38px]" : ""}`}>
           {pageLoading && (
             <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-50">
               <div className="flex flex-col items-center gap-3">
@@ -604,11 +604,11 @@ export default function AppLayout() {
         </main>
         <RecordWindowManager />
       </div>
-      <RightInfoPanel clients={clients} currentUser={currentUser} width={rightPanelWidth} onResizeStart={handleRightResizeStart} />
+      <div className="print:hidden"><RightInfoPanel clients={clients} currentUser={currentUser} width={rightPanelWidth} onResizeStart={handleRightResizeStart} /></div>
       </div>
-      <TicketWindowManager clients={clients} />
-      <CLIPopup clients={clients} />
-      <InternalChat currentUser={currentUser} chatPermission={chatEnabled} />
+      <div className="print:hidden"><TicketWindowManager clients={clients} /></div>
+      <div className="print:hidden"><CLIPopup clients={clients} /></div>
+      <div className="print:hidden"><InternalChat currentUser={currentUser} chatPermission={chatEnabled} /></div>
     </div>
   );
 }
