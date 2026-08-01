@@ -221,6 +221,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                     </div>
                   </div>
                 </th>
+                <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-28">Cost Price</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-20">VAT %</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-20">Total</th>
                 <th className="w-8" />
@@ -247,6 +248,10 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                           ? +((parseFloat(row.unit_price || 0)) * (1 + (parseFloat(row.vat_rate ?? 20) / 100))).toFixed(2)
                           : (row.unit_price || 0)}
                         onChange={e => update(i, "unit_price", e.target.value)}
+                        className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                    </td>
+                    <td className="pr-2 py-1.5">
+                      <input type="number" min="0" step="0.01" value={row.cost_price || 0} onChange={e => update(i, "cost_price", parseFloat(e.target.value) || 0)}
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
                     </td>
                     <td className="pr-2 py-1.5">
