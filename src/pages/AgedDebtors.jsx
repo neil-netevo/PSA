@@ -191,7 +191,8 @@ export default function AgedDebtors() {
             ) : sorted.map((row) => (
               <tr
                 key={row.id}
-                className={`border-b border-border hover:bg-muted/50 ${row.days_overdue > 30 ? "bg-red-50/50 dark:bg-red-950/10" : ""} ${selected.includes(row.id) ? "bg-orange-50/40" : ""}`}
+                onDoubleClick={() => navigate(`/invoices/${row.id}`)}
+                className={`border-b border-border hover:bg-muted/50 cursor-pointer ${row.days_overdue > 30 ? "bg-red-50/50 dark:bg-red-950/10" : ""} ${selected.includes(row.id) ? "bg-orange-50/40" : ""}`}
               >
                 {canBulkAmend && (
                   <td className="px-4 py-2.5" onClick={e => e.stopPropagation()}>
@@ -203,8 +204,8 @@ export default function AgedDebtors() {
                     />
                   </td>
                 )}
-                <td className="px-4 py-2.5 font-medium cursor-pointer" onClick={() => navigate(`/clients/${row.client_id}`)}>{row.client_name}</td>
-                <td className="px-4 py-2.5 font-mono text-xs cursor-pointer" onClick={() => navigate(`/clients/${row.client_id}`)}>{row.invoice_number}</td>
+                <td className="px-4 py-2.5 font-medium cursor-pointer" onClick={e => { e.stopPropagation(); navigate(`/clients/${row.client_id}`); }}>{row.client_name}</td>
+                <td className="px-4 py-2.5 font-mono text-xs">{row.invoice_number}</td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.invoice_date}</td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.due_date || "-"}</td>
                 <td className="px-4 py-2.5">

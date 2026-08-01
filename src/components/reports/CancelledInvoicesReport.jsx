@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { formatDate } from "@/lib/utils";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function CancelledInvoicesReport() {
+  const navigate = useNavigate();
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState({});
   const [loading, setLoading] = useState(true);
@@ -123,7 +125,7 @@ export default function CancelledInvoicesReport() {
               {filtered.map(inv => {
                 const lost = Math.max(0, (inv.total || 0) - (inv.amount_paid || 0));
                 return (
-                  <tr key={inv.id} className="border-b border-border hover:bg-muted/40">
+                  <tr key={inv.id} onDoubleClick={() => navigate(`/invoices/${inv.id}`)} className="border-b border-border hover:bg-muted/40 cursor-pointer">
                     <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">{inv.invoice_number || "—"}</td>
                     <td className="px-4 py-3 text-foreground">{clients[inv.client_id] || "—"}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(inv.invoice_date)}</td>

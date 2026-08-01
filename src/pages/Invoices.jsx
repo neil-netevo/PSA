@@ -710,7 +710,7 @@ export default function Invoices() {
               : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No invoices found</td></tr>
                 : filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(inv => (
                   <tr key={inv.id}
-                   onClick={() => navigate(`/invoices/${inv.id}`)}
+                   onDoubleClick={() => navigate(`/invoices/${inv.id}`)}
                    className={`border-b border-border hover:bg-muted/50 transition-colors cursor-pointer ${selected.includes(inv.id) ? "bg-primary/10 dark:bg-primary/10" : ""}`}>
                      <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelect(inv.id); }}>
                        <input type="checkbox" checked={selected.includes(inv.id)} onChange={() => toggleSelect(inv.id)} className="rounded" />
