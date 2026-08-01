@@ -661,11 +661,22 @@ export default function InvoiceDetail() {
                     </div>
                     {invoice.items.map((item, idx) => (
                       <div key={idx} className="grid grid-cols-12 gap-2 text-sm">
-                        <div className="col-span-6 text-foreground"
-                          onDoubleClick={() => item.product_id && navigate(`/products/${item.product_id}`)}
-                          title={item.product_id ? "Double-click to open product" : ""}
-                          style={item.product_id ? { cursor: "pointer" } : undefined}>
-                          <div className={`font-medium ${item.product_id ? "underline decoration-dotted hover:text-primary" : ""}`}>{item.description || item.name}</div>
+                        <div className="col-span-6 text-foreground cursor-pointer"
+                          onDoubleClick={async () => {
+                            const name = item.description || item.name;
+                            if (item.product_id) { navigate(`/products/${item.product_id}`); return; }
+                            if (!name) return;
+                            try {
+                              const matches = await base44.entities.Product.filter({ name });
+                              if (matches.length > 0) { navigate(`/products/${matches[0].id}`); return; }
+                              navigate(`/products?search=${encodeURIComponent(name)}`);
+                            } catch (_) {
+                              navigate(`/products?search=${encodeURIComponent(name)}`);
+                            }
+                          }}
+                          title="Double-click to open product"
+                          style={{ cursor: "pointer" }}>
+                          <div className="font-medium underline decoration-dotted hover:text-primary">{item.description || item.name}</div>
                           {item.short_description && <div className="text-xs text-muted-foreground mt-0.5 italic">{item.short_description}</div>}
                           {item.notes && <div className="text-xs text-muted-foreground mt-0.5 prose prose-xs max-w-none pointer-events-none" dangerouslySetInnerHTML={{ __html: item.notes }} />}
                         </div>

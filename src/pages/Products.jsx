@@ -63,7 +63,10 @@ export default function Products() {
   const [browserViewMode, setBrowserViewMode] = useState(savedFilters.browserViewMode || "tiles");
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [search, setSearch] = useState(savedFilters.search || "");
+  const [search, setSearch] = useState(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get("search") || savedFilters.search || "";
+  });
   const [catFilter, setCatFilter] = useState(savedFilters.catFilter || "All");
   const [typeFilter, setTypeFilter] = useState(savedFilters.typeFilter || "All");
   const [sortField, setSortField] = useState(savedFilters.sortField || "name");
