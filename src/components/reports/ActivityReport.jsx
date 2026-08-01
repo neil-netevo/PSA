@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Ticket, CheckCircle2, FileText, Package, ShoppingCart, UserPlus,
   Receipt, Banknote, ChevronDown, ChevronRight
@@ -62,6 +62,7 @@ export default function ActivityReport({
   clientMap = {},
   periodLabel = "",
 }) {
+  const navigate = useNavigate();
   const totalEpos = eposSales.reduce((s, sale) => s + (sale.total || 0), 0);
   const totalPartsCost = partsOrders.reduce((s, po) => s + (po.total_cost || 0), 0);
   const totalQuoteValue = newQuotes.reduce((s, q) => s + (q.total || 0), 0);
@@ -256,12 +257,12 @@ export default function ActivityReport({
               const amountPaid = inv.amount_paid || 0;
               const outstanding = (inv.total || 0) - amountPaid;
               return (
-                <div key={inv.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40">
+                <div key={inv.id} onDoubleClick={() => navigate(`/invoices/${inv.id}`)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40 cursor-pointer">
                   <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0">{inv.invoice_number || "—"}</span>
                   <div className="flex-1 min-w-0">
-                    <Link to={`/invoices/${inv.id}`} className="text-sm font-medium text-foreground hover:text-primary truncate block">
+                    <span className="text-sm font-medium text-foreground truncate block">
                       {client?.company_name || "Unknown client"}
-                    </Link>
+                    </span>
                     <p className="text-xs text-muted-foreground truncate">
                       {itemCount} line item{itemCount === 1 ? "" : "s"}{(inv.items || []).length > 0 ? ` · ${(inv.items || []).slice(0, 2).map(i => i.name || i.description).filter(Boolean).join(", ")}${(inv.items || []).length > 2 ? "…" : ""}` : ""}
                     </p>
@@ -298,12 +299,12 @@ export default function ActivityReport({
             {payments.map(p => {
               const client = clientMap[p.client_id];
               return (
-                <div key={p.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40">
+                <div key={p.id} onDoubleClick={() => navigate(`/invoices/${p.invoice_id}`)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40 cursor-pointer">
                   <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0">{p.invoice_number || "—"}</span>
                   <div className="flex-1 min-w-0">
-                    <Link to={`/invoices/${p.invoice_id}`} className="text-sm font-medium text-foreground hover:text-primary truncate block">
+                    <span className="text-sm font-medium text-foreground truncate block">
                       {client?.company_name || "Unknown client"}
-                    </Link>
+                    </span>
                     <p className="text-xs text-muted-foreground">
                       <span className="capitalize">{p.payment_type}</span>{p.invoice_status ? ` · ${p.invoice_status}` : ""}
                     </p>

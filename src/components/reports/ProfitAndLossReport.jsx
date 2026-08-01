@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, Legend, CartesianGrid, ReferenceLine
@@ -146,6 +147,7 @@ function getPartsOrderCost(partsOrders, range) {
 }
 
 export default function ProfitAndLossReport({ invoices, products, showVatInc, partsOrders = [] }) {
+  const navigate = useNavigate();
   const [viewMode, setViewMode] = useState("summary");
   const [period, setPeriod] = useState("year");
   const [customFrom, setCustomFrom] = useState("");
@@ -393,7 +395,8 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                   {sortedRows.map(({ inv, revenue, cost, profit, margin, type }) => (
                     <>
                       <tr key={inv.id} className={`border-b border-border hover:bg-muted/40 cursor-pointer ${expandedInv === inv.id ? "bg-muted/30" : ""}`}
-                        onClick={() => setExpandedInv(expandedInv === inv.id ? null : inv.id)}>
+                        onClick={() => setExpandedInv(expandedInv === inv.id ? null : inv.id)}
+                        onDoubleClick={() => navigate(`/invoices/${inv.id}`)}>
                         <td className="px-4 py-2.5 font-medium text-foreground">{inv.invoice_number || inv.id?.slice(0,8)}</td>
                         <td className="px-4 py-2.5 text-muted-foreground">{inv.invoice_date ? new Date(inv.invoice_date).toLocaleDateString("en-GB") : "—"}</td>
                         <td className="px-4 py-2.5 text-foreground max-w-[160px] truncate">{inv.client_name || "—"}</td>
