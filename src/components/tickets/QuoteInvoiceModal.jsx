@@ -50,6 +50,8 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
           quantity: item.quantity || 1,
           unit_price: item.unit_price || 0,
           vat_rate: 20,
+          cost_price_ex_vat: Number(item.cost_price_ex_vat) || 0,
+          product_id: item.product_id || "",
           category: categoriseItem(item, section),
         });
       });
@@ -135,6 +137,8 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
           qty: i.quantity,
           price: i.unit_price,
           vat_rate: i.vat_rate,
+          cost_price: Number(i.cost_price_ex_vat) || 0,
+          product_id: i.product_id || "",
         }));
 
         const invoice = await base44.entities.Invoice.create({

@@ -265,12 +265,15 @@ export default function EPOS() {
       const netPrice = (storedVatRate === 0 && showVatInclusive)
         ? i.price / 1.2  // default 20% back-calculation for display; actual saved to invoice as paid total
         : i.price;
+      const prod = products.find(p => p.id === i.product_id);
       return {
         description: i.name,
         quantity: i.qty,
         unit_price: i.price,  // keep as stored (inc or ex VAT)
         vat_rate: storedVatRate,
         total: i.price * i.qty,
+        product_id: i.product_id || "",
+        cost_price: prod ? (Number(prod.cost_price) || 0) : 0,
       };
     });
 

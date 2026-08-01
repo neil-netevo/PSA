@@ -101,6 +101,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
             vat_rate: parseFloat(item.vat_rate ?? 20) || 20,
             product_id: item.product_id || null,
             product_type: item.product_type || "",
+            cost_price: parseFloat(item.cost_price) || 0,
           }));
           setForm(f => ({ ...f, line_items: snapshot }));
         }
@@ -148,6 +149,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
       vat_rate: product.vat_rate || 20,
       product_id: product.id,
       product_type: product.product_type || "Physical",
+      cost_price: parseFloat(product.cost_price) || 0,
     };
     set('line_items', [...form.line_items, newItem]);
     setShowProductPicker(false);
@@ -174,6 +176,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
         vat_rate: parseFloat(item.vat_rate ?? 20) || 20,
         product_id: item.product_id || null,
         product_type: item.product_type || "",
+        cost_price: parseFloat(item.cost_price) || 0,
       }));
       set('line_items', snapshot);
       if (!form.invoice_notes && inv.notes) set('invoice_notes', inv.notes);

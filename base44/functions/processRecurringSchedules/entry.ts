@@ -99,6 +99,7 @@ Deno.serve(async (req) => {
               ...item,
               price: parseFloat(prod.sell_price) || item.price,
               vat_rate: parseFloat(prod.vat_rate) ?? item.vat_rate,
+              cost_price: parseFloat(prod.cost_price) || item.cost_price || 0,
             };
           }
           return item;

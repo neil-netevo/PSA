@@ -48,6 +48,7 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
     const totalInc = parseFloat((totalEx * 1.2).toFixed(2));
     const item = {
       id: `i${Math.random().toString(36).slice(2, 8)}`,
+      product_id: p.id,
       name: p.name || "",
       description: p.short_description || p.description || "",
       tech_specs: p.specs || "",
