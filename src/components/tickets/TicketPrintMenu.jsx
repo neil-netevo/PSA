@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Printer, ChevronDown } from "lucide-react";
+import { Printer, ChevronDown, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
+import TicketDetailPrintModal from "@/components/tickets/TicketDetailPrintModal";
 
 const PRINT_OPTIONS = [
+{ key: "details", label: "Ticket Details (select sections)..." },
 { key: "receipt", label: "Ticket Receipt" },
 { key: "label", label: "Ticket Label" },
 { key: "intake", label: "Intake Form" },
@@ -179,12 +181,14 @@ export async function resolveTicketPrintData(ticket, clientsOrClient) {
  *   size         - "sm" | "xs" (default "sm")
  *   iconOnly     - if true, show only printer icon (no label/chevron)
  */
-export default function TicketPrintMenu({ ticket, clients, size = "sm", iconOnly = false }) {
+export default function TicketPrintMenu({ ticket, clients, asset = null, linkedInvoices = [], size = "sm", iconOnly = false }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
 
   const handlePrint = async (type) => {
     setOpen(false);
+    if (type === "details") { setShowDetailsModal(true); return; }
     setLoading(true);
     const { client, asset } = await resolveTicketPrintData(ticket, clients);
     await printTicketDocument(type, ticket, client, asset);
@@ -212,20 +216,30 @@ export default function TicketPrintMenu({ ticket, clients, size = "sm", iconOnly
 
       {open &&
       <div
-        className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg z-50 min-w-[160px] py-1"
+        className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg z-50 min-w-[200px] py-1"
         onMouseLeave={() => setOpen(false)}>
-        
+
           {PRINT_OPTIONS.map((opt) =>
         <button
           key={opt.key}
           onClick={() => handlePrint(opt.key)}
-          className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors">
-          
+          className={`w-full text-left px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors flex items-center gap-2 ${opt.key === "details" ? "border-b border-border font-medium text-blue-600" : ""}`}>
+          {opt.key === "details" ? <FileText className="h-3.5 w-3.5" /> : null}
               {opt.label}
             </button>
         )}
         </div>
       }
-    </div>);
 
-}
+      {showDetailsModal && (
+        <TicketDetailPrintModal
+          ticket={ticket}
+          client={Array.isArray(clients) ? clients.find(c => c.id === ticket.client_id) : clients}
+          asset={asset}
+          linkedInvoices={linkedInvoices}
+          onClose={() => setShowDetailsModal(false)}
+        />
+      )}
+      </div>);
+
+      }
