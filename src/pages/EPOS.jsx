@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package, LayoutGrid, List, TrendingUp, History, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 const TILL_CLIENT_NAME = "Till1 Register";
 
 export default function EPOS() {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [clients, setClients] = useState([]);
@@ -708,7 +710,10 @@ export default function EPOS() {
           {cart.map((item, idx) => (
             <div key={idx} className="bg-muted rounded-lg p-3">
               <div className="flex items-start justify-between gap-2">
-                <p className="text-sm text-foreground font-medium leading-snug flex-1">{item.name}</p>
+                <p className="text-sm text-foreground font-medium leading-snug flex-1"
+                  onDoubleClick={() => item.product_id && !String(item.product_id).startsWith("manual-") && navigate(`/products/${item.product_id}`)}
+                  title={item.product_id && !String(item.product_id).startsWith("manual-") ? "Double-click to open product" : ""}
+                  style={item.product_id && !String(item.product_id).startsWith("manual-") ? { cursor: "pointer" } : undefined}>{item.name}</p>
                 <button onClick={() => removeFromCart(idx)} className="text-muted-foreground hover:text-red-500 flex-shrink-0 p-1"><X className="h-5 w-5" /></button>
               </div>
               <div className="flex items-center gap-2 mt-2">

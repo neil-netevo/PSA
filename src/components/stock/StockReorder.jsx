@@ -554,7 +554,10 @@ export default function StockReorder() {
                               <Package className="h-3.5 w-3.5 text-muted-foreground/40" />
                             </div>
                           )}
-                          <div className="flex-1 min-w-0">
+                          <div className="flex-1 min-w-0"
+                            onDoubleClick={() => navigate(`/products/${p.id}`)}
+                            title="Double-click to open product"
+                            style={{ cursor: "pointer" }}>
                             <div className="flex items-center gap-1.5">
                               <p className="text-xs font-semibold truncate">{p.name}</p>
                               {p.sku && <span className="text-[10px] text-muted-foreground font-mono flex-shrink-0">{p.sku}</span>}

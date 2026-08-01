@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ClipboardList, Package, Search, CheckCircle2, Loader2, AlertTriangle, Download, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 
 export default function StockTake() {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -243,7 +245,10 @@ export default function StockTake() {
                             <Package className="h-4 w-4 text-muted-foreground/40" />
                           </div>
                         )}
-                        <span className="font-medium truncate max-w-[200px]">{p.name}</span>
+                        <span className="font-medium truncate max-w-[200px]"
+                          onDoubleClick={() => navigate(`/products/${p.id}`)}
+                          title="Double-click to open product"
+                          style={{ cursor: "pointer" }}>{p.name}</span>
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-xs text-muted-foreground font-mono">{p.sku || "—"}</td>

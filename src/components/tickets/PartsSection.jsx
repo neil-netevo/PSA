@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, Search, X, ShoppingCart, Loader2, CheckCircle, AlertCircle, Send, ExternalLink, Package } from "lucide-react";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
@@ -6,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import PartsOrderForm from "@/components/parts/PartsOrderForm";
 
 export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ticket, onSaveTicket }) {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
@@ -232,8 +234,8 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                 const lineTotal = Math.round((parseFloat(row.qty) || 0) * (parseFloat(row.unit_price) || 0) * 100) / 100;
                 return (
                   <tr key={i} className="border-b border-border/50 cursor-default"
-                    onDoubleClick={() => setProductPopup({ id: row.product_id, name: row.name })}
-                    title={row.product_id ? "Double-click to view product details" : ""}>
+                    onDoubleClick={() => row.product_id && navigate(`/products/${row.product_id}`)}
+                    title={row.product_id ? "Double-click to open product" : ""}>
                     <td className="pr-2 py-1.5">
                       <input value={row.name} onChange={e => update(i, "name", e.target.value)} placeholder="Description"
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />

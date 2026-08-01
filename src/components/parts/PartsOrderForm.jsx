@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Plus, Trash2, X, Link, Loader2, ExternalLink } from 'lucide-react';
 
 export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
+  const navigate = useNavigate();
   const [order, setOrder] = useState(null);
   const [lines, setLines] = useState([]);
   const [newLine, setNewLine] = useState({
@@ -178,7 +180,10 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
               )}
               <div className="flex-1 min-w-0">
                 <div className="flex items-start gap-2">
-                  <p className="font-medium flex-1">{line.product_name}</p>
+                  <p className="font-medium flex-1"
+                    onDoubleClick={() => line.product_id && navigate(`/products/${line.product_id}`)}
+                    title={line.product_id ? "Double-click to open product" : ""}
+                    style={line.product_id ? { cursor: "pointer" } : undefined}>{line.product_name}</p>
                   {line.product_url && (
                     <a href={line.product_url} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:text-blue-700 flex-shrink-0" title="View product page">
                       <ExternalLink className="h-4 w-4" />

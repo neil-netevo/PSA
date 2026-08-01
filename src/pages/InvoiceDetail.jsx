@@ -661,7 +661,10 @@ export default function InvoiceDetail() {
                     </div>
                     {invoice.items.map((item, idx) => (
                       <div key={idx} className="grid grid-cols-12 gap-2 text-sm">
-                        <div className="col-span-6 text-foreground">
+                        <div className="col-span-6 text-foreground"
+                          onDoubleClick={() => item.product_id && navigate(`/products/${item.product_id}`)}
+                          title={item.product_id ? "Double-click to open product" : ""}
+                          style={item.product_id ? { cursor: "pointer" } : undefined}>
                           <div className="font-medium">{item.description || item.name}</div>
                           {item.short_description && <div className="text-xs text-muted-foreground mt-0.5 italic">{item.short_description}</div>}
                           {item.notes && <div className="text-xs text-muted-foreground mt-0.5 prose prose-xs max-w-none" dangerouslySetInnerHTML={{ __html: item.notes }} />}
