@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -82,6 +82,7 @@ function OrderMetaEditor({ order, onSaved, onCancel }) {
 }
 
 export default function PartsOrderList() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const ticketIdFromUrl = searchParams.get('ticket_id');
   
@@ -307,7 +308,10 @@ export default function PartsOrderList() {
                         : <Package className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                       }
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{line.product_name}</p>
+                        <p className="text-sm font-medium truncate"
+                          onDoubleClick={() => line.product_id && navigate(`/products/${line.product_id}`)}
+                          title={line.product_id ? "Double-click to open product" : ""}
+                          style={line.product_id ? { cursor: "pointer" } : undefined}>{line.product_name}</p>
                         {line.description && <p className="text-xs text-muted-foreground truncate">{line.description.split('\n')[0]}</p>}
                       </div>
                       <div className="text-right flex-shrink-0 text-xs text-muted-foreground space-y-0.5">
