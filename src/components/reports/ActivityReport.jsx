@@ -258,7 +258,7 @@ export default function ActivityReport({
               const outstanding = (inv.total || 0) - amountPaid;
               return (
                 <div key={inv.id} onDoubleClick={() => navigate(`/invoices/${inv.id}`)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40 cursor-pointer">
-                  <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0">{inv.invoice_number || "—"}</span>
+                  <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0 underline decoration-dotted">{inv.invoice_number || "—"}</span>
                   <div className="flex-1 min-w-0">
                     <span className="text-sm font-medium text-foreground truncate block">
                       {client?.company_name || "Unknown client"}
@@ -300,7 +300,7 @@ export default function ActivityReport({
               const client = clientMap[p.client_id];
               return (
                 <div key={p.id} onDoubleClick={() => navigate(`/invoices/${p.invoice_id}`)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/40 cursor-pointer">
-                  <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0">{p.invoice_number || "—"}</span>
+                  <span className="text-xs font-mono text-muted-foreground w-24 flex-shrink-0 underline decoration-dotted">{p.invoice_number || "—"}</span>
                   <div className="flex-1 min-w-0">
                     <span className="text-sm font-medium text-foreground truncate block">
                       {client?.company_name || "Unknown client"}

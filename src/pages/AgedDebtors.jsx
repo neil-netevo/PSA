@@ -205,7 +205,7 @@ export default function AgedDebtors() {
                   </td>
                 )}
                 <td className="px-4 py-2.5 font-medium cursor-pointer" onClick={e => { e.stopPropagation(); navigate(`/clients/${row.client_id}`); }}>{row.client_name}</td>
-                <td className="px-4 py-2.5 font-mono text-xs">{row.invoice_number}</td>
+                <td className="px-4 py-2.5 font-mono text-xs underline decoration-dotted">{row.invoice_number}</td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.invoice_date}</td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.due_date || "-"}</td>
                 <td className="px-4 py-2.5">

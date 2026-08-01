@@ -126,7 +126,7 @@ export default function CancelledInvoicesReport() {
                 const lost = Math.max(0, (inv.total || 0) - (inv.amount_paid || 0));
                 return (
                   <tr key={inv.id} onDoubleClick={() => navigate(`/invoices/${inv.id}`)} className="border-b border-border hover:bg-muted/40 cursor-pointer">
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">{inv.invoice_number || "—"}</td>
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-foreground underline decoration-dotted">{inv.invoice_number || "—"}</td>
                     <td className="px-4 py-3 text-foreground">{clients[inv.client_id] || "—"}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(inv.invoice_date)}</td>
                     <td className="px-4 py-3 text-right text-foreground">£{(inv.total || 0).toFixed(2)}</td>

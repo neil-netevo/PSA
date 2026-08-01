@@ -665,9 +665,9 @@ export default function InvoiceDetail() {
                           onDoubleClick={() => item.product_id && navigate(`/products/${item.product_id}`)}
                           title={item.product_id ? "Double-click to open product" : ""}
                           style={item.product_id ? { cursor: "pointer" } : undefined}>
-                          <div className="font-medium">{item.description || item.name}</div>
+                          <div className={`font-medium ${item.product_id ? "underline decoration-dotted hover:text-primary" : ""}`}>{item.description || item.name}</div>
                           {item.short_description && <div className="text-xs text-muted-foreground mt-0.5 italic">{item.short_description}</div>}
-                          {item.notes && <div className="text-xs text-muted-foreground mt-0.5 prose prose-xs max-w-none" dangerouslySetInnerHTML={{ __html: item.notes }} />}
+                          {item.notes && <div className="text-xs text-muted-foreground mt-0.5 prose prose-xs max-w-none pointer-events-none" dangerouslySetInnerHTML={{ __html: item.notes }} />}
                         </div>
                         <div className="col-span-1 text-right text-muted-foreground">{item.qty || 1}</div>
                         <div className="col-span-2 text-right text-foreground">£{(item.price || item.unit_price || 0).toFixed(2)}</div>

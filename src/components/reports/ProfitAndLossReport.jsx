@@ -397,7 +397,7 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                       <tr key={inv.id} className={`border-b border-border hover:bg-muted/40 cursor-pointer ${expandedInv === inv.id ? "bg-muted/30" : ""}`}
                         onClick={() => setExpandedInv(expandedInv === inv.id ? null : inv.id)}
                         onDoubleClick={() => navigate(`/invoices/${inv.id}`)}>
-                        <td className="px-4 py-2.5 font-medium text-foreground">{inv.invoice_number || inv.id?.slice(0,8)}</td>
+                        <td className="px-4 py-2.5 font-medium text-foreground underline decoration-dotted">{inv.invoice_number || inv.id?.slice(0,8)}</td>
                         <td className="px-4 py-2.5 text-muted-foreground">{inv.invoice_date ? new Date(inv.invoice_date).toLocaleDateString("en-GB") : "—"}</td>
                         <td className="px-4 py-2.5 text-foreground max-w-[160px] truncate">{inv.client_name || "—"}</td>
                         <td className="px-4 py-2.5">

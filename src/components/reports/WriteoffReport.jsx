@@ -281,7 +281,7 @@ export default function WriteoffReport() {
             <tbody>
               {sorted.map(inv => (
                 <tr key={inv.id} onDoubleClick={() => navigate(`/invoices/${inv.id}`)} className="border-b border-border hover:bg-muted/50 transition-colors cursor-pointer">
-                  <td className="px-4 py-3 font-mono text-xs font-medium text-foreground">{inv.invoice_number}</td>
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-foreground underline decoration-dotted">{inv.invoice_number}</td>
                   <td className="px-4 py-3 text-foreground">{getClientName(inv.client_id)}</td>
                   <td className="px-4 py-3 text-muted-foreground text-xs">{inv.invoice_date || "-"}</td>
                   <td className="px-4 py-3 text-muted-foreground text-xs">{inv.due_date || "-"}</td>
