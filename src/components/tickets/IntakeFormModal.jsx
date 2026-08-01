@@ -103,7 +103,7 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
       signed_at: new Date().toISOString(),
       device_description: asset ? `${asset.manufacturer || ""} ${asset.model || ""} ${asset.asset_type || ""}`.trim() : "",
       reported_issue: ticket.description || ticket.title || "",
-      accessories: ticket.custom_fields?.accessories_info || {},
+      accessories: ticket.custom_fields?.accessories || ticket.custom_fields?.accessories_info || {},
       terms_accepted: true,
       staff_name: staffName,
     });
@@ -112,8 +112,8 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
   };
 
   const ticketNum = ticket.ticket_number || ticket.id?.slice(0, 6);
-  const accessories = ticket.custom_fields?.accessories_info || {};
-  const accList = [...(accessories.bags || []), ...(accessories.accessories || [])].filter(Boolean);
+  const accessories = ticket.custom_fields?.accessories || ticket.custom_fields?.accessories_info || {};
+  const accList = [...(accessories.bags || []), ...(accessories.bag ? [accessories.bag] : []), ...(accessories.accessories || [])].filter(Boolean);
 
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[70] p-2">

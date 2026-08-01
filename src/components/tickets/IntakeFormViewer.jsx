@@ -35,7 +35,7 @@ export default function IntakeFormViewer({ ticketId, ticket, client, asset, onRe
   );
 
   const accessories = form.accessories || {};
-  const accList = [...(accessories.bags || []), ...(accessories.accessories || [])].filter(Boolean);
+  const accList = [...(accessories.bags || []), ...(accessories.bag ? [accessories.bag] : []), ...(accessories.accessories || [])].filter(Boolean);
 
   return (
     <div className="space-y-4">

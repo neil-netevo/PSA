@@ -91,8 +91,9 @@ Deno.serve(async (req) => {
       intake_signed: true,
       parts: initialParts,
       custom_fields: {
-        accessories: booking.accessories || [],
+        accessories: { accessories: booking.accessories || [], bag: '', notes: '' },
         damage_items: booking.damage_items || [],
+        damage_notes: booking.damage_notes || '',
         booking_priority_extra: priorityCharge,
         damage_photos: booking.damage_photos || [],
         description_locked: true,
@@ -138,7 +139,28 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 6. Lock booking
+    // 6. Create IntakeForm record from booking data (customer already signed in booking app)
+    const deviceDescription = [
+      booking.asset_make || '',
+      booking.asset_model || '',
+      booking.asset_type || '',
+    ].filter(Boolean).join(' ').trim() || booking.asset_name || '';
+
+    await base44.asServiceRole.entities.IntakeForm.create({
+      ticket_id: ticket.id,
+      client_id,
+      asset_id: asset_id || '',
+      customer_name: booking.customer_name || '',
+      customer_signature: booking.tc_signature || '',
+      signed_at: booking.tc_accepted_at || new Date().toISOString(),
+      device_description: deviceDescription || '',
+      reported_issue: booking.problem_description || '',
+      accessories: { accessories: booking.accessories || [], bag: '', notes: '' },
+      terms_accepted: booking.tc_accepted || true,
+      staff_name: 'Booking App',
+    });
+
+    // 7. Lock booking
     await base44.asServiceRole.entities.BookingIn.update(booking.id, {
       status: 'processed',
       ticket_id: ticket.id,
