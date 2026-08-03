@@ -109,6 +109,19 @@
       "title": "Managed Security",
       "default": false
     },
+    "security_software": {
+      "type": "string",
+      "title": "Security Software",
+      "enum": [
+        "None",
+        "Webroot",
+        "Threatdown EP",
+        "Threatdown EDR",
+        "Threatdown MDR",
+        "Huntress"
+      ],
+      "default": "None"
+    },
     "managed_backup": {
       "type": "boolean",
       "title": "Managed Backup",

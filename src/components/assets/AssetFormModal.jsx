@@ -22,7 +22,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
   const getClientNetlockId = (clientId) => clients.find(c => c.id === clientId)?.netlock_tenant_id || null;
   const [form, setForm] = useState(asset || {
     name: "", asset_type: "Desktop", status: "Active", client_id: "", contact_id: "",
-    is_monitored: false, managed_security: false, managed_backup: false,
+    is_monitored: false, managed_security: false, security_software: "None", managed_backup: false,
     auto_patching: false, managed_scripts: false, managed_policies: false
   });
   const [tab, setTab] = useState("details");
@@ -175,6 +175,25 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                     </label>
                   ))}
                 </div>
+              </div>
+
+              <div>
+                <label className="text-xs text-muted-foreground mb-2 block font-medium uppercase tracking-wide">Security Software</label>
+                <select
+                  value={form.security_software || "None"}
+                  onChange={e => {
+                    const val = e.target.value;
+                    set("security_software", val);
+                    // Auto-toggle managed_security flag when a security product is selected
+                    if (val !== "None") set("managed_security", true);
+                  }}
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring"
+                >
+                  {["None", "Webroot", "Threatdown EP", "Threatdown EDR", "Threatdown MDR", "Huntress"].map(v => (
+                    <option key={v} value={v}>{v === "None" ? "— None —" : v}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground mt-1">Select the endpoint protection software deployed on this device.</p>
               </div>
             </div>
           )}

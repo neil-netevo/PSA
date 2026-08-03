@@ -118,7 +118,8 @@ export default function Assets() {
     "OS": "os", "OS Version": "os_version",
     "Location": "location", "Purchase Date": "purchase_date",
     "Warranty Expiry": "warranty_expiry", "Notes": "notes",
-    "RMM Node ID": "rmm_node_id", "Tags": "tags"
+    "RMM Node ID": "rmm_node_id", "Tags": "tags",
+    "Security Software": "security_software"
   };
 
   // Apply default view on mount
@@ -232,7 +233,7 @@ export default function Assets() {
     const headers = ["asset_tag", "name", "asset_type", "serial_number", "barcode",
       "manufacturer", "model", "status", "ip_address", "mac_address",
       "os", "os_version", "location", "purchase_date", "warranty_expiry",
-      "is_monitored", "managed_security", "managed_backup", "auto_patching", "managed_scripts", "managed_policies",
+      "is_monitored", "managed_security", "security_software", "managed_backup", "auto_patching", "managed_scripts", "managed_policies",
       "rmm_node_id", "notes", "tags"];
     const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = filtered.map(a => headers.map(h => escape(Array.isArray(a[h]) ? a[h].join("|") : a[h])).join(","));
@@ -270,12 +271,23 @@ export default function Assets() {
           />
         </td>
         <td className={`px-4 ${py}`}>
-          <div className="flex gap-0.5">
-            <ServiceDot enabled={a.is_monitored} label="Monitored" color="blue" />
-            <ServiceDot enabled={a.managed_security} label="Security" color="red" />
-            <ServiceDot enabled={a.managed_backup} label="Backup" color="green" />
-            <ServiceDot enabled={a.auto_patching} label="Patching" color="orange" />
-            <ServiceDot enabled={a.managed_scripts} label="Scripts" color="purple" />
+          <div className="flex items-center gap-1">
+            <div className="flex gap-0.5">
+              <ServiceDot enabled={a.is_monitored} label="Monitored" color="blue" />
+              <ServiceDot enabled={a.managed_security} label="Security" color="red" />
+              <ServiceDot enabled={a.managed_backup} label="Backup" color="green" />
+              <ServiceDot enabled={a.auto_patching} label="Patching" color="orange" />
+              <ServiceDot enabled={a.managed_scripts} label="Scripts" color="purple" />
+            </div>
+            {a.security_software && a.security_software !== "None" && (
+              <span title={`Security: ${a.security_software}`} className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-600 border border-red-500/20 whitespace-nowrap">
+                {a.security_software === "Threatdown EP" ? "TD-EP" :
+                 a.security_software === "Threatdown EDR" ? "TD-EDR" :
+                 a.security_software === "Threatdown MDR" ? "TD-MDR" :
+                 a.security_software === "Huntress" ? "Hunt" :
+                 a.security_software === "Webroot" ? "WR" : a.security_software}
+              </span>
+            )}
           </div>
         </td>
         <td className={`px-4 ${py} text-xs text-muted-foreground`}>

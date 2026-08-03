@@ -13,6 +13,7 @@ export default function SecurityMetricsDashboard({ isCompactView, records = [] }
 
   const acronisRecords = records.filter(r => r.security_provider === "Acronis");
   const webrootRecords = records.filter(r => r.security_provider === "Webroot");
+  const threatdownRecords = records.filter(r => r.security_provider && r.security_provider.includes("Threatdown"));
 
   const totalStorage = acronisRecords.reduce((s, r) => s + (r.backup_storage_bytes || 0), 0);
   const totalDevices = acronisRecords.reduce((s, r) => s + (r.devices_protected || 0), 0);

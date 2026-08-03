@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package, Bug } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import SecurityMetricsDashboard from "@/components/dashboard/SecurityMetricsDashboard";
 import DailyTaskList from "@/components/dashboard/DailyTaskList";
@@ -20,6 +20,7 @@ export default function Dashboard() {
   const [metricHistory, setMetricHistory] = useState([]);
   const [partsOrders, setPartsOrders] = useState([]);
   const [securityRecords, setSecurityRecords] = useState([]);
+  const [mbClients, setMbClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCompactView, setIsCompactView] = useState(() => localStorage.getItem('dashboardCompactView') === 'true');
   const [expandedSections, setExpandedSections] = useState(() => {
@@ -63,8 +64,9 @@ export default function Dashboard() {
         await new Promise(resolve => setTimeout(resolve, 400));
         
         // Third batch
-        const [secRecs] = await Promise.all([
+        const [secRecs, mbRecs] = await Promise.all([
           base44.entities.AcronisClient.list("-created_date", 50),
+          base44.entities.MalwarebytesClient.list("-last_synced", 200),
         ]);
         const overdueInvoices = inv.filter(i =>
           i.status !== "Write-off" && i.status !== "Write-Off" &&
@@ -112,7 +114,7 @@ export default function Dashboard() {
         const allCrmTasks = [...autoTriggered.filter(a => !crm.some(t => t.related_entity_id === a.contract_id && t.task_type === "Contract Renewal")), ...crm];
         
         setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(allCrmTasks); setInvoices(overdueInvoices);
-        setAssets(ast); setMetricHistory(mh); setPartsOrders(po); setSecurityRecords(secRecs || []);
+        setAssets(ast); setMetricHistory(mh); setPartsOrders(po); setSecurityRecords(secRecs || []); setMbClients(mbRecs || []);
         setLoading(false);
       } catch (error) {
         console.error("Failed to load dashboard data:", error);
@@ -438,6 +440,78 @@ export default function Dashboard() {
 
       {/* Security & Backup Overview */}
       <SecurityMetricsDashboard isCompactView={isCompactView} records={securityRecords} />
+
+      {/* Malwarebytes Threatdown — Active Threats */}
+      {mbClients.length > 0 && (() => {
+        const clientsWithThreats = mbClients.filter(mc => mc.active_threats > 0);
+        const totalActiveThreats = mbClients.reduce((s, mc) => s + (mc.active_threats || 0), 0);
+        const totalEndpoints = mbClients.reduce((s, mc) => s + (mc.endpoints_count || 0), 0);
+        const totalBlocked30d = mbClients.reduce((s, mc) => s + (mc.threats_last_30_days || 0), 0);
+        return (
+          <div className={`bg-card border rounded-xl p-4 ${totalActiveThreats > 0 ? "border-red-500/50" : "border-border"}`}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className={`${isCompactView ? 'text-sm' : 'text-base'} font-semibold text-foreground flex items-center gap-2`}>
+                <Bug className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> Malwarebytes Threatdown
+                {totalActiveThreats > 0 && (
+                  <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/20 text-red-600 rounded-full text-xs font-bold animate-pulse">
+                    <AlertTriangle className="h-3 w-3" /> {totalActiveThreats} Active Threat{totalActiveThreats > 1 ? "s" : ""}
+                  </span>
+                )}
+              </h2>
+              <Link to="/rmm" className="text-xs text-blue-500 hover:underline">Open Threatdown →</Link>
+            </div>
+            <div className={`grid gap-3 mb-4 ${isCompactView ? 'grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'}`}>
+              <Link to="/rmm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-blue-500/10 border border-blue-500/20 hover:border-blue-500 transition-colors text-center`}>
+                <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-blue-500`}>{mbClients.length}</p>
+                <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Managed Clients</p>
+              </Link>
+              <Link to="/rmm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-purple-500/10 border border-purple-500/20 hover:border-purple-500 transition-colors text-center`}>
+                <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-purple-500`}>{totalEndpoints}</p>
+                <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Endpoints</p>
+              </Link>
+              <Link to="/rmm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-green-500/10 border border-green-500/20 hover:border-green-500 transition-colors text-center`}>
+                <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-green-500`}>{totalBlocked30d}</p>
+                <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Blocked (30d)</p>
+              </Link>
+              <Link to="/rmm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} ${totalActiveThreats > 0 ? 'bg-red-500/10 border border-red-500/20 hover:border-red-500' : 'bg-muted border-border'} transition-colors text-center`}>
+                <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold ${totalActiveThreats > 0 ? 'text-red-500' : 'text-muted-foreground'}`}>{totalActiveThreats}</p>
+                <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Active Threats</p>
+              </Link>
+            </div>
+            {clientsWithThreats.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-red-600 mb-2 flex items-center gap-1">
+                  <AlertTriangle className="h-3 w-3" /> Threats Requiring Immediate Attention
+                </p>
+                {clientsWithThreats.map(mc => {
+                  const client = clients.find(c => c.id === mc.client_id);
+                  return (
+                    <Link key={mc.id} to="/rmm"
+                      className="flex items-center gap-3 p-2 rounded-lg bg-red-50 dark:bg-red-900/10 border-l-4 border-red-500 hover:bg-red-100 dark:hover:bg-red-900/20 transition-colors">
+                      <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-foreground font-medium truncate">{client?.company_name || "Unknown Client"}</p>
+                        <p className="text-[10px] text-muted-foreground">{mc.active_threats} active threat(s) · {mc.endpoints_count || 0} endpoints · {mc.security_provider}</p>
+                      </div>
+                      {mc.last_threat_date && (
+                        <span className="text-[10px] text-red-600 flex-shrink-0">
+                          {new Date(mc.last_threat_date).toLocaleDateString("en-GB")}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+            {clientsWithThreats.length === 0 && totalEndpoints > 0 && (
+              <div className="flex items-center gap-2 py-2 text-green-600">
+                <CheckCircle2 className="h-4 w-4" />
+                <p className="text-xs font-medium">All Threatdown endpoints secure — no active threats</p>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* CRM Dashboard Mini */}
       <div className="bg-card border border-border rounded-xl p-4">

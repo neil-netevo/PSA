@@ -423,6 +423,15 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
                         <s.icon className="h-3 w-3" />
                       </span>
                     ))}
+                    {a.security_software && a.security_software !== "None" && (
+                      <span title={`Security: ${a.security_software}`} className="text-[9px] px-1 py-0.5 rounded bg-red-500/10 text-red-600 border border-red-500/20 whitespace-nowrap">
+                        {a.security_software === "Threatdown EP" ? "TD-EP" :
+                         a.security_software === "Threatdown EDR" ? "TD-EDR" :
+                         a.security_software === "Threatdown MDR" ? "TD-MDR" :
+                         a.security_software === "Huntress" ? "Hunt" :
+                         a.security_software === "Webroot" ? "WR" : a.security_software}
+                      </span>
+                    )}
                   </div>
                 </div>
               </button>
