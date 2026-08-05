@@ -1400,6 +1400,12 @@ export default function TicketDetail() {
 
   const saveTitle = async () => {
     if (!ticket || !titleValue.trim()) return;
+    if (isNew) {
+      // New ticket not yet persisted — just update local state; saved on "Create Ticket"
+      setTicket(t => ({ ...t, title: titleValue.trim() }));
+      setEditingTitle(false);
+      return;
+    }
     setSaving(true);
     await base44.entities.Ticket.update(ticket.id, { ...ticket, title: titleValue.trim() });
     setTicket(t => ({ ...t, title: titleValue.trim() }));
