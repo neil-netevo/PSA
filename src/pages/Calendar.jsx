@@ -98,11 +98,17 @@ export default function Calendar() {
     const map = {};
     for (const a of filtered) {
       if (!a.start_time) continue;
-      const d = new Date(a.start_time);
-      if (d.getFullYear() === current.year && d.getMonth() === current.month) {
-        const key = d.getDate();
-        if (!map[key]) map[key] = [];
-        map[key].push(a);
+      const start = new Date(a.start_time);
+      const end = a.end_time ? new Date(a.end_time) : start;
+      // Normalize to midnight for day-by-day iteration
+      const startMid = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+      const endMid = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+      for (let d = new Date(startMid); d <= endMid; d.setDate(d.getDate() + 1)) {
+        if (d.getFullYear() === current.year && d.getMonth() === current.month) {
+          const key = d.getDate();
+          if (!map[key]) map[key] = [];
+          map[key].push(a);
+        }
       }
     }
     return map;
