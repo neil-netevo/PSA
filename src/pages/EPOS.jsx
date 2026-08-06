@@ -291,7 +291,7 @@ export default function EPOS() {
     const invoice = await base44.entities.Invoice.create({
       invoice_number: invoiceNum?.data?.invoice_number || saleNum,
       client_id: effectiveClientId,
-      status: "Paid",
+      status: amountPaid >= total ? "Paid" : "Partial",
       invoice_date: today,
       due_date: today,
       items: invoiceItems,
@@ -937,10 +937,12 @@ export default function EPOS() {
 
             <Button
               className="w-full bg-green-600 hover:bg-green-700 text-white"
-              disabled={paymentSplits.length === 0 || totalPaid < total}
+              disabled={paymentSplits.length === 0}
               onClick={completeSale}
             >
-              Complete Sale — £{totalPaid.toFixed(2)} paid
+              {totalPaid < total
+                ? `Part Payment — £${totalPaid.toFixed(2)} of £${total.toFixed(2)}`
+                : `Complete Sale — £${totalPaid.toFixed(2)} paid`}
             </Button>
           </div>
         </div>
