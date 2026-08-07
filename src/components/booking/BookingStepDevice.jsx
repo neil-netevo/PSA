@@ -225,6 +225,17 @@ export default function BookingStepDevice({ data, settings, onComplete, onBack }
               placeholder="e.g. Dell Laptop, iPhone 14, HP Printer" className="h-14 text-lg rounded-xl border-2 text-black bg-white" />
           </div>
 
+          <div className="col-span-2">
+            <label className="text-sm font-medium text-slate-600 mb-1 block">Device Type</label>
+            <select value={deviceType} onChange={e => setDeviceType(e.target.value)}
+              className="w-full h-12 rounded-xl border-2 border-slate-200 px-4 text-base bg-slate-50 focus:outline-none focus:border-blue-400 text-black">
+              <option value="">Select type...</option>
+              {["Desktop", "Laptop", "Server", "Network Device", "Printer", "Mobile", "Tablet", "Monitor", "Phone System", "Other"].map(t => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </div>
+
           <div ref={makeRef} className="relative">
             <label className="text-sm font-medium text-slate-600 mb-1 block">Make / Brand</label>
             <div className="relative">
