@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X, BellOff, Info, ListTodo, Copy, MessageSquare, Palette, AlertCircle } from "lucide-react";
+import { Plus, Trash2, GripVertical, ChevronDown, ChevronRight, Edit2, Check, X, BellOff, Info, ListTodo, Copy, MessageSquare, Palette, AlertCircle, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 import { LayoutGrid } from "lucide-react";
 import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigModal";
+import VariableHelpModal from "@/components/settings/VariableHelpModal";
 
 const DEFAULT_STATUSES = [
   { name: "New", color: "#3b82f6", pauses_sla: false, is_closed: false },
@@ -307,6 +308,7 @@ export default function UnifiedWorkflowStatusManager() {
   const [workflowNameValue, setWorkflowNameValue] = useState("");
   const [showNewModal, setShowNewModal] = useState(false);
   const [sectionWorkflow, setSectionWorkflow] = useState(null);
+  const [showVarHelp, setShowVarHelp] = useState(false);
 
   const load = () => {
     base44.entities.WorkflowTemplate.list().then(w => {
@@ -451,6 +453,9 @@ export default function UnifiedWorkflowStatusManager() {
           <p className="text-sm text-muted-foreground mt-0.5">Define workflows with custom statuses, colors, and conditions for each ticket type.</p>
         </div>
         <div className="flex gap-2">
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => setShowVarHelp(true)}>
+            <HelpCircle className="h-4 w-4" /> Variables Help
+          </Button>
           <Button size="sm" variant="outline" className="gap-1" onClick={() => setShowNewModal(true)}>
             <Plus className="h-4 w-4" /> New Workflow
           </Button>
@@ -680,6 +685,8 @@ export default function UnifiedWorkflowStatusManager() {
           }}
         />
       )}
+
+      {showVarHelp && <VariableHelpModal onClose={() => setShowVarHelp(false)} />}
     </div>
   );
 }
