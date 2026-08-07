@@ -706,17 +706,17 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
 
   // Helper function to replace variables in template
   const replaceTemplateVariables = async (template) => {
-    if (!template || !ticket || !client) return template;
+    if (!template || !ticket) return template;
 
-    const clientName = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim() || '';
+    const clientName = client?.company_name || (client ? `${client.first_name || ''} ${client.last_name || ''}`.trim() : '') || '';
 
     const vars = {
       // Client variables
       client_name: clientName,
-      client_first_name: client.first_name || clientName,
-      client_last_name: client.last_name || '',
-      client_phone: client.phone || client.mobile || '',
-      client_email: client.email || '',
+      client_first_name: client?.first_name || clientName,
+      client_last_name: client?.last_name || '',
+      client_phone: client?.phone || client?.mobile || '',
+      client_email: client?.email || '',
       company_name: clientName,
       contact_name: '',
 
@@ -747,8 +747,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     // Fetch contact data if linked
     if (ticket.contact_id) {
       try {
-        const contacts = await base44.entities.ClientContact.filter({ id: ticket.contact_id });
-        const contact = contacts[0];
+        const contact = await base44.entities.ClientContact.get(ticket.contact_id);
         if (contact) {
           vars.contact_name = `${contact.first_name || ''} ${contact.last_name || ''}`.trim();
         }
@@ -758,8 +757,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     // Fetch asset data if linked
     if (ticket.asset_id) {
       try {
-        const linkedAssets = await base44.entities.Asset.filter({ id: ticket.asset_id });
-        const asset = linkedAssets[0];
+        const asset = await base44.entities.Asset.get(ticket.asset_id);
         if (asset) {
           vars.asset_name = asset.name || '';
           vars.asset_type = asset.asset_type || '';
@@ -769,9 +767,15 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
       } catch (e) {}
     }
 
-    // Fetch most recent linked invoice if any
-    if (linkedInvoices && linkedInvoices.length > 0) {
-      const inv = linkedInvoices[0];
+    // Fetch most recent linked invoice — try prop first, then query DB
+    let invoices = linkedInvoices && linkedInvoices.length > 0 ? linkedInvoices : [];
+    if (invoices.length === 0 && ticket.id) {
+      try {
+        invoices = await base44.entities.Invoice.filter({ ticket_id: ticket.id }, '-created_date', 1);
+      } catch (e) {}
+    }
+    if (invoices.length > 0) {
+      const inv = invoices[0];
       vars.invoice_number = inv.invoice_number || inv.id?.slice(0, 6) || '';
       vars.invoice_total = inv.total != null ? `£${Number(inv.total).toFixed(2)}` : '';
       vars.invoice_due_date = inv.due_date ? new Date(inv.due_date).toLocaleDateString('en-GB') : '';
