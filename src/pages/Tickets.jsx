@@ -341,6 +341,7 @@ export default function Tickets() {
       if (!q) return true;
       return t.title?.toLowerCase().includes(q) ||
              t.ticket_number?.includes(q) ||
+             t.booking_ref?.toLowerCase().includes(q) ||
              getClientName(t.client_id).toLowerCase().includes(q);
     })
     .filter(t => typeFilter === "All" || t.ticket_type === typeFilter)
