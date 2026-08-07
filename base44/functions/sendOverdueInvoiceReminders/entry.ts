@@ -90,10 +90,16 @@ Deno.serve(async (req) => {
       return Response.json({ sent: 0, skipped: 0, message: 'No overdue unpaid invoices found' });
     }
 
-    // Load all clients
-    const clients = await base44.asServiceRole.entities.Client.list();
+    // Load all clients (use large limit to avoid pagination missing clients)
+    const clients = await base44.asServiceRole.entities.Client.list(undefined, 5000);
     const clientMap = {};
     clients.forEach(c => { clientMap[c.id] = c; });
+
+    // Load company name from settings
+    const companySettings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }).catch(() => []);
+    const company = {};
+    companySettings.forEach(s => { company[s.key] = s.value; });
+    const companyName = company.company_name || 'ClickIT Services';
 
     // Group invoices by client
     const byClient = {};
@@ -145,7 +151,7 @@ Deno.serve(async (req) => {
           client_last_name: client.last_name || '',
           client_phone: client.phone || client.mobile || '',
           client_email: emailTo,
-          company_name: 'ClickIT Services',
+          company_name: companyName,
           invoice_number: qualifying.length === 1 ? (firstInv.invoice_number || firstInv.id?.slice(0, 8)) : `${qualifying.length} invoices`,
           invoice_total: fmtGBP(firstInv.total),
           invoice_due_date: fmtDate(firstInv.due_date),
@@ -161,7 +167,7 @@ Deno.serve(async (req) => {
         finalBody = replacePlaceholders(finalBody, vars);
 
         const emailPayload = {
-          from: `ClickIT Services <${fromEmail}>`,
+          from: `${companyName} <${fromEmail}>`,
           to: emailTo,
           subject: finalSubject,
           html: finalBody,

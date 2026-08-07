@@ -46,13 +46,17 @@ Deno.serve(async (req) => {
       try {
         client = await base44.asServiceRole.entities.Client.get(client_id);
       } catch (_) { client = null; }
-      if (client) {
-        vars.client_name = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim();
-        vars.client_first_name = client.first_name || vars.client_name;
-        vars.client_last_name = client.last_name || '';
-        vars.client_phone = client.phone || client.mobile || '';
-        vars.client_email = client.email || '';
-      }
+    } else if (invoice?.client_id) {
+      try {
+        client = await base44.asServiceRole.entities.Client.get(invoice.client_id);
+      } catch (_) { client = null; }
+    }
+    if (client) {
+      vars.client_name = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim();
+      vars.client_first_name = client.first_name || vars.client_name;
+      vars.client_last_name = client.last_name || '';
+      vars.client_phone = client.phone || client.mobile || '';
+      vars.client_email = client.email || '';
     }
 
     let finalSubject = replacePlaceholders(subject, vars);
