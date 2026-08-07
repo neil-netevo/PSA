@@ -58,12 +58,12 @@ Deno.serve(async (req) => {
   // Resolve ticket and client data for variable replacement
   let vars = {};
   if (ticket_id) {
-    const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: ticket_id });
-    const ticket = tickets[0];
+    let ticket = null;
+    try { ticket = await base44.asServiceRole.entities.Ticket.get(ticket_id); } catch (_) {}
     if (ticket) {
       vars = {
         ticket_number: ticket.ticket_number || ticket.id?.slice(0, 6) || '',
-        ticket_ref: ticket.title || vars.ticket_number,
+        ticket_ref: ticket.title || '',
         ticket_title: ticket.title || '',
         ticket_status: ticket.status || '',
         ticket_priority: ticket.priority || '',
@@ -76,8 +76,8 @@ Deno.serve(async (req) => {
       };
 
       if (ticket.client_id) {
-        const clients = await base44.asServiceRole.entities.Client.filter({ id: ticket.client_id });
-        const client = clients[0];
+        let client = null;
+        try { client = await base44.asServiceRole.entities.Client.get(ticket.client_id); } catch (_) {}
         if (client) {
           const clientName = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim();
           vars.client_name = clientName;
@@ -85,19 +85,19 @@ Deno.serve(async (req) => {
           vars.client_last_name = client.last_name || '';
           vars.client_phone = client.phone || client.mobile || '';
           vars.client_email = client.email || '';
+        }
+      }
 
-          if (ticket.asset_id) {
-            const assets = await base44.asServiceRole.entities.Asset.filter({ id: ticket.asset_id });
-            const asset = assets[0];
-            if (asset) {
-              vars.asset_name = asset.name || '';
-              vars.asset_type = asset.asset_type || '';
-              vars.asset_make = asset.manufacturer || asset.make || '';
-              vars.asset_model = asset.model || '';
-              vars.asset_model_no = asset.model || '';
-              vars.asset_serial = asset.serial_number || '';
-            }
-          }
+      if (ticket.asset_id) {
+        let asset = null;
+        try { asset = await base44.asServiceRole.entities.Asset.get(ticket.asset_id); } catch (_) {}
+        if (asset) {
+          vars.asset_name = asset.name || '';
+          vars.asset_type = asset.asset_type || '';
+          vars.asset_make = asset.manufacturer || asset.make || '';
+          vars.asset_model = asset.model || '';
+          vars.asset_model_no = asset.model || '';
+          vars.asset_serial = asset.serial_number || '';
         }
       }
     }
@@ -105,8 +105,8 @@ Deno.serve(async (req) => {
 
   // Resolve invoice data for variable replacement
   if (invoice_id) {
-    const invoices = await base44.asServiceRole.entities.Invoice.filter({ id: invoice_id });
-    const invoice = invoices[0];
+    let invoice = null;
+    try { invoice = await base44.asServiceRole.entities.Invoice.get(invoice_id); } catch (_) {}
     if (invoice) {
       vars.invoice_number = invoice.invoice_number || invoice.id?.slice(0, 6) || '';
       vars.invoice_total = invoice.total ? `£${invoice.total.toFixed(2)}` : '';
@@ -162,8 +162,8 @@ Deno.serve(async (req) => {
     await doLog(logClientId);
   } else if (ticket_id) {
     try {
-      const tickets = await base44.asServiceRole.entities.Ticket.filter({ id: ticket_id });
-      const cid = tickets[0]?.client_id;
+      const ticket = await base44.asServiceRole.entities.Ticket.get(ticket_id);
+      const cid = ticket?.client_id;
       if (cid) await doLog(cid);
     } catch (e) {
       console.warn("Failed to resolve ticket client:", e.message);
