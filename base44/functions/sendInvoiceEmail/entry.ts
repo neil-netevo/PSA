@@ -28,9 +28,12 @@ Deno.serve(async (req) => {
     let invoice = null;
     let client = null;
 
+    vars.company_name = companyName;
+
     if (invoice_id) {
-      const invoices = await base44.asServiceRole.entities.Invoice.filter({ id: invoice_id });
-      invoice = invoices[0] || null;
+      try {
+        invoice = await base44.asServiceRole.entities.Invoice.get(invoice_id);
+      } catch (_) { invoice = null; }
       if (invoice) {
         vars.invoice_number = invoice.invoice_number || invoice.id?.slice(0, 6) || '';
         vars.invoice_total = invoice.total ? `£${invoice.total.toFixed(2)}` : '';
@@ -40,15 +43,15 @@ Deno.serve(async (req) => {
       }
     }
     if (client_id) {
-      const clients = await base44.asServiceRole.entities.Client.filter({ id: client_id });
-      client = clients[0] || null;
+      try {
+        client = await base44.asServiceRole.entities.Client.get(client_id);
+      } catch (_) { client = null; }
       if (client) {
         vars.client_name = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim();
         vars.client_first_name = client.first_name || vars.client_name;
         vars.client_last_name = client.last_name || '';
         vars.client_phone = client.phone || client.mobile || '';
         vars.client_email = client.email || '';
-        vars.company_name = companyName;
       }
     }
 
