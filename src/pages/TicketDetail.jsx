@@ -11,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Pencil,
-  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical, PackageCheck, Bell, ChevronLeft, LayoutGrid
+  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical, PackageCheck, Bell, ChevronLeft, LayoutGrid, ShoppingCart
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
@@ -76,10 +76,11 @@ const TYPE_CONFIG = {
   sms_reply: { label: "SMS Reply",    icon: MessageSquare, color: "text-green-500",  bg: "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/30",     badge: "bg-green-100 text-green-700 dark:bg-green-600/30 dark:text-green-300" },
   email:     { label: "Email",        icon: MailIcon,      color: "text-purple-500", bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
   workflow:  { label: "Workflow",     icon: CheckCircle,   color: "text-teal-500",   bg: "bg-teal-50 border-teal-200 dark:bg-teal-900/20 dark:border-teal-700/30",         badge: "bg-teal-100 text-teal-700 dark:bg-teal-600/30 dark:text-teal-300" },
+  parts_approval: { label: "Parts Approval", icon: ShoppingCart, color: "text-orange-500", bg: "bg-orange-50 border-orange-200 dark:bg-orange-900/20 dark:border-orange-700/30", badge: "bg-orange-100 text-orange-700 dark:bg-orange-600/30 dark:text-orange-300" },
 };
 
 // Tabs shown in the composer (sms_reply is only for display in the log)
-const COMPOSER_TABS = ["private", "public", "sms", "email", "workflow"];
+const COMPOSER_TABS = ["private", "public", "sms", "email", "workflow", "parts_approval"];
 
 /* ── Contact Picker Field ── */
 function ContactPickerField({ clientId, value, onChange, onMakePrimary, originalClientContact }) {
@@ -701,6 +702,16 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     else if (noteType === "email" && client) {
       setRecipient({ name: client.company_name, address: client.email || "" });
       setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`);
+    } else if (noteType === "parts_approval" && client) {
+      setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" });
+      // Pre-fill parts approval message from ticket parts
+      const parts = ticket?.parts || [];
+      const partsList = parts.length > 0
+        ? parts.map(p => `• ${p.name || 'Part'} — £${((parseFloat(p.qty) || 1) * (parseFloat(p.unit_price) || 0)).toFixed(2)}`).join("\n")
+        : "No parts added yet.";
+      const total = parts.reduce((s, p) => s + (parseFloat(p.qty) || 1) * (parseFloat(p.unit_price) || 0), 0);
+      const clientName = client.first_name || client.company_name;
+      setContent(`Hi ${clientName},\n\nWe need your approval to proceed with the following parts for ticket #${ticket?.ticket_number || ""}:\n\n${partsList}\n\nTotal: £${total.toFixed(2)}\n\nPlease reply APPROVED to proceed or contact us if you have questions.`);
     }
   }, [noteType, client]);
 
@@ -848,7 +859,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
       c.email ? { label: `${c.first_name} ${c.last_name} (${c.email})`, address: c.email, type: "email" } : null,
     ]).filter(Boolean),
   ];
-  const recipientOptions = allRecipientOptions.filter(o => o.type === noteType);
+  const recipientOptions = allRecipientOptions.filter(o => o.type === noteType || (noteType === "parts_approval" && o.type === "sms"));
 
   const hasContent = content.trim().length > 0 || attachedImages.length > 0;
 
@@ -873,24 +884,27 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
        finalContent = finalContent + "\n" + attachedImages.map(url => `![](${url})`).join("\n");
      }
      const savedContent = finalContent.trim();
-     const storedNoteType = noteType === "workflow" ? "private" : noteType;
+     const storedNoteType = noteType === "workflow" ? "private" : (noteType === "parts_approval" ? "sms" : noteType);
      const noteData = {
        ticket_id: ticketId, content: savedContent,
        note_type: storedNoteType,
        is_public: storedNoteType !== "private",
        is_rich_text: false,
        author_name: user?.full_name || user?.email || "Unknown",
-       recipient_name: (noteType === "sms" || noteType === "email") ? recipient.name : "",
-       recipient_address: (noteType === "sms" || noteType === "email") ? recipient.address : "",
+       recipient_name: (noteType === "sms" || noteType === "email" || noteType === "parts_approval") ? recipient.name : "",
+       recipient_address: (noteType === "sms" || noteType === "email" || noteType === "parts_approval") ? recipient.address : "",
        send_status: "pending",
        workflow_status: selectedWorkflowStep || undefined,
      };
      const note = await base44.entities.TicketNote.create(noteData);
      
-     if (noteType === "sms" && recipient.address) {
+     if ((noteType === "sms" || noteType === "parts_approval") && recipient.address) {
        const r = await base44.functions.invoke("sendTicketSMS", { to: recipient.address, message: savedContent, ticket_id: ticketId });
        await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
        note.send_status = r.data?.error ? "failed" : "sent";
+       if (noteType === "parts_approval" && !r.data?.error) {
+         await base44.entities.Ticket.update(ticketId, { parts_approval_requested: true, parts_approval_requested_date: new Date().toISOString() });
+       }
      } else if (noteType === "email" && recipient.address) {
        const r = await base44.functions.invoke("sendTicketEmail", { to: recipient.address, subject: emailSubject, body: savedContent, ticket_id: ticketId });
        await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
@@ -946,7 +960,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
             <input value={emailSubject} onChange={e => setEmailSubject(e.target.value)} placeholder="Subject..."
               className="w-full bg-background border border-input text-foreground text-xs rounded-md px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
           )}
-          {(noteType === "sms" || noteType === "email") && (
+          {(noteType === "sms" || noteType === "email" || noteType === "parts_approval") && (
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">To:</span>
               {recipientOptions.length > 0 ? (
@@ -970,6 +984,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
               noteType === "sms" ? "SMS message..." :
               noteType === "email" ? "Email body..." :
               noteType === "workflow" ? "Workflow update message (auto-filled from stage)..." :
+              noteType === "parts_approval" ? "Parts approval message — edit before sending..." :
               "Add note..."
             }
             rows={4}
@@ -1031,10 +1046,10 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </Button>
             <Button size="sm" onClick={send}
-              disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email") && !recipient.address)}
-              className={`gap-1.5 text-xs ${noteType === "sms" ? "bg-amber-600 hover:bg-amber-700" : noteType === "email" ? "bg-purple-600 hover:bg-purple-700" : noteType === "public" ? "bg-blue-600 hover:bg-blue-700" : noteType === "workflow" ? "bg-teal-600 hover:bg-teal-700" : "bg-slate-600 hover:bg-slate-500"}`}>
+              disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email" || noteType === "parts_approval") && !recipient.address)}
+              className={`gap-1.5 text-xs ${noteType === "sms" ? "bg-amber-600 hover:bg-amber-700" : noteType === "email" ? "bg-purple-600 hover:bg-purple-700" : noteType === "public" ? "bg-blue-600 hover:bg-blue-700" : noteType === "workflow" ? "bg-teal-600 hover:bg-teal-700" : noteType === "parts_approval" ? "bg-orange-600 hover:bg-orange-700" : "bg-slate-600 hover:bg-slate-500"}`}>
               <Send className="h-3.5 w-3.5" />
-              {saving ? "Saving..." : noteType === "sms" ? "Send SMS" : noteType === "email" ? "Send Email" : noteType === "public" ? "Post Public Note" : noteType === "workflow" ? "Log Workflow" : "Add Note"}
+              {saving ? "Saving..." : noteType === "sms" ? "Send SMS" : noteType === "email" ? "Send Email" : noteType === "public" ? "Post Public Note" : noteType === "workflow" ? "Log Workflow" : noteType === "parts_approval" ? "Send Approval SMS" : "Add Note"}
             </Button>
           </div>
         </div>
