@@ -249,7 +249,12 @@ export function generateTicketReceiptHtml(ticket, client, asset) {
   const clientName = client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : "Walk-in";
   const clientPhone = client?.mobile || client?.phone || "";
   const clientAddr = [client?.address_line1, client?.city, client?.postcode].filter(Boolean).join(", ");
-  const accessories = ticket.custom_fields?.accessories_info || {};
+  const accData = ticket.custom_fields?.accessories || {};
+  const BAG_LABELS = { laptop_bag: "Laptop Bag", backpack: "Backpack", plastic_bag: "Plastic Bag", other_bag: "Other Bag" };
+  const ACC_LABELS = { charger: "Charger", mouse: "Mouse", keyboard: "Keyboard", cables: "Cables", power_supply: "Power Supply", stylus: "Stylus / Pen" };
+  const bagLabel = accData.bag ? (BAG_LABELS[accData.bag] || accData.bag) : "";
+  const accLabels = (accData.accessories || []).map(a => ACC_LABELS[a] || a);
+  const hasItemsLeft = bagLabel || accLabels.length > 0 || accData.notes;
   const barcodeUrl = `https://barcodeapi.org/api/128/${encodeURIComponent(ticketNum)}`;
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -304,11 +309,11 @@ export function generateTicketReceiptHtml(ticket, client, asset) {
     ${asset.serial_number ? `<div class="field">Serial No: ${asset.serial_number}</div>` : ""}
     ${asset.os ? `<div class="field">OS: ${asset.os}</div>` : ""}` : ""}
 
-    ${(accessories.bags?.length || accessories.accessories?.length || accessories.custom_items?.length) ? `<hr class="divider-dash"/>
-    <div class="field"><span class="label">Bag:</span> ${(accessories.bags || []).join(", ") || "None"}</div>
-    <div class="field"><span class="label">Accessories:</span> ${(accessories.accessories || []).join(", ") || "None"}</div>
-    ${(accessories.custom_items || []).length ? `<div class="field"><span class="label">Other:</span> ${accessories.custom_items.join(", ")}</div>` : ""}
-    ${accessories.notes ? `<div class="field"><span class="label">Notes:</span> ${accessories.notes}</div>` : ""}` : ""}
+    ${hasItemsLeft ? `<hr class="divider-dash"/>
+    <div class="section-title">Items Left With Device</div>
+    ${bagLabel ? `<div class="field"><span class="label">Bag:</span> ${bagLabel}</div>` : ""}
+    ${accLabels.length ? `<div class="field"><span class="label">Accessories:</span> ${accLabels.join(", ")}</div>` : ""}
+    ${accData.notes ? `<div class="field"><span class="label">Notes:</span> ${accData.notes}</div>` : ""}` : ""}
 
     ${ticket.description ? `<hr class="divider-dash"/>
     <div class="field" style="white-space:pre-wrap">${ticket.description}</div>` : ""}
