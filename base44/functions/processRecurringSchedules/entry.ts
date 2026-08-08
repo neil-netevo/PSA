@@ -66,7 +66,16 @@ Deno.serve(async (req) => {
   }
 
   const schedules = await base44.asServiceRole.entities.RecurringSchedule.filter({ is_active: true });
-  const due = schedules.filter(s => s.next_run_date && s.next_run_date <= today);
+  // A schedule is "due" when today >= (next_run_date - advance_days).
+  // advance_days lets invoices generate early (e.g. 30 = 1 month before the run date).
+  const due = schedules.filter(s => {
+    if (!s.next_run_date) return false;
+    const advanceDays = s.advance_days || 0;
+    if (advanceDays <= 0) return s.next_run_date <= today;
+    const triggerDate = new Date(s.next_run_date + 'T00:00:00');
+    triggerDate.setDate(triggerDate.getDate() - advanceDays);
+    return triggerDate.toISOString().split('T')[0] <= today;
+  });
 
   const results = [];
 

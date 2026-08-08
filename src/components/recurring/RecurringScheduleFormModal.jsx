@@ -66,7 +66,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     send_notification: schedule?.send_notification || false,
     notify_email: schedule?.notify_email || "",
     advance_days: schedule?.advance_days || 0,
-    payment_terms: schedule?.payment_terms || ({ 0: "Immediate", 7: "7 Days", 14: "14 Days" }[schedule?.advance_days || 0] || "Immediate"),
+    payment_terms: schedule?.payment_terms || ({ 0: "Immediate", 7: "7 Days", 14: "14 Days", 30: "30 Days" }[schedule?.advance_days || 0] || "Immediate"),
   });
   const [saving, setSaving] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
@@ -565,7 +565,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                 value={form.advance_days || 0}
                 onChange={e => {
                   const days = parseInt(e.target.value);
-                  const termMap = { 0: "Immediate", 7: "7 Days", 14: "14 Days" };
+                  const termMap = { 0: "Immediate", 7: "7 Days", 14: "14 Days", 30: "30 Days" };
                   set('advance_days', days);
                   set('payment_terms', termMap[days] || "Immediate");
                 }}
@@ -574,9 +574,10 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                 <option value={0}>On due date (no advance)</option>
                 <option value={7}>1 week in advance</option>
                 <option value={14}>2 weeks in advance</option>
+                <option value={30}>1 month in advance</option>
               </select>
               {(form.advance_days > 0) && (
-                <p className="text-xs text-muted-foreground mt-1">Invoice will be generated {form.advance_days === 7 ? "1 week" : "2 weeks"} before the scheduled run date.</p>
+                <p className="text-xs text-muted-foreground mt-1">Invoice will be generated {form.advance_days === 7 ? "1 week" : form.advance_days === 14 ? "2 weeks" : "1 month"} before the scheduled run date.</p>
               )}
             </div>
           )}
