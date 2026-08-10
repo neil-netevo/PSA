@@ -19,6 +19,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
   const [checkingApproval, setCheckingApproval] = useState(false);
   const [approvalStatus, setApprovalStatus] = useState(null);
   const [priceIncVat, setPriceIncVat] = useState(false);
+  const [selectedIndices, setSelectedIndices] = useState(new Set());
 
   const handlePartsOrderSave = async (orderId) => {
     // Fetch all lines from all linked orders and merge into ticket parts
@@ -92,8 +93,9 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
 
   const addManual = () => onChange([...parts, { name: "", qty: 1, unit_price: 0, cost_price: 0, vat_rate: 20 }]);
 
-  const createPartsOrder = async () => {
+  const createPartsOrder = async (indices) => {
     setCreatingOrder(true);
+    const itemsToOrder = indices && indices.length > 0 ? indices.map(i => parts[i]).filter(Boolean) : parts;
     const nextRes = await base44.functions.invoke("getNextReceiptNumber", {}).catch(() => ({ data: {} }));
     const orderNumber = `PO-${Date.now().toString().slice(-6)}`;
     const order = await base44.entities.PartsOrder.create({
@@ -101,9 +103,9 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
       status: "draft",
       notes: ticketId ? `Created from ticket` : "",
     });
-    // Pre-populate lines from current parts
-    if (parts.length > 0) {
-      await Promise.all(parts.map(p => base44.entities.PartsOrderLine.create({
+    // Pre-populate lines from selected parts (or all if none selected)
+    if (itemsToOrder.length > 0) {
+      await Promise.all(itemsToOrder.map(p => base44.entities.PartsOrderLine.create({
         order_id: order.id,
         product_name: p.name || "Unnamed",
         product_id: p.product_id || "",
@@ -130,7 +132,31 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
     }
     onChange(parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
   };
-  const remove = (i) => onChange(parts.filter((_, idx) => idx !== i));
+  const remove = (i) => {
+    onChange(parts.filter((_, idx) => idx !== i));
+    setSelectedIndices(prev => {
+      const next = new Set();
+      prev.forEach(idx => {
+        if (idx < i) next.add(idx);
+        else if (idx > i) next.add(idx - 1);
+      });
+      return next;
+    });
+  };
+
+  const toggleSelect = (i) => {
+    setSelectedIndices(prev => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i); else next.add(i);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedIndices(prev => prev.size === parts.length ? new Set() : new Set(parts.map((_, i) => i)));
+  };
+
+  const clearSelection = () => setSelectedIndices(new Set());
 
   const requestApproval = async () => {
     setApprovingParts(true);
@@ -212,6 +238,9 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
+                <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-1 w-8">
+                  <input type="checkbox" checked={parts.length > 0 && selectedIndices.size === parts.length} onChange={toggleSelectAll} className="rounded" />
+                </th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2">Description</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-16">Qty</th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-32">
@@ -233,9 +262,12 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
               {parts.map((row, i) => {
                 const lineTotal = Math.round((parseFloat(row.qty) || 0) * (parseFloat(row.unit_price) || 0) * 100) / 100;
                 return (
-                  <tr key={i} className="border-b border-border/50 cursor-default"
+                  <tr key={i} className={`border-b border-border/50 cursor-default ${selectedIndices.has(i) ? "bg-orange-50 dark:bg-orange-900/10" : ""}`}
                     onDoubleClick={() => row.product_id && navigate(`/products/${row.product_id}`)}
                     title={row.product_id ? "Double-click to open product" : ""}>
+                    <td className="pr-1 py-1.5">
+                      <input type="checkbox" checked={selectedIndices.has(i)} onChange={() => toggleSelect(i)} className="rounded" />
+                    </td>
                     <td className="pr-2 py-1.5">
                       <input value={row.name} onChange={e => update(i, "name", e.target.value)} placeholder="Description"
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
@@ -316,10 +348,15 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
         <Button size="sm" variant="outline" onClick={addManual} className="gap-1 text-xs h-7 self-center">
           <Plus className="h-3.5 w-3.5" /> Add Line Manually
         </Button>
-        <Button size="sm" onClick={!creatingOrder ? createPartsOrder : undefined} disabled={creatingOrder} className="bg-orange-600 hover:bg-orange-700 text-white gap-1 text-xs h-7 self-center">
-          {creatingOrder ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-          Create Parts Order
+        <Button size="sm" onClick={!creatingOrder ? () => { createPartsOrder(selectedIndices.size > 0 ? [...selectedIndices] : null); clearSelection(); } : undefined} disabled={creatingOrder} className="bg-orange-600 hover:bg-orange-700 text-white gap-1 text-xs h-7 self-center">
+          {creatingOrder ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3.5 w-3.5" />}
+          {selectedIndices.size > 0 ? `Create Order (${selectedIndices.size} selected)` : "Create Parts Order"}
         </Button>
+        {selectedIndices.size > 0 && (
+          <button onClick={clearSelection} className="text-xs text-muted-foreground hover:text-foreground self-center">
+            Clear selection
+          </button>
+        )}
 
         {/* Workflow steps */}
         <div className="flex items-start gap-1 ml-auto">
