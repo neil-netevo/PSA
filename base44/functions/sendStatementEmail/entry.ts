@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { checkQuietHours } from '../../shared/quietHours.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -6,10 +7,14 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { client_id, email_to } = await req.json();
+    const { client_id, email_to, _skip_quiet_hours } = await req.json();
     if (!client_id || !email_to) {
       return Response.json({ error: 'Missing client_id or email_to' }, { status: 400 });
     }
+
+    // Quiet hours check — queue if outside working hours
+    const qh = await checkQuietHours(base44.asServiceRole, 'email', 'sendStatementEmail', { client_id, email_to }, user?.email, _skip_quiet_hours);
+    if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
 
     // Generate the statement HTML by re-using the same logic inline
     const [client, invoices, companySettings] = await Promise.all([

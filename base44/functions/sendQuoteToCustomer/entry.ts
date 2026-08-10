@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { checkQuietHours } from '../../shared/quietHours.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -6,7 +7,7 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { quoteId, extraEmails } = await req.json();
+    const { quoteId, extraEmails, _skip_quiet_hours } = await req.json();
     if (!quoteId) return Response.json({ error: 'quoteId required' }, { status: 400 });
 
     const quotes = await base44.asServiceRole.entities.Quote.filter({ id: quoteId });
@@ -20,6 +21,10 @@ Deno.serve(async (req) => {
 
     const primaryEmail = client.quote_contact_email || client.email;
     if (!primaryEmail) return Response.json({ error: 'No customer email on the client record.' }, { status: 400 });
+
+    // Quiet hours check — queue if outside working hours
+    const qh = await checkQuietHours(base44.asServiceRole, 'email', 'sendQuoteToCustomer', { quoteId, extraEmails }, user?.email, _skip_quiet_hours);
+    if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
     // Merge primary email with any extra emails, deduplicating
     const toEmails = [...new Set([primaryEmail, ...(Array.isArray(extraEmails) ? extraEmails : [])])].filter(Boolean);
 

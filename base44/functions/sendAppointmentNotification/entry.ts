@@ -1,13 +1,19 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
+import { checkQuietHours } from '../../shared/quietHours.ts';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { appointment_id, channel } = await req.json();
+  const { appointment_id, channel, _skip_quiet_hours } = await req.json();
   if (!appointment_id || !channel) return Response.json({ error: 'Missing params' }, { status: 400 });
+
+  // Quiet hours check — queue if outside working hours
+  const qhChannel = channel === 'sms' ? 'sms' : 'email';
+  const qh = await checkQuietHours(base44.asServiceRole, qhChannel, 'sendAppointmentNotification', { appointment_id, channel }, user?.email, _skip_quiet_hours);
+  if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
 
   const appointments = await base44.asServiceRole.entities.Appointment.filter({ id: appointment_id });
   const appt = appointments[0];

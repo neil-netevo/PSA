@@ -1,13 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { checkQuietHours } from '../../shared/quietHours.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const { booking_id, email_to } = await req.json();
+    const { booking_id, email_to, _skip_quiet_hours } = await req.json();
 
     if (!booking_id || !email_to) {
       return Response.json({ error: 'Missing booking_id or email_to' }, { status: 400 });
     }
+
+    // Quiet hours check — queue if outside working hours
+    const qh = await checkQuietHours(base44.asServiceRole, 'email', 'sendBookingReceipt', { booking_id, email_to }, undefined, _skip_quiet_hours);
+    if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
 
     // Generate receipt HTML
     const receiptRes = await base44.asServiceRole.functions.invoke('generateBookingReceipt', { booking_id });

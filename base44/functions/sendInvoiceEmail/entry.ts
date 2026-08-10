@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 import { buildInvoicePdfBase64 } from '../../shared/invoicePdf.ts';
+import { checkQuietHours } from '../../shared/quietHours.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -12,10 +13,14 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { to, subject, body, from_name, invoice_id, client_id, pdf_url } = await req.json();
+    const { to, subject, body, from_name, invoice_id, client_id, pdf_url, _skip_quiet_hours } = await req.json();
     if (!to || !subject || !body) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
+
+    // Quiet hours check — queue if outside working hours
+    const qh = await checkQuietHours(base44.asServiceRole, 'email', 'sendInvoiceEmail', { to, subject, body, from_name, invoice_id, client_id, pdf_url }, user?.email, _skip_quiet_hours);
+    if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
 
     // Load company settings
     const companySettings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }).catch(() => []);

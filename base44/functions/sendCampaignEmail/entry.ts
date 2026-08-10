@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
+import { checkQuietHours } from '../../shared/quietHours.ts';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
 const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL');
@@ -13,7 +14,7 @@ Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
   const body = await req.json().catch(() => ({}));
-  const { action, template_id, client_id, ticket_id, trigger_type = 'manual' } = body;
+  const { action, template_id, client_id, ticket_id, trigger_type = 'manual', _skip_quiet_hours } = body;
 
   // ── Send a campaign email ────────────────────────────────────────────────
   if (action === 'send') {
@@ -30,6 +31,10 @@ Deno.serve(async (req) => {
 
     const email = client.email;
     if (!email) return Response.json({ success: false, error: 'Client has no email address' });
+
+    // Quiet hours check — queue if outside working hours
+    const qh = await checkQuietHours(base44.asServiceRole, 'email', 'sendCampaignEmail', { action, template_id, client_id, ticket_id, trigger_type }, 'system', _skip_quiet_hours);
+    if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
 
     const clientName = client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim();
 

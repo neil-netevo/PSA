@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { checkQuietHours } from '../../shared/quietHours.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -9,7 +10,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const { client_id, template_id, custom_message } = body;
+    const { client_id, template_id, custom_message, _skip_quiet_hours } = body;
 
     if (!client_id || !template_id) {
       return Response.json({ error: 'Missing required parameters' }, { status: 400 });
@@ -22,6 +23,10 @@ Deno.serve(async (req) => {
     if (!client?.email) {
       return Response.json({ error: 'Client has no email address' }, { status: 400 });
     }
+
+    // Quiet hours check — queue if outside working hours
+    const qh = await checkQuietHours(base44.asServiceRole, 'email', 'sendRMMInstructions', { client_id, template_id, custom_message }, user?.email, _skip_quiet_hours);
+    if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
 
     // Build email body
     let emailBody = template.body_html || '';

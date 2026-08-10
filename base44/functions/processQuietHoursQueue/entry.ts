@@ -23,11 +23,9 @@ Deno.serve(async (req) => {
 
   for (const msg of due) {
     try {
-      if (msg.channel === 'email') {
-        await base44.asServiceRole.functions.invoke('sendTicketEmail', { ...msg.payload, _skip_quiet_hours: true });
-      } else if (msg.channel === 'sms') {
-        await base44.asServiceRole.functions.invoke('sendTicketSMS', { ...msg.payload, _skip_quiet_hours: true });
-      }
+      const targetFn = msg.payload?._target_function || (msg.channel === 'email' ? 'sendTicketEmail' : 'sendTicketSMS');
+      const { _target_function, ...sendPayload } = msg.payload;
+      await base44.asServiceRole.functions.invoke(targetFn, { ...sendPayload, _skip_quiet_hours: true });
       await base44.asServiceRole.entities.ScheduledMessage.update(msg.id, {
         status: 'sent',
         sent_at: new Date().toISOString()

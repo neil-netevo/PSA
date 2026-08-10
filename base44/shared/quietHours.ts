@@ -1,0 +1,66 @@
+/**
+ * Checks if the current time is within configured quiet hours.
+ * If so, queues the message in ScheduledMessage for later dispatch
+ * and returns { queued: true, send_after }.
+ * If not (or quiet hours disabled / skip flag set), returns { queued: false }
+ * so the caller can proceed with sending immediately.
+ *
+ * @param base44Client  - base44.asServiceRole client
+ * @param channel       - "sms" or "email" (stored on ScheduledMessage for display)
+ * @param targetFunction - name of the backend function to re-invoke when dispatching
+ * @param payload       - the original request payload (stored for later sending)
+ * @param queuedBy      - email of the user who triggered the send (or "system")
+ * @param skipQuietHours - if true, skip the check entirely
+ */
+export async function checkQuietHours(
+  base44Client: any,
+  channel: "sms" | "email",
+  targetFunction: string,
+  payload: Record<string, any>,
+  queuedBy?: string,
+  skipQuietHours = false,
+): Promise<{ queued: boolean; send_after?: string }> {
+  if (skipQuietHours) return { queued: false };
+
+  const qhSettings = await base44Client.entities.AppSetting.filter({ category: "quiet_hours" }).catch(() => []);
+  const qhMap: Record<string, string> = {};
+  qhSettings.forEach((s: any) => { qhMap[s.key] = s.value; });
+
+  if (qhMap["quiet_hours_enabled"] !== "true") return { queued: false };
+
+  const quietFrom = qhMap["quiet_hours_from"] || "22:00";
+  const quietUntil = qhMap["quiet_hours_until"] || "06:00";
+  const nowLondon = new Date(new Date().toLocaleString("en-GB", { timeZone: "Europe/London" }));
+  const [fromH, fromM] = quietFrom.split(":").map(Number);
+  const [untilH, untilM] = quietUntil.split(":").map(Number);
+  const nowMins = nowLondon.getHours() * 60 + nowLondon.getMinutes();
+  const fromMins = fromH * 60 + fromM;
+  const untilMins = untilH * 60 + untilM;
+  const isQuiet = fromMins > untilMins
+    ? (nowMins >= fromMins || nowMins < untilMins)
+    : (nowMins >= fromMins && nowMins < untilMins);
+
+  if (!isQuiet) return { queued: false };
+
+  // Load working days from settings
+  const workingHours = await base44Client.entities.WorkingHours.list().catch(() => []);
+  const workingDays = new Set(workingHours.filter((w: any) => w.is_working_day).map((w: any) => w.day_of_week));
+  const validDays = workingDays.size > 0 ? workingDays : new Set([1, 2, 3, 4, 5]);
+
+  const sendAfter = new Date(nowLondon);
+  sendAfter.setDate(sendAfter.getDate() + 1);
+  sendAfter.setHours(untilH, untilM, 0, 0);
+  while (!validDays.has(sendAfter.getDay())) {
+    sendAfter.setDate(sendAfter.getDate() + 1);
+  }
+
+  await base44Client.entities.ScheduledMessage.create({
+    channel,
+    send_after: sendAfter.toISOString(),
+    status: "pending",
+    payload: { ...payload, _target_function: targetFunction },
+    queued_by: queuedBy || "system",
+  });
+
+  return { queued: true, send_after: sendAfter.toISOString() };
+}
