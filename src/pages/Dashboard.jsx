@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package, Bug } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package, Bug, FileText } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import SecurityMetricsDashboard from "@/components/dashboard/SecurityMetricsDashboard";
 import DailyTaskList from "@/components/dashboard/DailyTaskList";
+import ActivityComparisonChart from "@/components/dashboard/ActivityComparisonChart";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from "recharts";
 import { Button } from "@/components/ui/button";
 
@@ -21,6 +22,8 @@ export default function Dashboard() {
   const [partsOrders, setPartsOrders] = useState([]);
   const [securityRecords, setSecurityRecords] = useState([]);
   const [mbClients, setMbClients] = useState([]);
+  const [allInvoices, setAllInvoices] = useState([]);
+  const [allAlerts, setAllAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCompactView, setIsCompactView] = useState(() => localStorage.getItem('dashboardCompactView') === 'true');
   const [expandedSections, setExpandedSections] = useState(() => {
@@ -37,7 +40,7 @@ export default function Dashboard() {
         // First batch
         const [t, a, n, c, crm] = await Promise.all([
           base44.entities.Ticket.list("-created_date", 500),
-          base44.entities.RMMAlert.filter({ status: "Open" }, "-created_date", 200),
+          base44.entities.RMMAlert.list("-created_date", 500),
           base44.entities.RMMNode.list("-updated_date", 500),
           base44.entities.Client.list("company_name", 500),
           base44.entities.CRMTask.list("-due_date", 500),
@@ -113,7 +116,8 @@ export default function Dashboard() {
         }));
         const allCrmTasks = [...autoTriggered.filter(a => !crm.some(t => t.related_entity_id === a.contract_id && t.task_type === "Contract Renewal")), ...crm];
         
-        setTickets(t); setAlerts(a); setNodes(n); setClients(c); setCrmTasks(allCrmTasks); setInvoices(overdueInvoices);
+        const openAlerts = a.filter(al => al.status === "Open");
+        setTickets(t); setAlerts(openAlerts); setAllAlerts(a); setNodes(n); setClients(c); setCrmTasks(allCrmTasks); setInvoices(overdueInvoices); setAllInvoices(inv);
         setAssets(ast); setMetricHistory(mh); setPartsOrders(po); setSecurityRecords(secRecs || []); setMbClients(mbRecs || []);
         setLoading(false);
       } catch (error) {
@@ -300,6 +304,21 @@ export default function Dashboard() {
               </div>
             </Link>
           ))}
+        </div>
+      </div>
+
+      {/* Activity Trends — Period Comparison Charts */}
+      <div>
+        <h2 className="text-base font-semibold text-foreground mb-3 flex items-center gap-2">
+          <BarChart2 className="h-4 w-4" /> Activity Trends
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <ActivityComparisonChart records={tickets} title="Tickets Created" color="blue" icon={Ticket} />
+          <ActivityComparisonChart records={allInvoices} title="Invoices Issued" color="green" icon={FileText} />
+          <ActivityComparisonChart records={clients} title="New Clients" color="purple" icon={Users} />
+          <ActivityComparisonChart records={crmTasks} title="CRM Tasks Created" color="orange" icon={PhoneCall} />
+          <ActivityComparisonChart records={partsOrders} title="Parts Orders" color="teal" icon={Package} />
+          <ActivityComparisonChart records={allAlerts} title="RMM Alerts Triggered" color="red" icon={AlertTriangle} />
         </div>
       </div>
 
