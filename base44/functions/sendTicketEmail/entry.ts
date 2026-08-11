@@ -23,7 +23,14 @@ Deno.serve(async (req) => {
     if (qhMap["quiet_hours_enabled"] === "true") {
       const quietFrom = qhMap["quiet_hours_from"] || "22:00";
       const quietUntil = qhMap["quiet_hours_until"] || "06:00";
-      const nowLondon = new Date(new Date().toLocaleString("en-GB", { timeZone: "Europe/London" }));
+      // Use sv-SE locale for reliable ISO-format parsing (en-GB DD/MM is misread as MM/DD)
+      const londonStr = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/London', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const nowLondon = new Date(londonStr);
+      // Calculate London UTC offset (0 = GMT, 1 = BST)
+      const _utcNow = new Date();
+      let _offsetHours = parseInt(londonStr.split(' ')[1].split(':')[0], 10) - _utcNow.getUTCHours();
+      if (_offsetHours < -12) _offsetHours += 24;
+      if (_offsetHours > 12) _offsetHours -= 24;
       const [fromH, fromM] = quietFrom.split(":").map(Number);
       const [untilH, untilM] = quietUntil.split(":").map(Number);
       const nowMins = nowLondon.getHours() * 60 + nowLondon.getMinutes();
@@ -44,6 +51,8 @@ Deno.serve(async (req) => {
         while (!validDays.has(sendAfter.getDay())) {
           sendAfter.setDate(sendAfter.getDate() + 1);
         }
+        // Convert London time to UTC by subtracting the offset
+        sendAfter.setHours(sendAfter.getHours() - _offsetHours);
         await base44.asServiceRole.entities.ScheduledMessage.create({
           channel: "email",
           send_after: sendAfter.toISOString(),
