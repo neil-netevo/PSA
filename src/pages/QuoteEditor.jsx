@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Send, Copy, Eye, RefreshCw, Loader2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus, ShoppingCart, History, MessageSquare, GitBranch, Package } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { ArrowLeft, Send, Copy, Eye, RefreshCw, Loader2, Lock, Pencil, Save, AlertTriangle, Calendar, Minus, ShoppingCart, History, MessageSquare, GitBranch, Package, Sparkles } from "lucide-react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
@@ -29,6 +30,8 @@ export default function QuoteEditor() {
   const [validUntilDraft, setValidUntilDraft] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
+  const [editingBrief, setEditingBrief] = useState(false);
+  const [briefDraft, setBriefDraft] = useState("");
   const [showSendDialog, setShowSendDialog] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -430,6 +433,31 @@ Rules:
               <Pencil className="w-3 h-3" />
             </button>
           )}
+        </div>
+
+        {/* AI Brief */}
+        <div className="mb-4 flex items-start gap-3">
+          <Sparkles className="w-4 h-4 text-muted-foreground mt-1" />
+          <div className="flex-1">
+            <span className="text-sm text-muted-foreground font-medium">AI Brief (optional):</span>
+            {editingBrief ? (
+              <div className="mt-2 space-y-2">
+                <Textarea value={briefDraft} onChange={e => setBriefDraft(e.target.value)}
+                  placeholder="Describe what you're quoting — include product names, quantities, and reasoning. This helps AI generate better descriptions when you click 'Regenerate Text'."
+                  className="min-h-[100px] resize-none text-sm" autoFocus />
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => { updateMutation.mutate({ staff_prompt: briefDraft }); setEditingBrief(false); }}>Save</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEditingBrief(false)}>Cancel</Button>
+                </div>
+              </div>
+            ) : (
+              <button onClick={() => { setBriefDraft(quote.staff_prompt || ""); setEditingBrief(true); }}
+                className="text-sm font-semibold hover:text-primary underline underline-offset-2 decoration-dashed flex items-center gap-1.5 mt-0.5">
+                {quote.staff_prompt || "— Add brief for AI text generation —"}
+                <Pencil className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
 
         <ApprovalSummary quote={quote} />

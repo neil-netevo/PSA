@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Sparkles, ArrowRight, Loader2, Building2, Mail, Calendar, Info, ArrowLeft } from "lucide-react";
+import { Sparkles, ArrowRight, Loader2, Building2, Mail, Calendar, Info, ArrowLeft, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format, addDays } from "date-fns";
 import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
@@ -41,6 +41,23 @@ export default function NewQuote() {
     mutationFn: (data) => base44.entities.Quote.create(data),
     onSuccess: (quote) => navigate(`/quote/${quote.id}`),
   });
+
+  const handleCreateManual = async () => {
+    if (!selectedClient || !quoteTitle.trim()) return;
+    await createMutation.mutateAsync({
+      quote_number: generateQuoteNumber(),
+      client_id: selectedClient.id,
+      title: quoteTitle.trim(),
+      valid_until,
+      staff_prompt: "",
+      pin: generatePin(),
+      status: "draft",
+      intro_text: "",
+      sections: [],
+      notes: "",
+      subtotal: 0, vat_rate: 20, vat_amount: 0, total: 0,
+    });
+  };
 
   const handleGenerate = async () => {
     if (!staffPrompt.trim() || !selectedClient) return;
@@ -235,6 +252,10 @@ Return JSON:
 
                 <Button className="w-full h-11 gap-2 font-semibold rounded-xl" disabled={!selectedClient || !quoteTitle.trim()} onClick={() => setStep(2)}>
                   Continue <ArrowRight className="w-4 h-4" />
+                </Button>
+                <Button variant="outline" className="w-full h-11 gap-2 rounded-xl" disabled={!selectedClient || !quoteTitle.trim() || createMutation.isPending} onClick={handleCreateManual}>
+                  {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Pencil className="w-4 h-4" />}
+                  Create Without AI
                 </Button>
               </>
             )}
