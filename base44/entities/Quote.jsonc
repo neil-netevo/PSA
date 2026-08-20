@@ -158,6 +158,39 @@
         }
       }
     },
+    "options": {
+      "type": "array",
+      "title": "Quote Options",
+      "description": "Pre-configured packages that group sections together for customer selection",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "title": "Option Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Option Description"
+          },
+          "section_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "title": "Included Section IDs"
+          },
+          "is_recommended": {
+            "type": "boolean",
+            "title": "Recommended",
+            "default": false
+          }
+        }
+      }
+    },
     "subtotal": {
       "type": "number",
       "title": "Subtotal"
@@ -188,6 +221,10 @@
     "approved_items": {
       "type": "object",
       "title": "Approved Item IDs per Section"
+    },
+    "selected_option_id": {
+      "type": "string",
+      "title": "Selected Option ID"
     },
     "section_approval_notes": {
       "type": "object",

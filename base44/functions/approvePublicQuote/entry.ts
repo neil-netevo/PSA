@@ -3,7 +3,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const { quoteId, pin, approvedSections, approvedItems, sectionNotes, approvalName, signatureData } = await req.json();
+    const { quoteId, pin, approvedSections, approvedItems, sectionNotes, approvalName, signatureData, selectedOptionId } = await req.json();
 
     if (!quoteId || !pin) return Response.json({ error: 'quoteId and pin required' }, { status: 400 });
 
@@ -41,6 +41,7 @@ Deno.serve(async (req) => {
       approved_at: new Date().toISOString(),
       approved_by_name: approvalName,
       signature_data: signatureUrl,
+      selected_option_id: selectedOptionId || null,
     });
 
     // Send notification email if configured on the client

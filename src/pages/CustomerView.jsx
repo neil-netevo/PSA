@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { CheckCircle2, Lock, Loader2, AlertCircle, ShieldCheck, PenLine, Download } from "lucide-react";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
+import QuoteOptionPicker from "@/components/quotes/QuoteOptionPicker";
 import SignaturePad from "@/components/quotes/SignaturePad";
 import { toast } from "sonner";
 
@@ -48,6 +49,7 @@ export default function CustomerView() {
   const [approvalName, setApprovalName] = useState("");
   const [signatureData, setSignatureData] = useState(null);
   const [submitted, setSubmitted] = useState(false);
+  const [selectedOptionId, setSelectedOptionId] = useState(null);
 
   const { data: quoteData, isLoading, isError } = useQuery({
     queryKey: ["quote-public", id, pin],
@@ -63,7 +65,7 @@ export default function CustomerView() {
 
   const approveMutation = useMutation({
     mutationFn: () => base44.functions.invoke("approvePublicQuote", {
-      quoteId: id, pin, approvedSections, approvedItems, sectionNotes, approvalName, signatureData,
+      quoteId: id, pin, approvedSections, approvedItems, sectionNotes, approvalName, signatureData, selectedOptionId,
     }),
     onSuccess: () => setSubmitted(true),
     onError: () => toast.error("Failed to submit approval. Please try again."),
@@ -75,6 +77,20 @@ export default function CustomerView() {
     setApprovedSections(prev =>
       itemIds.length > 0 ? (prev.includes(sectionId) ? prev : [...prev, sectionId]) : prev.filter(s => s !== sectionId)
     );
+  };
+
+  const handleSelectOption = (option) => {
+    setSelectedOptionId(option.id);
+    const newApprovedItems = {};
+    option.section_ids.forEach(sid => {
+      const section = (quote?.sections || []).find(s => s.id === sid);
+      if (section) {
+        newApprovedItems[sid] = (section.items || []).map(i => i.id);
+      }
+    });
+    setApprovedItems(newApprovedItems);
+    setApprovedSections(option.section_ids);
+    setSectionNotes({});
   };
 
   const queryError = unlocked && !isLoading && (isError || !quote);
@@ -148,6 +164,10 @@ export default function CustomerView() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 md:px-10 py-8">
+        {quote?.options?.length > 0 && (
+          <QuoteOptionPicker quote={quote} selectedOptionId={selectedOptionId} onSelect={handleSelectOption} />
+        )}
+
         <QuotePreviewSection quote={quote} isStaff={false}
           approvedSections={approvedSections} approvedItems={approvedItems} sectionNotes={sectionNotes}
           onSectionApprovalChange={handleSectionApprovalChange} />

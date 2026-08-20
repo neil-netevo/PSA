@@ -17,6 +17,7 @@ import QuoteVersionHistory from "@/components/quotes/QuoteVersionHistory";
 import QuoteFeedbackModal from "@/components/quotes/QuoteFeedbackModal";
 import NewRevisionDialog from "@/components/quotes/NewRevisionDialog";
 import CreatePartsOrderFromQuoteModal from "@/components/quotes/CreatePartsOrderFromQuoteModal";
+import QuoteOptionsManager from "@/components/quotes/QuoteOptionsManager";
 import { toast } from "sonner";
 
 export default function QuoteEditor() {
@@ -458,6 +459,10 @@ Rules:
               </button>
             )}
           </div>
+        </div>
+
+        <div className="mb-6">
+          <QuoteOptionsManager quote={quote} editing={editing} onUpdate={(data) => updateMutation.mutate(data)} />
         </div>
 
         <ApprovalSummary quote={quote} />
