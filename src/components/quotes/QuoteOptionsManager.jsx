@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Trash2, Pencil, Star, Check, Package, Square, LayoutGrid, Columns, List } from "lucide-react";
+import { Plus, Trash2, Pencil, Star, Check, Package, Square, LayoutGrid, Columns, List, ArrowUp, ArrowDown } from "lucide-react";
 
 export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
   const sections = quote.sections || [];
@@ -46,6 +46,20 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
     onUpdate({ options: options.filter(o => o.id !== id) });
   };
 
+  const handleMoveUp = (index) => {
+    if (index === 0) return;
+    const newOptions = [...options];
+    [newOptions[index - 1], newOptions[index]] = [newOptions[index], newOptions[index - 1]];
+    onUpdate({ options: newOptions });
+  };
+
+  const handleMoveDown = (index) => {
+    if (index === options.length - 1) return;
+    const newOptions = [...options];
+    [newOptions[index], newOptions[index + 1]] = [newOptions[index + 1], newOptions[index]];
+    onUpdate({ options: newOptions });
+  };
+
   const toggleSection = (sid) => {
     setDraft(prev => ({
       ...prev,
@@ -84,7 +98,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
       )}
 
       <div className="space-y-3">
-        {options.map(option => (
+        {options.map((option, index) => (
           <div key={option.id}>
             {editingId === option.id ? (
               <OptionEditor draft={draft} sections={sections} setDraft={setDraft}
@@ -121,7 +135,15 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
                 </div>
                 {editing && (
                   <div className="flex gap-2 mt-3">
-                    <Button size="sm" variant="outline" className="gap-1 text-xs" onClick={() => handleEdit(option)}>
+                    <Button size="sm" variant="ghost" className="gap-1 text-xs" disabled={index === 0}
+                      onClick={() => handleMoveUp(index)}>
+                      <ArrowUp className="w-3 h-3" /> Up
+                    </Button>
+                    <Button size="sm" variant="ghost" className="gap-1 text-xs" disabled={index === options.length - 1}
+                      onClick={() => handleMoveDown(index)}>
+                      <ArrowDown className="w-3 h-3" /> Down
+                    </Button>
+                    <Button size="sm" variant="outline" className="gap-1 text-xs ml-auto" onClick={() => handleEdit(option)}>
                       <Pencil className="w-3 h-3" /> Edit
                     </Button>
                     <Button size="sm" variant="ghost" className="gap-1 text-xs text-destructive" onClick={() => handleDelete(option.id)}>
