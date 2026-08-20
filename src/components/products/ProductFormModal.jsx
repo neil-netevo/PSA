@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
 import { X, Upload, Plus, Download, Loader2, Info, Search } from "lucide-react";
@@ -160,7 +159,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
 
   return (
     <>
-    <Dialog open modal={!showDuplicateWarning} onOpenChange={showDuplicateWarning ? undefined : onClose}>
+    <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0">
         <DialogHeader className="p-4 border-b border-border flex-shrink-0">
           <div className="flex items-center justify-between">
@@ -580,51 +579,50 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
       />
     )}
 
-    {showDuplicateWarning && createPortal(
-      <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[9999] p-4" style={{isolation: 'isolate'}}>
-        <div className="bg-white border border-border rounded-xl w-full max-w-md shadow-2xl p-5" onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
-          <h3 className="text-lg font-semibold text-foreground mb-1">Similar Product Found</h3>
-          <p className="text-sm text-muted-foreground mb-3">
-            The following product(s) with a similar name already exist:
-          </p>
-          <div className="space-y-2 mb-4 max-h-48 overflow-y-auto">
-            {similarProducts.map(p => {
-              const newNameLower = form.name.toLowerCase().trim();
-              const existingName = (p.name || "").toLowerCase().trim();
-              const newDescLower = (form.description || "").replace(/<[^>]+>/g, "").toLowerCase().trim();
-              const existingDesc = (p.description || "").replace(/<[^>]+>/g, "").toLowerCase().trim();
-              const matchedByDesc = newDescLower.length > 10 && existingDesc.length > 10 && (
-                existingDesc.includes(newDescLower) || newDescLower.includes(existingDesc) ||
-                levenshteinSimilarity(newDescLower, existingDesc) > 0.8
-              );
-              const matchedByName = existingName.includes(newNameLower) || newNameLower.includes(existingName) ||
-                levenshteinSimilarity(newNameLower, existingName) > 0.75;
-              return (
-                <div key={p.id} className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  {p.photo_url && <img src={p.photo_url} className="w-8 h-8 object-cover rounded flex-shrink-0" alt="" />}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
-                    {p.sku && <p className="text-xs text-muted-foreground">SKU: {p.sku}</p>}
-                    <p className="text-xs text-amber-700">£{(p.sell_price || 0).toFixed(2)}</p>
-                    <p className="text-xs text-amber-600 mt-0.5">
-                      Matched by: {[matchedByName && "name", matchedByDesc && "description"].filter(Boolean).join(" & ")}
-                    </p>
-                  </div>
+    <Dialog open={showDuplicateWarning} onOpenChange={(open) => { if (!open) setShowDuplicateWarning(false); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Similar Product Found</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground mb-3">
+          The following product(s) with a similar name already exist:
+        </p>
+        <div className="space-y-2 mb-4 max-h-48 overflow-y-auto">
+          {similarProducts.map(p => {
+            const newNameLower = form.name.toLowerCase().trim();
+            const existingName = (p.name || "").toLowerCase().trim();
+            const newDescLower = (form.description || "").replace(/<[^>]+>/g, "").toLowerCase().trim();
+            const existingDesc = (p.description || "").replace(/<[^>]+>/g, "").toLowerCase().trim();
+            const matchedByDesc = newDescLower.length > 10 && existingDesc.length > 10 && (
+              existingDesc.includes(newDescLower) || newDescLower.includes(existingDesc) ||
+              levenshteinSimilarity(newDescLower, existingDesc) > 0.8
+            );
+            const matchedByName = existingName.includes(newNameLower) || newNameLower.includes(existingName) ||
+              levenshteinSimilarity(newNameLower, existingName) > 0.75;
+            return (
+              <div key={p.id} className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                {p.photo_url && <img src={p.photo_url} className="w-8 h-8 object-cover rounded flex-shrink-0" alt="" />}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-foreground truncate">{p.name}</p>
+                  {p.sku && <p className="text-xs text-muted-foreground">SKU: {p.sku}</p>}
+                  <p className="text-xs text-amber-700">£{(p.sell_price || 0).toFixed(2)}</p>
+                  <p className="text-xs text-amber-600 mt-0.5">
+                    Matched by: {[matchedByName && "name", matchedByDesc && "description"].filter(Boolean).join(" & ")}
+                  </p>
                 </div>
-              );
-            })}
-          </div>
-          <p className="text-sm text-foreground mb-4">Do you still want to save this product?</p>
-          <div className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setShowDuplicateWarning(false)}>Cancel</Button>
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={doSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Anyway"}
-            </Button>
-          </div>
+              </div>
+            );
+          })}
         </div>
-      </div>,
-      document.body
-    )}
+        <p className="text-sm text-foreground mb-4">Do you still want to save this product?</p>
+        <div className="flex gap-2 justify-end">
+          <Button variant="outline" onClick={() => setShowDuplicateWarning(false)}>Cancel</Button>
+          <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={doSave} disabled={saving}>
+            {saving ? "Saving..." : "Save Anyway"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   </>
   );
 }
