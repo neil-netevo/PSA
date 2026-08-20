@@ -3,13 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Trash2, Pencil, Star, Check, Package } from "lucide-react";
+import { Plus, Trash2, Pencil, Star, Check, Package, Square, LayoutGrid, Columns, List } from "lucide-react";
 
 export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
   const sections = quote.sections || [];
   const options = quote.options || [];
   const [editingId, setEditingId] = useState(null);
-  const [draft, setDraft] = useState({ name: "", description: "", section_ids: [], is_recommended: false });
+  const [draft, setDraft] = useState({ name: "", description: "", section_ids: [], is_recommended: false, layout: 2 });
 
   const calcOptionTotal = (sectionIds) => {
     return sectionIds.reduce((sum, sid) => {
@@ -20,7 +20,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
 
   const handleAdd = () => {
     setEditingId("new");
-    setDraft({ name: "", description: "", section_ids: [], is_recommended: false });
+    setDraft({ name: "", description: "", section_ids: [], is_recommended: false, layout: 2 });
   };
 
   const handleEdit = (option) => {
@@ -169,6 +169,25 @@ function OptionEditor({ draft, sections, setDraft, toggleSection, onSave, onCanc
               <span className="text-xs text-slate-500">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
             </label>
           ))}
+        </div>
+      </div>
+      <div>
+        <Label className="text-xs font-semibold">Item Layout</Label>
+        <div className="flex items-center gap-1 mt-1 flex-wrap">
+          {[
+            { n: 1, icon: Square, label: "1 col" },
+            { n: 2, icon: LayoutGrid, label: "2 col" },
+            { n: 3, icon: Columns, label: "3 col" },
+            { n: "lines", icon: List, label: "Lines" },
+          ].map(({ n, icon: Icon, label }) => {
+            const isSelected = String(draft.layout ?? 2) === String(n);
+            return (
+              <button key={n} type="button" onClick={() => setDraft(prev => ({ ...prev, layout: n }))} title={label}
+                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs border transition-colors ${isSelected ? "bg-primary text-white border-primary" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}`}>
+                <Icon className="w-3 h-3" /> {label}
+              </button>
+            );
+          })}
         </div>
       </div>
       <label className="flex items-center gap-2 cursor-pointer">

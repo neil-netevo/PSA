@@ -1,5 +1,12 @@
 import { CheckCircle2, Star, Package } from "lucide-react";
 
+const getColClass = (layout) => {
+  if (Number(layout) === 1) return "grid-cols-1";
+  if (Number(layout) === 2) return "grid-cols-1 sm:grid-cols-2";
+  if (Number(layout) === 3) return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
+  return "grid-cols-1";
+};
+
 export default function QuoteOptionPicker({ quote, selectedOptionId, onSelect }) {
   const sections = quote.sections || [];
   const options = quote.options || [];
@@ -10,6 +17,64 @@ export default function QuoteOptionPicker({ quote, selectedOptionId, onSelect })
       const section = sections.find(s => s.id === sid);
       return sum + Number(section?.section_total_inc_vat || (section?.section_total || 0) * 1.2 || 0);
     }, 0);
+  };
+
+  const getOptionItems = (sectionIds) => {
+    const items = [];
+    sectionIds.forEach(sid => {
+      const section = sections.find(s => s.id === sid);
+      if (section) {
+        (section.items || []).forEach(item => {
+          items.push({ ...item, sectionTitle: section.title });
+        });
+      }
+    });
+    return items;
+  };
+
+  const renderItems = (option) => {
+    const items = getOptionItems(option.section_ids);
+    const layout = option.layout ?? 2;
+    if (items.length === 0) return null;
+
+    if (String(layout) === "lines") {
+      return (
+        <div className="border border-slate-200 rounded-lg overflow-hidden">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 text-slate-500">
+              <tr>
+                <th className="text-left px-2 py-1.5 font-semibold">Item</th>
+                <th className="text-right px-2 py-1.5 font-semibold w-10">Qty</th>
+                <th className="text-right px-2 py-1.5 font-semibold w-20">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {items.map(item => (
+                <tr key={item.id}>
+                  <td className="px-2 py-1.5 text-slate-700">{item.name}</td>
+                  <td className="text-right px-2 py-1.5 text-slate-500">{item.quantity}</td>
+                  <td className="text-right px-2 py-1.5 font-medium text-slate-700">£{Number(item.total_price_inc_vat || 0).toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    return (
+      <div className={`grid ${getColClass(layout)} gap-2`}>
+        {items.map(item => (
+          <div key={item.id} className="border border-slate-200 rounded-lg p-2 bg-white">
+            {item.image_url && (
+              <img src={item.image_url} alt="" className="w-full h-16 object-contain mb-1.5 bg-white rounded" />
+            )}
+            <p className="text-xs font-medium text-slate-700 leading-tight line-clamp-2">{item.name}</p>
+            <p className="text-xs text-primary font-semibold mt-0.5">£{Number(item.total_price_inc_vat || 0).toFixed(2)}</p>
+          </div>
+        ))}
+      </div>
+    );
   };
 
   return (
@@ -41,15 +106,18 @@ export default function QuoteOptionPicker({ quote, selectedOptionId, onSelect })
                 <h4 className="font-bold text-base">{option.name}</h4>
               </div>
               {option.description && <p className="text-sm text-muted-foreground mt-1">{option.description}</p>}
-              <div className="mt-3 space-y-1">
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {option.section_ids.map(sid => {
                   const sec = sections.find(s => s.id === sid);
                   return sec ? (
-                    <p key={sid} className="text-xs text-slate-600 flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 bg-primary rounded-full flex-shrink-0" /> {sec.title}
-                    </p>
+                    <span key={sid} className="text-xs bg-slate-100 text-slate-600 rounded-full px-2 py-0.5">
+                      {sec.title}
+                    </span>
                   ) : null;
                 })}
+              </div>
+              <div className="mt-3">
+                {renderItems(option)}
               </div>
               <div className="mt-4 pt-3 border-t border-slate-200">
                 <p className="text-xs text-slate-500">Total inc. VAT</p>
