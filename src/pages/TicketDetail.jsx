@@ -644,6 +644,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const [workflowCommMethod, setWorkflowCommMethod] = useState(""); // "sms" or "email"
   const [noteFilter, setNoteFilter] = useState("all");
   const [approvalChannel, setApprovalChannel] = useState("sms");
+  const [manualRecipient, setManualRecipient] = useState(false);
 
   const handleImageUpload = async (file) => {
     if (!file) return;
@@ -927,6 +928,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
      } else { note.send_status = "sent"; }
      setContent("");
      setAttachedImages([]);
+     setManualRecipient(false);
      if (noteType === "workflow") {
      setSelectedWorkflowStep("");
      }
@@ -987,17 +989,30 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
           {(noteType === "sms" || noteType === "email" || noteType === "parts_approval") && (
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">To:</span>
-              {recipientOptions.length > 0 ? (
+              {recipientOptions.length > 0 && !manualRecipient ? (
                 <select value={recipient.address}
-                  onChange={e => { const o = recipientOptions.find(o => o.address === e.target.value); if (o) setRecipient({ name: o.label.split(" (")[0], address: o.address }); }}
+                  onChange={e => {
+                    if (e.target.value === "__manual__") { setManualRecipient(true); setRecipient({ name: "", address: "" }); return; }
+                    const o = recipientOptions.find(o => o.address === e.target.value);
+                    if (o) setRecipient({ name: o.label.split(" (")[0], address: o.address });
+                  }}
                   className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5">
                   <option value="">-- Select recipient --</option>
                   {recipientOptions.map((o, i) => <option key={i} value={o.address}>{o.label}</option>)}
+                  <option value="__manual__">✎ Enter manually...</option>
                 </select>
               ) : (
-                <input value={recipient.address} onChange={e => setRecipient(r => ({ ...r, address: e.target.value }))}
-                  placeholder={(noteType === "sms" || (noteType === "parts_approval" && approvalChannel === "sms")) ? "Phone number..." : "Email address..."}
-                  className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
+                <div className="flex-1 flex items-center gap-1">
+                  <input value={recipient.address} onChange={e => setRecipient(r => ({ ...r, address: e.target.value }))}
+                    placeholder={(noteType === "sms" || (noteType === "parts_approval" && approvalChannel === "sms")) ? "Phone number..." : "Email address..."}
+                    className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
+                  {recipientOptions.length > 0 && (
+                    <button type="button" onClick={() => { setManualRecipient(false); setRecipient({ name: "", address: "" }); }}
+                      className="text-xs text-muted-foreground hover:text-foreground whitespace-nowrap px-2 py-1.5 border border-input rounded-md">
+                      Contacts
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}
