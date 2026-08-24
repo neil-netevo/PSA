@@ -27,6 +27,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
   const [emailSubject, setEmailSubject] = useState("");
   const [smsTemplates, setSmsTemplates] = useState([]);
   const [emailTemplates, setEmailTemplates] = useState([]);
+  const [manualRecipient, setManualRecipient] = useState(false);
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -144,6 +145,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
     setSendAsSMS(false);
     setSendAsEmail(false);
     setEmailSubject("");
+    setManualRecipient(false);
     setSaving(false);
     if (onPendingChange) onPendingChange(false, "", false, false, { name: "", address: "" });
   };
@@ -258,24 +260,34 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
           {(sendAsSMS || sendAsEmail) && (
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">To:</span>
-              {recipientOptions.length > 0 ? (
+              {recipientOptions.length > 0 && !manualRecipient ? (
                 <select
                   value={recipient.address}
                   onChange={e => {
+                    if (e.target.value === "__manual__") { setManualRecipient(true); setRecipient({ name: "", address: "" }); return; }
                     const opt = recipientOptions.find(o => o.address === e.target.value);
                     if (opt) setRecipient({ name: opt.label.split(" (")[0], address: opt.address });
                   }}
                   className="flex-1 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
                   <option value="">-- Select recipient --</option>
                   {recipientOptions.map((o, i) => <option key={i} value={o.address}>{o.label}</option>)}
+                  <option value="__manual__">✎ Enter manually...</option>
                 </select>
               ) : (
-                <input
-                  value={recipient.address}
-                  onChange={e => setRecipient(r => ({ ...r, address: e.target.value }))}
-                  placeholder={sendAsSMS ? "Phone number..." : "Email address..."}
-                  className="flex-1 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
-                />
+                <div className="flex-1 flex items-center gap-1">
+                  <input
+                    value={recipient.address}
+                    onChange={e => setRecipient(r => ({ ...r, address: e.target.value }))}
+                    placeholder={sendAsSMS ? "Phone number..." : "Email address..."}
+                    className="flex-1 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  {recipientOptions.length > 0 && (
+                    <button type="button" onClick={() => { setManualRecipient(false); setRecipient({ name: "", address: "" }); }}
+                      className="text-xs text-muted-foreground hover:text-foreground whitespace-nowrap px-2 py-1.5 border border-input rounded">
+                      Contacts
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}
