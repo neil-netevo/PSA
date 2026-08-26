@@ -409,7 +409,7 @@ export default function InvoiceDetail() {
   const statusClass = STATUS_COLORS[invoice.status] || "bg-muted text-muted-foreground border-border";
     const isPaid = invoice.status === "Paid";
     const isCancelled = invoice.status === "Cancelled";
-    const isWriteoff = (invoice.status || "").toLowerCase().trim().replace(/\s+/g, "") === "writeoff";
+    const isWriteoff = (invoice.status || "").toLowerCase().trim().replace(/[-\s]+/g, "") === "writeoff";
     const outstanding = (isWriteoff || isCancelled) ? 0 : Math.round(((invoice.total || 0) - (invoice.amount_paid || 0)) * 100) / 100;
 
   return (
@@ -569,7 +569,7 @@ export default function InvoiceDetail() {
                       <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
                       <select value={invoice.status} onChange={e => {
                         const newStatus = e.target.value;
-                        const isNewWriteoff = newStatus.toLowerCase().trim().replace(/\s+/g, "") === "writeoff";
+                        const isNewWriteoff = newStatus.toLowerCase().trim().replace(/[-\s]+/g, "") === "writeoff";
                         const isNewCancelled = newStatus === "Cancelled";
                         setInvoice(inv => ({
                           ...inv,

@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const INVOICE_STATUSES = ["Draft", "Sent", "Overdue", "Partial", "Paid", "Cancelled", "Writeoff"];
+const INVOICE_STATUSES = ["Draft", "Sent", "Overdue", "Partial", "Paid", "Cancelled", "Write-Off"];
 
 export default function BulkAmendStatusModal({ selectedIds, onClose, onSaved }) {
   const [newStatus, setNewStatus] = useState("");

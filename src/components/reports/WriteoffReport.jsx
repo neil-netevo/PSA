@@ -64,7 +64,7 @@ export default function WriteoffReport() {
   }, []);
 
   const allWriteoffs = useMemo(() => invoices.filter(i => {
-    const status = (i.status || "").toLowerCase().trim().replace(/\s+/g, "");
+    const status = (i.status || "").toLowerCase().trim().replace(/[-\s]+/g, "");
     return status === "writeoff";
   }), [invoices]);
 
