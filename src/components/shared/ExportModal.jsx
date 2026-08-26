@@ -35,12 +35,18 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
 
   const uniqueStatuses = statusField ? [...new Set(activeRows.map(r => r[statusField]).filter(Boolean))] : [];
   const uniqueClients = clientField ? [...new Set(activeRows.map(r => r[clientField]).filter(Boolean))] : [];
+  const isInvoiceLike = activeRows.some(r => r.total !== undefined && r.amount_paid !== undefined);
+  const statusOptions = isInvoiceLike ? ["Outstanding", ...uniqueStatuses.filter(s => s !== "Outstanding")] : uniqueStatuses;
 
   const filtered = activeRows.filter(r => {
     if (dateField && dateFrom && r[dateField] < dateFrom) return false;
     if (dateField && dateTo && r[dateField] > dateTo) return false;
     if (clientFilter !== "All" && clientField && r[clientField] !== clientFilter) return false;
-    if (statusFilter !== "All" && statusField && r[statusField] !== statusFilter) return false;
+    if (statusFilter === "Outstanding") {
+      if (["Paid", "Cancelled", "Write-off"].includes(r.status)) return false;
+      const outstanding = Math.round(((r.total || 0) - (r.amount_paid || 0)) * 100) / 100;
+      if (outstanding <= 0) return false;
+    } else if (statusFilter !== "All" && statusField && r[statusField] !== statusFilter) return false;
     return true;
   });
 
@@ -133,7 +139,7 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
             <div>
               <label className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-2 block">Status</label>
               <div className="flex flex-wrap gap-2">
-                {["All", ...uniqueStatuses].map(s => (
+                {["All", ...statusOptions].map(s => (
                   <button key={s} onClick={() => setStatusFilter(s)}
                     className={`px-3 py-1 rounded-lg text-xs transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{s}</button>
                 ))}
