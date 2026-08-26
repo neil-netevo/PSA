@@ -634,7 +634,7 @@ export default function Invoices() {
           {/* Status buttons (invoices only) */}
           {view === "invoices" && (
              <div className="flex gap-1 flex-wrap items-center">
-               {["All", "Outstanding", ...(invoiceStatuses.length > 0 ? invoiceStatuses.map(s => s.name) : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"])].map(s => (
+                {["All", "Outstanding", ...(() => { const base = invoiceStatuses.length > 0 ? invoiceStatuses.map(s => s.name) : ["Draft", "Sent", "Paid", "Overdue", "Cancelled", "Partial", "Write-off"]; return base.includes("Draft") ? base : ["Draft", ...base]; })()].map(s => (
                  <button key={s} onClick={() => setStatusFilter(s)}
                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{s}</button>
                ))}
