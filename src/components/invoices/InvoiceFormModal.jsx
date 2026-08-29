@@ -8,6 +8,7 @@ import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
+import InvoiceEmailModal from "@/components/invoices/InvoiceEmailModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
@@ -48,6 +49,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
   const [savedInvoiceId, setSavedInvoiceId] = useState(invoice?.id || null);
   const [showRecurringPrompt, setShowRecurringPrompt] = useState(false);
   const [subscriptionTypes, setSubscriptionTypes] = useState([]);
+  const [showEmailModal, setShowEmailModal] = useState(false);
 
   const SUBSCRIPTION_KEYWORDS = ["subscription", "recurring", "monthly", "annual", "licence", "license", "hosted", "hosting", "support contract", "maintenance", "retainer", "saas", "managed"];
 
@@ -289,6 +291,18 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
           onSave={() => { setShowRecurring(false); onSave(); }}
         />
       )}
+      {showEmailModal && savedInvoiceId && (
+        <InvoiceEmailModal
+          invoice={{ ...form, id: savedInvoiceId }}
+          client={selectedClient}
+          onClose={() => setShowEmailModal(false)}
+          onSent={() => {
+            setShowEmailModal(false);
+            setForm(f => ({ ...f, status: "Sent" }));
+            alert("Invoice email sent!");
+          }}
+        />
+      )}
 
       {showRecurringPrompt && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -349,7 +363,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
               </Button>
             )}
             {!isTemplate && invoice?.id && !isPaid && form.status === "Draft" && (
-              <Button variant="outline" onClick={sendEmail} disabled={saving} className="border-blue-600 text-blue-600 hover:bg-blue-50">
+              <Button variant="outline" onClick={() => setShowEmailModal(true)} className="border-blue-600 text-blue-600 hover:bg-blue-50">
                 <Mail className="h-4 w-4 mr-1" /> Send & Mark Sent
               </Button>
             )}

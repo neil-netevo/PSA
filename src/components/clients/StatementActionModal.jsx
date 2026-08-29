@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Printer, Mail, Eye, X, Loader2 } from "lucide-react";
+import EmailAttachments from "@/components/shared/EmailAttachments";
 
 export default function StatementActionModal({ client, onClose }) {
   const [loading, setLoading] = useState(false);
@@ -10,6 +11,7 @@ export default function StatementActionModal({ client, onClose }) {
   const [emailTo, setEmailTo] = useState(client.email || "");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [attachments, setAttachments] = useState([]);
 
   // Pre-fill with accounts contact email if set
   useEffect(() => {
@@ -50,6 +52,7 @@ export default function StatementActionModal({ client, onClose }) {
     await base44.functions.invoke("sendStatementEmail", {
       client_id: client.id,
       email_to: emailTo,
+      attachment_urls: attachments.map(a => a.url),
     });
     setSending(false);
     setSent(true);
@@ -86,6 +89,10 @@ export default function StatementActionModal({ client, onClose }) {
               {client.accounts_contact_id && <span className="ml-1 text-xs text-blue-600">(accounts contact)</span>}
             </label>
             <Input value={emailTo} onChange={e => setEmailTo(e.target.value)} placeholder="client@example.com" />
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Attachments (optional)</label>
+              <EmailAttachments value={attachments} onChange={setAttachments} />
+            </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setEmailMode(false)} className="flex-1">Back</Button>
               <Button onClick={handleEmail} disabled={sending || sent || !emailTo} className="flex-1 gap-1">

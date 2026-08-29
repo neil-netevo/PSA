@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Lock, Globe, MessageSquare, Mail, Send, Trash2, CheckCircle, AlertCircle, ChevronDown, Phone, PhoneIncoming, PhoneOutgoing } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import EmailAttachments from "@/components/shared/EmailAttachments";
 
 const TYPE_CONFIG = {
   private: { label: "Private Note", icon: Lock,          color: "text-slate-600",  bg: "bg-slate-100 border-slate-300",   badge: "bg-slate-200 text-slate-700",   text: "text-slate-900" },
@@ -28,6 +29,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
   const [smsTemplates, setSmsTemplates] = useState([]);
   const [emailTemplates, setEmailTemplates] = useState([]);
   const [manualRecipient, setManualRecipient] = useState(false);
+  const [attachments, setAttachments] = useState([]);
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -110,6 +112,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
       sendResult = await base44.functions.invoke("sendTicketEmail", {
         to: recipient.address, subject: emailSubject, body: content.trim(), ticket_id: ticketId || null, note_id: note.id,
         client_id: client?.id || null,
+        attachment_urls: attachments.map(a => a.url),
       });
     } else if (noteType !== "private" && !sendAsSMS && !sendAsEmail && !ticketId && client?.id) {
       // Public note with no ticket — log to ClientCommsLog directly
@@ -146,6 +149,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
     setSendAsEmail(false);
     setEmailSubject("");
     setManualRecipient(false);
+    setAttachments([]);
     setSaving(false);
     if (onPendingChange) onPendingChange(false, "", false, false, { name: "", address: "" });
   };
@@ -299,6 +303,10 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
           />
+
+          {sendAsEmail && (
+            <EmailAttachments value={attachments} onChange={setAttachments} compact />
+          )}
 
           <div className="flex items-center justify-end">
             <Button size="sm" onClick={send} disabled={saving || !content.trim() || ((sendAsSMS || sendAsEmail) && !recipient.address)}

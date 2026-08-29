@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { to, subject, body, from_name, invoice_id, client_id, pdf_url, _skip_quiet_hours } = await req.json();
+    const { to, subject, body, from_name, invoice_id, client_id, pdf_url, attachment_urls, _skip_quiet_hours } = await req.json();
     if (!to || !subject || !body) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
@@ -103,6 +103,24 @@ Deno.serve(async (req) => {
         filename: `invoice-${vars.invoice_number || invoice_id}.pdf`,
         content: pdfBase64,
       }];
+    }
+
+    // Append any additional user-uploaded attachments
+    if (attachment_urls?.length) {
+      if (!emailPayload.attachments) emailPayload.attachments = [];
+      for (const url of attachment_urls) {
+        const fileName = url.split("/").pop()?.split("?")[0] || "attachment";
+        try {
+          const fileRes = await fetch(url, { signal: AbortSignal.timeout(15000) });
+          if (fileRes.ok) {
+            const buf = await fileRes.arrayBuffer();
+            const b64 = encodeBase64(new Uint8Array(buf));
+            emailPayload.attachments.push({ filename: fileName, content: b64 });
+          }
+        } catch (e) {
+          console.warn("Failed to fetch attachment:", url, e.message);
+        }
+      }
     }
 
     const result = await fetch('https://api.resend.com/emails', {

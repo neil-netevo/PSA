@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Pencil, TicketCheck, Send, Trash2 } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import EmailAttachments from "@/components/shared/EmailAttachments";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -121,6 +122,7 @@ function LogForm({ clientId, client, onSave, onCancel }) {
   });
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
+  const [attachments, setAttachments] = useState([]);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   // Pre-fill recipient from the client record when channel changes
@@ -151,6 +153,7 @@ function LogForm({ clientId, client, onSave, onCancel }) {
           subject: form.subject || "(no subject)",
           body: form.body || "",
           client_id: clientId,
+          attachment_urls: attachments.map(a => a.url),
         });
       } else {
         res = await base44.functions.invoke("sendTicketSMS", {
@@ -172,6 +175,7 @@ function LogForm({ clientId, client, onSave, onCancel }) {
     } finally {
       setSending(false);
     }
+    setAttachments([]);
     onSave();
   };
 
@@ -224,6 +228,12 @@ function LogForm({ clientId, client, onSave, onCancel }) {
           <textarea value={form.body} onChange={e => set("body", e.target.value)} rows={3} placeholder="Full details..."
             className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
         </div>
+        {form.channel === "Email" && form.direction === "Outbound" && (
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Attachments</label>
+            <EmailAttachments value={attachments} onChange={setAttachments} />
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onCancel}>Cancel</Button>
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={save} disabled={saving || sending}>

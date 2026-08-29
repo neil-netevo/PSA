@@ -18,6 +18,7 @@ import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
+import InvoiceEmailModal from "@/components/invoices/InvoiceEmailModal";
 import { generateInvoicePDF } from "@/utils/invoicePdf";
 import { logOutboundCall } from "@/lib/logOutboundCall";
 
@@ -137,6 +138,7 @@ export default function InvoiceDetail() {
   const [showPaymentModal, setShowPaymentModal] = useState(null);
   const [showManagePaymentsModal, setShowManagePaymentsModal] = useState(null);
   const [showRecurringModal, setShowRecurringModal] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
   const [linkedTicket, setLinkedTicket] = useState(null);
   const [showLinkTicketModal, setShowLinkTicketModal] = useState(false);
   const [linkableTickets, setLinkableTickets] = useState([]);
@@ -479,8 +481,8 @@ export default function InvoiceDetail() {
             <Button onClick={generateStatement} disabled={saving} size="sm" variant="outline" className="border-indigo-600 text-indigo-600 hover:bg-indigo-50">
               <ScrollText className="h-3.5 w-3.5" /> Statement
             </Button>
-            <Button onClick={sendEmail} disabled={saving} size="sm" variant="outline" className="border-blue-600 text-blue-600 hover:bg-blue-50">
-              <Mail className="h-3.5 w-3.5" /> {saving ? "Sending..." : "Send"}
+            <Button onClick={() => setShowEmailModal(true)} size="sm" variant="outline" className="border-blue-600 text-blue-600 hover:bg-blue-50">
+              <Mail className="h-3.5 w-3.5" /> Send
             </Button>
             <Button onClick={() => setShowRecurringModal(true)} size="sm" variant="outline" className="border-orange-500 text-orange-600 hover:bg-orange-50">
               <RefreshCw className="h-3.5 w-3.5" /> Recurring
@@ -785,6 +787,19 @@ export default function InvoiceDetail() {
           }}
           onClose={() => setShowRecurringModal(false)}
           onSave={() => { setShowRecurringModal(false); }}
+        />
+      )}
+
+      {showEmailModal && (
+        <InvoiceEmailModal
+          invoice={invoice}
+          client={client}
+          onClose={() => setShowEmailModal(false)}
+          onSent={(to) => {
+            setShowEmailModal(false);
+            setInvoice(inv => ({ ...inv, status: inv?.status === "Draft" ? "Sent" : inv?.status }));
+            alert(`Invoice email sent to ${to}`);
+          }}
         />
       )}
 

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 
 Deno.serve(async (req) => {
@@ -7,7 +8,7 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { client_id, email_to, _skip_quiet_hours } = await req.json();
+    const { client_id, email_to, attachment_urls, _skip_quiet_hours } = await req.json();
     if (!client_id || !email_to) {
       return Response.json({ error: 'Missing client_id or email_to' }, { status: 400 });
     }
@@ -184,6 +185,13 @@ Deno.serve(async (req) => {
         to: [email_to],
         subject: `Account Statement — ${client.company_name}`,
         html,
+        ...(attachment_urls?.length ? { attachments: await Promise.all(attachment_urls.map(async (url) => {
+          const fileName = url.split("/").pop()?.split("?")[0] || "attachment";
+          const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+          const buf = await r.arrayBuffer();
+          const b64 = encodeBase64(new Uint8Array(buf));
+          return { filename: fileName, content: b64 };
+        })) } : {}),
       }),
     });
 
