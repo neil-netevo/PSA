@@ -38,6 +38,7 @@ import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
 import { useTicketTypes } from "@/hooks/useTicketTypes";
 import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigModal";
 import PhotoLightbox from "@/components/shared/PhotoLightbox";
+import EmailAttachments from "@/components/shared/EmailAttachments";
 import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_ORDER } from "@/lib/ticketSections";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
@@ -633,6 +634,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const [user, setUser] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [attachedImages, setAttachedImages] = useState([]);
+  const [attachments, setAttachments] = useState([]);
   const [lightboxImages, setLightboxImages] = useState(null);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const textareaRef = useRef(null);
@@ -919,7 +921,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
          await base44.entities.Ticket.update(ticketId, { parts_approval_requested: true, parts_approval_requested_date: new Date().toISOString() });
        }
      } else if ((noteType === "email" || (noteType === "parts_approval" && approvalChannel === "email")) && recipient.address) {
-       const r = await base44.functions.invoke("sendTicketEmail", { to: recipient.address, subject: emailSubject, body: savedContent, ticket_id: ticketId });
+       const r = await base44.functions.invoke("sendTicketEmail", { to: recipient.address, subject: emailSubject, body: savedContent, ticket_id: ticketId, attachment_urls: attachments.map(a => a.url) });
        await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
        note.send_status = r.data?.error ? "failed" : "sent";
        if (noteType === "parts_approval" && !r.data?.error) {
@@ -928,6 +930,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
      } else { note.send_status = "sent"; }
      setContent("");
      setAttachedImages([]);
+     setAttachments([]);
      setManualRecipient(false);
      if (noteType === "workflow") {
      setSelectedWorkflowStep("");
@@ -1028,6 +1031,10 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
             }
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+          {/* File attachments for email sends */}
+          {(noteType === "email" || (noteType === "parts_approval" && approvalChannel === "email")) && (
+            <EmailAttachments value={attachments} onChange={setAttachments} compact />
+          )}
           {/* Image previews */}
           {(noteType === "public" || noteType === "private" || noteType === "workflow") && attachedImages.length > 0 && (
             <div className="flex flex-wrap gap-2">
