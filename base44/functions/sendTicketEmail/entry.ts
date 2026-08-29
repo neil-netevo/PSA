@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -153,7 +154,7 @@ Deno.serve(async (req) => {
       const fileRes = await fetch(url);
       if (fileRes.ok) {
         const buffer = await fileRes.arrayBuffer();
-        const base64 = btoa(String.fromCharCode(...new Uint8Array(buffer)));
+        const base64 = encodeBase64(new Uint8Array(buffer));
         attachments.push({ filename: fileName, content: base64 });
       }
     }
