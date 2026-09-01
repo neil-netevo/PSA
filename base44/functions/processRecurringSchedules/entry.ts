@@ -243,7 +243,11 @@ Deno.serve(async (req) => {
         }
       }
 
-      const nextRun = calcNextRunDate(today, schedule);
+      // Advance from the SCHEDULED date (not today) when it's in the future, so an
+      // early fire (advance_days > 0) jumps a full period forward and doesn't
+      // re-trigger every day during the advance window.
+      const baseDate = (schedule.next_run_date && schedule.next_run_date > today) ? schedule.next_run_date : today;
+      const nextRun = calcNextRunDate(baseDate, schedule);
       await base44.asServiceRole.entities.RecurringSchedule.update(schedule.id, {
         last_run_date: today,
         next_run_date: nextRun,
@@ -301,7 +305,11 @@ Deno.serve(async (req) => {
       };
       await base44.asServiceRole.entities.Ticket.create(newTicket);
 
-      const nextRun = calcNextRunDate(today, schedule);
+      // Advance from the SCHEDULED date (not today) when it's in the future, so an
+      // early fire (advance_days > 0) jumps a full period forward and doesn't
+      // re-trigger every day during the advance window.
+      const baseDate = (schedule.next_run_date && schedule.next_run_date > today) ? schedule.next_run_date : today;
+      const nextRun = calcNextRunDate(baseDate, schedule);
       await base44.asServiceRole.entities.RecurringSchedule.update(schedule.id, {
         last_run_date: today,
         next_run_date: nextRun,
