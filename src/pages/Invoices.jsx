@@ -340,7 +340,17 @@ export default function Invoices() {
     ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)
     : <ChevronUp className="h-3 w-3 opacity-20" />;
 
-  const statusColors = { Draft: "slate", Sent: "blue", Paid: "green", Overdue: "red", Cancelled: "slate", Partial: "yellow", "Write-off": "purple" };
+  const statusColors = { Draft: "slate", Sent: "blue", Paid: "green", Overdue: "red", Cancelled: "slate", Partial: "red", "Write-off": "purple" };
+
+  // Derive the displayed status label + colour from the financial state so the
+  // badge reflects what's actually owed: unpaid sent invoices show "Outstanding"
+  // and partial invoices show "Partial" — both in red. Other statuses unchanged.
+  const invoiceStatusDisplay = (inv) => {
+    const balance = Math.round(((inv.total || 0) - (inv.amount_paid || 0)) * 100) / 100;
+    if (inv.status === "Partial") return { label: "Partial", color: "red" };
+    if (inv.status === "Sent" && balance > 0) return { label: "Outstanding", color: "red" };
+    return { label: inv.status, color: statusColors[inv.status] || "slate" };
+  };
 
   const printInvoice = (inv) => {
     const client = clientMap[inv.client_id];
@@ -722,7 +732,7 @@ export default function Invoices() {
                     <td className={`px-4 ${py} font-medium text-foreground`}>£{(inv.total || 0).toFixed(2)}</td>
                     <td className={`px-4 ${py} text-green-600`}>{inv.status === "Write-off" ? "-" : `£${(inv.amount_paid || 0).toFixed(2)}`}</td>
                     <td className={`px-4 ${py}`}>
-                      <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[inv.status] || "slate"}-500/20 text-${statusColors[inv.status] || "slate"}-600`}>{inv.status}</span>
+                      {(() => { const d = invoiceStatusDisplay(inv); return <span className={`px-2 py-0.5 rounded text-xs bg-${d.color}-500/20 text-${d.color}-600`}>{d.label}</span>; })()}
                     </td>
                     <td className={`px-4 ${py}`}>
                       <div className="flex gap-1 items-center">

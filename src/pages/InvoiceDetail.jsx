@@ -28,7 +28,7 @@ const STATUS_COLORS = {
   Paid: "bg-green-500/15 text-green-600 border-green-500/30",
   Overdue: "bg-red-500/15 text-red-600 border-red-500/30",
   Cancelled: "bg-slate-500/15 text-slate-500 border-slate-500/30",
-  Partial: "bg-yellow-500/15 text-yellow-600 border-yellow-500/30",
+  Partial: "bg-red-500/15 text-red-600 border-red-500/30",
 };
 
 /* ── Client Sidebar ── */
@@ -410,6 +410,13 @@ export default function InvoiceDetail() {
 
   const statusClass = STATUS_COLORS[invoice.status] || "bg-muted text-muted-foreground border-border";
     const isPaid = invoice.status === "Paid";
+    // Reflect what's actually owed: unpaid sent invoices show "Outstanding",
+    // partial invoices show "Partial" — both in red. Other statuses unchanged.
+    const balance = Math.round(((invoice.total || 0) - (invoice.amount_paid || 0)) * 100) / 100;
+    const displayStatus = invoice.status === "Partial" ? "Partial"
+      : (invoice.status === "Sent" && balance > 0) ? "Outstanding" : invoice.status;
+    const displayStatusClass = (invoice.status === "Partial" || (invoice.status === "Sent" && balance > 0))
+      ? "bg-red-500/15 text-red-600 border-red-500/30" : statusClass;
     const isCancelled = invoice.status === "Cancelled";
     const isWriteoff = (invoice.status || "").toLowerCase().trim().replace(/[-\s]+/g, "") === "writeoff";
     const outstanding = (isWriteoff || isCancelled) ? 0 : Math.round(((invoice.total || 0) - (invoice.amount_paid || 0)) * 100) / 100;
@@ -446,7 +453,7 @@ export default function InvoiceDetail() {
             <span className="text-xs font-mono font-bold text-foreground bg-muted px-2 py-0.5 rounded flex items-center gap-1 flex-shrink-0">
               <FileText className="h-3 w-3" />#{invoice.invoice_number || invoice.id?.slice(0, 6)}
             </span>
-            <span className={`text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0 ${statusClass}`}>{invoice.status}</span>
+            <span className={`text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0 ${displayStatusClass}`}>{displayStatus}</span>
             {invoice.ticket_id && linkedTicket && (
               <button
                 onClick={() => navigate(`/tickets/${invoice.ticket_id}`)}
