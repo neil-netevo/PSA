@@ -227,8 +227,21 @@ Deno.serve(async (req) => {
             const clients = await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id });
             client = clients[0] || null;
           }
-          // Use notify_email from schedule, fall back to client email
-          const emailTarget = schedule.notify_email || client?.email;
+          // Resolve recipient: accounts contact → primary contact → schedule notify_email → client email
+          let emailTarget = schedule.notify_email || client?.email || '';
+          if (client) {
+            const contacts = await base44.asServiceRole.entities.ClientContact.filter({ client_id: client.id }).catch(() => []);
+            let resolvedEmail = '';
+            if (client.accounts_contact_id) {
+              const ac = contacts.find(c => c.id === client.accounts_contact_id);
+              if (ac?.email) resolvedEmail = ac.email;
+            }
+            if (!resolvedEmail) {
+              const primary = contacts.find(c => c.is_primary) || contacts[0];
+              if (primary?.email) resolvedEmail = primary.email;
+            }
+            if (resolvedEmail) emailTarget = resolvedEmail;
+          }
           if (emailTarget) {
             const scheduleWithEmail = { ...schedule, notify_email: emailTarget };
             await sendInvoiceEmailWithPdf(createdInvoice, client, scheduleWithEmail, company);
