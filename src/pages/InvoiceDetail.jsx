@@ -454,6 +454,14 @@ export default function InvoiceDetail() {
               <FileText className="h-3 w-3" />#{invoice.invoice_number || invoice.id?.slice(0, 6)}
             </span>
             <span className={`text-xs px-2 py-0.5 rounded-full border font-medium flex-shrink-0 ${displayStatusClass}`}>{displayStatus}</span>
+            {invoice.emailed && (
+              <span
+                className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-blue-500/30 bg-blue-500/15 text-blue-600 dark:text-blue-400 font-medium flex-shrink-0"
+                title={invoice.emailed_at ? `Emailed on ${new Date(invoice.emailed_at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : "Emailed"}
+              >
+                <Mail className="h-3 w-3" /> Emailed{invoice.emailed_at ? ` ${new Date(invoice.emailed_at).toLocaleDateString("en-GB")}` : ""}
+              </span>
+            )}
             {invoice.ticket_id && linkedTicket && (
               <button
                 onClick={() => navigate(`/tickets/${invoice.ticket_id}`)}
