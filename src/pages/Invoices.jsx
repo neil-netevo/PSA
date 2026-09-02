@@ -712,12 +712,13 @@ export default function Invoices() {
                   <span className="flex items-center gap-1">{l} <SortIcon field={f} /></span>
                 </th>
               ))}
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Emailed</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={8} className="py-16"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="h-7 w-7 animate-spin text-primary" /><span className="text-sm font-medium">Loading invoices and client data.....</span></div></td></tr>
-              : filtered.length === 0 ? <tr><td colSpan={8} className="text-center py-12 text-muted-foreground">No invoices found</td></tr>
+            {loading ? <tr><td colSpan={9} className="py-16"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="h-7 w-7 animate-spin text-primary" /><span className="text-sm font-medium">Loading invoices and client data.....</span></div></td></tr>
+              : filtered.length === 0 ? <tr><td colSpan={9} className="text-center py-12 text-muted-foreground">No invoices found</td></tr>
                 : filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(inv => (
                   <tr key={inv.id}
                    onDoubleClick={() => navigate(`/invoices/${inv.id}`)}
@@ -732,14 +733,16 @@ export default function Invoices() {
                     <td className={`px-4 ${py} font-medium text-foreground`}>£{(inv.total || 0).toFixed(2)}</td>
                     <td className={`px-4 ${py} text-green-600`}>{inv.status === "Write-off" ? "-" : `£${(inv.amount_paid || 0).toFixed(2)}`}</td>
                     <td className={`px-4 ${py}`}>
-                      <div className="flex items-center gap-1 flex-wrap">
-                        {(() => { const d = invoiceStatusDisplay(inv); return <span className={`px-2 py-0.5 rounded text-xs bg-${d.color}-500/20 text-${d.color}-600`}>{d.label}</span>; })()}
-                        {inv.emailed && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" title={inv.emailed_at ? `Emailed ${new Date(inv.emailed_at).toLocaleString("en-GB")}` : "Emailed"}>
-                            <Mail className="h-2.5 w-2.5" />Emailed
-                          </span>
-                        )}
-                      </div>
+                      {(() => { const d = invoiceStatusDisplay(inv); return <span className={`px-2 py-0.5 rounded text-xs bg-${d.color}-500/20 text-${d.color}-600`}>{d.label}</span>; })()}
+                    </td>
+                    <td className={`px-4 ${py}`}>
+                      {inv.emailed ? (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" title={inv.emailed_at ? `Emailed ${new Date(inv.emailed_at).toLocaleString("en-GB")}` : "Emailed"}>
+                          <Mail className="h-2.5 w-2.5" />Yes
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </td>
                     <td className={`px-4 ${py}`}>
                       <div className="flex gap-1 items-center">
