@@ -725,6 +725,7 @@ export default function ClientDetail() {
                                 {label}<SortIcon col={col} state={invoiceSort} />
                               </th>
                             ))}
+                            <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Emailed</th>
                           </tr>
                           </thead>
                           <tbody>
@@ -736,6 +737,15 @@ export default function ClientDetail() {
                               <td className="px-4 py-3 text-foreground">£{(invoice.total || 0).toFixed(2)}</td>
                               <td className="px-4 py-3 text-green-600">£{(invoice.amount_paid || 0).toFixed(2)}</td>
                               <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(invoice.due_date)}</td>
+                              <td className="px-4 py-3">
+                                {invoice.emailed ? (
+                                  <span className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 font-medium" title={invoice.emailed_at ? `Emailed on ${new Date(invoice.emailed_at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : "Emailed"}>
+                                    <Mail className="h-3 w-3" /> Yes
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                )}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
