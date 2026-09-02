@@ -246,10 +246,11 @@ Deno.serve(async (req) => {
             const scheduleWithEmail = { ...schedule, notify_email: emailTarget };
             await sendInvoiceEmailWithPdf(createdInvoice, client, scheduleWithEmail, company);
             // Mark as Sent only if credit didn't already mark it Paid/Partial
-            if (createdInvoice.status === 'Draft' || createdInvoice.status === 'Sent') {
-              await base44.asServiceRole.entities.Invoice.update(createdInvoice.id, { status: 'Sent' });
-              createdInvoice.status = 'Sent';
-            }
+            const emailUpdate = { emailed: true, emailed_at: new Date().toISOString() };
+            if (createdInvoice.status === 'Draft' || createdInvoice.status === 'Sent') emailUpdate.status = 'Sent';
+            await base44.asServiceRole.entities.Invoice.update(createdInvoice.id, emailUpdate);
+            createdInvoice.emailed = true;
+            if (emailUpdate.status) createdInvoice.status = emailUpdate.status;
           }
         } catch (emailErr) {
           console.error('Failed to send invoice email:', emailErr.message);

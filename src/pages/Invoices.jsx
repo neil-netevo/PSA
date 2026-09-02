@@ -429,11 +429,11 @@ export default function Invoices() {
         invoice_id: inv.id,
         client_id: inv.client_id
       });
-      // Update status to Sent if not already paid/partially paid
-      if (!["Paid", "Partial"].includes(inv.status)) {
-        await base44.entities.Invoice.update(inv.id, { status: "Sent" });
-        setInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, status: "Sent" } : i));
-      }
+      // Mark as emailed (separate from status) and set Sent if not already paid/partially paid
+      const emailUpdate = { emailed: true, emailed_at: new Date().toISOString() };
+      if (!["Paid", "Partial"].includes(inv.status)) emailUpdate.status = "Sent";
+      await base44.entities.Invoice.update(inv.id, emailUpdate);
+      setInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, ...emailUpdate } : i));
       alert("Invoice email sent!");
     } catch (error) {
       console.error("Email error:", error);
@@ -732,7 +732,14 @@ export default function Invoices() {
                     <td className={`px-4 ${py} font-medium text-foreground`}>£{(inv.total || 0).toFixed(2)}</td>
                     <td className={`px-4 ${py} text-green-600`}>{inv.status === "Write-off" ? "-" : `£${(inv.amount_paid || 0).toFixed(2)}`}</td>
                     <td className={`px-4 ${py}`}>
-                      {(() => { const d = invoiceStatusDisplay(inv); return <span className={`px-2 py-0.5 rounded text-xs bg-${d.color}-500/20 text-${d.color}-600`}>{d.label}</span>; })()}
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {(() => { const d = invoiceStatusDisplay(inv); return <span className={`px-2 py-0.5 rounded text-xs bg-${d.color}-500/20 text-${d.color}-600`}>{d.label}</span>; })()}
+                        {inv.emailed && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" title={inv.emailed_at ? `Emailed ${new Date(inv.emailed_at).toLocaleString("en-GB")}` : "Emailed"}>
+                            <Mail className="h-2.5 w-2.5" />Emailed
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className={`px-4 ${py}`}>
                       <div className="flex gap-1 items-center">

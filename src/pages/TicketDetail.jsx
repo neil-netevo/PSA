@@ -393,7 +393,10 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
                     "bg-muted text-muted-foreground"
                   }`}>{inv.status}</span>
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">£{(inv.total || 0).toFixed(2)}</p>
+                <div className="flex items-center justify-between gap-1 mt-0.5">
+                  <p className="text-[10px] text-muted-foreground">£{(inv.total || 0).toFixed(2)}</p>
+                  {inv.emailed && <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-blue-600 dark:text-blue-400" title={inv.emailed_at ? `Emailed ${new Date(inv.emailed_at).toLocaleString("en-GB")}` : "Emailed"}><Mail className="h-2.5 w-2.5" />Emailed</span>}
+                </div>
               </button>
             ))}
           </div>
@@ -1698,10 +1701,11 @@ export default function TicketDetail() {
                   key={inv.id}
                   onClick={() => setEditInvoice(inv)}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors flex-shrink-0"
-                  title={`View Invoice #${inv.invoice_number}`}
+                  title={`View Invoice #${inv.invoice_number}${inv.emailed ? (inv.emailed_at ? ` · Emailed ${new Date(inv.emailed_at).toLocaleString("en-GB")}` : " · Emailed") : ""}`}
                 >
                   <FileText className="h-3 w-3" />
                   {inv.invoice_number || inv.id.slice(0, 6)}
+                  {inv.emailed && <Mail className="h-3 w-3 text-blue-500" />}
                   <span className={`ml-1 px-1 py-0 rounded text-[10px] font-semibold ${
                     inv.status === "Paid" ? "bg-green-100 text-green-700" :
                     inv.status === "Overdue" ? "bg-red-100 text-red-700" :

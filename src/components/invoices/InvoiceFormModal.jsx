@@ -263,10 +263,10 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
         source: "Auto - Email",
       }).catch(() => {});
     }
-    if (form.status === "New") {
-      await base44.entities.Invoice.update(invId, { status: "Sent" });
-      setForm(f => ({ ...f, status: "Sent" }));
-    }
+    const emailUpdate = { emailed: true, emailed_at: new Date().toISOString() };
+    if (form.status === "New") emailUpdate.status = "Sent";
+    await base44.entities.Invoice.update(invId, emailUpdate);
+    if (emailUpdate.status) setForm(f => ({ ...f, status: "Sent", emailed: true, emailed_at: emailUpdate.emailed_at }));
     setSaving(false);
     alert("Invoice email sent with PDF!");
   };

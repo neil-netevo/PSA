@@ -73,9 +73,9 @@ export default function InvoiceEmailModal({ invoice, client, onClose, onSent }) 
         setSending(false);
         return;
       }
-      if (invoice.status === "Draft") {
-        await base44.entities.Invoice.update(invoice.id, { status: "Sent" });
-      }
+      const emailUpdate = { emailed: true, emailed_at: new Date().toISOString() };
+      if (invoice.status === "Draft") emailUpdate.status = "Sent";
+      await base44.entities.Invoice.update(invoice.id, emailUpdate);
       onSent?.(emailTo);
     } catch (e) {
       alert(`Send failed: ${e.message || e}`);

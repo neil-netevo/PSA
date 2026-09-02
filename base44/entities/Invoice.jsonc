@@ -127,6 +127,16 @@
       "type": "string",
       "title": "Recurring Schedule"
     },
+    "emailed": {
+      "type": "boolean",
+      "title": "Emailed",
+      "default": false
+    },
+    "emailed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Emailed At"
+    },
     "cancelled_at": {
       "type": "string",
       "format": "date",
