@@ -137,6 +137,34 @@ Deno.serve(async (req) => {
       return Response.json({ error: data.message || 'Failed to send email' }, { status: 500 });
     }
 
+    // Update invoice emailed flag + timestamp (consistent regardless of caller)
+    if (invoice_id) {
+      const emailUpdate = { emailed: true, emailed_at: new Date().toISOString() };
+      try {
+        const inv = await base44.asServiceRole.entities.Invoice.get(invoice_id);
+        if (inv && (inv.status === 'Draft' || inv.status === 'New')) {
+          emailUpdate.status = 'Sent';
+        }
+        await base44.asServiceRole.entities.Invoice.update(invoice_id, emailUpdate);
+      } catch (_) { /* best-effort */ }
+    }
+
+    // Log to comms log for audit trail
+    if (client_id || invoice?.client_id) {
+      const logClientId = client_id || invoice?.client_id;
+      base44.asServiceRole.entities.ClientCommsLog.create({
+        client_id: logClientId,
+        channel: 'Email',
+        direction: 'Outbound',
+        subject: finalSubject,
+        body: typeof body === 'string' ? body : '',
+        sent_at: new Date().toISOString(),
+        related_entity_type: 'Invoice',
+        related_entity_id: invoice_id || undefined,
+        source: 'Auto - Email',
+      }).catch(() => {});
+    }
+
     return Response.json({ success: true, id: data.id });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

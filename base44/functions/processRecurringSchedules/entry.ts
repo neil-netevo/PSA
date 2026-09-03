@@ -6,6 +6,9 @@ async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) 
   const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || company.company_email;
   const companyName = company.company_name || 'ClickIT Group';
   const contactEmail = company.company_email || '';
+  if (!apiKey || !fromEmail) {
+    throw new Error('RESEND_API_KEY or RESEND_FROM_EMAIL not configured');
+  }
   const pdfBase64 = await buildInvoicePdfBase64(invoice, client, company);
 
   const subject = `Invoice ${invoice.invoice_number || ''} – ${schedule.name}`;
@@ -227,21 +230,22 @@ Deno.serve(async (req) => {
             const clients = await base44.asServiceRole.entities.Client.filter({ id: schedule.client_id });
             client = clients[0] || null;
           }
-          // Resolve recipient: accounts contact → primary contact → schedule notify_email → client email
-          let emailTarget = schedule.notify_email || client?.email || '';
+          // Resolve recipient: schedule notify_email (explicit) → accounts contact → primary contact → client email
+          // Explicit notify_email takes precedence so it's never silently overridden by a stale contact
+          let emailTarget = '';
+          let resolvedFromContact = '';
           if (client) {
             const contacts = await base44.asServiceRole.entities.ClientContact.filter({ client_id: client.id }).catch(() => []);
-            let resolvedEmail = '';
             if (client.accounts_contact_id) {
               const ac = contacts.find(c => c.id === client.accounts_contact_id);
-              if (ac?.email) resolvedEmail = ac.email;
+              if (ac?.email) resolvedFromContact = ac.email;
             }
-            if (!resolvedEmail) {
+            if (!resolvedFromContact) {
               const primary = contacts.find(c => c.is_primary) || contacts[0];
-              if (primary?.email) resolvedEmail = primary.email;
+              if (primary?.email) resolvedFromContact = primary.email;
             }
-            if (resolvedEmail) emailTarget = resolvedEmail;
           }
+          emailTarget = schedule.notify_email || resolvedFromContact || client?.email || '';
           if (emailTarget) {
             const scheduleWithEmail = { ...schedule, notify_email: emailTarget };
             await sendInvoiceEmailWithPdf(createdInvoice, client, scheduleWithEmail, company);
@@ -250,7 +254,22 @@ Deno.serve(async (req) => {
             if (createdInvoice.status === 'Draft' || createdInvoice.status === 'Sent') emailUpdate.status = 'Sent';
             await base44.asServiceRole.entities.Invoice.update(createdInvoice.id, emailUpdate);
             createdInvoice.emailed = true;
+            createdInvoice.emailed_at = emailUpdate.emailed_at;
             if (emailUpdate.status) createdInvoice.status = emailUpdate.status;
+            // Log to comms log for audit trail (consistent with manual sendInvoiceEmail)
+            base44.asServiceRole.entities.ClientCommsLog.create({
+              client_id: schedule.client_id,
+              channel: 'Email',
+              direction: 'Outbound',
+              subject: `Invoice ${invoice.invoice_number || ''} – ${schedule.name}`,
+              body: `Recurring invoice email sent to ${emailTarget}`,
+              sent_at: new Date().toISOString(),
+              related_entity_type: 'Invoice',
+              related_entity_id: createdInvoice.id,
+              source: 'Auto - Recurring Schedule',
+            }).catch(() => {});
+          } else {
+            console.warn(`No email recipient resolved for recurring schedule ${schedule.id} (client ${schedule.client_id})`);
           }
         } catch (emailErr) {
           console.error('Failed to send invoice email:', emailErr.message);

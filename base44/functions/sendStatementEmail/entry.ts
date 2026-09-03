@@ -181,7 +181,7 @@ Deno.serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: fromEmail,
+        from: `${companyName} <${fromEmail}>`,
         to: [email_to],
         subject: `Account Statement — ${client.company_name}`,
         html,
