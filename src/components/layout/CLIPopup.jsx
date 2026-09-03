@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming, Plus, Building2, Search, Loader2, Globe } from "lucide-react";
+import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming, Plus, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
@@ -111,37 +111,12 @@ export default function CLIPopup({ clients = [] }) {
     }
 
     const vendor = !client ? matchVendor(freshVendors, normalizedFrom) : null;
-    const callEntry = { id, from, received_at: new Date().toISOString(), client, vendor, tickets: [], webResult: null, webSearching: false, webError: null };
+    const callEntry = { id, from, received_at: new Date().toISOString(), client, vendor, tickets: [] };
 
     setCalls(prev => [...prev, callEntry]);
 
-    // Auto-dismiss after 45 seconds (extra time for unknown callers so web search can complete)
-    setTimeout(() => dismiss(id), 45000);
-
-    // Unknown caller — search the internet to identify who it is
-    if (!client && !vendor) {
-      setCalls(prev => prev.map(c => c.id === id ? { ...c, webSearching: true } : c));
-      try {
-        const res = await base44.integrations.Core.InvokeLLM({
-          prompt: `A phone call is incoming from this UK phone number: ${from}. Search the internet to identify who this number belongs to. Look up the number on business directories, Google, social media, or any public source. Return a concise identification: the business or person name, and a one-line summary of who they are (e.g. "Local plumbing company" or "Mobile number, no public listing"). If the number appears to be a personal mobile with no public listing, say so. If nothing is found, say "No public information found for this number."`,
-          add_context_from_internet: true,
-          model: "gemini_3_flash",
-          response_json_schema: {
-            type: "object",
-            properties: {
-              identified_name: { type: "string", description: "Business or person name, or empty if unknown" },
-              summary: { type: "string", description: "One-line description of who the caller likely is" },
-              confidence: { type: "string", enum: ["high", "medium", "low"] },
-              source: { type: "string", description: "Where the info was found, e.g. 'Google business listing', 'social media', 'no public listing'" }
-            }
-          }
-        });
-        setCalls(prev => prev.map(c => c.id === id ? { ...c, webResult: res, webSearching: false } : c));
-      } catch (err) {
-        console.error("[CLIPopup] Web search error:", err);
-        setCalls(prev => prev.map(c => c.id === id ? { ...c, webError: err.message || "Search failed", webSearching: false } : c));
-      }
-    }
+    // Auto-dismiss after 30 seconds
+    setTimeout(() => dismiss(id), 30000);
 
     if (client) {
       try {
@@ -290,43 +265,6 @@ export default function CLIPopup({ clients = [] }) {
                     <p className="text-xs text-muted-foreground mt-1">Number not found in client or vendor database.</p>
                   </div>
                 </div>
-
-                {/* Web search result */}
-                {call.webSearching && (
-                  <div className="flex items-center gap-2 text-xs text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700/30 rounded-lg px-3 py-2">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span className="flex items-center gap-1"><Search className="h-3 w-3" /> Searching the web for this number...</span>
-                  </div>
-                )}
-                {!call.webSearching && call.webResult && (
-                  <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700/30 rounded-lg px-3 py-2.5 space-y-1">
-                    <div className="flex items-center gap-1.5">
-                      <Globe className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
-                      <span className="text-xs font-semibold text-blue-700 dark:text-blue-300">Web Lookup</span>
-                      {call.webResult.confidence && (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                          call.webResult.confidence === "high" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" :
-                          call.webResult.confidence === "medium" ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" :
-                          "bg-muted text-muted-foreground"
-                        }`}>{call.webResult.confidence} confidence</span>
-                      )}
-                    </div>
-                    {call.webResult.identified_name && (
-                      <p className="text-sm font-medium text-foreground">{call.webResult.identified_name}</p>
-                    )}
-                    {call.webResult.summary && (
-                      <p className="text-xs text-muted-foreground">{call.webResult.summary}</p>
-                    )}
-                    {call.webResult.source && (
-                      <p className="text-[10px] text-muted-foreground/70 italic">Source: {call.webResult.source}</p>
-                    )}
-                  </div>
-                )}
-                {!call.webSearching && call.webError && !call.webResult && (
-                  <div className="text-xs text-muted-foreground bg-muted rounded-lg px-3 py-2">
-                    Web lookup unavailable: {call.webError}
-                  </div>
-                )}
 
                 <div className="space-y-2 pt-2">
                   <Button size="sm" className="w-full h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700"
