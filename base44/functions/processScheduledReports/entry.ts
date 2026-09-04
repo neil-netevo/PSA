@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
             } catch {}
           }
           const period = schedule.report_period || 'lastmonth';
-          const { from: dateFrom, to: dateTo } = getPeriodDates(period);
+          const { from: dateFrom, to: dateTo } = getPeriodDates(period, fyConfig);
           subject = `${reportLabel} — ${clientName} — ${todayStr}`;
           body = `Your scheduled Managed Client Executive Report for <strong>${clientName}</strong> is due today.<br><br><strong>Period:</strong> ${dateFrom} → ${dateTo}<br><br>Please log in to the portal, navigate to Reports → Managed Client Report, select the client, set the period, and generate the report.`;
         } else if (schedule.report_type === 'aged_debtors') {
