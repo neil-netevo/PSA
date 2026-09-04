@@ -295,8 +295,9 @@ Deno.serve(async (req) => {
           call_ref: messageId || null,
         });
 
+        const ticketList = openTickets.map(t => `#${t.ticket_number}`).join(', ');
         const multipleMsg = openTickets.length > 1
-          ? ` (${openTickets.length} open tickets — please assign manually)`
+          ? ` (${openTickets.length} open tickets: ${ticketList} — please assign manually)`
           : ' (no open tickets found)';
 
         await notifyAdmins(base44, 'client_chat',

@@ -45,6 +45,65 @@ async function logSMSToClientComms(base44, from, body, fromNormalized) {
       source = "Auto - SMS (unmatched)";
     }
 
+    // Check for open tickets on this client to link the notification
+    let openTickets = [];
+    let linkedTicket = null;
+    if (client.company_name !== 'Unknown Client') {
+      const clientTickets = await base44.asServiceRole.entities.Ticket.filter({ client_id: client.id });
+      openTickets = clientTickets.filter(t =>
+        !['Closed', 'Resolved', 'Cancelled', 'Complete', 'Completed'].includes(t.status)
+      );
+      if (openTickets.length === 1) {
+        linkedTicket = openTickets[0];
+      }
+    }
+
+    // If exactly one open ticket, add SMS as a ticket note + link comms to ticket
+    if (linkedTicket) {
+      await base44.asServiceRole.entities.TicketNote.create({
+        ticket_id: linkedTicket.id,
+        content: body,
+        note_type: "sms",
+        is_public: true,
+        author_name: `${from} (Customer Reply)`,
+        recipient_name: from,
+        recipient_address: from,
+        send_status: "received",
+      });
+
+      await base44.asServiceRole.entities.ClientCommsLog.create({
+        client_id: client.id,
+        channel: "SMS",
+        direction: "Inbound",
+        subject: `Inbound SMS from ${from}`,
+        body: body,
+        sent_at: new Date().toISOString(),
+        related_entity_type: "Ticket",
+        related_entity_id: linkedTicket.id,
+        contact_name: from,
+        source,
+      });
+
+      const users = await base44.asServiceRole.entities.User.list();
+      const ticketInfo = linkedTicket.ticket_number ? `#${linkedTicket.ticket_number}` : "";
+      await Promise.all(users.map(u =>
+        base44.asServiceRole.entities.Notification.create({
+          user_email: u.email,
+          type: "inbound_sms",
+          title: `New SMS ${ticketInfo} from ${from}`,
+          message: body.substring(0, 100) + (body.length > 100 ? "..." : ""),
+          link: `/tickets/${linkedTicket.id}`,
+          entity_type: "Ticket",
+          entity_id: linkedTicket.id,
+          is_read: false,
+        }).catch(() => {})
+      )).catch(() => {});
+
+      console.log(`[receiveSMS] SMS from ${from} linked to ticket ${linkedTicket.id} (${ticketInfo}).`);
+      return;
+    }
+
+    // Multiple or no open tickets — log to client comms
     await base44.asServiceRole.entities.ClientCommsLog.create({
       client_id: client.id,
       channel: "SMS",
@@ -58,12 +117,16 @@ async function logSMSToClientComms(base44, from, body, fromNormalized) {
     });
 
     const users = await base44.asServiceRole.entities.User.list();
+    const ticketList = openTickets.map(t => `#${t.ticket_number}`).join(', ');
+    const ticketNote = openTickets.length > 1
+      ? ` (Open tickets: ${ticketList} — please assign manually)`
+      : '';
     await Promise.all(users.map(u =>
       base44.asServiceRole.entities.Notification.create({
         user_email: u.email,
         type: "inbound_sms",
         title: client.company_name === 'Unknown Client' ? `New SMS from Unknown ${from}` : `New SMS from ${client.company_name}`,
-        message: body.substring(0, 100) + (body.length > 100 ? "..." : ""),
+        message: body.substring(0, 100) + (body.length > 100 ? "..." : "") + ticketNote,
         link: `/clients/${client.id}`,
         is_read: false,
       }).catch(() => {})
