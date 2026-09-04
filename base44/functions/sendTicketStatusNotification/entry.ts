@@ -36,20 +36,17 @@ Deno.serve(async (req) => {
     // Only include items/details on first message (booked_in status)
     const isFirstMessage = workflow_status === 'booked_in';
     
-    const messageBody = `
-Ticket #${ticket.ticket_number || ticket_id}
-
-Status: ${statusLabel}
+    const ticketRef = `Ticket Ref #${ticket.ticket_number || ticket_id}`;
+    const messageBody = `${ticketRef}: Status: ${statusLabel}
 
 ${content || ''}
 
 ${isFirstMessage && ticket.parts && ticket.parts.length > 0 ? `
 Items left with device:
 ${ticket.parts.map(p => `• ${p.product_name || p.description}`).join('\n')}
-` : ''}
-`.trim();
+` : ''}`.trim();
 
-    const emailSubject = `Ticket #${ticket.ticket_number || ticket_id}: ${statusLabel}`;
+    const emailSubject = `${ticketRef}: ${statusLabel}`;
 
     // Send SMS if requested
     if ((send_notification === 'sms' || send_notification === 'both') && client.mobile) {

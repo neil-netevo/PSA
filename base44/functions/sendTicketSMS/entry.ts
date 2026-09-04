@@ -126,7 +126,12 @@ Deno.serve(async (req) => {
   }
 
   // Replace variables in message
-  const finalMessage = replacePlaceholders(message, vars);
+  let finalMessage = replacePlaceholders(message, vars);
+
+  // Ensure the ticket reference appears at the start of the SMS for reply matching
+  if (vars.ticket_number && !finalMessage.includes(vars.ticket_number)) {
+    finalMessage = `Ticket Ref #${vars.ticket_number}: ${finalMessage}`;
+  }
 
   const sid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const token = Deno.env.get("TWILIO_AUTH_TOKEN");

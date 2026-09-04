@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
       sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0);
 
     const partsCount = (ticket.parts || []).length;
-    const approvalMessage = `Hi ${client.first_name || client.company_name},\n\nWe need approval to proceed with parts for ticket #${ticket.ticket_number}:\n${partsCount} part(s) totaling £${totalCost.toFixed(2)}\n\nPlease reply with the word APPROVED to proceed or contact us if you have questions.`;
+    const approvalMessage = `Ticket Ref #${ticket.ticket_number}: Hi ${client.first_name || client.company_name}, we need approval to proceed with parts:\n${partsCount} part(s) totaling £${totalCost.toFixed(2)}\n\nPlease reply with the word APPROVED to proceed or contact us if you have questions.`;
 
     let sentVia = '';
 
@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
       // Fallback to email
       await base44.integrations.Core.SendEmail({
         to: client.email,
-        subject: `Approval Needed: Parts for Ticket #${ticket.ticket_number}`,
+        subject: `Ticket Ref #${ticket.ticket_number}: Approval Needed for Parts`,
         body: `<p>${approvalMessage.replace(/\n/g, '</p><p>')}</p>`
       });
       sentVia = 'Email';

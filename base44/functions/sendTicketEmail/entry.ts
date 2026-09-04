@@ -132,9 +132,9 @@ Deno.serve(async (req) => {
   let finalSubject = replacePlaceholders(subject, vars);
   const finalBody = replacePlaceholders(body, vars);
 
-  // Ensure the reference number appears in the subject line
+  // Ensure the ticket reference appears in the subject line for reply matching
   if (vars.ticket_number && !finalSubject.includes(vars.ticket_number)) {
-    finalSubject = `[Ticket #${vars.ticket_number}] ${finalSubject}`;
+    finalSubject = `Ticket Ref #${vars.ticket_number}: ${finalSubject}`;
   } else if (vars.invoice_number && !finalSubject.includes(vars.invoice_number)) {
     finalSubject = `[Invoice #${vars.invoice_number}] ${finalSubject}`;
   }
