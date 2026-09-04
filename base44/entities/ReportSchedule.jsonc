@@ -51,7 +51,9 @@
         "quarter",
         "6m",
         "1y",
-        "lastyear"
+        "lastyear",
+        "this_financial_year",
+        "last_financial_year"
       ],
       "default": "lastmonth"
     },

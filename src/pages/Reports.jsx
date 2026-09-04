@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { BarChart2, TrendingUp, ShoppingCart, Ticket, DollarSign, LineChart, AlertCircle, Printer } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart as LineChartRecharts, Line } from "recharts";
+import { loadFinancialYearConfig, getFinancialYearRanges, DEFAULT_FY_CONFIG } from "@/lib/financialYear";
 import ReportGenerator from "@/components/reports/ReportGenerator";
 import ManagedClientReport from "@/components/reports/ManagedClientReport";
 import ContractPerformanceReport from "@/components/reports/ContractPerformanceReport";
@@ -30,9 +31,11 @@ const PERIODS = [
   { label: "6 Months", value: "6m" },
   { label: "1 Year", value: "1y" },
   { label: "Last Year", value: "lastyear" },
+  { label: "This FY", value: "this_financial_year" },
+  { label: "Last FY", value: "last_financial_year" },
 ];
 
-function getPeriodRange(period) {
+function getPeriodRange(period, fyConfig = DEFAULT_FY_CONFIG) {
   const now = new Date();
   const start = new Date();
   switch (period) {
@@ -60,6 +63,14 @@ function getPeriodRange(period) {
       start.setFullYear(now.getFullYear() - 1, 0, 1); start.setHours(0,0,0,0);
       const end = new Date(now.getFullYear() - 1, 11, 31, 23, 59, 59);
       return { start, end };
+    case "this_financial_year": {
+      const { thisFY } = getFinancialYearRanges(now, fyConfig);
+      return { start: thisFY.start, end: thisFY.end };
+    }
+    case "last_financial_year": {
+      const { lastFY } = getFinancialYearRanges(now, fyConfig);
+      return { start: lastFY.start, end: lastFY.end };
+    }
     default: start.setDate(now.getDate() - 7);
   }
   return { start, end: now };
@@ -101,6 +112,9 @@ export default function Reports() {
   const [showVatInc, setShowVatInc] = useState(() => localStorage.getItem("reports_vat_inc") !== "false");
   const [loadedTabs, setLoadedTabs] = useState({});
   const [tabLoading, setTabLoading] = useState(false);
+  const [fyConfig, setFyConfig] = useState({ ...DEFAULT_FY_CONFIG });
+
+  useEffect(() => { loadFinancialYearConfig(base44).then(setFyConfig); }, []);
 
   const toggleVat = () => {
     const next = !showVatInc;
@@ -210,7 +224,7 @@ export default function Reports() {
     loadTab(tab);
   }, [tab]);
 
-  const range = getPeriodRange(period);
+  const range = getPeriodRange(period, fyConfig);
 
   // Get previous year range for comparison
   const getPreviousYearRange = (currentRange) => {

@@ -7,6 +7,7 @@ import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Dow
 import { useRef } from "react";
 import { formatDate } from "@/lib/utils";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
+import { loadFinancialYearConfig, getFinancialYearRanges, DEFAULT_FY_CONFIG } from "@/lib/financialYear";
 import RecordPaymentModal from "@/components/invoices/RecordPaymentModal";
 import TakePaymentModal from "@/components/invoices/TakePaymentModal";
 import ManagePaymentsModal from "@/components/invoices/ManagePaymentsModal";
@@ -65,6 +66,7 @@ export default function Invoices() {
   const [tagFilter, setTagFilter] = useState(_sf.tagFilter || "");
   const [availableInvoiceTags, setAvailableInvoiceTags] = useState([]);
   const [filterPeriod, setFilterPeriod] = useState(_sf.filterPeriod || "last_30_days");
+  const [financialYearConfig, setFinancialYearConfig] = useState({ ...DEFAULT_FY_CONFIG });
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 50;
   const [filterMethod, setFilterMethod] = useState(_sf.filterMethod || "all");
@@ -194,6 +196,8 @@ export default function Invoices() {
     }).catch(() => {});
   }, []);
 
+  useEffect(() => { loadFinancialYearConfig(base44).then(setFinancialYearConfig); }, []);
+
   const getClientName = (id) => {
     const c = clientMap[id];
     if (!c) return "-";
@@ -247,6 +251,14 @@ export default function Invoices() {
     if (period === "last_30_days") return [new Date(y, m, d - 30), new Date(y, m, d, 23, 59, 59)];
     if (period === "this_year") return [new Date(y, 0, 1), new Date(y, 11, 31, 23, 59, 59)];
     if (period === "last_year") return [new Date(y - 1, 0, 1), new Date(y - 1, 11, 31, 23, 59, 59)];
+    if (period === "this_financial_year") {
+      const { thisFY } = getFinancialYearRanges(now, financialYearConfig);
+      return [thisFY.start, thisFY.end];
+    }
+    if (period === "last_financial_year") {
+      const { lastFY } = getFinancialYearRanges(now, financialYearConfig);
+      return [lastFY.start, lastFY.end];
+    }
     return null;
   };
 
@@ -613,6 +625,8 @@ export default function Invoices() {
              <option value="last_quarter">Last Quarter</option>
              <option value="this_year">This Year</option>
              <option value="last_year">Last Year</option>
+             <option value="this_financial_year">This Financial Year</option>
+             <option value="last_financial_year">Last Financial Year</option>
              <option value="custom">Custom Range</option>
            </select>
           {/* Method (payments only) */}

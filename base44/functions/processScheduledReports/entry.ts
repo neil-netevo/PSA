@@ -1,6 +1,40 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
-function getPeriodDates(value) {
+async function loadFinancialYearConfig(base44) {
+  try {
+    const settings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' });
+    const map = {};
+    settings.forEach(s => { map[s.key] = s.value; });
+    return {
+      startMonth: parseInt(map.financial_year_start_month) || 3,
+      startDay: parseInt(map.financial_year_start_day) || 1,
+      endMonth: parseInt(map.financial_year_end_month) || 2,
+      endDay: parseInt(map.financial_year_end_day) || 28,
+    };
+  } catch {
+    return { startMonth: 3, startDay: 1, endMonth: 2, endDay: 28 };
+  }
+}
+
+function getFinancialYearRanges(now, cfg) {
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1;
+  const d = now.getDate();
+  const pastStart = (m > cfg.startMonth) || (m === cfg.startMonth && d >= cfg.startDay);
+  const fyStartYear = pastStart ? y : y - 1;
+  return {
+    thisFY: {
+      start: new Date(fyStartYear, cfg.startMonth - 1, cfg.startDay),
+      end: new Date(fyStartYear + 1, cfg.endMonth - 1, cfg.endDay, 23, 59, 59),
+    },
+    lastFY: {
+      start: new Date(fyStartYear - 1, cfg.startMonth - 1, cfg.startDay),
+      end: new Date(fyStartYear, cfg.endMonth - 1, cfg.endDay, 23, 59, 59),
+    },
+  };
+}
+
+function getPeriodDates(value, fyConfig = { startMonth: 3, startDay: 1, endMonth: 2, endDay: 28 }) {
   const now = new Date();
   const toStr = (d) => d.toISOString().split('T')[0];
   const start = new Date();
@@ -26,6 +60,14 @@ function getPeriodDates(value) {
     }
     case 'lastyear':
       return { from: `${now.getFullYear() - 1}-01-01`, to: `${now.getFullYear() - 1}-12-31` };
+    case 'this_financial_year': {
+      const { thisFY } = getFinancialYearRanges(now, fyConfig);
+      return { from: toStr(thisFY.start), to: toStr(thisFY.end) };
+    }
+    case 'last_financial_year': {
+      const { lastFY } = getFinancialYearRanges(now, fyConfig);
+      return { from: toStr(lastFY.start), to: toStr(lastFY.end) };
+    }
     default: start.setMonth(now.getMonth() - 1);
   }
   return { from: toStr(start), to: toStr(now) };

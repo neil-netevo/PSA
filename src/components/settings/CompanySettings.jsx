@@ -2,10 +2,20 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Save, Building2 } from "lucide-react";
+import { Save, Building2, Calendar } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
+import { DEFAULT_FY_CONFIG, formatFinancialYearLabel } from "@/lib/financialYear";
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const FY_FIELDS = [
+  { key: "financial_year_start_month", label: "FY Start Month", type: "select", options: MONTHS, valueMap: (i) => i + 1 },
+  { key: "financial_year_start_day", label: "FY Start Day", type: "number", placeholder: "1" },
+  { key: "financial_year_end_month", label: "FY End Month", type: "select", options: MONTHS, valueMap: (i) => i + 1 },
+  { key: "financial_year_end_day", label: "FY End Day", type: "number", placeholder: "28" },
+];
 
 const FIELDS = [
   { key: "company_name", label: "Company Name", placeholder: "e.g. ClickIT Group Ltd" },
@@ -42,7 +52,7 @@ export default function CompanySettings() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const allFields = [...FIELDS, ...BANK_FIELDS, ...OTHER_FIELDS];
+  const allFields = [...FIELDS, ...BANK_FIELDS, ...OTHER_FIELDS, ...FY_FIELDS];
 
   useEffect(() => {
     base44.entities.AppSetting.filter({ category: "company" }).then(settings => {
@@ -129,8 +139,34 @@ export default function CompanySettings() {
       </div>
 
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Invoice Footer Text</p>
-        {OTHER_FIELDS.map(renderField)}
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> Financial Year</p>
+        <p className="text-xs text-muted-foreground -mt-2">
+          Used for "This Financial Year" and "Last Financial Year" filters in invoice listings and reports.
+          Currently: <span className="font-medium text-foreground">{formatFinancialYearLabel({
+            startMonth: parseInt(values.financial_year_start_month) || DEFAULT_FY_CONFIG.startMonth,
+            startDay: parseInt(values.financial_year_start_day) || DEFAULT_FY_CONFIG.startDay,
+            endMonth: parseInt(values.financial_year_end_month) || DEFAULT_FY_CONFIG.endMonth,
+            endDay: parseInt(values.financial_year_end_day) || DEFAULT_FY_CONFIG.endDay,
+          })}</span>
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          {FY_FIELDS.map(f => {
+            const val = values[f.key] || (f.type === "select" ? "1" : "");
+            return (
+              <div key={f.key}>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">{f.label}</label>
+                {f.type === "select" ? (
+                  <select value={val} onChange={e => setValues(v => ({ ...v, [f.key]: String(f.valueMap(MONTHS.indexOf(e.target.value))) }))}
+                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 h-9">
+                    {MONTHS.map((m, i) => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                ) : (
+                  <Input type="number" min={1} max={31} value={val} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))} placeholder={f.placeholder} className="bg-background" />
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <Button onClick={handleSave} disabled={saving} className="gap-1.5">

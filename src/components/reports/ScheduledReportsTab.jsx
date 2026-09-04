@@ -31,6 +31,8 @@ const REPORT_PERIODS = [
   { value: "6m",       label: "6 Months" },
   { value: "1y",       label: "1 Year" },
   { value: "lastyear", label: "Last Year" },
+  { value: "this_financial_year", label: "This Financial Year" },
+  { value: "last_financial_year", label: "Last Financial Year" },
 ];
 
 function calcNextRun(schedule) {
