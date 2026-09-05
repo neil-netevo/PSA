@@ -253,6 +253,26 @@ Deno.serve(async (req) => {
           : `New SMS ${ticketInfo} from ${from}`;
         const message = body.substring(0, 100) + (body.length > 100 ? "..." : "");
 
+        // Race-condition guard: if a notification with this exact title was
+        // created in the last 30s (concurrent Twilio webhook retries), skip
+        const recentNotif = await base44.asServiceRole.entities.Notification.filter({
+          type: "inbound_sms",
+          title,
+        }, '-created_date', 1).catch(() => []);
+        if (recentNotif.length > 0) {
+          const age = Date.now() - new Date(recentNotif[0].created_date).getTime();
+          if (age < 30000) {
+            console.log(`[receiveSMS] Recent notification "${title}" already exists (${age}ms old) — skipping.`);
+            // Still update the existing one to re-alert (un-acknowledge)
+            await base44.asServiceRole.entities.Notification.updateMany(
+              { type: "inbound_sms", title },
+              { $set: { message, is_read: false, acknowledged_by: null } }
+            ).catch(() => {});
+            console.log(`[receiveSMS] Inbound SMS from ${from} logged on ticket ${ticket.id}${isApproval ? " — APPROVED" : ""}`);
+            return twimlOk;
+          }
+        }
+
         await Promise.all(users.map(async u => {
           const existing = await base44.asServiceRole.entities.Notification.filter({
             user_email: u.email,

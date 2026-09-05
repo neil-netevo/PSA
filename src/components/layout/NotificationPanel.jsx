@@ -20,15 +20,21 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
   const panelRef = useRef(null);
   const navigate = useNavigate();
   const loadTimeoutRef = useRef(null);
+  // Track keys we've acknowledged locally so they don't reappear during
+  // the debounced reload (which can fire before the backend updateMany completes)
+  const acknowledgedKeys = useRef(new Set());
+  const dedupKey = (n) => `${n.type}__${n.title}__${n.entity_id || ""}`;
 
   const load = async () => {
     try {
       const data = await base44.entities.Notification.list("-created_date", 100);
       const unacknowledged = data.filter(n => !n.acknowledged_by);
+      // Filter out locally-acknowledged keys so they don't reappear before the backend finishes
+      const visible = unacknowledged.filter(n => !acknowledgedKeys.current.has(dedupKey(n)));
       // Deduplicate: group by title+type, keep the most recent, attach a count
       const seen = new Map();
-      unacknowledged.forEach(n => {
-        const key = `${n.type}__${n.title}__${n.entity_id || ""}`;
+      visible.forEach(n => {
+        const key = dedupKey(n);
         if (!seen.has(key)) {
           seen.set(key, { ...n, _dupCount: 1 });
         } else {
@@ -90,17 +96,35 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
 
   const acknowledge = async (n, e) => {
     e?.stopPropagation();
+    const key = dedupKey(n);
+    acknowledgedKeys.current.add(key);
     setNotifications(prev => prev.filter(x => x.id !== n.id));
-    base44.functions.invoke('acknowledgeNotifications', {
-      title: n.title,
-      type: n.type,
-      entity_id: n.entity_id || "",
-    }).catch(() => {});
+    try {
+      await base44.functions.invoke('acknowledgeNotifications', {
+        title: n.title,
+        type: n.type,
+        entity_id: n.entity_id || "",
+      });
+      // DB is now source of truth — safe to stop hiding this key
+      setTimeout(() => acknowledgedKeys.current.delete(key), 60000);
+    } catch (err) {
+      // Backend failed — un-hide so the user can retry
+      acknowledgedKeys.current.delete(key);
+      console.error("Failed to acknowledge:", err);
+    }
   };
 
   const acknowledgeAll = async () => {
+    const keys = notifications.map(dedupKey);
+    keys.forEach(k => acknowledgedKeys.current.add(k));
     setNotifications([]);
-    base44.functions.invoke('acknowledgeNotifications', { acknowledge_all: true }).catch(() => {});
+    try {
+      await base44.functions.invoke('acknowledgeNotifications', { acknowledge_all: true });
+      setTimeout(() => keys.forEach(k => acknowledgedKeys.current.delete(k)), 60000);
+    } catch (err) {
+      keys.forEach(k => acknowledgedKeys.current.delete(k));
+      console.error("Failed to acknowledge all:", err);
+    }
   };
 
   return (
