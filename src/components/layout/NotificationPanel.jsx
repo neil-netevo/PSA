@@ -90,36 +90,17 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
 
   const acknowledge = async (n, e) => {
     e?.stopPropagation();
-    const by = userEmail || "unknown";
-    const all = await base44.entities.Notification.list("-created_date", 500);
-    const matching = all.filter(x =>
-      !x.acknowledged_by &&
-      x.title === n.title &&
-      x.type === n.type &&
-      (x.entity_id || "") === (n.entity_id || "")
-    );
-    for (let i = 0; i < matching.length; i += 3) {
-      const batch = matching.slice(i, i + 3);
-      await Promise.all(batch.map(x =>
-        base44.entities.Notification.update(x.id, { acknowledged_by: by, is_read: true }).catch(() => {})
-      ));
-      if (i + 3 < matching.length) await new Promise(resolve => setTimeout(resolve, 300));
-    }
     setNotifications(prev => prev.filter(x => x.id !== n.id));
+    base44.functions.invoke('acknowledgeNotifications', {
+      title: n.title,
+      type: n.type,
+      entity_id: n.entity_id || "",
+    }).catch(() => {});
   };
 
   const acknowledgeAll = async () => {
-    const by = userEmail || "unknown";
-    const all = await base44.entities.Notification.list("-created_date", 500);
-    const unacknowledged = all.filter(n => !n.acknowledged_by);
-    for (let i = 0; i < unacknowledged.length; i += 3) {
-      const batch = unacknowledged.slice(i, i + 3);
-      await Promise.all(batch.map(x =>
-        base44.entities.Notification.update(x.id, { acknowledged_by: by, is_read: true }).catch(() => {})
-      ));
-      if (i + 3 < unacknowledged.length) await new Promise(resolve => setTimeout(resolve, 300));
-    }
     setNotifications([]);
+    base44.functions.invoke('acknowledgeNotifications', { acknowledge_all: true }).catch(() => {});
   };
 
   return (
