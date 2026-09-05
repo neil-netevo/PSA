@@ -172,7 +172,9 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
 
   const ensureTicketRefPrefix = (text) => {
     const prefix = ticket?.ticket_number ? `Ticket Ref #${ticket.ticket_number}: ` : "";
-    if (!prefix || !text || text.startsWith("Ticket Ref #")) return text;
+    if (!prefix) return text;
+    if (!text) return prefix;
+    if (text.startsWith("Ticket Ref #")) return text;
     return prefix + text;
   };
 
