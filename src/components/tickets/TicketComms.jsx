@@ -179,18 +179,21 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
   };
 
   const applyTemplateForStatus = (status, isSMS, isEmail) => {
-    if (!status) return;
+    if (!status) return null;
+    let body = null;
+    let subject = null;
     if (isSMS) {
       const tpl = smsTemplates.find(t => t.trigger_status === status);
-      if (tpl) setContent(substituteVars(tpl.body));
+      if (tpl) body = substituteVars(tpl.body);
     }
     if (isEmail) {
       const tpl = emailTemplates.find(t => t.trigger_status === status);
       if (tpl) {
-        setContent(substituteVars(tpl.body));
-        if (tpl.subject) setEmailSubject(substituteVars(tpl.subject));
+        body = substituteVars(tpl.body);
+        if (tpl.subject) subject = substituteVars(tpl.subject);
       }
     }
+    return { body, subject };
   };
 
 
@@ -233,8 +236,11 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
               onChange={e => {
                 const status = e.target.value;
                 setWorkflowStatus(status);
-                applyTemplateForStatus(status, sendAsSMS, sendAsEmail);
-                if (sendAsSMS || sendAsEmail) setContent(ensureTicketRefPrefix);
+                if (sendAsSMS || sendAsEmail) {
+                  const tpl = applyTemplateForStatus(status, sendAsSMS, sendAsEmail);
+                  if (tpl?.subject) setEmailSubject(`Ticket Ref #${ticket?.ticket_number || ""}: ${tpl.subject}`);
+                  setContent(prev => ensureTicketRefPrefix(tpl?.body ?? prev));
+                }
               }}
               className="mx-2 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
               <option value="">Status...</option>
@@ -246,11 +252,11 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
           {noteType !== "private" && (
             <div className="ml-auto flex items-center gap-2 px-3 py-2.5 border-l border-border">
               <label className="flex items-center gap-1.5 text-xs cursor-pointer text-muted-foreground hover:text-foreground">
-                <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); applyTemplateForStatus(workflowStatus, true, false); setContent(ensureTicketRefPrefix); } }} className="h-3.5 w-3.5 rounded border border-input" />
+                <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); const tpl = applyTemplateForStatus(workflowStatus, true, false); setContent(prev => ensureTicketRefPrefix(tpl?.body ?? prev)); } }} className="h-3.5 w-3.5 rounded border border-input" />
                 <MessageSquare className="h-3.5 w-3.5" /> SMS
               </label>
               <label className="flex items-center gap-1.5 text-xs cursor-pointer text-muted-foreground hover:text-foreground">
-                <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.email || "" }); setEmailSubject(`Ticket Ref #${ticket?.ticket_number || ""}: ${ticket?.title || ""}`); applyTemplateForStatus(workflowStatus, false, true); setContent(ensureTicketRefPrefix); } }} className="h-3.5 w-3.5 rounded border border-input" />
+                <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.email || "" }); const tpl = applyTemplateForStatus(workflowStatus, false, true); const baseSubject = tpl?.subject || ticket?.title || ""; setEmailSubject(`Ticket Ref #${ticket?.ticket_number || ""}: ${baseSubject}`); setContent(prev => ensureTicketRefPrefix(tpl?.body ?? prev)); } }} className="h-3.5 w-3.5 rounded border border-input" />
                 <Mail className="h-3.5 w-3.5" /> Email
               </label>
             </div>
