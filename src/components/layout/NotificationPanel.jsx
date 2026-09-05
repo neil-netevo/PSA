@@ -98,10 +98,12 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
       x.type === n.type &&
       (x.entity_id || "") === (n.entity_id || "")
     );
-    if (matching.length > 0) {
-      await base44.entities.Notification.bulkUpdate(
-        matching.map(x => ({ id: x.id, acknowledged_by: by, is_read: true }))
-      );
+    for (let i = 0; i < matching.length; i += 3) {
+      const batch = matching.slice(i, i + 3);
+      await Promise.all(batch.map(x =>
+        base44.entities.Notification.update(x.id, { acknowledged_by: by, is_read: true }).catch(() => {})
+      ));
+      if (i + 3 < matching.length) await new Promise(resolve => setTimeout(resolve, 300));
     }
     setNotifications(prev => prev.filter(x => x.id !== n.id));
   };
@@ -110,10 +112,12 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
     const by = userEmail || "unknown";
     const all = await base44.entities.Notification.list("-created_date", 500);
     const unacknowledged = all.filter(n => !n.acknowledged_by);
-    if (unacknowledged.length > 0) {
-      await base44.entities.Notification.bulkUpdate(
-        unacknowledged.map(x => ({ id: x.id, acknowledged_by: by, is_read: true }))
-      );
+    for (let i = 0; i < unacknowledged.length; i += 3) {
+      const batch = unacknowledged.slice(i, i + 3);
+      await Promise.all(batch.map(x =>
+        base44.entities.Notification.update(x.id, { acknowledged_by: by, is_read: true }).catch(() => {})
+      ));
+      if (i + 3 < unacknowledged.length) await new Promise(resolve => setTimeout(resolve, 300));
     }
     setNotifications([]);
   };
