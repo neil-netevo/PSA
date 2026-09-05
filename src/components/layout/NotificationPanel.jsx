@@ -91,18 +91,30 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
   const acknowledge = async (n, e) => {
     e?.stopPropagation();
     const by = userEmail || "unknown";
-    const filter = { title: n.title, type: n.type };
-    if (n.entity_id) filter.entity_id = n.entity_id;
-    await base44.entities.Notification.updateMany(filter, { $set: { acknowledged_by: by, is_read: true } });
+    const all = await base44.entities.Notification.list("-created_date", 500);
+    const matching = all.filter(x =>
+      !x.acknowledged_by &&
+      x.title === n.title &&
+      x.type === n.type &&
+      (x.entity_id || "") === (n.entity_id || "")
+    );
+    if (matching.length > 0) {
+      await base44.entities.Notification.bulkUpdate(
+        matching.map(x => ({ id: x.id, acknowledged_by: by, is_read: true }))
+      );
+    }
     setNotifications(prev => prev.filter(x => x.id !== n.id));
   };
 
   const acknowledgeAll = async () => {
     const by = userEmail || "unknown";
-    await base44.entities.Notification.updateMany(
-      { acknowledged_by: null },
-      { $set: { acknowledged_by: by, is_read: true } }
-    );
+    const all = await base44.entities.Notification.list("-created_date", 500);
+    const unacknowledged = all.filter(n => !n.acknowledged_by);
+    if (unacknowledged.length > 0) {
+      await base44.entities.Notification.bulkUpdate(
+        unacknowledged.map(x => ({ id: x.id, acknowledged_by: by, is_read: true }))
+      );
+    }
     setNotifications([]);
   };
 
