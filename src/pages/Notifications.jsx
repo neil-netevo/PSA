@@ -136,9 +136,11 @@ export default function NotificationsPage() {
     loadNotifications();
   };
 
-  const deleteNotification = async (id, e) => {
+  const deleteNotification = async (n, e) => {
     e?.stopPropagation();
-    await base44.entities.Notification.delete(id);
+    const filter = { title: n.title, type: n.type };
+    if (n.entity_id) filter.entity_id = n.entity_id;
+    await base44.entities.Notification.deleteMany(filter);
     loadNotifications();
   };
 
@@ -512,9 +514,9 @@ export default function NotificationsPage() {
                         </button>
                       )}
                       <button
-                        onClick={(e) => deleteNotification(n.id, e)}
+                        onClick={(e) => deleteNotification(n, e)}
                         className="text-muted-foreground hover:text-red-600 transition-colors"
-                        title="Delete"
+                        title="Delete all matching"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

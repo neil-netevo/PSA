@@ -91,19 +91,18 @@ export default function NotificationPanel({ userEmail, anchor = "right", onClose
   const acknowledge = async (n, e) => {
     e?.stopPropagation();
     const by = userEmail || "unknown";
-    await base44.entities.Notification.update(n.id, { acknowledged_by: by, is_read: true });
+    const filter = { title: n.title, type: n.type };
+    if (n.entity_id) filter.entity_id = n.entity_id;
+    await base44.entities.Notification.updateMany(filter, { $set: { acknowledged_by: by, is_read: true } });
     setNotifications(prev => prev.filter(x => x.id !== n.id));
   };
 
   const acknowledgeAll = async () => {
     const by = userEmail || "unknown";
-    for (let i = 0; i < notifications.length; i += 2) {
-      const batch = notifications.slice(i, i + 2);
-      await Promise.all(batch.map(n => 
-        base44.entities.Notification.update(n.id, { acknowledged_by: by, is_read: true }).catch(() => {})
-      ));
-      if (i + 2 < notifications.length) await new Promise(resolve => setTimeout(resolve, 500));
-    }
+    await base44.entities.Notification.updateMany(
+      { acknowledged_by: null },
+      { $set: { acknowledged_by: by, is_read: true } }
+    );
     setNotifications([]);
   };
 
