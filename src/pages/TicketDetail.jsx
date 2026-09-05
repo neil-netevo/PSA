@@ -689,6 +689,14 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
     return () => unsubscribe();
   }, [ticketId]);
 
+  const ensureTicketRefPrefix = (text) => {
+    const prefix = ticket?.ticket_number ? `Ticket Ref #${ticket.ticket_number}: ` : "";
+    if (!prefix) return text;
+    if (!text) return prefix;
+    if (text.startsWith("Ticket Ref #")) return text;
+    return prefix + text;
+  };
+
   // Load workflow template lazily on first stage selection (avoid duplicate requests with parent hook)
   // Returns the steps array (either cached or freshly loaded)
   const loadWorkflowStepsIfNeeded = async () => {
@@ -705,10 +713,13 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
 
   useEffect(() => {
     if (client?.id) base44.entities.ClientContact.filter({ client_id: client.id }).then(setContacts).catch(() => {});
-    if (noteType === "sms" && client) setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" });
-    else if (noteType === "email" && client) {
+    if (noteType === "sms" && client) {
+      setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" });
+      setContent(prev => ensureTicketRefPrefix(prev));
+    } else if (noteType === "email" && client) {
       setRecipient({ name: client.company_name, address: client.email || "" });
-      setEmailSubject(`Re: Ticket ${ticket?.ticket_number || ""} - ${ticket?.title || ""}`);
+      setEmailSubject(`Ticket Ref #${ticket?.ticket_number || ""}: ${ticket?.title || ""}`);
+      setContent(prev => ensureTicketRefPrefix(prev));
     } else if (noteType === "parts_approval" && client) {
       setRecipient({ name: client.company_name, address: approvalChannel === "email" ? (client.email || "") : (client.mobile || client.phone || "") });
       // Pre-fill parts approval message from ticket parts
@@ -851,17 +862,18 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
       }
     }
     
+    const shouldPrefix = noteType === "sms" || noteType === "email";
     // Use template_message if available, otherwise build from description/actions
     if (templateMessage) {
       // Replace variables in template
       const populatedMessage = await replaceTemplateVariables(templateMessage);
-      setContent(populatedMessage);
+      setContent(shouldPrefix ? ensureTicketRefPrefix(populatedMessage) : populatedMessage);
     } else {
       let msg = `📋 Workflow Update: ${step.name}`;
       if (step.description) msg += `\n\n${step.description}`;
       if (step.required_actions?.length) msg += `\n\nNext Steps:\n${step.required_actions.map(a => `• ${a}`).join("\n")}`;
       if (step.notes) msg += `\n\nNote: ${step.notes}`;
-      setContent(msg);
+      setContent(shouldPrefix ? ensureTicketRefPrefix(msg) : msg);
     }
     
     // Auto-change ticket status to match the step name
