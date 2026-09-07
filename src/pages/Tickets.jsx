@@ -247,7 +247,11 @@ export default function Tickets() {
 
   const handleSort = (field) => {
     if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
-    else { setSortField(field); setSortDir("asc"); }
+    else {
+      setSortField(field);
+      const dateFields = ["created_date", "due_date", "sla_due_date"];
+      setSortDir(dateFields.includes(field) ? "desc" : "asc");
+    }
   };
 
   const priorityColors = { Critical: "red", High: "orange", Normal: "slate", Medium: "yellow", Low: "blue" };

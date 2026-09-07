@@ -59,7 +59,11 @@ export default function ClientDetail() {
   const [editingContact, setEditingContact] = useState(null);
   const scrollBodyRef = useRef(null);
 
-  const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
+  const DATE_SORT_COLS = ["created_date", "invoice_date", "due_date"];
+  const makeSort = (setSort) => (col) => setSort(s => ({
+    col,
+    dir: s.col === col && s.dir === "asc" ? "desc" : (s.col === col ? "asc" : (DATE_SORT_COLS.includes(col) ? "desc" : "asc"))
+  }));
   const sortTickets = makeSort(setTicketSort);
   const sortInvoices = makeSort(setInvoiceSort);
   const sortAssets = makeSort(setAssetSort);
