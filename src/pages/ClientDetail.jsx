@@ -187,56 +187,52 @@ export default function ClientDetail() {
     const delay = (ms) => new Promise(r => setTimeout(r, ms));
 
     const loadData = async () => {
-      // Batch 1: most important data first
-      const contacts = await base44.entities.ClientContact.filter({ client_id: cid }, "-created_date");
-      setContacts(contacts);
+      // Batch 1: contacts + tickets (parallel)
+      const [contactsData, ticketsData] = await Promise.all([
+        base44.entities.ClientContact.filter({ client_id: cid }, "-created_date"),
+        base44.entities.Ticket.filter({ client_id: cid }, "-created_date", 50)
+      ]);
+      setContacts(contactsData);
+      setTickets(ticketsData);
 
-      await delay(600);
+      await delay(800);
 
-      const tickets = await base44.entities.Ticket.filter({ client_id: cid }, "-created_date", 50);
-      setTickets(tickets);
-
-      await delay(600);
-
-      // Batch 2: invoices
-      const invs = await base44.entities.Invoice.filter({ client_id: cid }, "-invoice_date", 50);
+      // Batch 2: invoices + assets (parallel)
+      const [invs, assetsData] = await Promise.all([
+        base44.entities.Invoice.filter({ client_id: cid }, "-invoice_date", 50),
+        base44.entities.Asset.filter({ client_id: cid }, "-created_date", 200)
+      ]);
       setInvoices(invs);
+      setAssets(assetsData);
       const OPEN = ["New", "Sent", "Overdue", "Partial", "Draft"];
       const outstanding = invs.filter(i => OPEN.includes(i.status) && i.status !== "Cancelled")
         .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
       setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
 
-      await delay(600);
+      await delay(800);
 
-      const assets = await base44.entities.Asset.filter({ client_id: cid }, "-created_date", 200);
-      setAssets(assets);
+      // Batch 3: schedules + contracts (parallel)
+      const [schedulesData, contractsData] = await Promise.all([
+        base44.entities.RecurringSchedule.filter({ client_id: cid }, "-created_date"),
+        base44.entities.Contract.filter({ client_id: cid }, "-created_date")
+      ]);
+      setRecurringSchedules(schedulesData);
+      setContracts(contractsData);
 
-      await delay(600);
+      await delay(800);
 
-      const schedules = await base44.entities.RecurringSchedule.filter({ client_id: cid }, "-created_date");
-      setRecurringSchedules(schedules);
-
-      await delay(600);
-
-      const contracts = await base44.entities.Contract.filter({ client_id: cid }, "-created_date");
-      setContracts(contracts);
-
-      await delay(600);
-
-      const quotesData = await base44.entities.Quote.filter({ client_id: cid }, "-quote_date", 50);
+      // Batch 4: quotes + credits in one call (parallel)
+      const [quotesData, creditsData] = await Promise.all([
+        base44.entities.Quote.filter({ client_id: cid }, "-quote_date", 50),
+        base44.entities.ClientCredit.filter({ client_id: cid, status: { $in: ["Available", "Partially Used"] } })
+      ]);
       setQuotes(quotesData);
-
-      await delay(600);
-
-      const creditsAv = await base44.entities.ClientCredit.filter({ client_id: cid, status: "Available" });
-      await delay(400);
-      const creditsPa = await base44.entities.ClientCredit.filter({ client_id: cid, status: "Partially Used" });
-      const credit = [...creditsAv, ...creditsPa].reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
+      const credit = creditsData.reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
       setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
 
-      await delay(600);
+      await delay(800);
 
-      // Appointments last — non-critical
+      // Appointments last — non-critical, fire and forget
       base44.entities.Appointment.filter({ client_id: cid }, "-start_time", 50).then(setAppointments).catch(() => {});
     };
 
