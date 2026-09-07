@@ -361,15 +361,21 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
 
   const stopTimer = (id) => setTimers(prev => prev.filter(t => t.id !== id));
 
-  const acknowledgeNotif = async (id) => {
+  const acknowledgeNotif = async (n) => {
     try {
-      await base44.entities.Notification.update(id, { acknowledged_by: currentUser?.email || "user" });
       setNotifications(prev => {
-        const next = prev.filter(n => n.id !== id);
+        const next = prev.filter(x => x.id !== n.id);
         if (next.length === 0) clearFlash("notifications");
         return next;
       });
-    } catch {}
+      await base44.functions.invoke('acknowledgeNotifications', {
+        title: n.title,
+        type: n.type,
+        entity_id: n.entity_id || "",
+      });
+    } catch (err) {
+      console.error('Failed to acknowledge notification:', err);
+    }
   };
 
   // ── Detail builders ──────────────────────────────────────────────────────
@@ -383,7 +389,7 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
       { label: "Time", value: timeAgo(n.created_date) },
     ],
     actions: [
-      { label: "Dismiss", onClick: () => acknowledgeNotif(n.id) },
+      { label: "Dismiss", onClick: () => acknowledgeNotif(n) },
       ...(n.link ? [{ label: "Open →", primary: true, onClick: () => navigate(n.link) }] : [{ label: "View All →", primary: true, onClick: () => navigate("/notifications") }]),
     ],
   });
@@ -499,9 +505,9 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
                   <p className={`${fs.body} text-muted-foreground truncate`}>{n.message}</p>
                   <p className={`${fs.body} text-muted-foreground`}>{timeAgo(n.created_date)}</p>
                 </div>
-                <button onClick={() => acknowledgeNotif(n.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground flex-shrink-0">
-                  <X className="h-3 w-3" />
-                </button>
+                <button onClick={() => acknowledgeNotif(n)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground flex-shrink-0">
+                   <X className="h-3 w-3" />
+                 </button>
               </div>
             ))}
             <button onClick={() => navigate("/notifications")} className={`${fs.body} text-primary hover:underline mt-1`}>View all →</button>
