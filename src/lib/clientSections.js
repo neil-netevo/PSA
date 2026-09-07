@@ -1,0 +1,26 @@
+import {
+  Bell, User, MessageSquare, Ticket, FileText, Receipt,
+  Monitor, RefreshCw, CalendarDays, ScrollText, Building,
+} from "lucide-react";
+
+export const CLIENT_SECTION_DEFINITIONS = [
+  { id: "client_reminders", title: "Reminders", description: "Follow-up reminders for this client", icon: Bell, color: "text-yellow-500", defaultOpen: false },
+  { id: "client_contacts", title: "Contacts", description: "Client contact persons", icon: User, color: "text-blue-500", defaultOpen: false },
+  { id: "client_comms", title: "Communications", description: "Communication log", icon: MessageSquare, color: "text-cyan-500", defaultOpen: false },
+  { id: "client_appointments", title: "Appointments", description: "Scheduled appointments", icon: CalendarDays, color: "text-rose-500", defaultOpen: false },
+  { id: "client_tickets", title: "Tickets", description: "Support tickets", icon: Ticket, color: "text-purple-500", defaultOpen: false },
+  { id: "client_invoices", title: "Invoices", description: "Client invoices", icon: FileText, color: "text-green-500", defaultOpen: false },
+  { id: "client_quotes", title: "Quotes", description: "Quotes sent to client", icon: Receipt, color: "text-violet-500", defaultOpen: false },
+  { id: "client_assets", title: "Assets", description: "Client assets and devices", icon: Monitor, color: "text-orange-500", defaultOpen: false },
+  { id: "client_recurring", title: "Recurring Schedules", description: "Recurring billing and service schedules", icon: RefreshCw, color: "text-teal-500", defaultOpen: false },
+  { id: "client_contracts", title: "Contracts", description: "Active contracts", icon: ScrollText, color: "text-indigo-500", defaultOpen: false },
+  { id: "client_details", title: "Client Details", description: "Full client information", icon: Building, color: "text-blue-600", defaultOpen: false },
+];
+
+export const ALL_CLIENT_SECTION_IDS = CLIENT_SECTION_DEFINITIONS.map(s => s.id);
+
+export const CLIENT_SECTION_CONFIG_MAP = Object.fromEntries(
+  CLIENT_SECTION_DEFINITIONS.map(s => [s.id, s])
+);
+
+export const DEFAULT_CLIENT_SECTION_ORDER = ALL_CLIENT_SECTION_IDS;

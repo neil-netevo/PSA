@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays, Bell, Receipt } from "lucide-react";
@@ -20,6 +20,8 @@ import AssetFormModal from "@/components/assets/AssetFormModal";
 import AccountsContactCard from "@/components/clients/AccountsContactCard";
 import ClientContactFormModal from "@/components/clients/ClientContactFormModal";
 import ClientReminders from "@/components/clients/ClientReminders";
+import ClientSectionNav from "@/components/clients/ClientSectionNav";
+import { CLIENT_SECTION_CONFIG_MAP } from "@/lib/clientSections";
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -55,6 +57,7 @@ export default function ClientDetail() {
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
   const [editingContact, setEditingContact] = useState(null);
+  const scrollBodyRef = useRef(null);
 
   const makeSort = (setSort) => (col) => setSort(s => ({ col, dir: s.col === col && s.dir === "asc" ? "desc" : "asc" }));
   const sortTickets = makeSort(setTicketSort);
@@ -426,25 +429,16 @@ export default function ClientDetail() {
         />
       )}
 
-      {/* Content - Sections in user-defined order */}
-      <div className="flex-1 overflow-y-auto">
+      {/* Content - Nav + Sections */}
+      <div ref={scrollBodyRef} className="flex-1 overflow-y-auto flex">
+        <div className="sticky top-0 flex-shrink-0">
+          <ClientSectionNav enabledSections={ALL_SECTIONS} sectionOrder={sectionOrder} scrollContainerRef={scrollBodyRef} />
+        </div>
+        <div className="flex-1 min-w-0">
         {sectionOrder.map(sectionId => {
-          const config = {
-            client_reminders: { icon: Bell, title: "Reminders", color: "text-yellow-500", defaultOpen: true },
-            client_contacts: { icon: User, title: "Contacts", color: "text-blue-500", defaultOpen: true },
-            client_comms: { icon: MessageSquare, title: "Communications", color: "text-cyan-500", defaultOpen: false },
-            client_tickets: { icon: Ticket, title: "Tickets", color: "text-purple-500", defaultOpen: true },
-            client_invoices: { icon: FileText, title: "Invoices", color: "text-green-500", defaultOpen: true },
-            client_quotes: { icon: Receipt, title: "Quotes", color: "text-violet-500", defaultOpen: true },
-            client_assets: { icon: Monitor, title: "Assets", color: "text-orange-500", defaultOpen: true },
-            client_recurring: { icon: RefreshCw, title: "Recurring Schedules", color: "text-teal-500", defaultOpen: true },
-            client_appointments: { icon: CalendarDays, title: "Appointments", color: "text-rose-500", defaultOpen: true },
-            client_contracts: { icon: ScrollText, title: "Contracts", color: "text-indigo-500", defaultOpen: contracts.length > 0 },
-            client_details: { icon: Building, title: "Client Details", color: "text-blue-600", defaultOpen: true },
-          };
-          
-          const { icon: Icon, title, color, defaultOpen } = config[sectionId] || {};
-          if (!Icon) return null;
+          const config = CLIENT_SECTION_CONFIG_MAP[sectionId];
+          if (!config) return null;
+          const { icon: Icon, title, color, defaultOpen } = config;
 
           const clientReminders = client.custom_fields?.reminders || [];
           const pendingClientReminders = clientReminders.filter(r => !r.done);
@@ -1261,6 +1255,7 @@ export default function ClientDetail() {
             </DraggableCollapsibleSection>
           );
         })}
+        </div>
       </div>
     </div>
   );
