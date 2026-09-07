@@ -22,6 +22,8 @@ export default function RMMSettings() {
   const [polling, setPolling] = useState(false);
   const [consoleUrl, setConsoleUrl] = useState("https://console.clickitservice.co.uk");
   const [savingConsoleUrl, setSavingConsoleUrl] = useState(false);
+  const [testingApi, setTestingApi] = useState(false);
+  const [apiTestResult, setApiTestResult] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -51,6 +53,18 @@ export default function RMMSettings() {
       await base44.entities.AppSetting.create({ key: "netlock_console_url", category: "rmm", value: consoleUrl });
     }
     setSavingConsoleUrl(false);
+  };
+
+  const testApiConnection = async () => {
+    setTestingApi(true);
+    setApiTestResult(null);
+    try {
+      const res = await base44.functions.invoke("netlockRMM", { action: "test_connection" });
+      setApiTestResult({ ok: true, message: res.data?.message || "Connected", devices: res.data?.devicesVisible });
+    } catch (err) {
+      setApiTestResult({ ok: false, message: err.message || "Connection failed" });
+    }
+    setTestingApi(false);
   };
 
   const save = async () => {
@@ -153,6 +167,32 @@ export default function RMMSettings() {
           <Button size="sm" onClick={saveConsoleUrl} disabled={savingConsoleUrl}>
             {savingConsoleUrl ? "Saving..." : "Save"}
           </Button>
+        </div>
+      </div>
+
+      {/* API Connection */}
+      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-2 mb-1">
+          <Wifi className="h-4 w-4 text-green-500" />
+          <p className="text-sm font-medium text-foreground">NetLock RMM API Connection</p>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Uses the <code className="text-xs bg-muted px-1 py-0.5 rounded">NETLOCK_RMM_API_TOKEN</code> secret (Bearer token, format <code className="text-xs bg-muted px-1 py-0.5 rounded">nlk_…</code>) against the <code className="text-xs bg-muted px-1 py-0.5 rounded">/v1</code> Public API.
+          Create a token in NetLock Console → Settings → API tokens.
+        </p>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={testApiConnection} disabled={testingApi}>
+            {testingApi ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Wifi className="h-3.5 w-3.5 mr-1" />}
+            {testingApi ? "Testing..." : "Test API Connection"}
+          </Button>
+          {apiTestResult && (
+            <div className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg ${apiTestResult.ok ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-500"}`}>
+              {apiTestResult.ok
+                ? <><CheckCircle className="h-3.5 w-3.5" /> {apiTestResult.message}{apiTestResult.devices != null ? ` (${apiTestResult.devices} devices)` : ""}</>
+                : <><XCircle className="h-3.5 w-3.5" /> {apiTestResult.message}</>
+              }
+            </div>
+          )}
         </div>
       </div>
 
