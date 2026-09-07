@@ -47,6 +47,7 @@ export default function DraggableCollapsibleSection({
 
   return (
     <div 
+      id={`section-${sectionId}`}
       className={`border-b border-border bg-background ${isDragging ? 'opacity-50 bg-muted/50' : ''}`}
       onDragOver={(e) => onDragOver && onDragOver(e, sectionId)}
       onDrop={(e) => onDrop && onDrop(e, sectionId)}

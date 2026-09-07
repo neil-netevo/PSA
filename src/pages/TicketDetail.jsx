@@ -40,6 +40,7 @@ import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigMo
 import PhotoLightbox from "@/components/shared/PhotoLightbox";
 import EmailAttachments from "@/components/shared/EmailAttachments";
 import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_ORDER } from "@/lib/ticketSections";
+import TicketSectionNav from "@/components/tickets/TicketSectionNav";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -1637,6 +1638,13 @@ export default function TicketDetail() {
           }}
         />
       </div>
+
+      {/* ── Section navigation icons ── */}
+      <TicketSectionNav
+        enabledSections={enabledSections}
+        sectionOrder={sectionOrder}
+        scrollContainerRef={scrollBodyRef}
+      />
 
       {/* ── Main content ── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
