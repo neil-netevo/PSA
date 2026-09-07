@@ -14,7 +14,7 @@ export const CLIENT_SECTION_DEFINITIONS = [
   { id: "client_assets", title: "Assets", description: "Client assets and devices", icon: Monitor, color: "text-orange-500", defaultOpen: false },
   { id: "client_recurring", title: "Recurring Schedules", description: "Recurring billing and service schedules", icon: RefreshCw, color: "text-teal-500", defaultOpen: false },
   { id: "client_contracts", title: "Contracts", description: "Active contracts", icon: ScrollText, color: "text-indigo-500", defaultOpen: false },
-  { id: "client_details", title: "Client Details", description: "Full client information", icon: Building, color: "text-blue-600", defaultOpen: false },
+  { id: "client_details", title: "Client Details", description: "Full client information", icon: Building, color: "text-blue-600", defaultOpen: true },
 ];
 
 export const ALL_CLIENT_SECTION_IDS = CLIENT_SECTION_DEFINITIONS.map(s => s.id);
