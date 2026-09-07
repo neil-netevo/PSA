@@ -36,6 +36,10 @@ export default function TicketSectionNav({ enabledSections, sectionOrder, scroll
   }, [orderedKey, scrollContainerRef]);
 
   const scrollToSection = (sid) => {
+    // Open the section (syncs localStorage so DraggableCollapsibleSection picks it up)
+    const key = `ticket_detail_sections_${sid}_open`;
+    localStorage.setItem(key, "true");
+    window.dispatchEvent(new CustomEvent("openSection", { detail: { sectionId: sid } }));
     const el = document.getElementById(`section-${sid}`);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };

@@ -45,6 +45,15 @@ export default function DraggableCollapsibleSection({
     localStorage.setItem(`${preferenceKey}_${sectionId}_open`, JSON.stringify(open));
   }, [open, preferenceKey, sectionId]);
 
+  // Listen for external "open this section" requests (e.g. from TicketSectionNav)
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.detail?.sectionId === sectionId) setOpen(true);
+    };
+    window.addEventListener("openSection", handler);
+    return () => window.removeEventListener("openSection", handler);
+  }, [sectionId]);
+
   return (
     <div 
       id={`section-${sectionId}`}
