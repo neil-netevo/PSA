@@ -20,6 +20,8 @@ export default function RMMSettings() {
   const [lastPoll, setLastPoll] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [polling, setPolling] = useState(false);
+  const [consoleUrl, setConsoleUrl] = useState("https://console.clickitservice.co.uk");
+  const [savingConsoleUrl, setSavingConsoleUrl] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -28,15 +30,28 @@ export default function RMMSettings() {
       base44.entities.AppSetting.filter({ key: "rmm_last_sync" }),
       base44.entities.AppSetting.filter({ key: "rmm_poll_interval" }),
       base44.entities.AppSetting.filter({ key: "rmm_last_poll" }),
-    ]).then(([s, interval, lastSyncSetting, pollIntervalSetting, lastPollSetting]) => {
+      base44.entities.AppSetting.filter({ key: "netlock_console_url" }),
+    ]).then(([s, interval, lastSyncSetting, pollIntervalSetting, lastPollSetting, consoleUrlSetting]) => {
       setServers(s.map(r => ({ ...r, ...(r.value ? JSON.parse(r.value) : {}) })));
       if (interval[0]) setSyncInterval(parseInt(interval[0].value) || 30);
       if (lastSyncSetting[0]) setLastSync(lastSyncSetting[0].value);
       if (pollIntervalSetting[0]) setPollInterval(parseInt(pollIntervalSetting[0].value) || 5);
       if (lastPollSetting[0]) setLastPoll(lastPollSetting[0].value);
+      if (consoleUrlSetting[0]?.value) setConsoleUrl(consoleUrlSetting[0].value);
       setLoading(false);
     });
   }, []);
+
+  const saveConsoleUrl = async () => {
+    setSavingConsoleUrl(true);
+    const existing = await base44.entities.AppSetting.filter({ key: "netlock_console_url" });
+    if (existing[0]) {
+      await base44.entities.AppSetting.update(existing[0].id, { value: consoleUrl });
+    } else {
+      await base44.entities.AppSetting.create({ key: "netlock_console_url", category: "rmm", value: consoleUrl });
+    }
+    setSavingConsoleUrl(false);
+  };
 
   const save = async () => {
     if (!form.name || !form.url) return;
@@ -120,6 +135,26 @@ export default function RMMSettings() {
   return (
     <div className="space-y-6">
       <h2 className="text-lg font-semibold text-foreground">RMM Server Connections</h2>
+
+      {/* Console URL */}
+      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-2 mb-1">
+          <Server className="h-4 w-4 text-primary" />
+          <p className="text-sm font-medium text-foreground">NetLock Console URL</p>
+        </div>
+        <p className="text-xs text-muted-foreground">The URL opened by the "Console" button on the RMM page.</p>
+        <div className="flex items-center gap-2">
+          <Input
+            value={consoleUrl}
+            onChange={e => setConsoleUrl(e.target.value)}
+            placeholder="https://console.clickitservice.co.uk"
+            className="flex-1"
+          />
+          <Button size="sm" onClick={saveConsoleUrl} disabled={savingConsoleUrl}>
+            {savingConsoleUrl ? "Saving..." : "Save"}
+          </Button>
+        </div>
+      </div>
 
       {/* Auto-Sync Settings */}
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">

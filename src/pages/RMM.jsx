@@ -25,7 +25,7 @@ import { RefreshCw, ExternalLink, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 
-const NETLOCK_URL = "https://agent.clickitservice.co.uk";
+const DEFAULT_CONSOLE_URL = "https://console.clickitservice.co.uk";
 
 export default function RMM() {
   const [view, setView] = useState("dashboard");
@@ -37,6 +37,13 @@ export default function RMM() {
   const [loading, setLoading] = useState(true);
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [consoleUrl, setConsoleUrl] = useState(DEFAULT_CONSOLE_URL);
+
+  useEffect(() => {
+    base44.entities.AppSetting.filter({ key: "netlock_console_url" }).then(r => {
+      if (r[0]?.value) setConsoleUrl(r[0].value);
+    }).catch(() => {});
+  }, []);
 
 
   const loadData = async () => {
@@ -90,7 +97,7 @@ export default function RMM() {
               <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
               {loading ? "Loading..." : "Refresh"}
             </Button>
-            <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={() => window.open(NETLOCK_URL, "_blank")}>
+            <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={() => window.open(consoleUrl, "_blank")}>
               <ExternalLink className="h-3 w-3" /> Console
             </Button>
           </div>
