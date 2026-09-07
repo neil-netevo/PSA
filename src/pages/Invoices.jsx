@@ -336,16 +336,22 @@ export default function Invoices() {
       return true;
     })
     .sort((a, b) => {
-      const numFields = ["total", "subtotal", "vat_amount", "amount_paid", "invoice_number"];
       if (sortField === "client_id") {
         const av = getClientName(a.client_id); const bv = getClientName(b.client_id);
         return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
       }
+      const numFields = ["total", "subtotal", "vat_amount", "amount_paid"];
+      const dateFields = ["invoice_date", "due_date"];
       const av = a[sortField] ?? ""; const bv = b[sortField] ?? "";
       if (numFields.includes(sortField)) {
         return sortDir === "asc" ? (parseFloat(av) || 0) - (parseFloat(bv) || 0) : (parseFloat(bv) || 0) - (parseFloat(av) || 0);
       }
-      return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+      if (dateFields.includes(sortField)) {
+        const ad = new Date(av).getTime() || 0;
+        const bd = new Date(bv).getTime() || 0;
+        return sortDir === "asc" ? ad - bd : bd - ad;
+      }
+      return sortDir === "asc" ? String(av).localeCompare(String(bv), undefined, { numeric: true }) : String(bv).localeCompare(String(av), undefined, { numeric: true });
     });
 
   const SortIcon = ({ field }) => sortField === field
