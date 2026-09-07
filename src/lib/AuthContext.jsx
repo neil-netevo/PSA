@@ -5,7 +5,10 @@ import { ticketWindowStore } from '@/lib/ticketWindowStore';
 import { recordWindowStore } from '@/lib/recordWindowStore';
 
 const AuthContext = createContext();
-const INACTIVITY_TIMEOUT = 60 * 60 * 1000; // 1 hour in milliseconds
+const DEFAULT_SECURITY_POLICY = {
+  session_timeout_minutes: 60,
+  idle_logout_minutes: 30,
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -14,20 +17,28 @@ export const AuthProvider = ({ children }) => {
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(true);
   const [authError, setAuthError] = useState(null);
   const [appPublicSettings, setAppPublicSettings] = useState(null);
+  const [securityPolicy, setSecurityPolicy] = useState(DEFAULT_SECURITY_POLICY);
   const inactivityTimerRef = useRef(null);
+  const sessionTimerRef = useRef(null);
 
   useEffect(() => {
     checkAppState();
   }, []);
 
+  // Idle auto-logout — uses idle_logout_minutes from security policy (0 = disabled)
   useEffect(() => {
     if (!isAuthenticated) return;
+
+    const idleMins = securityPolicy.idle_logout_minutes;
+    if (!idleMins || idleMins <= 0) return;
+
+    const idleTimeout = idleMins * 60 * 1000;
 
     const resetTimer = () => {
       if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
       inactivityTimerRef.current = setTimeout(() => {
         logout();
-      }, INACTIVITY_TIMEOUT);
+      }, idleTimeout);
     };
 
     const events = ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
@@ -39,7 +50,24 @@ export const AuthProvider = ({ children }) => {
       events.forEach(event => window.removeEventListener(event, resetTimer));
       if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, securityPolicy]);
+
+  // Absolute session timeout — uses session_timeout_minutes from security policy (0 = no cap)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const sessionMins = securityPolicy.session_timeout_minutes;
+    if (!sessionMins || sessionMins <= 0) return;
+
+    if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
+    sessionTimerRef.current = setTimeout(() => {
+      logout();
+    }, sessionMins * 60 * 1000);
+
+    return () => {
+      if (sessionTimerRef.current) clearTimeout(sessionTimerRef.current);
+    };
+  }, [isAuthenticated, securityPolicy]);
 
   const checkAppState = async () => {
     try {
@@ -93,6 +121,14 @@ export const AuthProvider = ({ children }) => {
       try { localStorage.setItem('base44_current_user', JSON.stringify({ id: currentUser?.id })); } catch {}
       ticketWindowStore.rehydrate();
       recordWindowStore.rehydrate();
+      // Load security policy for session/idle timeout enforcement
+      try {
+        const policyRows = await base44.entities.AppSetting.filter({ key: "security_policy" });
+        if (policyRows[0]) {
+          const parsed = JSON.parse(policyRows[0].value);
+          setSecurityPolicy(prev => ({ ...prev, ...parsed }));
+        }
+      } catch {}
       // Fetch and store current IP for last-login display
       try {
         const ipRes = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(4000) });
