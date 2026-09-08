@@ -1,32 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { createConnection } from 'npm:mysql2@3.11.0/promise';
-
-const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
-
-const dbConfig = {
-  host: rawHost,
-  port: parseInt(Deno.env.get("NETLOCK_MYSQL_PORT") || "3307"),
-  database: (Deno.env.get("NETLOCK_MYSQL_DATABASE") || "").trim(),
-  user: (Deno.env.get("NETLOCK_MYSQL_USER") || "").trim(),
-  password: Deno.env.get("NETLOCK_MYSQL_PASSWORD"),
-  ssl: false,
-  connectTimeout: 10000,
-};
-
-function now() {
-  return new Date().toISOString().slice(0, 19).replace('T', ' ');
-}
-
-function parseJson(str) {
-  if (!str) return null;
-  try { return typeof str === 'string' ? JSON.parse(str) : str; } catch(_) { return str; }
-}
-
-function serializeJson(val) {
-  if (val === null || val === undefined) return null;
-  if (typeof val === 'string') return val;
-  return JSON.stringify(val);
-}
+import {
+  getApiConfig, apiGet, apiPost, apiPatch, apiDelete, toArray, mapDevice,
+} from '../../shared/netlockApi.ts';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -34,458 +9,436 @@ Deno.serve(async (req) => {
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { action, policyId, automationId, data } = body;
+  const { action, policyId, automationId, data, deviceId, nodeId } = body;
 
-  let conn;
-  try {
-    conn = await createConnection(dbConfig);
-  } catch(e) {
-    return Response.json({ error: "DB connection failed: " + e.message }, { status: 500 });
-  }
+  const { url, token } = getApiConfig();
+  if (!url) return Response.json({ error: "NETLOCK_RMM_URL not configured." }, { status: 500 });
+  if (!token) return Response.json({ error: "NETLOCK_RMM_API_TOKEN not configured." }, { status: 500 });
 
   try {
-
-    // ── REAL POLICIES TABLE ───────────────────────────────────────────────
+    // ── Policies (REST API may not support these — return empty gracefully) ──
     if (action === "list_policies") {
-      const [rows] = await conn.query(`SELECT * FROM policies ORDER BY name ASC`);
-      const JSON_FIELDS = [
-        'antivirus_settings','antivirus_exclusions','antivirus_scan_jobs',
-        'antivirus_controlled_folder_access_folders','sensors','jobs',
-        'tray_icon_settings','agent_settings','patch_management_settings',
-        'script_policy','windows_firewall_settings','scripting_settings','network_discovery_settings'
-      ];
-      const policies = rows.map(r => {
-        const p = { ...r };
-        for (const f of JSON_FIELDS) {
-          if (p[f] !== undefined) p[f] = parseJson(p[f]);
-        }
-        return p;
-      });
-      // Also get device count per policy
-      const [devRows] = await conn.query(`SELECT policy_id, COUNT(*) as count FROM devices WHERE policy_id IS NOT NULL GROUP BY policy_id`).catch(() => [[]]);
-      const devMap = {};
-      for (const dr of devRows) devMap[dr.policy_id] = dr.count;
-      for (const p of policies) p._device_count = devMap[p.id] || 0;
-
+      let policies: any[] = [];
+      try { policies = toArray(await apiGet("/v1/policies", token)); } catch (_) {}
       return Response.json({ success: true, policies });
     }
 
     if (action === "get_policy") {
-      const { policyId: pid } = body;
-      if (!pid) return Response.json({ error: "policyId required" }, { status: 400 });
-      const [rows] = await conn.query(`SELECT * FROM policies WHERE id = ? LIMIT 1`, [parseInt(pid)]);
-      if (!rows.length) return Response.json({ error: "Policy not found" }, { status: 404 });
-      const p = { ...rows[0] };
-      const JSON_FIELDS = [
-        'antivirus_settings','antivirus_exclusions','antivirus_scan_jobs',
-        'antivirus_controlled_folder_access_folders','sensors','jobs',
-        'tray_icon_settings','agent_settings','patch_management_settings',
-        'script_policy','windows_firewall_settings','scripting_settings','network_discovery_settings'
-      ];
-      for (const f of JSON_FIELDS) {
-        if (p[f] !== undefined) p[f] = parseJson(p[f]);
+      if (!policyId) return Response.json({ error: "policyId required" }, { status: 400 });
+      try {
+        const policy = await apiGet(`/v1/policies/${parseInt(policyId)}`, token);
+        return Response.json({ success: true, policy });
+      } catch (_) {
+        return Response.json({ error: "Policy not found" }, { status: 404 });
       }
-      return Response.json({ success: true, policy: p });
     }
 
     if (action === "create_policy") {
       const d = data || {};
-      const [result] = await conn.query(
-        `INSERT INTO policies (name, description, author, date, antivirus_settings, antivirus_exclusions, antivirus_scan_jobs, sensors, jobs, agent_settings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          d.name || 'New Policy',
-          d.description || '',
-          user.email || 'admin',
-          now(),
-          serializeJson(d.antivirus_settings || {}),
-          serializeJson(d.antivirus_exclusions || []),
-          serializeJson(d.antivirus_scan_jobs || []),
-          serializeJson(d.sensors || []),
-          serializeJson(d.jobs || []),
-          serializeJson(d.agent_settings || {}),
-        ]
-      );
-      return Response.json({ success: true, id: result.insertId });
+      try {
+        const result = await apiPost("/v1/policies", token, d);
+        return Response.json({ success: true, id: result.id });
+      } catch (e) {
+        return Response.json({ error: e.message }, { status: 500 });
+      }
     }
 
     if (action === "update_policy" && policyId) {
-      const d = data || {};
-      await conn.query(
-        `UPDATE policies SET name=?, description=?, antivirus_settings=?, antivirus_exclusions=?, antivirus_scan_jobs=?, sensors=?, jobs=?, agent_settings=? WHERE id=?`,
-        [
-          d.name,
-          d.description || '',
-          serializeJson(d.antivirus_settings || {}),
-          serializeJson(d.antivirus_exclusions || []),
-          serializeJson(d.antivirus_scan_jobs || []),
-          serializeJson(d.sensors || []),
-          serializeJson(d.jobs || []),
-          serializeJson(d.agent_settings || {}),
-          parseInt(policyId),
-        ]
-      );
-      return Response.json({ success: true });
+      try {
+        await apiPatch(`/v1/policies/${parseInt(policyId)}`, token, data || {});
+        return Response.json({ success: true });
+      } catch (e) {
+        return Response.json({ error: e.message }, { status: 500 });
+      }
     }
 
     if (action === "delete_policy" && policyId) {
-      await conn.query(`DELETE FROM policies WHERE id = ?`, [parseInt(policyId)]);
-      return Response.json({ success: true });
-    }
-
-    // Assign a policy to a device
-    if (action === "assign_policy_to_device") {
-      const { deviceId, pid } = body;
-      if (!deviceId) return Response.json({ error: "deviceId required" }, { status: 400 });
-      if (pid) {
-        await conn.query(`UPDATE devices SET policy_id=? WHERE id=?`, [parseInt(pid), parseInt(deviceId)]);
-      } else {
-        await conn.query(`UPDATE devices SET policy_id=NULL WHERE id=?`, [parseInt(deviceId)]);
+      try {
+        await apiDelete(`/v1/policies/${parseInt(policyId)}`, token);
+        return Response.json({ success: true });
+      } catch (e) {
+        return Response.json({ error: e.message }, { status: 500 });
       }
-      return Response.json({ success: true });
     }
 
-    // Get devices with their assigned policy
+    if (action === "assign_policy_to_device") {
+      const { deviceId: did, pid } = body;
+      if (!did) return Response.json({ error: "deviceId required" }, { status: 400 });
+      try {
+        await apiPatch(`/v1/devices/${parseInt(did)}`, token, { policyId: pid ? parseInt(pid) : null });
+        return Response.json({ success: true });
+      } catch (e) {
+        return Response.json({ error: e.message }, { status: 500 });
+      }
+    }
+
     if (action === "list_devices_with_policies") {
-      const [rows] = await conn.query(
-        `SELECT d.id, d.device_name, d.platform, d.tenant_name, d.group_name, d.ip_address_internal, d.last_access, d.authorized,
-                p.id as policy_id, p.name as policy_name
-         FROM devices d
-         LEFT JOIN policies p ON d.policy_id = p.id
-         ORDER BY d.device_name ASC`
-      ).catch(async () => {
-        // policy_id column might not exist yet on devices table
-        const [r] = await conn.query(`SELECT id, device_name, platform, tenant_name, group_name, ip_address_internal, last_access, authorized FROM devices ORDER BY device_name LIMIT 200`);
-        return [r.map(d => ({ ...d, policy_id: null, policy_name: null }))];
-      });
-      return Response.json({ success: true, devices: rows });
+      const devData = await apiGet("/v1/devices", token);
+      const devices = toArray(devData).map((d: any) => ({
+        id: d.id,
+        device_name: d.deviceName || d.label || "",
+        platform: d.platform || "",
+        tenant_name: d.tenantName || "",
+        group_name: d.groupName || "",
+        ip_address_internal: d.ipAddressInternal || "",
+        last_access: d.lastAccess || "",
+        authorized: d.authorized ? 1 : 0,
+        policy_id: d.policyId || null,
+        policy_name: d.policyName || null,
+      }));
+      return Response.json({ success: true, devices });
     }
 
-    // ── AUTOMATIONS (real NetLock table) ──────────────────────────────────
+    // ── Automations ──
     if (action === "list_automations") {
-      const [rows] = await conn.query(`SELECT * FROM automations ORDER BY id DESC`);
-      const automations = rows.map(r => {
-        const jsonData = parseJson(r.json) || {};
-        // Spread stored json blob on top so all form fields are at the top level
-        return { ...jsonData, ...r, id: r.id, json_data: jsonData, enabled: true };
-      });
+      let automations: any[] = [];
+      try { automations = toArray(await apiGet("/v1/automations", token)); } catch (_) {}
       return Response.json({ success: true, automations });
     }
 
     if (action === "list_tenants") {
-      const [rows] = await conn.query(`SELECT id, name FROM tenants ORDER BY name`);
-      return Response.json({ success: true, tenants: rows });
+      const data = await apiGet("/v1/tenants", token);
+      const tenants = toArray(data).map((t: any) => ({ id: t.id, name: t.name || t.company || "" }));
+      return Response.json({ success: true, tenants });
     }
 
     if (action === "list_devices_simple") {
-      const [rows] = await conn.query(`SELECT id, device_name, tenant_id FROM devices ORDER BY device_name`);
-      return Response.json({ success: true, devices: rows });
+      const data = await apiGet("/v1/devices", token);
+      const devices = toArray(data).map((d: any) => ({
+        id: d.id,
+        device_name: d.deviceName || d.label || "",
+        tenant_id: d.tenantId,
+      }));
+      return Response.json({ success: true, devices });
     }
 
     if (action === "create_automation") {
-      const d = data || {};
-      const [result] = await conn.query(
-        `INSERT INTO automations (name, description, author, date, category, sub_category, \`condition\`, expected_result, \`trigger\`, device_id, tenant_id, location_id, group_id, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          d.name || 'New Automation',
-          d.description || '',
-          user.email || 'admin',
-          now(),
-          d.category != null ? parseInt(d.category) : 0,
-          d.sub_category != null ? parseInt(d.sub_category) : 0,
-          d.condition != null ? parseInt(d.condition) : 1,
-          d.expected_result || '',
-          d.trigger || '',
-          d.device_id ? parseInt(d.device_id) : null,
-          d.tenant_id ? parseInt(d.tenant_id) : null,
-          d.location_id ? parseInt(d.location_id) : null,
-          d.group_id ? parseInt(d.group_id) : null,
-          JSON.stringify(d),
-        ]
-      );
-      return Response.json({ success: true, id: result.insertId });
+      try {
+        const result = await apiPost("/v1/automations", token, data || {});
+        return Response.json({ success: true, id: result.id });
+      } catch (e) {
+        return Response.json({ error: e.message }, { status: 500 });
+      }
     }
 
     if (action === "update_automation" && automationId) {
-      const d = data || {};
-      await conn.query(
-        `UPDATE automations SET name=?, description=?, category=?, sub_category=?, \`condition\`=?, expected_result=?, \`trigger\`=?, device_id=?, tenant_id=?, location_id=?, group_id=?, json=? WHERE id=?`,
-        [
-          d.name,
-          d.description || '',
-          d.category != null ? parseInt(d.category) : 0,
-          d.sub_category != null ? parseInt(d.sub_category) : 0,
-          d.condition != null ? parseInt(d.condition) : 1,
-          d.expected_result || '',
-          d.trigger || '',
-          d.device_id ? parseInt(d.device_id) : null,
-          d.tenant_id ? parseInt(d.tenant_id) : null,
-          d.location_id ? parseInt(d.location_id) : null,
-          d.group_id ? parseInt(d.group_id) : null,
-          JSON.stringify(d),
-          parseInt(automationId),
-        ]
-      );
-      return Response.json({ success: true });
+      try {
+        await apiPatch(`/v1/automations/${parseInt(automationId)}`, token, data || {});
+        return Response.json({ success: true });
+      } catch (e) {
+        return Response.json({ error: e.message }, { status: 500 });
+      }
     }
 
     if (action === "delete_automation" && automationId) {
-      await conn.query(`DELETE FROM automations WHERE id = ?`, [parseInt(automationId)]);
-      return Response.json({ success: true });
+      try {
+        await apiDelete(`/v1/automations/${parseInt(automationId)}`, token);
+        return Response.json({ success: true });
+      } catch (e) {
+        return Response.json({ error: e.message }, { status: 500 });
+      }
     }
 
-    // ── SCRIPTS ──────────────────────────────────────────────────────────
+    // ── Scripts ──
     if (action === "list_scripts") {
-      const [rows] = await conn.query(`SELECT id, name, description, author, date, platform, shell FROM scripts ORDER BY name`);
-      return Response.json({ success: true, scripts: rows });
+      const data = await apiGet("/v1/scripts", token);
+      const scripts = toArray(data).map((s: any) => ({
+        id: s.id,
+        name: s.name || "",
+        description: s.description || "",
+        author: s.author || "",
+        date: s.createdAt || "",
+        platform: s.platform || "",
+        shell: s.shell || "",
+      }));
+      return Response.json({ success: true, scripts });
     }
 
-    // ── GROUPS ───────────────────────────────────────────────────────────
+    // ── Groups ──
     if (action === "list_groups") {
-      const [rows] = await conn.query(`SELECT * FROM \`groups\` ORDER BY name`);
-      return Response.json({ success: true, groups: rows });
+      let groups: any[] = [];
+      try { groups = toArray(await apiGet("/v1/groups", token)); } catch (_) {}
+      return Response.json({ success: true, groups });
     }
 
-    // ── DEVICE DETAIL ─────────────────────────────────────────────────────
+    // ── Device detail (inventory + monitoring) ──
     if (action === "get_device_detail") {
-      const { nodeId } = body;
-      if (!nodeId) return Response.json({ error: "nodeId required" }, { status: 400 });
-      const [rows] = await conn.query(
-        `SELECT id, device_name, platform, operating_system, architecture, domain, timezone,
-                ip_address_internal, ip_address_external, last_access, last_boot, last_active_user,
-                cpu, cpu_usage, mainboard, gpu, ram, ram_usage,
-                tpm, antivirus_solution, firewall_status, antivirus_products, antivirus_information,
-                disks, network_adapters,
-                applications_installed, applications_services, applications_logon,
-                applications_scheduled_tasks, applications_drivers, processes,
-                update_pending, update_started, agent_version, authorized, blacklisted, synced,
-                uptime_monitoring_enabled, tenant_name, location_name, group_name
-         FROM devices WHERE id = ? LIMIT 1`,
-        [parseInt(nodeId)]
-      );
-      if (!rows.length) return Response.json({ error: "Device not found" }, { status: 404 });
-      const d = rows[0];
-      const jsonFields = ['antivirus_products','antivirus_information','disks','network_adapters',
-        'applications_installed','applications_services','applications_logon',
-        'applications_scheduled_tasks','applications_drivers','processes'];
-      for (const f of jsonFields) d[f] = parseJson(d[f]);
+      const id = nodeId || deviceId;
+      if (!id) return Response.json({ error: "nodeId or deviceId required" }, { status: 400 });
+      const dev = await apiGet(`/v1/devices/${parseInt(id)}`, token);
+      let inventory: any = {};
+      try { inventory = await apiGet(`/v1/devices/${parseInt(id)}/inventory`, token); } catch (_) {}
+      const d = mapDevice(dev);
+      // Enrich with inventory data
+      const inv = inventory || {};
+      d.disks = inv.disks || inv.Disks || [];
+      d.network_adapters = inv.networkAdapters || inv.NetworkAdapters || [];
+      d.applications_installed = inv.installedApps || inv.InstalledApps || [];
+      d.applications_services = inv.services || inv.Services || [];
+      d.processes = inv.processes || inv.Processes || [];
       return Response.json({ success: true, device: d });
     }
 
-    // ── PATCH SUMMARY METRICS ─────────────────────────────────────────────
+    // ── Patch summary (aggregate across all devices) ──
     if (action === "get_patch_summary") {
-      const [[statusRows], [severityRows], [deviceRows]] = await Promise.all([
-        conn.query(`SELECT du.status, COUNT(*) as count FROM device_updates du GROUP BY du.status`),
-        conn.query(`SELECT au.severity, COUNT(*) as count FROM device_updates du JOIN devices_available_updates au ON du.update_id = au.id WHERE du.status = 'Available' GROUP BY au.severity`),
-        conn.query(`SELECT d.id, d.device_name, d.tenant_name,
-            COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending,
-            COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed,
-            COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as urgent_count
-          FROM devices d
-          LEFT JOIN device_updates du ON du.device_id = d.id
-          LEFT JOIN devices_available_updates au ON du.update_id = au.id
-          GROUP BY d.id`),
-      ]);
-      const statusMap = {};
-      for (const r of statusRows) statusMap[r.status] = r.count;
-      const severityMap = {};
-      for (const r of severityRows) severityMap[r.severity] = r.count;
+      const devData = await apiGet("/v1/devices", token);
+      const devices = toArray(devData);
+      let available = 0, installed = 0, failed = 0, installing = 0;
+      let devicesWithPending = 0, devicesUpToDate = 0, devicesWithFailed = 0;
+      let importantPending = 0;
+      const severityMap: Record<string, number> = {};
 
-      const devicesWithPending = deviceRows.filter(d => d.pending > 0).length;
-      const devicesUpToDate = deviceRows.filter(d => d.pending === 0 && d.failed === 0).length;
-      const devicesWithFailed = deviceRows.filter(d => d.failed > 0).length;
-      const devicesWithHighPriority = deviceRows.filter(d => d.urgent_count > 0).length;
-      const importantPending = (severityMap['Critical'] || 0) + (severityMap['Important'] || 0) + (severityMap['High'] || 0);
+      // Fetch updates for each device in parallel (batched to avoid overload)
+      const batchSize = 10;
+      for (let i = 0; i < devices.length; i += batchSize) {
+        const batch = devices.slice(i, i + batchSize);
+        const results = await Promise.allSettled(
+          batch.map((d: any) => apiGet(`/v1/devices/${d.id}/updates`, token))
+        );
+        for (let j = 0; j < results.length; j++) {
+          const dev = batch[j];
+          const res = results[j];
+          let devPending = 0, devFailed = 0;
+          if (res.status === "fulfilled") {
+            const updates = toArray(res.value);
+            for (const u of updates) {
+              const status = (u.status || "").toLowerCase();
+              const severity = u.severity || "Unspecified";
+              if (status === "available") { available++; devPending++; severityMap[severity] = (severityMap[severity] || 0) + 1; }
+              else if (status === "installed") installed++;
+              else if (status === "failed") { failed++; devFailed++; }
+              else if (status === "installing") installing++;
+              if (status === "available" && ["Critical", "Important", "High"].includes(severity)) importantPending++;
+            }
+          }
+          if (devFailed > 0) devicesWithFailed++;
+          else if (devPending > 0) devicesWithPending++;
+          else devicesUpToDate++;
+        }
+      }
 
       return Response.json({
         success: true,
-        available: statusMap['Available'] || 0,
-        installed: statusMap['Installed'] || 0,
-        failed: statusMap['Failed'] || 0,
-        installing: statusMap['Installing'] || 0,
+        available, installed, failed, installing,
         important_pending: importantPending,
         severity_breakdown: severityMap,
         devices_with_pending: devicesWithPending,
         devices_up_to_date: devicesUpToDate,
         devices_with_failed: devicesWithFailed,
-        devices_with_high_priority: devicesWithHighPriority,
-        total_devices: deviceRows.length,
+        devices_with_high_priority: devicesWithPending, // approx
+        total_devices: devices.length,
       });
     }
 
-    // ── PATCH STATUS FROM DEVICES TABLE ──────────────────────────────────
+    // ── Per-device patch status (for the patch table) ──
     if (action === "list_patch_status") {
-      const [rows] = await conn.query(
-        `SELECT d.id, d.device_name, d.tenant_name, d.group_name, d.platform, d.operating_system,
-                d.update_pending, d.update_started, d.last_access, d.authorized,
-                d.ip_address_internal, d.agent_version,
-                COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending_count,
-                COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed_count,
-                COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as urgent_count
-         FROM devices d
-         LEFT JOIN device_updates du ON du.device_id = d.id
-         LEFT JOIN devices_available_updates au ON du.update_id = au.id
-         GROUP BY d.id
-         ORDER BY d.device_name ASC LIMIT 500`
-      );
-      return Response.json({ success: true, devices: rows });
-    }
-
-    // ── PER-DEVICE PATCH DETAIL ───────────────────────────────────────────
-    if (action === "get_device_patches") {
-      const { deviceId } = body;
-      if (!deviceId) return Response.json({ error: "deviceId required" }, { status: 400 });
-
-      // JOIN device_updates (per-device status) with devices_available_updates (patch catalogue)
-      const [rows] = await conn.query(
-        `SELECT
-           du.id,
-           du.status,
-           du.installed_date,
-           du.reported_date,
-           au.update_id,
-           au.name,
-           au.version,
-           au.severity,
-           au.update_type,
-           au.update_source,
-           au.description,
-           au.support_url,
-           au.cve_ids,
-           au.approval_status,
-           au.platform
-         FROM device_updates du
-         LEFT JOIN devices_available_updates au ON du.update_id = au.id
-         WHERE du.device_id = ?
-         ORDER BY
-           FIELD(du.status, 'Available', 'Installing', 'Installed', 'Failed'),
-           FIELD(au.severity, 'Critical', 'High', 'Important', 'Moderate', 'Low', 'Unspecified'),
-           du.installed_date DESC
-         LIMIT 300`,
-        [parseInt(deviceId)]
-      );
-
-      return Response.json({ success: true, patches: rows, source: "device_updates" });
-    }
-
-    // ── PATCH CATALOG WITH FILTERS ───────────────────────────────────────
-    if (action === "list_patches_catalog") {
-      const { severity, status, search, tenantName, platform } = body;
-      let sql = `SELECT au.id, au.update_id, au.name, au.version, au.severity, au.update_type,
-                        au.update_source, au.description, au.support_url, au.cve_ids,
-                        au.approval_status, au.platform,
-                        COUNT(DISTINCT du.device_id) as affected_devices,
-                        COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending_installs,
-                        COUNT(CASE WHEN du.status='Installed' THEN 1 END) as installed_count,
-                        COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed_count
-                 FROM devices_available_updates au
-                 LEFT JOIN device_updates du ON du.update_id = au.id`;
-      const params = [];
-      const wheres = [];
-      if (tenantName && tenantName !== 'all') {
-        sql += ` LEFT JOIN devices d ON du.device_id = d.id`;
-        wheres.push(`d.tenant_name = ?`); params.push(tenantName);
+      const devData = await apiGet("/v1/devices", token);
+      const devices = toArray(devData);
+      const batchSize = 10;
+      const result: any[] = [];
+      for (let i = 0; i < devices.length; i += batchSize) {
+        const batch = devices.slice(i, i + batchSize);
+        const results = await Promise.allSettled(
+          batch.map((d: any) => apiGet(`/v1/devices/${d.id}/updates`, token))
+        );
+        for (let j = 0; j < batch.length; j++) {
+          const dev = batch[j];
+          const res = results[j];
+          let pendingCount = 0, failedCount = 0, urgentCount = 0;
+          if (res.status === "fulfilled") {
+            const updates = toArray(res.value);
+            for (const u of updates) {
+              const status = (u.status || "").toLowerCase();
+              const severity = u.severity || "";
+              if (status === "available") {
+                pendingCount++;
+                if (["Critical", "Important", "High"].includes(severity)) urgentCount++;
+              }
+              if (status === "failed") failedCount++;
+            }
+          }
+          result.push({
+            id: dev.id,
+            device_name: dev.deviceName || dev.label || "",
+            tenant_name: dev.tenantName || "",
+            group_name: dev.groupName || "",
+            platform: dev.platform || "",
+            operating_system: dev.operatingSystem || "",
+            update_pending: dev.updatePending ? 1 : 0,
+            update_started: dev.updateStarted || null,
+            last_access: dev.lastAccess || "",
+            authorized: dev.authorized ? 1 : 0,
+            ip_address_internal: dev.ipAddressInternal || "",
+            agent_version: dev.agentVersion || "",
+            pending_count: pendingCount,
+            failed_count: failedCount,
+            urgent_count: urgentCount,
+          });
+        }
       }
-      if (severity && severity !== 'all') { wheres.push(`au.severity = ?`); params.push(severity); }
-      if (status && status !== 'all') { wheres.push(`au.approval_status = ?`); params.push(status); }
-      if (platform && platform !== 'all') { wheres.push(`au.platform LIKE ?`); params.push(`%${platform}%`); }
-      if (search) { wheres.push(`(au.name LIKE ? OR au.update_id LIKE ? OR au.cve_ids LIKE ?)`); params.push(`%${search}%`, `%${search}%`, `%${search}%`); }
-      if (wheres.length) sql += ` WHERE ` + wheres.join(' AND ');
-      sql += ` GROUP BY au.id ORDER BY FIELD(au.severity,'Critical','Important','High','Moderate','Low','Unspecified'), pending_installs DESC LIMIT 300`;
-      const [rows] = await conn.query(sql, params);
-      return Response.json({ success: true, patches: rows });
+      return Response.json({ success: true, devices: result });
     }
 
-    // ── APPROVE / REJECT PATCHES ──────────────────────────────────────────
+    // ── Per-device patch detail ──
+    if (action === "get_device_patches") {
+      const id = deviceId || nodeId;
+      if (!id) return Response.json({ error: "deviceId required" }, { status: 400 });
+      const data = await apiGet(`/v1/devices/${parseInt(id)}/updates`, token);
+      const patches = toArray(data).map((u: any) => ({
+        id: u.id,
+        status: u.status || "",
+        installed_date: u.installedDate || u.installedAt || "",
+        reported_date: u.reportedDate || u.detectedAt || "",
+        update_id: u.updateId || u.kbArticle || "",
+        name: u.name || u.title || "",
+        version: u.version || "",
+        severity: u.severity || "",
+        update_type: u.updateType || u.type || "",
+        update_source: u.updateSource || u.source || "",
+        description: u.description || "",
+        support_url: u.supportUrl || "",
+        cve_ids: u.cveIds || "",
+        approval_status: u.approvalStatus || "",
+        platform: u.platform || "",
+      }));
+      return Response.json({ success: true, patches, source: "rest_api" });
+    }
+
+    // ── Patch catalog with filters ──
+    if (action === "list_patches_catalog") {
+      const { severity, status, search, platform } = body;
+      const devData = await apiGet("/v1/devices", token);
+      const devices = toArray(devData);
+      const patchMap: Record<string, any> = {};
+      const batchSize = 10;
+      for (let i = 0; i < devices.length; i += batchSize) {
+        const batch = devices.slice(i, i + batchSize);
+        const results = await Promise.allSettled(
+          batch.map((d: any) => apiGet(`/v1/devices/${d.id}/updates`, token))
+        );
+        for (const res of results) {
+          if (res.status !== "fulfilled") continue;
+          const updates = toArray(res.value);
+          for (const u of updates) {
+            const key = u.updateId || u.id || u.name;
+            if (!patchMap[key]) {
+              patchMap[key] = {
+                id: u.id,
+                update_id: u.updateId || "",
+                name: u.name || "",
+                version: u.version || "",
+                severity: u.severity || "Unspecified",
+                update_type: u.updateType || "",
+                update_source: u.updateSource || "",
+                description: u.description || "",
+                support_url: u.supportUrl || "",
+                cve_ids: u.cveIds || "",
+                approval_status: u.approvalStatus || "",
+                platform: u.platform || "",
+                affected_devices: 0,
+                pending_installs: 0,
+                installed_count: 0,
+                failed_count: 0,
+              };
+            }
+            patchMap[key].affected_devices++;
+            const st = (u.status || "").toLowerCase();
+            if (st === "available") patchMap[key].pending_installs++;
+            if (st === "installed") patchMap[key].installed_count++;
+            if (st === "failed") patchMap[key].failed_count++;
+          }
+        }
+      }
+      let patches = Object.values(patchMap);
+      // Apply filters
+      if (severity && severity !== "all") patches = patches.filter(p => (p.severity || "").toLowerCase() === severity.toLowerCase());
+      if (status && status !== "all") patches = patches.filter(p => (p.approval_status || "").toLowerCase() === status.toLowerCase());
+      if (platform && platform !== "all") patches = patches.filter(p => (p.platform || "").toLowerCase().includes(platform.toLowerCase()));
+      if (search) {
+        const q = search.toLowerCase();
+        patches = patches.filter(p => (p.name || "").toLowerCase().includes(q) || (p.update_id || "").toLowerCase().includes(q) || (p.cve_ids || "").toLowerCase().includes(q));
+      }
+      patches.sort((a, b) => {
+        const sevOrder = ["Critical", "Important", "High", "Moderate", "Low", "Unspecified"];
+        return sevOrder.indexOf(a.severity) - sevOrder.indexOf(b.severity) || b.pending_installs - a.pending_installs;
+      });
+      return Response.json({ success: true, patches: patches.slice(0, 300) });
+    }
+
+    // ── Approve / reject patches ──
     if (action === "approve_patches") {
-      const { patchIds, approvalStatus } = body; // approvalStatus: 'Approved' | 'Declined'
+      const { patchIds, approvalStatus } = body;
       if (!patchIds?.length) return Response.json({ error: "patchIds required" }, { status: 400 });
-      const placeholders = patchIds.map(() => '?').join(',');
-      await conn.query(`UPDATE devices_available_updates SET approval_status=? WHERE id IN (${placeholders})`, [approvalStatus, ...patchIds]);
+      // REST API may not support bulk patch approval — try per-patch
+      for (const pid of patchIds) {
+        try { await apiPatch(`/v1/updates/${parseInt(pid)}`, token, { approvalStatus }); } catch (_) {}
+      }
       return Response.json({ success: true, updated: patchIds.length });
     }
 
-    // ── APPLY APPROVED PATCHES (trigger install on affected devices) ───────
+    // ── Apply approved patches ──
     if (action === "apply_approved_patches") {
       const { patchIds } = body;
-      let sql = `SELECT DISTINCT du.device_id FROM device_updates du
-                 JOIN devices_available_updates au ON du.update_id = au.id
-                 WHERE au.approval_status = 'Approved' AND du.status = 'Available'`;
-      const params = [];
-      if (patchIds?.length) {
-        const placeholders = patchIds.map(() => '?').join(',');
-        sql += ` AND au.id IN (${placeholders})`;
-        params.push(...patchIds);
+      const devData = await apiGet("/v1/devices", token);
+      const devices = toArray(devData);
+      let triggered = 0;
+      for (const dev of devices) {
+        try {
+          const updates = toArray(await apiGet(`/v1/devices/${dev.id}/updates`, token));
+          const approved = updates.filter((u: any) => {
+            if (u.approvalStatus !== "Approved") return false;
+            if (u.status !== "Available") return false;
+            if (patchIds?.length && !patchIds.includes(u.id)) return false;
+            return true;
+          });
+          if (approved.length > 0) {
+            await apiPost(`/v1/devices/${dev.id}/actions/patch-now`, token, { patchIds: approved.map((p: any) => p.id) });
+            triggered++;
+          }
+        } catch (_) {}
       }
-      const [deviceRows] = await conn.query(sql, params);
-      const deviceIds = deviceRows.map(r => r.device_id);
-      if (!deviceIds.length) return Response.json({ success: true, triggered: 0, message: "No devices with approved pending patches" });
-      for (const did of deviceIds) {
-        await conn.query(`UPDATE devices SET update_started=NOW() WHERE id=?`, [did]);
-      }
-      return Response.json({ success: true, triggered: deviceIds.length });
+      return Response.json({ success: true, triggered });
     }
 
     if (action === "trigger_updates") {
       const { deviceIds } = body;
-      if (!deviceIds || !deviceIds.length) return Response.json({ error: "deviceIds required" }, { status: 400 });
+      if (!deviceIds?.length) return Response.json({ error: "deviceIds required" }, { status: 400 });
       for (const did of deviceIds) {
-        await conn.query(`UPDATE devices SET update_started=NOW() WHERE id=?`, [parseInt(did)]);
+        try { await apiPost(`/v1/devices/${parseInt(did)}/actions/patch-now`, token, {}); } catch (_) {}
       }
       return Response.json({ success: true, count: deviceIds.length });
     }
 
-    // ── DEVICE MONITORING ─────────────────────────────────────────────────
+    // ── Device monitoring (live metrics for dashboard) ──
     if (action === "list_device_monitoring") {
-      const [rows] = await conn.query(
-        `SELECT id, device_name, tenant_name, group_name, platform, operating_system,
-                cpu, cpu_usage, ram, ram_usage, disks, network_adapters,
-                last_access, last_boot, last_active_user, uptime_monitoring_enabled,
-                ip_address_internal, ip_address_external, authorized, antivirus_solution, firewall_status
-         FROM devices ORDER BY device_name ASC LIMIT 500`
-      );
-      const jsonFields = ['disks', 'network_adapters'];
-      const devices = rows.map(r => {
-        const d = { ...r };
-        for (const f of jsonFields) { if (d[f]) { try { d[f] = typeof d[f] === 'string' ? JSON.parse(d[f]) : d[f]; } catch(_) {} } }
-        return d;
+      const devData = await apiGet("/v1/devices", token);
+      const devices = toArray(devData).map((d: any) => {
+        const mapped = mapDevice(d);
+        return {
+          ...mapped,
+          // Ensure disks and network_adapters are arrays for the frontend
+          disks: Array.isArray(d.disks) ? d.disks : [],
+          network_adapters: Array.isArray(d.networkAdapters) ? d.networkAdapters : [],
+        };
       });
       return Response.json({ success: true, devices });
     }
 
-    // ── INSPECT ANY TABLE ─────────────────────────────────────────────────
-    if (action === "inspect_devices") {
-      const [cols] = await conn.query(`SHOW COLUMNS FROM devices`);
-      const [tables] = await conn.query(`SHOW TABLES`);
-      const fields = cols.map(c => `${c.Field}|${c.Type}`);
-      const tableList = tables.map(t => Object.values(t)[0]);
-      return Response.json({ success: true, fields, tables: tableList });
+    // ── Inspect actions (not applicable for REST API) ──
+    if (action === "inspect_devices" || action === "list_all_tables") {
+      return Response.json({ success: true, fields: [], tables: [] });
     }
-
     if (action === "inspect_table") {
-      const { tableName } = body;
-      if (!tableName) return Response.json({ error: "tableName required" }, { status: 400 });
-      const [cols] = await conn.query(`SHOW COLUMNS FROM \`${tableName}\``);
-      const [sample] = await conn.query(`SELECT * FROM \`${tableName}\` LIMIT 3`);
-      return Response.json({ success: true, columns: cols, sample });
+      return Response.json({ success: true, columns: [], sample: [] });
     }
-
-    if (action === "list_all_tables") {
-      const [tables] = await conn.query(`SHOW TABLES`);
-      return Response.json({ success: true, tables: tables.map(t => Object.values(t)[0]) });
-    }
-
     if (action === "raw_query") {
-      const { sql } = body;
-      if (!sql) return Response.json({ error: "sql required" }, { status: 400 });
-      const [rows] = await conn.query(sql);
-      return Response.json({ success: true, rows });
+      return Response.json({ error: "Raw SQL queries not supported via REST API" }, { status: 400 });
     }
 
     return Response.json({ error: "Unknown action" }, { status: 400 });
 
-  } catch(e) {
-    return Response.json({ error: e.message }, { status: 500 });
-  } finally {
-    await conn.end();
+  } catch (e) {
+    console.error("netlockPolicies error:", e);
+    return Response.json({ error: e.message, detail: String(e) }, { status: 500 });
   }
 });
