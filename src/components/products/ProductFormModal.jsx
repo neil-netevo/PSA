@@ -35,7 +35,6 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
   const [suppliers, setSuppliers] = useState([]);
   const [allProducts, setAllProducts] = useState([]);
   const [clients, setClients] = useState([]);
-  const [showClientPicker, setShowClientPicker] = useState(false);
   const [relatedSearch, setRelatedSearch] = useState("");
   const [showRelatedDropdown, setShowRelatedDropdown] = useState(false);
 
@@ -401,24 +400,10 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
               <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 rounded-lg p-3 space-y-3">
                 <div>
                   <label className="text-xs text-muted-foreground mb-1 block">Client (Owner / Supplier)</label>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowClientPicker(true)}
-                      className={`${sel} flex-1 text-left flex items-center gap-2 ${form.consignment_client_id ? "" : "text-muted-foreground"}`}
-                    >
-                      <User className="h-3.5 w-3.5 flex-shrink-0" />
-                      {form.consignment_client_id
-                        ? (clients.find(c => c.id === form.consignment_client_id)?.company_name || "Selected client")
-                        : "Select client..."}
-                    </button>
-                    {form.consignment_client_id && (
-                      <button type="button" onClick={() => set("consignment_client_id", "")}
-                        className="flex items-center justify-center w-9 h-9 rounded-md border border-input bg-background hover:bg-red-50 hover:border-red-300 transition-colors flex-shrink-0">
-                        <X className="h-3.5 w-3.5 text-red-500" />
-                      </button>
-                    )}
-                  </div>
+                  <ClientSearchPicker
+                    selectedClient={clients.find(c => c.id === form.consignment_client_id) || null}
+                    onSelect={(client) => set("consignment_client_id", client.id)}
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -440,7 +425,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                     />
                   </div>
                 </div>
-                {form.sell_price > 0 && form.consignment_fee_value > 0 && (
+                {form.sell_price > 0 && form.consignment_fee_value > 0 && form.consignment_client_id && (
                   <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/20 rounded-md px-3 py-2">
                     <Info className="h-3.5 w-3.5 flex-shrink-0" />
                     {form.consignment_fee_type === "percentage"

@@ -19,6 +19,7 @@ import { printProductSheet } from "@/utils/productSheetPdf";
 import ProductSuppliers from "@/components/products/ProductSuppliers";
 import ProductWarrantyRMA from "@/components/products/ProductWarrantyRMA";
 import ServiceProvisioningSection from "@/components/products/ServiceProvisioningSection";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 /* ── Collapsible Section ── */
 function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defaultOpen = true, badge, badgeGreen = false, children }) {
@@ -53,6 +54,7 @@ export default function ProductDetail() {
   const [categories, setCategories] = useState([]);
   const [vendors, setVendors] = useState([]);
   const [productList, setProductList] = useState([]);
+  const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -66,7 +68,8 @@ export default function ProductDetail() {
     product_type: "Physical", condition: "New", cost_price: 0, margin_percent: 0, sell_price: 0, discount_percent: 0,
     vat_rate: 20, taxable: true, maintain_stock: true, stock_quantity: 0, min_stock_level: 0,
     reorder_at: 0, desired_stock_level: 0, location: "", warranty: "", vendor: "", supplier: "",
-    pdf: "", is_active: true, disabled: false, can_be_asset: false, can_be_rmm: false
+    pdf: "", is_active: true, disabled: false, can_be_asset: false, can_be_rmm: false,
+    is_consignment: false, consignment_client_id: "", consignment_fee_type: "percentage", consignment_fee_value: 0
   };
 
   useEffect(() => {
@@ -77,6 +80,7 @@ export default function ProductDetail() {
     base44.entities.AppSetting.filter({ key: "product_types" })
       .then(r => { if (r[0]?.value) { try { setProductTypes(JSON.parse(r[0].value)); } catch {} } })
       .catch(() => {});
+    base44.entities.Client.list().then(setClients).catch(() => {});
     base44.entities.Vendor.list()
       .then(v => setVendors(v))
       .catch(() => {});
