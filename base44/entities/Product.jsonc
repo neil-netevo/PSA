@@ -280,6 +280,31 @@
         "type": "string"
       },
       "title": "Provisioning Task IDs"
+    },
+    "is_consignment": {
+      "type": "boolean",
+      "title": "Consignment Sale",
+      "description": "Product is sold on behalf of a client for a fee",
+      "default": false
+    },
+    "consignment_client_id": {
+      "type": "string",
+      "title": "Consignment Client (Owner/Supplier)"
+    },
+    "consignment_fee_type": {
+      "type": "string",
+      "title": "Consignment Fee Type",
+      "enum": [
+        "percentage",
+        "fixed"
+      ],
+      "default": "percentage"
+    },
+    "consignment_fee_value": {
+      "type": "number",
+      "title": "Consignment Fee Value",
+      "description": "Percentage of sell price or fixed fee per unit",
+      "default": 0
     }
   },
   "required": [

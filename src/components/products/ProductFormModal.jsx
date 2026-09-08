@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
-import { X, Upload, Plus, Download, Loader2, Info, Search } from "lucide-react";
+import { X, Upload, Plus, Download, Loader2, Info, Search, User } from "lucide-react";
 import TagInput from "@/components/shared/TagInput";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import TargetProductPicker from "./TargetProductPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
     product_type: "Physical", condition: "New", cost_price: 0, margin_percent: 0, sell_price: 0, discount_percent: 0,
     vat_rate: 20, taxable: true, maintain_stock: true, stock_quantity: 0, min_stock_level: 0,
     reorder_at: 0, desired_stock_level: 0, location: "", warranty: "", vendor: "", supplier: "",
-    pdf: "", is_active: true, disabled: false, can_be_asset: false, can_be_rmm: false
+    pdf: "", is_active: true, disabled: false, can_be_asset: false, can_be_rmm: false,
+    is_consignment: false, consignment_client_id: "", consignment_fee_type: "percentage", consignment_fee_value: 0
   };
   const [form, setForm] = useState({ ...defaults, ...(product || {}) });
   const [saving, setSaving] = useState(false);
@@ -32,6 +34,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
   const [vendors, setVendors] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [allProducts, setAllProducts] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [showClientPicker, setShowClientPicker] = useState(false);
   const [relatedSearch, setRelatedSearch] = useState("");
   const [showRelatedDropdown, setShowRelatedDropdown] = useState(false);
 
@@ -41,6 +45,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
       setVendors(all.filter(v => v.vendor_type !== "Supplier"));
       setSuppliers(all.filter(v => v.vendor_type === "Supplier"));
     }).catch(() => {});
+    base44.entities.Client.list().then(setClients).catch(() => {});
   }, []);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -381,6 +386,70 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
               </div>
               {field("VAT Rate %", "vat_rate", "number")}
             </div>
+          </div>
+
+          {/* Section: Consignment */}
+          <div>
+            <div className="flex items-center gap-2 mb-3">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Consignment</p>
+              <label className="flex items-center gap-1.5 cursor-pointer ml-auto">
+                <input type="checkbox" checked={form.is_consignment || false} onChange={e => set("is_consignment", e.target.checked)} className="rounded" />
+                <span className="text-sm text-foreground">Sell on behalf of a client</span>
+              </label>
+            </div>
+            {form.is_consignment && (
+              <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 rounded-lg p-3 space-y-3">
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">Client (Owner / Supplier)</label>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowClientPicker(true)}
+                      className={`${sel} flex-1 text-left flex items-center gap-2 ${form.consignment_client_id ? "" : "text-muted-foreground"}`}
+                    >
+                      <User className="h-3.5 w-3.5 flex-shrink-0" />
+                      {form.consignment_client_id
+                        ? (clients.find(c => c.id === form.consignment_client_id)?.company_name || "Selected client")
+                        : "Select client..."}
+                    </button>
+                    {form.consignment_client_id && (
+                      <button type="button" onClick={() => set("consignment_client_id", "")}
+                        className="flex items-center justify-center w-9 h-9 rounded-md border border-input bg-background hover:bg-red-50 hover:border-red-300 transition-colors flex-shrink-0">
+                        <X className="h-3.5 w-3.5 text-red-500" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-muted-foreground mb-1 block">Fee Type</label>
+                    <select value={form.consignment_fee_type || "percentage"} onChange={e => set("consignment_fee_type", e.target.value)} className={sel}>
+                      <option value="percentage">Percentage of sell price</option>
+                      <option value="fixed">Fixed fee per unit</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground mb-1 block">
+                      {form.consignment_fee_type === "fixed" ? "Fee per unit (£)" : "Fee (%)"}
+                    </label>
+                    <Input
+                      type="number"
+                      value={form.consignment_fee_value ?? 0}
+                      onChange={e => set("consignment_fee_value", parseFloat(e.target.value) || 0)}
+                      className="text-sm"
+                    />
+                  </div>
+                </div>
+                {form.sell_price > 0 && form.consignment_fee_value > 0 && (
+                  <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/20 rounded-md px-3 py-2">
+                    <Info className="h-3.5 w-3.5 flex-shrink-0" />
+                    {form.consignment_fee_type === "percentage"
+                      ? <>Client receives <strong>£{(form.sell_price * (1 - form.consignment_fee_value / 100)).toFixed(2)}</strong> per unit (your fee: £{(form.sell_price * form.consignment_fee_value / 100).toFixed(2)})</>
+                      : <>Client receives <strong>£{(form.sell_price - form.consignment_fee_value).toFixed(2)}</strong> per unit (your fee: £{form.consignment_fee_value.toFixed(2)})</>}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Section: Stock */}
