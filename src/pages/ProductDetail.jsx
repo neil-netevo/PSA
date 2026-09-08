@@ -13,7 +13,7 @@ import {
   ArrowLeft, Package, Minus, Save, Loader2, ExternalLink, DollarSign, Tag,
   Barcode, FileText, Image, MapPin, User, Building, Wand2, Plus, X as XIcon,
   ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Printer, ShieldCheck, Truck,
-  ChevronLeft
+  ChevronLeft, Info
 } from "lucide-react";
 import { printProductSheet } from "@/utils/productSheetPdf";
 import ProductSuppliers from "@/components/products/ProductSuppliers";
@@ -752,6 +752,54 @@ export default function ProductDetail() {
                   </div>
                 )}
               </div>
+            </div>
+          </CollapsibleSection>
+
+          {/* Consignment */}
+          <CollapsibleSection icon={Building} title="Consignment Sale" color="text-amber-500" defaultOpen={false}
+            badge={product.is_consignment ? "On behalf of client" : undefined}>
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <input type="checkbox" checked={product.is_consignment || false} onChange={e => setProduct(p => ({ ...p, is_consignment: e.target.checked }))} id="is_consignment" className="rounded" />
+                <label htmlFor="is_consignment" className="text-sm text-foreground">Sell on behalf of a client for a fee</label>
+              </div>
+              {product.is_consignment && (
+                <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 rounded-lg p-3 space-y-3">
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Client (Owner / Supplier)</label>
+                    <ClientSearchPicker
+                      selectedClient={clients.find(c => c.id === product.consignment_client_id) || null}
+                      onSelect={(client) => setProduct(p => ({ ...p, consignment_client_id: client.id }))}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Fee Type</label>
+                      <select value={product.consignment_fee_type || "percentage"} onChange={e => setProduct(p => ({ ...p, consignment_fee_type: e.target.value }))}
+                        className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
+                        <option value="percentage">Percentage of sell price</option>
+                        <option value="fixed">Fixed fee per unit</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">
+                        {product.consignment_fee_type === "fixed" ? "Fee per unit (£)" : "Fee (%)"}
+                      </label>
+                      <Input type="number" step="0.01" value={product.consignment_fee_value ?? 0}
+                        onChange={e => setProduct(p => ({ ...p, consignment_fee_value: parseFloat(e.target.value) || 0 }))}
+                        className="h-8 text-sm" />
+                    </div>
+                  </div>
+                  {product.sell_price > 0 && product.consignment_fee_value > 0 && product.consignment_client_id && (
+                    <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/20 rounded-md px-3 py-2">
+                      <Info className="h-3.5 w-3.5 flex-shrink-0" />
+                      {product.consignment_fee_type === "percentage"
+                        ? <>Client receives <strong>£{(product.sell_price * (1 - product.consignment_fee_value / 100)).toFixed(2)}</strong> per unit (your fee: £{(product.sell_price * product.consignment_fee_value / 100).toFixed(2)})</>
+                        : <>Client receives <strong>£{(product.sell_price - product.consignment_fee_value).toFixed(2)}</strong> per unit (your fee: £{product.consignment_fee_value.toFixed(2)})</>}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </CollapsibleSection>
 
