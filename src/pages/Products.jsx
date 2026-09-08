@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2, Copy, EyeOff, CheckCircle, Layers, Receipt, Cpu, Monitor, Wrench } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2, Copy, EyeOff, CheckCircle, Layers, Receipt, Cpu, Monitor, Wrench, Building } from "lucide-react";
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -597,6 +597,7 @@ export default function Products() {
                 { key: "taxable", label: "🏷️ Taxable" },
                 { key: "can_be_asset", label: "🖥️ Can be Asset" },
                 { key: "can_be_rmm", label: "⚙️ RMM Managed" },
+                { key: "is_consignment", label: "🏢 Consignment" },
               ].map(({ key, label }) => (
                 <label key={key} className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted cursor-pointer text-sm">
                   <input type="checkbox" className="rounded"
@@ -792,6 +793,11 @@ export default function Products() {
                         <span title={p.can_be_rmm ? "RMM Managed" : "Not RMM"}>
                           <Cpu className={`h-3.5 w-3.5 ${p.can_be_rmm ? "text-cyan-500" : "text-slate-300"}`} />
                         </span>
+                        {p.is_consignment && (
+                          <span title="Consignment Sale (on behalf of a client)">
+                            <Building className="h-3.5 w-3.5 text-amber-500" />
+                          </span>
+                        )}
                       </div>
                     </td>
                   );
@@ -888,6 +894,7 @@ export default function Products() {
               <p className="text-sm font-medium text-foreground leading-snug">{p.name}</p>
               <p className="text-xs text-muted-foreground mt-0.5">{p.sku}</p>
               <p className="text-green-600 font-bold mt-1">£{(p.sell_price || 0).toFixed(2)}</p>
+              {p.is_consignment && <span className="inline-flex items-center gap-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1"><Building className="h-3 w-3" />Consignment</span>}
               {p.maintain_stock && <p className={`text-xs mt-0.5 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>Stock: {p.stock_quantity || 0}</p>}
             </button>
           ) : (
@@ -901,6 +908,7 @@ export default function Products() {
                 {p.sku && <p className="text-xs text-muted-foreground">{p.sku}</p>}
               </div>
               <p className="text-xs text-muted-foreground flex-shrink-0">{getCatName(p.category_id)}</p>
+              {p.is_consignment && <span className="inline-flex items-center gap-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 flex-shrink-0"><Building className="h-3 w-3" />Consignment</span>}
               {p.maintain_stock && <p className={`text-xs flex-shrink-0 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>Stock: {p.stock_quantity || 0}</p>}
               <p className="text-green-600 font-bold text-sm flex-shrink-0">£{(p.sell_price || 0).toFixed(2)}</p>
             </button>
