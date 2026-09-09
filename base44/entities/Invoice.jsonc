@@ -167,6 +167,16 @@
           "user_condition": {
             "role": "billing"
           }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
         }
       ]
     },
@@ -183,7 +193,14 @@
           }
         },
         {
-          "data.client_id": "{{user.data.client_id}}"
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
         }
       ]
     },
@@ -197,6 +214,16 @@
         {
           "user_condition": {
             "role": "billing"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
           }
         }
       ]

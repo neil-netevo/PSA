@@ -70,10 +70,7 @@
           }
         },
         {
-          "data.technician": "{{user.full_name}}"
-        },
-        {
-          "data.technician": "{{user.email}}"
+          "created_by_id": "{{user.id}}"
         }
       ]
     },
@@ -95,10 +92,7 @@
           }
         },
         {
-          "data.technician": "{{user.full_name}}"
-        },
-        {
-          "data.technician": "{{user.email}}"
+          "created_by_id": "{{user.id}}"
         }
       ]
     },
@@ -120,10 +114,7 @@
           }
         },
         {
-          "data.technician": "{{user.full_name}}"
-        },
-        {
-          "data.technician": "{{user.email}}"
+          "created_by_id": "{{user.id}}"
         }
       ]
     },

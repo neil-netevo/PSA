@@ -322,12 +322,6 @@
           "user_condition": {
             "role": "sales"
           }
-        },
-        {
-          "data.client_id": "{{user.data.client_id}}"
-        },
-        {
-          "data.client_email": "{{user.email}}"
         }
       ]
     },
