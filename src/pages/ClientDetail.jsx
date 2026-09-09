@@ -18,6 +18,7 @@ import ClientCommsLogTab from "@/components/clients/ClientCommsLog";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import AccountsContactCard from "@/components/clients/AccountsContactCard";
+import ClientBankingCard from "@/components/clients/ClientBankingCard";
 import ClientContactFormModal from "@/components/clients/ClientContactFormModal";
 import ClientReminders from "@/components/clients/ClientReminders";
 import ClientSectionNav from "@/components/clients/ClientSectionNav";
@@ -1206,6 +1207,12 @@ export default function ClientDetail() {
                 )}
               </div>
             </div>
+
+            {/* Consignment Banking Details */}
+            <ClientBankingCard
+              client={client}
+              onClientUpdated={(updates) => setClient(prev => ({ ...prev, ...updates }))}
+            />
 
             {/* Accounts Contact */}
             <AccountsContactCard

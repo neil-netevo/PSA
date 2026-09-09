@@ -228,6 +228,26 @@
       "title": "Patch Window End (HH:MM)",
       "default": "06:00"
     },
+    "consignment_bank_name": {
+      "type": "string",
+      "title": "Consignment Bank Name"
+    },
+    "consignment_account_holder": {
+      "type": "string",
+      "title": "Consignment Account Holder"
+    },
+    "consignment_account_number": {
+      "type": "string",
+      "title": "Consignment Account Number"
+    },
+    "consignment_sort_code": {
+      "type": "string",
+      "title": "Consignment Sort Code"
+    },
+    "consignment_payment_reference": {
+      "type": "string",
+      "title": "Consignment Payment Reference"
+    },
     "custom_fields": {
       "type": "object",
       "title": "Custom Fields"
