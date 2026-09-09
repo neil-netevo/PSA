@@ -14,7 +14,18 @@ function isHtmlEmail(content, noteType) {
     lower.includes('<div') || lower.includes('<p>') || lower.includes('<p ') || lower.includes('<table') ||
     lower.includes('<span') || lower.includes('<br') || lower.includes('<ul') || lower.includes('<ol') ||
     lower.includes('<h1') || lower.includes('<h2') || lower.includes('<h3') || lower.includes('<img') ||
-    lower.includes('<a ') || lower.includes('<font') || lower.includes('<td') || lower.includes('<tr');
+    lower.includes('<a ') || lower.includes('<font') || lower.includes('<td') || lower.includes('<tr') ||
+    lower.includes('<script') || lower.includes('<svg') || lower.includes('<iframe') || lower.includes('<object');
+}
+
+function escapeHtmlForText(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function InboundEmailViewer({ content }) {
@@ -91,7 +102,8 @@ function NoteContent({ content, noteType }) {
   if (isHtmlEmail(content, noteType)) {
     return <InboundEmailViewer content={content} />;
   }
-  return <div className="text-sm text-slate-200 prose prose-sm prose-invert max-w-none [&_a]:text-blue-400 select-text" dangerouslySetInnerHTML={{ __html: content }} />;
+  // For non-HTML notes (including inbound SMS), escape HTML to prevent stored XSS
+  return <div className="text-sm text-slate-200 prose prose-sm prose-invert max-w-none [&_a]:text-blue-400 select-text" dangerouslySetInnerHTML={{ __html: escapeHtmlForText(content) }} />;
 }
 
 export default function TicketNotes({ ticketId, ticket }) {

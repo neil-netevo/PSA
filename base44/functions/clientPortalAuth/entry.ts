@@ -46,8 +46,9 @@ Deno.serve(async (req) => {
     // ── Check if account exists and has PIN set (used on QR scan / first visit) ─
     if (action === 'check_account') {
       const clients = await base44.asServiceRole.entities.Client.filter({ email });
+      // Always return the same shape to prevent account enumeration
       if (!clients || clients.length === 0) {
-        return Response.json({ exists: false });
+        return Response.json({ exists: true, has_pin: false });
       }
       const client = clients[0];
       const cf = client.custom_fields || {};

@@ -16,6 +16,22 @@ const stripHtml = (html) => {
   return String(html).replace(/<[^>]*>/g, "");
 };
 
+// Basic HTML sanitizer: strips script/svg/iframe tags and event-handler attributes
+// to prevent stored XSS in the public quote view.
+const sanitizeHtml = (html) => {
+  if (!html) return "";
+  return String(html)
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, '')
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<object[\s\S]*?<\/object>/gi, '')
+    .replace(/<embed[\s\S]*?<\/embed>/gi, '')
+    .replace(/\son\w+\s*=\s*"[^"]*"/gi, '')
+    .replace(/\son\w+\s*=\s*'[^']*'/gi, '')
+    .replace(/\son\w+\s*=\s*[^\s>]+/gi, '')
+    .replace(/javascript:/gi, '');
+};
+
 function recalcTotals(sections, vatRate = 20) {
   const updated = sections.map(s => ({
     ...s,
@@ -172,7 +188,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
         {editing ? (
           <RichTextEditor value={q.intro_text || ""} onChange={v => onUpdate && onUpdate({ intro_text: v })} />
         ) : (
-          <div className="text-slate-600 leading-relaxed text-sm prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: q.intro_text || "" }} />
+          <div className="text-slate-600 leading-relaxed text-sm prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(q.intro_text || "") }} />
         )}
       </div>
 

@@ -12,9 +12,9 @@ function replacePlaceholders(text, vars) {
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
-  const user = await base44.auth.me();
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!['admin', 'manager', 'sales'].includes(user.role)) {
+  // Allow service-role invokes (workflow) and staff direct calls; block low-privilege users
+  const user = await base44.auth.me().catch(() => null);
+  if (user && !['admin', 'manager', 'sales'].includes(user.role)) {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 

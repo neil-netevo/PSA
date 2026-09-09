@@ -6,13 +6,36 @@ function replacePlaceholders(text, vars) {
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
-  const user = await base44.auth.me();
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!['admin', 'manager', 'technician', 'billing', 'sales'].includes(user.role)) {
+  const user = await base44.auth.me().catch(() => null);
+  if (user && !['admin', 'manager', 'technician', 'billing', 'sales'].includes(user.role)) {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const { to, message, ticket_id, note_id, client_id, invoice_id, _skip_quiet_hours } = await req.json();
+  const { to: providedTo, message, ticket_id, note_id, client_id, invoice_id, _skip_quiet_hours } = await req.json();
+  let to = providedTo;
+
+  // If no user (service-role / scheduled invoke), derive recipient from the record
+  // to prevent open SMS relay to arbitrary numbers.
+  if (!user) {
+    if (!ticket_id && !client_id) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    let derivedClient = null;
+    if (ticket_id) {
+      try {
+        const t = await base44.asServiceRole.entities.Ticket.get(ticket_id);
+        if (t?.client_id) derivedClient = await base44.asServiceRole.entities.Client.get(t.client_id).catch(() => null);
+      } catch {}
+    }
+    if (!derivedClient && client_id) {
+      derivedClient = await base44.asServiceRole.entities.Client.get(client_id).catch(() => null);
+    }
+    const derivedPhone = derivedClient?.mobile || derivedClient?.phone;
+    if (!derivedPhone) {
+      return Response.json({ error: 'Could not derive recipient' }, { status: 400 });
+    }
+    to = derivedPhone;
+  }
 
   if (!to || !to.trim()) {
     return Response.json({ success: false, error: "No recipient phone number provided." }, { status: 400 });
