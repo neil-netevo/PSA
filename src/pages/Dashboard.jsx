@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package, Bug, FileText } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package, Bug, FileText, ShieldAlert } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import SecurityMetricsDashboard from "@/components/dashboard/SecurityMetricsDashboard";
 import DailyTaskList from "@/components/dashboard/DailyTaskList";
@@ -24,6 +24,7 @@ export default function Dashboard() {
   const [mbClients, setMbClients] = useState([]);
   const [allInvoices, setAllInvoices] = useState([]);
   const [allAlerts, setAllAlerts] = useState([]);
+  const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCompactView, setIsCompactView] = useState(() => localStorage.getItem('dashboardCompactView') === 'true');
   const [expandedSections, setExpandedSections] = useState(() => {
@@ -67,9 +68,10 @@ export default function Dashboard() {
         await new Promise(resolve => setTimeout(resolve, 400));
         
         // Third batch
-        const [secRecs, mbRecs] = await Promise.all([
+        const [secRecs, mbRecs, incs] = await Promise.all([
           base44.entities.AcronisClient.list("-created_date", 50),
           base44.entities.MalwarebytesClient.list("-last_synced", 200),
+          base44.entities.Incident.list("-detected_at", 200),
         ]);
         const overdueInvoices = inv.filter(i =>
           i.status !== "Write-off" && i.status !== "Write-Off" &&
@@ -118,7 +120,7 @@ export default function Dashboard() {
         
         const openAlerts = a.filter(al => al.status === "Open");
         setTickets(t); setAlerts(openAlerts); setAllAlerts(a); setNodes(n); setClients(c); setCrmTasks(allCrmTasks); setInvoices(overdueInvoices); setAllInvoices(inv);
-        setAssets(ast); setMetricHistory(mh); setPartsOrders(po); setSecurityRecords(secRecs || []); setMbClients(mbRecs || []);
+        setAssets(ast); setMetricHistory(mh); setPartsOrders(po); setSecurityRecords(secRecs || []); setMbClients(mbRecs || []); setIncidents(incs || []);
         setLoading(false);
       } catch (error) {
         console.error("Failed to load dashboard data:", error);
@@ -228,6 +230,19 @@ export default function Dashboard() {
 
   const recentAlerts = useMemo(() => alerts.slice(0, 5), [alerts]);
   const recentCrmTasks = useMemo(() => crmTasks.slice(0, 5), [crmTasks]);
+
+  const incidentStats = useMemo(() => {
+    const openIncidents = incidents.filter(i => i.status !== "Closed" && i.status !== "Resolved");
+    const nis2Reportable = incidents.filter(i => i.nis2_reportable);
+    const isOverdue = (dueAt, sentAt) => dueAt && !sentAt && new Date(dueAt) < new Date();
+    const overdueReports = nis2Reportable.filter(i =>
+      isOverdue(i.early_warning_due_at, i.early_warning_sent_at) ||
+      isOverdue(i.notification_due_at, i.notification_sent_at) ||
+      isOverdue(i.final_report_due_at, i.final_report_sent_at)
+    );
+    const recentIncidents = incidents.slice(0, 5);
+    return { openIncidents, nis2Reportable, overdueReports, recentIncidents };
+  }, [incidents]);
   const rmmNodesByStatus = useMemo(() => [
     { label: "Online", count: onlineNodes, color: "green" },
     { label: "Warning", count: warningNodes, color: "yellow" },
@@ -305,6 +320,70 @@ export default function Dashboard() {
             </Link>
           ))}
         </div>
+      </div>
+
+      {/* NIS2 Incidents Overview */}
+      <div className={`bg-card border rounded-xl p-4 ${incidentStats.overdueReports.length > 0 ? "border-red-500/50" : "border-border"}`}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className={`${isCompactView ? 'text-sm' : 'text-base'} font-semibold text-foreground flex items-center gap-2`}>
+            <ShieldAlert className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> NIS2 Incidents
+            {incidentStats.overdueReports.length > 0 && (
+              <span className="flex items-center gap-1 px-2 py-0.5 bg-red-500/20 text-red-600 rounded-full text-xs font-bold animate-pulse">
+                <Clock className="h-3 w-3" /> {incidentStats.overdueReports.length} Overdue
+              </span>
+            )}
+          </h2>
+          <Link to="/incidents" className="text-xs text-blue-500 hover:underline">Open Incidents →</Link>
+        </div>
+        <div className={`grid gap-3 mb-4 ${isCompactView ? 'grid-cols-3' : 'grid-cols-2 md:grid-cols-3'}`}>
+          <Link to="/incidents" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-orange-500/10 border border-orange-500/20 hover:border-orange-500 transition-colors text-center`}>
+            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-orange-500`}>{incidentStats.openIncidents.length}</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Open Incidents</p>
+          </Link>
+          <Link to="/incidents" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-blue-500/10 border border-blue-500/20 hover:border-blue-500 transition-colors text-center`}>
+            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-blue-500`}>{incidentStats.nis2Reportable.length}</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>NIS2 Reportable</p>
+          </Link>
+          <Link to="/incidents" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} ${incidentStats.overdueReports.length > 0 ? 'bg-red-500/10 border border-red-500/20 hover:border-red-500' : 'bg-muted border-border'} transition-colors text-center`}>
+            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold ${incidentStats.overdueReports.length > 0 ? 'text-red-500' : 'text-muted-foreground'}`}>{incidentStats.overdueReports.length}</p>
+            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Overdue Reports</p>
+          </Link>
+        </div>
+        {incidentStats.recentIncidents.length > 0 ? (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Recent Incidents</p>
+            {incidentStats.recentIncidents.map(inc => {
+              const ewOverdue = inc.early_warning_due_at && !inc.early_warning_sent_at && new Date(inc.early_warning_due_at) < new Date();
+              const notOverdue = inc.notification_due_at && !inc.notification_sent_at && new Date(inc.notification_due_at) < new Date();
+              const frOverdue = inc.final_report_due_at && !inc.final_report_sent_at && new Date(inc.final_report_due_at) < new Date();
+              const hasOverdue = inc.nis2_reportable && (ewOverdue || notOverdue || frOverdue);
+              const sevColor = inc.severity === "Critical" ? "red" : inc.severity === "High" ? "orange" : inc.severity === "Medium" ? "yellow" : "green";
+              return (
+                <Link key={inc.id} to="/incidents"
+                  className={`flex items-center gap-3 p-2 rounded-lg bg-muted hover:bg-accent transition-colors border-l-4 ${hasOverdue ? "border-red-500" : `border-${sevColor}-500`}`}>
+                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${hasOverdue ? "bg-red-500 animate-pulse" : `bg-${sevColor}-500`}`} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-foreground font-medium truncate">{inc.title}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {inc.severity} · {inc.status}{inc.detected_at ? ` · ${new Date(inc.detected_at).toLocaleDateString("en-GB")}` : ""}
+                    </p>
+                  </div>
+                  {inc.nis2_reportable && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/20 text-blue-600 flex-shrink-0">NIS2</span>
+                  )}
+                  {hasOverdue && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-red-500/20 text-red-600 flex-shrink-0">Overdue</span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 py-2 text-green-600">
+            <CheckCircle2 className="h-4 w-4" />
+            <p className="text-xs font-medium">No recorded incidents</p>
+          </div>
+        )}
       </div>
 
       {/* Activity Trends — Period Comparison Charts */}
