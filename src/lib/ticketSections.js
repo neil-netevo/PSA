@@ -1,6 +1,6 @@
 import {
   Clock, Bell, FileText, Package, CheckCircle2, Monitor,
-  ClipboardList, MessageSquare, Zap, Paperclip, Lock,
+  ClipboardList, MessageSquare, Zap, Paperclip, Lock, ShieldAlert,
 } from "lucide-react";
 
 export const TICKET_SECTION_DEFINITIONS = [
@@ -16,6 +16,7 @@ export const TICKET_SECTION_DEFINITIONS = [
   { id: "ticket_ai", title: "AI Recommendations", description: "AI-powered diagnosis and resolution steps", icon: Zap, color: "text-purple-500", defaultOpen: false },
   { id: "ticket_attachments", title: "Attachments", description: "File attachments and photos", icon: Paperclip, color: "text-purple-500", defaultOpen: false },
   { id: "ticket_vault", title: "Vault", description: "Secure credential storage for this client/ticket", icon: Lock, color: "text-amber-600", defaultOpen: false },
+  { id: "ticket_nis2", title: "NIS2 Reporting", description: "NIS2 Article 23 incident reporting deadlines and tracking", icon: ShieldAlert, color: "text-red-500", defaultOpen: false },
 ];
 
 export const ALL_SECTION_IDS = TICKET_SECTION_DEFINITIONS.map(s => s.id);

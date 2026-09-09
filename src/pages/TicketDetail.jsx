@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,7 @@ import TicketSectionConfigModal from "@/components/tickets/TicketSectionConfigMo
 import PhotoLightbox from "@/components/shared/PhotoLightbox";
 import EmailAttachments from "@/components/shared/EmailAttachments";
 import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_ORDER } from "@/lib/ticketSections";
+import NIS2ReportingSection from "@/components/tickets/NIS2ReportingSection";
 import TicketSectionNav from "@/components/tickets/TicketSectionNav";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
@@ -1355,16 +1356,17 @@ export default function TicketDetail() {
     if (isNew) {
       const urlParams = new URLSearchParams(window.location.search);
       const presetClientId = urlParams.get("client_id");
+      const presetTicketType = urlParams.get("ticket_type");
       base44.entities.Client.list('company_name', 1000).then(async (clients) => {
         setAllClients(clients);
         const newTicket = {
           title: "",
           description: "",
-          ticket_type: "Managed Services",
+          ticket_type: presetTicketType || "Managed Services",
           status: "New",
-          priority: "Normal",
+          priority: presetTicketType === "Incident" ? "High" : "Normal",
           client_id: presetClientId || "",
-          custom_fields: {},
+          custom_fields: presetTicketType === "Incident" ? { nis2: { detected_at: new Date().toISOString(), competent_authority: "NCSC" } } : {},
           tags: [],
           parts: [],
           file_attachments: [],
@@ -1924,7 +1926,16 @@ export default function TicketDetail() {
               sectionId === "ticket_comms" ? `${notesCount} note${notesCount !== 1 ? "s" : ""}` :
               sectionId === "ticket_ai" ? "Click to expand" :
               sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0 ?
-                `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` : undefined;
+                `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` :
+              sectionId === "ticket_nis2" ? (() => {
+                const n = ticket.custom_fields?.nis2 || {};
+                if (!n.nis2_reportable) return "Not reportable";
+                const isOverdue = (d, s) => d && !s && new Date(d) < new Date();
+                const od = isOverdue(n.early_warning_due_at, n.early_warning_sent_at) || isOverdue(n.notification_due_at, n.notification_sent_at) || isOverdue(n.final_report_due_at, n.final_report_sent_at);
+                if (od) return "Report overdue";
+                const sent = [n.early_warning_sent_at, n.notification_sent_at, n.final_report_sent_at].filter(Boolean).length;
+                return `${sent}/3 reports sent`;
+              })() : undefined;
             
             const badgeGreen = (sectionId === "ticket_timer" && timerSessions.length > 0) ||
               (sectionId === "ticket_reminders" && pendingRemindersCount > 0 && overdueRemindersCount === 0) ||
@@ -1935,7 +1946,8 @@ export default function TicketDetail() {
               (sectionId === "ticket_accessories" && accessoriesList.length > 0) ||
               (sectionId === "ticket_intake" && intakeFormExists) ||
               (sectionId === "ticket_comms" && notesCount > 0) ||
-              (sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0);
+              (sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0) ||
+              (sectionId === "ticket_nis2" && ticket.custom_fields?.nis2?.nis2_reportable);
 
             return (
               <DraggableCollapsibleSection
@@ -2021,6 +2033,12 @@ export default function TicketDetail() {
                   <TicketAttachments ticket={ticket} onChange={files => set("file_attachments", files)} />
                 )}
                 {sectionId === "ticket_vault" && <VaultPanel clientId={ticket.client_id} ticketId={ticket.id} embedded />}
+                {sectionId === "ticket_nis2" && ticket.ticket_type === "Incident" && (
+                  <NIS2ReportingSection ticket={ticket} onTicketUpdate={(updates) => setTicket(t => ({ ...t, ...updates }))} />
+                )}
+                {sectionId === "ticket_nis2" && ticket.ticket_type !== "Incident" && (
+                  <p className="text-sm text-muted-foreground text-center py-4">NIS2 reporting is available for Incident tickets only.</p>
+                )}
               </DraggableCollapsibleSection>
             );
           })}

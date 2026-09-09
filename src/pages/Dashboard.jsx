@@ -68,11 +68,13 @@ export default function Dashboard() {
         await new Promise(resolve => setTimeout(resolve, 400));
         
         // Third batch
-        const [secRecs, mbRecs, incs] = await Promise.all([
+        const [secRecs, mbRecs] = await Promise.all([
           base44.entities.AcronisClient.list("-created_date", 50),
           base44.entities.MalwarebytesClient.list("-last_synced", 200),
-          base44.entities.Incident.list("-detected_at", 200),
         ]);
+        // Incident tickets loaded separately (staggered)
+        await new Promise(resolve => setTimeout(resolve, 300));
+        const incs = await base44.entities.Ticket.filter({ ticket_type: "Incident" }, "-created_date", 200).catch(() => []);
         const overdueInvoices = inv.filter(i =>
           i.status !== "Write-off" && i.status !== "Write-Off" &&
           (i.status === "Overdue" ||
@@ -232,14 +234,15 @@ export default function Dashboard() {
   const recentCrmTasks = useMemo(() => crmTasks.slice(0, 5), [crmTasks]);
 
   const incidentStats = useMemo(() => {
-    const openIncidents = incidents.filter(i => i.status !== "Closed" && i.status !== "Resolved");
-    const nis2Reportable = incidents.filter(i => i.nis2_reportable);
+    const openIncidents = incidents.filter(i => !["Closed", "Resolved"].includes(i.status));
+    const nis2Reportable = incidents.filter(i => i.custom_fields?.nis2?.nis2_reportable);
     const isOverdue = (dueAt, sentAt) => dueAt && !sentAt && new Date(dueAt) < new Date();
-    const overdueReports = nis2Reportable.filter(i =>
-      isOverdue(i.early_warning_due_at, i.early_warning_sent_at) ||
-      isOverdue(i.notification_due_at, i.notification_sent_at) ||
-      isOverdue(i.final_report_due_at, i.final_report_sent_at)
-    );
+    const overdueReports = nis2Reportable.filter(i => {
+      const n = i.custom_fields?.nis2 || {};
+      return isOverdue(n.early_warning_due_at, n.early_warning_sent_at) ||
+        isOverdue(n.notification_due_at, n.notification_sent_at) ||
+        isOverdue(n.final_report_due_at, n.final_report_sent_at);
+    });
     const recentIncidents = incidents.slice(0, 5);
     return { openIncidents, nis2Reportable, overdueReports, recentIncidents };
   }, [incidents]);
@@ -353,22 +356,23 @@ export default function Dashboard() {
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground mb-2">Recent Incidents</p>
             {incidentStats.recentIncidents.map(inc => {
-              const ewOverdue = inc.early_warning_due_at && !inc.early_warning_sent_at && new Date(inc.early_warning_due_at) < new Date();
-              const notOverdue = inc.notification_due_at && !inc.notification_sent_at && new Date(inc.notification_due_at) < new Date();
-              const frOverdue = inc.final_report_due_at && !inc.final_report_sent_at && new Date(inc.final_report_due_at) < new Date();
-              const hasOverdue = inc.nis2_reportable && (ewOverdue || notOverdue || frOverdue);
-              const sevColor = inc.severity === "Critical" ? "red" : inc.severity === "High" ? "orange" : inc.severity === "Medium" ? "yellow" : "green";
+              const n = inc.custom_fields?.nis2 || {};
+              const ewOverdue = n.early_warning_due_at && !n.early_warning_sent_at && new Date(n.early_warning_due_at) < new Date();
+              const notOverdue = n.notification_due_at && !n.notification_sent_at && new Date(n.notification_due_at) < new Date();
+              const frOverdue = n.final_report_due_at && !n.final_report_sent_at && new Date(n.final_report_due_at) < new Date();
+              const hasOverdue = n.nis2_reportable && (ewOverdue || notOverdue || frOverdue);
+              const sevColor = inc.priority === "Critical" ? "red" : inc.priority === "High" ? "orange" : inc.priority === "Normal" ? "yellow" : "green";
               return (
-                <Link key={inc.id} to="/incidents"
+                <Link key={inc.id} to={`/tickets/${inc.id}`}
                   className={`flex items-center gap-3 p-2 rounded-lg bg-muted hover:bg-accent transition-colors border-l-4 ${hasOverdue ? "border-red-500" : `border-${sevColor}-500`}`}>
                   <div className={`w-2 h-2 rounded-full flex-shrink-0 ${hasOverdue ? "bg-red-500 animate-pulse" : `bg-${sevColor}-500`}`} />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs text-foreground font-medium truncate">{inc.title}</p>
                     <p className="text-[10px] text-muted-foreground">
-                      {inc.severity} · {inc.status}{inc.detected_at ? ` · ${new Date(inc.detected_at).toLocaleDateString("en-GB")}` : ""}
+                      {inc.priority} · {inc.status}{n.detected_at ? ` · ${new Date(n.detected_at).toLocaleDateString("en-GB")}` : ""}
                     </p>
                   </div>
-                  {inc.nis2_reportable && (
+                  {n.nis2_reportable && (
                     <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/20 text-blue-600 flex-shrink-0">NIS2</span>
                   )}
                   {hasOverdue && (

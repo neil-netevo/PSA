@@ -8,6 +8,7 @@ const DEFAULT_TICKET_TYPES = [
   "Internal IT",
   "Projects",
   "Onboarding",
+  "Incident",
 ];
 
 export function useTicketTypes() {
