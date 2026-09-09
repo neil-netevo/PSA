@@ -1,20 +1,135 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { ShieldCheck, Plus, Eye, EyeOff, Lock, Search, X, Pencil, Trash2 } from "lucide-react";
+import { useAuth } from "@/lib/AuthContext";
+import { ShieldCheck, Plus, Eye, EyeOff, Lock, Search, X, Pencil, Trash2, Unlock, Loader2, Copy, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+const UNLOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+
 export default function Security() {
+  const { user } = useAuth();
   const [credentials, setCredentials] = useState([]);
   const [clients, setClients] = useState([]);
   const [contacts, setContacts] = useState([]);
-  const [showPasswordId, setShowPasswordId] = useState(null);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({ name: "", credential_type: "Login", client_id: "", contact_id: "", username: "", encrypted_password: "", url: "", notes: "" });
   const [loading, setLoading] = useState(true);
   const [editCred, setEditCred] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  // Vault lock state
+  const [unlocked, setUnlocked] = useState(false);
+  const [unlockExpiry, setUnlockExpiry] = useState(null);
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlockError, setUnlockError] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [showUnlockForm, setShowUnlockForm] = useState(false);
+  const [revealed, setRevealed] = useState({});
+  const [revealing, setRevealing] = useState({});
+  const [copiedId, setCopiedId] = useState(null);
+
+  // Auto-lock after expiry
+  useEffect(() => {
+    if (!unlockExpiry) return;
+    const ms = unlockExpiry - Date.now();
+    if (ms <= 0) {
+      setUnlocked(false);
+      setUnlockExpiry(null);
+      setRevealed({});
+      return;
+    }
+    const t = setTimeout(() => {
+      setUnlocked(false);
+      setUnlockExpiry(null);
+      setRevealed({});
+    }, ms);
+    return () => clearTimeout(t);
+  }, [unlockExpiry]);
+
+  const handleUnlock = async () => {
+    setUnlocking(true);
+    setUnlockError("");
+    try {
+      const res = await base44.functions.invoke("vaultAccess", {
+        action: "unlock",
+        email: user?.email,
+        password: passwordInput,
+      });
+      if (res.data?.verified) {
+        setUnlocked(true);
+        setUnlockExpiry(Date.now() + UNLOCK_DURATION_MS);
+        setShowUnlockForm(false);
+        setPasswordInput("");
+      } else {
+        setUnlockError(res.data?.error || "Invalid credentials");
+      }
+    } catch (err) {
+      setUnlockError(err.response?.data?.error || "Unlock failed");
+    } finally {
+      setUnlocking(false);
+    }
+  };
+
+  const handleReveal = async (cred) => {
+    if (!unlocked) {
+      setShowUnlockForm(true);
+      return;
+    }
+    if (revealed[cred.id]) {
+      setRevealed(prev => { const n = { ...prev }; delete n[cred.id]; return n; });
+      return;
+    }
+    setRevealing(r => ({ ...r, [cred.id]: true }));
+    try {
+      const res = await base44.functions.invoke("vaultAccess", {
+        action: "decrypt",
+        ciphertext: cred.encrypted_password,
+        credentialId: cred.id,
+        credentialName: cred.name,
+      });
+      setRevealed(prev => ({ ...prev, [cred.id]: res.data?.plaintext || "" }));
+    } catch (err) {
+      setUnlockError("Failed to decrypt: " + (err.message || "Unknown error"));
+    } finally {
+      setRevealing(r => ({ ...r, [cred.id]: false }));
+    }
+  };
+
+  const copyPassword = async (cred) => {
+    if (!unlocked) {
+      setShowUnlockForm(true);
+      return;
+    }
+    let value = revealed[cred.id];
+    if (!value) {
+      setRevealing(r => ({ ...r, [cred.id]: true }));
+      try {
+        const res = await base44.functions.invoke("vaultAccess", {
+          action: "decrypt",
+          ciphertext: cred.encrypted_password,
+          credentialId: cred.id,
+          credentialName: cred.name,
+        });
+        value = res.data?.plaintext || "";
+        setRevealed(prev => ({ ...prev, [cred.id]: value }));
+      } catch (err) {
+        setUnlockError("Failed to decrypt: " + (err.message || "Unknown error"));
+        setRevealing(r => ({ ...r, [cred.id]: false }));
+        return;
+      }
+      setRevealing(r => ({ ...r, [cred.id]: false }));
+    }
+    navigator.clipboard.writeText(value);
+    setCopiedId(cred.id);
+    base44.functions.invoke("vaultAccess", {
+      action: "copy",
+      credentialId: cred.id,
+      credentialName: cred.name,
+    }).catch(() => {});
+    setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); setCopiedId(null); }, 30000);
+  };
 
   const load = () =>
     Promise.all([
@@ -93,6 +208,51 @@ export default function Security() {
         </Button>
       </div>
 
+      {/* Unlock bar */}
+      {!unlocked && !showUnlockForm && (
+        <div className="flex items-center gap-2 bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 rounded-lg p-2">
+          <Lock className="h-4 w-4 text-amber-600 flex-shrink-0" />
+          <p className="text-xs text-amber-700 dark:text-amber-400 flex-1">Vault is locked. Re-authenticate to reveal passwords.</p>
+          <Button size="sm" variant="outline" onClick={() => setShowUnlockForm(true)} className="h-7 text-xs border-amber-300 text-amber-700 dark:text-amber-400">
+            <Unlock className="h-3 w-3 mr-1" /> Unlock
+          </Button>
+        </div>
+      )}
+
+      {/* Unlock form */}
+      {showUnlockForm && !unlocked && (
+        <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 rounded-lg p-3 space-y-2">
+          <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Re-authenticate to unlock vault</p>
+          <Input
+            type="password"
+            value={passwordInput}
+            onChange={e => setPasswordInput(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && handleUnlock()}
+            placeholder="Enter your password"
+            className="h-8 text-sm"
+            autoFocus
+          />
+          {unlockError && <p className="text-xs text-red-500">{unlockError}</p>}
+          <div className="flex gap-2">
+            <Button size="sm" onClick={handleUnlock} disabled={unlocking || !passwordInput} className="h-7 text-xs">
+              {unlocking ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Unlock className="h-3 w-3 mr-1" />}
+              {unlocking ? "Verifying..." : "Unlock"}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => { setShowUnlockForm(false); setPasswordInput(""); setUnlockError(""); }} className="h-7 text-xs">
+              Cancel
+            </Button>
+          </div>
+          <p className="text-[10px] text-muted-foreground">Vault auto-locks after 15 minutes. Reveals are audit-logged.</p>
+        </div>
+      )}
+
+      {unlocked && (
+        <div className="flex items-center gap-2 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 rounded-lg p-2">
+          <ShieldCheck className="h-4 w-4 text-green-600 flex-shrink-0" />
+          <p className="text-xs text-green-700 dark:text-green-400 flex-1">Vault unlocked. Passwords can be revealed and copied.</p>
+        </div>
+      )}
+
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -121,18 +281,23 @@ export default function Security() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs text-muted-foreground">
-                          {showPasswordId === c.id ? c.encrypted_password : "••••••••••••"}
+                          {!unlocked ? "🔒 Locked" : revealing[c.id] ? "..." : (revealed[c.id] || "••••••••••••")}
                         </span>
-                        <button onClick={() => setShowPasswordId(showPasswordId === c.id ? null : c.id)} className="text-muted-foreground hover:text-foreground">
-                          {showPasswordId === c.id ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                        <button
+                          onClick={() => handleReveal(c)}
+                          disabled={revealing[c.id]}
+                          title={unlocked ? (revealed[c.id] ? "Hide" : "Show") : "Unlock vault first"}
+                          className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+                        >
+                          {revealing[c.id] ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : revealed[c.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                         </button>
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1 justify-end">
-                        <button title="Copy password" onClick={() => navigator.clipboard.writeText(c.encrypted_password)}
-                          className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                          <Eye className="h-3.5 w-3.5" />
+                        <button title={unlocked ? "Copy password" : "Unlock vault first"} onClick={() => copyPassword(c)}
+                          className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50" disabled={!unlocked}>
+                          {copiedId === c.id ? <ClipboardCheck className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
                         </button>
                         <button onClick={() => openEdit(c)}
                           className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
