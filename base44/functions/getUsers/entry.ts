@@ -7,6 +7,9 @@ Deno.serve(async (req) => {
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
     // Use service role to list all users regardless of caller's role
     const users = await base44.asServiceRole.entities.User.list();
     return Response.json({ users });

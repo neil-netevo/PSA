@@ -12,6 +12,10 @@ Deno.serve(async (req) => {
 
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  // Block client-portal / low-privilege users from bulk data access
+  if (!['admin', 'manager', 'technician', 'billing', 'sales'].includes(user.role)) {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   const body = await req.json();
   const { entity, filters = {}, sort = '-created_date', limit = 5000, search, search_fields } = body;

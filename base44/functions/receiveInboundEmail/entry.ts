@@ -64,6 +64,16 @@ async function getOrCreateUnknownClient(base44) {
 
 Deno.serve(async (req) => {
   try {
+    // Verify webhook secret to prevent forged inbound emails
+    const webhookSecret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
+    if (webhookSecret) {
+      const provided = new URL(req.url).searchParams.get('secret') ||
+        req.headers.get('x-webhook-secret') || '';
+      if (provided !== webhookSecret) {
+        return Response.json({ error: 'Unauthorized webhook' }, { status: 401 });
+      }
+    }
+
     const base44 = createClientFromRequest(req).asServiceRole;
 
     const payload = await req.json();

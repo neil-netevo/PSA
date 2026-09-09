@@ -8,6 +8,9 @@ Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!['admin', 'manager', 'technician', 'billing', 'sales'].includes(user.role)) {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   const { to, message, ticket_id, note_id, client_id, invoice_id, _skip_quiet_hours } = await req.json();
 

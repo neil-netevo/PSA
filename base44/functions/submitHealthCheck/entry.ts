@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { escapeHtml } from '../../shared/urlValidation.ts';
 
 const RECOMMENDATIONS_MAP = {
   mfa: "Enable Multi-Factor Authentication (MFA) immediately — it blocks over 99% of account takeover attacks and takes less than an hour to set up.",
@@ -81,6 +82,8 @@ function getRecsAndFlags(answers) {
 function buildUserEmailHtml({ contact_name, company_name, score, rating, recommendations, highest_risk_flags }) {
   const bandColors = { Good: "#22C55E", Fair: "#F59E0B", "At Risk": "#EF4444" };
   const color = bandColors[rating] || "#F59E0B";
+  const safeName = escapeHtml(contact_name);
+  const safeCompany = escapeHtml(company_name);
   const recsHtml = recommendations.map(r => `<li style="margin-bottom:8px;">${r}</li>`).join("");
   const flagsHtml = highest_risk_flags.map(f => `<li style="margin-bottom:6px;color:#EF4444;">${f}</li>`).join("");
 
@@ -95,7 +98,7 @@ function buildUserEmailHtml({ contact_name, company_name, score, rating, recomme
       <p style="color:rgba(255,255,255,0.5);margin:4px 0 0;font-size:13px;">IT Health Check Results</p>
     </div>
     <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:32px;text-align:center;margin-bottom:24px;">
-      <p style="color:rgba(255,255,255,0.6);font-size:13px;margin-bottom:8px;">Hi ${contact_name}, your IT Health Score for ${company_name} is:</p>
+      <p style="color:rgba(255,255,255,0.6);font-size:13px;margin-bottom:8px;">Hi ${safeName}, your IT Health Score for ${safeCompany} is:</p>
       <div style="font-size:72px;font-weight:900;color:${color};line-height:1;">${score}<span style="font-size:28px;font-weight:300;color:rgba(255,255,255,0.4);"> / 50</span></div>
       <div style="display:inline-block;margin-top:12px;padding:6px 18px;border-radius:20px;background:rgba(255,255,255,0.08);color:${color};font-weight:700;font-size:14px;">${rating}</div>
     </div>
@@ -123,8 +126,12 @@ function buildUserEmailHtml({ contact_name, company_name, score, rating, recomme
 function buildStaffEmailHtml({ contact_name, company_name, email, phone, score, rating, answers, recommendations, highest_risk_flags }) {
   const bandColors = { Good: "#22C55E", Fair: "#F59E0B", "At Risk": "#EF4444" };
   const color = bandColors[rating] || "#F59E0B";
+  const safeName = escapeHtml(contact_name);
+  const safeCompany = escapeHtml(company_name);
+  const safeEmail = escapeHtml(email);
+  const safePhone = escapeHtml(phone);
   const answersRows = Object.entries(answers).map(([k, v]) =>
-    `<tr><td style="padding:6px 10px;border-bottom:1px solid #eee;font-size:12px;color:#333;">${k}</td><td style="padding:6px 10px;border-bottom:1px solid #eee;font-size:12px;font-weight:600;color:${Number(v) === 0 ? '#EF4444' : Number(v) === 1 ? '#F59E0B' : '#22C55E'}">${Number(v) === 0 ? '0 (Risk)' : Number(v) === 1 ? '1 (Fair)' : '2 (Good)'}</td></tr>`
+    `<tr><td style="padding:6px 10px;border-bottom:1px solid #eee;font-size:12px;color:#333;">${escapeHtml(k)}</td><td style="padding:6px 10px;border-bottom:1px solid #eee;font-size:12px;font-weight:600;color:${Number(v) === 0 ? '#EF4444' : Number(v) === 1 ? '#F59E0B' : '#22C55E'}">${Number(v) === 0 ? '0 (Risk)' : Number(v) === 1 ? '1 (Fair)' : '2 (Good)'}</td></tr>`
   ).join("");
   const flagsHtml = highest_risk_flags.map(f => `<li style="margin-bottom:6px;color:#dc2626;font-weight:600;">${f}</li>`).join("");
   const recsHtml = recommendations.map(r => `<li style="margin-bottom:6px;">${r}</li>`).join("");
@@ -141,10 +148,10 @@ function buildStaffEmailHtml({ contact_name, company_name, email, phone, score, 
     </div>
     <div style="padding:24px;">
       <table style="width:100%;margin-bottom:20px;border-collapse:collapse;">
-        <tr><td style="padding:6px 0;font-size:13px;color:#6b7280;width:120px;">Name</td><td style="font-size:13px;font-weight:600;color:#111;">${contact_name}</td></tr>
-        <tr><td style="padding:6px 0;font-size:13px;color:#6b7280;">Company</td><td style="font-size:13px;font-weight:600;color:#111;">${company_name}</td></tr>
-        <tr><td style="padding:6px 0;font-size:13px;color:#6b7280;">Email</td><td style="font-size:13px;font-weight:600;color:#111;">${email}</td></tr>
-        <tr><td style="padding:6px 0;font-size:13px;color:#6b7280;">Phone</td><td style="font-size:13px;font-weight:600;color:#111;">${phone || '—'}</td></tr>
+        <tr><td style="padding:6px 0;font-size:13px;color:#6b7280;width:120px;">Name</td><td style="font-size:13px;font-weight:600;color:#111;">${safeName}</td></tr>
+        <tr><td style="padding:6px 0;font-size:13px;color:#6b7280;">Company</td><td style="font-size:13px;font-weight:600;color:#111;">${safeCompany}</td></tr>
+        <tr><td style="padding:6px 0;font-size:13px;color:#6b7280;">Email</td><td style="font-size:13px;font-weight:600;color:#111;">${safeEmail}</td></tr>
+        <tr><td style="padding:6px 0;font-size:13px;color:#6b7280;">Phone</td><td style="font-size:13px;font-weight:600;color:#111;">${safePhone || '—'}</td></tr>
         <tr><td style="padding:6px 0;font-size:13px;color:#6b7280;">Score</td><td style="font-size:20px;font-weight:900;color:${color};">${score} / 50 — ${rating}</td></tr>
       </table>
       <div style="background:#fff5f5;border:1px solid #fecaca;border-radius:8px;padding:16px;margin-bottom:16px;">

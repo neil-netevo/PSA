@@ -8,6 +8,35 @@ function generateTempPin() {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
+// In-memory rate limiter for PIN brute-force protection
+const pinAttempts = new Map<string, { count: number; lockedUntil: number }>();
+const MAX_PIN_ATTEMPTS = 5;
+const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+
+function checkPinRateLimit(key: string): { allowed: boolean; locked: boolean } {
+  const entry = pinAttempts.get(key);
+  const now = Date.now();
+  if (entry && entry.lockedUntil > now) {
+    return { allowed: false, locked: true };
+  }
+  return { allowed: true, locked: false };
+}
+
+function recordPinFailure(key: string) {
+  const now = Date.now();
+  const entry = pinAttempts.get(key) || { count: 0, lockedUntil: 0 };
+  if (entry.lockedUntil <= now) entry.count = 0;
+  entry.count++;
+  if (entry.count >= MAX_PIN_ATTEMPTS) {
+    entry.lockedUntil = now + LOCKOUT_MS;
+  }
+  pinAttempts.set(key, entry);
+}
+
+function clearPinFailures(key: string) {
+  pinAttempts.delete(key);
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const body = await req.json().catch(() => ({}));
@@ -54,6 +83,12 @@ Deno.serve(async (req) => {
 
     // ── Verify PIN ────────────────────────────────────────────────────────────
     if (action === 'verify_pin') {
+      const rateKey = `pin:${email}`;
+      const rl = checkPinRateLimit(rateKey);
+      if (!rl.allowed) {
+        return Response.json({ success: false, error: 'Too many failed attempts. Please try again in 15 minutes.' }, { status: 429 });
+      }
+
       const clients = await base44.asServiceRole.entities.Client.filter({ email });
       if (!clients || clients.length === 0) {
         return Response.json({ success: false, error: 'No client account found for this email.' });
@@ -66,7 +101,7 @@ Deno.serve(async (req) => {
       const tempPin = cf.portal_temp_pin;
       const tempExpiry = cf.portal_temp_pin_expiry;
       if (tempPin && tempExpiry && now < Number(tempExpiry) && String(tempPin).trim() === String(pin).trim()) {
-        // Temp PIN accepted — signal frontend to prompt for new PIN
+        clearPinFailures(rateKey);
         return Response.json({ success: true, client_id: client.id, client_name: client.company_name, must_change_pin: true });
       }
 
@@ -75,8 +110,10 @@ Deno.serve(async (req) => {
         return Response.json({ success: false, error: 'No portal PIN set. Please check your email for a setup PIN.' });
       }
       if (String(storedPin).trim() !== String(pin).trim()) {
+        recordPinFailure(rateKey);
         return Response.json({ success: false, error: 'Incorrect PIN. Please try again.' });
       }
+      clearPinFailures(rateKey);
       return Response.json({ success: true, client_id: client.id, client_name: client.company_name });
     }
 

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -11,6 +12,9 @@ Deno.serve(async (req) => {
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (!['admin', 'manager'].includes(user.role)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     let body;
     try {
@@ -22,6 +26,9 @@ Deno.serve(async (req) => {
     const { url } = body;
     if (!url || typeof url !== 'string') {
       return Response.json({ error: 'URL is required' }, { status: 400 });
+    }
+    if (!isSafeFetchUrl(url)) {
+      return Response.json({ error: 'URL not allowed' }, { status: 400 });
     }
 
     let response;

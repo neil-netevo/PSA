@@ -1,13 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!['admin', 'manager', 'technician'].includes(user.role)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     const { url, current_why_needed } = await req.json();
     if (!url) return Response.json({ error: 'No URL provided' }, { status: 400 });
+    if (!isSafeFetchUrl(url)) return Response.json({ error: 'URL not allowed' }, { status: 400 });
 
     const pageRes = await fetch(url, {
       headers: {

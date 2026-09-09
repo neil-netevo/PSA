@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 import { buildInvoicePdfBase64 } from '../../shared/invoicePdf.ts';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -12,6 +13,9 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!['admin', 'manager', 'billing', 'technician'].includes(user.role)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     const { to, subject, body, from_name, invoice_id, client_id, pdf_url, attachment_urls, _skip_quiet_hours } = await req.json();
     if (!to || !subject || !body) {
@@ -82,7 +86,7 @@ Deno.serve(async (req) => {
     };
 
     // Attach PDF: use uploaded pdf_url if available, otherwise generate inline from invoice data
-    if (pdf_url) {
+    if (pdf_url && isSafeFetchUrl(pdf_url)) {
       try {
         const pdfRes = await fetch(pdf_url, { signal: AbortSignal.timeout(15000) });
         if (pdfRes.ok) {
@@ -109,6 +113,7 @@ Deno.serve(async (req) => {
     if (attachment_urls?.length) {
       if (!emailPayload.attachments) emailPayload.attachments = [];
       for (const url of attachment_urls) {
+        if (!isSafeFetchUrl(url)) continue;
         const fileName = url.split("/").pop()?.split("?")[0] || "attachment";
         try {
           const fileRes = await fetch(url, { signal: AbortSignal.timeout(15000) });

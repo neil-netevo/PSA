@@ -4,6 +4,12 @@ import { checkQuietHours } from '../../shared/quietHours.ts';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!['admin', 'manager', 'technician'].includes(user.role)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const { booking_id, email_to, _skip_quiet_hours } = await req.json();
 
     if (!booking_id || !email_to) {

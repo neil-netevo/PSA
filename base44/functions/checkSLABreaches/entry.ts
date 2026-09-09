@@ -11,6 +11,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    // Allow scheduled (no-user) calls; block non-staff direct HTTP calls
+    const user = await base44.auth.me().catch(() => null);
+    if (user && !['admin', 'manager'].includes(user.role)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
     const now = new Date();
     const twentyFourHoursAgo = new Date(now.getTime() - 24 * 3600000);
 

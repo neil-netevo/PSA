@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
+import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -9,6 +10,9 @@ Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const user = await base44.auth.me();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!['admin', 'manager', 'technician', 'billing', 'sales'].includes(user.role)) {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   const { to, subject, body, ticket_id, client_id, invoice_id, attachment_urls, _skip_quiet_hours } = await req.json();
 
@@ -150,6 +154,7 @@ Deno.serve(async (req) => {
   let attachments = [];
   if (attachment_urls?.length) {
     for (const url of attachment_urls) {
+      if (!isSafeFetchUrl(url)) continue;
       const fileName = url.split("/").pop()?.split("?")[0] || "attachment";
       const fileRes = await fetch(url);
       if (fileRes.ok) {

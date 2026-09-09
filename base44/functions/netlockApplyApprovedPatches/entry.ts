@@ -2,6 +2,13 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 Deno.serve(async (req) => {
   try {
+    const base44 = createClientFromRequest(req);
+    // Allow scheduled (no-user) calls; block non-admin direct HTTP calls
+    const authUser = await base44.auth.me().catch(() => null);
+    if (authUser && authUser.role !== 'admin') {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const url = Deno.env.get("NETLOCK_RMM_URL")?.replace(/\/$/, "");
     const user = Deno.env.get("NETLOCK_RMM_USERNAME");
     const pass = Deno.env.get("NETLOCK_RMM_PASSWORD");

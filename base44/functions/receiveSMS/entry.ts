@@ -2,7 +2,17 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 // Twilio webhook for inbound SMS replies.
 // Configure in Twilio console: Phone Numbers → Active Numbers → Messaging → Webhook URL
-// URL: https://<your-app>.base44.app/api/functions/receiveSMS
+// URL: https://clickit-servicedesk.base44.app/functions/receiveSMS?secret=<TWILIO_WEBHOOK_SECRET>
+
+function escapeHtml(str: string): string {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 // Extract a ticket number from free-text (e.g. TKT-12345, #12345, TICKET 123)
 function extractTicketNumber(text: string): string | null {
@@ -62,7 +72,7 @@ async function logSMSToClientComms(base44, from, body, fromNormalized) {
     if (linkedTicket) {
       await base44.asServiceRole.entities.TicketNote.create({
         ticket_id: linkedTicket.id,
-        content: body,
+        content: escapeHtml(body),
         note_type: "sms",
         is_public: true,
         author_name: `${from} (Customer Reply)`,
@@ -139,6 +149,15 @@ async function logSMSToClientComms(base44, from, body, fromNormalized) {
 }
 
 Deno.serve(async (req) => {
+  // Verify webhook secret to prevent forged SMS / parts approval
+  const webhookSecret = Deno.env.get('TWILIO_WEBHOOK_SECRET');
+  if (webhookSecret) {
+    const provided = new URL(req.url).searchParams.get('secret') || '';
+    if (provided !== webhookSecret) {
+      return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml" } });
+    }
+  }
+
   const base44 = createClientFromRequest(req);
 
   let from, body;
@@ -202,10 +221,10 @@ Deno.serve(async (req) => {
         return twimlOk;
       }
 
-      // Create inbound SMS note on the matched ticket
+      // Create inbound SMS note on the matched ticket (escape HTML to prevent stored XSS)
       await base44.asServiceRole.entities.TicketNote.create({
         ticket_id: ticket.id,
-        content: body,
+        content: escapeHtml(body),
         note_type: "sms",
         is_public: true,
         author_name: `${from} (Customer Reply)`,

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { createConnection } from 'npm:mysql2@3.11.0/promise';
+import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
 
 const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
 const dbConfig = {
@@ -35,6 +36,9 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!['admin', 'manager'].includes(user.role)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     const body = await req.json();
     const { task_type, config, client_id, product_id, invoice_id } = body;
@@ -190,6 +194,7 @@ Deno.serve(async (req) => {
     if (task_type === 'custom_webhook') {
       const url = config?.url;
       if (!url) return Response.json({ error: 'webhook url required in config' }, { status: 400 });
+      if (!isSafeFetchUrl(url)) return Response.json({ error: 'webhook url not allowed' }, { status: 400 });
       const res = await fetch(url, {
         method: config?.method || 'POST',
         headers: { 'Content-Type': 'application/json', ...(config?.headers || {}) },
