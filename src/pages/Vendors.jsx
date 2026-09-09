@@ -129,6 +129,19 @@ export default function Vendors() {
                   {vendor.vendor_type && (
                     <span className="px-2 py-0.5 rounded-full text-xs bg-muted text-muted-foreground">{vendor.vendor_type}</span>
                   )}
+                  {vendor.nis2_criticality && vendor.nis2_criticality !== "Non-essential" && (
+                    <span className={`px-2 py-0.5 rounded-full text-xs ${vendor.nis2_criticality === "Critical" ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"}`}>
+                      {vendor.nis2_criticality}
+                    </span>
+                  )}
+                  {vendor.risk_level && vendor.risk_level !== "Low" && (
+                    <span className={`px-2 py-0.5 rounded-full text-xs ${vendor.risk_level === "Critical" ? "bg-red-100 text-red-700" : vendor.risk_level === "High" ? "bg-orange-100 text-orange-700" : "bg-yellow-100 text-yellow-700"}`}>
+                      Risk: {vendor.risk_level}
+                    </span>
+                  )}
+                  {vendor.next_review_date && new Date(vendor.next_review_date) < new Date() && (
+                    <span className="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700">Review Overdue</span>
+                  )}
                   {vendor.account_number && (
                     <span className="text-xs text-muted-foreground">Acc: {vendor.account_number}</span>
                   )}
@@ -172,6 +185,49 @@ export default function Vendors() {
               <div className="border-t border-border px-4 py-3 bg-muted/30 space-y-3">
                 {vendor.notes && (
                   <p className="text-sm text-muted-foreground">{vendor.notes}</p>
+                )}
+                {/* NIS2 Supply Chain Risk summary */}
+                {(vendor.nis2_criticality || vendor.risk_level || vendor.security_certifications?.length > 0 || vendor.data_access_level) && (
+                  <div className="bg-card border border-border rounded-lg p-3">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">NIS2 Supply Chain Risk</p>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+                      {vendor.nis2_criticality && (
+                        <div><span className="text-muted-foreground">Criticality:</span> <span className="font-medium text-foreground">{vendor.nis2_criticality}</span></div>
+                      )}
+                      {vendor.risk_level && (
+                        <div><span className="text-muted-foreground">Risk Level:</span> <span className="font-medium text-foreground">{vendor.risk_level}</span></div>
+                      )}
+                      {vendor.risk_score != null && vendor.risk_score > 0 && (
+                        <div><span className="text-muted-foreground">Score:</span> <span className="font-medium text-foreground">{vendor.risk_score}/100</span></div>
+                      )}
+                      {vendor.data_access_level && vendor.data_access_level !== "None" && (
+                        <div><span className="text-muted-foreground">Data Access:</span> <span className="font-medium text-foreground">{vendor.data_access_level}</span></div>
+                      )}
+                      {vendor.risk_assessment_date && (
+                        <div><span className="text-muted-foreground">Assessed:</span> <span className="font-medium text-foreground">{new Date(vendor.risk_assessment_date).toLocaleDateString('en-GB')}</span></div>
+                      )}
+                      {vendor.next_review_date && (
+                        <div><span className="text-muted-foreground">Next Review:</span> <span className={`font-medium ${new Date(vendor.next_review_date) < new Date() ? "text-red-600" : "text-foreground"}`}>{new Date(vendor.next_review_date).toLocaleDateString('en-GB')}</span></div>
+                      )}
+                      {vendor.incident_notification_sla_hours && (
+                        <div><span className="text-muted-foreground">Incident SLA:</span> <span className="font-medium text-foreground">{vendor.incident_notification_sla_hours}h</span></div>
+                      )}
+                    </div>
+                    {vendor.security_certifications?.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {vendor.security_certifications.map(cert => (
+                          <span key={cert} className="px-1.5 py-0.5 rounded text-xs bg-green-100 text-green-700">{cert}</span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex gap-4 mt-2 text-xs">
+                      {vendor.sla_documented && <span className="text-green-600">✓ SLA Documented</span>}
+                      {vendor.business_continuity_plan && <span className="text-green-600">✓ BCP/DR Confirmed</span>}
+                    </div>
+                    {vendor.supply_chain_risk_notes && (
+                      <p className="text-xs text-muted-foreground mt-2 italic">{vendor.supply_chain_risk_notes}</p>
+                    )}
+                  </div>
                 )}
                 {(vendor.contacts || []).length > 0 && (
                   <div>

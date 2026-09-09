@@ -92,6 +92,92 @@
           }
         }
       }
+    },
+    "nis2_criticality": {
+      "type": "string",
+      "title": "NIS2 Criticality",
+      "description": "Supplier criticality classification under NIS2 supply chain risk",
+      "enum": [
+        "Critical",
+        "Important",
+        "Non-essential"
+      ],
+      "default": "Non-essential"
+    },
+    "risk_level": {
+      "type": "string",
+      "title": "Risk Level",
+      "enum": [
+        "Low",
+        "Medium",
+        "High",
+        "Critical"
+      ],
+      "default": "Low"
+    },
+    "risk_score": {
+      "type": "number",
+      "title": "Risk Score (0-100)",
+      "default": 0
+    },
+    "risk_assessment_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Last Risk Assessment Date"
+    },
+    "next_review_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Next Review Date"
+    },
+    "review_frequency_months": {
+      "type": "number",
+      "title": "Review Frequency (months)",
+      "default": 12
+    },
+    "sla_documented": {
+      "type": "boolean",
+      "title": "SLA Documented",
+      "default": false
+    },
+    "security_certifications": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Security Certifications",
+      "description": "e.g. ISO 27001, SOC 2, Cyber Essentials, Cyber Essentials Plus"
+    },
+    "data_access_level": {
+      "type": "string",
+      "title": "Data Access Level",
+      "enum": [
+        "None",
+        "Limited",
+        "Full",
+        "Privileged"
+      ],
+      "default": "None"
+    },
+    "incident_notification_sla_hours": {
+      "type": "number",
+      "title": "Incident Notification SLA (hours)",
+      "description": "Contractual requirement for supplier to notify of security incidents",
+      "default": 24
+    },
+    "business_continuity_plan": {
+      "type": "boolean",
+      "title": "BCP/DR Plan Confirmed",
+      "default": false
+    },
+    "sub_processor_list": {
+      "type": "string",
+      "title": "Sub-processors / Sub-contractors",
+      "description": "Known sub-processors or sub-contractors used by this supplier"
+    },
+    "supply_chain_risk_notes": {
+      "type": "string",
+      "title": "Supply Chain Risk Notes"
     }
   },
   "required": [

@@ -33,6 +33,7 @@ import CRM from "@/pages/CRM";
 import UserManagement from "@/pages/UserManagement";
 import CLIReceive from "@/pages/CLIReceive";
 import Vendors from "@/pages/Vendors";
+import Incidents from "@/pages/Incidents";
 import PartsOrders from "@/pages/PartsOrders";
 import Calendar from "@/pages/Calendar";
 import MissedCalls from "@/pages/MissedCalls";
@@ -121,6 +122,7 @@ function AuthenticatedApp() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/users" element={<UserManagement />} />
         <Route path="/vendors" element={<Vendors />} />
+        <Route path="/incidents" element={<Incidents />} />
         <Route path="/parts-orders" element={<PartsOrders />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/missed-calls" element={<MissedCalls />} />

@@ -16,7 +16,10 @@ export default function VendorFormModal({ vendor, onClose, onSave }) {
   const [form, setForm] = useState(vendor || {
     name: "", vendor_type: "Vendor", website: "", account_number: "",
     address_line1: "", address_line2: "", city: "", county: "", postcode: "", country: "UK",
-    notes: "", contacts: []
+    notes: "", contacts: [],
+    nis2_criticality: "Non-essential", risk_level: "Low", risk_score: 0,
+    data_access_level: "None", review_frequency_months: 12, incident_notification_sla_hours: 24,
+    sla_documented: false, business_continuity_plan: false, security_certifications: []
   });
   const [saving, setSaving] = useState(false);
 
@@ -107,6 +110,74 @@ export default function VendorFormModal({ vendor, onClose, onSave }) {
               placeholder="General notes, support hours, return policies, etc."
               className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none"
             />
+          </div>
+
+          {/* NIS2 Supply Chain Risk */}
+          <div className="border-t border-border pt-4">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">NIS2 Supply Chain Risk</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">NIS2 Criticality</label>
+                <select value={form.nis2_criticality || "Non-essential"} onChange={e => set("nis2_criticality", e.target.value)} className={sel}>
+                  {["Critical", "Important", "Non-essential"].map(c => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Risk Level</label>
+                <select value={form.risk_level || "Low"} onChange={e => set("risk_level", e.target.value)} className={sel}>
+                  {["Low", "Medium", "High", "Critical"].map(r => <option key={r}>{r}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Risk Score (0-100)</label>
+                <Input type="number" min="0" max="100" value={form.risk_score ?? 0} onChange={e => set("risk_score", parseInt(e.target.value) || 0)} className="text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Data Access Level</label>
+                <select value={form.data_access_level || "None"} onChange={e => set("data_access_level", e.target.value)} className={sel}>
+                  {["None", "Limited", "Full", "Privileged"].map(d => <option key={d}>{d}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Last Risk Assessment Date</label>
+                <Input type="date" value={form.risk_assessment_date || ""} onChange={e => set("risk_assessment_date", e.target.value)} className="text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Next Review Date</label>
+                <Input type="date" value={form.next_review_date || ""} onChange={e => set("next_review_date", e.target.value)} className="text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Review Frequency (months)</label>
+                <Input type="number" min="1" value={form.review_frequency_months ?? 12} onChange={e => set("review_frequency_months", parseInt(e.target.value) || 12)} className="text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Incident Notification SLA (hours)</label>
+                <Input type="number" min="1" value={form.incident_notification_sla_hours ?? 24} onChange={e => set("incident_notification_sla_hours", parseInt(e.target.value) || 24)} className="text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Security Certifications</label>
+                <Input value={(form.security_certifications || []).join(", ")} onChange={e => set("security_certifications", e.target.value.split(",").map(s => s.trim()).filter(Boolean))} className="text-sm" placeholder="ISO 27001, SOC 2, Cyber Essentials" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Sub-processors / Sub-contractors</label>
+                <Input value={form.sub_processor_list || ""} onChange={e => set("sub_processor_list", e.target.value)} className="text-sm" placeholder="Known sub-processors" />
+              </div>
+              <div className="flex items-center gap-6 pt-1">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="checkbox" checked={form.sla_documented || false} onChange={e => set("sla_documented", e.target.checked)} className="rounded" />
+                  SLA Documented
+                </label>
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="checkbox" checked={form.business_continuity_plan || false} onChange={e => set("business_continuity_plan", e.target.checked)} className="rounded" />
+                  BCP/DR Confirmed
+                </label>
+              </div>
+              <div className="md:col-span-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Supply Chain Risk Notes</label>
+                <textarea value={form.supply_chain_risk_notes || ""} onChange={e => set("supply_chain_risk_notes", e.target.value)} rows={2} placeholder="Risk assessment findings, mitigation notes, etc."
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
+              </div>
+            </div>
           </div>
 
           {/* Contacts */}
