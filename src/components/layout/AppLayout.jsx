@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
   ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, ArrowRight, Plus,
-  Loader2, Truck, GripVertical, CalendarDays, PhoneIncoming, Mail, Brain, BookOpen, PackageSearch, PackageCheck, ShieldAlert
+  Loader2, Truck, GripVertical, CalendarDays, PhoneIncoming, Mail, Brain, BookOpen, PackageSearch, PackageCheck
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
@@ -38,7 +38,6 @@ const defaultNavItems = [
   { path: "/reports", icon: BarChart2, label: "Reports", moduleKey: "reports" },
   { path: "/calendar", icon: CalendarDays, label: "Calendar", moduleKey: "calendar" },
   { path: "/vendors", icon: Truck, label: "Suppliers", moduleKey: "vendors" },
-  { path: "/incidents", icon: ShieldAlert, label: "Incidents", moduleKey: "incidents" },
   { path: "/campaigns", icon: Mail, label: "Campaigns", moduleKey: "campaigns" },
   { path: "/ai-analyst", icon: Brain, label: "AI Analyst", moduleKey: "ai_analyst" },
   { path: "/stock-control", icon: PackageSearch, label: "Stock Control", moduleKey: "products" },
@@ -51,11 +50,11 @@ const defaultNavItems = [
 ];
 
 const ROLE_DEFAULTS = {
-  Admin:      { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:true, quotes:true, invoices:true, contracts:true, parts_orders:true, crm:true, recurring:true, reports:true, calendar:true, vendors:true, incidents:true, campaigns:true, security:true, users:true, settings:true, ai_analyst:true },
-  Manager:    { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:false, quotes:true, invoices:true, contracts:true, parts_orders:true, crm:true, recurring:true, reports:true, calendar:true, vendors:true, incidents:true, campaigns:true, security:false, users:false, settings:false, ai_analyst:true },
-  Technician: { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:false, epos:false, quotes:false, invoices:false, contracts:false, parts_orders:false, crm:false, recurring:false, reports:false, calendar:true, vendors:false, incidents:true, campaigns:false, security:true, users:false, settings:false, ai_analyst:false },
-  Billing:    { dashboard:true, clients:true, tickets:false, assets:false, rmm:false, products:true, epos:true, quotes:true, invoices:true, contracts:true, parts_orders:true, crm:false, recurring:true, reports:true, calendar:false, vendors:true, incidents:false, campaigns:false, security:false, users:false, settings:false, ai_analyst:true },
-  ReadOnly:   { dashboard:true, clients:true, tickets:true, assets:true, rmm:false, products:true, epos:false, quotes:true, invoices:true, contracts:true, parts_orders:false, crm:true, recurring:true, reports:true, calendar:true, vendors:false, incidents:true, campaigns:false, security:false, users:false, settings:false, ai_analyst:false },
+  Admin:      { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:true, quotes:true, invoices:true, contracts:true, parts_orders:true, crm:true, recurring:true, reports:true, calendar:true, vendors:true, campaigns:true, security:true, users:true, settings:true, ai_analyst:true },
+  Manager:    { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:true, epos:false, quotes:true, invoices:true, contracts:true, parts_orders:true, crm:true, recurring:true, reports:true, calendar:true, vendors:true, campaigns:true, security:false, users:false, settings:false, ai_analyst:true },
+  Technician: { dashboard:true, clients:true, tickets:true, assets:true, rmm:true, products:false, epos:false, quotes:false, invoices:false, contracts:false, parts_orders:false, crm:false, recurring:false, reports:false, calendar:true, vendors:false, campaigns:false, security:true, users:false, settings:false, ai_analyst:false },
+  Billing:    { dashboard:true, clients:true, tickets:false, assets:false, rmm:false, products:true, epos:true, quotes:true, invoices:true, contracts:true, parts_orders:true, crm:false, recurring:true, reports:true, calendar:false, vendors:true, campaigns:false, security:false, users:false, settings:false, ai_analyst:true },
+  ReadOnly:   { dashboard:true, clients:true, tickets:true, assets:true, rmm:false, products:true, epos:false, quotes:true, invoices:true, contracts:true, parts_orders:false, crm:true, recurring:true, reports:true, calendar:true, vendors:false, campaigns:false, security:false, users:false, settings:false, ai_analyst:false },
   EPOS:       { dashboard:false, clients:false, tickets:false, assets:false, rmm:false, products:false, epos:true, quotes:false, invoices:false, contracts:false, parts_orders:false, crm:false, recurring:false, reports:false, calendar:false, vendors:false, campaigns:false, security:false, users:false, settings:false, ai_analyst:false },
 };
 

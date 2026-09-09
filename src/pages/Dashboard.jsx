@@ -336,18 +336,18 @@ export default function Dashboard() {
               </span>
             )}
           </h2>
-          <Link to="/incidents" className="text-xs text-blue-500 hover:underline">Open Incidents →</Link>
+          <Link to="/tickets?type=Incident" className="text-xs text-blue-500 hover:underline">Open Incidents →</Link>
         </div>
         <div className={`grid gap-3 mb-4 ${isCompactView ? 'grid-cols-3' : 'grid-cols-2 md:grid-cols-3'}`}>
-          <Link to="/incidents" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-orange-500/10 border border-orange-500/20 hover:border-orange-500 transition-colors text-center`}>
+          <Link to="/tickets?type=Incident" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-orange-500/10 border border-orange-500/20 hover:border-orange-500 transition-colors text-center`}>
             <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-orange-500`}>{incidentStats.openIncidents.length}</p>
             <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Open Incidents</p>
           </Link>
-          <Link to="/incidents" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-blue-500/10 border border-blue-500/20 hover:border-blue-500 transition-colors text-center`}>
+          <Link to="/tickets?type=Incident" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-blue-500/10 border border-blue-500/20 hover:border-blue-500 transition-colors text-center`}>
             <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-blue-500`}>{incidentStats.nis2Reportable.length}</p>
             <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>NIS2 Reportable</p>
           </Link>
-          <Link to="/incidents" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} ${incidentStats.overdueReports.length > 0 ? 'bg-red-500/10 border border-red-500/20 hover:border-red-500' : 'bg-muted border-border'} transition-colors text-center`}>
+          <Link to="/tickets?type=Incident" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} ${incidentStats.overdueReports.length > 0 ? 'bg-red-500/10 border border-red-500/20 hover:border-red-500' : 'bg-muted border-border'} transition-colors text-center`}>
             <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold ${incidentStats.overdueReports.length > 0 ? 'text-red-500' : 'text-muted-foreground'}`}>{incidentStats.overdueReports.length}</p>
             <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Overdue Reports</p>
           </Link>
