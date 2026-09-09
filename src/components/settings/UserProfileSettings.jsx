@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
-import { Save, User, Palette, Layout, Type, Home, MessageSquare, Monitor } from "lucide-react";
+import { Save, User, Palette, Layout, Type, Home, MessageSquare, Monitor, Lock, Loader2, CheckCircle2 } from "lucide-react";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,6 +75,12 @@ export default function UserProfileSettings() {
   const [permRecord, setPermRecord] = useState(null);
   const [userEmail, setUserEmail] = useState(() => null);
   const { prefs: ripPrefs, setPrefs: setRipPrefs } = useUserPreferences("rip_prefs", userEmail, { fontSize: "sm" });
+
+  // Change password state
+  const [pwForm, setPwForm] = useState({ current: "", next: "", confirm: "" });
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwSuccess, setPwSuccess] = useState(false);
 
   const CHAT_COLORS = [
     { hex: "#3b82f6", label: "Blue" },
@@ -159,6 +165,42 @@ export default function UserProfileSettings() {
     setTimeout(() => setSaved(false), 2500);
   };
 
+  const changePassword = async () => {
+    setPwError("");
+    setPwSuccess(false);
+    if (!pwForm.current || !pwForm.next || !pwForm.confirm) {
+      setPwError("Please fill in all fields.");
+      return;
+    }
+    if (pwForm.next.length < 8) {
+      setPwError("New password must be at least 8 characters.");
+      return;
+    }
+    if (pwForm.next !== pwForm.confirm) {
+      setPwError("New password and confirmation do not match.");
+      return;
+    }
+    if (!user?.id) {
+      setPwError("Unable to identify your account. Please re-login and try again.");
+      return;
+    }
+    setPwSaving(true);
+    try {
+      await base44.auth.changePassword({
+        userId: user.id,
+        currentPassword: pwForm.current,
+        newPassword: pwForm.next,
+      });
+      setPwForm({ current: "", next: "", confirm: "" });
+      setPwSuccess(true);
+      setTimeout(() => setPwSuccess(false), 4000);
+    } catch (err) {
+      setPwError(err?.message || "Failed to change password. Please check your current password.");
+    } finally {
+      setPwSaving(false);
+    }
+  };
+
   return (
     <div className="max-w-2xl space-y-6">
       <h2 className="text-lg font-semibold text-foreground">My Profile & Preferences</h2>
@@ -188,6 +230,35 @@ export default function UserProfileSettings() {
           <Save className="h-4 w-4" />
           {saving ? "Saving..." : saved ? "Saved!" : "Save Profile"}
         </Button>
+      </section>
+
+      {/* Change Password */}
+      <section className="bg-card border border-border rounded-xl p-5">
+        <div className="flex items-center gap-2 mb-4">
+          <Lock className="h-4 w-4 text-primary" />
+          <h3 className="font-medium text-foreground">Change Password</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-3">Update the password you use to log in. You'll need to enter your current password to confirm.</p>
+        <div className="space-y-3 max-w-md">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground block mb-1">Current Password</label>
+            <Input type="password" value={pwForm.current} onChange={e => setPwForm(f => ({ ...f, current: e.target.value }))} placeholder="Enter current password" />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground block mb-1">New Password</label>
+            <Input type="password" value={pwForm.next} onChange={e => setPwForm(f => ({ ...f, next: e.target.value }))} placeholder="At least 8 characters" />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground block mb-1">Confirm New Password</label>
+            <Input type="password" value={pwForm.confirm} onChange={e => setPwForm(f => ({ ...f, confirm: e.target.value }))} placeholder="Re-enter new password" />
+          </div>
+          {pwError && <p className="text-xs text-red-500">{pwError}</p>}
+          {pwSuccess && <p className="text-xs text-green-600 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> Password changed successfully.</p>}
+          <Button onClick={changePassword} disabled={pwSaving} className="gap-2">
+            {pwSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+            {pwSaving ? "Updating..." : "Update Password"}
+          </Button>
+        </div>
       </section>
 
       {/* Light / Dark Mode */}
