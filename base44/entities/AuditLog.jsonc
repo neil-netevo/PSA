@@ -16,7 +16,8 @@
       "enum": [
         "create",
         "update",
-        "delete"
+        "delete",
+        "view"
       ]
     },
     "changed_by": {

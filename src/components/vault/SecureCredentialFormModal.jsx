@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
-import { X } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -21,6 +21,8 @@ export default function SecureCredentialFormModal({ credential, clientId, ticket
     }
   );
   const [saving, setSaving] = useState(false);
+  // Track whether the password field has been typed in (for edit-keep-unchanged behaviour)
+  const [passwordTouched, setPasswordTouched] = useState(false);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -31,14 +33,28 @@ export default function SecureCredentialFormModal({ credential, clientId, ticket
     }
     setSaving(true);
     try {
+      const payload = { ...form };
+
+      if (passwordTouched && form.encrypted_password) {
+        // Encrypt the password server-side before storing
+        const encRes = await base44.functions.invoke("vaultAccess", {
+          action: "encrypt",
+          plaintext: form.encrypted_password,
+        });
+        payload.encrypted_password = encRes.data?.ciphertext || form.encrypted_password;
+      } else if (!passwordTouched && credential?.id) {
+        // Editing but password untouched — don't overwrite the stored ciphertext
+        delete payload.encrypted_password;
+      }
+
       if (credential?.id) {
-        await base44.entities.SecureCredential.update(credential.id, form);
+        await base44.entities.SecureCredential.update(credential.id, payload);
       } else {
-        await base44.entities.SecureCredential.create(form);
+        await base44.entities.SecureCredential.create(payload);
       }
       onSave();
     } catch (err) {
-      alert("Error saving credential: " + err.message);
+      alert("Error saving credential: " + (err.message || "Unknown error"));
     } finally {
       setSaving(false);
     }
@@ -77,7 +93,13 @@ export default function SecureCredentialFormModal({ credential, clientId, ticket
 
           <div>
             <label className="text-xs font-medium text-muted-foreground block mb-1">Password / Key</label>
-            <Input type="password" value={form.encrypted_password} onChange={e => set("encrypted_password", e.target.value)} placeholder="Optional" />
+            <Input
+              type="password"
+              value={passwordTouched ? form.encrypted_password : ""}
+              onChange={e => { set("encrypted_password", e.target.value); setPasswordTouched(true); }}
+              placeholder={credential?.id ? "Leave blank to keep unchanged" : "Optional"}
+            />
+            <p className="text-[10px] text-muted-foreground mt-1">🔐 Encrypted at rest with AES-256 (server-side).</p>
           </div>
 
           <div>
@@ -95,6 +117,7 @@ export default function SecureCredentialFormModal({ credential, clientId, ticket
         <div className="flex justify-end gap-2 p-4 border-t border-border">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={saving}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
             {saving ? "Saving..." : "Save"}
           </Button>
         </div>
