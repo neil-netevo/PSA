@@ -20,7 +20,10 @@ export function useTicketTypes() {
       .then(settings => {
         if (settings.length > 0) {
           const parsed = JSON.parse(settings[0].value || "[]");
-          if (parsed.length > 0) setTicketTypes(parsed);
+          if (parsed.length > 0) {
+            // "Incident" is a system-defined type (NIS2) — always present
+            setTicketTypes(parsed.includes("Incident") ? parsed : [...parsed, "Incident"]);
+          }
         }
       })
       .catch(() => {})

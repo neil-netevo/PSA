@@ -13,7 +13,11 @@ const DEFAULT_TYPES = [
   "Internal IT",
   "Projects",
   "Onboarding",
+  "Incident",
 ];
+
+// System-defined types that cannot be removed (tied to NIS2 compliance)
+const SYSTEM_TYPES = ["Incident"];
 
 export default function TicketTypeManager() {
   const [types, setTypes] = useState([]);
@@ -31,7 +35,11 @@ export default function TicketTypeManager() {
     const settings = await base44.entities.AppSetting.filter({ key: SETTING_KEY });
     if (settings.length > 0) {
       setSettingId(settings[0].id);
-      setTypes(JSON.parse(settings[0].value || "[]"));
+      const parsed = JSON.parse(settings[0].value || "[]");
+      // Ensure system types are always present
+      const merged = [...parsed];
+      SYSTEM_TYPES.forEach(t => { if (!merged.includes(t)) merged.push(t); });
+      setTypes(merged);
     } else {
       setTypes(DEFAULT_TYPES);
     }
@@ -100,10 +108,14 @@ export default function TicketTypeManager() {
             </div>
             <GripVertical className="h-4 w-4 text-muted-foreground/40 flex-shrink-0" />
             <span className="flex-1 text-sm text-foreground">{type}</span>
-            <button onClick={() => removeType(type)}
-              className="text-muted-foreground hover:text-red-500 transition-colors">
-              <Trash2 className="h-4 w-4" />
-            </button>
+            {SYSTEM_TYPES.includes(type) ? (
+              <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium px-1.5 py-0.5 rounded bg-muted">System</span>
+            ) : (
+              <button onClick={() => removeType(type)}
+                className="text-muted-foreground hover:text-red-500 transition-colors">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
           </div>
         ))}
       </div>
