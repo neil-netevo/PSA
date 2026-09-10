@@ -332,7 +332,7 @@ export default function Security() {
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Type</label>
                 <select value={form.credential_type} onChange={e => setForm(f => ({ ...f, credential_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                  {["Login", "Windows Login", "BIOS/PIN", "Bitlocker Key", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"].map(v => <option key={v}>{v}</option>)}
+                  {["Login", "Windows Login", "Microsoft 365", "BIOS/PIN", "Bitlocker Key", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
               <div>

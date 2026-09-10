@@ -80,7 +80,7 @@ export default function SecureCredentialFormModal({ credential, clientId, ticket
             <label className="text-xs font-medium text-muted-foreground block mb-1">Type *</label>
             <select value={form.credential_type} onChange={e => set("credential_type", e.target.value)}
               className="w-full bg-background border border-input rounded-md text-foreground text-sm px-3 py-2">
-              {["Login", "Windows Login", "BIOS/PIN", "Bitlocker Key", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"].map(t => (
+              {["Login", "Windows Login", "Microsoft 365", "BIOS/PIN", "Bitlocker Key", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"].map(t => (
                 <option key={t}>{t}</option>
               ))}
             </select>
