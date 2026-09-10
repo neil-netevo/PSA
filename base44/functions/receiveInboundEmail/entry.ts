@@ -1,7 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { Webhook } from 'npm:svix@1';
 
 /**
  * Inbound Email Webhook Handler (Resend)
+ * 
+ * Verifies Resend's Svix-signed webhook (svix-id/timestamp/signature headers
+ * with a whsec_ signing secret). Falls back to a shared query-param secret for
+ * backward compatibility.
  * 
  * Routing logic:
  * 1. Subject/body contains a ticket reference (TKT-xxxxx) → add as ticket note
@@ -64,19 +69,55 @@ async function getOrCreateUnknownClient(base44) {
 
 Deno.serve(async (req) => {
   try {
-    // Verify webhook secret to prevent forged inbound emails
-    const webhookSecret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
-    if (webhookSecret) {
+    // Read raw body once — Svix needs the exact bytes for signature verification
+    const rawBody = await req.text();
+    let payload;
+
+    // ─── Verify webhook authenticity ───────────────────────────────────────
+    const svixId = req.headers.get('svix-id');
+    const svixTimestamp = req.headers.get('svix-timestamp');
+    const svixSignature = req.headers.get('svix-signature');
+    const resendWebhookSecret = Deno.env.get('RESEND_WEBHOOK_SECRET');
+    const sharedSecret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
+
+    let verifiedBySvix = false;
+
+    // Primary: Svix signature verification (Resend's standard mechanism)
+    if (resendWebhookSecret && svixId && svixTimestamp && svixSignature) {
+      try {
+        const wh = new Webhook(resendWebhookSecret);
+        payload = wh.verify(rawBody, {
+          'svix-id': svixId,
+          'svix-timestamp': svixTimestamp,
+          'svix-signature': svixSignature,
+        });
+        verifiedBySvix = true;
+      } catch (err) {
+        return Response.json({ error: 'Invalid webhook signature' }, { status: 401 });
+      }
+    } else if (sharedSecret) {
+      // Fallback: shared secret via query param or header
       const provided = new URL(req.url).searchParams.get('secret') ||
         req.headers.get('x-webhook-secret') || '';
-      if (provided !== webhookSecret) {
+      if (provided !== sharedSecret) {
         return Response.json({ error: 'Unauthorized webhook' }, { status: 401 });
+      }
+    } else {
+      // No verification method configured — reject for safety
+      return Response.json({ error: 'No webhook secret configured' }, { status: 401 });
+    }
+
+    // Parse payload if not already parsed by Svix
+    if (!verifiedBySvix) {
+      try {
+        payload = JSON.parse(rawBody);
+      } catch {
+        return Response.json({ error: 'Invalid JSON payload' }, { status: 400 });
       }
     }
 
     const base44 = createClientFromRequest(req).asServiceRole;
 
-    const payload = await req.json();
     const emailData = payload.data || payload;
     const emailId = emailData.email_id || emailData.id;
 
