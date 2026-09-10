@@ -5,9 +5,9 @@
 
 export async function generateTicketLabel(ticket, client, barcodeUrl) {
   const ticketNum = (ticket.ticket_number || 'N/A').toUpperCase();
-  const clientName = (client?.company_name || 'Walk-in').substring(0, 18);
-  const clientPhone = (client?.mobile || client?.phone || '').substring(0, 13);
-  const title = (ticket.title || '');
+  const clientName = (client?.company_name || 'Walk-in').substring(0, 28);
+  const clientPhone = (client?.mobile || client?.phone || '').substring(0, 20);
+  const title = (ticket.title || '').substring(0, 60);
   const priority = ticket.priority || '';
   
   const html = `
@@ -71,13 +71,13 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
         }
         .title {
           font-weight: 600;
-          font-size: 6pt;
+          font-size: 8pt;
           white-space: normal;
           overflow: visible;
           text-overflow: clip;
           word-wrap: break-word;
           word-break: break-word;
-          line-height: 1;
+          line-height: 1.05;
         }
         .priority {
           font-size: 9pt;
