@@ -76,21 +76,16 @@ export default async function(req) {
       if (!email || !password) {
         return Response.json({ verified: false, error: "Missing credentials" }, { status: 400 });
       }
-      const appId = Deno.env.get("BASE44_APP_ID");
-      const authRes = await fetch(`https://api.base44.com/api/apps/${appId}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!authRes.ok) {
+      try {
+        const result = await base44.auth.loginViaEmailPassword(email, password);
+        const role = result?.user?.role;
+        if (role !== "admin" && role !== "technician") {
+          return Response.json({ verified: false, error: "Staff access required" }, { status: 403 });
+        }
+        return Response.json({ verified: true, email: result.user.email, role });
+      } catch (_) {
         return Response.json({ verified: false, error: "Invalid credentials" }, { status: 401 });
       }
-      const data = await authRes.json();
-      const role = data?.user?.role;
-      if (role !== "admin" && role !== "technician") {
-        return Response.json({ verified: false, error: "Staff access required" }, { status: 403 });
-      }
-      return Response.json({ verified: true, email: data.user.email, role });
     }
 
     // All other actions require an authenticated session

@@ -39,24 +39,16 @@ Deno.serve(async (req) => {
     }
 
     // Attempt to authenticate the user with the provided credentials
-    const appId = Deno.env.get('BASE44_APP_ID');
-    const authRes = await fetch(`https://api.base44.com/api/apps/${appId}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-
-    if (!authRes.ok) {
+    try {
+      const result = await base44.auth.loginViaEmailPassword(email, password);
+      // Must be an admin/staff user
+      if (result?.user?.role !== 'admin') {
+        return Response.json({ verified: false, error: 'Staff access required' }, { status: 403 });
+      }
+      return Response.json({ verified: true });
+    } catch (_) {
       return Response.json({ verified: false, error: 'Invalid credentials' }, { status: 401 });
     }
-
-    const data = await authRes.json();
-    // Must be an admin/staff user
-    if (data?.user?.role !== 'admin') {
-      return Response.json({ verified: false, error: 'Staff access required' }, { status: 403 });
-    }
-
-    return Response.json({ verified: true });
   } catch (error) {
     return Response.json({ verified: false, error: error.message }, { status: 500 });
   }
