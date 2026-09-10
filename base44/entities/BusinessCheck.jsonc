@@ -1,0 +1,156 @@
+{
+  "name": "BusinessCheck",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "company_name": {
+      "type": "string",
+      "title": "Company Name"
+    },
+    "company_number": {
+      "type": "string",
+      "title": "Company Number"
+    },
+    "is_operating": {
+      "type": "boolean",
+      "title": "Operating"
+    },
+    "company_status": {
+      "type": "string",
+      "title": "Companies House Status"
+    },
+    "company_type": {
+      "type": "string",
+      "title": "Company Type"
+    },
+    "incorporation_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Incorporated"
+    },
+    "registered_address": {
+      "type": "string",
+      "title": "Registered Address"
+    },
+    "sic_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "SIC Codes"
+    },
+    "sic_description": {
+      "type": "string",
+      "title": "Business Activity"
+    },
+    "employee_count": {
+      "type": "number",
+      "title": "Employees"
+    },
+    "employee_count_range": {
+      "type": "string",
+      "title": "Employee Range"
+    },
+    "turnover": {
+      "type": "number",
+      "title": "Turnover (\u00a3)"
+    },
+    "turnover_year": {
+      "type": "string",
+      "title": "Turnover Year"
+    },
+    "directors": {
+      "type": "array",
+      "title": "Directors",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "appointed_on": {
+            "type": "string"
+          },
+          "nationality": {
+            "type": "string"
+          },
+          "resigned_on": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "accounts_last_made_up_to": {
+      "type": "string",
+      "title": "Last Accounts Date"
+    },
+    "accounts_next_due": {
+      "type": "string",
+      "title": "Next Accounts Due"
+    },
+    "data_source": {
+      "type": "string",
+      "title": "Data Source"
+    },
+    "check_status": {
+      "type": "string",
+      "title": "Check Status",
+      "enum": [
+        "pending",
+        "completed",
+        "failed"
+      ],
+      "default": "pending"
+    },
+    "error": {
+      "type": "string",
+      "title": "Error"
+    },
+    "last_checked": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Checked"
+    }
+  },
+  "required": [
+    "client_id",
+    "company_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
