@@ -29,8 +29,9 @@ async function searchCompanyByName(name, authHeader) {
   const match = data.items?.[0];
   if (!match) return null;
   // Basic similarity check — only use if the name is a close match
-  const normalize = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (normalize(match.company_name).includes(normalize(name).substring(0, 10))) {
+  const normalize = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const matchName = match.title || match.company_name || '';
+  if (normalize(matchName).includes(normalize(name).substring(0, 10))) {
     return match.company_number;
   }
   return null;
