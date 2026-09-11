@@ -326,6 +326,29 @@ export default function EPOS() {
       if (prod && prod.product_type !== "Service") {
         await base44.entities.Product.update(prod.id, { stock_quantity: (prod.stock_quantity || 0) - item.qty });
       }
+      // Create consignment payout record if this is a consignment product
+      if (prod && prod.is_consignment && prod.consignment_client_id) {
+        const lineTotal = item.price * item.qty;
+        const feeAmount = prod.consignment_fee_type === "fixed"
+          ? prod.consignment_fee_value * item.qty
+          : lineTotal * ((prod.consignment_fee_value || 0) / 100);
+        const payoutAmount = lineTotal - feeAmount;
+        await base44.entities.ConsignmentPayout.create({
+          client_id: prod.consignment_client_id,
+          sale_id: sale.id,
+          sale_number: saleNum,
+          invoice_id: invoice.id,
+          product_id: prod.id,
+          product_name: prod.name || "",
+          sell_price: item.price,
+          quantity: item.qty,
+          consignment_fee_type: prod.consignment_fee_type || "percentage",
+          consignment_fee_value: prod.consignment_fee_value || 0,
+          fee_amount: Math.round(feeAmount * 100) / 100,
+          payout_amount: Math.round(payoutAmount * 100) / 100,
+          status: "Pending",
+        }).catch(err => console.error("Consignment payout creation failed:", err));
+      }
     }
 
     setSales(prev => [sale, ...prev]);

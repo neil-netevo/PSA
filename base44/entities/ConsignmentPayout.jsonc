@@ -1,0 +1,164 @@
+{
+  "name": "ConsignmentPayout",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Consignment Client (Owner)"
+    },
+    "sale_id": {
+      "type": "string",
+      "title": "Sale"
+    },
+    "sale_number": {
+      "type": "string",
+      "title": "Sale #"
+    },
+    "invoice_id": {
+      "type": "string",
+      "title": "Invoice"
+    },
+    "product_id": {
+      "type": "string",
+      "title": "Product"
+    },
+    "product_name": {
+      "type": "string",
+      "title": "Product Name"
+    },
+    "sell_price": {
+      "type": "number",
+      "title": "Sell Price (per unit)"
+    },
+    "quantity": {
+      "type": "number",
+      "title": "Quantity",
+      "default": 1
+    },
+    "consignment_fee_type": {
+      "type": "string",
+      "title": "Fee Type",
+      "enum": [
+        "percentage",
+        "fixed"
+      ]
+    },
+    "consignment_fee_value": {
+      "type": "number",
+      "title": "Fee Value"
+    },
+    "fee_amount": {
+      "type": "number",
+      "title": "Fee Amount"
+    },
+    "payout_amount": {
+      "type": "number",
+      "title": "Payout Amount"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Pending",
+        "Paid"
+      ],
+      "default": "Pending"
+    },
+    "paid_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Paid Date"
+    },
+    "payment_method": {
+      "type": "string",
+      "title": "Payment Method"
+    },
+    "payment_reference": {
+      "type": "string",
+      "title": "Payment Reference"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "client_id",
+    "payout_amount",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "billing"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "EPOS"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "billing"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "EPOS"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "billing"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
