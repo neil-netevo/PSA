@@ -296,14 +296,15 @@
       "title": "Consignment Fee Type",
       "enum": [
         "percentage",
-        "fixed"
+        "fixed",
+        "retained_amount"
       ],
       "default": "percentage"
     },
     "consignment_fee_value": {
       "type": "number",
       "title": "Consignment Fee Value",
-      "description": "Percentage of sell price or fixed fee per unit",
+      "description": "Percentage of sell price, fixed fee per unit, or flat retained amount per sale line",
       "default": 0
     }
   },

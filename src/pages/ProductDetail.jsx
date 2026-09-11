@@ -779,11 +779,12 @@ export default function ProductDetail() {
                         className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
                         <option value="percentage">Percentage of sell price</option>
                         <option value="fixed">Fixed fee per unit</option>
+                        <option value="retained_amount">Retained amount (flat per sale)</option>
                       </select>
                     </div>
                     <div>
                       <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                        {product.consignment_fee_type === "fixed" ? "Fee per unit (£)" : "Fee (%)"}
+                        {product.consignment_fee_type === "fixed" ? "Fee per unit (£)" : product.consignment_fee_type === "retained_amount" ? "Retained amount (£)" : "Fee (%)"}
                       </label>
                       <Input type="number" step="0.01" value={product.consignment_fee_value ?? 0}
                         onChange={e => setProduct(p => ({ ...p, consignment_fee_value: parseFloat(e.target.value) || 0 }))}
@@ -795,6 +796,8 @@ export default function ProductDetail() {
                       <Info className="h-3.5 w-3.5 flex-shrink-0" />
                       {product.consignment_fee_type === "percentage"
                         ? <>Client receives <strong>£{(product.sell_price * (1 - product.consignment_fee_value / 100)).toFixed(2)}</strong> per unit (your fee: £{(product.sell_price * product.consignment_fee_value / 100).toFixed(2)})</>
+                        : product.consignment_fee_type === "retained_amount"
+                        ? <>Business retains <strong>£{product.consignment_fee_value.toFixed(2)}</strong> flat per sale line; client receives the remainder</>
                         : <>Client receives <strong>£{(product.sell_price - product.consignment_fee_value).toFixed(2)}</strong> per unit (your fee: £{product.consignment_fee_value.toFixed(2)})</>}
                     </div>
                   )}

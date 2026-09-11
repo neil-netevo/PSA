@@ -40,7 +40,8 @@
       "title": "Fee Type",
       "enum": [
         "percentage",
-        "fixed"
+        "fixed",
+        "retained_amount"
       ]
     },
     "consignment_fee_value": {

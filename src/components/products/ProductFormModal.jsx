@@ -411,11 +411,12 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                     <select value={form.consignment_fee_type || "percentage"} onChange={e => set("consignment_fee_type", e.target.value)} className={sel}>
                       <option value="percentage">Percentage of sell price</option>
                       <option value="fixed">Fixed fee per unit</option>
+                      <option value="retained_amount">Retained amount (flat per sale)</option>
                     </select>
                   </div>
                   <div>
                     <label className="text-xs text-muted-foreground mb-1 block">
-                      {form.consignment_fee_type === "fixed" ? "Fee per unit (£)" : "Fee (%)"}
+                      {form.consignment_fee_type === "fixed" ? "Fee per unit (£)" : form.consignment_fee_type === "retained_amount" ? "Retained amount (£)" : "Fee (%)"}
                     </label>
                     <Input
                       type="number"
@@ -430,6 +431,8 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                     <Info className="h-3.5 w-3.5 flex-shrink-0" />
                     {form.consignment_fee_type === "percentage"
                       ? <>Client receives <strong>£{(form.sell_price * (1 - form.consignment_fee_value / 100)).toFixed(2)}</strong> per unit (your fee: £{(form.sell_price * form.consignment_fee_value / 100).toFixed(2)})</>
+                      : form.consignment_fee_type === "retained_amount"
+                      ? <>Business retains <strong>£{form.consignment_fee_value.toFixed(2)}</strong> flat per sale line; client receives the remainder</>
                       : <>Client receives <strong>£{(form.sell_price - form.consignment_fee_value).toFixed(2)}</strong> per unit (your fee: £{form.consignment_fee_value.toFixed(2)})</>}
                   </div>
                 )}

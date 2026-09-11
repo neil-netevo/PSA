@@ -331,6 +331,8 @@ export default function EPOS() {
         const lineTotal = item.price * item.qty;
         const feeAmount = prod.consignment_fee_type === "fixed"
           ? prod.consignment_fee_value * item.qty
+          : prod.consignment_fee_type === "retained_amount"
+          ? prod.consignment_fee_value
           : lineTotal * ((prod.consignment_fee_value || 0) / 100);
         const payoutAmount = lineTotal - feeAmount;
         await base44.entities.ConsignmentPayout.create({
