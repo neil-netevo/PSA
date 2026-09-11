@@ -8,6 +8,7 @@ const PLACEHOLDERS = [
   { token: "{{ticket_title}}", label: "Ticket Title" },
   { token: "{{ticket_status}}", label: "Status" },
   { token: "{{client_name}}", label: "Client Name" },
+  { token: "{{client_first_name}}", label: "First Name" },
   { token: "{{due_date}}", label: "Due Date" },
   { token: "{{assigned_to}}", label: "Assigned To" },
 ];
