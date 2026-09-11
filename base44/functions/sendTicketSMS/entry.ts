@@ -41,55 +41,6 @@ Deno.serve(async (req) => {
     return Response.json({ success: false, error: "No recipient phone number provided." }, { status: 400 });
   }
 
-  // Quiet hours check
-  if (!_skip_quiet_hours) {
-    const qhSettings = await base44.asServiceRole.entities.AppSetting.filter({ category: "quiet_hours" }).catch(() => []);
-    const qhMap = {};
-    qhSettings.forEach(s => { qhMap[s.key] = s.value; });
-    if (qhMap["quiet_hours_enabled"] === "true") {
-      const quietFrom = qhMap["quiet_hours_from"] || "22:00";
-      const quietUntil = qhMap["quiet_hours_until"] || "06:00";
-      // Use sv-SE locale for reliable ISO-format parsing (en-GB DD/MM is misread as MM/DD)
-      const londonStr = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/London', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const nowLondon = new Date(londonStr);
-      // Calculate London UTC offset (0 = GMT, 1 = BST)
-      const _utcNow = new Date();
-      let _offsetHours = parseInt(londonStr.split(' ')[1].split(':')[0], 10) - _utcNow.getUTCHours();
-      if (_offsetHours < -12) _offsetHours += 24;
-      if (_offsetHours > 12) _offsetHours -= 24;
-      const [fromH, fromM] = quietFrom.split(":").map(Number);
-      const [untilH, untilM] = quietUntil.split(":").map(Number);
-      const nowMins = nowLondon.getHours() * 60 + nowLondon.getMinutes();
-      const fromMins = fromH * 60 + fromM;
-      const untilMins = untilH * 60 + untilM;
-      const isQuiet = fromMins > untilMins
-        ? (nowMins >= fromMins || nowMins < untilMins)
-        : (nowMins >= fromMins && nowMins < untilMins);
-      if (isQuiet) {
-        // Load working days from settings
-        const workingHours = await base44.asServiceRole.entities.WorkingHours.list().catch(() => []);
-        const workingDays = new Set(workingHours.filter(w => w.is_working_day).map(w => w.day_of_week));
-        const validDays = workingDays.size > 0 ? workingDays : new Set([1, 2, 3, 4, 5]);
-        const sendAfter = new Date(nowLondon);
-        sendAfter.setDate(sendAfter.getDate() + 1);
-        sendAfter.setHours(untilH, untilM, 0, 0);
-        while (!validDays.has(sendAfter.getDay())) {
-          sendAfter.setDate(sendAfter.getDate() + 1);
-        }
-        // Convert London time to UTC by subtracting the offset
-        sendAfter.setHours(sendAfter.getHours() - _offsetHours);
-        await base44.asServiceRole.entities.ScheduledMessage.create({
-          channel: "sms",
-          send_after: sendAfter.toISOString(),
-          status: "pending",
-          payload: { to, message, ticket_id, note_id, client_id, invoice_id },
-          queued_by: user.email
-        });
-        return Response.json({ success: true, queued: true, send_after: sendAfter.toISOString() });
-      }
-    }
-  }
-
   // Resolve ticket and client data for variable replacement
   let vars = {};
   if (ticket_id) {
@@ -157,6 +108,58 @@ Deno.serve(async (req) => {
   // Ensure the ticket reference appears at the start of the SMS for reply matching
   if (vars.ticket_number && !finalMessage.includes(vars.ticket_number)) {
     finalMessage = `Ticket Ref #${vars.ticket_number}: ${finalMessage}`;
+  }
+
+  // Quiet hours check — stores the RESOLVED message so placeholders are visible in the queue
+  if (!_skip_quiet_hours) {
+    const qhSettings = await base44.asServiceRole.entities.AppSetting.filter({ category: "quiet_hours" }).catch(() => []);
+    const qhMap = {};
+    qhSettings.forEach(s => { qhMap[s.key] = s.value; });
+    if (qhMap["quiet_hours_enabled"] === "true") {
+      const quietFrom = qhMap["quiet_hours_from"] || "22:00";
+      const quietUntil = qhMap["quiet_hours_until"] || "06:00";
+      // Use sv-SE locale for reliable ISO-format parsing (en-GB DD/MM is misread as MM/DD)
+      const londonStr = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/London', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const nowLondon = new Date(londonStr);
+      // Calculate London UTC offset (0 = GMT, 1 = BST)
+      const _utcNow = new Date();
+      let _offsetHours = parseInt(londonStr.split(' ')[1].split(':')[0], 10) - _utcNow.getUTCHours();
+      if (_offsetHours < -12) _offsetHours += 24;
+      if (_offsetHours > 12) _offsetHours -= 24;
+      const [fromH, fromM] = quietFrom.split(":").map(Number);
+      const [untilH, untilM] = quietUntil.split(":").map(Number);
+      const nowMins = nowLondon.getHours() * 60 + nowLondon.getMinutes();
+      const fromMins = fromH * 60 + fromM;
+      const untilMins = untilH * 60 + untilM;
+      const isQuiet = fromMins > untilMins
+        ? (nowMins >= fromMins || nowMins < untilMins)
+        : (nowMins >= fromMins && nowMins < untilMins);
+      if (isQuiet) {
+        // Load working days from settings
+        const workingHours = await base44.asServiceRole.entities.WorkingHours.list().catch(() => []);
+        const workingDays = new Set(workingHours.filter(w => w.is_working_day).map(w => w.day_of_week));
+        const validDays = workingDays.size > 0 ? workingDays : new Set([1, 2, 3, 4, 5]);
+        const sendAfter = new Date(nowLondon);
+        // Determine when the current quiet period ends (same-day for post-midnight, next day for pre-midnight)
+        if (fromMins > untilMins && nowMins >= fromMins) {
+          sendAfter.setDate(sendAfter.getDate() + 1);
+        }
+        sendAfter.setHours(untilH, untilM, 0, 0);
+        while (!validDays.has(sendAfter.getDay())) {
+          sendAfter.setDate(sendAfter.getDate() + 1);
+        }
+        // Convert London time to UTC by subtracting the offset
+        sendAfter.setHours(sendAfter.getHours() - _offsetHours);
+        await base44.asServiceRole.entities.ScheduledMessage.create({
+          channel: "sms",
+          send_after: sendAfter.toISOString(),
+          status: "pending",
+          payload: { to, message: finalMessage, ticket_id, note_id, client_id, invoice_id },
+          queued_by: user.email
+        });
+        return Response.json({ success: true, queued: true, send_after: sendAfter.toISOString() });
+      }
+    }
   }
 
   const sid = Deno.env.get("TWILIO_ACCOUNT_SID");

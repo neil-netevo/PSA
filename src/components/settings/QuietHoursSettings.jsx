@@ -70,6 +70,11 @@ export default function QuietHoursSettings() {
 
   const previewMessage = (msg) => {
     const p = msg.payload || {};
+    if (msg.channel === "email") {
+      const subj = p.subject ? `Subject: ${p.subject}` : "";
+      const bdy = p.body || "";
+      return [subj, bdy].filter(Boolean).join("\n");
+    }
     return p.message || p.body || p.content || p.text || JSON.stringify(p).slice(0, 120);
   };
 
