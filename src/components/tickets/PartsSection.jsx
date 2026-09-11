@@ -11,6 +11,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [inStockOnly, setInStockOnly] = useState(true);
   const [search, setSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [productPopup, setProductPopup] = useState(null);
@@ -91,6 +92,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
       }
       return true;
     })
+    .filter(p => !inStockOnly || p.product_type === "Service" || (p.stock_quantity ?? 0) > 0)
     .filter(p => {
       if (!search.trim()) return true;
       return p.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -243,6 +245,12 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                       {p.sku && <span className="ml-2 text-xs text-muted-foreground">SKU: {p.sku}</span>}
                       {categoryName(p.category_id) && <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">{categoryName(p.category_id)}</span>}
                       {p.product_type && <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{p.product_type}</span>}
+                      {p.product_type !== "Service" && (p.stock_quantity ?? 0) <= 0 && (
+                        <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">Out of stock</span>
+                      )}
+                      {p.product_type !== "Service" && (p.stock_quantity ?? 0) > 0 && (
+                        <span className="ml-2 text-xs text-muted-foreground">Stock: {p.stock_quantity}</span>
+                      )}
                     </div>
                     <span className="text-sm font-semibold text-foreground ml-4 flex-shrink-0">£{(p.sell_price || 0).toFixed(2)}</span>
                   </button>
@@ -263,6 +271,10 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
               ))
             ])}
           </select>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none whitespace-nowrap">
+            <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
+            In stock only
+          </label>
         </div>
         {showDropdown && filtered.length === 0 && products.length > 0 && (
           <div className="absolute z-20 top-full mt-1 left-0 right-0 bg-white dark:bg-slate-900 border border-border rounded-lg shadow-xl px-3 py-2 text-sm text-muted-foreground">
