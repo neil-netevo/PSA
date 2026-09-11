@@ -253,12 +253,15 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
           <select
             value={categoryFilter}
             onChange={e => { setCategoryFilter(e.target.value); setShowDropdown(true); }}
-            className="bg-background border border-input rounded-md text-sm text-foreground px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring max-w-[180px]"
+            className="bg-background border border-input rounded-md text-sm text-foreground px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring max-w-[200px]"
           >
             <option value="all">All Categories</option>
-            {categories.filter(c => !c.parent_id).map(c => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
+            {categories.filter(c => !c.parent_id).sort((a, b) => a.name.localeCompare(b.name)).flatMap(parent => [
+              <option key={parent.id} value={parent.id}>{parent.name}</option>,
+              ...categories.filter(c => c.parent_id === parent.id).sort((a, b) => a.name.localeCompare(b.name)).map(child => (
+                <option key={child.id} value={child.id}>{`  ↳ ${child.name}`}</option>
+              ))
+            ])}
           </select>
         </div>
         {showDropdown && filtered.length === 0 && products.length > 0 && (
