@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Save, Moon, MessageSquare, Mail, Trash2, RefreshCw, Clock, Send } from "lucide-react";
+import { Save, Moon, MessageSquare, Mail, Trash2, RefreshCw, Clock, Send, Pencil, X, Check } from "lucide-react";
 
 export default function QuietHoursSettings() {
   const [enabled, setEnabled] = useState(false);
@@ -14,6 +14,9 @@ export default function QuietHoursSettings() {
   const [queue, setQueue] = useState([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [channelFilter, setChannelFilter] = useState("sms");
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm] = useState({});
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const loadQueue = async () => {
     setLoadingQueue(true);
@@ -81,6 +84,42 @@ export default function QuietHoursSettings() {
   const previewRecipient = (msg) => {
     const p = msg.payload || {};
     return p.to || p.phone || p.recipient || p.mobile || "—";
+  };
+
+  const startEdit = (msg) => {
+    const p = msg.payload || {};
+    setEditingId(msg.id);
+    setEditForm({
+      to: p.to || "",
+      subject: p.subject || "",
+      message: p.message || p.body || "",
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditForm({});
+  };
+
+  const saveEdit = async (msg) => {
+    setSavingEdit(true);
+    try {
+      const p = { ...(msg.payload || {}) };
+      if (editForm.to !== undefined) p.to = editForm.to;
+      if (msg.channel === "email") {
+        p.subject = editForm.subject;
+        p.body = editForm.message;
+      } else {
+        p.message = editForm.message;
+      }
+      await base44.entities.ScheduledMessage.update(msg.id, { payload: p });
+      setEditingId(null);
+      setEditForm({});
+      loadQueue();
+    } catch (err) {
+      alert("Failed to save: " + (err.message || "unknown error"));
+    }
+    setSavingEdit(false);
   };
 
   const upsert = async (key, value) => {
@@ -188,31 +227,82 @@ export default function QuietHoursSettings() {
           <div className="divide-y divide-border max-h-96 overflow-y-auto">
             {queue.map(msg => (
               <div key={msg.id} className="p-3 hover:bg-muted/40">
-                <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 mt-0.5">
-                    {msg.channel === "sms"
-                      ? <MessageSquare className="h-4 w-4 text-green-600" />
-                      : <Mail className="h-4 w-4 text-blue-600" />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="text-sm font-medium text-foreground">{previewRecipient(msg)}</span>
-                      <span className="text-xs text-muted-foreground">· queued by {msg.queued_by || "system"}</span>
+                {editingId === msg.id ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      {msg.channel === "sms"
+                        ? <MessageSquare className="h-4 w-4 text-green-600" />
+                        : <Mail className="h-4 w-4 text-blue-600" />}
+                      <span className="text-xs font-medium text-muted-foreground">Editing queued {msg.channel === "sms" ? "SMS" : "Email"}</span>
                     </div>
-                    <p className="text-sm text-muted-foreground line-clamp-2 break-words">{previewMessage(msg)}</p>
-                    <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
-                      <Clock className="h-3 w-3" /> Sends after {formatLondon(msg.send_after)}
-                    </p>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground block mb-1">Recipient</label>
+                      <Input
+                        value={editForm.to || ""}
+                        onChange={e => setEditForm(f => ({ ...f, to: e.target.value }))}
+                        className="h-8 text-sm"
+                        placeholder={msg.channel === "sms" ? "Phone number" : "Email address"}
+                      />
+                    </div>
+                    {msg.channel === "email" && (
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground block mb-1">Subject</label>
+                        <Input
+                          value={editForm.subject || ""}
+                          onChange={e => setEditForm(f => ({ ...f, subject: e.target.value }))}
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground block mb-1">{msg.channel === "sms" ? "Message" : "Body"}</label>
+                      <textarea
+                        value={editForm.message || ""}
+                        onChange={e => setEditForm(f => ({ ...f, message: e.target.value }))}
+                        rows={5}
+                        className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-y focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" onClick={() => saveEdit(msg)} disabled={savingEdit} className="gap-1.5 h-7 text-xs">
+                        {savingEdit ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                        {savingEdit ? "Saving..." : "Save"}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={cancelEdit} className="h-7 text-xs gap-1.5">
+                        <X className="h-3 w-3" /> Cancel
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => sendNow(msg)} title="Send now">
-                      <Send className="h-3 w-3" /> Send
-                    </Button>
-                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500" onClick={() => cancelQueued(msg.id)} title="Cancel">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <div className="flex-shrink-0 mt-0.5">
+                      {msg.channel === "sms"
+                        ? <MessageSquare className="h-4 w-4 text-green-600" />
+                        : <Mail className="h-4 w-4 text-blue-600" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <span className="text-sm font-medium text-foreground">{previewRecipient(msg)}</span>
+                        <span className="text-xs text-muted-foreground">· queued by {msg.queued_by || "system"}</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground line-clamp-2 break-words">{previewMessage(msg)}</p>
+                      <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                        <Clock className="h-3 w-3" /> Sends after {formatLondon(msg.send_after)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => sendNow(msg)} title="Send now">
+                        <Send className="h-3 w-3" /> Send
+                      </Button>
+                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-blue-500" onClick={() => startEdit(msg)} title="Edit">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500" onClick={() => cancelQueued(msg.id)} title="Cancel">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             ))}
           </div>
