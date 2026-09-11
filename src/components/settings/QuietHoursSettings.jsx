@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Save, Moon } from "lucide-react";
+import { Save, Moon, MessageSquare, Mail, Trash2, RefreshCw, Clock, Send } from "lucide-react";
 
 export default function QuietHoursSettings() {
   const [enabled, setEnabled] = useState(false);
@@ -11,6 +11,23 @@ export default function QuietHoursSettings() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [existingRecords, setExistingRecords] = useState({});
+  const [queue, setQueue] = useState([]);
+  const [loadingQueue, setLoadingQueue] = useState(false);
+  const [channelFilter, setChannelFilter] = useState("sms");
+
+  const loadQueue = async () => {
+    setLoadingQueue(true);
+    try {
+      const filter = channelFilter === "all"
+        ? { status: "pending" }
+        : { status: "pending", channel: channelFilter };
+      const msgs = await base44.entities.ScheduledMessage.filter(filter, "send_after", 200);
+      setQueue(msgs);
+    } catch {
+      setQueue([]);
+    }
+    setLoadingQueue(false);
+  };
 
   useEffect(() => {
     base44.entities.AppSetting.filter({ category: "quiet_hours" }).then(settings => {
@@ -21,7 +38,45 @@ export default function QuietHoursSettings() {
       if (map["quiet_hours_from"]?.value) setQuietFrom(map["quiet_hours_from"].value);
       if (map["quiet_hours_until"]?.value) setQuietUntil(map["quiet_hours_until"].value);
     }).catch(() => {});
+    loadQueue();
   }, []);
+
+  useEffect(() => { loadQueue(); }, [channelFilter]);
+
+  const cancelQueued = async (id) => {
+    if (!confirm("Cancel this queued message? It will not be sent.")) return;
+    await base44.entities.ScheduledMessage.delete(id);
+    loadQueue();
+  };
+
+  const sendNow = async (msg) => {
+    if (!confirm("Send this queued message now?")) return;
+    try {
+      const fn = msg.payload?._target_function;
+      if (fn) await base44.functions.invoke(fn, { ...msg.payload, skip_quiet_hours: true });
+      await base44.entities.ScheduledMessage.update(msg.id, { status: "sent", sent_at: new Date().toISOString() });
+      loadQueue();
+    } catch (err) {
+      alert("Failed to send: " + (err.message || "unknown error"));
+    }
+  };
+
+  const formatLondon = (iso) => {
+    if (!iso) return "—";
+    return new Date(iso).toLocaleString("en-GB", {
+      timeZone: "Europe/London", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
+    });
+  };
+
+  const previewMessage = (msg) => {
+    const p = msg.payload || {};
+    return p.message || p.body || p.content || p.text || JSON.stringify(p).slice(0, 120);
+  };
+
+  const previewRecipient = (msg) => {
+    const p = msg.payload || {};
+    return p.to || p.phone || p.recipient || p.mobile || "—";
+  };
 
   const upsert = async (key, value) => {
     if (existingRecords[key]) {
@@ -97,6 +152,67 @@ export default function QuietHoursSettings() {
         <Save className="h-4 w-4" />
         {saving ? "Saving..." : saved ? "Saved ✓" : "Save Quiet Hours"}
       </Button>
+
+      {/* Queued Messages */}
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between p-4 border-b border-border flex-wrap gap-2">
+          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <Clock className="h-4 w-4 text-primary" /> Queued Messages
+            <span className="text-xs font-normal text-muted-foreground">({queue.length} pending)</span>
+          </h3>
+          <div className="flex items-center gap-2">
+            <div className="flex border border-border rounded-md overflow-hidden">
+              {["sms", "email", "all"].map(ch => (
+                <button key={ch} onClick={() => setChannelFilter(ch)}
+                  className={`px-3 py-1 text-xs capitalize transition-colors ${channelFilter === ch ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+                  {ch === "sms" ? "SMS" : ch === "email" ? "Email" : "All"}
+                </button>
+              ))}
+            </div>
+            <Button variant="outline" size="sm" onClick={loadQueue} disabled={loadingQueue} className="gap-1.5">
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingQueue ? "animate-spin" : ""}`} /> Refresh
+            </Button>
+          </div>
+        </div>
+
+        {queue.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-8">
+            {loadingQueue ? "Loading..." : "No queued messages."}
+          </p>
+        ) : (
+          <div className="divide-y divide-border max-h-96 overflow-y-auto">
+            {queue.map(msg => (
+              <div key={msg.id} className="p-3 hover:bg-muted/40">
+                <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 mt-0.5">
+                    {msg.channel === "sms"
+                      ? <MessageSquare className="h-4 w-4 text-green-600" />
+                      : <Mail className="h-4 w-4 text-blue-600" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <span className="text-sm font-medium text-foreground">{previewRecipient(msg)}</span>
+                      <span className="text-xs text-muted-foreground">· queued by {msg.queued_by || "system"}</span>
+                    </div>
+                    <p className="text-sm text-muted-foreground line-clamp-2 break-words">{previewMessage(msg)}</p>
+                    <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                      <Clock className="h-3 w-3" /> Sends after {formatLondon(msg.send_after)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => sendNow(msg)} title="Send now">
+                      <Send className="h-3 w-3" /> Send
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500" onClick={() => cancelQueued(msg.id)} title="Cancel">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
