@@ -9,6 +9,8 @@ import PartsOrderForm from "@/components/parts/PartsOrderForm";
 export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ticket, onSaveTicket }) {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [productPopup, setProductPopup] = useState(null);
@@ -55,7 +57,19 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
 
   useEffect(() => {
     base44.entities.Product.list("-updated_date", 5000).then(setProducts).catch(() => {});
+    base44.entities.ProductCategory.list("name", 500).then(setCategories).catch(() => {});
   }, []);
+
+  const categoryName = (id) => categories.find(c => c.id === id)?.name || "";
+  const childCategoryIds = (parentId) => {
+    const ids = [parentId];
+    const queue = [parentId];
+    while (queue.length) {
+      const cur = queue.shift();
+      categories.filter(c => c.parent_id === cur).forEach(c => { ids.push(c.id); queue.push(c.id); });
+    }
+    return ids;
+  };
 
   // Load linked parts orders for this ticket
   useEffect(() => {
@@ -70,13 +84,20 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
       .catch(() => {});
   }, [ticketId]);
 
-  const filtered = search.trim()
-    ? products.filter(p =>
-        p.name?.toLowerCase().includes(search.toLowerCase()) ||
+  const filtered = products
+    .filter(p => {
+      if (categoryFilter !== "all" && p.category_id) {
+        return childCategoryIds(categoryFilter).includes(p.category_id);
+      }
+      return true;
+    })
+    .filter(p => {
+      if (!search.trim()) return true;
+      return p.name?.toLowerCase().includes(search.toLowerCase()) ||
         p.sku?.toLowerCase().includes(search.toLowerCase()) ||
-        p.barcode?.toLowerCase().includes(search.toLowerCase())
-      ).slice(0, 20)
-    : products.slice(0, 20);
+        p.barcode?.toLowerCase().includes(search.toLowerCase());
+    })
+    .slice(0, 50);
 
   const addProduct = (p) => {
     onChange([...parts, {
@@ -194,38 +215,53 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
     <div className="space-y-3">
       {/* Product search */}
       <div className="relative" ref={searchRef}>
-        <div className="flex items-center gap-2 bg-background border border-input rounded-md px-3 py-1.5">
-          <Search className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-          <input
-            value={search}
-            onChange={e => { setSearch(e.target.value); setShowDropdown(e.target.value.trim().length > 0); }}
-            onFocus={() => { if (search.trim()) setShowDropdown(true); }}
-            onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
-            placeholder="Search products to add..."
-            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-          />
-          {search && (
-            <button onClick={() => { setSearch(""); setShowDropdown(false); }} className="text-muted-foreground hover:text-foreground">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-        {showDropdown && filtered.length > 0 && (
-          <div className="absolute z-20 top-full mt-1 left-0 right-0 bg-white dark:bg-slate-900 border border-border rounded-lg shadow-xl overflow-hidden">
-            {filtered.map(p => (
-              <button key={p.id} onMouseDown={() => addProduct(p)}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors border-b border-border/50 last:border-0">
-                <div>
-                  <span className="font-medium text-foreground">{p.name}</span>
-                  {p.sku && <span className="ml-2 text-xs text-muted-foreground">SKU: {p.sku}</span>}
-                  {p.product_type && <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{p.product_type}</span>}
-                </div>
-                <span className="text-sm font-semibold text-foreground ml-4 flex-shrink-0">£{(p.sell_price || 0).toFixed(2)}</span>
-              </button>
-            ))}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <div className="flex items-center gap-2 bg-background border border-input rounded-md px-3 py-1.5">
+              <Search className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+              <input
+                value={search}
+                onChange={e => { setSearch(e.target.value); setShowDropdown(true); }}
+                onFocus={() => setShowDropdown(true)}
+                onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
+                placeholder="Search products to add..."
+                className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+              {search && (
+                <button onClick={() => { setSearch(""); }} className="text-muted-foreground hover:text-foreground">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            {showDropdown && filtered.length > 0 && (
+              <div className="absolute z-20 top-full mt-1 left-0 right-0 bg-white dark:bg-slate-900 border border-border rounded-lg shadow-xl overflow-hidden max-h-80 overflow-y-auto">
+                {filtered.map(p => (
+                  <button key={p.id} onMouseDown={() => addProduct(p)}
+                    className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors border-b border-border/50 last:border-0">
+                    <div className="min-w-0">
+                      <span className="font-medium text-foreground">{p.name}</span>
+                      {p.sku && <span className="ml-2 text-xs text-muted-foreground">SKU: {p.sku}</span>}
+                      {categoryName(p.category_id) && <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">{categoryName(p.category_id)}</span>}
+                      {p.product_type && <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{p.product_type}</span>}
+                    </div>
+                    <span className="text-sm font-semibold text-foreground ml-4 flex-shrink-0">£{(p.sell_price || 0).toFixed(2)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-        {showDropdown && search.trim() && filtered.length === 0 && products.length > 0 && (
+          <select
+            value={categoryFilter}
+            onChange={e => { setCategoryFilter(e.target.value); setShowDropdown(true); }}
+            className="bg-background border border-input rounded-md text-sm text-foreground px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring max-w-[180px]"
+          >
+            <option value="all">All Categories</option>
+            {categories.filter(c => !c.parent_id).map(c => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </div>
+        {showDropdown && filtered.length === 0 && products.length > 0 && (
           <div className="absolute z-20 top-full mt-1 left-0 right-0 bg-white dark:bg-slate-900 border border-border rounded-lg shadow-xl px-3 py-2 text-sm text-muted-foreground">
             No products found. Add manually below.
           </div>
