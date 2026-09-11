@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink, Bookmark } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink, Bookmark, MessageSquare } from "lucide-react";
+import BulkSMSModal from "@/components/tickets/BulkSMSModal";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
@@ -119,6 +120,7 @@ export default function Tickets() {
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [printing, setPrinting] = useState(false);
+  const [showBulkSMS, setShowBulkSMS] = useState(false);
 
   const TICKET_FIELD_MAP = {
     "Ticket #": "ticket_number", "ticket_number": "ticket_number",
@@ -723,6 +725,9 @@ export default function Tickets() {
           }}>
             <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open in Taskbar
           </Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowBulkSMS(true)}>
+            <MessageSquare className="h-3.5 w-3.5 mr-1" /> Send SMS
+          </Button>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleBulkPrintLabels} disabled={printing}>
             <Printer className="h-3.5 w-3.5 mr-1" /> Print Labels
           </Button>
@@ -877,6 +882,13 @@ export default function Tickets() {
         <ImportCSVModal key={importKey} title="Tickets" fieldMap={TICKET_FIELD_MAP} requiredFields={["title"]}
           sampleRow={{ ticket_number: "TK-001", title: "Fix printer", description: "", ticket_type: "Break/Fix Onsite", status: "New", priority: "Medium", client_id: "", assigned_to: "", due_date: "" }}
           onImport={handleImport} onClose={() => setShowImport(false)} />
+      )}
+      {showBulkSMS && (
+        <BulkSMSModal
+          tickets={filtered.filter(t => selected.includes(t.id))}
+          clients={clients}
+          onClose={() => { setShowBulkSMS(false); setSelected([]); }}
+        />
       )}
     </div>
   );
