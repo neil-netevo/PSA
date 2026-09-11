@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Edit2, Save, X } from "lucide-react";
+import { Plus, Trash2, Edit2, Save, X, Sparkles, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -8,10 +8,38 @@ const STATUS_CATEGORIES = ["Workshop", "RMM/Service", "Invoice", "Quote", "Contr
 
 const BLANK = { name: "", category: "RMM/Service", color: "#3b82f6", pauses_sla: false, is_closed: false };
 
+// Standard refurbish process statuses (match the Refurbish workflow template)
+const REFURBISH_STATUSES = [
+  { name: "Purchase Agreed", category: "Workshop", color: "#f59e0b", pauses_sla: true, is_closed: false },
+  { name: "Item Collected", category: "Workshop", color: "#f97316", pauses_sla: false, is_closed: false },
+  { name: "Assessed", category: "Workshop", color: "#eab308", pauses_sla: false, is_closed: false },
+  { name: "Refurbishing", category: "Workshop", color: "#a855f7", pauses_sla: false, is_closed: false },
+  { name: "Testing", category: "Workshop", color: "#6366f1", pauses_sla: false, is_closed: false },
+  { name: "Ready for Resale", category: "Workshop", color: "#22c55e", pauses_sla: false, is_closed: false },
+  { name: "Listed", category: "Workshop", color: "#14b8a6", pauses_sla: false, is_closed: false },
+  { name: "Sold", category: "Workshop", color: "#16a34a", pauses_sla: false, is_closed: true },
+];
+
 export default function StatusManager({ statuses, setStatuses }) {
   const [newStatus, setNewStatus] = useState({ ...BLANK });
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [seeding, setSeeding] = useState(false);
+
+  const seedRefurbishStatuses = async () => {
+    setSeeding(true);
+    const existing = new Set(statuses.map(s => s.name));
+    const toCreate = REFURBISH_STATUSES.filter(s => !existing.has(s.name));
+    if (toCreate.length === 0) {
+      alert("All refurbish statuses already exist.");
+      setSeeding(false);
+      return;
+    }
+    const created = await base44.entities.StatusConfig.bulkCreate(toCreate);
+    setStatuses(prev => [...prev, ...created]);
+    setSeeding(false);
+    alert(`Created ${created.length} refurbish status${created.length !== 1 ? "es" : ""}.`);
+  };
 
   const addStatus = async () => {
     if (!newStatus.name.trim()) return;
@@ -45,7 +73,13 @@ export default function StatusManager({ statuses, setStatuses }) {
 
   return (
     <div>
-      <h2 className="text-lg font-semibold text-foreground mb-4">Ticket & System Statuses</h2>
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <h2 className="text-lg font-semibold text-foreground">Ticket & System Statuses</h2>
+        <Button onClick={seedRefurbishStatuses} disabled={seeding} size="sm" variant="outline" className="gap-1.5">
+          {seeding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          {seeding ? "Seeding…" : "Add Standard Refurbish Statuses"}
+        </Button>
+      </div>
 
       {/* Add new status */}
       <div className="bg-card border border-border rounded-xl p-4 mb-6">

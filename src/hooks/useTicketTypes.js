@@ -9,6 +9,7 @@ const DEFAULT_TICKET_TYPES = [
   "Projects",
   "Onboarding",
   "Incident",
+  "Refurbish",
 ];
 
 export function useTicketTypes() {
@@ -22,7 +23,10 @@ export function useTicketTypes() {
           const parsed = JSON.parse(settings[0].value || "[]");
           if (parsed.length > 0) {
             // "Incident" is a system-defined type (NIS2) — always present
-            setTicketTypes(parsed.includes("Incident") ? parsed : [...parsed, "Incident"]);
+            let merged = parsed.includes("Incident") ? parsed : [...parsed, "Incident"];
+            // "Refurbish" is a standard type — ensure present for purchase/resale workflows
+            if (!merged.includes("Refurbish")) merged = [...merged, "Refurbish"];
+            setTicketTypes(merged);
           }
         }
       })

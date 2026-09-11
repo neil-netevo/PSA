@@ -32,6 +32,7 @@ import { useUserPreferences } from "@/hooks/useUserPreferences";
 import QuoteLinkPanel from "@/components/tickets/QuoteLinkPanel";
 import SupplierPartsOrderPanel from "@/components/tickets/SupplierPartsOrderPanel";
 import BuildTestPanel from "@/components/tickets/BuildTestPanel";
+import PurchaseFromCustomerSection from "@/components/tickets/PurchaseFromCustomerSection";
 import TicketReminders from "@/components/tickets/TicketReminders";
 import TicketTimer from "@/components/tickets/TicketTimer";
 import { useWorkflowStatuses } from "@/hooks/useWorkflowStatuses";
@@ -1916,7 +1917,12 @@ export default function TicketDetail() {
               overdueRemindersCount > 0 ? `${overdueRemindersCount} overdue` :
               pendingRemindersCount > 0 ? `${pendingRemindersCount} pending` :
               "All done"
-            ) : sectionId === "ticket_quote" ? (linkedQuoteIds.length > 0 ? `${linkedQuoteIds.length} quote${linkedQuoteIds.length !== 1 ? "s" : ""}` : "No quotes linked") :
+            ) : sectionId === "ticket_purchase" ? (() => {
+              const p = ticket.custom_fields?.purchase || {};
+              if (!p.item_description && !p.purchase_price) return "No purchase recorded";
+              const status = p.resale_status || "Not Set";
+              return `${status}${p.resale_price ? ` · £${parseFloat(p.resale_price).toFixed(2)}` : ""}`;
+            })() : sectionId === "ticket_quote" ? (linkedQuoteIds.length > 0 ? `${linkedQuoteIds.length} quote${linkedQuoteIds.length !== 1 ? "s" : ""}` : "No quotes linked") :
               sectionId === "ticket_parts" ? 
               `${(ticket.parts || []).length} part${(ticket.parts || []).length !== 1 ? "s" : ""} · £${(ticket.parts || []).reduce((sum, p) => sum + ((parseFloat(p.unit_price) || 0) * (parseFloat(p.qty) || 1)), 0).toFixed(2)}` :
               sectionId === "ticket_supplier_orders" ? (linkedInvoices.length > 0 ? "Manage orders per supplier" : "No invoice yet") :
@@ -1939,6 +1945,7 @@ export default function TicketDetail() {
             
             const badgeGreen = (sectionId === "ticket_timer" && timerSessions.length > 0) ||
               (sectionId === "ticket_reminders" && pendingRemindersCount > 0 && overdueRemindersCount === 0) ||
+              (sectionId === "ticket_purchase" && ticket.custom_fields?.purchase?.resale_status === "Sold") ||
               (sectionId === "ticket_quote" && linkedQuoteIds.length > 0) ||
               (sectionId === "ticket_parts" && (ticket.parts || []).length > 0) ||
               (sectionId === "ticket_supplier_orders" && linkedInvoices.some(i => i.status === "Paid")) ||
@@ -1978,6 +1985,16 @@ export default function TicketDetail() {
                   <TicketReminders
                     ticket={ticket}
                     onChange={updated => set("custom_fields", { ...(ticket.custom_fields || {}), reminders: updated })}
+                  />
+                )}
+                {sectionId === "ticket_purchase" && (
+                  <PurchaseFromCustomerSection
+                    ticket={ticket}
+                    onTicketUpdate={async (updates) => {
+                      const merged = { ...ticket, ...updates };
+                      setTicket(merged);
+                      if (!isNew) await base44.entities.Ticket.update(ticket.id, updates);
+                    }}
                   />
                 )}
                 {sectionId === "ticket_quote" && (

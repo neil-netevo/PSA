@@ -15,7 +15,8 @@ const DEFAULT_WORKFLOWS = {
   "Workshop Repair": ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection", "Collected"],
   "Internal IT": ["New", "In Progress", "Waiting on Approval", "Completed"],
   "Projects": ["Planning", "In Progress", "Testing", "Sign-off", "Completed"],
-  "Onboarding": ["Initial Contact", "Contract Signed", "Discovery Audit", "Install RMM Agent", "Install Security", "Configure Backup", "Configure Monitoring", "Documentation", "Client Handover", "Completed"]
+  "Onboarding": ["Initial Contact", "Contract Signed", "Discovery Audit", "Install RMM Agent", "Install Security", "Configure Backup", "Configure Monitoring", "Documentation", "Client Handover", "Completed"],
+  "Refurbish": ["Purchase Agreed", "Item Collected", "Assessed", "Refurbishing", "Testing", "Ready for Resale", "Listed", "Sold"]
 };
 
 // Hover tooltip for step notes

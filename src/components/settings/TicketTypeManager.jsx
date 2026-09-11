@@ -14,6 +14,7 @@ const DEFAULT_TYPES = [
   "Projects",
   "Onboarding",
   "Incident",
+  "Refurbish",
 ];
 
 // System-defined types that cannot be removed (tied to NIS2 compliance)
@@ -39,6 +40,8 @@ export default function TicketTypeManager() {
       // Ensure system types are always present
       const merged = [...parsed];
       SYSTEM_TYPES.forEach(t => { if (!merged.includes(t)) merged.push(t); });
+      // Ensure standard Refurbish type is present
+      if (!merged.includes("Refurbish")) merged.push("Refurbish");
       setTypes(merged);
     } else {
       setTypes(DEFAULT_TYPES);
