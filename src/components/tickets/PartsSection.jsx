@@ -87,8 +87,8 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
 
   const filtered = products
     .filter(p => {
-      if (categoryFilter !== "all" && p.category_id) {
-        return childCategoryIds(categoryFilter).includes(p.category_id);
+      if (categoryFilter !== "all") {
+        return p.category_id && childCategoryIds(categoryFilter).includes(p.category_id);
       }
       return true;
     })
