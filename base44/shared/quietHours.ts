@@ -59,8 +59,16 @@ export async function checkQuietHours(
   const validDays = workingDays.size > 0 ? workingDays : new Set([1, 2, 3, 4, 5]);
 
   const sendAfter = new Date(nowLondon);
-  sendAfter.setDate(sendAfter.getDate() + 1);
+  // Determine when the current quiet period ends.
+  // For an overnight window (e.g. 22:00→06:00):
+  //   - if we're in the pre-midnight part (now >= from), quiet ends tomorrow at quietUntil
+  //   - if we're in the post-midnight part (now < until), quiet ends TODAY at quietUntil
+  // For a daytime window (from < until), quiet ends today at quietUntil.
+  if (fromMins > untilMins && nowMins >= fromMins) {
+    sendAfter.setDate(sendAfter.getDate() + 1);
+  }
   sendAfter.setHours(untilH, untilM, 0, 0);
+  // If the target day is not a working day (e.g. Sunday), advance to the next working day
   while (!validDays.has(sendAfter.getDay())) {
     sendAfter.setDate(sendAfter.getDate() + 1);
   }
