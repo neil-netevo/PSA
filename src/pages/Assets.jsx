@@ -178,6 +178,16 @@ export default function Assets() {
           setShowModal(true);
         }
       }
+
+      // Check for asset_id param (from global search) and open the asset
+      const assetId = searchParams.get("asset_id");
+      if (assetId) {
+        const assetToEdit = a.find(asset => asset.id === assetId);
+        if (assetToEdit) {
+          setEditAsset(assetToEdit);
+          setShowModal(true);
+        }
+      }
     });
   };
   useEffect(load, [searchParams]);
