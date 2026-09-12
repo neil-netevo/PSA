@@ -72,8 +72,19 @@
         "Inactive",
         "In Repair",
         "Retired",
-        "Lost/Stolen"
+        "Lost/Stolen",
+        "Donor"
       ]
+    },
+    "problems": {
+      "type": "string",
+      "title": "Problems / Faults",
+      "description": "Known issues or faults with this asset"
+    },
+    "removed_components": {
+      "type": "string",
+      "title": "Components Removed",
+      "description": "Parts or components that have been removed from this asset (e.g. RAM, HDD, GPU)"
     },
     "location": {
       "type": "string",

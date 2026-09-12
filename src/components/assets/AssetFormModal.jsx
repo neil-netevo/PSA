@@ -135,7 +135,7 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Status</label>
                 <select value={form.status || ""} onChange={e => set("status", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                  {["Active", "Inactive", "In Repair", "Retired", "Lost/Stolen"].map(v => <option key={v}>{v}</option>)}
+                  {["Active", "Inactive", "In Repair", "Retired", "Lost/Stolen", "Donor"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
               <div className="md:col-span-2">
@@ -218,6 +218,14 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
                   <Input type="date" value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
                 </div>
               ))}
+              <div className="md:col-span-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Problems / Faults</label>
+                <textarea value={form.problems || ""} onChange={e => set("problems", e.target.value)} rows={3} placeholder="Known issues or faults with this asset..." className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Components Removed</label>
+                <textarea value={form.removed_components || ""} onChange={e => set("removed_components", e.target.value)} rows={3} placeholder="Parts removed from this asset (e.g. RAM, HDD, GPU, PSU)..." className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none" />
+              </div>
               <div className="md:col-span-2">
                 <label className="text-xs text-muted-foreground mb-1 block">Photo URL</label>
                 <Input value={form.photo_url || ""} onChange={e => set("photo_url", e.target.value)} className="text-sm" />
