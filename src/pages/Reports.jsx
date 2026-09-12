@@ -150,14 +150,14 @@ export default function Reports() {
 
   const LOADERS = {
     invoices:  () => base44.entities.Invoice.list("-invoice_date", 5000),
-    sales:     () => base44.entities.Sale.list("-created_date", 500),
-    tickets:   () => base44.entities.Ticket.list("-created_date", 500),
-    contracts: () => base44.entities.Contract.list(),
-    expenses:  () => base44.entities.Expense.list(),
-    clients:   () => base44.entities.Client.list(),
-    products:  () => base44.entities.Product.list(),
-    categories:  () => base44.entities.ProductCategory.list(),
-    partsorders: () => base44.entities.PartsOrder.list(),
+    sales:     () => base44.entities.Sale.list("-created_date", 5000),
+    tickets:   () => base44.entities.Ticket.list("-created_date", 5000),
+    contracts: () => base44.entities.Contract.list("-updated_date", 5000),
+    expenses:  () => base44.entities.Expense.list("-expense_date", 5000),
+    clients:   () => base44.entities.Client.list("-company_name", 5000),
+    products:  () => base44.entities.Product.list("-name", 5000),
+    categories:  () => base44.entities.ProductCategory.list("-name", 5000),
+    partsorders: () => base44.entities.PartsOrder.list("-ordered_date", 5000),
     quotes:     () => base44.entities.Quote.list("-quote_date", 5000),
   };
 

@@ -55,7 +55,7 @@ export default function WriteoffReport() {
   useEffect(() => {
     Promise.all([
       base44.entities.Invoice.list("-invoice_date", 5000),
-      base44.entities.Client.list(),
+      base44.entities.Client.list("-company_name", 5000),
     ]).then(([inv, cl]) => {
       setInvoices(inv);
       setClients(cl);
