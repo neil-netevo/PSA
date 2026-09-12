@@ -97,12 +97,19 @@ export default function AssetFormModal({ asset, clients, products = [], onClose,
         <div className="flex-1 overflow-y-auto">
           {tab === "details" && (
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[["asset_tag", "Asset Tag"], ["name", "Asset Name *"], ["manufacturer", "Manufacturer"], ["model", "Model"], ["serial_number", "Serial Number"], ["barcode", "Barcode"]].map(([k, l]) => (
+              {[["name", "Asset Name *"], ["manufacturer", "Manufacturer"], ["model", "Model"], ["serial_number", "Serial Number"], ["barcode", "Barcode"]].map(([k, l]) => (
                 <div key={k}>
                   <label className="text-xs text-muted-foreground mb-1 block">{l}</label>
                   <Input value={form[k] || ""} onChange={e => set(k, e.target.value)} className="text-sm" />
                 </div>
               ))}
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">Asset Tag</label>
+                <Input value={form.asset_tag || ""} onChange={e => set("asset_tag", e.target.value)} className="text-sm" placeholder={asset?.id ? asset.id.slice(-6).toUpperCase() : ""} />
+                {!form.asset_tag && asset?.id && (
+                  <p className="text-[11px] text-amber-600 mt-1">Label will use <span className="font-mono font-semibold">{asset.id.slice(-6).toUpperCase()}</span> (last 6 of ID) since tag is empty</p>
+                )}
+              </div>
               <div className="md:col-span-2">
                 <label className="text-xs text-muted-foreground mb-1 block">Client</label>
                 <div>
