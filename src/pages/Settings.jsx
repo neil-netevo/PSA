@@ -13,10 +13,6 @@ import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings
 import AuditLogManager from "@/components/settings/AuditLogManager";
 import UserProfileSettings from "@/components/settings/UserProfileSettings";
 import DeviceDatabaseSettings from "@/components/settings/DeviceDatabaseSettings";
-import SyncroSyncPanel from "@/components/settings/SyncroSyncPanel.jsx";
-import SyncroAssetSyncPanel from "@/components/settings/SyncroAssetSyncPanel.jsx";
-import SyncroInvoiceSyncPanel from "@/components/settings/SyncroInvoiceSyncPanel.jsx";
-import SyncroClientSyncPanel from "@/components/settings/SyncroClientSyncPanel.jsx";
 import CLISettings from "@/components/settings/CLISettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
@@ -122,7 +118,6 @@ export default function Settings() {
   const tabs = [
     { key: "company", label: "Company Details", icon: Building2 },
     { key: "profile", label: "My Profile", icon: UserCircle },
-    { key: "syncro", label: "Syncro Sync", icon: RefreshCw },
     { key: "workflows", label: "Workflows & Statuses", icon: Tag },
     { key: "payment_methods", label: "Payment Methods", icon: Tag },
     { key: "payment_terms", label: "Payment Terms", icon: Tag },
@@ -344,17 +339,6 @@ export default function Settings() {
           <ServiceProvisioningManager />
         )}
 
-        {tab === "syncro" && (
-          <div className="max-w-2xl">
-            <h2 className="text-lg font-semibold text-foreground mb-4">Syncro Integration</h2>
-            <div className="space-y-4">
-              <SyncroClientSyncPanel />
-              <SyncroSyncPanel />
-              <SyncroAssetSyncPanel />
-              <SyncroInvoiceSyncPanel />
-            </div>
-          </div>
-        )}
         </div>
         </div>
         </div>
