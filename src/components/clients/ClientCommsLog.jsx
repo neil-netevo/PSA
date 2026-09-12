@@ -312,7 +312,7 @@ export default function ClientCommsLogTab({ clientId, client }) {
 
   useEffect(() => {
     // Delay load to avoid rate limiting alongside other ClientDetail fetches
-    const t = setTimeout(() => { load(); }, 3000);
+    const t = setTimeout(() => { load(); }, 6000);
     return () => clearTimeout(t);
   }, [clientId]);
 
