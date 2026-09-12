@@ -189,8 +189,19 @@ export default function ClientDetail() {
     const delay = (ms) => new Promise(r => setTimeout(r, ms));
 
     const loadData = async () => {
-      // Sequential calls to avoid rate limits — one at a time with small gaps
-      const fetchSeq = async (fn) => { await delay(300); return fn(); };
+      // Sequential calls with retry on rate limit — 600ms gap + exponential backoff
+      const fetchSeq = async (fn, attempt = 1) => {
+        await delay(600);
+        try {
+          return await fn();
+        } catch (err) {
+          if (String(err?.message || err).includes("Rate limit") && attempt < 4) {
+            await delay(1000 * attempt);
+            return fetchSeq(fn, attempt + 1);
+          }
+          throw err;
+        }
+      };
 
       const contactsData = await fetchSeq(() => base44.entities.ClientContact.filter({ client_id: cid }, "-created_date"));
       setContacts(contactsData);
