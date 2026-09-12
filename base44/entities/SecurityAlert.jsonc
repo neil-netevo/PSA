@@ -1,0 +1,131 @@
+{
+  "name": "SecurityAlert",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "title": "Provider",
+      "enum": [
+        "ThreatDown",
+        "RoboShadow",
+        "Webroot"
+      ]
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "client_name": {
+      "type": "string",
+      "title": "Client Name"
+    },
+    "asset_id": {
+      "type": "string",
+      "title": "Asset"
+    },
+    "device_name": {
+      "type": "string",
+      "title": "Device / Endpoint"
+    },
+    "external_device_id": {
+      "type": "string",
+      "title": "External Device ID"
+    },
+    "alert_type": {
+      "type": "string",
+      "title": "Alert Type",
+      "enum": [
+        "threat_detected",
+        "active_infection",
+        "device_offline",
+        "agent_offline",
+        "os_end_of_life",
+        "vulnerability_critical",
+        "vulnerability_high",
+        "antivirus_disabled",
+        "license_expired"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "title": "Severity",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "active",
+        "resolved",
+        "dismissed"
+      ],
+      "default": "active"
+    },
+    "message": {
+      "type": "string",
+      "title": "Message"
+    },
+    "detected_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Detected At"
+    },
+    "last_synced": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Synced"
+    },
+    "raw_data": {
+      "type": "object",
+      "title": "Raw Data"
+    }
+  },
+  "required": [
+    "provider",
+    "alert_type",
+    "severity",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

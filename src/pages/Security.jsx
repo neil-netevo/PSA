@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { ShieldCheck, Plus, Eye, EyeOff, Lock, Search, X, Pencil, Trash2, Unlock, Loader2, Copy, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import UnifiedSecurityAlertsPanel from "@/components/security/UnifiedSecurityAlertsPanel";
 
 const UNLOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 
@@ -194,6 +195,7 @@ export default function Security() {
 
   return (
     <div className="p-6 space-y-4 pb-[38px]">
+      <UnifiedSecurityAlertsPanel />
       <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
         <ShieldCheck className="h-6 w-6 text-primary" /> Credential Vault
       </h1>
