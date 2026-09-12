@@ -303,11 +303,22 @@ export default function ClientCommsLogTab({ clientId, client }) {
   const [deletingId, setDeletingId] = useState(null);
   const [bulkDeleting, setBulkDeleting] = useState(false);
 
-  const load = async () => {
+  const load = async (retryCount = 0) => {
     setLoading(true);
-    const data = await base44.entities.ClientCommsLog.filter({ client_id: clientId }, "-sent_at", 200);
-    setLogs(data);
-    setLoading(false);
+    try {
+      const data = await base44.entities.ClientCommsLog.filter({ client_id: clientId }, "-sent_at", 200);
+      setLogs(data);
+    } catch (e) {
+      // Retry on rate limit with exponential backoff (max 3 retries)
+      if (retryCount < 3 && (e.message?.includes('Rate limit') || e.status === 429)) {
+        const delay = Math.min(2000 * Math.pow(2, retryCount), 16000);
+        setTimeout(() => load(retryCount + 1), delay);
+        return;
+      }
+      console.error("ClientCommsLog load failed:", e);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
