@@ -1,0 +1,150 @@
+{
+  "name": "RoboShadowDevice",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "asset_id": {
+      "type": "string",
+      "title": "Linked Asset"
+    },
+    "organisation_id": {
+      "type": "string",
+      "title": "RoboShadow Organisation ID"
+    },
+    "external_device_id": {
+      "type": "string",
+      "title": "RoboShadow Device ID"
+    },
+    "device_name": {
+      "type": "string",
+      "title": "Device Name"
+    },
+    "ip_address": {
+      "type": "string",
+      "title": "IP Address"
+    },
+    "mac_address": {
+      "type": "string",
+      "title": "MAC Address"
+    },
+    "is_online": {
+      "type": "boolean",
+      "title": "Online",
+      "default": false
+    },
+    "os_name": {
+      "type": "string",
+      "title": "Operating System"
+    },
+    "os_version": {
+      "type": "string",
+      "title": "OS Version"
+    },
+    "os_is_end_of_life": {
+      "type": "boolean",
+      "title": "OS End of Life",
+      "default": false
+    },
+    "machine_type": {
+      "type": "string",
+      "title": "Machine Type"
+    },
+    "cves_critical": {
+      "type": "number",
+      "title": "Critical CVEs",
+      "default": 0
+    },
+    "cves_high": {
+      "type": "number",
+      "title": "High CVEs",
+      "default": 0
+    },
+    "net_score": {
+      "type": "number",
+      "title": "Net Health Score"
+    },
+    "antivirus_score": {
+      "type": "number",
+      "title": "Antivirus Score"
+    },
+    "application_score": {
+      "type": "number",
+      "title": "Application Score"
+    },
+    "last_scan_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Scan"
+    },
+    "last_boot_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Boot"
+    },
+    "licensed": {
+      "type": "boolean",
+      "title": "Licensed",
+      "default": false
+    },
+    "logged_on_user": {
+      "type": "string",
+      "title": "Logged On User"
+    },
+    "agent_version": {
+      "type": "string",
+      "title": "Agent Version"
+    },
+    "vulnerability_summary": {
+      "type": "object",
+      "title": "Vulnerability Summary"
+    },
+    "last_synced": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Synced"
+    }
+  },
+  "required": [
+    "external_device_id",
+    "device_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
