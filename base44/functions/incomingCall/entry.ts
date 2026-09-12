@@ -38,11 +38,8 @@ Deno.serve(async (req) => {
 
   const action = body.action || url.searchParams.get("action") || "incoming";
 
-  // ── Auth: outbound requires staff session; webhook actions require shared secret ──
-  if (action === "outbound") {
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  } else {
+  // ── Auth: webhook actions require shared secret; outbound uses passed sent_by ──
+  if (action !== "outbound") {
     const webhookSecret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
     if (!webhookSecret) return Response.json({ error: 'Webhook secret not configured' }, { status: 403 });
     const provided = url.searchParams.get('secret') || '';
@@ -241,10 +238,7 @@ Deno.serve(async (req) => {
 
   // ── Outbound call log (from frontend) ─────────────────────────────────────
   if (action === "outbound") {
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-
-    const { client_id, phone, contact_name } = body;
+    const { client_id, phone, contact_name, sent_by } = body;
     if (!client_id || !phone) return Response.json({ error: "Missing params" }, { status: 400 });
 
     // Log the outbound call
@@ -255,7 +249,7 @@ Deno.serve(async (req) => {
       subject: `Outbound call to ${phone}`,
       body: "",
       sent_at: new Date().toISOString(),
-      sent_by: user.full_name || user.email,
+      sent_by: sent_by || "Unknown",
       contact_name: contact_name || phone,
       related_entity_type: "None",
       source: "Auto - Phone",

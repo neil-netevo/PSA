@@ -13,12 +13,17 @@ import { base44 } from "@/api/base44Client";
 export async function logOutboundCall(clientId, phone, contactName, ticketId) {
   if (!clientId || !phone) return;
   try {
+    // Get user name upfront to pass to backend (avoids auth.me() in backend function)
+    const user = await base44.auth.me().catch(() => null);
+    const sentBy = user?.full_name || user?.email || "Unknown";
+
     // Log to ClientCommsLog (always)
     await base44.functions.invoke("incomingCall", {
       action: "outbound",
       client_id: clientId,
       phone,
       contact_name: contactName || phone,
+      sent_by: sentBy,
     });
 
     // If called from within a ticket, also log to TicketNotes
