@@ -37,13 +37,35 @@ Deno.serve(async (req) => {
   } catch {}
 
   const action = body.action || url.searchParams.get("action") || "incoming";
+  const hasCallerParam = url.searchParams.has("cli") || url.searchParams.has("from") || url.searchParams.has("number") || !!body.cli || !!body.from || !!body.number;
 
-  // ── Auth: webhook actions require shared secret; outbound/simulate are frontend-initiated ──
-  if (action !== "outbound" && action !== "simulate") {
+  // ── Auth: webhook actions require shared secret; outbound/simulate are frontend-initiated;
+  //          HiHi browser-launched calls carry cli/from/number param with no explicit action ──
+  const isFrontendAction = action === "outbound" || action === "simulate" || action === "getWebhookUrl";
+  const isHiHiBrowserCall = hasCallerParam && action === "incoming";
+  if (!isFrontendAction && !isHiHiBrowserCall) {
     const webhookSecret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
     if (!webhookSecret) return Response.json({ error: 'Webhook secret not configured' }, { status: 403 });
     const provided = url.searchParams.get('secret') || '';
     if (provided !== webhookSecret) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // ── Get webhook URL with embedded secret (admin-only, for CLISettings page) ──
+  if (action === "getWebhookUrl") {
+    try {
+      const me = await base44.auth.me();
+      if (!me || me.role !== 'admin') return Response.json({ error: 'Admin access required' }, { status: 403 });
+    } catch {
+      return Response.json({ error: 'Authentication required' }, { status: 401 });
+    }
+    const secret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
+    if (!secret) return Response.json({ error: 'Webhook secret not configured' }, { status: 403 });
+    const appId = Deno.env.get('BASE44_APP_ID') || '';
+    const baseUrl = `https://api.base44.app/api/apps/${appId}/functions/incomingCall`;
+    return Response.json({
+      ringingUrl: `${baseUrl}?secret=${encodeURIComponent(secret)}&cli=%Call\\CallerContact\\Tel%`,
+      completedUrl: `${baseUrl}?secret=${encodeURIComponent(secret)}`,
+    });
   }
 
   // ── Call Completed (from HiHi Call Events — includes recording info) ─────────
