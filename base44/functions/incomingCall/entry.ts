@@ -38,8 +38,8 @@ Deno.serve(async (req) => {
 
   const action = body.action || url.searchParams.get("action") || "incoming";
 
-  // ── Auth: webhook actions require shared secret; outbound uses passed sent_by ──
-  if (action !== "outbound") {
+  // ── Auth: webhook actions require shared secret; outbound/simulate are frontend-initiated ──
+  if (action !== "outbound" && action !== "simulate") {
     const webhookSecret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
     if (!webhookSecret) return Response.json({ error: 'Webhook secret not configured' }, { status: 403 });
     const provided = url.searchParams.get('secret') || '';
