@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming, Plus, Building2 } from "lucide-react";
+import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming, Plus, Building2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 
@@ -75,27 +75,30 @@ export default function CLIPopup({ clients = [] }) {
 
     console.log("[CLIPopup] Incoming call from:", from, "normalized:", normalizedFrom);
 
-    // Fetch fresh clients, contacts, and vendors in parallel
+    // Show popup IMMEDIATELY with unknown caller state — enrich in background
+    const callEntry = { id, from, received_at: new Date().toISOString(), client: null, vendor: null, tickets: [], matching: true };
+    setCalls(prev => [...prev, callEntry]);
+
+    // Auto-dismiss after 30 seconds
+    setTimeout(() => dismiss(id), 30000);
+
+    // Fetch clients, vendors, contacts sequentially to avoid rate limits
     let freshClients = clientsCacheRef.current;
     let freshVendors = vendorsCacheRef.current;
     let contacts = [];
 
     try {
-      const [clientsRes, vendorsRes, contactsRes] = await Promise.all([
-        base44.entities.Client.list('company_name', 10000),
-        base44.entities.Vendor.list('name', 10000),
-        base44.entities.ClientContact.list('created_date', 10000),
-      ]);
-      clientsCacheRef.current = clientsRes;
-      vendorsCacheRef.current = vendorsRes;
-      freshClients = clientsRes;
-      freshVendors = vendorsRes;
-      contacts = contactsRes;
+      const delay = (ms) => new Promise(r => setTimeout(r, ms));
+      freshClients = await base44.entities.Client.list('company_name', 500);
+      clientsCacheRef.current = freshClients;
+      await delay(200);
+      freshVendors = await base44.entities.Vendor.list('name', 500);
+      vendorsCacheRef.current = freshVendors;
+      await delay(200);
+      contacts = await base44.entities.ClientContact.list('created_date', 500);
     } catch (err) {
       console.error("[CLIPopup] Failed to fetch data:", err);
     }
-
-    console.log("[CLIPopup] Matching against", freshClients.length, "clients,", contacts.length, "contacts,", freshVendors.length, "vendors for:", normalizedFrom);
 
     // Match against client's own phone fields
     let client = matchClient(freshClients, normalizedFrom);
@@ -111,15 +114,12 @@ export default function CLIPopup({ clients = [] }) {
     }
 
     const vendor = !client ? matchVendor(freshVendors, normalizedFrom) : null;
-    const callEntry = { id, from, received_at: new Date().toISOString(), client, vendor, tickets: [] };
 
-    setCalls(prev => [...prev, callEntry]);
-
-    // Auto-dismiss after 30 seconds
-    setTimeout(() => dismiss(id), 30000);
+    setCalls(prev => prev.map(c => c.id === id ? { ...c, client, vendor, matching: false } : c));
 
     if (client) {
       try {
+        await new Promise(r => setTimeout(r, 200));
         const allTickets = await base44.entities.Ticket.filter({ client_id: client.id });
         const open = allTickets
           .filter(t => !["Resolved", "Closed", "Cancelled"].includes(t.status))
@@ -181,7 +181,17 @@ export default function CLIPopup({ clients = [] }) {
           </div>
 
           <div className="p-4 space-y-3">
-            {call.client ? (
+            {call.matching ? (
+              <div className="flex items-center gap-3 py-2">
+                <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                  <Loader2 className="h-4 w-4 text-muted-foreground animate-spin" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">Matching caller...</p>
+                  <p className="text-xs text-muted-foreground">{formatPhone(call.from)}</p>
+                </div>
+              </div>
+            ) : call.client ? (
               <>
                 <div className="flex items-start gap-3">
                   <div className="h-9 w-9 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0">
