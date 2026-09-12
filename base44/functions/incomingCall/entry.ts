@@ -38,6 +38,17 @@ Deno.serve(async (req) => {
 
   const action = body.action || url.searchParams.get("action") || "incoming";
 
+  // ── Auth: outbound requires staff session; webhook actions require shared secret ──
+  if (action === "outbound") {
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  } else {
+    const webhookSecret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
+    if (!webhookSecret) return Response.json({ error: 'Webhook secret not configured' }, { status: 403 });
+    const provided = url.searchParams.get('secret') || '';
+    if (provided !== webhookSecret) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   // ── Call Completed (from HiHi Call Events — includes recording info) ─────────
   if (action === "completed") {
     const remote = body.remote || url.searchParams.get("remote") || "";

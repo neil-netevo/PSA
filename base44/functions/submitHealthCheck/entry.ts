@@ -234,18 +234,9 @@ Deno.serve(async (req) => {
     const fromEmail = Deno.env.get("RESEND_FROM_EMAIL") || "noreply@clickitservice.co.uk";
 
     if (resendKey) {
-      await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: email,
-          subject: `Your IT Health Check Results — ${rating} (${score}/50)`,
-          html: buildUserEmailHtml({ contact_name, company_name, score, rating, recommendations, highest_risk_flags }),
-        }),
-      });
-
-      // Send staff notification
+      // Send staff notification only — do not email the submitter's address
+      // (it is user-controlled and would be an open email relay).
+      // Results are returned in the JSON response for on-screen display.
       await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },

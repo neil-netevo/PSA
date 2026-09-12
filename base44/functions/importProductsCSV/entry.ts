@@ -9,6 +9,7 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     const { rows } = await req.json();
     if (!rows || !Array.isArray(rows)) return Response.json({ error: 'No rows provided' }, { status: 400 });

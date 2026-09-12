@@ -39,7 +39,21 @@ Deno.serve(async (req) => {
     const company = {};
     settings.forEach(s => { company[s.key] = s.value; });
 
-    return Response.json({ ticket, notes: publicNotes, company });
+    // Return only public-safe fields — exclude internal data like client_id,
+    // assigned_to, parts pricing, etc. that could be used for further exploits.
+    const publicTicket = {
+      ticket_number: ticket.ticket_number,
+      title: ticket.title,
+      description: ticket.description,
+      status: ticket.status,
+      priority: ticket.priority,
+      ticket_type: ticket.ticket_type,
+      due_date: ticket.due_date,
+      resolved_date: ticket.resolved_date,
+      created_date: ticket.created_date,
+    };
+
+    return Response.json({ ticket: publicTicket, notes: publicNotes, company });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

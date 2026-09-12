@@ -12,14 +12,23 @@ function replacePlaceholders(text, vars) {
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
-  // Allow service-role invokes (workflow) and staff direct calls; block low-privilege users
   const user = await base44.auth.me().catch(() => null);
-  if (user && !['admin', 'manager', 'sales'].includes(user.role)) {
-    return Response.json({ error: 'Forbidden' }, { status: 403 });
-  }
 
   const body = await req.json().catch(() => ({}));
   const { action, template_id, client_id, ticket_id, trigger_type = 'manual', _skip_quiet_hours } = body;
+
+  // ── Auth: 'send' requires staff session; 'auto_trigger' allows service-role (workflow) ──
+  const isServiceInvoke = body._service_invoke === true;
+  if (action === 'send') {
+    if (!user && !isServiceInvoke) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (user && !['admin', 'manager', 'sales'].includes(user.role)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+  } else if (user && !['admin', 'manager', 'sales'].includes(user.role)) {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   // ── Send a campaign email ────────────────────────────────────────────────
   if (action === 'send') {
@@ -175,12 +184,10 @@ Deno.serve(async (req) => {
         results.push({ template: template.name, skipped: true, reason: `Delay: ${delayHours}h (send manually or set delay to 0)` });
         continue;
       }
-      const sendRes = await fetch(req.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': req.headers.get('Authorization') || '' },
-        body: JSON.stringify({ action: 'send', template_id: template.id, client_id: ticket.client_id, ticket_id: tId, trigger_type: 'auto' }),
+      const sendRes = await base44.asServiceRole.functions.invoke('sendCampaignEmail', {
+        action: 'send', template_id: template.id, client_id: ticket.client_id, ticket_id: tId, trigger_type: 'auto', _service_invoke: true,
       });
-      const data = await sendRes.json();
+      const data = sendRes?.data || sendRes || {};
       results.push({ template: template.name, ...data });
     }
 

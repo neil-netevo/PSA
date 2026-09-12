@@ -6,6 +6,9 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!['admin', 'manager', 'technician', 'sales'].includes(user.role)) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     const { quoteId, extraEmails, _skip_quiet_hours } = await req.json();
     if (!quoteId) return Response.json({ error: 'quoteId required' }, { status: 400 });

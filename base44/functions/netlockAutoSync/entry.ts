@@ -19,6 +19,11 @@ function guessAssetType(info, platform) {
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  // Allow scheduled (no-user) calls; block non-admin direct HTTP calls
+  const authUser = await base44.auth.me().catch(() => null);
+  if (authUser && authUser.role !== 'admin') {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
   const dbConfig = {

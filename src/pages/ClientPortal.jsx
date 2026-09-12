@@ -627,6 +627,7 @@ function PinLoginScreen({ email, onSuccess, onBack, fromQR }) {
   const [resetEmail, setResetEmail] = useState(email || "");
   const [pendingClientId, setPendingClientId] = useState(null);
   const [pendingClientName, setPendingClientName] = useState(null);
+  const [verifiedPin, setVerifiedPin] = useState("");
   const [checking, setChecking] = useState(fromQR);
   const [hasPin, setHasPin] = useState(true);
   const inputs = useRef([]);
@@ -664,6 +665,7 @@ function PinLoginScreen({ email, onSuccess, onBack, fromQR }) {
       if (res.data.must_change_pin) {
         setPendingClientId(res.data.client_id);
         setPendingClientName(res.data.client_name);
+        setVerifiedPin(code);
         setPin(["", "", "", ""]);
         setScreen("set_new_pin");
       } else {
@@ -691,7 +693,7 @@ function PinLoginScreen({ email, onSuccess, onBack, fromQR }) {
     if (np.length < 4) { setError("Please enter a 4-digit PIN."); return; }
     if (np !== cp) { setError("PINs do not match."); setConfirmPin(["", "", "", ""]); confirmInputs.current[0]?.focus(); return; }
     setLoading(true); setError("");
-    const res = await base44.functions.invoke("clientPortalAuth", { action: "set_new_pin", client_id: pendingClientId, new_pin: np, email });
+    const res = await base44.functions.invoke("clientPortalAuth", { action: "set_new_pin", client_id: pendingClientId, new_pin: np, current_pin: verifiedPin, email });
     if (res.data?.success) {
       onSuccess(pendingClientId, pendingClientName);
     } else {

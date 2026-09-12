@@ -161,18 +161,34 @@ Deno.serve(async (req) => {
 
     // ── Set new PIN after temp PIN login ──────────────────────────────────────
     if (action === 'set_new_pin') {
-      const { client_id } = body;
+      const { client_id, current_pin } = body;
       if (!client_id || !email) return Response.json({ error: 'Missing client_id or email' }, { status: 400 });
 
       const clients = await base44.asServiceRole.entities.Client.filter({ email });
       const client = clients.find(c => c.id === client_id);
       if (!client) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
+      // Verify prior authentication: the caller must prove they know the
+      // temp PIN (from setup/reset email) or the current stored PIN.
+      const cf = client.custom_fields || {};
+      const now = Date.now();
+      const tempPin = cf.portal_temp_pin;
+      const tempExpiry = cf.portal_temp_pin_expiry;
+      const storedPin = cf.portal_pin;
+
+      const tempPinValid = tempPin && tempExpiry && now < Number(tempExpiry) &&
+        String(tempPin).trim() === String(current_pin || '').trim();
+      const storedPinValid = storedPin &&
+        String(storedPin).trim() === String(current_pin || '').trim();
+
+      if (!tempPinValid && !storedPinValid) {
+        return Response.json({ success: false, error: 'PIN verification required. Please enter your current PIN or temp PIN.' }, { status: 403 });
+      }
+
       if (!new_pin || String(new_pin).length !== 4 || !/^\d{4}$/.test(new_pin)) {
         return Response.json({ success: false, error: 'PIN must be exactly 4 digits.' });
       }
 
-      const cf = client.custom_fields || {};
       await base44.asServiceRole.entities.Client.update(client.id, {
         custom_fields: {
           ...cf,

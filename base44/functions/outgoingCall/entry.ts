@@ -26,6 +26,12 @@ Deno.serve(async (req) => {
 
   const action = body.action || url.searchParams.get("action") || "completed";
 
+  // Verify shared secret — this is a phone-system webhook, not a user endpoint
+  const webhookSecret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
+  if (!webhookSecret) return Response.json({ error: 'Webhook secret not configured' }, { status: 403 });
+  const provided = url.searchParams.get('secret') || '';
+  if (provided !== webhookSecret) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
   if (action === "completed") {
     const remote = body.remote || url.searchParams.get("remote") || "";
     const local  = body.local  || url.searchParams.get("local")  || "";

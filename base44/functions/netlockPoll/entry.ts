@@ -15,6 +15,11 @@ const dbConfig = {
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  // Allow scheduled (no-user) calls; block non-admin direct HTTP calls
+  const authUser = await base44.auth.me().catch(() => null);
+  if (authUser && authUser.role !== 'admin') {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   // Check configured poll interval (in minutes). Default 5 min.
   let pollIntervalMinutes = 5;

@@ -151,11 +151,12 @@ async function logSMSToClientComms(base44, from, body, fromNormalized) {
 Deno.serve(async (req) => {
   // Verify webhook secret to prevent forged SMS / parts approval
   const webhookSecret = Deno.env.get('TWILIO_WEBHOOK_SECRET');
-  if (webhookSecret) {
-    const provided = new URL(req.url).searchParams.get('secret') || '';
-    if (provided !== webhookSecret) {
-      return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml" } });
-    }
+  if (!webhookSecret) {
+    return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml" } });
+  }
+  const provided = new URL(req.url).searchParams.get('secret') || '';
+  if (provided !== webhookSecret) {
+    return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml" } });
   }
 
   const base44 = createClientFromRequest(req);
