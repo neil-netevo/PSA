@@ -14,6 +14,7 @@ import RMMJobs from "@/components/rmm/RMMJobs";
 import RMMSensors from "@/components/rmm/RMMSensors";
 import WbrootSecurityReport from "@/components/rmm/WbrootSecurityReport";
 import ThreatdownSecurityReport from "@/components/rmm/ThreatdownSecurityReport";
+import RoboShadowDashboard from "@/components/rmm/RoboShadowDashboard";
 import NetLockSyncPanel from "@/components/netlock/NetLockSyncPanel";
 import NetLockManagement from "@/components/netlock/NetLockManagement";
 import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
@@ -116,6 +117,7 @@ export default function RMM() {
           {view === "reports" && <RMMReports devices={devices} tenants={tenants} clients={clients} />}
           {view === "webroot" && <WbrootSecurityReport clients={clients} />}
           {view === "threatdown" && <ThreatdownSecurityReport clients={clients} />}
+          {view === "roboshadow" && <RoboShadowDashboard clients={clients} />}
           {view === "ai" && <RMMAIAssistant devices={devices} tenants={tenants} />}
           {view === "policies" && <RMMPolicies devices={devices} />}
           {view === "automations" && <RMMAutomations devices={devices} />}

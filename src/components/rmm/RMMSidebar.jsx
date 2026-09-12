@@ -15,6 +15,7 @@ const NAV = [
   { id: "reports", label: "Reports", icon: BarChart2 },
   { id: "webroot", label: "Webroot Reports", icon: Lock },
   { id: "threatdown", label: "Threatdown", icon: Bug },
+  { id: "roboshadow", label: "RoboShadow", icon: Shield },
   { id: "ai", label: "AI Assistant", icon: Sparkles },
   null,
   { id: "sync", label: "Sync", icon: RefreshCw },
