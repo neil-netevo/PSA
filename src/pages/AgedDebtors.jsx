@@ -36,8 +36,8 @@ export default function AgedDebtors() {
     setLoading(true);
     try {
       const [allClients, allInvoices] = await Promise.all([
-        base44.entities.Client.list("-updated_date"),
-        base44.entities.Invoice.list("-updated_date"),
+        base44.entities.Client.list("-updated_date", 5000),
+        base44.entities.Invoice.list("-updated_date", 5000),
       ]);
 
       const isWriteOff = (status) => {
