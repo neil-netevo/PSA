@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Shield, ShieldAlert, ShieldCheck, Monitor, Wifi, WifiOff, RefreshCw, Bug, AlertTriangle, CheckCircle, ChevronRight, ExternalLink } from "lucide-react";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { Button } from "@/components/ui/button";
+import RoboShadowVulnModal from "@/components/rmm/RoboShadowVulnModal";
 
 export default function RoboShadowDashboard({ clients }) {
   const [devices, setDevices] = useState([]);
@@ -251,57 +252,14 @@ export default function RoboShadowDashboard({ clients }) {
         )}
       </div>
 
-      {/* Vulnerability detail panel */}
+      {/* Vulnerability detail modal */}
       {selectedDevice && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setSelectedDevice(null)}>
-          <div className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <div>
-                <h3 className="text-lg font-semibold text-foreground">{selectedDevice.device_name}</h3>
-                <p className="text-xs text-muted-foreground">{selectedDevice.os_name} {selectedDevice.os_version}</p>
-              </div>
-              <Button variant="ghost" size="icon" onClick={() => setSelectedDevice(null)}>
-                <span className="text-xl">×</span>
-              </Button>
-            </div>
-            <div className="p-4 space-y-4">
-              {vulnLoading ? (
-                <div className="space-y-2">{[1,2,3].map(i => <div key={i} className="h-16 bg-muted rounded animate-pulse" />)}</div>
-              ) : vulnData?.error ? (
-                <div className="text-sm text-red-600">{vulnData.error}</div>
-              ) : vulnData ? (
-                <div className="space-y-3">
-                  {/* Render vulnerability summary fields dynamically */}
-                  {Object.entries(vulnData).map(([key, val]) => (
-                    <div key={key} className="flex items-center justify-between p-3 bg-muted/40 rounded-lg">
-                      <span className="text-sm text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ')}</span>
-                      <span className="text-sm font-medium text-foreground">
-                        {typeof val === 'object' ? JSON.stringify(val) : String(val)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">No vulnerability data available.</p>
-              )}
-
-              {/* Device info */}
-              <div className="border-t border-border pt-4">
-                <h4 className="text-sm font-semibold mb-2">Device Info</h4>
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <InfoRow label="IP Address" value={selectedDevice.ip_address} />
-                  <InfoRow label="MAC Address" value={selectedDevice.mac_address} />
-                  <InfoRow label="Machine Type" value={selectedDevice.machine_type} />
-                  <InfoRow label="Logged On User" value={selectedDevice.logged_on_user} />
-                  <InfoRow label="Agent Version" value={selectedDevice.agent_version} />
-                  <InfoRow label="Last Scan" value={selectedDevice.last_scan_time ? new Date(selectedDevice.last_scan_time).toLocaleString() : null} />
-                  <InfoRow label="Last Boot" value={selectedDevice.last_boot_time ? new Date(selectedDevice.last_boot_time).toLocaleString() : null} />
-                  <InfoRow label="Last Synced" value={selectedDevice.last_synced ? new Date(selectedDevice.last_synced).toLocaleString() : null} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <RoboShadowVulnModal
+          device={selectedDevice}
+          vulnData={vulnData}
+          loading={vulnLoading}
+          onClose={() => setSelectedDevice(null)}
+        />
       )}
     </div>
   );
@@ -319,15 +277,6 @@ function StatCard({ label, value, icon, color = "text-foreground", loading }) {
         )}
         <p className="text-xs text-muted-foreground">{label}</p>
       </div>
-    </div>
-  );
-}
-
-function InfoRow({ label, value }) {
-  return (
-    <div>
-      <p className="text-muted-foreground">{label}</p>
-      <p className="text-foreground font-medium">{value || "—"}</p>
     </div>
   );
 }
