@@ -331,14 +331,37 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
     const load = async () => {
       try {
         await new Promise(r => setTimeout(r, 2500));
-        const data = await base44.entities.ClientCommsLog.filter({ channel: "Phone Call" }, "-sent_at", 50);
-        // Deduplicate by phone number — keep most recent call per unique caller
+        // Fetch pending incoming calls (CLIQueue) and completed calls (ClientCommsLog) in parallel
+        const [pendingCalls, commsData] = await Promise.all([
+          base44.entities.CLIQueue.filter({ status: "pending" }, "-created_date", 20).catch(() => []),
+          base44.entities.ClientCommsLog.filter({ channel: "Phone Call" }, "-sent_at", 50),
+        ]);
+
+        // Convert pending CLIQueue records into call-log-like entries
+        const pendingEntries = pendingCalls.map(q => ({
+          id: q.id,
+          from: q.from,
+          client_id: null,
+          contact_name: q.from,
+          direction: "Inbound",
+          sent_at: q.received_at || q.created_date,
+          subject: "Incoming call…",
+          body: null,
+          call_duration: null,
+          extension: null,
+          _isPending: true,
+        }));
+
+        // Deduplicate completed calls by phone number — keep most recent per unique caller
         const seen = new Map();
-        for (const log of data) {
+        for (const log of commsData) {
           const key = log.call_ref || (log.subject || log.body || "").match(/(\+?[\d]{7,})/)?.[1] || log.id;
           if (!seen.has(key)) seen.set(key, log);
         }
-        const deduped = Array.from(seen.values()).slice(0, 5);
+        const completedDeduped = Array.from(seen.values()).slice(0, 5);
+
+        // Pending calls appear at the top, then completed calls
+        const deduped = [...pendingEntries, ...completedDeduped].slice(0, 8);
         setLastCalls(prev => {
           if (deduped.length > 0 && prev.length > 0 && deduped[0]?.id !== prev[0]?.id) triggerFlash("lastCalls");
           else if (deduped.length > prev.length && prevCounts.current.lastCalls > 0) triggerFlash("lastCalls");
@@ -538,9 +561,9 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
               return (
                 <div key={c.id} className="flex items-start gap-1.5 cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
                   onDoubleClick={() => openCallDetail(c, client)}>
-                  <div className={`h-1.5 w-1.5 rounded-full mt-1.5 flex-shrink-0 ${c.direction === "Inbound" ? "bg-green-500" : "bg-blue-500"}`} />
+                  <div className={`h-1.5 w-1.5 rounded-full mt-1.5 flex-shrink-0 ${c._isPending ? "bg-amber-500 animate-pulse" : c.direction === "Inbound" ? "bg-green-500" : "bg-blue-500"}`} />
                   <div className="flex-1 min-w-0">
-                    <p className={`${fs.title} font-medium text-foreground truncate`}>
+                    <p className={`${fs.title} font-medium text-foreground truncate ${c._isPending ? "text-amber-600" : ""}`}>
                       {client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : (c.contact_name || "Unknown")}
                     </p>
                     {rawPhone && (
@@ -550,7 +573,7 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
                         {formatPhone(rawPhone)}
                       </p>
                     )}
-                    <p className={`${fs.body} text-muted-foreground`}>{c.direction} · {timeAgo(c.sent_at)}</p>
+                    <p className={`${fs.body} text-muted-foreground`}>{c._isPending ? "Ringing · " : `${c.direction} · `}{timeAgo(c.sent_at)}</p>
                   </div>
                   {client && (
                     <button onClick={() => navigate(`/clients/${client.id}`)} className="text-muted-foreground hover:text-foreground flex-shrink-0">
