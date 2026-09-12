@@ -41,6 +41,7 @@ import NewInvoice from "@/pages/NewInvoice";
 import Notifications from "@/pages/Notifications";
 import AIAnalyst from "@/pages/AIAnalyst";
 import StockControl from "@/pages/StockControl";
+import DonorParts from "@/pages/DonorParts";
 import BookingIn from "@/pages/BookingIn";
 import BookingOut from "@/pages/BookingOut";
 import BookingsList from "@/pages/BookingsList";
@@ -128,6 +129,7 @@ function AuthenticatedApp() {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/ai-analyst" element={<AIAnalyst />} />
         <Route path="/stock-control" element={<StockControl />} />
+        <Route path="/donor-parts" element={<DonorParts />} />
         <Route path="/bookings" element={<BookingsList />} />
         <Route path="/bookings/:id" element={<BookingApproval />} />
         <Route path="/health-check-leads" element={<ITHealthCheckAdmin />} />

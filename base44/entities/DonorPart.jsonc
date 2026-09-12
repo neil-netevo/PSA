@@ -1,0 +1,192 @@
+{
+  "name": "DonorPart",
+  "type": "object",
+  "properties": {
+    "component_name": {
+      "type": "string",
+      "title": "Component Name",
+      "description": "e.g. 16GB DDR4 RAM, 1TB Samsung SSD"
+    },
+    "component_type": {
+      "type": "string",
+      "title": "Component Type",
+      "enum": [
+        "RAM",
+        "HDD",
+        "SSD",
+        "GPU",
+        "CPU",
+        "PSU",
+        "Motherboard",
+        "Optical Drive",
+        "Screen",
+        "Battery",
+        "Charger/Adapter",
+        "Network Card",
+        "Cooling",
+        "Case",
+        "Cable",
+        "Other"
+      ]
+    },
+    "source_asset_id": {
+      "type": "string",
+      "title": "Source (Donor) Asset"
+    },
+    "source_asset_name": {
+      "type": "string",
+      "title": "Source Asset Name"
+    },
+    "source_client_id": {
+      "type": "string",
+      "title": "Source Client"
+    },
+    "source_client_name": {
+      "type": "string",
+      "title": "Source Client Name"
+    },
+    "serial_number": {
+      "type": "string",
+      "title": "Serial Number"
+    },
+    "condition": {
+      "type": "string",
+      "title": "Condition",
+      "enum": [
+        "Working",
+        "Faulty",
+        "Untested"
+      ],
+      "default": "Untested"
+    },
+    "removed_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Removed Date"
+    },
+    "removed_by": {
+      "type": "string",
+      "title": "Removed By"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "Available",
+        "Used",
+        "Binned",
+        "Sold"
+      ],
+      "default": "Available"
+    },
+    "destination_asset_id": {
+      "type": "string",
+      "title": "Installed Into (Asset)"
+    },
+    "destination_asset_name": {
+      "type": "string",
+      "title": "Destination Asset Name"
+    },
+    "destination_ticket_id": {
+      "type": "string",
+      "title": "Installed On (Ticket)"
+    },
+    "destination_client_id": {
+      "type": "string",
+      "title": "Destination Client"
+    },
+    "destination_client_name": {
+      "type": "string",
+      "title": "Destination Client Name"
+    },
+    "installed_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Installed Date"
+    },
+    "installed_by": {
+      "type": "string",
+      "title": "Installed By"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags"
+    }
+  },
+  "required": [
+    "component_name",
+    "component_type",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

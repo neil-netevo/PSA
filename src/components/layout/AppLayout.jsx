@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
   ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, ArrowRight, Plus,
-  Loader2, Truck, GripVertical, CalendarDays, PhoneIncoming, Mail, Brain, BookOpen, PackageSearch, PackageCheck
+  Loader2, Truck, GripVertical, CalendarDays, PhoneIncoming, Mail, Brain, BookOpen, PackageSearch, PackageCheck, Recycle
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
@@ -41,6 +41,7 @@ const defaultNavItems = [
   { path: "/campaigns", icon: Mail, label: "Campaigns", moduleKey: "campaigns" },
   { path: "/ai-analyst", icon: Brain, label: "AI Analyst", moduleKey: "ai_analyst" },
   { path: "/stock-control", icon: PackageSearch, label: "Stock Control", moduleKey: "products" },
+  { path: "/donor-parts", icon: Recycle, label: "Donor Parts", moduleKey: "assets" },
   { path: "/bookings", icon: BookOpen, label: "Bookings", moduleKey: "tickets" },
 
   { path: "/notifications", icon: Bell, label: "Notifications", moduleKey: null },
