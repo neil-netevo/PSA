@@ -1394,7 +1394,7 @@ export default function Reports() {
         );
       })()}
 
-      {!tabLoading && tab === "debtors" && <AgedDebtorsReport />}
+      {!tabLoading && tab === "debtors" && <AgedDebtorsReport range={range} />}
 
       {!tabLoading && tab === "writeoffs" && <WriteoffReport />}
 

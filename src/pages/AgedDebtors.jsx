@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import BulkAmendStatusModal from "@/components/invoices/BulkAmendStatusModal";
 
-export default function AgedDebtors() {
+export default function AgedDebtors({ range = null }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [data, setData] = useState([]);
@@ -82,11 +82,19 @@ export default function AgedDebtors() {
 
   useEffect(() => { load(); }, []);
 
+  // Apply period range filter (by invoice date) when provided
+  const inRange = (dateStr) => {
+    if (!range || !dateStr) return true;
+    const d = new Date(dateStr);
+    return d >= range.start && d <= range.end;
+  };
+  const rangedData = range ? data.filter(d => inRange(d.invoice_date)) : data;
+
   const handleSort = (field) => {
     setSort(s => s.field === field ? { field, dir: s.dir === "asc" ? "desc" : "asc" } : { field, dir: "desc" });
   };
 
-  const sorted = [...data].sort((a, b) => {
+  const sorted = [...rangedData].sort((a, b) => {
     const av = a[sort.field] ?? "";
     const bv = b[sort.field] ?? "";
     const numFields = ["outstanding", "amount_total", "amount_paid", "days_overdue"];
@@ -106,7 +114,7 @@ export default function AgedDebtors() {
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const toggleAll = () => setSelected(s => s.length === sorted.length ? [] : sorted.map(r => r.id));
 
-  const totalOutstanding = data.reduce((s, d) => s + d.outstanding, 0);
+  const totalOutstanding = rangedData.reduce((s, d) => s + d.outstanding, 0);
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
@@ -130,15 +138,15 @@ export default function AgedDebtors() {
         </div>
         <div className="bg-card border border-border rounded-lg p-4">
           <p className="text-xs text-muted-foreground">Number of Debtors</p>
-          <p className="text-2xl font-bold text-blue-600">{data.length}</p>
+          <p className="text-2xl font-bold text-blue-600">{rangedData.length}</p>
         </div>
         <div className="bg-card border border-border rounded-lg p-4">
           <p className="text-xs text-muted-foreground">Average Outstanding</p>
-          <p className="text-2xl font-bold text-slate-600">£{(totalOutstanding / (data.length || 1)).toFixed(2)}</p>
+          <p className="text-2xl font-bold text-slate-600">£{(totalOutstanding / (rangedData.length || 1)).toFixed(2)}</p>
         </div>
         <div className="bg-card border border-border rounded-lg p-4">
           <p className="text-xs text-muted-foreground">Over 30 Days</p>
-          <p className="text-2xl font-bold text-red-600">{data.filter(d => d.days_overdue > 30).length}</p>
+          <p className="text-2xl font-bold text-red-600">{rangedData.filter(d => d.days_overdue > 30).length}</p>
         </div>
       </div>
 
