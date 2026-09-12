@@ -2,12 +2,13 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Lock, Vault, Bandage, Scroll, Trash2 } from "lucide-react";
+import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Lock, Vault, Bandage, Scroll, Trash2, Recycle } from "lucide-react";
 import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import AssetFormModal from "@/components/assets/AssetFormModal";
+import DonorPartFormModal from "@/components/assets/DonorPartFormModal";
 import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
 import { useAuth } from "@/lib/AuthContext";
 import { useListViews } from "@/hooks/useListViews";
@@ -87,6 +88,7 @@ export default function Assets() {
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [openRmmDevice, setOpenRmmDevice] = useState(null);
+  const [donorPartAsset, setDonorPartAsset] = useState(null);
   const [selected, setSelected] = useState([]);
   const [showRetired, setShowRetired] = useState(_sf.showRetired || false);
 
@@ -298,7 +300,12 @@ export default function Assets() {
           ) : "—"}
         </td>
         <td className={`px-4 ${py}`} onClick={e => e.stopPropagation()}>
-          <Button variant="ghost" size="sm" onClick={() => { setEditAsset(a); setShowModal(true); }} className="text-xs h-7">Edit</Button>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" onClick={() => { setEditAsset(a); setShowModal(true); }} className="text-xs h-7">Edit</Button>
+            <Button variant="ghost" size="sm" title="Strip a donor part from this asset" onClick={() => setDonorPartAsset(a)} className="text-xs h-7 text-blue-600 hover:text-blue-700">
+              <Recycle className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </td>
       </tr>
     );
@@ -417,6 +424,22 @@ export default function Assets() {
           onImport={handleImport} onClose={() => setShowImport(false)} />
       )}
       {showModal && <AssetFormModal asset={editAsset} clients={clients} products={products} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      {donorPartAsset && (
+        <DonorPartFormModal
+          part={{
+            source_asset_id: donorPartAsset.id,
+            source_asset_name: donorPartAsset.name,
+            source_client_id: donorPartAsset.client_id || "",
+            source_client_name: getClientName(donorPartAsset.client_id),
+            removed_date: new Date().toISOString().slice(0, 10),
+            removed_by: user?.email || "",
+            status: "Available",
+            condition: "Untested",
+          }}
+          onClose={() => setDonorPartAsset(null)}
+          onSave={() => setDonorPartAsset(null)}
+        />
+      )}
       {openRmmDevice && <NetLockDeviceDetail device={openRmmDevice} onClose={() => setOpenRmmDevice(null)} />}
     </div>
   );
