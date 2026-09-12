@@ -143,7 +143,7 @@ export default function CLIPopup({ clients = [] }) {
     };
 
     poll(); // immediate check on mount
-    const interval = setInterval(poll, 300000); // Real-time subscription handles instant delivery; poll is just a 5-min fallback
+    const interval = setInterval(poll, 30000); // Real-time subscription handles instant delivery; poll is a 30s fallback
 
     // Real-time subscription to catch calls instantly when app is open
     const unsubscribe = base44.entities.CLIQueue.subscribe((event) => {
