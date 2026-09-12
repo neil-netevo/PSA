@@ -439,15 +439,12 @@ export async function generateAssetLabel(asset, client) {
       </style>
     </head>
     <body>
-      <div class="company">Click IT — Asset Tag</div>
-
       <div class="ref-label">Asset Ref No</div>
       <div class="ref-no">${assetTag}</div>
 
       <div class="barcode">
         <img src="${barcodeUrl}" alt="barcode">
       </div>
-      <div class="barcode-text">${assetTag}</div>
 
       <hr class="divider">
 
