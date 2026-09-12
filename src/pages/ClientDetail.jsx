@@ -189,50 +189,37 @@ export default function ClientDetail() {
     const delay = (ms) => new Promise(r => setTimeout(r, ms));
 
     const loadData = async () => {
-      // Batch 1: contacts + tickets (parallel)
-      const [contactsData, ticketsData] = await Promise.all([
-        base44.entities.ClientContact.filter({ client_id: cid }, "-created_date"),
-        base44.entities.Ticket.filter({ client_id: cid }, "-created_date", 50)
-      ]);
+      // Sequential calls to avoid rate limits — one at a time with small gaps
+      const fetchSeq = async (fn) => { await delay(300); return fn(); };
+
+      const contactsData = await fetchSeq(() => base44.entities.ClientContact.filter({ client_id: cid }, "-created_date"));
       setContacts(contactsData);
+
+      const ticketsData = await fetchSeq(() => base44.entities.Ticket.filter({ client_id: cid }, "-created_date", 50));
       setTickets(ticketsData);
 
-      await delay(800);
-
-      // Batch 2: invoices + assets (parallel)
-      const [invs, assetsData] = await Promise.all([
-        base44.entities.Invoice.filter({ client_id: cid }, "-invoice_date", 50),
-        base44.entities.Asset.filter({ client_id: cid }, "-created_date", 200)
-      ]);
+      const invs = await fetchSeq(() => base44.entities.Invoice.filter({ client_id: cid }, "-invoice_date", 50));
       setInvoices(invs);
-      setAssets(assetsData);
       const OPEN = ["New", "Sent", "Overdue", "Partial", "Draft"];
       const outstanding = invs.filter(i => OPEN.includes(i.status) && i.status !== "Cancelled")
         .reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.amount_paid || 0)), 0);
       setClientFinancials(f => ({ ...f, outstanding: Math.round(outstanding * 100) / 100 }));
 
-      await delay(800);
+      const assetsData = await fetchSeq(() => base44.entities.Asset.filter({ client_id: cid }, "-created_date", 200));
+      setAssets(assetsData);
 
-      // Batch 3: schedules + contracts (parallel)
-      const [schedulesData, contractsData] = await Promise.all([
-        base44.entities.RecurringSchedule.filter({ client_id: cid }, "-created_date"),
-        base44.entities.Contract.filter({ client_id: cid }, "-created_date")
-      ]);
+      const schedulesData = await fetchSeq(() => base44.entities.RecurringSchedule.filter({ client_id: cid }, "-created_date"));
       setRecurringSchedules(schedulesData);
+
+      const contractsData = await fetchSeq(() => base44.entities.Contract.filter({ client_id: cid }, "-created_date"));
       setContracts(contractsData);
 
-      await delay(800);
-
-      // Batch 4: quotes + credits in one call (parallel)
-      const [quotesData, creditsData] = await Promise.all([
-        base44.entities.Quote.filter({ client_id: cid }, "-quote_date", 50),
-        base44.entities.ClientCredit.filter({ client_id: cid, status: { $in: ["Available", "Partially Used"] } })
-      ]);
+      const quotesData = await fetchSeq(() => base44.entities.Quote.filter({ client_id: cid }, "-quote_date", 50));
       setQuotes(quotesData);
+
+      const creditsData = await fetchSeq(() => base44.entities.ClientCredit.filter({ client_id: cid, status: { $in: ["Available", "Partially Used"] } }));
       const credit = creditsData.reduce((s, c) => s + (c.amount - (c.amount_used || 0)), 0);
       setClientFinancials(f => ({ ...f, credit: Math.round(credit * 100) / 100 }));
-
-      await delay(800);
 
       // Appointments last — non-critical, fire and forget
       base44.entities.Appointment.filter({ client_id: cid }, "-start_time", 50).then(setAppointments).catch(() => {});
