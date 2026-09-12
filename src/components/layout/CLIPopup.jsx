@@ -45,6 +45,7 @@ function matchVendor(vendors, rawNumber) {
 export default function CLIPopup({ clients = [] }) {
   const [calls, setCalls] = useState([]);
   const seenIds = useRef(new Set());
+  const activeNumbers = useRef(new Set());
   // Use refs for caches so handleNewCall always reads latest without stale closures
   const clientsCacheRef = useRef([]);
   const vendorsCacheRef = useRef([]);
@@ -72,6 +73,13 @@ export default function CLIPopup({ clients = [] }) {
 
     const normalizedFrom = normalizePhone(from);
     if (!normalizedFrom) return;
+
+    // Deduplicate: if a popup for this number is already showing, silently acknowledge the duplicate
+    if (activeNumbers.current.has(normalizedFrom)) {
+      try { await base44.entities.CLIQueue.update(id, { status: "acknowledged" }); } catch {}
+      return;
+    }
+    activeNumbers.current.add(normalizedFrom);
 
     console.log("[CLIPopup] Incoming call from:", from, "normalized:", normalizedFrom);
 
@@ -155,11 +163,15 @@ export default function CLIPopup({ clients = [] }) {
     return () => { clearInterval(interval); unsubscribe(); };
   }, [handleNewCall]);
 
-  const dismiss = async (id) => {
-    setCalls(prev => prev.filter(c => c.id !== id));
+  const dismiss = useCallback(async (id) => {
+    setCalls(prev => {
+      const call = prev.find(c => c.id === id);
+      if (call) activeNumbers.current.delete(normalizePhone(call.from));
+      return prev.filter(c => c.id !== id);
+    });
     // Mark call as acknowledged so it doesn't show again
     try { await base44.entities.CLIQueue.update(id, { status: "acknowledged" }); } catch {}
-  };
+  }, []);
 
   if (calls.length === 0) return null;
 
