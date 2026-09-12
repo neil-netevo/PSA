@@ -164,9 +164,9 @@ export default function CLIPopup({ clients = [] }) {
   if (calls.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[200] pointer-events-none">
-      {calls.map((call, idx) => (
-        <div key={call.id} className="pointer-events-auto bg-card border border-border rounded-xl shadow-2xl overflow-hidden animate-in slide-in-from-right-4 duration-300 absolute max-w-sm w-96" style={{ top: `${idx * 24}px`, right: `${idx * 20}px` }}>
+    <div className="fixed top-4 right-4 z-[200] pointer-events-none flex flex-col gap-2 items-end">
+      {calls.map((call) => (
+        <div key={call.id} className="pointer-events-auto bg-card border border-border rounded-xl shadow-2xl overflow-hidden max-w-sm w-96">
           {/* Header */}
           <div className={`flex items-center justify-between px-4 py-3 ${call.client ? "bg-green-600" : call.vendor ? "bg-purple-600" : "bg-amber-500"}`}>
             <div className="flex items-center gap-2 text-white">
