@@ -2,13 +2,14 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Lock, Vault, Bandage, Scroll, Trash2, Recycle } from "lucide-react";
+import { Monitor, Plus, Search, ChevronUp, ChevronDown, Download, Upload, Lock, Vault, Bandage, Scroll, Trash2, Recycle, Tag } from "lucide-react";
 import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import DonorPartFormModal from "@/components/assets/DonorPartFormModal";
+import { generateAssetLabel, printLabel } from "@/utils/labelPrinting";
 import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
 import { useAuth } from "@/lib/AuthContext";
 import { useListViews } from "@/hooks/useListViews";
@@ -89,6 +90,7 @@ export default function Assets() {
   const [importKey, setImportKey] = useState(0);
   const [openRmmDevice, setOpenRmmDevice] = useState(null);
   const [donorPartAsset, setDonorPartAsset] = useState(null);
+  const [printingAsset, setPrintingAsset] = useState(null);
   const [selected, setSelected] = useState([]);
   const [showRetired, setShowRetired] = useState(_sf.showRetired || false);
 
@@ -182,6 +184,18 @@ export default function Assets() {
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
   const getRmmNode = (nodeId) => rmmNodes.find(n => n.node_id === nodeId);
+
+  const handlePrintAssetLabel = async (asset) => {
+    setPrintingAsset(asset.id);
+    try {
+      const client = clients.find(c => c.id === asset.client_id);
+      const html = await generateAssetLabel(asset, client);
+      await printLabel(html);
+    } catch (e) {
+      console.error('Asset label print failed:', e);
+    }
+    setPrintingAsset(null);
+  };
 
   const handleSort = (f) => {
     if (sortField === f) setSortDir(d => d === "asc" ? "desc" : "asc");
@@ -304,6 +318,9 @@ export default function Assets() {
             <Button variant="ghost" size="sm" onClick={() => { setEditAsset(a); setShowModal(true); }} className="text-xs h-7">Edit</Button>
             <Button variant="ghost" size="sm" title="Strip a donor part from this asset" onClick={() => setDonorPartAsset(a)} className="text-xs h-7 text-blue-600 hover:text-blue-700">
               <Recycle className="h-3.5 w-3.5" />
+            </Button>
+            <Button variant="ghost" size="sm" title="Print asset label" onClick={() => handlePrintAssetLabel(a)} disabled={printingAsset === a.id} className="text-xs h-7 text-green-600 hover:text-green-700">
+              <Tag className="h-3.5 w-3.5" />
             </Button>
           </div>
         </td>

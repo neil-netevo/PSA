@@ -328,6 +328,146 @@ export function generateTicketReceiptHtml(ticket, client, asset) {
   </body></html>`;
 }
 
+export async function generateAssetLabel(asset, client) {
+  const assetTag = (asset.asset_tag || asset.id?.slice(-6).toUpperCase() || 'N/A').toUpperCase();
+  const barcodeUrl = `https://barcodeapi.org/api/128/${encodeURIComponent(assetTag)}`;
+  const clientName = client?.company_name || '—';
+  const status = asset.status || 'Active';
+  const statusColors = {
+    Active: '#16a34a', Inactive: '#64748b', 'In Repair': '#ca8a04',
+    Retired: '#64748b', 'Lost/Stolen': '#dc2626', Donor: '#7c3aed',
+  };
+  const statusColor = statusColors[status] || '#475569';
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        @media print {
+          * { margin: 0; padding: 0; }
+          body { width: 4in; height: 3in; padding: 0.12in; box-sizing: border-box; }
+        }
+        body {
+          width: 4in;
+          height: 3in;
+          padding: 0.12in;
+          box-sizing: border-box;
+          font-family: Arial, Helvetica, sans-serif;
+          display: flex;
+          flex-direction: column;
+          line-height: 1.15;
+          color: #000;
+        }
+        .company {
+          text-align: center;
+          font-size: 9pt;
+          font-weight: bold;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+          border-bottom: 1px solid #000;
+          padding-bottom: 0.04in;
+          margin-bottom: 0.06in;
+        }
+        .ref-label {
+          text-align: center;
+          font-size: 7pt;
+          color: #555;
+          letter-spacing: 1px;
+          text-transform: uppercase;
+        }
+        .ref-no {
+          text-align: center;
+          font-size: 22pt;
+          font-weight: bold;
+          letter-spacing: 1px;
+          margin: 0.01in 0 0.04in;
+        }
+        .barcode {
+          text-align: center;
+          margin: 0.02in 0;
+        }
+        .barcode img {
+          height: 0.55in;
+          max-width: 100%;
+        }
+        .barcode-text {
+          text-align: center;
+          font-size: 8pt;
+          font-weight: bold;
+          letter-spacing: 1px;
+          margin-top: 0.02in;
+        }
+        .divider {
+          border: none;
+          border-top: 0.6px solid #000;
+          margin: 0.06in 0;
+        }
+        .details {
+          font-size: 9pt;
+          flex: 1;
+        }
+        .details .row {
+          display: flex;
+          margin: 0.01in 0;
+        }
+        .details .lbl {
+          font-weight: bold;
+          width: 0.85in;
+          flex-shrink: 0;
+        }
+        .details .val {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .status-bar {
+          text-align: center;
+          margin-top: 0.06in;
+        }
+        .status-badge {
+          display: inline-block;
+          font-size: 11pt;
+          font-weight: bold;
+          color: #fff;
+          background: ${statusColor};
+          padding: 0.03in 0.25in;
+          border-radius: 3px;
+          letter-spacing: 0.5px;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="company">Click IT — Asset Tag</div>
+
+      <div class="ref-label">Asset Ref No</div>
+      <div class="ref-no">${assetTag}</div>
+
+      <div class="barcode">
+        <img src="${barcodeUrl}" alt="barcode">
+      </div>
+      <div class="barcode-text">${assetTag}</div>
+
+      <hr class="divider">
+
+      <div class="details">
+        <div class="row"><span class="lbl">Name:</span><span class="val">${(asset.name || '—').substring(0, 38)}</span></div>
+        <div class="row"><span class="lbl">Type:</span><span class="val">${asset.asset_type || '—'}</span></div>
+        ${asset.manufacturer ? `<div class="row"><span class="lbl">Mfr:</span><span class="val">${(asset.manufacturer + (asset.model ? ' ' + asset.model : '')).substring(0, 38)}</span></div>` : ''}
+        ${asset.serial_number ? `<div class="row"><span class="lbl">Serial:</span><span class="val">${asset.serial_number.substring(0, 30)}</span></div>` : ''}
+        <div class="row"><span class="lbl">Client:</span><span class="val">${clientName.substring(0, 32)}</span></div>
+      </div>
+
+      <div class="status-bar">
+        <span class="status-badge">${status}</span>
+      </div>
+    </body>
+    </html>
+  `;
+  return html;
+}
+
 export async function generateBarcodeUrl(text) {
   // Using JsBarcode API via CDN - generates barcode image
   // Returns data URL for barcode
