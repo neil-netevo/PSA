@@ -42,6 +42,7 @@ import PhotoLightbox from "@/components/shared/PhotoLightbox";
 import EmailAttachments from "@/components/shared/EmailAttachments";
 import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_ORDER } from "@/lib/ticketSections";
 import NIS2ReportingSection from "@/components/tickets/NIS2ReportingSection";
+import TicketAppointments from "@/components/tickets/TicketAppointments";
 import TicketSectionNav from "@/components/tickets/TicketSectionNav";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
@@ -1934,14 +1935,15 @@ export default function TicketDetail() {
               sectionId === "ticket_attachments" && ticket.file_attachments?.length > 0 ?
                 `${ticket.file_attachments.length} file${ticket.file_attachments.length !== 1 ? "s" : ""}` :
               sectionId === "ticket_nis2" ? (() => {
-                const n = ticket.custom_fields?.nis2 || {};
-                if (!n.nis2_reportable) return "Not reportable";
-                const isOverdue = (d, s) => d && !s && new Date(d) < new Date();
-                const od = isOverdue(n.early_warning_due_at, n.early_warning_sent_at) || isOverdue(n.notification_due_at, n.notification_sent_at) || isOverdue(n.final_report_due_at, n.final_report_sent_at);
-                if (od) return "Report overdue";
-                const sent = [n.early_warning_sent_at, n.notification_sent_at, n.final_report_sent_at].filter(Boolean).length;
-                return `${sent}/3 reports sent`;
-              })() : undefined;
+               const n = ticket.custom_fields?.nis2 || {};
+               if (!n.nis2_reportable) return "Not reportable";
+               const isOverdue = (d, s) => d && !s && new Date(d) < new Date();
+               const od = isOverdue(n.early_warning_due_at, n.early_warning_sent_at) || isOverdue(n.notification_due_at, n.notification_sent_at) || isOverdue(n.final_report_due_at, n.final_report_sent_at);
+               if (od) return "Report overdue";
+               const sent = [n.early_warning_sent_at, n.notification_sent_at, n.final_report_sent_at].filter(Boolean).length;
+               return `${sent}/3 reports sent`;
+              })() :
+              sectionId === "ticket_appointments" ? "Click to expand" : undefined;
             
             const badgeGreen = (sectionId === "ticket_timer" && timerSessions.length > 0) ||
               (sectionId === "ticket_reminders" && pendingRemindersCount > 0 && overdueRemindersCount === 0) ||
@@ -2055,6 +2057,9 @@ export default function TicketDetail() {
                 )}
                 {sectionId === "ticket_nis2" && ticket.ticket_type !== "Incident" && (
                   <p className="text-sm text-muted-foreground text-center py-4">NIS2 reporting is available for Incident tickets only.</p>
+                )}
+                {sectionId === "ticket_appointments" && (
+                  <TicketAppointments ticket={ticket} client={client} />
                 )}
               </DraggableCollapsibleSection>
             );
