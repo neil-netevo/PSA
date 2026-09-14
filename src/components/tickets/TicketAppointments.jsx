@@ -31,15 +31,17 @@ export default function TicketAppointments({ ticket, client }) {
   const [editAppt, setEditAppt] = useState(null);
 
   const load = () => {
-    if (!ticket?.id) { setLoading(false); return; }
+    if (!ticket?.client_id) { setLoading(false); return; }
     setLoading(true);
-    base44.entities.Appointment.filter({ ticket_id: ticket.id }, "-start_time")
+    // Load ALL appointments for the client — same pool as the client detail page,
+    // so appointments added on either side appear in both places.
+    base44.entities.Appointment.filter({ client_id: ticket.client_id }, "-start_time", 200)
       .then(setAppointments)
       .catch(() => setAppointments([]))
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { load(); }, [ticket?.id]);
+  useEffect(() => { load(); }, [ticket?.client_id]);
 
   const handleNew = () => {
     setEditAppt({
