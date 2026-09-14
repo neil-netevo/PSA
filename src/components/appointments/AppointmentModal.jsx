@@ -61,11 +61,21 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
   const [users, setUsers] = useState([]);
   const [linkedTickets, setLinkedTickets] = useState([]);
 
+  // Match the same display-name format used by AssignToField so stored
+  // assigned_to values (capitalized names) align with dropdown options.
+  const capitalize = (str) => str ? str.charAt(0).toUpperCase() + str.slice(1).toLowerCase() : "";
+  const getDisplayName = (u) => {
+    const name = u.full_name || u.email || "";
+    return name.split(" ").map(capitalize).join(" ");
+  };
+
   useEffect(() => {
     base44.auth.me().then(me => {
-      if (me && !appointment) setForm(f => ({ ...f, assigned_to: f.assigned_to || me.full_name || me.email || "" }));
+      if (me && !appointment) setForm(f => ({ ...f, assigned_to: f.assigned_to || getDisplayName(me) || "" }));
     }).catch(() => {});
-    base44.entities.User.list().then(setUsers).catch(() => {});
+    base44.functions.invoke("getUsers", {})
+      .then(res => setUsers(res.data?.users || []))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -174,7 +184,13 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
           {linkedTickets.length > 0 && (
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><Ticket className="h-3 w-3" /> Linked Ticket</label>
-              <select value={form.ticket_id} onChange={e => set("ticket_id", e.target.value)}
+              <select value={form.ticket_id} onChange={e => {
+                const tid = e.target.value;
+                const t = linkedTickets.find(t => t.id === tid);
+                set("ticket_id", tid);
+                // Pull the assigned engineer from the selected ticket
+                if (t?.assigned_to) set("assigned_to", t.assigned_to);
+              }}
                 className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5">
                 <option value="">— None —</option>
                 {linkedTickets.map(t => (
@@ -190,7 +206,7 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
             <select value={form.assigned_to} onChange={e => set("assigned_to", e.target.value)}
               className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5">
               <option value="">— Unassigned —</option>
-              {users.map(u => <option key={u.id} value={u.full_name || u.email}>{u.full_name || u.email}</option>)}
+              {users.map(u => <option key={u.id} value={getDisplayName(u)}>{getDisplayName(u)}</option>)}
             </select>
           </div>
 
