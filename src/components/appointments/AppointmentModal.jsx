@@ -30,21 +30,30 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
 
   const defaultStartLocal = defaultStart ? toLocal(defaultStart) : toLocal(new Date().toISOString());
 
-  const [form, setForm] = useState(() => appointment ? {
-    ...appointment,
-    start_time: toLocal(appointment.start_time),
-    end_time: toLocal(appointment.end_time),
-  } : {
-    title: "",
-    appointment_type: "Business Site",
-    start_time: defaultStartLocal,
-    end_time: getDefaultEnd(defaultStartLocal),
-    description: "",
-    client_id: "",
-    ticket_id: "",
-    assigned_to: "",
-    address: "",
-    status: "Scheduled",
+  const [form, setForm] = useState(() => {
+    if (appointment?.id) {
+      // Editing existing appointment — convert times to local
+      return {
+        ...appointment,
+        start_time: toLocal(appointment.start_time),
+        end_time: toLocal(appointment.end_time),
+      };
+    }
+    // New appointment — start with defaults, then merge any pre-filled fields
+    // (e.g. client_id, ticket_id, assigned_to, title passed from ticket/client page)
+    return {
+      title: "",
+      appointment_type: "Business Site",
+      start_time: defaultStartLocal,
+      end_time: getDefaultEnd(defaultStartLocal),
+      description: "",
+      client_id: "",
+      ticket_id: "",
+      assigned_to: "",
+      address: "",
+      status: "Scheduled",
+      ...(appointment || {}),
+    };
   });
 
   const [saving, setSaving] = useState(false);

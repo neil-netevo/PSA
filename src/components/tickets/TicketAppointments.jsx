@@ -175,7 +175,7 @@ export default function TicketAppointments({ ticket, client }) {
 
       {showModal && (
         <AppointmentModal
-          appointment={editAppt?.id ? editAppt : null}
+          appointment={editAppt}
           defaultStart={editAppt?.start_time || new Date().toISOString()}
           onClose={() => { setShowModal(false); setEditAppt(null); }}
           onSave={handleSave}
