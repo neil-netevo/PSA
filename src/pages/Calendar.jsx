@@ -272,11 +272,15 @@ export default function Calendar() {
       >
         <div className={`flex items-center gap-1 ${s.text}`}>
           <Icon className="h-2.5 w-2.5 flex-shrink-0" />
+          {compact && <span className="text-[10px] font-semibold flex-shrink-0">{formatTime(appt.start_time)}</span>}
           <span className="text-xs font-medium truncate">{appt.title}</span>
           {!compact && <span className="text-[10px] flex-shrink-0 ml-auto">{formatTime(appt.start_time)}</span>}
         </div>
         {!compact && appt.assigned_to && (
           <p className={`text-[10px] truncate ${s.text} opacity-75`}>{appt.assigned_to}</p>
+        )}
+        {compact && appt.client_id && getClientName(appt.client_id) && (
+          <p className={`text-[9px] truncate ${s.text} opacity-60`}>{getClientName(appt.client_id)}</p>
         )}
         {appt.status === "Cancelled" && <span className="text-[10px] line-through opacity-50">Cancelled</span>}
       </div>
