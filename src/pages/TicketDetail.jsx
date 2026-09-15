@@ -44,6 +44,7 @@ import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_OR
 import NIS2ReportingSection from "@/components/tickets/NIS2ReportingSection";
 import TicketAppointments from "@/components/tickets/TicketAppointments";
 import TicketSectionNav from "@/components/tickets/TicketSectionNav";
+import { fetchAllClients } from "@/lib/fetchAllClients";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -1359,7 +1360,7 @@ export default function TicketDetail() {
       const urlParams = new URLSearchParams(window.location.search);
       const presetClientId = urlParams.get("client_id");
       const presetTicketType = urlParams.get("ticket_type");
-      base44.entities.Client.list('company_name', 1000).then(async (clients) => {
+      fetchAllClients().then(async (clients) => {
         setAllClients(clients);
         const newTicket = {
           title: "",
@@ -1394,7 +1395,7 @@ export default function TicketDetail() {
     
     Promise.all([
       base44.entities.Ticket.get(id).catch(() => null),
-      base44.entities.Client.list('company_name', 1000).catch(() => [])
+      fetchAllClients().catch(() => [])
     ]).then(async ([t, clients]) => {
       if (!t) { setLoading(false); return; }
       setAllClients(clients);

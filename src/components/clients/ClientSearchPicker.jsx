@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
+import { fetchAllClients } from "@/lib/fetchAllClients";
 import { Input } from "@/components/ui/input";
 import { Search, Building2, CheckCircle2, X, UserPlus, Loader2 } from "lucide-react";
 import ClientFormModal from "@/components/clients/ClientFormModal";
@@ -21,21 +22,6 @@ export function getClientDisplayName(client) {
 // Module-level cache so all picker instances share one fetch
 let _clientCache = null;
 let _clientCachePromise = null;
-
-// Paginates through ALL clients — the SDK caps each request at 5,000 records,
-// so we page until a batch comes back short to guarantee nothing is missed.
-async function fetchAllClients() {
-  const PAGE = 5000;
-  let all = [];
-  let skip = 0;
-  while (true) {
-    const batch = await base44.entities.Client.list("company_name", PAGE, skip);
-    all = all.concat(batch);
-    if (batch.length < PAGE) break;
-    skip += PAGE;
-  }
-  return all;
-}
 
 function getClients() {
   if (_clientCache) return Promise.resolve(_clientCache);
