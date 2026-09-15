@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,10 +52,14 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
       assigned_to: "",
       address: "",
       status: "Scheduled",
+      closes_shop: true,
       ...(appointment || {}),
     };
   });
 
+  // Tracks whether the user manually toggled "Closes Shop" — when false,
+  // changing the appointment type auto-updates closes_shop for on-site types.
+  const closesShopTouched = useRef(false);
   const [saving, setSaving] = useState(false);
   const [client, setClient] = useState(null);
   const [users, setUsers] = useState([]);
@@ -141,13 +145,32 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
                 { label: "Shop", icon: "🛒" },
                 { label: "Remote", icon: "💻" },
               ].map(({ label, icon }) => (
-                <button key={label} onClick={() => set("appointment_type", label)}
+                <button key={label} onClick={() => {
+                  set("appointment_type", label);
+                  if (!closesShopTouched.current) {
+                    set("closes_shop", label === "Residential Site" || label === "Business Site");
+                  }
+                }}
                   className={`py-2 rounded-lg border text-sm font-medium transition-colors ${form.appointment_type === label ? TYPE_COLORS[label] : "bg-background border-border text-muted-foreground hover:text-foreground"}`}>
                   {icon} {label}
                 </button>
               ))}
             </div>
           </div>
+
+          {/* Closes Shop toggle */}
+          <label className="flex items-center gap-2.5 p-2.5 bg-muted/50 border border-border rounded-lg cursor-pointer hover:bg-muted">
+            <input
+              type="checkbox"
+              checked={!!form.closes_shop}
+              onChange={e => { closesShopTouched.current = true; set("closes_shop", e.target.checked); }}
+              className="rounded w-4 h-4"
+            />
+            <div>
+              <p className="text-sm text-foreground font-medium">Closes Shop</p>
+              <p className="text-xs text-muted-foreground">Mark the shop as closed during this appointment — AI auto-replies to clients asking about visits or collections</p>
+            </div>
+          </label>
 
           {/* Title */}
           <div>

@@ -46,6 +46,12 @@
       "type": "string",
       "title": "Address"
     },
+    "closes_shop": {
+      "type": "boolean",
+      "title": "Closes Shop",
+      "description": "Mark the shop as closed during this appointment \u2014 triggers AI auto-replies to clients asking about visits or collections",
+      "default": false
+    },
     "reminder_sent": {
       "type": "boolean",
       "title": "Reminder Sent",

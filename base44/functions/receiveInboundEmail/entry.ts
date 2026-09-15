@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { Webhook } from 'npm:svix@1';
+import { waitUntil } from "base44:runtime";
+import { handleShopClosureAutoReply } from "../../shared/shopClosure.ts";
 
 /**
  * Inbound Email Webhook Handler (Resend)
@@ -210,6 +212,8 @@ Deno.serve(async (req) => {
           `/tickets/${ticket.id}`, 'Ticket', ticket.id
         );
 
+        // Shop closure AI auto-reply
+        waitUntil(handleShopClosureAutoReply(base44, { message: `${subject} ${emailBody}`, fromEmail: senderEmail, client_id: ticket.client_id }));
         return Response.json({ routed: 'ticket_by_number', ticket_id: ticket.id });
       }
     }
@@ -330,6 +334,8 @@ Deno.serve(async (req) => {
           `/tickets/${ticket.id}`, 'Ticket', ticket.id
         );
 
+        // Shop closure AI auto-reply
+        waitUntil(handleShopClosureAutoReply(base44, { message: `${subject} ${emailBody}`, fromEmail: senderEmail, client_id: matchedClient.id, client_name: matchedClient.company_name }));
         return Response.json({ routed: 'ticket_by_client_single_open', ticket_id: ticket.id, client_id: matchedClient.id, match_method: matchMethod });
 
       } else {
@@ -357,6 +363,8 @@ Deno.serve(async (req) => {
           `/clients/${matchedClient.id}`, 'Client', matchedClient.id
         );
 
+        // Shop closure AI auto-reply
+        waitUntil(handleShopClosureAutoReply(base44, { message: `${subject} ${emailBody}`, fromEmail: senderEmail, client_id: matchedClient.id, client_name: matchedClient.company_name }));
         return Response.json({ routed: 'client_comms', client_id: matchedClient.id, open_tickets: openTickets.length, match_method: matchMethod });
       }
     }
@@ -383,6 +391,8 @@ Deno.serve(async (req) => {
       `/clients/${unknownClient.id}`, 'Client', unknownClient.id
     );
 
+    // Shop closure AI auto-reply
+    waitUntil(handleShopClosureAutoReply(base44, { message: `${subject} ${emailBody}`, fromEmail: senderEmail }));
     return Response.json({ routed: 'unknown_client', client_id: unknownClient.id, from: senderEmail });
 
   } catch (error) {
