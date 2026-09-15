@@ -22,10 +22,25 @@ export function getClientDisplayName(client) {
 let _clientCache = null;
 let _clientCachePromise = null;
 
+// Paginates through ALL clients — the SDK caps each request at 5,000 records,
+// so we page until a batch comes back short to guarantee nothing is missed.
+async function fetchAllClients() {
+  const PAGE = 5000;
+  let all = [];
+  let skip = 0;
+  while (true) {
+    const batch = await base44.entities.Client.list("company_name", PAGE, skip);
+    all = all.concat(batch);
+    if (batch.length < PAGE) break;
+    skip += PAGE;
+  }
+  return all;
+}
+
 function getClients() {
   if (_clientCache) return Promise.resolve(_clientCache);
   if (_clientCachePromise) return _clientCachePromise;
-  _clientCachePromise = base44.entities.Client.list("company_name", 10000)
+  _clientCachePromise = fetchAllClients()
     .then(data => { _clientCache = data; _clientCachePromise = null; return data; })
     .catch(err => { _clientCachePromise = null; throw err; });
   return _clientCachePromise;
