@@ -16,7 +16,42 @@ function formatDate(d: Date): string {
   return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/London" });
 }
 
+// Checks whether an appointment's time range overlaps with normal working
+// hours on its start day. Closures outside working hours (evenings, weekends,
+// non-working days) don't trigger auto-replies — the shop would be closed anyway.
+function isWithinWorkingHours(appt: any, workingHours: any[]): boolean {
+  if (!workingHours || workingHours.length === 0) return true; // no config → assume within hours
+  const whMap: Record<number, any> = {};
+  workingHours.forEach((w) => { whMap[w.day_of_week] = w; });
+
+  const start = new Date(appt.start_time);
+  const end = new Date(appt.end_time);
+
+  // Convert to London time to get the correct day-of-week and clock time
+  const startLondonStr = start.toLocaleString("sv-SE", { timeZone: "Europe/London", hour12: false });
+  const startLondon = new Date(startLondonStr);
+  const startDow = startLondon.getDay();
+  const startMins = startLondon.getHours() * 60 + startLondon.getMinutes();
+
+  const wh = whMap[startDow];
+  if (!wh || !wh.is_working_day || !wh.start_time || !wh.end_time) return false;
+
+  const [wsH, wsM] = wh.start_time.split(":").map(Number);
+  const [weH, weM] = wh.end_time.split(":").map(Number);
+  const workStart = wsH * 60 + wsM;
+  const workEnd = weH * 60 + weM;
+
+  const endLondonStr = end.toLocaleString("sv-SE", { timeZone: "Europe/London", hour12: false });
+  const endLondon = new Date(endLondonStr);
+  const isSameDay = startLondon.toDateString() === endLondon.toDateString();
+  const endMins = isSameDay ? endLondon.getHours() * 60 + endLondon.getMinutes() : 24 * 60;
+
+  // Overlap: appointment starts before work ends and ends after work starts
+  return startMins < workEnd && endMins > workStart;
+}
+
 // Returns active or upcoming shop-closure info, or null if shop is open.
+// Only considers closures that fall within normal working hours.
 export async function getShopClosureStatus(base44: any): Promise<{ status: string; message: string; appointment?: any } | null> {
   const now = new Date();
   let appointments: any[] = [];
@@ -27,13 +62,21 @@ export async function getShopClosureStatus(base44: any): Promise<{ status: strin
     return null;
   }
 
+  let workingHours: any[] = [];
+  try {
+    workingHours = await base44.entities.WorkingHours.list();
+  } catch (e) {
+    console.warn("[shopClosure] Failed to load working hours:", e.message);
+  }
+
   const closures = appointments.filter(
     (a) =>
       a.closes_shop === true &&
       a.status !== "Cancelled" &&
       a.start_time &&
       a.end_time &&
-      new Date(a.end_time) >= now
+      new Date(a.end_time) >= now &&
+      isWithinWorkingHours(a, workingHours)
   );
 
   // Active closure overlapping now
