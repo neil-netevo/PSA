@@ -362,9 +362,9 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                 <Download className="h-4 w-4 mr-1" /> Download PDF
               </Button>
             )}
-            {!isTemplate && invoice?.id && !isPaid && form.status === "Draft" && (
+            {!isTemplate && invoice?.id && !isPaid && (
               <Button variant="outline" onClick={() => setShowEmailModal(true)} className="border-blue-600 text-blue-600 hover:bg-blue-50">
-                <Mail className="h-4 w-4 mr-1" /> Send & Mark Sent
+                <Mail className="h-4 w-4 mr-1" /> Send Email
               </Button>
             )}
             {!isTemplate && invoice?.id && (
