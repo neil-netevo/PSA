@@ -20,7 +20,6 @@ import AssignToField from "@/components/tickets/AssignToField";
 import AssetFormModal from "@/components/assets/AssetFormModal";
 import IntakeFormViewer from "@/components/tickets/IntakeFormViewer";
 import IntakeFormModal from "@/components/tickets/IntakeFormModal";
-import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
 import { Link2 } from "lucide-react";
 import VaultPanel from "@/components/vault/VaultPanel";
@@ -1275,7 +1274,7 @@ export default function TicketDetail() {
   const [showMoreBtn, setShowMoreBtn] = useState(false);
   const [showIntakeModal, setShowIntakeModal] = useState(false);
   const [intakeFormKey, setIntakeFormKey] = useState(0);
-  const [editInvoice, setEditInvoice] = useState(null);
+
   const [allClients, setAllClients] = useState([]);
   const [showLinkInvoice, setShowLinkInvoice] = useState(false);
   const [linkableInvoices, setLinkableInvoices] = useState([]);
@@ -1549,7 +1548,7 @@ export default function TicketDetail() {
     });
     setLinkedInvoices(prev => [...prev, inv]);
     setCreatingInvoice(false);
-    setEditInvoice(inv);
+    navigate(`/invoices/${inv.id}`);
   };
 
   const linkExistingInvoice = async (invoiceId) => {
@@ -1640,7 +1639,7 @@ export default function TicketDetail() {
               setClient(c => ({ ...c, ...updates }));
             }
           }}
-          onOpenInvoice={(inv) => setEditInvoice(inv)}
+          onOpenInvoice={(inv) => navigate(`/invoices/${inv.id}`)}
           onOpenAsset={(a) => { setSidebarAsset(a); setShowAssetModal(true); }}
           onAssignClient={async (c) => {
             setClient(c);
@@ -1736,7 +1735,7 @@ export default function TicketDetail() {
               {linkedInvoices.map(inv => (
                 <button
                   key={inv.id}
-                  onClick={() => setEditInvoice(inv)}
+                  onClick={() => navigate(`/invoices/${inv.id}`)}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 text-xs font-medium transition-colors flex-shrink-0"
                   title={`View Invoice #${inv.invoice_number}${inv.emailed ? (inv.emailed_at ? ` · Emailed ${new Date(inv.emailed_at).toLocaleString("en-GB")}` : " · Emailed") : ""}`}
                 >
@@ -2101,19 +2100,6 @@ export default function TicketDetail() {
           onSaved={() => {
             setShowIntakeModal(false);
             setIntakeFormKey(k => k + 1);
-          }}
-        />
-      )}
-
-      {editInvoice && (
-        <InvoiceFormModal
-          invoice={editInvoice}
-          client_id={editInvoice.client_id}
-          clients={allClients}
-          onClose={() => setEditInvoice(null)}
-          onSave={() => {
-            setEditInvoice(null);
-            base44.entities.Invoice.filter({ ticket_id: id }).then(setLinkedInvoices);
           }}
         />
       )}
