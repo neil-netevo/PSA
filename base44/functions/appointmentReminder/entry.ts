@@ -92,6 +92,10 @@ ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
           const hour = parseInt(formatter.format(now).split(',')[1].trim().split(':')[0], 10);
 
           if (apptDate === todayDate && hour >= 8 && hour < 9) {
+            // Mark sent FIRST, before sending, so overlapping/next runs cannot
+            // re-send the same morning note (this runs every 5 minutes).
+            await base44.asServiceRole.entities.Appointment.update(appt.id, { client_morning_note_sent: true });
+
             // Get client details
             const clients = await base44.asServiceRole.entities.Client.filter({ id: appt.client_id });
             const client = clients[0];
@@ -141,15 +145,14 @@ ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
                 direction: 'Outbound',
                 channel: client.mobile ? 'SMS' : 'Email',
                 subject: `Appointment Reminder — Today at ${apptTimeStr}`,
-                body: message,
+                body: smsMessage,
                 sent_at: now.toISOString(),
                 sent_by: 'System',
                 source: client.mobile ? 'Auto - SMS' : 'Auto - Email',
-                related_entity_type: 'None',
+                related_entity_type: 'Appointment',
                 related_entity_id: appt.id,
               }).catch(() => {});
 
-              await base44.asServiceRole.entities.Appointment.update(appt.id, { client_morning_note_sent: true });
               clientNotesCount++;
             }
           }
