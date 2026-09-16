@@ -279,10 +279,22 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
                 <Mail className="h-3 w-3" />{displayEmail}
               </a>
             )}
-            {(client.address_line1 || client.city) && (
+            {(client.address_line1 || client.city || client.postcode) && (
               <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
                 <MapPin className="h-3 w-3 mt-0.5 flex-shrink-0" />
-                <span>{[client.address_line1, client.city, client.postcode].filter(Boolean).join(", ")}</span>
+                <span>
+                  {[client.address_line1, client.city].filter(Boolean).join(", ")}
+                  {client.postcode && (
+                    <>
+                      {(client.address_line1 || client.city) && ", "}
+                      <span
+                        className="cursor-pointer underline decoration-dotted hover:text-blue-500"
+                        title="Double-click to open in Google Maps"
+                        onDoubleClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(client.postcode)}`, "_blank")}
+                      >{client.postcode}</span>
+                    </>
+                  )}
+                </span>
               </div>
             )}
             <div className="pt-1">
