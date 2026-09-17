@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import BulkAmendStatusModal from "@/components/invoices/BulkAmendStatusModal";
 
-export default function AgedDebtors({ range = null }) {
+export default function AgedDebtors({ range = null, periodLabel = null }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [data, setData] = useState([]);
@@ -129,6 +129,7 @@ export default function AgedDebtors({ range = null }) {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-2xl font-bold text-foreground">Aged Debtors Report</h1>
+        {periodLabel && <span className="text-xs px-3 py-1 rounded-full bg-muted text-muted-foreground">{periodLabel}</span>}
       </div>
 
       <div className="grid grid-cols-4 gap-4">

@@ -1394,7 +1394,7 @@ export default function Reports() {
         );
       })()}
 
-      {!tabLoading && tab === "debtors" && <AgedDebtorsReport range={range} />}
+      {!tabLoading && tab === "debtors" && <AgedDebtorsReport range={range} periodLabel={PERIODS.find(p => p.value === period)?.label} />}
 
       {!tabLoading && tab === "writeoffs" && <WriteoffReport />}
 
