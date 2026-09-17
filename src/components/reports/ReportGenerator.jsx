@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Download, Eye, Settings, Copy, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReportTemplateBuilder from "@/components/reports/ReportTemplateBuilder";
+import { fetchAll } from "@/lib/fetchAll";
 
 export default function ReportGenerator() {
   const [templates, setTemplates] = useState([]);
@@ -31,7 +32,7 @@ export default function ReportGenerator() {
         setLoading(false);
         return;
       }
-      let data = await entity.list("-updated_date", 1000);
+      let data = await fetchAll(template.data_source, "-updated_date");
       
       // Apply filters if any
       if (template.filters && template.filters.length > 0) {

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { AlertCircle, TrendingDown } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { fetchAll } from "@/lib/fetchAll";
 
 const PERIODS = [
   { label: "Last Month", value: "lastmonth" },
@@ -54,8 +55,8 @@ export default function WriteoffReport() {
 
   useEffect(() => {
     Promise.all([
-      base44.entities.Invoice.list("-invoice_date", 5000),
-      base44.entities.Client.list("-company_name", 5000),
+      fetchAll("Invoice", "-invoice_date"),
+      fetchAll("Client", "-company_name"),
     ]).then(([inv, cl]) => {
       setInvoices(inv);
       setClients(cl);

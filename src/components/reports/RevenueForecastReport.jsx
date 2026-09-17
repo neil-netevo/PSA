@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { TrendingUp, RefreshCw, FileText, AlertCircle, Calendar } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid, Legend } from "recharts";
+import { fetchAllFilter } from "@/lib/fetchAll";
 
 const tooltipStyle = { background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" };
 const tickStyle = { fill: "hsl(215 16% 47%)", fontSize: 11 };
@@ -17,8 +18,8 @@ export default function RevenueForecastReport({ invoices = [], contracts = [], s
 
   useEffect(() => {
     Promise.all([
-      base44.entities.RecurringSchedule.filter({ is_active: true }),
-      base44.entities.Invoice.filter({ source_type: "Recurring" }),
+      fetchAllFilter("RecurringSchedule", { is_active: true }),
+      fetchAllFilter("Invoice", { source_type: "Recurring" }),
     ]).then(([scheds, recInvs]) => {
       setSchedules(scheds.filter(s => s.reference_entity_type === "Invoice"));
       setRecurringInvoices(recInvs);

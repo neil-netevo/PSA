@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { RefreshCw, TrendingUp, AlertCircle, Calendar, DollarSign } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from "recharts";
+import { fetchAll, fetchAllFilter } from "@/lib/fetchAll";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 const tooltipStyle = { background: "hsl(0 0% 100%)", border: "1px solid hsl(214 32% 85%)", borderRadius: 8, color: "#333" };
@@ -29,9 +30,9 @@ export default function RecurringRevenueReport({ contracts = [], clients = [] })
 
   useEffect(() => {
     Promise.all([
-      base44.entities.Invoice.filter({ is_recurring: true }),
-      base44.entities.Invoice.filter({ source_type: "Recurring" }),
-      base44.entities.RecurringSchedule.list(),
+      fetchAllFilter("Invoice", { is_recurring: true }),
+      fetchAllFilter("Invoice", { source_type: "Recurring" }),
+      fetchAll("RecurringSchedule"),
     ]).then(([recInv, srcInv, schedules]) => {
       // Deduplicate
       const seen = new Set();

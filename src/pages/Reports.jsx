@@ -18,6 +18,7 @@ import ScheduledReportsTab from "@/components/reports/ScheduledReportsTab";
 import CancelledInvoicesReport from "@/components/reports/CancelledInvoicesReport";
 import ActivityReport from "@/components/reports/ActivityReport";
 import BusinessStatusReport from "@/components/reports/BusinessStatusReport";
+import { fetchAll } from "@/lib/fetchAll";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -149,16 +150,16 @@ export default function Reports() {
   };
 
   const LOADERS = {
-    invoices:  () => base44.entities.Invoice.list("-invoice_date", 5000),
-    sales:     () => base44.entities.Sale.list("-created_date", 5000),
-    tickets:   () => base44.entities.Ticket.list("-created_date", 5000),
-    contracts: () => base44.entities.Contract.list("-updated_date", 5000),
-    expenses:  () => base44.entities.Expense.list("-expense_date", 5000),
-    clients:   () => base44.entities.Client.list("-company_name", 5000),
-    products:  () => base44.entities.Product.list("-name", 5000),
-    categories:  () => base44.entities.ProductCategory.list("-name", 5000),
-    partsorders: () => base44.entities.PartsOrder.list("-ordered_date", 5000),
-    quotes:     () => base44.entities.Quote.list("-quote_date", 5000),
+    invoices:  () => fetchAll("Invoice", "-invoice_date"),
+    sales:     () => fetchAll("Sale", "-created_date"),
+    tickets:   () => fetchAll("Ticket", "-created_date"),
+    contracts: () => fetchAll("Contract", "-updated_date"),
+    expenses:  () => fetchAll("Expense", "-expense_date"),
+    clients:   () => fetchAll("Client", "-company_name"),
+    products:  () => fetchAll("Product", "-name"),
+    categories:  () => fetchAll("ProductCategory", "-name"),
+    partsorders: () => fetchAll("PartsOrder", "-ordered_date"),
+    quotes:     () => fetchAll("Quote", "-quote_date"),
   };
 
   const SETTERS = {

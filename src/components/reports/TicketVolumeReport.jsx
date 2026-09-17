@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { Ticket } from "lucide-react";
+import { fetchAll } from "@/lib/fetchAll";
 
 const GRANULARITIES = [
   { key: "hour", label: "By Hour" },
@@ -37,7 +38,7 @@ export default function TicketVolumeReport() {
   useEffect(() => {
     (async () => {
       setLoading(true);
-      const all = await base44.entities.Ticket.list("-created_date", 5000);
+      const all = await fetchAll("Ticket", "-created_date");
       setTickets(all);
       setLoading(false);
     })();

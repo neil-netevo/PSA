@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Shield, RefreshCw, HardDrive, Cpu, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { fetchAll } from "@/lib/fetchAll";
 
 function formatBytes(bytes) {
   if (!bytes) return "0 B";
@@ -41,8 +42,8 @@ export default function AcronisReport() {
   const load = async () => {
     setLoading(true);
     const [recs, cls] = await Promise.all([
-      base44.entities.AcronisClient.list(),
-      base44.entities.Client.list()
+      fetchAll("AcronisClient"),
+      fetchAll("Client", "-company_name")
     ]);
     setRecords(recs);
     setClients(cls);

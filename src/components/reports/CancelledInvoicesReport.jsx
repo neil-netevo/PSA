@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { formatDate } from "@/lib/utils";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { fetchAll, fetchAllFilter } from "@/lib/fetchAll";
 
 export default function CancelledInvoicesReport() {
   const navigate = useNavigate();
@@ -14,8 +15,8 @@ export default function CancelledInvoicesReport() {
 
   useEffect(() => {
     Promise.all([
-      base44.entities.Invoice.filter({ status: "Cancelled" }, "-invoice_date", 2000),
-      base44.entities.Client.list("company_name", 5000),
+      fetchAllFilter("Invoice", { status: "Cancelled" }, "-invoice_date"),
+      fetchAll("Client", "company_name"),
     ]).then(([invs, cls]) => {
       setInvoices(invs);
       const map = {};

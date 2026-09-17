@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Building2, Search, Loader2, CheckCircle2, XCircle, RefreshCw, ChevronDown, ChevronRight, Users, PoundSterling, UserCheck, AlertTriangle, ExternalLink } from "lucide-react";
+import { fetchAll } from "@/lib/fetchAll";
 
 export default function BusinessStatusReport() {
   const navigate = useNavigate();
@@ -18,7 +19,7 @@ export default function BusinessStatusReport() {
     setLoading(true);
     try {
       const [allClients, allChecks] = await Promise.all([
-        base44.entities.Client.list(),
+        fetchAll("Client", "-company_name"),
         base44.entities.BusinessCheck.list("-last_checked", 500),
       ]);
       // Only business-type clients (Business or Both), exclude walk-in/till registers
