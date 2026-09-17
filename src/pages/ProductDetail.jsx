@@ -444,7 +444,7 @@ export default function ProductDetail() {
                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Billing Period <span className="text-muted-foreground/60">(subscriptions/services)</span></label>
                      <select value={product.billing_period || ""} onChange={e => setProduct(p => ({ ...p, billing_period: e.target.value || null }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5 h-8">
                        <option value="">— None —</option>
-                       {["Daily", "Weekly", "Monthly", "Annually"].map(p => <option key={p}>{p}</option>)}
+                       {["Per Hour", "Daily", "Weekly", "Monthly", "Annually"].map(p => <option key={p}>{p}</option>)}
                      </select>
                    </div>
                   </div>

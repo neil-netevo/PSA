@@ -57,6 +57,7 @@
       "type": "string",
       "title": "Billing Period",
       "enum": [
+        "Per Hour",
         "Daily",
         "Weekly",
         "Monthly",
