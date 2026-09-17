@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import BulkAmendStatusModal from "@/components/invoices/BulkAmendStatusModal";
+import { fetchAllInvoices } from "@/lib/fetchAllInvoices";
+import { fetchAllClients } from "@/lib/fetchAllClients";
 
 export default function AgedDebtors({ range = null, periodLabel = null }) {
   const navigate = useNavigate();
@@ -36,8 +38,8 @@ export default function AgedDebtors({ range = null, periodLabel = null }) {
     setLoading(true);
     try {
       const [allClients, allInvoices] = await Promise.all([
-        base44.entities.Client.list("-updated_date", 5000),
-        base44.entities.Invoice.list("-updated_date", 5000),
+        fetchAllClients(),
+        fetchAllInvoices(),
       ]);
 
       const isWriteOff = (status) => {
