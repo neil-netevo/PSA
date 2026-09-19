@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ClipboardList, Package, Search, CheckCircle2, Loader2, AlertTriangle, Download, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
+import { ClipboardList, Package, Search, CheckCircle2, Loader2, AlertTriangle, Download, RefreshCw, ExternalLink } from "lucide-react";
+import ResizableTh from "@/components/shared/ResizableTh";
+import StockTakeColumnConfig, { loadColumns, saveColumns } from "./StockTakeColumnConfig";
 
 export default function StockTake() {
-  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,6 +19,18 @@ export default function StockTake() {
   const [showDiffsOnly, setShowDiffsOnly] = useState(false);
   const [sessionStarted, setSessionStarted] = useState(false);
   const inputRefs = useRef({});
+  const [columns, setColumns] = useState(loadColumns);
+
+  const updateColumnWidth = (id, width) => {
+    const next = columns.map(c => c.id === id ? { ...c, width } : c);
+    setColumns(next);
+    saveColumns(next);
+  };
+
+  const openProduct = (p) => {
+    // Open in a new tab so the stock take list (scroll position + counts) is preserved
+    window.open(`/products/${p.id}`, "_blank", "noopener,noreferrer");
+  };
 
   const load = async () => {
     setLoading(true);
@@ -191,6 +203,7 @@ export default function StockTake() {
             <input type="checkbox" checked={showDiffsOnly} onChange={e => setShowDiffsOnly(e.target.checked)} className="rounded" />
             Discrepancies only
           </label>
+          <StockTakeColumnConfig columns={columns} onChange={setColumns} />
           <Button variant="outline" size="sm" className="gap-1.5" onClick={exportCSV}>
             <Download className="h-3.5 w-3.5" /> Export CSV
           </Button>
@@ -208,23 +221,35 @@ export default function StockTake() {
       {/* Table */}
       <div className="flex-1 overflow-auto">
         <div className="bg-card border border-border rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm table-fixed">
+            <colgroup>
+              {columns.filter(c => !c.hidden).map(c => (
+                <col key={c.id} style={{ width: c.width }} />
+              ))}
+            </colgroup>
             <thead className="bg-muted sticky top-0 z-10">
               <tr className="border-b border-border">
-                <th className="text-left px-4 py-2.5 font-semibold text-xs text-muted-foreground">Product</th>
-                <th className="text-left px-3 py-2.5 font-semibold text-xs text-muted-foreground w-28">SKU</th>
-                <th className="text-left px-3 py-2.5 font-semibold text-xs text-muted-foreground w-28">Category</th>
-                <th className="text-left px-3 py-2.5 font-semibold text-xs text-muted-foreground w-20">Location</th>
-                <th className="text-center px-3 py-2.5 font-semibold text-xs text-muted-foreground w-24">System Qty</th>
-                <th className="text-center px-3 py-2.5 font-semibold text-xs text-blue-600 w-32">Counted Qty</th>
-                <th className="text-center px-3 py-2.5 font-semibold text-xs text-muted-foreground w-24">Variance</th>
+                {columns.filter(c => !c.hidden).map(c => {
+                  const isCounted = c.id === "counted";
+                  const align = ["system_qty", "counted", "variance"].includes(c.id) ? "text-center" : "text-left";
+                  return (
+                    <ResizableTh
+                      key={c.id}
+                      width={c.width}
+                      onWidthChange={w => updateColumnWidth(c.id, w)}
+                      className={`${align} font-semibold text-xs ${isCounted ? "text-blue-600" : "text-muted-foreground"}`}
+                    >
+                      {c.label}
+                    </ResizableTh>
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {loading ? (
-                <tr><td colSpan={7} className="text-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></td></tr>
+                <tr><td colSpan={columns.filter(c => !c.hidden).length} className="text-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></td></tr>
               ) : filtered.length === 0 ? (
-                <tr><td colSpan={7} className="text-center py-12 text-muted-foreground">No products match your filters</td></tr>
+                <tr><td colSpan={columns.filter(c => !c.hidden).length} className="text-center py-12 text-muted-foreground">No products match your filters</td></tr>
               ) : filtered.map((p, idx) => {
                 const systemQty = p.stock_quantity || 0;
                 const counted = counts[p.id];
@@ -235,50 +260,77 @@ export default function StockTake() {
 
                 return (
                   <tr key={p.id} className={`hover:bg-muted/30 transition-colors ${hasDiscrepancy ? "bg-amber-50/50 dark:bg-amber-900/10" : ""}`}>
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        {p.photo_url ? (
-                          <img src={p.photo_url} alt="" className="h-8 w-8 object-cover rounded border border-border flex-shrink-0 bg-white"
-                            onError={e => e.target.style.display = "none"} />
-                        ) : (
-                          <div className="h-8 w-8 bg-muted rounded border border-border flex items-center justify-center flex-shrink-0">
-                            <Package className="h-4 w-4 text-muted-foreground/40" />
-                          </div>
-                        )}
-                        <span className="font-medium truncate max-w-[200px]"
-                          onDoubleClick={() => navigate(`/products/${p.id}`)}
-                          title="Double-click to open product"
-                          style={{ cursor: "pointer" }}>{p.name}</span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5 text-xs text-muted-foreground font-mono">{p.sku || "—"}</td>
-                    <td className="px-3 py-2.5 text-xs text-muted-foreground">{getCatName(p.category_id)}</td>
-                    <td className="px-3 py-2.5 text-xs text-muted-foreground">{p.location || "—"}</td>
-                    <td className="px-3 py-2.5 text-center font-semibold text-muted-foreground">{systemQty}</td>
-                    <td className="px-3 py-2.5">
-                      <Input
-                        ref={el => { if (el) inputRefs.current[p.id] = el; }}
-                        type="number"
-                        min={0}
-                        value={counted ?? ""}
-                        onChange={e => setCount(p.id, e.target.value)}
-                        onKeyDown={e => handleKeyDown(e, idx)}
-                        placeholder="Enter count"
-                        className={`h-8 text-center text-sm font-semibold ${hasDiscrepancy ? "border-amber-400 focus-visible:ring-amber-400" : hasCounted ? "border-green-400 focus-visible:ring-green-400" : ""}`}
-                      />
-                    </td>
-                    <td className="px-3 py-2.5 text-center">
-                      {variance !== null ? (
-                        <span className={`font-bold text-sm ${variance < 0 ? "text-red-600" : variance > 0 ? "text-green-600" : "text-muted-foreground"}`}>
-                          {variance > 0 ? "+" : ""}{variance}
-                          {hasDiscrepancy && (
-                            <AlertTriangle className="inline h-3.5 w-3.5 ml-1 text-amber-500" />
-                          )}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">—</span>
-                      )}
-                    </td>
+                    {columns.filter(c => !c.hidden).map(c => {
+                      const cellBase = "px-3 py-2.5 overflow-hidden";
+                      switch (c.id) {
+                        case "product":
+                          return (
+                            <td key={c.id} className={`${cellBase}`}>
+                              <div className="flex items-center gap-2 min-w-0">
+                                {p.photo_url ? (
+                                  <img src={p.photo_url} alt="" className="h-8 w-8 object-cover rounded border border-border flex-shrink-0 bg-white"
+                                    onError={e => e.target.style.display = "none"} />
+                                ) : (
+                                  <div className="h-8 w-8 bg-muted rounded border border-border flex items-center justify-center flex-shrink-0">
+                                    <Package className="h-4 w-4 text-muted-foreground/40" />
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1 cursor-pointer" onDoubleClick={() => openProduct(p)} title="Double-click to open product in a new tab">
+                                  <div className="flex items-center gap-1">
+                                    <span className="font-medium truncate">{p.name}</span>
+                                    <ExternalLink className="h-3 w-3 text-muted-foreground/50 flex-shrink-0" />
+                                  </div>
+                                  {p.short_description ? (
+                                    <div className="text-xs text-muted-foreground truncate">{p.short_description}</div>
+                                  ) : p.description ? (
+                                    <div className="text-xs text-muted-foreground truncate" dangerouslySetInnerHTML={{ __html: p.description }} />
+                                  ) : null}
+                                </div>
+                              </div>
+                            </td>
+                          );
+                        case "sku":
+                          return <td key={c.id} className={`${cellBase} text-xs text-muted-foreground font-mono truncate`}>{p.sku || "—"}</td>;
+                        case "category":
+                          return <td key={c.id} className={`${cellBase} text-xs text-muted-foreground truncate`}>{getCatName(p.category_id)}</td>;
+                        case "location":
+                          return <td key={c.id} className={`${cellBase} text-xs text-muted-foreground truncate`}>{p.location || "—"}</td>;
+                        case "system_qty":
+                          return <td key={c.id} className={`${cellBase} text-center font-semibold text-muted-foreground`}>{systemQty}</td>;
+                        case "counted":
+                          return (
+                            <td key={c.id} className={cellBase}>
+                              <Input
+                                ref={el => { if (el) inputRefs.current[p.id] = el; }}
+                                type="number"
+                                min={0}
+                                value={counted ?? ""}
+                                onChange={e => setCount(p.id, e.target.value)}
+                                onKeyDown={e => handleKeyDown(e, idx)}
+                                placeholder="Enter count"
+                                className={`h-8 text-center text-sm font-semibold ${hasDiscrepancy ? "border-amber-400 focus-visible:ring-amber-400" : hasCounted ? "border-green-400 focus-visible:ring-green-400" : ""}`}
+                              />
+                            </td>
+                          );
+                        case "variance":
+                          return (
+                            <td key={c.id} className={`${cellBase} text-center`}>
+                              {variance !== null ? (
+                                <span className={`font-bold text-sm ${variance < 0 ? "text-red-600" : variance > 0 ? "text-green-600" : "text-muted-foreground"}`}>
+                                  {variance > 0 ? "+" : ""}{variance}
+                                  {hasDiscrepancy && (
+                                    <AlertTriangle className="inline h-3.5 w-3.5 ml-1 text-amber-500" />
+                                  )}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground text-xs">—</span>
+                              )}
+                            </td>
+                          );
+                        default:
+                          return null;
+                      }
+                    })}
                   </tr>
                 );
               })}
