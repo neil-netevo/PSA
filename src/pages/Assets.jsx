@@ -232,6 +232,7 @@ export default function Assets() {
       if (rmmFilter === "All") return true;
       const node = a.rmm_node_id ? getRmmNode(a.rmm_node_id) : null;
       if (rmmFilter === "No RMM") return !node;
+      if (rmmFilter === "All RMM") return !!node;
       if (!node) return false;
       if (rmmFilter === "Online") return node.status === "Online" && !(node.alerts_count > 0);
       if (rmmFilter === "Warning") return node.status === "Warning" || (node.status === "Online" && node.alerts_count > 0);
@@ -430,7 +431,8 @@ export default function Assets() {
            {["All", "Active", "Inactive", "In Repair", "Retired", "Lost/Stolen"].map(s => <option key={s}>{s}</option>)}
          </select>
          <select value={rmmFilter} onChange={e => setRmmFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
-           <option value="All">All RMM</option>
+           <option value="All">All</option>
+           <option value="All RMM">Has RMM</option>
            <option value="Online">RMM: Online</option>
            <option value="Warning">RMM: Warning</option>
            <option value="Critical">RMM: Critical/Offline</option>
