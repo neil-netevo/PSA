@@ -321,10 +321,16 @@ export default function EPOS() {
     };
     const sale = await base44.entities.Sale.create(saleData);
 
+    // Decrement stock for physical products. Track updates so we can refresh the
+    // local product list afterwards — without this, the next sale reads stale
+    // stock_quantity from state and overwrites the previous decrement.
+    const stockUpdates = {};
     for (const item of cart) {
       const prod = products.find(p => p.id === item.product_id);
-      if (prod && prod.product_type !== "Service") {
-        await base44.entities.Product.update(prod.id, { stock_quantity: (prod.stock_quantity || 0) - item.qty });
+      if (prod && prod.product_type !== "Service" && prod.maintain_stock !== false) {
+        const newStock = (prod.stock_quantity || 0) - item.qty;
+        await base44.entities.Product.update(prod.id, { stock_quantity: newStock });
+        stockUpdates[prod.id] = newStock;
       }
       // Create consignment payout record if this is a consignment product
       if (prod && prod.is_consignment && prod.consignment_client_id) {
@@ -351,6 +357,11 @@ export default function EPOS() {
           status: "Pending",
         }).catch(err => console.error("Consignment payout creation failed:", err));
       }
+    }
+
+    // Refresh local product stock so the tiles and any subsequent sale see the decremented values
+    if (Object.keys(stockUpdates).length > 0) {
+      setProducts(prev => prev.map(p => stockUpdates[p.id] !== undefined ? { ...p, stock_quantity: stockUpdates[p.id] } : p));
     }
 
     setSales(prev => [sale, ...prev]);
