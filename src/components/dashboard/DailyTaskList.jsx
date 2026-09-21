@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { Sparkles, RefreshCw, ChevronRight, AlertTriangle, Clock, Wrench, Monitor, PhoneCall, CheckCircle2, Loader2, Star } from "lucide-react";
@@ -25,28 +25,30 @@ const TYPE_ICON = {
   sla:     Clock,
 };
 
-const STORAGE_KEY = "dailyTaskList_cache";
-
-function loadCache() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const { tasks, generatedAt, date } = JSON.parse(raw);
-    // Only restore if it was generated today
-    if (date !== new Date().toISOString().split("T")[0]) return null;
-    return { tasks, generatedAt: new Date(generatedAt) };
-  } catch { return null; }
-}
+const SETTING_KEY = "daily_task_list";
 
 export default function DailyTaskList({ tickets, alerts, nodes, clients, crmTasks }) {
-  const cached = loadCache();
-  const [tasks, setTasks] = useState(cached?.tasks || null);
+  const [tasks, setTasks] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [generatedAt, setGeneratedAt] = useState(cached?.generatedAt || null);
+  const [generatedAt, setGeneratedAt] = useState(null);
   const [error, setError] = useState(null);
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem("dailyTaskList_collapsed") === "true"; } catch { return false; }
   });
+
+  // Load the shared (server-side) task list on mount so it appears on every dashboard until refreshed
+  useEffect(() => {
+    (async () => {
+      try {
+        const existing = await base44.entities.AppSetting.filter({ key: SETTING_KEY });
+        if (existing.length > 0 && existing[0].value) {
+          const parsed = JSON.parse(existing[0].value);
+          setTasks(parsed.tasks || null);
+          setGeneratedAt(parsed.generatedAt ? new Date(parsed.generatedAt) : null);
+        }
+      } catch (e) { console.error("Failed to load shared daily task list", e); }
+    })();
+  }, []);
 
   const toggleCollapsed = () => setCollapsed(v => {
     const next = !v;
@@ -188,11 +190,16 @@ Return JSON in this exact structure:
       const now = new Date();
       setTasks(result);
       setGeneratedAt(now);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        tasks: result,
-        generatedAt: now.toISOString(),
-        date: now.toISOString().split("T")[0],
-      }));
+      // Persist to AppSetting so the same list appears on every dashboard until refreshed
+      try {
+        const payload = JSON.stringify({ tasks: result, generatedAt: now.toISOString() });
+        const existing = await base44.entities.AppSetting.filter({ key: SETTING_KEY });
+        if (existing.length > 0) {
+          await base44.entities.AppSetting.update(existing[0].id, { value: payload });
+        } else {
+          await base44.entities.AppSetting.create({ key: SETTING_KEY, value: payload, category: "dashboard" });
+        }
+      } catch (e) { console.error("Failed to save shared daily task list", e); }
     } catch (e) {
       setError("Failed to generate task list. Please try again.");
       console.error(e);
