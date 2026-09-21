@@ -80,6 +80,8 @@ export default function Assets() {
   const [search, setSearch] = useState(_sf.search || "");
   const [typeFilter, setTypeFilter] = useState(_sf.typeFilter || "All");
   const [statusFilter, setStatusFilter] = useState(_sf.statusFilter || "All");
+  const [rmmFilter, setRmmFilter] = useState(_sf.rmmFilter || "All");
+  const [securityFilter, setSecurityFilter] = useState(_sf.securityFilter || "All");
   const [groupBy, setGroupBy] = useState(_sf.groupBy || "None");
   const [sortField, setSortField] = useState(_sf.sortField || "name");
   const [sortDir, setSortDir] = useState(_sf.sortDir || "asc");
@@ -96,8 +98,8 @@ export default function Assets() {
 
   // Persist asset filters
   useEffect(() => {
-    sessionStorage.setItem("assets_filters", JSON.stringify({ search, typeFilter, statusFilter, groupBy, sortField, sortDir, showRetired }));
-  }, [search, typeFilter, statusFilter, groupBy, sortField, sortDir, showRetired]);
+    sessionStorage.setItem("assets_filters", JSON.stringify({ search, typeFilter, statusFilter, rmmFilter, securityFilter, groupBy, sortField, sortDir, showRetired }));
+  }, [search, typeFilter, statusFilter, rmmFilter, securityFilter, groupBy, sortField, sortDir, showRetired]);
   const clientIdParam = searchParams.get("client_id") || "";
 
   const toggleSelect = (id) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
@@ -138,12 +140,14 @@ export default function Assets() {
     if (c.sortDir) setSortDir(c.sortDir);
     if (c.typeFilter !== undefined) setTypeFilter(c.typeFilter);
     if (c.statusFilter !== undefined) setStatusFilter(c.statusFilter);
+    if (c.rmmFilter !== undefined) setRmmFilter(c.rmmFilter);
+    if (c.securityFilter !== undefined) setSecurityFilter(c.securityFilter);
     if (c.groupBy !== undefined) setGroupBy(c.groupBy);
     if (c.showRetired !== undefined) setShowRetired(c.showRetired);
   };
 
   const handleSaveView = async (name) => {
-    await saveView(name, { sortField, sortDir, typeFilter, statusFilter, groupBy, showRetired });
+    await saveView(name, { sortField, sortDir, typeFilter, statusFilter, rmmFilter, securityFilter, groupBy, showRetired });
   };
 
   const load = () => {
@@ -224,6 +228,23 @@ export default function Assets() {
     })
     .filter(a => typeFilter === "All" || a.asset_type === typeFilter)
     .filter(a => statusFilter === "All" || a.status === statusFilter)
+    .filter(a => {
+      if (rmmFilter === "All") return true;
+      const node = a.rmm_node_id ? getRmmNode(a.rmm_node_id) : null;
+      if (rmmFilter === "No RMM") return !node;
+      if (!node) return false;
+      if (rmmFilter === "Online") return node.status === "Online" && !(node.alerts_count > 0);
+      if (rmmFilter === "Warning") return node.status === "Warning" || (node.status === "Online" && node.alerts_count > 0);
+      if (rmmFilter === "Critical") return node.status === "Critical" || node.status === "Offline";
+      return true;
+    })
+    .filter(a => {
+      if (securityFilter === "All") return true;
+      if (securityFilter === "Managed") return !!a.managed_security;
+      if (securityFilter === "Not Managed") return !a.managed_security;
+      if (securityFilter === "None") return !a.security_software || a.security_software === "None";
+      return a.security_software === securityFilter;
+    })
     .filter(a => showRetired || a.status !== "Retired")
     .sort((a, b) => {
       let av = a[sortField] || ""; let bv = b[sortField] || "";
@@ -297,6 +318,23 @@ export default function Assets() {
           />
         </td>
         <td className={`px-4 ${py}`}>
+          {a.managed_security ? (
+            <span title={`Security: ${a.security_software || "Managed"}`} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border whitespace-nowrap ${a.security_software && a.security_software !== "None" ? "bg-red-500/10 text-red-600 border-red-500/20" : "bg-muted text-muted-foreground border-border"}`}>
+              <Lock className="h-3 w-3" />
+              {a.security_software && a.security_software !== "None" ? (
+                a.security_software === "Threatdown EP" ? "TD-EP" :
+                a.security_software === "Threatdown EDR" ? "TD-EDR" :
+                a.security_software === "Threatdown MDR" ? "TD-MDR" :
+                a.security_software === "Huntress" ? "Hunt" :
+                a.security_software === "Webroot" ? "WR" :
+                a.security_software === "Robo Shadow" ? "RS" : a.security_software
+              ) : "Managed"}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          )}
+        </td>
+        <td className={`px-4 ${py}`}>
           <div className="flex items-center gap-1">
             <div className="flex gap-0.5">
               <ServiceDot enabled={a.is_monitored} label="Monitored" color="blue" />
@@ -305,15 +343,6 @@ export default function Assets() {
               <ServiceDot enabled={a.auto_patching} label="Patching" color="orange" />
               <ServiceDot enabled={a.managed_scripts} label="Scripts" color="purple" />
             </div>
-            {a.security_software && a.security_software !== "None" && (
-              <span title={`Security: ${a.security_software}`} className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-600 border border-red-500/20 whitespace-nowrap">
-                {a.security_software === "Threatdown EP" ? "TD-EP" :
-                 a.security_software === "Threatdown EDR" ? "TD-EDR" :
-                 a.security_software === "Threatdown MDR" ? "TD-MDR" :
-                 a.security_software === "Huntress" ? "Hunt" :
-                 a.security_software === "Webroot" ? "WR" : a.security_software}
-              </span>
-            )}
           </div>
         </td>
         <td className={`px-4 ${py} text-xs text-muted-foreground`}>
@@ -350,7 +379,7 @@ export default function Assets() {
            <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> Export</Button>
            <Button variant="outline" size="sm" onClick={() => { setImportKey(k => k + 1); setShowImport(true); }}><Upload className="h-4 w-4 mr-1" /> Import</Button>
            <ListViewManager
-             currentConfig={{ sortField, sortDir, typeFilter, statusFilter, groupBy, showRetired }}
+             currentConfig={{ sortField, sortDir, typeFilter, statusFilter, rmmFilter, securityFilter, groupBy, showRetired }}
              savedViews={savedViews}
              onApplyView={applyView}
              onSaveView={handleSaveView}
@@ -400,6 +429,25 @@ export default function Assets() {
          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
            {["All", "Active", "Inactive", "In Repair", "Retired", "Lost/Stolen"].map(s => <option key={s}>{s}</option>)}
          </select>
+         <select value={rmmFilter} onChange={e => setRmmFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+           <option value="All">All RMM</option>
+           <option value="Online">RMM: Online</option>
+           <option value="Warning">RMM: Warning</option>
+           <option value="Critical">RMM: Critical/Offline</option>
+           <option value="No RMM">No RMM</option>
+         </select>
+         <select value={securityFilter} onChange={e => setSecurityFilter(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
+           <option value="All">All Security</option>
+           <option value="Managed">Security: Managed</option>
+           <option value="Not Managed">Security: Not Managed</option>
+           <option value="None">Security: None</option>
+           <option value="Threatdown EP">Threatdown EP</option>
+           <option value="Threatdown EDR">Threatdown EDR</option>
+           <option value="Threatdown MDR">Threatdown MDR</option>
+           <option value="Huntress">Huntress</option>
+           <option value="Webroot">Webroot</option>
+           <option value="Robo Shadow">Robo Shadow</option>
+         </select>
          <select value={groupBy} onChange={e => setGroupBy(e.target.value)} className="bg-background border border-input text-foreground text-sm rounded-lg px-3 py-2">
            {["None", "Client", "Type", "Location"].map(g => <option key={g}>Group by: {g}</option>)}
          </select>
@@ -415,7 +463,7 @@ export default function Assets() {
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={toggleAll} className="rounded" /></th>
-              {[["asset_tag", "Tag"], ["name", "Name"], ["asset_type", "Type"], ["client_id", "Client"], ["ip_address", "IP"], ["status", "Status"], ["rmm_node_id", "RMM"], [null, "Services"], ["warranty_expiry", "Warranty"]].map(([f, l]) => (
+              {[["asset_tag", "Tag"], ["name", "Name"], ["asset_type", "Type"], ["client_id", "Client"], ["ip_address", "IP"], ["status", "Status"], ["rmm_node_id", "RMM"], ["security", "Security"], [null, "Services"], ["warranty_expiry", "Warranty"]].map(([f, l]) => (
                 <th key={l} className={`px-4 py-3 text-left text-xs font-medium text-muted-foreground ${f ? "cursor-pointer hover:text-foreground" : ""}`}
                   onClick={() => f && handleSort(f)}>
                   <span className="flex items-center gap-1">{l} {f && <SortIcon field={f} />}</span>
@@ -426,14 +474,14 @@ export default function Assets() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={10} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
+              <tr><td colSpan={11} className="text-center py-12 text-muted-foreground">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={10} className="text-center py-12 text-muted-foreground">No assets found</td></tr>
+              <tr><td colSpan={11} className="text-center py-12 text-muted-foreground">No assets found</td></tr>
             ) : Object.entries(grouped).map(([group, items]) => (
               <>
                 {groupBy !== "None" && (
                   <tr key={`g-${group}`} className="bg-muted/50">
-                    <td colSpan={10} className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                    <td colSpan={11} className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                       {group} ({items.length})
                     </td>
                   </tr>
