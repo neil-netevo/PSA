@@ -1,6 +1,28 @@
 {
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "eod_full_snapshot_6pm_daily",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "operationsRegister",
+            "args": {
+              "mode": "eod",
+              "scheduler_secret": "sk_sched_7f3c9a2e8b1d4e6a5c0f2a8b9d3e1f7c"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  },
   "name": "EOD Full Snapshot (6pm daily)",
-  "description": "Creates a full end-of-day register CSV at 6pm (Mon-Fri). Used as the baseline for hourly difference snapshots.",
   "trigger": {
     "condition": null,
     "config": {
@@ -18,28 +40,7 @@
       "ends_after_count": null
     }
   },
-  "definition": {
-    "document": {
-      "dsl": "1.0.0",
-      "name": "eod_full_snapshot_6pm_daily",
-      "version": "1.0",
-      "namespace": "base44"
-    },
-    "do": [
-      {
-        "run_function": {
-          "call": "invoke_backend_function",
-          "with": {
-            "function_name": "operationsRegister",
-            "args": {
-              "mode": "eod"
-            }
-          },
-          "then": "end"
-        }
-      }
-    ]
-  },
+  "description": "Creates a full end-of-day register CSV at 6pm (Mon-Fri). Used as the baseline for hourly difference snapshots.",
   "x-base44-migrated-from-automation": {
     "legacy_payload_function": "operationsRegister"
   }

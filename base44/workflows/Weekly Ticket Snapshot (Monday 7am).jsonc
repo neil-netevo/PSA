@@ -1,6 +1,27 @@
 {
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "weekly_ticket_snapshot_monday_7am",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "weeklySnapshot",
+            "args": {
+              "scheduler_secret": "sk_sched_7f3c9a2e8b1d4e6a5c0f2a8b9d3e1f7c"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  },
   "name": "Weekly Ticket Snapshot (Monday 7am)",
-  "description": "Every Monday morning, captures a snapshot of all open tickets. Daily work logs use this as a baseline to show what changed during the week.",
   "trigger": {
     "condition": null,
     "config": {
@@ -18,26 +39,7 @@
       "ends_after_count": null
     }
   },
-  "definition": {
-    "document": {
-      "dsl": "1.0.0",
-      "name": "weekly_ticket_snapshot_monday_7am",
-      "version": "1.0",
-      "namespace": "base44"
-    },
-    "do": [
-      {
-        "run_function": {
-          "call": "invoke_backend_function",
-          "with": {
-            "function_name": "weeklySnapshot",
-            "args": {}
-          },
-          "then": "end"
-        }
-      }
-    ]
-  },
+  "description": "Every Monday morning, captures a snapshot of all open tickets. Daily work logs use this as a baseline to show what changed during the week.",
   "x-base44-migrated-from-automation": {
     "legacy_payload_function": "weeklySnapshot"
   }
