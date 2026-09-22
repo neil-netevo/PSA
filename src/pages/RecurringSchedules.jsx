@@ -101,12 +101,13 @@ export default function RecurringSchedules() {
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "—";
   
-  // Returns { exVat, incVat }
+  // Returns { exVat, incVat } — after applying the schedule-level discount
   const calculateAmounts = (s) => {
+    let exVat = 0, incVat = 0;
+    let haveLineItems = false;
     if (s.line_items && s.line_items.length > 0) {
-      let exVat = 0, incVat = 0;
       for (const item of s.line_items) {
-        const qty = item.quantity || 1;
+        const qty = item.quantity || item.qty || 1;
         const unitPrice = item.unit_price || item.sell_price || item.price || 0;
         const lineEx = item.total_price ?? (qty * unitPrice);
         const vatRate = item.vat_rate ?? 20;
@@ -114,14 +115,26 @@ export default function RecurringSchedules() {
         exVat += lineEx;
         incVat += lineInc;
       }
-      if (exVat > 0 || incVat > 0) return { exVat, incVat };
+      if (exVat > 0 || incVat > 0) haveLineItems = true;
     }
     // Fall back to template invoice totals
-    if (s.reference_entity_id && invoiceTotals[s.reference_entity_id]) {
+    if (!haveLineItems && s.reference_entity_id && invoiceTotals[s.reference_entity_id]) {
       const t = invoiceTotals[s.reference_entity_id];
-      return { exVat: t.subtotal || 0, incVat: t.total || 0 };
+      exVat = t.subtotal || 0;
+      incVat = t.total || 0;
     }
-    return { exVat: 0, incVat: 0 };
+    // Apply schedule-level discount to get the actual charge
+    const discountType = s.discount_type || "none";
+    const discountValue = parseFloat(s.discount_value) || 0;
+    if (discountType !== "none" && discountValue > 0 && exVat > 0) {
+      const discountAmount = discountType === "percentage"
+        ? exVat * (discountValue / 100)
+        : Math.min(discountValue, exVat);
+      const ratio = (exVat - discountAmount) / exVat;
+      incVat = incVat * ratio;
+      exVat = exVat - discountAmount;
+    }
+    return { exVat, incVat };
   };
 
   const calculateAmount = (s) => {
