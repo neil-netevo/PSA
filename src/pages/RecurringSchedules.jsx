@@ -142,9 +142,38 @@ export default function RecurringSchedules() {
     return showVatInc ? incVat : exVat;
   };
 
+  // Pre-discount (raw) amounts — before the schedule discount is applied
+  const calculateRawAmounts = (s) => {
+    let exVat = 0, incVat = 0;
+    let haveLineItems = false;
+    if (s.line_items && s.line_items.length > 0) {
+      for (const item of s.line_items) {
+        const qty = item.quantity || item.qty || 1;
+        const unitPrice = item.unit_price || item.sell_price || item.price || 0;
+        const lineEx = item.total_price ?? (qty * unitPrice);
+        const vatRate = item.vat_rate ?? 20;
+        const lineInc = item.total_price_inc_vat ?? (lineEx * (1 + vatRate / 100));
+        exVat += lineEx;
+        incVat += lineInc;
+      }
+      if (exVat > 0 || incVat > 0) haveLineItems = true;
+    }
+    if (!haveLineItems && s.reference_entity_id && invoiceTotals[s.reference_entity_id]) {
+      const t = invoiceTotals[s.reference_entity_id];
+      exVat = t.subtotal || 0;
+      incVat = t.total || 0;
+    }
+    return { exVat, incVat };
+  };
+
+  const calculateRawAmount = (s) => {
+    const { exVat, incVat } = calculateRawAmounts(s);
+    return showVatInc ? incVat : exVat;
+  };
+
   // Convert a schedule's per-run amount to monthly equivalent
-  const toMonthlyAmount = (s) => {
-    const amount = calculateAmount(s);
+  const toMonthlyAmount = (s, raw = false) => {
+    const amount = raw ? calculateRawAmount(s) : calculateAmount(s);
     if (!s.is_active) return 0;
     const interval = s.interval || 1;
     switch (s.frequency) {
@@ -158,6 +187,8 @@ export default function RecurringSchedules() {
 
   const totalMonthly = schedules.filter(s => s.is_active).reduce((sum, s) => sum + toMonthlyAmount(s), 0);
   const totalAnnual = totalMonthly * 12;
+  const totalRawMonthly = schedules.filter(s => s.is_active).reduce((sum, s) => sum + toMonthlyAmount(s, true), 0);
+  const totalRawAnnual = totalRawMonthly * 12;
 
   const handleSort = (field) => {
     if (sortField === field) {
@@ -446,16 +477,21 @@ export default function RecurringSchedules() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-3 gap-4">
         <div className="bg-card border border-border rounded-xl p-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Monthly Recurring Revenue</p>
           <p className="text-2xl font-bold text-foreground">£{totalMonthly.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          <p className="text-xs text-muted-foreground mt-1">Active schedules · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
+          <p className="text-xs text-muted-foreground mt-1">After discount · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
         </div>
         <div className="bg-card border border-border rounded-xl p-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Annual Recurring Revenue</p>
           <p className="text-2xl font-bold text-primary">£{totalAnnual.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          <p className="text-xs text-muted-foreground mt-1">Active schedules · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
+          <p className="text-xs text-muted-foreground mt-1">After discount · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
+        </div>
+        <div className="bg-card border border-border rounded-xl p-4">
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Raw Recurring Revenue</p>
+          <p className="text-2xl font-bold text-foreground">£{totalRawMonthly.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+          <p className="text-xs text-muted-foreground mt-1">Pre-discount · £{totalRawAnnual.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/yr · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
         </div>
       </div>
 
