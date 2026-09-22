@@ -118,9 +118,21 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Recalculate totals
-      const subtotal = Math.round(items.reduce((s, i) => s + (i.price * (i.qty || 1)), 0) * 100) / 100;
-      const vat_amount = Math.round(items.reduce((s, i) => s + (i.price * (i.qty || 1) * ((i.vat_rate || 20) / 100)), 0) * 100) / 100;
+      // Recalculate totals, then apply the schedule-level discount
+      let subtotal = items.reduce((s, i) => s + (i.price * (i.qty || 1)), 0);
+      let vat_amount = items.reduce((s, i) => s + (i.price * (i.qty || 1) * ((i.vat_rate || 20) / 100)), 0);
+      const discountType = schedule.discount_type || 'none';
+      const discountValue = parseFloat(schedule.discount_value) || 0;
+      if (discountType !== 'none' && discountValue > 0 && subtotal > 0) {
+        const discountAmount = discountType === 'percentage'
+          ? subtotal * (discountValue / 100)
+          : Math.min(discountValue, subtotal);
+        const ratio = (subtotal - discountAmount) / subtotal;
+        vat_amount = vat_amount * ratio;
+        subtotal = subtotal - discountAmount;
+      }
+      subtotal = Math.round(subtotal * 100) / 100;
+      vat_amount = Math.round(vat_amount * 100) / 100;
       const total = Math.round((subtotal + vat_amount) * 100) / 100;
 
       // Get next invoice number (inline using service role — no user session in scheduled context)
