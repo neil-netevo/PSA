@@ -1,20 +1,31 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Eye, EyeOff, Lock, Trash2, Copy, Pencil } from "lucide-react";
+import { Plus, Eye, EyeOff, Lock, Trash2, Copy, ClipboardCheck, Pencil, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useVaultUnlock } from "@/hooks/useVaultUnlock";
+import VaultUnlockBar from "@/components/vault/VaultUnlockBar";
 
 const ASSET_CRED_TYPES = ["Windows Login", "BIOS/PIN", "Bitlocker Key", "Login", "SSH Key", "Other"];
 const BLANK = { name: "", credential_type: "Windows Login", username: "", encrypted_password: "", notes: "" };
 
 export default function AssetCredentials({ assetId, clientId }) {
+  const vault = useVaultUnlock();
   const [credentials, setCredentials] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editCred, setEditCred] = useState(null);
   const [form, setForm] = useState(BLANK);
-  const [showPassIds, setShowPassIds] = useState({});
+  const [passwordTouched, setPasswordTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [revealed, setRevealed] = useState({});
+  const [revealing, setRevealing] = useState({});
+  const [copiedId, setCopiedId] = useState(null);
+
+  // Clear any revealed passwords when the vault re-locks
+  useEffect(() => {
+    if (!vault.unlocked) { setRevealed({}); setRevealing({}); }
+  }, [vault.unlocked]);
 
   const load = () => {
     if (!assetId) { setLoading(false); return; }
@@ -24,24 +35,39 @@ export default function AssetCredentials({ assetId, clientId }) {
 
   useEffect(() => { load(); }, [assetId]);
 
-  const openAdd = () => { setForm(BLANK); setEditCred(null); setShowModal(true); };
+  const openAdd = () => { setForm(BLANK); setEditCred(null); setPasswordTouched(false); setShowModal(true); };
   const openEdit = (c) => {
-    setForm({ name: c.name, credential_type: c.credential_type, username: c.username || "", encrypted_password: c.encrypted_password || "", notes: c.notes || "" });
+    setForm({ name: c.name, credential_type: c.credential_type, username: c.username || "", encrypted_password: "", notes: c.notes || "" });
     setEditCred(c);
+    setPasswordTouched(false);
     setShowModal(true);
   };
 
   const save = async () => {
     setSaving(true);
-    const data = { ...form, asset_id: assetId, client_id: clientId };
-    if (editCred?.id) {
-      await base44.entities.SecureCredential.update(editCred.id, data);
-    } else {
-      await base44.entities.SecureCredential.create(data);
+    try {
+      const payload = { ...form, asset_id: assetId, client_id: clientId };
+      if (passwordTouched && form.encrypted_password) {
+        const encRes = await base44.functions.invoke("vaultAccess", {
+          action: "encrypt",
+          plaintext: form.encrypted_password,
+        });
+        payload.encrypted_password = encRes.data?.ciphertext || form.encrypted_password;
+      } else if (!passwordTouched && editCred?.id) {
+        delete payload.encrypted_password;
+      }
+      if (editCred?.id) {
+        await base44.entities.SecureCredential.update(editCred.id, payload);
+      } else {
+        await base44.entities.SecureCredential.create(payload);
+      }
+      setShowModal(false);
+      load();
+    } catch (err) {
+      alert("Error saving credential: " + (err.message || "Unknown error"));
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    setShowModal(false);
-    load();
   };
 
   const deleteCred = async (id) => {
@@ -50,7 +76,44 @@ export default function AssetCredentials({ assetId, clientId }) {
     load();
   };
 
-  const togglePass = (id) => setShowPassIds(p => ({ ...p, [id]: !p[id] }));
+  const handleReveal = async (c) => {
+    if (!vault.unlocked) { vault.setShowUnlockForm(true); return; }
+    if (revealed[c.id]) {
+      setRevealed(prev => { const n = { ...prev }; delete n[c.id]; return n; });
+      return;
+    }
+    setRevealing(r => ({ ...r, [c.id]: true }));
+    try {
+      const plaintext = await vault.reveal(c);
+      setRevealed(prev => ({ ...prev, [c.id]: plaintext || "" }));
+    } catch (err) {
+      alert("Failed to decrypt: " + (err.message || "Unknown error"));
+    } finally {
+      setRevealing(r => ({ ...r, [c.id]: false }));
+    }
+  };
+
+  const handleCopy = async (c) => {
+    if (!vault.unlocked) { vault.setShowUnlockForm(true); return; }
+    let value = revealed[c.id];
+    if (!value) {
+      setRevealing(r => ({ ...r, [c.id]: true }));
+      try {
+        value = await vault.reveal(c);
+        setRevealed(prev => ({ ...prev, [c.id]: value || "" }));
+      } catch (err) {
+        alert("Failed to decrypt: " + (err.message || "Unknown error"));
+        setRevealing(r => ({ ...r, [c.id]: false }));
+        return;
+      }
+      setRevealing(r => ({ ...r, [c.id]: false }));
+    }
+    if (!value) return;
+    navigator.clipboard.writeText(value);
+    setCopiedId(c.id);
+    vault.logCopy(c);
+    setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); setCopiedId(null); }, 30000);
+  };
 
   if (!assetId) return (
     <div className="p-4 text-center text-slate-400 text-sm">Save the asset first to manage credentials.</div>
@@ -58,6 +121,18 @@ export default function AssetCredentials({ assetId, clientId }) {
 
   return (
     <div className="space-y-3">
+      <VaultUnlockBar
+        unlocked={vault.unlocked}
+        showUnlockForm={vault.showUnlockForm}
+        setShowUnlockForm={vault.setShowUnlockForm}
+        passwordInput={vault.passwordInput}
+        setPasswordInput={vault.setPasswordInput}
+        unlock={vault.unlock}
+        cancelUnlock={vault.cancelUnlock}
+        unlocking={vault.unlocking}
+        unlockError={vault.unlockError}
+      />
+
       <div className="flex justify-end">
         <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={openAdd}>
           <Plus className="h-4 w-4 mr-1" /> Add Password
@@ -84,13 +159,17 @@ export default function AssetCredentials({ assetId, clientId }) {
                   {c.username && <p className="text-xs text-slate-400 mt-1 font-mono">User: {c.username}</p>}
                   <div className="flex items-center gap-2 mt-1">
                     <span className="font-mono text-xs text-slate-300">
-                      {showPassIds[c.id] ? c.encrypted_password : "••••••••••••"}
+                      {!vault.unlocked ? "🔒 Locked" : revealing[c.id] ? "..." : (revealed[c.id] || "••••••••••••")}
                     </span>
-                    <button onClick={() => togglePass(c.id)} className="text-slate-500 hover:text-slate-300">
-                      {showPassIds[c.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    <button onClick={() => handleReveal(c)} disabled={revealing[c.id]}
+                      title={vault.unlocked ? (revealed[c.id] ? "Hide" : "Show") : "Unlock vault first"}
+                      className="text-slate-500 hover:text-slate-300 disabled:opacity-50">
+                      {revealing[c.id] ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : revealed[c.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                     </button>
-                    <button title="Copy" onClick={() => navigator.clipboard.writeText(c.encrypted_password)} className="text-slate-500 hover:text-slate-300">
-                      <Copy className="h-3.5 w-3.5" />
+                    <button onClick={() => handleCopy(c)} disabled={!vault.unlocked}
+                      title={vault.unlocked ? "Copy" : "Unlock vault first"}
+                      className="text-slate-500 hover:text-slate-300 disabled:opacity-50">
+                      {copiedId === c.id ? <ClipboardCheck className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
                     </button>
                   </div>
                   {c.notes && <p className="text-xs text-slate-500 mt-1">{c.notes}</p>}
@@ -137,7 +216,11 @@ export default function AssetCredentials({ assetId, clientId }) {
               </div>
               <div>
                 <label className="text-xs text-slate-400 mb-1 block">Password / Key</label>
-                <Input value={form.encrypted_password} onChange={e => setForm(f => ({ ...f, encrypted_password: e.target.value }))} placeholder="Password or recovery key" className="bg-slate-800 border-slate-700 text-white" />
+                <Input type="password" value={passwordTouched ? form.encrypted_password : ""}
+                  onChange={e => { setForm(f => ({ ...f, encrypted_password: e.target.value })); setPasswordTouched(true); }}
+                  placeholder={editCred?.id ? "Leave blank to keep unchanged" : "Password or recovery key"}
+                  className="bg-slate-800 border-slate-700 text-white" />
+                <p className="text-[10px] text-slate-500 mt-1">🔐 Encrypted at rest with AES-256 (server-side).</p>
               </div>
               <div>
                 <label className="text-xs text-slate-400 mb-1 block">Notes</label>

@@ -29,6 +29,7 @@ export default function VaultPanel({ clientId, ticketId, embedded = false }) {
   const [revealing, setRevealing] = useState({});
   const [copiedId, setCopiedId] = useState(null);
   const clipboardTimer = useRef(null);
+  const tokenRef = useRef(null);
 
   useEffect(() => {
     load();
@@ -42,12 +43,14 @@ export default function VaultPanel({ clientId, ticketId, embedded = false }) {
       setUnlocked(false);
       setUnlockExpiry(null);
       setRevealed({});
+      tokenRef.current = null;
       return;
     }
     const t = setTimeout(() => {
       setUnlocked(false);
       setUnlockExpiry(null);
       setRevealed({});
+      tokenRef.current = null;
     }, ms);
     return () => clearTimeout(t);
   }, [unlockExpiry]);
@@ -82,7 +85,8 @@ export default function VaultPanel({ clientId, ticketId, embedded = false }) {
         email: user?.email,
         password: passwordInput,
       });
-      if (res.data?.verified) {
+      if (res.data?.verified && res.data?.token) {
+        tokenRef.current = res.data.token;
         setUnlocked(true);
         setUnlockExpiry(Date.now() + UNLOCK_DURATION_MS);
         setShowUnlockForm(false);
@@ -115,6 +119,7 @@ export default function VaultPanel({ clientId, ticketId, embedded = false }) {
         ciphertext: cred.encrypted_password,
         credentialId: cred.id,
         credentialName: cred.name,
+        vault_token: tokenRef.current,
       });
       setRevealed(prev => ({ ...prev, [cred.id]: res.data?.plaintext || "" }));
     } catch (err) {
@@ -133,6 +138,7 @@ export default function VaultPanel({ clientId, ticketId, embedded = false }) {
       action: "copy",
       credentialId: cred.id,
       credentialName: cred.name,
+      vault_token: tokenRef.current,
     }).catch(() => {});
     // Auto-clear clipboard after timeout
     if (clipboardTimer.current) clearTimeout(clipboardTimer.current);

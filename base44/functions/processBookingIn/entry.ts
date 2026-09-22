@@ -1,4 +1,36 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { secrets } from 'base44:runtime';
+
+const enc = new TextEncoder();
+
+function hexToBytes(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return out;
+}
+
+function bytesToB64(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+// Encrypt a plaintext value with the vault AES-GCM key before storing.
+async function encryptForVault(plaintext) {
+  if (!plaintext) return '';
+  const keyHex = secrets.get('VAULT_ENCRYPTION_KEY');
+  if (!keyHex || keyHex.length !== 64) throw new Error('VAULT_ENCRYPTION_KEY not configured');
+  const key = await crypto.subtle.importKey('raw', hexToBytes(keyHex), { name: 'AES-GCM' }, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plaintext));
+  const combined = new Uint8Array(12 + cipher.byteLength);
+  combined.set(iv, 0);
+  combined.set(new Uint8Array(cipher), 12);
+  return bytesToB64(combined);
+}
 
 Deno.serve(async (req) => {
   try {
@@ -134,7 +166,7 @@ Deno.serve(async (req) => {
         name: `Device Password - ${booking.asset_name || 'Device'} (${booking.booking_ref || ''})`,
         credential_type: 'Login',
         username: '',
-        encrypted_password: booking.device_password,
+        encrypted_password: await encryptForVault(booking.device_password),
         notes: `Auto-saved from booking ${booking.booking_ref || booking.id}`,
       });
     }

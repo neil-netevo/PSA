@@ -1,33 +1,64 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Eye, EyeOff, Lock, Trash2, Copy } from "lucide-react";
+import { Plus, Eye, EyeOff, Lock, Trash2, Copy, ClipboardCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useVaultUnlock } from "@/hooks/useVaultUnlock";
+import VaultUnlockBar from "@/components/vault/VaultUnlockBar";
 
 const ALL_CRED_TYPES = ["Login", "Windows Login", "BIOS/PIN", "Bitlocker Key", "API Key", "Certificate", "SSH Key", "Router/Switch", "WiFi", "Other"];
 const BLANK = { name: "", credential_type: "Login", username: "", encrypted_password: "", url: "", notes: "" };
 
 export default function ClientCredentials({ clientId, credentials, onRefresh }) {
+  const vault = useVaultUnlock();
   const [showModal, setShowModal] = useState(false);
   const [editCred, setEditCred] = useState(null);
   const [form, setForm] = useState(BLANK);
-  const [showPassIds, setShowPassIds] = useState({});
+  const [passwordTouched, setPasswordTouched] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [revealed, setRevealed] = useState({});
+  const [revealing, setRevealing] = useState({});
+  const [copiedId, setCopiedId] = useState(null);
 
-  const openAdd = () => { setForm(BLANK); setEditCred(null); setShowModal(true); };
-  const openEdit = (c) => { setForm({ name: c.name, credential_type: c.credential_type, username: c.username || "", encrypted_password: c.encrypted_password || "", url: c.url || "", notes: c.notes || "" }); setEditCred(c); setShowModal(true); };
+  // Clear any revealed passwords when the vault re-locks
+  useEffect(() => {
+    if (!vault.unlocked) { setRevealed({}); setRevealing({}); }
+  }, [vault.unlocked]);
+
+  const openAdd = () => { setForm(BLANK); setEditCred(null); setPasswordTouched(false); setShowModal(true); };
+  const openEdit = (c) => {
+    setForm({ name: c.name, credential_type: c.credential_type, username: c.username || "", encrypted_password: "", url: c.url || "", notes: c.notes || "" });
+    setEditCred(c);
+    setPasswordTouched(false);
+    setShowModal(true);
+  };
 
   const save = async () => {
     setSaving(true);
-    const data = { ...form, client_id: clientId };
-    if (editCred?.id) {
-      await base44.entities.SecureCredential.update(editCred.id, data);
-    } else {
-      await base44.entities.SecureCredential.create(data);
+    try {
+      const payload = { ...form, client_id: clientId };
+      if (passwordTouched && form.encrypted_password) {
+        const encRes = await base44.functions.invoke("vaultAccess", {
+          action: "encrypt",
+          plaintext: form.encrypted_password,
+        });
+        payload.encrypted_password = encRes.data?.ciphertext || form.encrypted_password;
+      } else if (!passwordTouched && editCred?.id) {
+        // Password unchanged on edit — keep the stored ciphertext
+        delete payload.encrypted_password;
+      }
+      if (editCred?.id) {
+        await base44.entities.SecureCredential.update(editCred.id, payload);
+      } else {
+        await base44.entities.SecureCredential.create(payload);
+      }
+      setShowModal(false);
+      onRefresh();
+    } catch (err) {
+      alert("Error saving credential: " + (err.message || "Unknown error"));
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    setShowModal(false);
-    onRefresh();
   };
 
   const deleteCred = async (id) => {
@@ -36,10 +67,59 @@ export default function ClientCredentials({ clientId, credentials, onRefresh }) 
     onRefresh();
   };
 
-  const togglePass = (id) => setShowPassIds(p => ({ ...p, [id]: !p[id] }));
+  const handleReveal = async (c) => {
+    if (!vault.unlocked) { vault.setShowUnlockForm(true); return; }
+    if (revealed[c.id]) {
+      setRevealed(prev => { const n = { ...n }; delete n[c.id]; return n; });
+      return;
+    }
+    setRevealing(r => ({ ...r, [c.id]: true }));
+    try {
+      const plaintext = await vault.reveal(c);
+      setRevealed(prev => ({ ...prev, [c.id]: plaintext || "" }));
+    } catch (err) {
+      alert("Failed to decrypt: " + (err.message || "Unknown error"));
+    } finally {
+      setRevealing(r => ({ ...r, [c.id]: false }));
+    }
+  };
+
+  const handleCopy = async (c) => {
+    if (!vault.unlocked) { vault.setShowUnlockForm(true); return; }
+    let value = revealed[c.id];
+    if (!value) {
+      setRevealing(r => ({ ...r, [c.id]: true }));
+      try {
+        value = await vault.reveal(c);
+        setRevealed(prev => ({ ...prev, [c.id]: value || "" }));
+      } catch (err) {
+        alert("Failed to decrypt: " + (err.message || "Unknown error"));
+        setRevealing(r => ({ ...r, [c.id]: false }));
+        return;
+      }
+      setRevealing(r => ({ ...r, [c.id]: false }));
+    }
+    if (!value) return;
+    navigator.clipboard.writeText(value);
+    setCopiedId(c.id);
+    vault.logCopy(c);
+    setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); setCopiedId(null); }, 30000);
+  };
 
   return (
     <div className="space-y-3">
+      <VaultUnlockBar
+        unlocked={vault.unlocked}
+        showUnlockForm={vault.showUnlockForm}
+        setShowUnlockForm={vault.setShowUnlockForm}
+        passwordInput={vault.passwordInput}
+        setPasswordInput={vault.setPasswordInput}
+        unlock={vault.unlock}
+        cancelUnlock={vault.cancelUnlock}
+        unlocking={vault.unlocking}
+        unlockError={vault.unlockError}
+      />
+
       <div className="flex justify-end">
         <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white" onClick={openAdd}>
           <Plus className="h-4 w-4 mr-1" /> Add Credential
@@ -74,19 +154,22 @@ export default function ClientCredentials({ clientId, credentials, onRefresh }) 
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs text-muted-foreground">
-                      {showPassIds[c.id] ? c.encrypted_password : "••••••••"}
+                      {!vault.unlocked ? "🔒 Locked" : revealing[c.id] ? "..." : (revealed[c.id] || "••••••••")}
                     </span>
-                    <button onClick={() => togglePass(c.id)} className="text-muted-foreground hover:text-foreground">
-                      {showPassIds[c.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    <button onClick={() => handleReveal(c)} disabled={revealing[c.id]}
+                      title={vault.unlocked ? (revealed[c.id] ? "Hide" : "Show") : "Unlock vault first"}
+                      className="text-muted-foreground hover:text-foreground disabled:opacity-50">
+                      {revealing[c.id] ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : revealed[c.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                    <button onClick={() => handleCopy(c)} disabled={!vault.unlocked}
+                      title={vault.unlocked ? "Copy password" : "Unlock vault first"}
+                      className="text-muted-foreground hover:text-foreground disabled:opacity-50">
+                      {copiedId === c.id ? <ClipboardCheck className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
                     </button>
                   </div>
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex gap-1 justify-end">
-                    <button title="Copy password" onClick={() => { navigator.clipboard.writeText(c.encrypted_password); }}
-                      className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                      <Copy className="h-3.5 w-3.5" />
-                    </button>
                     <button onClick={() => openEdit(c)}
                       className="px-2 py-1 rounded text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors h-7">
                       Edit
@@ -122,7 +205,10 @@ export default function ClientCredentials({ clientId, credentials, onRefresh }) 
               ))}
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Password</label>
-                <Input type="text" value={form.encrypted_password || ""} onChange={e => setForm(f => ({ ...f, encrypted_password: e.target.value }))} />
+                <Input type="password" value={passwordTouched ? form.encrypted_password : ""}
+                  onChange={e => { setForm(f => ({ ...f, encrypted_password: e.target.value })); setPasswordTouched(true); }}
+                  placeholder={editCred?.id ? "Leave blank to keep unchanged" : "Password or key"} />
+                <p className="text-[10px] text-muted-foreground mt-1">🔐 Encrypted at rest with AES-256 (server-side).</p>
               </div>
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Type</label>

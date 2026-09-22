@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { ShieldCheck, Plus, Eye, EyeOff, Lock, Search, X, Pencil, Trash2, Unlock, Loader2, Copy, ClipboardCheck } from "lucide-react";
@@ -30,6 +30,7 @@ export default function Security() {
   const [revealed, setRevealed] = useState({});
   const [revealing, setRevealing] = useState({});
   const [copiedId, setCopiedId] = useState(null);
+  const tokenRef = useRef(null);
 
   // Auto-lock after expiry
   useEffect(() => {
@@ -39,12 +40,14 @@ export default function Security() {
       setUnlocked(false);
       setUnlockExpiry(null);
       setRevealed({});
+      tokenRef.current = null;
       return;
     }
     const t = setTimeout(() => {
       setUnlocked(false);
       setUnlockExpiry(null);
       setRevealed({});
+      tokenRef.current = null;
     }, ms);
     return () => clearTimeout(t);
   }, [unlockExpiry]);
@@ -58,7 +61,8 @@ export default function Security() {
         email: user?.email,
         password: passwordInput,
       });
-      if (res.data?.verified) {
+      if (res.data?.verified && res.data?.token) {
+        tokenRef.current = res.data.token;
         setUnlocked(true);
         setUnlockExpiry(Date.now() + UNLOCK_DURATION_MS);
         setShowUnlockForm(false);
@@ -89,6 +93,7 @@ export default function Security() {
         ciphertext: cred.encrypted_password,
         credentialId: cred.id,
         credentialName: cred.name,
+        vault_token: tokenRef.current,
       });
       setRevealed(prev => ({ ...prev, [cred.id]: res.data?.plaintext || "" }));
     } catch (err) {
@@ -112,6 +117,7 @@ export default function Security() {
           ciphertext: cred.encrypted_password,
           credentialId: cred.id,
           credentialName: cred.name,
+          vault_token: tokenRef.current,
         });
         value = res.data?.plaintext || "";
         setRevealed(prev => ({ ...prev, [cred.id]: value }));
@@ -128,6 +134,7 @@ export default function Security() {
       action: "copy",
       credentialId: cred.id,
       credentialName: cred.name,
+      vault_token: tokenRef.current,
     }).catch(() => {});
     setTimeout(() => { navigator.clipboard.writeText("").catch(() => {}); setCopiedId(null); }, 30000);
   };
@@ -168,17 +175,34 @@ export default function Security() {
 
   const saveCredential = async () => {
     setSaving(true);
-    if (editCred?.id) {
-      await base44.entities.SecureCredential.update(editCred.id, form);
-    } else {
-      await base44.entities.SecureCredential.create(form);
+    try {
+      const payload = { ...form };
+      const passwordChanged = !editCred || payload.encrypted_password !== editCred.encrypted_password;
+      if (passwordChanged && payload.encrypted_password) {
+        const encRes = await base44.functions.invoke("vaultAccess", {
+          action: "encrypt",
+          plaintext: payload.encrypted_password,
+        });
+        payload.encrypted_password = encRes.data?.ciphertext || payload.encrypted_password;
+      } else if (!passwordChanged && editCred?.id) {
+        // Password unchanged on edit — keep the stored ciphertext
+        delete payload.encrypted_password;
+      }
+      if (editCred?.id) {
+        await base44.entities.SecureCredential.update(editCred.id, payload);
+      } else {
+        await base44.entities.SecureCredential.create(payload);
+      }
+      await load();
+      setShowModal(false);
+      setEditCred(null);
+      setForm(BLANK);
+      setContacts([]);
+    } catch (err) {
+      alert("Error saving credential: " + (err.message || "Unknown error"));
+    } finally {
+      setSaving(false);
     }
-    await load();
-    setSaving(false);
-    setShowModal(false);
-    setEditCred(null);
-    setForm(BLANK);
-    setContacts([]);
   };
 
   const deleteCred = async (id) => {
