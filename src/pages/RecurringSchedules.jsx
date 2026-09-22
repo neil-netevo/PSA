@@ -145,11 +145,18 @@ export default function RecurringSchedules() {
   // Total cost (what we pay suppliers) for the products/services in a schedule
   const calculateCostAmount = (s) => {
     if (!s.line_items || s.line_items.length === 0) return 0;
-    return s.line_items.reduce((sum, item) => {
+    const exVat = s.line_items.reduce((sum, item) => {
       const qty = item.quantity || item.qty || 1;
       const unitCost = parseFloat(item.cost_price) || 0;
       return sum + (unitCost * qty);
     }, 0);
+    const incVat = s.line_items.reduce((sum, item) => {
+      const qty = item.quantity || item.qty || 1;
+      const unitCost = parseFloat(item.cost_price) || 0;
+      const vatRate = item.vat_rate ?? 20;
+      return sum + (unitCost * qty * (1 + vatRate / 100));
+    }, 0);
+    return showVatInc ? incVat : exVat;
   };
 
   // Convert a schedule's per-run amount to monthly equivalent
@@ -484,7 +491,7 @@ export default function RecurringSchedules() {
         <div className="bg-card border border-border rounded-xl p-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Total Product/Service Cost</p>
           <p className="text-2xl font-bold text-foreground">£{totalCostMonthly.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          <p className="text-xs text-muted-foreground mt-1">Cost price · £{totalCostAnnual.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/yr · Ex. VAT</p>
+          <p className="text-xs text-muted-foreground mt-1">Cost price · £{totalCostAnnual.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/yr · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
         </div>
       </div>
 
