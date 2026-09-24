@@ -198,17 +198,25 @@ export default function Reports() {
           setLoadedTabs(prev => ({ ...prev, [k]: true }));
         } catch (err) {
           if (err?.message?.includes('Rate limit')) {
-            // Back off and retry once
-            await new Promise(r => setTimeout(r, 3000));
-            const result = await LOADERS[k]();
-            SETTERS[k](result);
-            loadedTabsRef.current[k] = true;
-            setLoadedTabs(prev => ({ ...prev, [k]: true }));
+            // Progressive backoff: 3s, 6s, 10s — retry up to 3 times
+            let success = false;
+            for (let attempt = 0; attempt < 3 && !success; attempt++) {
+              await new Promise(r => setTimeout(r, [3000, 6000, 10000][attempt]));
+              try {
+                const result = await LOADERS[k]();
+                SETTERS[k](result);
+                loadedTabsRef.current[k] = true;
+                setLoadedTabs(prev => ({ ...prev, [k]: true }));
+                success = true;
+              } catch (retryErr) {
+                if (!retryErr?.message?.includes('Rate limit') || attempt === 2) throw retryErr;
+              }
+            }
           } else {
             throw err;
           }
         }
-        await new Promise(r => setTimeout(r, 1000));
+        await new Promise(r => setTimeout(r, 1500));
       }
     } finally {
       setTabLoading(false);
