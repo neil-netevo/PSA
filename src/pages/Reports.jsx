@@ -21,6 +21,7 @@ import CancelledInvoicesReport from "@/components/reports/CancelledInvoicesRepor
 import ActivityReport from "@/components/reports/ActivityReport";
 import BusinessStatusReport from "@/components/reports/BusinessStatusReport";
 import { fetchAll } from "@/lib/fetchAll";
+import { resolveUnitCost } from "@/lib/supplierCost";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -419,7 +420,7 @@ export default function Reports() {
   // Profitability by Client (revenue minus invoice line item costs and recorded expenses)
   const getInvCogs = (inv) => (inv.items || []).reduce((s, item) => {
     const qty = item.qty || item.quantity || 1;
-    const unitCost = item.cost_price || products.find(p => p.id === item.product_id)?.cost_price || 0;
+    const unitCost = resolveUnitCost(item, products.find(p => p.id === item.product_id));
     return s + unitCost * qty;
   }, 0);
 
@@ -1425,7 +1426,7 @@ export default function Reports() {
         filteredInvoices.forEach(inv => {
           (inv.items || []).forEach(item => {
             const prod = item.product_id ? products.find(p => p.id === item.product_id) : null;
-            const unitCost = item.cost_price || prod?.cost_price || 0;
+            const unitCost = resolveUnitCost(item, prod);
             if (!unitCost) return;
             const qty = item.qty || item.quantity || 1;
             const lineCost = unitCost * qty;

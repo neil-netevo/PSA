@@ -5,6 +5,7 @@ import {
   LineChart, Line, Legend, CartesianGrid, ReferenceLine
 } from "recharts";
 import { TrendingUp, TrendingDown, ChevronDown, ChevronRight } from "lucide-react";
+import { resolveUnitCost } from "@/lib/supplierCost";
 
 const COLORS = { revenue: "#10b981", cost: "#ef4444", profit: "#3b82f6", lastYear: "#94a3b8" };
 const tooltipStyle = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 8, color: "#333" };
@@ -54,8 +55,8 @@ function getInvCogs(inv, products) {
   let cost = 0;
   (inv.items || []).forEach(item => {
     const qty = item.qty || item.quantity || 1;
-    // Prefer cost price stored on the line item; fall back to product catalogue (treat 0 as "not entered")
-    const unitCost = item.cost_price || products.find(p => p.id === item.product_id)?.cost_price || 0;
+    // Use the actual supplier charge: line-item cost snapshot, else preferred supplier cost, else product cost
+    const unitCost = resolveUnitCost(item, products.find(p => p.id === item.product_id));
     cost += unitCost * qty;
   });
   return cost;
@@ -676,7 +677,7 @@ function InvoiceLineBreakdown({ inv, products, showVatInc }) {
     const prod = products.find(p => p.id === item.product_id);
     const qty = item.qty || item.quantity || 1;
     const lineRevenue = (item.unit_price || item.price || 0) * qty;
-    const lineCost = (item.cost_price || prod?.cost_price || 0) * qty;
+    const lineCost = resolveUnitCost(item, prod) * qty;
     const lineProfit = lineRevenue - lineCost;
     const lineMargin = lineRevenue > 0 ? (lineProfit / lineRevenue * 100) : 0;
     return { i, name: item.description || item.name || prod?.name || "Item", qty, lineRevenue, lineCost, lineProfit, lineMargin };

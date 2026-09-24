@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Package, Users, TrendingUp, DollarSign, Search, ChevronDown, ChevronRight, Printer } from "lucide-react";
 import { fetchAll } from "@/lib/fetchAll";
+import { resolveUnitCost, getPreferredSupplierName } from "@/lib/supplierCost";
 
 const fmt = (n) => `£${(n || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (n) => `${(n || 0).toFixed(1)}%`;
@@ -65,17 +66,17 @@ export default function SuppliersReport({ range, periodLabel }) {
       for (const item of s.line_items) {
         const qty = item.qty || item.quantity || 1;
         const sell = parseFloat(item.price ?? item.unit_price ?? 0) || 0;
-        const cost = parseFloat(item.cost_price) || parseFloat(productById(item.product_id)?.cost_price) || 0;
+        const prod = productById(item.product_id);
+        const cost = resolveUnitCost(item, prod, { useLivePrice: s.keep_prices_updated });
         const lineSell = sell * qty;
         const lineCost = cost * qty;
         const margin = lineSell - lineCost;
         const marginPct = lineSell > 0 ? (margin / lineSell) * 100 : 0;
-        const prod = productById(item.product_id);
         out.push({
           key: `${s.id}_${item.product_id || item.description}`,
           product_id: item.product_id || null,
           productName: prod?.name || item.description || "Untitled item",
-          supplier: prod?.supplier || prod?.vendor || "—",
+          supplier: getPreferredSupplierName(prod),
           sku: prod?.sku || "",
           client_id: s.client_id,
           clientName: clientName(s.client_id),

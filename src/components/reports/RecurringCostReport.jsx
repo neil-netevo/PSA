@@ -2,6 +2,7 @@ import { Fragment, useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Package, Users, CalendarClock, DollarSign, Search, ChevronDown, ChevronRight, Printer, AlertCircle } from "lucide-react";
 import { fetchAll } from "@/lib/fetchAll";
+import { resolveUnitCost, getPreferredSupplierName } from "@/lib/supplierCost";
 
 const fmt = (n) => `£${(n || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -54,14 +55,14 @@ export default function RecurringCostReport() {
       const daysUntil = nextRun ? daysBetween(reportDate, nextRun) : null;
       for (const item of s.line_items) {
         const qty = item.qty || item.quantity || 1;
-        const cost = parseFloat(item.cost_price) || parseFloat(productById(item.product_id)?.cost_price) || 0;
-        const lineCost = cost * qty;
         const prod = productById(item.product_id);
+        const cost = resolveUnitCost(item, prod, { useLivePrice: s.keep_prices_updated });
+        const lineCost = cost * qty;
         out.push({
           key: `${s.id}_${item.product_id || item.description}`,
           product_id: item.product_id || null,
           productName: prod?.name || item.description || "Untitled item",
-          supplier: prod?.supplier || prod?.vendor || "—",
+          supplier: getPreferredSupplierName(prod),
           sku: prod?.sku || "",
           client_id: s.client_id,
           clientName: clientName(s.client_id),
