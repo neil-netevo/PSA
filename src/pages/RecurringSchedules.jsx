@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { resolveUnitCost } from "@/lib/supplierCost";
 import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2, Ticket, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -21,6 +22,7 @@ export default function RecurringSchedules() {
   const { user } = useAuth();
   const [schedules, setSchedules] = useState([]);
   const [clients, setClients] = useState([]);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editSchedule, setEditSchedule] = useState(null);
@@ -81,6 +83,14 @@ export default function RecurringSchedules() {
       const clientIds = [...new Set(data.map(s => s.client_id).filter(Boolean))];
       const cl = clientIds.length > 0 ? await base44.entities.Client.list() : [];
       setClients(cl);
+      const productIds = new Set();
+      for (const s of data) {
+        for (const item of (s.line_items || [])) {
+          if (item.product_id) productIds.add(item.product_id);
+        }
+      }
+      const prod = productIds.size > 0 ? await base44.entities.Product.list() : [];
+      setProducts(prod);
 
       // Load template invoice totals — fetch all at once and filter client-side
       const invoiceSchedules = data.filter(s => s.reference_entity_type === "Invoice" && s.reference_entity_id);
@@ -148,12 +158,12 @@ export default function RecurringSchedules() {
     if (!s.line_items || s.line_items.length === 0) return 0;
     const exVat = s.line_items.reduce((sum, item) => {
       const qty = item.quantity || item.qty || 1;
-      const unitCost = parseFloat(item.cost_price) || 0;
+      const unitCost = resolveUnitCost(item, products.find(p => p.id === item.product_id), { useLivePrice: s.keep_prices_updated });
       return sum + (unitCost * qty);
     }, 0);
     const incVat = s.line_items.reduce((sum, item) => {
       const qty = item.quantity || item.qty || 1;
-      const unitCost = parseFloat(item.cost_price) || 0;
+      const unitCost = resolveUnitCost(item, products.find(p => p.id === item.product_id), { useLivePrice: s.keep_prices_updated });
       const vatRate = item.vat_rate ?? 20;
       return sum + (unitCost * qty * (1 + vatRate / 100));
     }, 0);
