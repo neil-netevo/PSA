@@ -10,6 +10,7 @@ import ContractPerformanceReport from "@/components/reports/ContractPerformanceR
 import AcronisReport from "@/components/reports/AcronisReport";
 import RecurringRevenueReport from "@/components/reports/RecurringRevenueReport";
 import SuppliersReport from "@/components/reports/SuppliersReport";
+import RecurringCostReport from "@/components/reports/RecurringCostReport";
 import RevenueForecastReport from "@/components/reports/RevenueForecastReport";
 import AgedDebtorsReport from "@/pages/AgedDebtors";
 import WriteoffReport from "@/components/reports/WriteoffReport";
@@ -139,6 +140,7 @@ export default function Reports() {
     pnl:            ["invoices", "products", "partsorders"],
     recurring:      ["contracts", "clients"],
     suppliers:      [],
+    fulfillcost:    [],
     forecast:       ["invoices", "contracts"],
     topsellers:     ["invoices", "products", "categories"],
     debtors:        [],
@@ -510,7 +512,7 @@ export default function Reports() {
        </div>
 
       <div className="flex gap-1 border-b border-border overflow-x-auto print:hidden">
-         {[["overview", "Overview"], ["activity", "📊 Activity"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales - Inv"], ["salespaid", "Sales - Paid"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["ticketvolume", "Ticket Volume"], ["pnl", "💰 P&L"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["suppliers", "📦 Suppliers"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["writeoffs", "Write-offs"], ["cancelled", "❌ Cancelled Invoices"], ["security", "🔵 Security & Backup"], ["scheduled", "⏰ Scheduled"], ["businesscheck", "🏢 Business Status"]].map(([k, l]) => (
+         {[["overview", "Overview"], ["activity", "📊 Activity"], ["managed", "Managed Client Report"], ["builder", "Report Builder"], ["contracts", "Contract Performance"], ["sales", "Sales - Inv"], ["salespaid", "Sales - Paid"], ["invoices", "Invoices"], ["tickets", "Tickets"], ["ticketvolume", "Ticket Volume"], ["pnl", "💰 P&L"], ["profitability", "Profitability"], ["recurring", "Recurring Revenue"], ["suppliers", "📦 Suppliers"], ["fulfillcost", "🧾 Fulfilment Cost"], ["forecast", "Forecast"], ["expenses", "Expenses"], ["topsellers", "Top Sellers"], ["debtors", "Aged Debtors"], ["writeoffs", "Write-offs"], ["cancelled", "❌ Cancelled Invoices"], ["security", "🔵 Security & Backup"], ["scheduled", "⏰ Scheduled"], ["businesscheck", "🏢 Business Status"]].map(([k, l]) => (
            <button key={k} onClick={() => setTab(k)}
              className={`px-4 py-2 text-sm transition-colors border-b-2 whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>
          ))}
@@ -1285,6 +1287,10 @@ export default function Reports() {
 
       {!tabLoading && tab === "suppliers" && (
         <SuppliersReport range={range} periodLabel={PERIODS.find(p => p.value === period)?.label} />
+      )}
+
+      {!tabLoading && tab === "fulfillcost" && (
+        <RecurringCostReport />
       )}
 
       {!tabLoading && tab === "forecast" && (
