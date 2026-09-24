@@ -168,10 +168,13 @@ export default function Tickets() {
 
   const load = () => {
     setLoading(true);
-    // Fetch all tickets, filter resolved client-side
+    // Fetch tickets first, then stagger the client list to avoid rate-limit bursts
     base44.entities.Ticket.list("-created_date", 5000)
-      .then(t => { setTickets(t); setLoading(false); });
-    base44.entities.Client.list().then(c => setClients(c));
+      .then(t => { setTickets(t); setLoading(false); })
+      .catch(() => setLoading(false));
+    setTimeout(() => {
+      base44.entities.Client.list().then(c => setClients(c)).catch(() => {});
+    }, 400);
   };
   
   // Apply persisted prefs once loaded from DB (for local state that can't be derived inline)
@@ -211,9 +214,12 @@ export default function Tickets() {
 
 
   useEffect(() => {
-    base44.entities.AppSetting.filter({ key: "tags_ticket" }).then(r => {
-      if (r[0]) { try { setAvailableTicketTags(JSON.parse(r[0].value || "[]")); } catch {} }
-    }).catch(() => {});
+    const timer = setTimeout(() => {
+      base44.entities.AppSetting.filter({ key: "tags_ticket" }).then(r => {
+        if (r[0]) { try { setAvailableTicketTags(JSON.parse(r[0].value || "[]")); } catch {} }
+      }).catch(() => {});
+    }, 300);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -263,11 +269,14 @@ export default function Tickets() {
   const [thirdPartyRepairTicketIds, setThirdPartyRepairTicketIds] = useState(new Set());
 
   useEffect(() => {
-    base44.entities.StatusConfig.filter({ category: { $in: ["Workshop", "RMM/Service"] } }).then(configs => {
-      const map = {};
-      configs.forEach(c => { if (c.name && c.color) map[c.name] = c.color; });
-      setStatusHexColors(map);
-    }).catch(() => {});
+    // Stagger status config load to avoid rate limiting on mount
+    const statusTimer = setTimeout(() => {
+      base44.entities.StatusConfig.filter({ category: { $in: ["Workshop", "RMM/Service"] } }).then(configs => {
+        const map = {};
+        configs.forEach(c => { if (c.name && c.color) map[c.name] = c.color; });
+        setStatusHexColors(map);
+      }).catch(() => {});
+    }, 200);
 
     // Stagger secondary loads to avoid rate limiting
     const partsTimer = setTimeout(() => {
@@ -286,7 +295,7 @@ export default function Tickets() {
       else if (event.type === 'delete') setPartsOrders(prev => prev.filter(o => o.id !== event.id));
     });
 
-    return () => { clearTimeout(partsTimer); clearTimeout(repairsTimer); unsubParts(); };
+    return () => { clearTimeout(statusTimer); clearTimeout(partsTimer); clearTimeout(repairsTimer); unsubParts(); };
   }, []);
 
   const isSLABreached = (t) => t.sla_due_date && new Date(t.sla_due_date) < new Date() && !["Resolved", "Closed", "Ready for Collection"].includes(t.status);
