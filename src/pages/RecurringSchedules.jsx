@@ -34,6 +34,7 @@ export default function RecurringSchedules() {
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deletingScheduleId, setDeletingScheduleId] = useState(null);
+  const [hideInactive, setHideInactive] = useState(() => localStorage.getItem("recurring_hide_inactive") !== "false");
   
   const DEFAULT_COLUMNS = [
     { key: "name", label: "Name", visible: true },
@@ -200,6 +201,7 @@ export default function RecurringSchedules() {
   };
 
   const filteredSchedules = schedules.filter(s => {
+    if (hideInactive && !s.is_active) return false;
     if (filterType !== "all" && s.reference_entity_type !== filterType) return false;
     if (filterFrequency !== "all" && s.frequency !== filterFrequency) return false;
     if (searchQuery.trim()) {
@@ -511,6 +513,18 @@ export default function RecurringSchedules() {
             </button>
           )}
         </div>
+        <button
+          onClick={() => {
+            const next = !hideInactive;
+            setHideInactive(next);
+            localStorage.setItem("recurring_hide_inactive", String(next));
+          }}
+          className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 ${!hideInactive ? "bg-primary text-white border-primary" : "bg-card border-border text-muted-foreground hover:bg-muted"}`}
+          title={hideInactive ? "Paused schedules are hidden — click to show them" : "Showing all schedules — click to hide paused ones"}
+        >
+          {hideInactive ? <ToggleLeft className="h-3.5 w-3.5" /> : <ToggleRight className="h-3.5 w-3.5" />}
+          {hideInactive ? "Hide Paused" : "Show Paused"}
+        </button>
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground font-medium">Type:</span>
           {["all", "Invoice", "Ticket"].map(t => (
