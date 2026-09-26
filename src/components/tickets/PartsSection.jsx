@@ -151,7 +151,9 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
     if ((field === "unit_price" || field === "cost_price") && priceIncVat) {
       const parsed = parseFloat(rawValue) || 0;
       const vatRate = parseFloat(parts[i]?.vat_rate ?? 20) / 100;
-      value = Math.round((parsed / (1 + vatRate)) * 100) / 100;
+      // Preserve full precision in the stored ex-VAT value; the display rounds to 2 decimals.
+      // Rounding here (e.g. 69.99/1.2 = 58.325 → 58.33) loses precision and shows 70.00 on the way back.
+      value = parsed / (1 + vatRate);
     }
     onChange(parts.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
   };
