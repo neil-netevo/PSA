@@ -130,10 +130,10 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
                 ${item.short_description ? `<div class="desc-note">${item.short_description}</div>` : ""}
                 ${item.notes && !item.hide_notes_from_pdf ? `<div class="desc-note" style="margin-top:4px;">${item.notes}</div>` : ""}
               </td>
-              <td>${item.qty || 1}</td>
-              <td>£${(item.price || 0).toFixed(2)}</td>
-              <td>${item.vat_rate || 20}%</td>
-              <td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td>
+              <td>${item.qty ?? item.quantity ?? 1}</td>
+              <td>£${Number(item.price ?? item.unit_price ?? 0).toFixed(2)}</td>
+              <td>${item.vat_rate ?? 20}%</td>
+              <td>£${(Number(item.price ?? item.unit_price ?? 0) * (item.qty ?? item.quantity ?? 1)).toFixed(2)}</td>
             </tr>
           `).join("")}
         </table>
