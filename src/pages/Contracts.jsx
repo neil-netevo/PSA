@@ -181,6 +181,7 @@ export default function Contracts() {
           columns={EXPORT_COLUMNS}
           rows={contracts}
           clients={clients}
+          includeAllFields
           onClose={() => setShowExport(false)}
         />
       )}

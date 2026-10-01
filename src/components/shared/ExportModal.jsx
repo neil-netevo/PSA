@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 // rows: all data rows
 // clients: optional array for client lookup
 // altRows / altColumns / altTitle: optional second dataset (e.g. payments)
-export default function ExportModal({ title, columns, rows, clients = [], onClose, altRows, altColumns, altTitle }) {
+export default function ExportModal({ title, columns, rows, clients = [], onClose, altRows, altColumns, altTitle, includeAllFields = false }) {
   const today = new Date().toISOString().split("T")[0];
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState(today);
@@ -19,6 +19,20 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
   const activeRows = (altRows && dataType === "alt") ? altRows : rows;
   const activeColumns = (altColumns && dataType === "alt") ? altColumns : columns;
   const activeTitle = (altTitle && dataType === "alt") ? altTitle : title;
+
+  // When includeAllFields is set, append every key present in the data that
+  // isn't already in the defined columns — so newly added fields are exported
+  // automatically without needing a code change here.
+  const exportColumns = includeAllFields ? (() => {
+    const knownKeys = new Set(activeColumns.map(c => c.key));
+    const extraKeys = new Set();
+    for (const r of activeRows) {
+      for (const k of Object.keys(r)) {
+        if (!knownKeys.has(k)) extraKeys.add(k);
+      }
+    }
+    return [...activeColumns, ...[...extraKeys].map(k => ({ key: k, label: k }))];
+  })() : activeColumns;
 
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || id || "-";
 
@@ -54,13 +68,14 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
     const v = row[col.key];
     if (col.key === "client_id") return getClientName(v);
     if (typeof v === "number") return v.toFixed(2);
+    if (v && typeof v === "object") return JSON.stringify(v);
     return v ?? "";
   };
 
   const exportData = () => {
     if (format === "csv") {
-      const headers = activeColumns.map(c => c.label);
-      const rowsData = filtered.map(r => activeColumns.map(c => `"${String(getValue(r, c)).replace(/"/g, '""')}"`).join(","));
+      const headers = exportColumns.map(c => c.label);
+      const rowsData = filtered.map(r => exportColumns.map(c => `"${String(getValue(r, c)).replace(/"/g, '""')}"`).join(","));
       const blob = new Blob([headers.join(",") + "\n" + rowsData.join("\n")], { type: "text/csv" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
       a.download = `${activeTitle.toLowerCase().replace(/\s+/g, "_")}_export_${today}.csv`; a.click();
@@ -73,8 +88,8 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
         <h1>${activeTitle} Export</h1>
         <p>Generated: ${new Date().toLocaleString()} &nbsp;|&nbsp; ${filtered.length} records</p>
         <table>
-          <thead><tr>${activeColumns.map(c => `<th>${c.label}</th>`).join("")}</tr></thead>
-          <tbody>${filtered.map(r => `<tr>${activeColumns.map(c => `<td>${getValue(r, c)}</td>`).join("")}</tr>`).join("")}</tbody>
+          <thead><tr>${exportColumns.map(c => `<th>${c.label}</th>`).join("")}</tr></thead>
+          <tbody>${filtered.map(r => `<tr>${exportColumns.map(c => `<td>${getValue(r, c)}</td>`).join("")}</tr>`).join("")}</tbody>
         </table>
         <div class="footer">ClickIT ServiceDesk Pro</div>
       </body></html>`);

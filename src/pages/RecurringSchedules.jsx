@@ -755,6 +755,7 @@ export default function RecurringSchedules() {
           columns={EXPORT_COLUMNS}
           rows={schedules}
           clients={clients}
+          includeAllFields
           onClose={() => setShowExport(false)}
         />
       )}

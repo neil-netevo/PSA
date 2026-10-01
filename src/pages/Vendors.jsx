@@ -309,6 +309,7 @@ export default function Vendors() {
           title="Suppliers"
           columns={EXPORT_COLUMNS}
           rows={vendors}
+          includeAllFields
           onClose={() => setShowExport(false)}
         />
       )}

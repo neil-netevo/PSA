@@ -949,6 +949,7 @@ export default function Products() {
           title="Products"
           columns={EXPORT_COLUMNS}
           rows={products}
+          includeAllFields
           onClose={() => setShowExport(false)}
         />
       )}
