@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Checkbox } from "@/components/ui/checkbox";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import ExportModal from "@/components/shared/ExportModal";
+import ImportEntityModal from "@/components/shared/ImportEntityModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import { useAuth } from "@/lib/AuthContext";
 

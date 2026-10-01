@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Pencil, Trash2, Globe, ChevronDown, ChevronRight, Phone, Mail, User, Printer, Download } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Globe, ChevronDown, ChevronRight, Phone, Mail, User, Printer, Download, Upload } from "lucide-react";
 import AddressLabelModal from "@/components/shared/AddressLabelModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import VendorFormModal from "@/components/vendors/VendorFormModal";
 import ExportModal from "@/components/shared/ExportModal";
+import ImportEntityModal from "@/components/shared/ImportEntityModal";
 
 export default function Vendors() {
   const [vendors, setVendors] = useState([]);
@@ -18,6 +19,7 @@ export default function Vendors() {
   const [expanded, setExpanded] = useState({});
   const [labelVendor, setLabelVendor] = useState(null);
   const [showExport, setShowExport] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const EXPORT_COLUMNS = [
     { key: "name", label: "Name" },
     { key: "vendor_type", label: "Type" },
@@ -89,6 +91,7 @@ export default function Vendors() {
           <p className="text-sm text-muted-foreground mt-0.5">{filtered.length} record{filtered.length !== 1 ? "s" : ""}</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <Button className="bg-primary hover:bg-primary/90 gap-2" onClick={() => { setEditing(null); setShowModal(true); }}>
             <Plus className="h-4 w-4" /> Add Supplier
@@ -313,6 +316,9 @@ export default function Vendors() {
           entity={base44.entities.Vendor}
           onClose={() => setShowExport(false)}
         />
+      )}
+      {showImport && (
+        <ImportEntityModal entityName="Vendor" onClose={() => setShowImport(false)} onDone={() => { setShowImport(false); load(); }} />
       )}
     </div>
   );

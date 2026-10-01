@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Download, Loader2, FileJson, Settings as SettingsIcon, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Download, Loader2, FileJson, Settings as SettingsIcon, CheckCircle2, AlertTriangle, Upload } from "lucide-react";
+import ImportSettingsModal from "@/components/settings/ImportSettingsModal";
 
 // Configuration / settings entities only (no transactional business data)
 const SETTINGS_ENTITIES = [
@@ -43,6 +44,7 @@ export default function SettingsExport() {
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [showImport, setShowImport] = useState(false);
 
   const loadCounts = async () => {
     setLoadingCounts(true);
@@ -123,10 +125,15 @@ export default function SettingsExport() {
           <p className="text-sm font-medium text-foreground">Settings Bundle (JSON)</p>
           <p className="text-xs text-muted-foreground mt-0.5">One file containing every configuration entity listed below. No client, ticket, invoice or payment data is included.</p>
         </div>
-        <Button onClick={exportBundle} disabled={exporting} size="sm" className="gap-2 flex-shrink-0">
-          {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-          {exporting ? "Exporting..." : "Export"}
-        </Button>
+        <div className="flex gap-2 flex-shrink-0">
+          <Button onClick={() => setShowImport(true)} size="sm" variant="outline" className="gap-2">
+            <Upload className="h-4 w-4" /> Import
+          </Button>
+          <Button onClick={exportBundle} disabled={exporting} size="sm" className="gap-2">
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {exporting ? "Exporting..." : "Export"}
+          </Button>
+        </div>
       </div>
 
       {exporting && progress && (
@@ -174,6 +181,10 @@ export default function SettingsExport() {
           </div>
         )}
       </div>
+
+      {showImport && (
+        <ImportSettingsModal onClose={() => setShowImport(false)} onDone={() => { setShowImport(false); loadCounts(); }} />
+      )}
     </div>
   );
 }

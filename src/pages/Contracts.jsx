@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { FileText, Plus, Search, ChevronUp, ChevronDown, Mail, LayoutTemplate, Trash2, Download } from "lucide-react";
+import { FileText, Plus, Search, ChevronUp, ChevronDown, Mail, LayoutTemplate, Trash2, Download, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
 import ExportModal from "@/components/shared/ExportModal";
+import ImportEntityModal from "@/components/shared/ImportEntityModal";
 import ContractTemplateManager from "@/components/contracts/ContractTemplateManager";
 
 export default function Contracts() {
@@ -20,6 +21,7 @@ export default function Contracts() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("contracts");
   const [showExport, setShowExport] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const EXPORT_COLUMNS = [
     { key: "contract_number", label: "Contract #" },
     { key: "title", label: "Title" },
@@ -95,6 +97,7 @@ export default function Contracts() {
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><FileText className="h-6 w-6 text-primary" /> Contracts</h1>
         {tab === "contracts" && (
           <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
             <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
             <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { setEditContract(null); setShowModal(true); }}>
               <Plus className="h-4 w-4 mr-1" /> New Contract
@@ -185,6 +188,9 @@ export default function Contracts() {
           entity={base44.entities.Contract}
           onClose={() => setShowExport(false)}
         />
+      )}
+      {showImport && (
+        <ImportEntityModal entityName="Contract" onClose={() => setShowImport(false)} onDone={() => { setShowImport(false); load(); }} />
       )}
     </div>
   );
