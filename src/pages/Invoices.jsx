@@ -891,6 +891,7 @@ export default function Invoices() {
           columns={EXPORT_COLUMNS}
           rows={invoices}
           clients={clients}
+          entity={base44.entities.Invoice}
           onClose={() => setShowExport(false)}
           altTitle="Payments"
           altRows={allPayments}
