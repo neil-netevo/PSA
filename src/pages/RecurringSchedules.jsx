@@ -756,6 +756,7 @@ export default function RecurringSchedules() {
           rows={schedules}
           clients={clients}
           includeAllFields
+          entity={base44.entities.RecurringSchedule}
           onClose={() => setShowExport(false)}
         />
       )}

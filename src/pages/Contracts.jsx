@@ -182,6 +182,7 @@ export default function Contracts() {
           rows={contracts}
           clients={clients}
           includeAllFields
+          entity={base44.entities.Contract}
           onClose={() => setShowExport(false)}
         />
       )}

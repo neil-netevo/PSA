@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { X, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 // rows: all data rows
 // clients: optional array for client lookup
 // altRows / altColumns / altTitle: optional second dataset (e.g. payments)
-export default function ExportModal({ title, columns, rows, clients = [], onClose, altRows, altColumns, altTitle, includeAllFields = false }) {
+export default function ExportModal({ title, columns, rows, clients = [], onClose, altRows, altColumns, altTitle, includeAllFields = false, entity = null }) {
   const today = new Date().toISOString().split("T")[0];
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState(today);
@@ -16,7 +16,32 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
   const [format, setFormat] = useState("csv");
   const [dataType, setDataType] = useState("primary"); // "primary" | "alt"
 
-  const activeRows = (altRows && dataType === "alt") ? altRows : rows;
+  // When an entity is provided, fetch the FULL record set (cursor-paginated)
+  // so exports aren't capped by the page's display limit.
+  const [allRecords, setAllRecords] = useState(null);
+  const [fetchingAll, setFetchingAll] = useState(false);
+  useEffect(() => {
+    if (!entity) return;
+    let cancelled = false;
+    (async () => {
+      setFetchingAll(true);
+      try {
+        let all = []; let cursor;
+        do {
+          const page = await entity.filter({}, { sort: "-created_date", limit: 1000, cursor });
+          all = all.concat(page.items || []);
+          cursor = page.next_cursor;
+        } while (cursor);
+        if (!cancelled) setAllRecords(all);
+      } finally {
+        if (!cancelled) setFetchingAll(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [entity]);
+
+  const primaryRows = entity && allRecords ? allRecords : rows;
+  const activeRows = (altRows && dataType === "alt") ? altRows : primaryRows;
   const activeColumns = (altColumns && dataType === "alt") ? altColumns : columns;
   const activeTitle = (altTitle && dataType === "alt") ? altTitle : title;
 
@@ -178,14 +203,14 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
           {/* Summary */}
           <div className="bg-muted rounded-lg p-3 text-sm">
             <span className="text-muted-foreground">Records to export: </span>
-            <span className="text-foreground font-semibold">{filtered.length}</span>
-            <span className="text-muted-foreground ml-2">of {rows.length} total</span>
+            <span className="text-foreground font-semibold">{fetchingAll ? "…" : filtered.length}</span>
+            <span className="text-muted-foreground ml-2">of {fetchingAll ? "loading all…" : activeRows.length} total</span>
           </div>
 
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button onClick={exportData} disabled={filtered.length === 0} className="bg-blue-600 hover:bg-blue-700">
-              <Download className="h-4 w-4 mr-1" /> Export {filtered.length} Records
+            <Button onClick={exportData} disabled={fetchingAll || filtered.length === 0} className="bg-blue-600 hover:bg-blue-700">
+              <Download className="h-4 w-4 mr-1" /> {fetchingAll ? "Loading all records…" : `Export ${filtered.length} Records`}
             </Button>
           </div>
         </div>

@@ -310,6 +310,7 @@ export default function Vendors() {
           columns={EXPORT_COLUMNS}
           rows={vendors}
           includeAllFields
+          entity={base44.entities.Vendor}
           onClose={() => setShowExport(false)}
         />
       )}

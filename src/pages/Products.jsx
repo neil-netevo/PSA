@@ -950,6 +950,7 @@ export default function Products() {
           columns={EXPORT_COLUMNS}
           rows={products}
           includeAllFields
+          entity={base44.entities.Product}
           onClose={() => setShowExport(false)}
         />
       )}
