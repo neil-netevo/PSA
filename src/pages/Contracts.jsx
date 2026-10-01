@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { FileText, Plus, Search, ChevronUp, ChevronDown, Mail, LayoutTemplate, Trash2 } from "lucide-react";
+import { FileText, Plus, Search, ChevronUp, ChevronDown, Mail, LayoutTemplate, Trash2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
+import ExportModal from "@/components/shared/ExportModal";
 import ContractTemplateManager from "@/components/contracts/ContractTemplateManager";
 
 export default function Contracts() {
@@ -18,6 +19,17 @@ export default function Contracts() {
   const [editContract, setEditContract] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("contracts");
+  const [showExport, setShowExport] = useState(false);
+  const EXPORT_COLUMNS = [
+    { key: "contract_number", label: "Contract #" },
+    { key: "title", label: "Title" },
+    { key: "client_id", label: "Client" },
+    { key: "status", label: "Status" },
+    { key: "start_date", label: "Start Date" },
+    { key: "end_date", label: "End Date" },
+    { key: "value", label: "Value" },
+    { key: "billing_period", label: "Billing Period" },
+  ];
 
   const load = () => {
     Promise.all([
@@ -82,9 +94,12 @@ export default function Contracts() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><FileText className="h-6 w-6 text-primary" /> Contracts</h1>
         {tab === "contracts" && (
-          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { setEditContract(null); setShowModal(true); }}>
-            <Plus className="h-4 w-4 mr-1" /> New Contract
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
+            <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => { setEditContract(null); setShowModal(true); }}>
+              <Plus className="h-4 w-4 mr-1" /> New Contract
+            </Button>
+          </div>
         )}
       </div>
 
@@ -160,6 +175,15 @@ export default function Contracts() {
 
       </div>
       {showModal && <ContractFormModal key={editContract?.id || "new"} contract={editContract} clients={clients} templates={templates} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); load(); }} />}
+      {showExport && (
+        <ExportModal
+          title="Contracts"
+          columns={EXPORT_COLUMNS}
+          rows={contracts}
+          clients={clients}
+          onClose={() => setShowExport(false)}
+        />
+      )}
     </div>
   );
 }

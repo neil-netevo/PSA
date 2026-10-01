@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { resolveUnitCost } from "@/lib/supplierCost";
-import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2, Ticket, Search, X } from "lucide-react";
+import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2, Ticket, Search, X, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
+import ExportModal from "@/components/shared/ExportModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -37,6 +38,17 @@ export default function RecurringSchedules() {
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deletingScheduleId, setDeletingScheduleId] = useState(null);
   const [statusFilter, setStatusFilter] = useState(() => localStorage.getItem("recurring_status_filter") || "all");
+  const [showExport, setShowExport] = useState(false);
+  const EXPORT_COLUMNS = [
+    { key: "name", label: "Schedule" },
+    { key: "client_id", label: "Client" },
+    { key: "reference_entity_type", label: "Type" },
+    { key: "frequency", label: "Frequency" },
+    { key: "start_date", label: "Start Date" },
+    { key: "next_run_date", label: "Next Run" },
+    { key: "last_run_date", label: "Last Run" },
+    { key: "is_active", label: "Active" },
+  ];
   
   const DEFAULT_COLUMNS = [
     { key: "name", label: "Name", visible: true },
@@ -455,6 +467,7 @@ export default function RecurringSchedules() {
           <RefreshCw className="h-6 w-6 text-primary" /> Recurring Schedules
         </h1>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <button
             onClick={() => {
               const next = !showVatInc;
@@ -735,6 +748,15 @@ export default function RecurringSchedules() {
             </div>
           </div>
         </div>
+      )}
+      {showExport && (
+        <ExportModal
+          title="Recurring Schedules"
+          columns={EXPORT_COLUMNS}
+          rows={schedules}
+          clients={clients}
+          onClose={() => setShowExport(false)}
+        />
       )}
     </div>
   );

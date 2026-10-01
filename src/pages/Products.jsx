@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import BulkCategoryModal from "@/components/products/BulkCategoryModal";
 import { useColumnConfig } from "@/hooks/useColumnConfig";
 import ColumnCustomizer from "@/components/shared/ColumnCustomizer";
+import ExportModal from "@/components/shared/ExportModal";
 import ResizableTh from "@/components/shared/ResizableTh";
 import { useAuth } from "@/lib/AuthContext";
 import { useListViews } from "@/hooks/useListViews";
@@ -77,6 +78,20 @@ export default function Products() {
   const [selected, setSelected] = useState([]);
   const [showTargetImport, setShowTargetImport] = useState(false);
   const [showBulkCategory, setShowBulkCategory] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+  const EXPORT_COLUMNS = [
+    { key: "name", label: "Product" },
+    { key: "sku", label: "SKU" },
+    { key: "barcode", label: "Barcode" },
+    { key: "product_type", label: "Type" },
+    { key: "sell_price", label: "Sell Price" },
+    { key: "cost_price", label: "Cost Price" },
+    { key: "stock_quantity", label: "Stock" },
+    { key: "vendor", label: "Vendor" },
+    { key: "supplier", label: "Supplier" },
+    { key: "is_active", label: "Active" },
+    { key: "is_consignment", label: "Consignment" },
+  ];
   const [showDisabled, setShowDisabled] = useState(savedFilters.showDisabled || false);
   const [inStockOnly, setInStockOnly] = useState(savedFilters.inStockOnly || false);
   const [tagFilter, setTagFilter] = useState(savedFilters.tagFilter || "");
@@ -486,6 +501,7 @@ export default function Products() {
           </div>
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={importCSV} />
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4 mr-1" /> Import CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <ColumnCustomizer columns={productCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
           <ListViewManager
             currentConfig={{ sortField, sortDir, typeFilter, catFilter, showDisabled, inStockOnly }}
@@ -926,6 +942,14 @@ export default function Products() {
           categories={categories}
           onClose={() => setShowBulkCategory(false)}
           onSave={() => { setShowBulkCategory(false); setSelected([]); load(); }}
+        />
+      )}
+      {showExport && (
+        <ExportModal
+          title="Products"
+          columns={EXPORT_COLUMNS}
+          rows={products}
+          onClose={() => setShowExport(false)}
         />
       )}
     </div>

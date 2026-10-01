@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Search, Pencil, Trash2, Globe, ChevronDown, ChevronRight, Phone, Mail, User, Printer } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Globe, ChevronDown, ChevronRight, Phone, Mail, User, Printer, Download } from "lucide-react";
 import AddressLabelModal from "@/components/shared/AddressLabelModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import VendorFormModal from "@/components/vendors/VendorFormModal";
+import ExportModal from "@/components/shared/ExportModal";
 
 export default function Vendors() {
   const [vendors, setVendors] = useState([]);
@@ -16,6 +17,18 @@ export default function Vendors() {
   const [editing, setEditing] = useState(null);
   const [expanded, setExpanded] = useState({});
   const [labelVendor, setLabelVendor] = useState(null);
+  const [showExport, setShowExport] = useState(false);
+  const EXPORT_COLUMNS = [
+    { key: "name", label: "Name" },
+    { key: "vendor_type", label: "Type" },
+    { key: "website", label: "Website" },
+    { key: "phone", label: "Phone" },
+    { key: "account_number", label: "Account No." },
+    { key: "city", label: "City" },
+    { key: "postcode", label: "Postcode" },
+    { key: "nis2_criticality", label: "NIS2 Criticality" },
+    { key: "risk_level", label: "Risk Level" },
+  ];
 
   const VENDOR_TYPES = ["All", "Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
   const SUPPLIER_TYPES = ["All", "Supplier", "Manufacturer", "Distributor", "Service Provider", "Other"];
@@ -75,9 +88,12 @@ export default function Vendors() {
           <h1 className="text-xl font-bold text-foreground">Suppliers</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{filtered.length} record{filtered.length !== 1 ? "s" : ""}</p>
         </div>
-        <Button className="bg-primary hover:bg-primary/90 gap-2" onClick={() => { setEditing(null); setShowModal(true); }}>
-          <Plus className="h-4 w-4" /> Add Supplier
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
+          <Button className="bg-primary hover:bg-primary/90 gap-2" onClick={() => { setEditing(null); setShowModal(true); }}>
+            <Plus className="h-4 w-4" /> Add Supplier
+          </Button>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -286,6 +302,14 @@ export default function Vendors() {
           entityType="vendor"
           contacts={labelVendor.contacts || []}
           onClose={() => setLabelVendor(null)}
+        />
+      )}
+      {showExport && (
+        <ExportModal
+          title="Suppliers"
+          columns={EXPORT_COLUMNS}
+          rows={vendors}
+          onClose={() => setShowExport(false)}
         />
       )}
     </div>
