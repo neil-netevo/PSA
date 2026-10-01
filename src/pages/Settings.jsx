@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Palette, Hash, Database, Building2, FileSpreadsheet, Moon, Zap } from "lucide-react";
+import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Palette, Hash, Database, Building2, FileSpreadsheet, Moon, Zap, Download } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
 import UnifiedWorkflowStatusManager from "@/components/settings/UnifiedWorkflowStatusManager";
@@ -34,6 +34,7 @@ import OpsRegisterSettings from "@/components/settings/OpsRegisterSettings";
 import BookingInSettings from "@/components/settings/BookingInSettings";
 import QuietHoursSettings from "@/components/settings/QuietHoursSettings";
 import ServiceProvisioningManager from "@/components/settings/ServiceProvisioningManager";
+import SettingsExport from "@/components/settings/SettingsExport";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -144,6 +145,7 @@ export default function Settings() {
     { key: "ref_numbers", label: "Reference Numbers", icon: Hash },
     { key: "deduplicate", label: "Deduplication", icon: Shield },
     { key: "backups", label: "Backups", icon: Database },
+    { key: "export_settings", label: "Export Settings", icon: Download },
     { key: "ops_register", label: "Ops Register", icon: FileSpreadsheet },
     { key: "booking_in", label: "Booking-In", icon: Bookmark },
     { key: "quiet_hours", label: "Quiet Hours", icon: Moon },
@@ -321,6 +323,10 @@ export default function Settings() {
 
         {tab === "backups" && (
           <BackupManager />
+        )}
+
+        {tab === "export_settings" && (
+          <SettingsExport />
         )}
 
         {tab === "ops_register" && (
