@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { resolveUnitCost } from "@/lib/supplierCost";
-import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2, Ticket, Search, X, Download } from "lucide-react";
+import { Plus, RefreshCw, Trash2, ToggleLeft, ToggleRight, Calendar, FileText, ChevronUp, ChevronDown, AlertCircle, Settings2, Ticket, Search, X, Download, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -40,6 +40,7 @@ export default function RecurringSchedules() {
   const [deletingScheduleId, setDeletingScheduleId] = useState(null);
   const [statusFilter, setStatusFilter] = useState(() => localStorage.getItem("recurring_status_filter") || "all");
   const [showExport, setShowExport] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const EXPORT_COLUMNS = [
     { key: "name", label: "Schedule" },
     { key: "client_id", label: "Client" },
@@ -468,6 +469,7 @@ export default function RecurringSchedules() {
           <RefreshCw className="h-6 w-6 text-primary" /> Recurring Schedules
         </h1>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
           <button
             onClick={() => {
@@ -760,6 +762,9 @@ export default function RecurringSchedules() {
           entity={base44.entities.RecurringSchedule}
           onClose={() => setShowExport(false)}
         />
+      )}
+      {showImport && (
+        <ImportEntityModal entityName="RecurringSchedule" onClose={() => setShowImport(false)} onDone={() => { setShowImport(false); load(); }} />
       )}
     </div>
   );
