@@ -651,8 +651,8 @@ export default function Invoices() {
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><PoundSterling className="h-6 w-6 text-primary" /> Invoices</h1>
           <div className="flex bg-muted rounded-lg p-0.5">
-            <button onClick={() => setView("invoices")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "invoices" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Invoices</button>
-            <button onClick={() => setView("payments")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "payments" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>All Payments</button>
+            <button onClick={() => { setView("invoices"); setSelectedPayments([]); }} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "invoices" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Invoices</button>
+            <button onClick={() => { setView("payments"); setSelected([]); }} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${view === "payments" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>All Payments</button>
           </div>
           {view === "invoices" && (
             <div className="flex gap-6 ml-4 pl-4 border-l border-border text-sm">
@@ -731,6 +731,30 @@ export default function Invoices() {
           </DropdownMenu>
           <Button size="sm" variant="outline" className="h-7 text-xs text-red-500 border-red-300 hover:bg-red-50" onClick={bulkDelete}><Trash2 className="h-3.5 w-3.5 mr-1" /> Delete</Button>
           <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected([])}>Clear</button>
+        </div>
+      )}
+
+      {view === "payments" && selectedPayments.length > 0 && (
+        <div className="flex items-center gap-3 px-4 py-2 bg-primary/10 border border-primary/30 rounded-lg flex-wrap">
+          <span className="text-sm font-medium text-primary">{selectedPayments.length} payment{selectedPayments.length !== 1 ? "s" : ""} selected</span>
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={bulkPmtAction === "processing"} onClick={bulkDeletePayments}>
+            <Trash2 className="h-3.5 w-3.5" /> Delete
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1 border-orange-300 text-orange-600 hover:bg-orange-50" disabled={bulkPmtAction === "processing"} onClick={bulkRefundPayments}>
+            <RefreshCw className="h-3.5 w-3.5" /> Add Refund
+          </Button>
+          <div className="flex items-center gap-1">
+            <select value={bulkPmtMethod} onChange={e => setBulkPmtMethod(e.target.value)}
+              className="rounded-md bg-background border border-input text-foreground text-xs h-7 px-2">
+              <option value="">Change method…</option>
+              {allPaymentMethods.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+            <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!bulkPmtMethod || bulkPmtAction === "processing"} onClick={() => bulkChangePaymentMethod(bulkPmtMethod)}>
+              Apply
+            </Button>
+          </div>
+          {bulkPmtAction === "processing" && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
+          <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelectedPayments([])}>Clear</button>
         </div>
       )}
 
@@ -962,21 +986,25 @@ export default function Invoices() {
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="border-b border-border bg-muted">
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Invoice #</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Client</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Method</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Reference</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Amount</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground" />
-            </tr>
-          </thead>
+               <th className="px-4 py-3 w-10"><input type="checkbox" checked={filteredPayments.length > 0 && selectedPayments.length === filteredPayments.length} onChange={() => toggleAllPayments(filteredPayments)} className="rounded" /></th>
+               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Date</th>
+               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Invoice #</th>
+               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Client</th>
+               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Method</th>
+               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Reference</th>
+               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Amount</th>
+               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground" />
+             </tr>
+           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={6} className="py-16"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="h-7 w-7 animate-spin text-primary" /><span className="text-sm font-medium">Loading payment data.....</span></div></td></tr>
+            {loading ? <tr><td colSpan={7} className="py-16"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="h-7 w-7 animate-spin text-primary" /><span className="text-sm font-medium">Loading payment data.....</span></div></td></tr>
               : filteredPayments.length === 0
-                ? <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">No payments found</td></tr>
+                ? <tr><td colSpan={7} className="text-center py-12 text-muted-foreground">No payments found</td></tr>
                 : filteredPayments.map((p, i) => (
-                    <tr key={i} className="border-b border-border hover:bg-muted/50 transition-colors">
+                    <tr key={p._key || i} className={`border-b border-border hover:bg-muted/50 transition-colors ${selectedPayments.includes(p._key) ? "bg-primary/10 dark:bg-primary/10" : ""}`}>
+                     <td className={`px-4 ${py}`} onClick={e => { e.stopPropagation(); toggleSelectPayment(p._key); }}>
+                       <input type="checkbox" checked={selectedPayments.includes(p._key)} onChange={() => toggleSelectPayment(p._key)} className="rounded" />
+                     </td>
                       <td className={`px-4 ${py} text-muted-foreground`}>{formatDate(p.payment_date)}</td>
                       <td className={`px-4 ${py} font-mono text-xs font-medium text-foreground`}>{p.invoice_number}</td>
                       <td className={`px-4 ${py} text-foreground`}>{p.client_name}</td>
@@ -997,7 +1025,7 @@ export default function Invoices() {
           {filteredPayments.length > 0 && (
             <tfoot>
               <tr className="border-t-2 border-border bg-muted/50">
-                <td colSpan={6} className="px-4 py-2.5 text-xs font-semibold text-muted-foreground text-right">
+                <td colSpan={7} className="px-4 py-2.5 text-xs font-semibold text-muted-foreground text-right">
                   {filteredPayments.length} payment{filteredPayments.length !== 1 ? "s" : ""} — Total:
                 </td>
                 <td className={`px-4 py-2.5 font-bold text-sm ${pmtTotal < 0 ? "text-red-500" : "text-green-600"}`}>
