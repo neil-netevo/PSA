@@ -55,6 +55,9 @@ export default function Invoices() {
   const [showImport, setShowImport] = useState(false);
   const [importKey, setImportKey] = useState(0);
   const [deduping, setDeduping] = useState(false);
+  const [selectedPayments, setSelectedPayments] = useState([]);
+  const [bulkPmtMethod, setBulkPmtMethod] = useState("");
+  const [bulkPmtAction, setBulkPmtAction] = useState(null); // "delete" | "refund" | "method"
   const [showPCPP, setShowPCPP] = useState(false);
   const [view, setView] = useState(_sf.view || "invoices");
   const [hiddenStatuses, setHiddenStatuses] = useState(() => {
@@ -136,6 +139,122 @@ export default function Invoices() {
   const bulkUpdateStatus = async (status) => {
     await Promise.all(selected.map(id => base44.entities.Invoice.update(id, { status })));
     setSelected([]); load();
+  };
+
+  // --- Bulk payment operations ---
+  const toggleSelectPayment = (key) => setSelectedPayments(s => s.includes(key) ? s.filter(x => x !== key) : [...s, key]);
+  const toggleAllPayments = (list) => setSelectedPayments(s => s.length === list.length ? [] : list.map(p => p._key));
+
+  // Group selected payment rows by invoice, fetch fresh invoice, apply changes, persist.
+  const applyBulkPaymentChanges = async (mutateInvoice) => {
+    const selectedRows = filteredPayments.filter(p => selectedPayments.includes(p._key));
+    if (selectedRows.length === 0) return;
+    // Group by invoice_id
+    const byInvoice = {};
+    for (const row of selectedRows) {
+      (byInvoice[row.invoice_id] ||= []).push(row);
+    }
+    setBulkPmtAction("processing");
+    try {
+      for (const [invoiceId, rows] of Object.entries(byInvoice)) {
+        const inv = await base44.entities.Invoice.get(invoiceId);
+        let payments = Array.isArray(inv.payments) ? [...inv.payments] : [];
+        const mutateResult = mutateInvoice(inv, payments, rows);
+        if (!mutateResult) continue;
+        payments = mutateResult.payments;
+        const newTotalPaid = Math.round(payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0) * 100) / 100;
+        const newStatus = computeInvoiceStatus(inv.total || 0, newTotalPaid, inv.due_date, inv.status);
+        await base44.entities.Invoice.update(invoiceId, {
+          payments,
+          amount_paid: Math.max(0, newTotalPaid),
+          status: newStatus,
+        });
+      }
+      setSelectedPayments([]);
+      load();
+    } finally {
+      setBulkPmtAction(null);
+    }
+  };
+
+  const bulkDeletePayments = () => {
+    if (!confirm(`Delete ${selectedPayments.length} payment${selectedPayments.length !== 1 ? "s" : ""}? This will recalculate invoice balances.`)) return;
+    applyBulkPaymentChanges((inv, payments, rows) => {
+      // For real payments: remove by index. For synthesized: clear amount_paid by removing the synth (no array entry to remove).
+      const indicesToRemove = new Set(rows.filter(r => !r._synth).map(r => r._idx));
+      let newPayments = payments.filter((_, idx) => !indicesToRemove.has(idx));
+      const hasSynth = rows.some(r => r._synth);
+      if (hasSynth) {
+        // Synthesized payment means invoice has no payments array but amount_paid > 0.
+        // "Deleting" it means zeroing amount_paid. Since newPayments is empty, amount_paid will recalc to 0.
+        // But we need to make sure we don't accidentally keep other real payments.
+      }
+      return { payments: newPayments };
+    });
+  };
+
+  const bulkRefundPayments = () => {
+    const refundable = filteredPayments.filter(p => selectedPayments.includes(p._key) && parseFloat(p.amount) > 0);
+    if (refundable.length === 0) { alert("No refundable (positive) payments selected."); return; }
+    if (!confirm(`Add refund entries for ${refundable.length} payment${refundable.length !== 1 ? "s" : ""}?`)) return;
+    applyBulkPaymentChanges((inv, payments, rows) => {
+      const newPayments = [...payments];
+      for (const row of rows.filter(r => parseFloat(r.amount) > 0)) {
+        const refund = {
+          payment_type: row.payment_type,
+          amount: -(Math.abs(parseFloat(row.amount) || 0)),
+          payment_date: new Date().toISOString().split("T")[0],
+          reference: `Refund of ${row.reference || row.payment_type}`,
+          notes: "Bulk refund",
+        };
+        if (row._synth) {
+          // Convert synthesized payment into real entries: original + refund
+          newPayments.push({
+            payment_type: row.payment_type,
+            amount: parseFloat(row.amount),
+            payment_date: row.payment_date,
+            reference: row.reference,
+            notes: row.notes || "",
+          });
+        }
+        newPayments.push(refund);
+      }
+      return { payments: newPayments };
+    });
+  };
+
+  const bulkChangePaymentMethod = (method) => {
+    if (!method) { alert("Select a payment method."); return; }
+    if (!confirm(`Change method to "${method}" for ${selectedPayments.length} payment${selectedPayments.length !== 1 ? "s" : ""}?`)) return;
+    applyBulkPaymentChanges((inv, payments, rows) => {
+      const indexMap = new Map(rows.filter(r => !r._synth).map(r => [r._idx, r]));
+      const newPayments = payments.map((p, idx) => indexMap.has(idx) ? { ...p, payment_type: method } : p);
+      // For synthesized payments, create a real payment entry with the new method
+      const synthRows = rows.filter(r => r._synth);
+      for (const row of synthRows) {
+        newPayments.push({
+          payment_type: method,
+          amount: parseFloat(row.amount),
+          payment_date: row.payment_date,
+          reference: row.reference,
+          notes: row.notes || "",
+        });
+      }
+      return { payments: newPayments };
+    });
+    setBulkPmtMethod("");
+  };
+
+  // Compute invoice status from total + amount paid (mirrors ManagePaymentsModal logic)
+  const computeInvoiceStatus = (total, paid, dueDate, currentStatus) => {
+    if (currentStatus === "Cancelled") return currentStatus;
+    const roundedTotal = Math.round((total || 0) * 100) / 100;
+    const roundedPaid = Math.round((paid || 0) * 100) / 100;
+    const balance = Math.round((roundedTotal - roundedPaid) * 100) / 100;
+    if (roundedTotal > 0 && balance <= 0) return "Paid";
+    if (roundedPaid > 0 && balance > 0) return "Partial";
+    if (dueDate && new Date(dueDate) < new Date() && balance > 0) return "Overdue";
+    return currentStatus || "Sent";
   };
 
   const EXPORT_COLUMNS = [
@@ -471,8 +590,11 @@ export default function Invoices() {
       const payments = inv.payments || [];
       // If invoice has explicit payment entries, use them
       if (payments.length > 0) {
-        return payments.map(p => ({
+        return payments.map((p, idx) => ({
           ...p,
+          _key: `${inv.id}__${idx}`,
+          _idx: idx,
+          _synth: false,
           invoice_number: inv.invoice_number,
           invoice_id: inv.id,
           client_name: getClientName(inv.client_id),
@@ -482,6 +604,9 @@ export default function Invoices() {
       // Otherwise synthesize a payment from invoice-level amount_paid (covers EPOS and older invoices)
       if ((inv.amount_paid || 0) > 0 && ["Paid", "Partial"].includes(inv.status)) {
         return [{
+          _key: `${inv.id}__synth`,
+          _idx: -1,
+          _synth: true,
           payment_date: inv.invoice_date,
           amount: inv.amount_paid,
           payment_type: inv.notes?.includes("EPOS") ? (inv.notes.replace("EPOS Sale — ", "") || "EPOS") : "Unknown",
