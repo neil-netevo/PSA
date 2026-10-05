@@ -340,8 +340,8 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                     <td className="pr-2 py-1.5">
                       <input type="number" min="0" step="0.01"
                         value={priceIncVat
-                          ? +((parseFloat(row.cost_price || 0)) * (1 + (parseFloat(row.vat_rate ?? 20) / 100))).toFixed(2)
-                          : (row.cost_price || 0)}
+                          ? +((parseFloat(row.cost_price) || 0) * (1 + (parseFloat(row.vat_rate ?? 20) / 100))).toFixed(2)
+                          : (row.cost_price ?? "")}
                         onChange={e => update(i, "cost_price", e.target.value)}
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
                     </td>
