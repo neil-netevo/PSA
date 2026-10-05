@@ -1,11 +1,12 @@
 import {
   Clock, Bell, FileText, Package, CheckCircle2, Monitor,
   ClipboardList, MessageSquare, Zap, Paperclip, Lock, ShieldAlert,
-  ShoppingCart, Calendar,
+  ShoppingCart, Calendar, Link2,
 } from "lucide-react";
 
 export const TICKET_SECTION_DEFINITIONS = [
   { id: "ticket_timer", title: "Time Tracker", description: "Track time spent working on the ticket", icon: Clock, color: "text-teal-500", defaultOpen: false },
+  { id: "ticket_linked", title: "Linked Tickets", description: "Link related tickets and raise groups to an incident", icon: Link2, color: "text-cyan-500", defaultOpen: false },
   { id: "ticket_reminders", title: "Reminders", description: "Set follow-up reminders and alerts", icon: Bell, color: "text-yellow-500", defaultOpen: false },
   { id: "ticket_purchase", title: "Purchase from Customer", description: "Record item purchased from client, refurbish costs, and resale details", icon: ShoppingCart, color: "text-amber-500", defaultOpen: false },
   { id: "ticket_quote", title: "Quote", description: "Create and link quotes, order parts, raise invoices from approved quotes", icon: FileText, color: "text-blue-500", defaultOpen: false },

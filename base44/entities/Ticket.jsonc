@@ -175,6 +175,14 @@
     "booking_ref": {
       "type": "string",
       "title": "Booking Reference"
+    },
+    "linked_ticket_ids": {
+      "type": "array",
+      "title": "Linked Tickets",
+      "description": "IDs of related tickets grouped together (e.g. multiple tickets from one network event)",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [

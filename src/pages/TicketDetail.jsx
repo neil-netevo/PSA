@@ -41,6 +41,7 @@ import PhotoLightbox from "@/components/shared/PhotoLightbox";
 import EmailAttachments from "@/components/shared/EmailAttachments";
 import { ALL_SECTION_IDS as ALL_SECTIONS, SECTION_CONFIG_MAP, DEFAULT_SECTION_ORDER } from "@/lib/ticketSections";
 import NIS2ReportingSection from "@/components/tickets/NIS2ReportingSection";
+import LinkedTicketsSection from "@/components/tickets/LinkedTicketsSection";
 import TicketAppointments from "@/components/tickets/TicketAppointments";
 import TicketSectionNav from "@/components/tickets/TicketSectionNav";
 import { fetchAllClients } from "@/lib/fetchAllClients";
@@ -1585,6 +1586,7 @@ export default function TicketDetail() {
   // Sections that already contain data — never hide these even if the workflow excludes them
   const sectionsWithData = [
     (ticket.custom_fields?.timer_sessions?.length > 0) && "ticket_timer",
+    (ticket.linked_ticket_ids?.length > 0) && "ticket_linked",
     (ticket.custom_fields?.reminders?.length > 0) && "ticket_reminders",
     (ticket.custom_fields?.linked_quote_ids?.length > 0) && "ticket_quote",
     (ticket.parts?.length > 0) && "ticket_parts",
@@ -1925,6 +1927,8 @@ export default function TicketDetail() {
             const badge = sectionId === "ticket_timer" ? (
               timerSessions.length === 0 ? "No sessions" :
               `${timerSessions.length} session${timerSessions.length !== 1 ? "s" : ""} · ${timerTotalMins} min${timerTotalMins !== 1 ? "s" : ""}`
+            ) : sectionId === "ticket_linked" ? (
+              (ticket.linked_ticket_ids || []).length > 0 ? `${(ticket.linked_ticket_ids || []).length} linked` : "None"
             ) : sectionId === "ticket_reminders" ? (
               ticketReminders.length === 0 ? "None" :
               overdueRemindersCount > 0 ? `${overdueRemindersCount} overdue` :
@@ -1958,6 +1962,7 @@ export default function TicketDetail() {
               sectionId === "ticket_appointments" ? "Click to expand" : undefined;
             
             const badgeGreen = (sectionId === "ticket_timer" && timerSessions.length > 0) ||
+              (sectionId === "ticket_linked" && (ticket.linked_ticket_ids || []).length > 0) ||
               (sectionId === "ticket_reminders" && pendingRemindersCount > 0 && overdueRemindersCount === 0) ||
               (sectionId === "ticket_purchase" && ticket.custom_fields?.purchase?.resale_status === "Sold") ||
               (sectionId === "ticket_quote" && linkedQuoteIds.length > 0) ||
@@ -1993,6 +1998,13 @@ export default function TicketDetail() {
                     onPartsChange={parts => {
                       setTicket(t => ({ ...t, parts }));
                     }}
+                  />
+                )}
+                {sectionId === "ticket_linked" && (
+                  <LinkedTicketsSection
+                    ticket={ticket}
+                    ticketPool={ticketList}
+                    onTicketUpdate={(updates) => setTicket(t => ({ ...t, ...updates }))}
                   />
                 )}
                 {sectionId === "ticket_reminders" && (
