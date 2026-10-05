@@ -124,6 +124,13 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
     await saveTotals(updatedLines);
   };
 
+  const updateLine = async (lineId, field, value) => {
+    const updatedLines = lines.map(l => l.id === lineId ? { ...l, [field]: value } : l);
+    setLines(updatedLines);
+    await base44.entities.PartsOrderLine.update(lineId, { [field]: parseFloat(value) || 0 });
+    await saveTotals(updatedLines);
+  };
+
   const deleteLine = async (lineId) => {
     await base44.entities.PartsOrderLine.delete(lineId);
     const updatedLines = lines.filter(l => l.id !== lineId);
@@ -192,10 +199,30 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
                 </div>
                 {line.description && <p className="text-sm text-muted-foreground mt-0.5 whitespace-pre-line">{line.description}</p>}
                 <div className="grid grid-cols-4 gap-2 mt-2 text-sm">
-                  <div><span className="text-muted-foreground">Cost: </span>£{(line.cost_price || 0).toFixed(2)}</div>
-                  <div><span className="text-muted-foreground">Sell: </span>£{(line.sell_price || 0).toFixed(2)}</div>
-                  <div><span className="text-muted-foreground">Margin: </span>{(line.margin_percent || 0).toFixed(2)}%</div>
-                  <div><span className="text-muted-foreground">Qty: </span>{line.quantity}</div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-muted-foreground whitespace-nowrap">Cost:</span>
+                    <input type="number" step="0.01" min="0" value={line.cost_price ?? 0}
+                      onChange={e => updateLine(line.id, 'cost_price', e.target.value)}
+                      className="w-20 border border-input rounded px-1.5 py-0.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-muted-foreground whitespace-nowrap">Sell:</span>
+                    <input type="number" step="0.01" min="0" value={line.sell_price ?? 0}
+                      onChange={e => updateLine(line.id, 'sell_price', e.target.value)}
+                      className="w-20 border border-input rounded px-1.5 py-0.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-muted-foreground whitespace-nowrap">Margin:</span>
+                    <input type="number" step="0.01" value={line.margin_percent ?? 0}
+                      onChange={e => updateLine(line.id, 'margin_percent', e.target.value)}
+                      className="w-16 border border-input rounded px-1.5 py-0.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />%
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-muted-foreground whitespace-nowrap">Qty:</span>
+                    <input type="number" min="1" value={line.quantity ?? 1}
+                      onChange={e => updateLine(line.id, 'quantity', e.target.value)}
+                      className="w-16 border border-input rounded px-1.5 py-0.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </div>
                 </div>
                 {line.received && <p className="text-xs text-green-600 mt-1">✓ Received</p>}
               </div>
