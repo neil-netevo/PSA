@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Plus, Trash2, X, Link, Loader2, ExternalLink } from 'lucide-react';
+import { VatToggle, toDisplayValue, fromDisplayValue } from '@/components/shared/VatToggle';
 
 export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
   const navigate = useNavigate();
@@ -24,6 +25,8 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
   const [importUrl, setImportUrl] = useState('');
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState('');
+  const [priceIncVat, setPriceIncVat] = useState(false);
+  const DEFAULT_VAT = 20;
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -201,14 +204,16 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
                 <div className="grid grid-cols-4 gap-2 mt-2 text-sm">
                   <div className="flex items-center gap-1">
                     <span className="text-muted-foreground whitespace-nowrap">Cost:</span>
-                    <input type="number" step="0.01" min="0" value={line.cost_price ?? 0}
-                      onChange={e => updateLine(line.id, 'cost_price', e.target.value)}
+                    <input type="number" step="0.01" min="0"
+                      value={toDisplayValue(line.cost_price, DEFAULT_VAT, priceIncVat)}
+                      onChange={e => updateLine(line.id, 'cost_price', fromDisplayValue(e.target.value, DEFAULT_VAT, priceIncVat))}
                       className="w-20 border border-input rounded px-1.5 py-0.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="text-muted-foreground whitespace-nowrap">Sell:</span>
-                    <input type="number" step="0.01" min="0" value={line.sell_price ?? 0}
-                      onChange={e => updateLine(line.id, 'sell_price', e.target.value)}
+                    <input type="number" step="0.01" min="0"
+                      value={toDisplayValue(line.sell_price, DEFAULT_VAT, priceIncVat)}
+                      onChange={e => updateLine(line.id, 'sell_price', fromDisplayValue(e.target.value, DEFAULT_VAT, priceIncVat))}
                       className="w-20 border border-input rounded px-1.5 py-0.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
                   </div>
                   <div className="flex items-center gap-1">
@@ -235,7 +240,10 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
 
         {/* Add Part */}
         <div className="border border-border rounded-lg p-4 space-y-3">
-          <h3 className="font-medium">Add Part</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="font-medium">Add Part</h3>
+            <VatToggle incVat={priceIncVat} setIncVat={setPriceIncVat} size="sm" />
+          </div>
 
           {/* URL Import */}
           <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3 space-y-2">
@@ -269,12 +277,16 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
               <Input placeholder="Optional details" value={newLine.description} onChange={e => handleNewLineChange('description', e.target.value)} />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Cost Price (£)</label>
-              <Input type="number" placeholder="0.00" value={newLine.cost_price} onChange={e => handleNewLineChange('cost_price', e.target.value)} step="0.01" />
+              <label className="text-xs font-medium text-muted-foreground">Cost Price (£) {priceIncVat ? 'inc VAT' : 'ex VAT'}</label>
+              <Input type="number" placeholder="0.00" step="0.01"
+                value={toDisplayValue(newLine.cost_price, DEFAULT_VAT, priceIncVat)}
+                onChange={e => handleNewLineChange('cost_price', fromDisplayValue(e.target.value, DEFAULT_VAT, priceIncVat))} />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Sell Price (£)</label>
-              <Input type="number" placeholder="0.00" value={newLine.sell_price} onChange={e => handleNewLineChange('sell_price', e.target.value)} step="0.01" />
+              <label className="text-xs font-medium text-muted-foreground">Sell Price (£) {priceIncVat ? 'inc VAT' : 'ex VAT'}</label>
+              <Input type="number" placeholder="0.00" step="0.01"
+                value={toDisplayValue(newLine.sell_price, DEFAULT_VAT, priceIncVat)}
+                onChange={e => handleNewLineChange('sell_price', fromDisplayValue(e.target.value, DEFAULT_VAT, priceIncVat))} />
             </div>
             <div className="space-y-1">
               <label className="text-xs font-medium text-muted-foreground">Margin %</label>

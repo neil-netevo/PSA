@@ -8,6 +8,7 @@ import TargetProductPicker from "./TargetProductPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VatToggle, toDisplayValue, fromDisplayValue } from "@/components/shared/VatToggle";
 
 const sel = "w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 disabled:opacity-40";
 const ta = "w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none";
@@ -37,6 +38,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
   const [clients, setClients] = useState([]);
   const [relatedSearch, setRelatedSearch] = useState("");
   const [showRelatedDropdown, setShowRelatedDropdown] = useState(false);
+  const [priceIncVat, setPriceIncVat] = useState(false);
 
   useEffect(() => {
     base44.entities.Product.list("name", 500).then(setAllProducts).catch(() => {});
@@ -351,9 +353,21 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
 
           {/* Section: Pricing */}
           <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Pricing</p>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pricing</p>
+              <VatToggle incVat={priceIncVat} setIncVat={setPriceIncVat} size="sm" />
+            </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {field("Cost Price (£)", "cost_price", "number")}
+              <div key="cost_price">
+                <label className="text-xs text-muted-foreground mb-1 block">Cost Price (£) {priceIncVat ? 'inc VAT' : 'ex VAT'}</label>
+                <Input type="number" step="0.01"
+                  value={toDisplayValue(form.cost_price, form.vat_rate, priceIncVat)}
+                  onChange={e => {
+                    const exVat = fromDisplayValue(e.target.value, form.vat_rate, priceIncVat);
+                    set("cost_price", exVat);
+                    if (exVat > 0 && form.margin_percent) set("sell_price", parseFloat((exVat * (1 + form.margin_percent / 100)).toFixed(2)));
+                  }} className="text-sm" />
+              </div>
               <div key="margin_percent">
                 <label className="text-xs text-muted-foreground mb-1 block">Margin %</label>
                 <Input type="number" value={form.margin_percent ?? 0}
@@ -364,12 +378,13 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                   }} className="text-sm" />
               </div>
               <div key="sell_price">
-                <label className="text-xs text-muted-foreground mb-1 block">Sell Price (£)</label>
-                <Input type="number" value={form.sell_price ?? 0}
+                <label className="text-xs text-muted-foreground mb-1 block">Sell Price (£) {priceIncVat ? 'inc VAT' : 'ex VAT'}</label>
+                <Input type="number" step="0.01"
+                  value={toDisplayValue(form.sell_price, form.vat_rate, priceIncVat)}
                   onChange={e => {
-                    const sp = parseFloat(e.target.value) || 0;
-                    set("sell_price", sp);
-                    if (form.cost_price > 0) set("margin_percent", parseFloat(((sp - form.cost_price) / form.cost_price * 100).toFixed(2)));
+                    const exVat = fromDisplayValue(e.target.value, form.vat_rate, priceIncVat);
+                    set("sell_price", exVat);
+                    if (form.cost_price > 0) set("margin_percent", parseFloat(((exVat - form.cost_price) / form.cost_price * 100).toFixed(2)));
                   }} className="text-sm" />
               </div>
               <div key="discount_percent">
