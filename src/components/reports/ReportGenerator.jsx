@@ -96,7 +96,7 @@ export default function ReportGenerator() {
           ${selectedTemplate.footer.payment_details ? `<div class="payment-details"><strong>Payment Details:</strong><br>${selectedTemplate.footer.payment_details}</div>` : ''}
           ${selectedTemplate.footer.disclaimer ? `<div class="disclaimer"><strong>Disclaimer:</strong> ${selectedTemplate.footer.disclaimer}</div>` : ''}
           ${selectedTemplate.footer.footer_text ? `<p>${selectedTemplate.footer.footer_text}</p>` : ''}
-          <p style="color: #999; margin-top: 15px;">Generated on ${new Date().toLocaleDateString()}</p>
+          <p style="color: #999; margin-top: 15px;">Generated on ${new Date().toLocaleDateString("en-GB")}</p>
         </div>
       </body></html>
     `);

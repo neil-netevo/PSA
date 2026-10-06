@@ -173,7 +173,7 @@ export default function NetLockDeviceDetail({ device, onClose }) {
                     <div className="space-y-1.5 max-h-40 overflow-y-auto">
                       {detail.events.slice(0, 20).map((ev, i) => (
                         <div key={i} className="flex items-start gap-2 text-xs p-2 bg-muted/50 rounded">
-                          <span className="text-muted-foreground whitespace-nowrap">{ev.date ? new Date(ev.date).toLocaleString() : "—"}</span>
+                          <span className="text-muted-foreground whitespace-nowrap">{ev.date ? new Date(ev.date).toLocaleString("en-GB") : "—"}</span>
                           <span>{ev.message || ev.description || JSON.stringify(ev).slice(0, 80)}</span>
                         </div>
                       ))}

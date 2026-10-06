@@ -140,7 +140,7 @@ export default function NetLockAlertRules({ tenants = [] }) {
                   <Badge variant="outline" className="text-xs">{CONDITIONS.find(c => c.value === rule.condition)?.label || rule.condition} {rule.threshold}</Badge>
                   {rule.tenant_id && <Badge variant="outline" className="text-xs text-purple-600 border-purple-300">{tenants.find(t => String(t.id) === rule.tenant_id)?.name_decoded || "Specific tenant"}</Badge>}
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">Notify: {rule.notify_email}{rule.last_checked ? ` · Last checked: ${new Date(rule.last_checked).toLocaleString()}` : ""}</p>
+                <p className="text-xs text-muted-foreground mt-1">Notify: {rule.notify_email}{rule.last_checked ? ` · Last checked: ${new Date(rule.last_checked).toLocaleString("en-GB")}` : ""}</p>
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
                 <Button size="sm" variant="outline" className={`h-7 text-xs ${rule.enabled ? "text-amber-600 border-amber-300" : "text-green-600 border-green-300"}`} onClick={() => toggleRule(rule)}>
@@ -173,7 +173,7 @@ export default function NetLockAlertRules({ tenants = [] }) {
                   {alert.tenant_name && <span className="text-xs text-muted-foreground">{alert.tenant_name}</span>}
                 </div>
                 <p className="text-sm mt-1 text-foreground">{alert.message}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{new Date(alert.created_date).toLocaleString()} · Value: {alert.value}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{new Date(alert.created_date).toLocaleString("en-GB")} · Value: {alert.value}</p>
               </div>
               {!alert.acknowledged && (
                 <Button size="sm" variant="outline" className="h-7 text-xs text-green-600 border-green-300 flex-shrink-0" onClick={() => acknowledgeAlert(alert.id)}>

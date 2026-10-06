@@ -111,7 +111,7 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
         <style>body{font-family:Arial,sans-serif;padding:30px;color:#333}h1{color:#1e40af;margin-bottom:5px}p{color:#666;margin:0 0 20px}table{width:100%;border-collapse:collapse;font-size:12px}th{background:#1e40af;color:white;padding:8px;text-align:left}td{padding:7px 8px;border-bottom:1px solid #e5e7eb}tr:nth-child(even){background:#f9fafb}.footer{margin-top:20px;font-size:11px;color:#9ca3af;text-align:right}</style>
       </head><body>
         <h1>${activeTitle} Export</h1>
-        <p>Generated: ${new Date().toLocaleString()} &nbsp;|&nbsp; ${filtered.length} records</p>
+        <p>Generated: ${new Date().toLocaleString("en-GB")} &nbsp;|&nbsp; ${filtered.length} records</p>
         <table>
           <thead><tr>${exportColumns.map(c => `<th>${c.label}</th>`).join("")}</tr></thead>
           <tbody>${filtered.map(r => `<tr>${exportColumns.map(c => `<td>${getValue(r, c)}</td>`).join("")}</tr>`).join("")}</tbody>

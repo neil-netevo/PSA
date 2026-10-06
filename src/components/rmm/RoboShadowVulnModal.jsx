@@ -186,8 +186,8 @@ export default function RoboShadowVulnModal({ device, vulnData, loading, onClose
               <InfoRow label="Logged On User" value={device.logged_on_user} />
               <InfoRow label="Agent Version" value={device.agent_version} />
               <InfoRow label="Net Score" value={device.net_score} />
-              <InfoRow label="Last Scan" value={device.last_scan_time ? new Date(device.last_scan_time).toLocaleString() : null} />
-              <InfoRow label="Last Synced" value={device.last_synced ? new Date(device.last_synced).toLocaleString() : null} />
+              <InfoRow label="Last Scan" value={device.last_scan_time ? new Date(device.last_scan_time).toLocaleString("en-GB") : null} />
+              <InfoRow label="Last Synced" value={device.last_synced ? new Date(device.last_synced).toLocaleString("en-GB") : null} />
             </div>
           </div>
         </div>

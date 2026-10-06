@@ -210,7 +210,7 @@ Deno.serve(async (req) => {
     billing_cycle: c.billing_cycle,
     value: c.value,
     start_date: c.start_date,
-    end_date: c.end_date,
+    end_date: c.end_date ? new Date(c.end_date).toLocaleDateString('en-GB') : '',
     services: c.services || [],
   }));
 
@@ -389,7 +389,7 @@ Respond in JSON with this structure:
     generated_at: now.toISOString(),
     report_date: now.toLocaleDateString('en-GB'),
     company_name: co.company_name || '',
-    period: `${fromStr} to ${toStr}`,
+    period: `${new Date(fromStr).toLocaleDateString('en-GB')} to ${new Date(toStr).toLocaleDateString('en-GB')}`,
     client: {
       id: client.id,
       name: client.company_name,

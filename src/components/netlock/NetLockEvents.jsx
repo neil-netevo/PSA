@@ -52,7 +52,7 @@ export default function NetLockEvents() {
                 <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                   {ev.device_name && <span>{ev.device_name}</span>}
                   {ev.tenant_name && <span>· {ev.tenant_name}</span>}
-                  {ev.date && <span>· {new Date(ev.date).toLocaleString()}</span>}
+                  {ev.date && <span>· {new Date(ev.date).toLocaleString("en-GB")}</span>}
                 </div>
               </div>
               {severity && (
