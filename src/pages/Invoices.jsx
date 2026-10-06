@@ -507,7 +507,7 @@ export default function Invoices() {
           REG No. 13934056<br>
           VAT No. GB314337722
         </div></div>
-        <div style="text-align:right"><h1 style="margin:0;color:#2563eb">INVOICE</h1><h2 style="margin:5px 0;color:#2563eb">#${inv.invoice_number}</h2><p style="margin:5px 0">Date: ${inv.invoice_date}</p><p style="margin:5px 0">Due: ${inv.due_date || ""}</p>${inv.client_po_ref ? `<p style="margin:5px 0"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}</div>
+        <div style="text-align:right"><h1 style="margin:0;color:#2563eb">INVOICE</h1><h2 style="margin:5px 0;color:#2563eb">#${inv.invoice_number}</h2><p style="margin:5px 0">Date: ${formatDate(inv.invoice_date)}</p><p style="margin:5px 0">Due: ${formatDate(inv.due_date)}</p>${inv.client_po_ref ? `<p style="margin:5px 0"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}</div>
       </div>
       <div style="margin-bottom:20px;border-top:2px solid #333;padding-top:15px"><strong>Bill To:</strong><br>${client?.company_name || ""}<br>${client?.address_line1 || ""}<br>${client?.city || ""} ${client?.postcode || ""}</div>
       <table><tr><th>Description</th><th>Qty</th><th>Price</th><th>VAT%</th><th>Total</th></tr>

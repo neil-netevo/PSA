@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import ProductPickerModal from "@/components/shared/ProductPickerModal";
+import { formatDate } from "@/lib/utils";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -313,7 +314,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                   <option value="">— Select invoice —</option>
                   {clientInvoices.map(inv => (
                     <option key={inv.id} value={inv.id}>
-                      {inv.invoice_number || inv.id.slice(-6)} — {inv.invoice_date} — £{(inv.total || 0).toFixed(2)}
+                      {inv.invoice_number || inv.id.slice(-6)} — {formatDate(inv.invoice_date)} — £{(inv.total || 0).toFixed(2)}
                       {inv.status ? ` (${inv.status})` : ""}
                     </option>
                   ))}

@@ -1,7 +1,7 @@
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { base44 } from "@/api/base44Client";
-import { formatUKDate } from "@/utils/dateFormat";
+import { formatDate } from "@/lib/utils";
 
 async function fetchImageAsBase64(url) {
   if (!url) return null;
@@ -105,8 +105,8 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
           <div style="text-align: right;">
             <h1 class="invoice-title" style="margin: 0;">INVOICE</h1>
             <h2 class="invoice-title" style="margin: 5px 0;">#${inv.invoice_number}</h2>
-            <p style="margin: 8px 0; font-size: 20px;">Date: ${formatUKDate(inv.invoice_date)}</p>
-            <p style="margin: 8px 0; font-size: 20px;">Due: ${formatUKDate(inv.due_date)}</p>
+            <p style="margin: 8px 0; font-size: 20px;">Date: ${formatDate(inv.invoice_date)}</p>
+            <p style="margin: 8px 0; font-size: 20px;">Due: ${formatDate(inv.due_date)}</p>
             ${inv.client_po_ref ? `<p style="margin: 8px 0; font-size: 20px;"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}
           </div>
         </div>

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import PCPartPickerQuoteModal from "@/components/quotes/PCPartPickerQuoteModal";
 import CreatePartsOrderFromQuoteModal from "@/components/quotes/CreatePartsOrderFromQuoteModal";
 import QuoteInvoiceModal from "@/components/tickets/QuoteInvoiceModal";
+import { formatDate } from "@/lib/utils";
 
 const STATUS_COLORS = {
   draft: "bg-slate-100 text-slate-600",
@@ -184,7 +185,7 @@ export default function QuoteLinkPanel({ ticket, client, onTicketUpdate }) {
                 className="w-full flex items-center justify-between px-3 py-2 hover:bg-muted text-left transition-colors">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground truncate">{q.quote_number} {q.title && <span className="text-muted-foreground">— {q.title}</span>}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{q.quote_date} · £{(q.total || 0).toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{formatDate(q.quote_date)} · £{(q.total || 0).toFixed(2)}</p>
                 </div>
                 <span className={`text-xs px-1.5 py-0.5 rounded flex-shrink-0 ml-2 ${STATUS_COLORS[q.status] || "bg-muted text-muted-foreground"}`}>{q.status}</span>
               </button>

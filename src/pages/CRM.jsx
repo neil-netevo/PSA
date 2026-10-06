@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import CRMTaskFormModal from "@/components/crm/CRMTaskFormModal";
 import CallLogSidebar from "@/components/crm/CallLogSidebar";
 import ContractFormModal from "@/components/contracts/ContractFormModal";
+import { formatDate } from "@/lib/utils";
 
 // Same service map as ITHealthCheckAdmin
 const QUOTE_SERVICE_MAP = {
@@ -122,7 +123,7 @@ export default function CRM() {
       status: "Pending",
       priority: isOverdue(con.end_date) ? "High" : "Medium",
       contact_method: "Phone Call",
-      notes: `Contract #${con.contract_number} ends on ${con.end_date}. Value: £${(con.value || 0).toFixed(2)}`
+      notes: `Contract #${con.contract_number} ends on ${formatDate(con.end_date)}. Value: £${(con.value || 0).toFixed(2)}`
     }));
     setAutoTriggered(triggered);
     setLoading(false);
@@ -344,7 +345,7 @@ export default function CRM() {
                   </div>
                   <div className="flex flex-col items-end gap-2 flex-shrink-0">
                     <span className={`text-xs font-medium ${overdue && task.status !== "Completed" ? "text-red-600" : "text-muted-foreground"}`}>
-                      {overdue && task.status !== "Completed" ? "⚠ " : ""}{task.due_date}
+                      {overdue && task.status !== "Completed" ? "⚠ " : ""}{formatDate(task.due_date)}
                     </span>
                     {task.assigned_to && <span className="text-xs text-muted-foreground">👤 {task.assigned_to}</span>}
                     {task.status !== "Completed" && task.status !== "Cancelled" && (

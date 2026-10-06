@@ -7,6 +7,7 @@ import ContractFormModal from "@/components/contracts/ContractFormModal";
 import ExportModal from "@/components/shared/ExportModal";
 import ImportEntityModal from "@/components/shared/ImportEntityModal";
 import ContractTemplateManager from "@/components/contracts/ContractTemplateManager";
+import { formatDate } from "@/lib/utils";
 
 export default function Contracts() {
   const [contracts, setContracts] = useState([]);
@@ -154,9 +155,9 @@ export default function Contracts() {
                         <td className="px-4 py-3 text-muted-foreground">{getClientName(c.client_id)}</td>
                         <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{c.billing_cycle}</span></td>
                         <td className="px-4 py-3 font-medium text-foreground">£{(c.value || 0).toFixed(2)}</td>
-                        <td className="px-4 py-3 text-muted-foreground text-xs">{c.start_date}</td>
+                        <td className="px-4 py-3 text-muted-foreground text-xs">{formatDate(c.start_date)}</td>
                         <td className="px-4 py-3 text-xs">
-                          {c.end_date ? <span className={new Date(c.end_date) < new Date() && c.status === "Active" ? "text-red-500" : "text-muted-foreground"}>{c.end_date}</span> : "-"}
+                          {c.end_date ? <span className={new Date(c.end_date) < new Date() && c.status === "Active" ? "text-red-500" : "text-muted-foreground"}>{formatDate(c.end_date)}</span> : "-"}
                         </td>
                         <td className="px-4 py-3">
                           <span className={`px-2 py-0.5 rounded text-xs bg-${statusColors[c.status] || "slate"}-500/20 text-${statusColors[c.status] || "slate"}-600`}>{c.status}</span>

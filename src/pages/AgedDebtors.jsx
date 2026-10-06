@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/AuthContext";
 import BulkAmendStatusModal from "@/components/invoices/BulkAmendStatusModal";
 import { fetchAllInvoices } from "@/lib/fetchAllInvoices";
 import { fetchAllClients } from "@/lib/fetchAllClients";
+import { formatDate } from "@/lib/utils";
 
 export default function AgedDebtors({ range = null, periodLabel = null }) {
   const navigate = useNavigate();
@@ -217,8 +218,8 @@ export default function AgedDebtors({ range = null, periodLabel = null }) {
                 )}
                 <td className="px-4 py-2.5 font-medium cursor-pointer" onClick={e => { e.stopPropagation(); navigate(`/clients/${row.client_id}`); }}>{row.client_name}</td>
                 <td className="px-4 py-2.5 font-mono text-xs underline decoration-dotted">{row.invoice_number}</td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.invoice_date}</td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.due_date || "-"}</td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDate(row.invoice_date)}</td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatDate(row.due_date) || "-"}</td>
                 <td className="px-4 py-2.5">
                   <span className={`px-2 py-0.5 rounded text-xs font-semibold ${row.days_overdue > 30 ? "bg-red-500/20 text-red-600" : row.days_overdue > 7 ? "bg-orange-500/20 text-orange-600" : "bg-muted text-muted-foreground"}`}>
                     {row.days_overdue} days

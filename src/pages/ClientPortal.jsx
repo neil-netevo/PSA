@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { formatDate } from "@/lib/utils";
 import {
   FileText, Ticket, HardDrive, RefreshCw, AlertCircle, CheckCircle,
   ChevronDown, ChevronUp, Shield, ShieldCheck, ShieldAlert,
@@ -44,7 +45,7 @@ function InvoiceCard({ invoice }) {
           <div>
             <p className="text-white font-semibold">{invoice.invoice_number}</p>
             <p className="text-slate-400 text-xs mt-0.5">
-              Issued {invoice.invoice_date}{invoice.due_date && <span> · Due <span className={isOverdue ? "text-red-400 font-medium" : ""}>{invoice.due_date}</span></span>}
+              Issued {formatDate(invoice.invoice_date)}{invoice.due_date && <span> · Due <span className={isOverdue ? "text-red-400 font-medium" : ""}>{formatDate(invoice.due_date)}</span></span>}
             </p>
           </div>
         </div>

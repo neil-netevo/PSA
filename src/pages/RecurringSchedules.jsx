@@ -11,6 +11,7 @@ import ExportModal from "@/components/shared/ExportModal";
 import ImportEntityModal from "@/components/shared/ImportEntityModal";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import { useAuth } from "@/lib/AuthContext";
+import { formatDate } from "@/lib/utils";
 
 const FREQ_COLORS = {
   Daily: "bg-purple-100 text-purple-700",
@@ -631,9 +632,9 @@ export default function RecurringSchedules() {
                       £{calculateAmount(s).toFixed(2)}
                     </td>
                   );
-                  if (col.key === "start_date") return <td key={col.key} className="px-4 py-3 text-muted-foreground">{s.start_date}</td>;
-                  if (col.key === "next_run_date") return <td key={col.key} className="px-4 py-3 text-foreground font-medium">{s.next_run_date}</td>;
-                  if (col.key === "last_run_date") return <td key={col.key} className="px-4 py-3 text-muted-foreground">{s.last_run_date || '—'}</td>;
+                  if (col.key === "start_date") return <td key={col.key} className="px-4 py-3 text-muted-foreground">{formatDate(s.start_date)}</td>;
+                  if (col.key === "next_run_date") return <td key={col.key} className="px-4 py-3 text-foreground font-medium">{formatDate(s.next_run_date)}</td>;
+                  if (col.key === "last_run_date") return <td key={col.key} className="px-4 py-3 text-muted-foreground">{formatDate(s.last_run_date)}</td>;
                   if (col.key === "is_active") return (
                     <td key={col.key} className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded text-xs font-medium ${s.is_active ? 'bg-green-100 text-green-700' : 'bg-muted text-muted-foreground'}`}>
