@@ -12,6 +12,17 @@ const dbConfig = {
   connectTimeout: 8000,
 };
 
+// Format an ISO/date-only string as UK dd-mm-yyyy (matches the app's frontend formatDate helper).
+function fmtUK(value: string | undefined | null): string {
+  if (!value) return '';
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return '';
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${day}-${month}-${year}`;
+}
+
 async function getPatchData(tenantName) {
   if (!tenantName) return null;
   let conn;
@@ -210,7 +221,7 @@ Deno.serve(async (req) => {
     billing_cycle: c.billing_cycle,
     value: c.value,
     start_date: c.start_date,
-    end_date: c.end_date ? new Date(c.end_date).toLocaleDateString('en-GB') : '',
+    end_date: fmtUK(c.end_date),
     services: c.services || [],
   }));
 
@@ -387,9 +398,9 @@ Respond in JSON with this structure:
 
   const reportData = {
     generated_at: now.toISOString(),
-    report_date: now.toLocaleDateString('en-GB'),
+    report_date: fmtUK(now.toISOString()),
     company_name: co.company_name || '',
-    period: `${new Date(fromStr).toLocaleDateString('en-GB')} to ${new Date(toStr).toLocaleDateString('en-GB')}`,
+    period: `${fmtUK(fromStr)} to ${fmtUK(toStr)}`,
     client: {
       id: client.id,
       name: client.company_name,
