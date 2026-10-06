@@ -15,6 +15,8 @@ function computeStatus(total, paid, dueDate, currentStatus) {
   if (roundedTotal > 0 && balance <= 0) return "Paid";
   if (roundedPaid > 0 && balance > 0) return "Partial";
   if (dueDate && new Date(dueDate) < new Date() && balance > 0) return "Overdue";
+  // A previously-Paid invoice with a remaining balance must revert, not stay locked as Paid
+  if (currentStatus === "Paid") return "Sent";
   return currentStatus || "Sent";
 }
 

@@ -182,6 +182,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     if (total > 0 && paid >= total) return "Paid";
     if (paid > 0 && paid < total) return "Partial";
     if (f.due_date && new Date(f.due_date) < new Date() && paid < total) return "Overdue";
+    if ((f.status || "").toLowerCase() === "paid") return "Sent";
     return f.status || "Sent";
   };
 
