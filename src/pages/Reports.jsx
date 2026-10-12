@@ -22,6 +22,7 @@ import ActivityReport from "@/components/reports/ActivityReport";
 import BusinessStatusReport from "@/components/reports/BusinessStatusReport";
 import { fetchAll } from "@/lib/fetchAll";
 import { resolveUnitCost } from "@/lib/supplierCost";
+import { formatDate } from "@/lib/utils";
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4"];
 
@@ -38,6 +39,7 @@ const PERIODS = [
   { label: "Last Year", value: "lastyear" },
   { label: "This FY", value: "this_financial_year" },
   { label: "Last FY", value: "last_financial_year" },
+  { label: "Custom", value: "custom" },
 ];
 
 function getPeriodRange(period, fyConfig = DEFAULT_FY_CONFIG) {
@@ -118,6 +120,8 @@ export default function Reports() {
   const [loadedTabs, setLoadedTabs] = useState({});
   const [tabLoading, setTabLoading] = useState(false);
   const [fyConfig, setFyConfig] = useState({ ...DEFAULT_FY_CONFIG });
+  const [customStart, setCustomStart] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().split("T")[0]; });
+  const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().split("T")[0]);
 
   useEffect(() => { loadFinancialYearConfig(base44).then(setFyConfig); }, []);
 
@@ -239,7 +243,12 @@ export default function Reports() {
     loadTab(tab);
   }, [tab]);
 
-  const range = getPeriodRange(period, fyConfig);
+  const range = period === "custom" && customStart && customEnd
+    ? { start: new Date(customStart + "T00:00:00"), end: new Date(customEnd + "T23:59:59") }
+    : getPeriodRange(period, fyConfig);
+  const periodLabel = period === "custom" && customStart && customEnd
+    ? `${formatDate(customStart)} to ${formatDate(customEnd)}`
+    : (PERIODS.find(p => p.value === period)?.label || "Custom");
 
   // Get previous year range for comparison
   const getPreviousYearRange = (currentRange) => {
@@ -484,13 +493,20 @@ export default function Reports() {
           >
             <Printer className="h-3.5 w-3.5" /> Print / PDF
           </button>
-          <div className="flex gap-1 flex-wrap print:hidden">
+          <div className="flex gap-1 flex-wrap print:hidden items-center">
             {PERIODS.map(p => (
               <button key={p.value} onClick={() => setPeriod(p.value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${period === p.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
                 {p.label}
               </button>
             ))}
+            {period === "custom" && (
+              <div className="flex items-center gap-1.5 ml-1">
+                <input type="date" value={customStart} onChange={e => setCustomStart(e.target.value)} className="rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8" />
+                <span className="text-xs text-muted-foreground">to</span>
+                <input type="date" value={customEnd} onChange={e => setCustomEnd(e.target.value)} className="rounded-lg bg-muted border border-border text-foreground text-xs px-2 py-1.5 h-8" />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -576,7 +592,7 @@ export default function Reports() {
            clientMap={activityClientMap}
            newInvoices={activityNewInvoices}
            payments={activityPayments}
-           periodLabel={PERIODS.find(p => p.value === period)?.label}
+           periodLabel={periodLabel}
          />
        )}
        {!tabLoading && tab === "builder" && <ReportGenerator />}
@@ -801,7 +817,7 @@ export default function Reports() {
              <div className="bg-card border border-border rounded-xl p-4">
                <h3 className="text-sm font-semibold text-foreground mb-1">Payments Received</h3>
                <p className="text-xs text-muted-foreground mb-4">
-                 Based on invoice payments · {PERIODS.find(p => p.value === period)?.label}
+                 Based on invoice payments · {periodLabel}
                  {showYoYComparison && <span className="ml-2 text-blue-600 font-medium">vs same period last year</span>}
                </p>
                {showYoYComparison && (
@@ -1064,7 +1080,7 @@ export default function Reports() {
              <div className="bg-card border border-border rounded-xl p-4">
                <h3 className="text-sm font-semibold text-foreground mb-1">Paid Invoices</h3>
                <p className="text-xs text-muted-foreground mb-4">
-                 Only invoices with status = Paid · {PERIODS.find(p => p.value === period)?.label}
+                 Only invoices with status = Paid · {periodLabel}
                  {showYoYComparison && <span className="ml-2 text-blue-600 font-medium">vs same period last year</span>}
                </p>
                {showYoYComparison && (
@@ -1295,7 +1311,7 @@ export default function Reports() {
       )}
 
       {!tabLoading && tab === "suppliers" && (
-        <SuppliersReport range={range} periodLabel={PERIODS.find(p => p.value === period)?.label} />
+        <SuppliersReport range={range} periodLabel={periodLabel} />
       )}
 
       {!tabLoading && tab === "fulfillcost" && (
@@ -1381,7 +1397,7 @@ export default function Reports() {
                 <button onClick={() => setTopSellerSort("qty")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${topSellerSort === "qty" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>By Qty</button>
                 <button onClick={() => setTopSellerSort("revenue")} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${topSellerSort === "revenue" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>By Revenue</button>
               </div>
-              <span className="text-xs text-muted-foreground">{displayRows.length} rows · {PERIODS.find(p => p.value === period)?.label}</span>
+              <span className="text-xs text-muted-foreground">{displayRows.length} rows · {periodLabel}</span>
             </div>
           </div>
           {displayRows.length === 0 ? (
@@ -1416,7 +1432,7 @@ export default function Reports() {
         );
       })()}
 
-      {!tabLoading && tab === "debtors" && <AgedDebtorsReport range={range} periodLabel={PERIODS.find(p => p.value === period)?.label} />}
+      {!tabLoading && tab === "debtors" && <AgedDebtorsReport range={range} periodLabel={periodLabel} />}
 
       {!tabLoading && tab === "writeoffs" && <WriteoffReport />}
 
