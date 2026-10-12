@@ -1,9 +1,20 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { Download, Eye, Settings, Copy, Trash2 } from "lucide-react";
+import { Download, Eye, Settings, Copy, Trash2, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReportTemplateBuilder from "@/components/reports/ReportTemplateBuilder";
 import { fetchAll } from "@/lib/fetchAll";
+import { formatDate } from "@/lib/utils";
+
+const DATE_FIELDS = {
+  Invoice: ["invoice_date", "due_date", "created_date"],
+  Contract: ["start_date", "end_date", "created_date"],
+  Ticket: ["created_date", "due_date", "resolved_date"],
+  Asset: ["purchase_date", "warranty_expiry", "created_date"],
+  RMMNode: ["last_seen", "created_date"],
+  Client: ["created_date"],
+  Product: ["last_ordered_date", "created_date"],
+};
 
 export default function ReportGenerator() {
   const [templates, setTemplates] = useState([]);
@@ -12,6 +23,9 @@ export default function ReportGenerator() {
   const [loading, setLoading] = useState(true);
   const [showBuilder, setShowBuilder] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState(null);
+  const [dateField, setDateField] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   useEffect(() => {
     loadTemplates();
@@ -56,8 +70,32 @@ export default function ReportGenerator() {
     setLoading(false);
   };
 
+  // Clear the date field when switching to a template whose entity doesn't have it
+  useEffect(() => {
+    if (selectedTemplate && dateField && !(DATE_FIELDS[selectedTemplate.data_source] || []).includes(dateField)) {
+      setDateField("");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTemplate]);
+
+  // Derive the date-filtered dataset in memory — no refetch when the range changes
+  const validDateField = dateField && selectedTemplate && (DATE_FIELDS[selectedTemplate.data_source] || []).includes(dateField);
+  const filteredReportData = useMemo(() => {
+    if (!validDateField || (!dateFrom && !dateTo)) return reportData;
+    const fromD = dateFrom ? new Date(dateFrom + "T00:00:00") : null;
+    const toD = dateTo ? new Date(dateTo + "T23:59:59") : null;
+    return reportData.filter(item => {
+      const val = item[dateField];
+      if (!val) return false;
+      const d = new Date(val);
+      if (fromD && d < fromD) return false;
+      if (toD && d > toD) return false;
+      return true;
+    });
+  }, [reportData, validDateField, dateField, dateFrom, dateTo]);
+
   const exportToPDF = () => {
-    if (!selectedTemplate || !reportData.length) return;
+    if (!selectedTemplate || !filteredReportData.length) return;
     
     const w = window.open("", "_blank");
     w.document.write(`
@@ -80,6 +118,7 @@ export default function ReportGenerator() {
           ${selectedTemplate.header.logo_url ? `<img src="${selectedTemplate.header.logo_url}" style="max-width: 200px; margin-bottom: 10px;">` : ''}
           <h1>${selectedTemplate.header.title}</h1>
           ${selectedTemplate.header.subtitle ? `<div class="subtitle">${selectedTemplate.header.subtitle}</div>` : ''}
+          ${dateField && (dateFrom || dateTo) ? `<div class="subtitle" style="margin-top:5px;">Date range: ${dateField.replace(/_/g, " ")} from ${dateFrom ? formatDate(dateFrom) : "start"} to ${dateTo ? formatDate(dateTo) : "now"}</div>` : ''}
           ${selectedTemplate.header.company_info ? `<div class="company-info">${selectedTemplate.header.company_info}</div>` : ''}
         </div>
         <table>
@@ -87,7 +126,7 @@ export default function ReportGenerator() {
             ${selectedTemplate.columns.filter(c => c.visible).map(col => `<th style="width: ${col.width}px">${col.label}</th>`).join('')}
           </tr></thead>
           <tbody>
-            ${reportData.map(row => `<tr>
+            ${filteredReportData.map(row => `<tr>
               ${selectedTemplate.columns.filter(c => c.visible).map(col => `<td>${row[col.field] || '-'}</td>`).join('')}
             </tr>`).join('')}
           </tbody>
@@ -171,9 +210,29 @@ export default function ReportGenerator() {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-semibold text-foreground">{selectedTemplate.header.title}</h2>
-                  <p className="text-xs text-muted-foreground">{reportData.length} records</p>
+                  <p className="text-xs text-muted-foreground">{filteredReportData.length} records{validDateField && (dateFrom || dateTo) ? " in range" : ""}</p>
                 </div>
                 <Button onClick={exportToPDF} className="gap-2"><Download className="h-4 w-4" /> Export PDF</Button>
+              </div>
+
+              {/* Custom date range filter */}
+              <div className="flex items-center gap-2 flex-wrap bg-muted/50 border border-border rounded-lg p-3">
+                <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                <span className="text-xs font-medium text-foreground">Date Range:</span>
+                <select value={dateField} onChange={e => setDateField(e.target.value)}
+                  className="rounded-lg bg-background border border-border text-foreground text-xs px-2 py-1.5 h-8">
+                  <option value="">No date filter</option>
+                  {(DATE_FIELDS[selectedTemplate.data_source] || []).map(f => <option key={f} value={f}>{f.replace(/_/g, " ")}</option>)}
+                </select>
+                <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} disabled={!dateField} className="rounded-lg bg-background border border-border text-foreground text-xs px-2 py-1.5 h-8 disabled:opacity-50" />
+                <span className="text-xs text-muted-foreground">to</span>
+                <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} disabled={!dateField} className="rounded-lg bg-background border border-border text-foreground text-xs px-2 py-1.5 h-8 disabled:opacity-50" />
+                {(dateFrom || dateTo) && (
+                  <button onClick={() => { setDateFrom(""); setDateTo(""); }} className="text-xs text-muted-foreground hover:text-foreground underline ml-1">Clear</button>
+                )}
+                {validDateField && (dateFrom || dateTo) && (
+                  <span className="text-xs text-muted-foreground ml-auto">{filteredReportData.length} records in range</span>
+                )}
               </div>
 
               <div className="overflow-x-auto">
@@ -186,7 +245,7 @@ export default function ReportGenerator() {
                     </tr>
                   </thead>
                   <tbody>
-                    {reportData.slice(0, 20).map((row, idx) => (
+                    {filteredReportData.slice(0, 20).map((row, idx) => (
                       <tr key={idx} className="border-b border-border hover:bg-muted/50">
                         {selectedTemplate.columns.filter(c => c.visible).map(col => (
                           <td key={col.field} className="px-3 py-2 text-foreground text-xs">{row[col.field] || '-'}</td>
@@ -196,7 +255,7 @@ export default function ReportGenerator() {
                   </tbody>
                 </table>
               </div>
-              {reportData.length > 20 && <p className="text-xs text-muted-foreground text-center">Showing 20 of {reportData.length} records (PDF export includes all)</p>}
+              {filteredReportData.length > 20 && <p className="text-xs text-muted-foreground text-center">Showing 20 of {filteredReportData.length} records (PDF export includes all)</p>}
             </div>
           ) : (
             <div className="bg-card border border-border rounded-xl p-12 flex flex-col items-center justify-center text-center text-muted-foreground">
