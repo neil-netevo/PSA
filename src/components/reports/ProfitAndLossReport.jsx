@@ -62,44 +62,48 @@ function getInvCogs(inv, products) {
   return cost;
 }
 
-function buildMonthlyPnL(invoices, products, partsOrders, range, showVatInc) {
+function buildMonthlyPnL(invoices, products, partsOrders, expenses, range, showVatInc) {
   const months = [];
   const cur = new Date(range.start.getFullYear(), range.start.getMonth(), 1);
   while (cur <= range.end) {
     const mEnd = new Date(cur.getFullYear(), cur.getMonth() + 1, 0, 23, 59, 59);
     const mRange = { start: new Date(cur), end: mEnd };
-    let revenue = 0, cost = 0;
+    let revenue = 0, materials = 0;
     invoices.forEach(inv => {
       const pmts = (inv.payments || []).filter(p => inRange(p.payment_date, mRange));
       if (pmts.length > 0) revenue += pmts.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
       else if (inRange(inv.invoice_date, mRange) && ["Paid", "Sent", "Partial", "Overdue"].includes(inv.status))
         revenue += getInvRevenue(inv, showVatInc);
-      if (inRange(inv.invoice_date, mRange)) cost += getInvCogs(inv, products);
+      if (inRange(inv.invoice_date, mRange)) materials += getInvCogs(inv, products);
     });
-    cost += getPartsOrderCost(partsOrders, mRange);
-    months.push({ month: cur.toLocaleDateString("en-GB", { month: "short", year: "2-digit" }), revenue, cost, profit: revenue - cost });
+    materials += getPartsOrderCost(partsOrders, mRange);
+    const exp = getExpensesTotal(expenses, mRange);
+    const cost = materials + exp;
+    months.push({ month: cur.toLocaleDateString("en-GB", { month: "short", year: "2-digit" }), revenue, materials, expenses: exp, cost, profit: revenue - cost });
     cur.setMonth(cur.getMonth() + 1);
   }
   return months;
 }
 
-function buildYearlyComparison(invoices, products, yearA, yearB, showVatInc) {
+function buildYearlyComparison(invoices, products, expenses, yearA, yearB, showVatInc) {
   return Array.from({ length: 12 }, (_, m) => {
     const label = new Date(yearA, m, 1).toLocaleDateString("en-GB", { month: "short" });
     const calc = (year) => {
       const range = { start: new Date(year, m, 1), end: new Date(year, m + 1, 0, 23, 59, 59) };
-      let revenue = 0, cost = 0;
+      let revenue = 0, materials = 0;
       invoices.forEach(inv => {
         const pmts = (inv.payments || []).filter(p => inRange(p.payment_date, range));
         if (pmts.length > 0) revenue += pmts.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
         else if (inRange(inv.invoice_date, range) && ["Paid", "Sent", "Partial", "Overdue"].includes(inv.status))
           revenue += getInvRevenue(inv, showVatInc);
-        if (inRange(inv.invoice_date, range)) cost += getInvCogs(inv, products);
+        if (inRange(inv.invoice_date, range)) materials += getInvCogs(inv, products);
       });
-      return { revenue, cost, profit: revenue - cost };
+      const exp = getExpensesTotal(expenses, range);
+      const cost = materials + exp;
+      return { revenue, materials, expenses: exp, cost, profit: revenue - cost };
     };
     const a = calc(yearA), b = calc(yearB);
-    return { month: label, [`rev_${yearA}`]: a.revenue, [`cost_${yearA}`]: a.cost, [`profit_${yearA}`]: a.profit, [`rev_${yearB}`]: b.revenue, [`cost_${yearB}`]: b.cost, [`profit_${yearB}`]: b.profit };
+    return { month: label, [`rev_${yearA}`]: a.revenue, [`mat_${yearA}`]: a.materials, [`exp_${yearA}`]: a.expenses, [`cost_${yearA}`]: a.cost, [`profit_${yearA}`]: a.profit, [`rev_${yearB}`]: b.revenue, [`mat_${yearB}`]: b.materials, [`exp_${yearB}`]: b.expenses, [`cost_${yearB}`]: b.cost, [`profit_${yearB}`]: b.profit };
   });
 }
 
@@ -126,17 +130,19 @@ const SUMMARY_PERIODS = [
   { label: "Last Year", value: "lastyear" },
 ];
 
-function calcTotals(invoices, products, partsOrders, range, showVatInc) {
-  let revenue = 0, cost = 0;
+function calcTotals(invoices, products, partsOrders, expenses, range, showVatInc) {
+  let revenue = 0, materials = 0;
   invoices.forEach(inv => {
     const pmts = (inv.payments || []).filter(p => inRange(p.payment_date, range));
     if (pmts.length > 0) revenue += pmts.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
     else if (inRange(inv.invoice_date, range) && ["Paid", "Sent", "Partial", "Overdue"].includes(inv.status))
       revenue += getInvRevenue(inv, showVatInc);
-    if (inRange(inv.invoice_date, range)) cost += getInvCogs(inv, products);
+    if (inRange(inv.invoice_date, range)) materials += getInvCogs(inv, products);
   });
-  cost += getPartsOrderCost(partsOrders, range);
-  return { revenue, cost, profit: revenue - cost, margin: revenue > 0 ? ((revenue - cost) / revenue * 100) : 0 };
+  materials += getPartsOrderCost(partsOrders, range);
+  const expensesTotal = getExpensesTotal(expenses, range);
+  const cost = materials + expensesTotal;
+  return { revenue, materials, expenses: expensesTotal, cost, profit: revenue - cost, margin: revenue > 0 ? ((revenue - cost) / revenue * 100) : 0 };
 }
 
 // Sum parts order costs that fall within a date range
@@ -147,7 +153,12 @@ function getPartsOrderCost(partsOrders, range) {
   }).reduce((s, po) => s + (po.total_cost || 0), 0);
 }
 
-export default function ProfitAndLossReport({ invoices, products, showVatInc, partsOrders = [] }) {
+// Sum recorded business expenses (overhead) falling within a date range
+function getExpensesTotal(expenses, range) {
+  return (expenses || []).filter(e => inRange(e.expense_date, range)).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+}
+
+export default function ProfitAndLossReport({ invoices, products, showVatInc, partsOrders = [], expenses = [] }) {
   const navigate = useNavigate();
   const [viewMode, setViewMode] = useState("summary");
   const [period, setPeriod] = useState("year");
@@ -169,6 +180,8 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
     invoices.filter(inv => inRange(inv.invoice_date, range) && !["write-off","Write Off","writeoff","Write-Off"].includes(inv.status)),
     [invoices, range]
   );
+
+  const periodExpenses = useMemo(() => getExpensesTotal(expenses, range), [expenses, range]);
 
   // Per-invoice breakdown rows
   const breakdownRows = useMemo(() => {
@@ -201,7 +214,7 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
   const summaryData = useMemo(() => {
     return SUMMARY_PERIODS.map(p => {
       const r = getPnLRange(p.value, "", "");
-      const all = calcTotals(invoices, products, partsOrders, r, showVatInc);
+      const all = calcTotals(invoices, products, partsOrders, expenses, r, showVatInc);
       // Note: byType breakdown uses invoice COGS only (parts orders aren't tied to a sale type)
       // By type
       const byType = {};
@@ -220,10 +233,10 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
       });
       return { period: p.label, ...all, byType };
     });
-  }, [invoices, products, showVatInc]);
+  }, [invoices, products, expenses, showVatInc]);
 
-  const monthlyData = useMemo(() => buildMonthlyPnL(invoices, products, partsOrders, range, showVatInc), [invoices, products, partsOrders, range, showVatInc]);
-  const yearlyData = useMemo(() => buildYearlyComparison(invoices, products, thisYear, lastYear, showVatInc), [invoices, products, thisYear, lastYear, showVatInc]);
+  const monthlyData = useMemo(() => buildMonthlyPnL(invoices, products, partsOrders, expenses, range, showVatInc), [invoices, products, partsOrders, expenses, range, showVatInc]);
+  const yearlyData = useMemo(() => buildYearlyComparison(invoices, products, expenses, thisYear, lastYear, showVatInc), [invoices, products, expenses, thisYear, lastYear, showVatInc]);
 
   const toggleSort = (field) => {
     if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
@@ -290,7 +303,8 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                     <th className="px-4 py-2.5 text-left font-semibold">Period</th>
                     <th className="px-4 py-2.5 text-right text-green-600 font-semibold">Sales</th>
                     <th className="px-4 py-2.5 text-right text-red-500 font-semibold">Materials</th>
-                    <th className="px-4 py-2.5 text-right text-blue-600 font-semibold">Profit</th>
+                    <th className="px-4 py-2.5 text-right text-amber-500 font-semibold">Expenses</th>
+                    <th className="px-4 py-2.5 text-right text-blue-600 font-semibold">Net Profit</th>
                     <th className="px-4 py-2.5 text-right font-semibold">Margin</th>
                   </tr>
                 </thead>
@@ -299,7 +313,8 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                     <tr key={i} className="border-b border-border hover:bg-muted/40">
                       <td className="px-4 py-2.5 font-medium text-foreground">{row.period}</td>
                       <td className="px-4 py-2.5 text-right text-green-600 font-semibold">£{row.revenue.toFixed(2)}</td>
-                      <td className="px-4 py-2.5 text-right text-red-500">£{row.cost.toFixed(2)}</td>
+                      <td className="px-4 py-2.5 text-right text-red-500">£{row.materials.toFixed(2)}</td>
+                      <td className="px-4 py-2.5 text-right text-amber-500">£{row.expenses.toFixed(2)}</td>
                       <td className={`px-4 py-2.5 text-right font-semibold ${row.profit >= 0 ? "text-blue-600" : "text-red-600"}`}>£{row.profit.toFixed(2)}</td>
                       <td className={`px-4 py-2.5 text-right text-xs font-medium ${row.margin >= 30 ? "text-green-600" : row.margin >= 10 ? "text-amber-600" : "text-red-500"}`}>{row.margin.toFixed(1)}%</td>
                     </tr>
@@ -367,7 +382,9 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
             <div className="flex gap-6 text-sm">
               <span className="text-muted-foreground">Sales: <strong className="text-green-600">£{breakdownTotals.revenue.toFixed(2)}</strong></span>
               <span className="text-muted-foreground">Materials: <strong className="text-red-500">£{breakdownTotals.cost.toFixed(2)}</strong></span>
-              <span className="text-muted-foreground">Profit: <strong className={breakdownTotals.profit >= 0 ? "text-blue-600" : "text-red-600"}>£{breakdownTotals.profit.toFixed(2)}</strong></span>
+              <span className="text-muted-foreground">Gross Profit: <strong className={breakdownTotals.profit >= 0 ? "text-blue-600" : "text-red-600"}>£{breakdownTotals.profit.toFixed(2)}</strong></span>
+              <span className="text-muted-foreground">Expenses: <strong className="text-amber-500">-£{periodExpenses.toFixed(2)}</strong></span>
+              <span className="text-muted-foreground">Net Profit: <strong className={(breakdownTotals.profit - periodExpenses) >= 0 ? "text-blue-600" : "text-red-600"}>£{(breakdownTotals.profit - periodExpenses).toFixed(2)}</strong></span>
               <span className="text-xs text-muted-foreground">{sortedRows.length} invoices</span>
             </div>
           </div>
@@ -383,7 +400,7 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                     <th className="px-4 py-2.5 text-left">Type</th>
                     <th className="px-4 py-2.5 text-right cursor-pointer hover:text-green-600 text-green-600" onClick={() => toggleSort("revenue")}>Sales <SortIcon field="revenue" /></th>
                     <th className="px-4 py-2.5 text-right cursor-pointer hover:text-red-500 text-red-500" onClick={() => toggleSort("cost")}>Materials <SortIcon field="cost" /></th>
-                    <th className="px-4 py-2.5 text-right cursor-pointer hover:text-blue-600 text-blue-600" onClick={() => toggleSort("profit")}>Profit <SortIcon field="profit" /></th>
+                    <th className="px-4 py-2.5 text-right cursor-pointer hover:text-blue-600 text-blue-600" onClick={() => toggleSort("profit")}>Gross Profit <SortIcon field="profit" /></th>
                     <th className="px-4 py-2.5 text-right cursor-pointer hover:text-foreground" onClick={() => toggleSort("margin")}>Margin <SortIcon field="margin" /></th>
                     <th className="px-4 py-2.5 text-left">Status</th>
                     <th className="px-2 py-2.5"></th>
@@ -460,16 +477,17 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
               const e = new Date(range.end); e.setFullYear(e.getFullYear() - 1);
               return { start: s, end: e };
             })();
-            const cur = calcTotals(invoices, products, partsOrders, range, showVatInc);
-            const prev = calcTotals(invoices, products, partsOrders, prevYearRange, showVatInc);
+            const cur = calcTotals(invoices, products, partsOrders, expenses, range, showVatInc);
+            const prev = calcTotals(invoices, products, partsOrders, expenses, prevYearRange, showVatInc);
             const revChange = prev.revenue > 0 ? ((cur.revenue - prev.revenue) / prev.revenue * 100) : null;
             const profitChange = prev.profit !== 0 ? ((cur.profit - prev.profit) / Math.abs(prev.profit) * 100) : null;
             return (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
                 <KpiCard label="Sales (Revenue)" value={cur.revenue} prev={prev.revenue} color="green" change={revChange} />
-                <KpiCard label="Materials (COGS)" value={cur.cost} prev={prev.cost} color="red" negate />
-                <KpiCard label="Gross Profit" value={cur.profit} prev={prev.profit} color={cur.profit >= 0 ? "blue" : "red"} change={profitChange} />
-                <KpiCard label="Gross Margin" value={`${cur.margin.toFixed(1)}%`} prev={`${prev.margin.toFixed(1)}%`} color={cur.margin >= 30 ? "green" : cur.margin >= 10 ? "yellow" : "red"} isPercent />
+                <KpiCard label="Materials (COGS)" value={cur.materials} prev={prev.materials} color="red" negate />
+                <KpiCard label="Expenses" value={cur.expenses} prev={prev.expenses} color="amber" negate />
+                <KpiCard label="Net Profit" value={cur.profit} prev={prev.profit} color={cur.profit >= 0 ? "blue" : "red"} change={profitChange} />
+                <KpiCard label="Net Margin" value={`${cur.margin.toFixed(1)}%`} prev={`${prev.margin.toFixed(1)}%`} color={cur.margin >= 30 ? "green" : cur.margin >= 10 ? "yellow" : "red"} isPercent />
               </div>
             );
           })()}
@@ -490,8 +508,9 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                     <Legend />
                     <ReferenceLine y={0} stroke="#94a3b8" />
                     <Line type="monotone" dataKey="revenue" stroke={COLORS.revenue} strokeWidth={2} dot={false} name="Sales" />
-                    <Line type="monotone" dataKey="cost" stroke={COLORS.cost} strokeWidth={2} dot={false} name="Materials" />
-                    <Line type="monotone" dataKey="profit" stroke={COLORS.profit} strokeWidth={2} dot={false} name="Profit" strokeDasharray="5 3" />
+                    <Line type="monotone" dataKey="materials" stroke={COLORS.cost} strokeWidth={2} dot={false} name="Materials" />
+                    <Line type="monotone" dataKey="expenses" stroke="#f59e0b" strokeWidth={2} dot={false} name="Expenses" />
+                    <Line type="monotone" dataKey="profit" stroke={COLORS.profit} strokeWidth={2} dot={false} name="Net Profit" strokeDasharray="5 3" />
                   </LineChart>
                 ) : (
                   <BarChart data={monthlyData}>
@@ -501,8 +520,9 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                     <Legend />
                     <ReferenceLine y={0} stroke="#94a3b8" />
                     <Bar dataKey="revenue" fill={COLORS.revenue} radius={[3,3,0,0]} name="Sales" />
-                    <Bar dataKey="cost" fill={COLORS.cost} radius={[3,3,0,0]} name="Materials" />
-                    <Bar dataKey="profit" fill={COLORS.profit} radius={[3,3,0,0]} name="Profit" />
+                    <Bar dataKey="materials" fill={COLORS.cost} radius={[3,3,0,0]} name="Materials" />
+                    <Bar dataKey="expenses" fill="#f59e0b" radius={[3,3,0,0]} name="Expenses" />
+                    <Bar dataKey="profit" fill={COLORS.profit} radius={[3,3,0,0]} name="Net Profit" />
                   </BarChart>
                 )}
               </ResponsiveContainer>
@@ -519,7 +539,8 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                     <th className="px-4 py-2 text-left">Month</th>
                     <th className="px-4 py-2 text-right text-green-600">Sales</th>
                     <th className="px-4 py-2 text-right text-red-500">Materials</th>
-                    <th className="px-4 py-2 text-right text-blue-600">Profit</th>
+                    <th className="px-4 py-2 text-right text-amber-500">Expenses</th>
+                    <th className="px-4 py-2 text-right text-blue-600">Net Profit</th>
                     <th className="px-4 py-2 text-right">Margin</th>
                   </tr>
                 </thead>
@@ -530,7 +551,8 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                       <tr key={i} className="border-b border-border hover:bg-muted/40">
                         <td className="px-4 py-2.5 font-medium">{row.month}</td>
                         <td className="px-4 py-2.5 text-right text-green-600 font-semibold">£{row.revenue.toFixed(2)}</td>
-                        <td className="px-4 py-2.5 text-right text-red-500">£{row.cost.toFixed(2)}</td>
+                        <td className="px-4 py-2.5 text-right text-red-500">£{row.materials.toFixed(2)}</td>
+                        <td className="px-4 py-2.5 text-right text-amber-500">£{row.expenses.toFixed(2)}</td>
                         <td className={`px-4 py-2.5 text-right font-semibold ${row.profit >= 0 ? "text-blue-600" : "text-red-600"}`}>£{row.profit.toFixed(2)}</td>
                         <td className={`px-4 py-2.5 text-right text-xs ${margin >= 30 ? "text-green-600" : margin >= 10 ? "text-amber-600" : "text-red-500"}`}>{margin.toFixed(1)}%</td>
                       </tr>
@@ -551,17 +573,19 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
             {[thisYear, lastYear].map(yr => {
               const totals = yearlyData.reduce((acc, m) => ({
                 revenue: acc.revenue + (m[`rev_${yr}`] || 0),
-                cost: acc.cost + (m[`cost_${yr}`] || 0),
+                materials: acc.materials + (m[`mat_${yr}`] || 0),
+                expenses: acc.expenses + (m[`exp_${yr}`] || 0),
                 profit: acc.profit + (m[`profit_${yr}`] || 0),
-              }), { revenue: 0, cost: 0, profit: 0 });
+              }), { revenue: 0, materials: 0, expenses: 0, profit: 0 });
               const margin = totals.revenue > 0 ? (totals.profit / totals.revenue * 100) : 0;
               return (
                 <div key={yr} className="bg-card border border-border rounded-xl p-4">
                   <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">{yr}</p>
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-sm"><span className="text-muted-foreground">Sales</span><span className="font-semibold text-green-600">£{totals.revenue.toFixed(2)}</span></div>
-                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Materials</span><span className="font-semibold text-red-500">-£{totals.cost.toFixed(2)}</span></div>
-                    <div className="flex justify-between text-sm border-t border-border pt-1.5"><span className="font-medium text-muted-foreground">Profit</span><span className={`font-bold ${totals.profit >= 0 ? "text-blue-600" : "text-red-600"}`}>£{totals.profit.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Materials</span><span className="font-semibold text-red-500">-£{totals.materials.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Expenses</span><span className="font-semibold text-amber-500">-£{totals.expenses.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-sm border-t border-border pt-1.5"><span className="font-medium text-muted-foreground">Net Profit</span><span className={`font-bold ${totals.profit >= 0 ? "text-blue-600" : "text-red-600"}`}>£{totals.profit.toFixed(2)}</span></div>
                     <div className="flex justify-between text-sm"><span className="text-muted-foreground">Margin</span><span className="font-medium">{margin.toFixed(1)}%</span></div>
                   </div>
                 </div>
@@ -569,10 +593,10 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
             })}
             {/* YoY change */}
             {(() => {
-              const cy = yearlyData.reduce((a, m) => ({ r: a.r + (m[`rev_${thisYear}`]||0), c: a.c + (m[`cost_${thisYear}`]||0) }), { r:0, c:0 });
-              const ly = yearlyData.reduce((a, m) => ({ r: a.r + (m[`rev_${lastYear}`]||0), c: a.c + (m[`cost_${lastYear}`]||0) }), { r:0, c:0 });
+              const cy = yearlyData.reduce((a, m) => ({ r: a.r + (m[`rev_${thisYear}`]||0), p: a.p + (m[`profit_${thisYear}`]||0) }), { r:0, p:0 });
+              const ly = yearlyData.reduce((a, m) => ({ r: a.r + (m[`rev_${lastYear}`]||0), p: a.p + (m[`profit_${lastYear}`]||0) }), { r:0, p:0 });
               const revChg = ly.r > 0 ? ((cy.r - ly.r) / ly.r * 100) : 0;
-              const profChg = (cy.r - cy.c) - (ly.r - ly.c);
+              const profChg = cy.p - ly.p;
               return (
                 <div className="bg-card border border-border rounded-xl p-4">
                   <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">Year on Year</p>
@@ -638,10 +662,12 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                     <th className="px-3 py-2 text-left">Month</th>
                     <th className="px-3 py-2 text-right text-green-600">{thisYear} Sales</th>
                     <th className="px-3 py-2 text-right text-red-500">{thisYear} Materials</th>
-                    <th className="px-3 py-2 text-right text-blue-600">{thisYear} Profit</th>
+                    <th className="px-3 py-2 text-right text-amber-500">{thisYear} Expenses</th>
+                    <th className="px-3 py-2 text-right text-blue-600">{thisYear} Net Profit</th>
                     <th className="px-3 py-2 text-right text-green-600 opacity-60">{lastYear} Sales</th>
                     <th className="px-3 py-2 text-right text-red-500 opacity-60">{lastYear} Materials</th>
-                    <th className="px-3 py-2 text-right text-blue-600 opacity-60">{lastYear} Profit</th>
+                    <th className="px-3 py-2 text-right text-amber-500 opacity-60">{lastYear} Expenses</th>
+                    <th className="px-3 py-2 text-right text-blue-600 opacity-60">{lastYear} Net Profit</th>
                     <th className="px-3 py-2 text-right">Change</th>
                   </tr>
                 </thead>
@@ -652,10 +678,12 @@ export default function ProfitAndLossReport({ invoices, products, showVatInc, pa
                       <tr key={i} className="border-b border-border hover:bg-muted/40">
                         <td className="px-3 py-2 font-medium">{row.month}</td>
                         <td className="px-3 py-2 text-right text-green-600">£{(row[`rev_${thisYear}`]||0).toFixed(2)}</td>
-                        <td className="px-3 py-2 text-right text-red-500">£{(row[`cost_${thisYear}`]||0).toFixed(2)}</td>
+                        <td className="px-3 py-2 text-right text-red-500">£{(row[`mat_${thisYear}`]||0).toFixed(2)}</td>
+                        <td className="px-3 py-2 text-right text-amber-500">£{(row[`exp_${thisYear}`]||0).toFixed(2)}</td>
                         <td className={`px-3 py-2 text-right font-semibold ${(row[`profit_${thisYear}`]||0) >= 0 ? "text-blue-600" : "text-red-600"}`}>£{(row[`profit_${thisYear}`]||0).toFixed(2)}</td>
                         <td className="px-3 py-2 text-right text-green-600/60">£{(row[`rev_${lastYear}`]||0).toFixed(2)}</td>
-                        <td className="px-3 py-2 text-right text-red-500/60">£{(row[`cost_${lastYear}`]||0).toFixed(2)}</td>
+                        <td className="px-3 py-2 text-right text-red-500/60">£{(row[`mat_${lastYear}`]||0).toFixed(2)}</td>
+                        <td className="px-3 py-2 text-right text-amber-500/60">£{(row[`exp_${lastYear}`]||0).toFixed(2)}</td>
                         <td className={`px-3 py-2 text-right ${(row[`profit_${lastYear}`]||0) >= 0 ? "text-blue-600/60" : "text-red-600/60"}`}>£{(row[`profit_${lastYear}`]||0).toFixed(2)}</td>
                         <td className={`px-3 py-2 text-right font-semibold ${profitDiff >= 0 ? "text-green-600" : "text-red-500"}`}>{profitDiff >= 0 ? "+£" : "-£"}{Math.abs(profitDiff).toFixed(2)}</td>
                       </tr>
@@ -730,7 +758,7 @@ function TypeBadge({ type }) {
 function KpiCard({ label, value, prev, color, change, negate, isPercent }) {
   const display = typeof value === "number" ? `${negate ? "-" : ""}£${Math.abs(value).toFixed(2)}` : value;
   const prevDisplay = typeof prev === "number" ? `${negate ? "-" : ""}£${Math.abs(prev).toFixed(2)}` : prev;
-  const colorMap = { green: "text-green-600", red: "text-red-500", blue: "text-blue-600", yellow: "text-amber-500" };
+  const colorMap = { green: "text-green-600", red: "text-red-500", blue: "text-blue-600", yellow: "text-amber-500", amber: "text-amber-500" };
   return (
     <div className="bg-card border border-border rounded-xl p-4">
       <p className="text-xs text-muted-foreground mb-1">{label}</p>

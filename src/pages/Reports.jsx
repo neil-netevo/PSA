@@ -142,7 +142,7 @@ export default function Reports() {
     tickets:        ["tickets"],
     ticketvolume:   [],
     profitability:  ["invoices", "expenses", "clients", "partsorders"],
-    pnl:            ["invoices", "products", "partsorders"],
+    pnl:            ["invoices", "products", "partsorders", "expenses"],
     recurring:      ["contracts", "clients"],
     suppliers:      [],
     fulfillcost:    [],
@@ -1243,7 +1243,7 @@ export default function Reports() {
       {!tabLoading && tab === "ticketvolume" && <TicketVolumeReport />}
 
       {!tabLoading && tab === "pnl" && (
-        <ProfitAndLossReport invoices={invoices} products={products} showVatInc={showVatInc} partsOrders={partsOrders} />
+        <ProfitAndLossReport invoices={invoices} products={products} showVatInc={showVatInc} partsOrders={partsOrders} expenses={expenses} />
       )}
 
       {!tabLoading && tab === "profitability" && (
