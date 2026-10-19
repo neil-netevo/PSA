@@ -4,11 +4,12 @@ import { X, Mail, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import EmailAttachments from "@/components/shared/EmailAttachments";
+import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 
 // Reusable modal for sending an invoice email with editable subject/body and attachments.
 // The invoice PDF is auto-attached by the backend (sendInvoiceEmail) from invoice_id.
 export default function InvoiceEmailModal({ invoice, client, onClose, onSent }) {
-  const [emailTo, setEmailTo] = useState("");
+  const [recipients, setRecipients] = useState([]);
   const [recipientName, setRecipientName] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -37,7 +38,7 @@ export default function InvoiceEmailModal({ invoice, client, onClose, onSent }) 
           if (primary?.email) { to = primary.email; name = [primary.first_name, primary.last_name].filter(Boolean).join(" ") || client.company_name; }
         }
       }
-      setEmailTo(to);
+      setRecipients(to ? [to] : []);
       setRecipientName(name);
 
       const formatUKDate = (dateStr) => {
@@ -53,11 +54,11 @@ export default function InvoiceEmailModal({ invoice, client, onClose, onSent }) 
   }, [invoice.id]);
 
   const send = async () => {
-    if (!emailTo) { alert("No email address found. Please enter a recipient."); return; }
+    if (recipients.length === 0) { alert("Please add at least one recipient."); return; }
     setSending(true);
     try {
       const res = await base44.functions.invoke("sendInvoiceEmail", {
-        to: emailTo,
+        to: recipients,
         from_name: companyName,
         subject,
         body,
@@ -76,7 +77,7 @@ export default function InvoiceEmailModal({ invoice, client, onClose, onSent }) 
       const emailUpdate = { emailed: true, emailed_at: new Date().toISOString() };
       if (invoice.status === "Draft") emailUpdate.status = "Sent";
       await base44.entities.Invoice.update(invoice.id, emailUpdate);
-      onSent?.(emailTo);
+      onSent?.(recipients.join(", "));
     } catch (e) {
       alert(`Send failed: ${e.message || e}`);
     } finally {
@@ -96,8 +97,8 @@ export default function InvoiceEmailModal({ invoice, client, onClose, onSent }) 
 
         <div className="p-4 space-y-3 overflow-y-auto">
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">To</label>
-            <Input value={emailTo} onChange={e => setEmailTo(e.target.value)} placeholder="recipient@example.com" className="text-sm" />
+            <label className="text-xs text-muted-foreground mb-1 block">To (one or more recipients)</label>
+            <MultiRecipientPicker channel="email" value={recipients} onChange={setRecipients} client={client} placeholder="Add email address…" />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Subject</label>
@@ -117,7 +118,7 @@ export default function InvoiceEmailModal({ invoice, client, onClose, onSent }) 
 
         <div className="flex justify-end gap-2 p-4 border-t border-border">
           <Button variant="outline" onClick={onClose} disabled={sending}>Cancel</Button>
-          <Button onClick={send} disabled={sending || !emailTo} className="bg-blue-600 hover:bg-blue-700 gap-1.5">
+          <Button onClick={send} disabled={sending || recipients.length === 0} className="bg-blue-600 hover:bg-blue-700 gap-1.5">
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             {sending ? "Sending..." : "Send Email"}
           </Button>

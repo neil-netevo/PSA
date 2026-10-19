@@ -12,7 +12,8 @@ Deno.serve(async (req) => {
   }
 
   const { to: providedTo, message, ticket_id, note_id, client_id, invoice_id, _skip_quiet_hours } = await req.json();
-  let to = providedTo;
+  // Normalise to an array of recipient numbers (string or string[] accepted)
+  let to = Array.isArray(providedTo) ? providedTo.filter(Boolean) : providedTo;
 
   // If no user (service-role / scheduled invoke), derive recipient from the record
   // to prevent open SMS relay to arbitrary numbers.
@@ -37,9 +38,11 @@ Deno.serve(async (req) => {
     to = derivedPhone;
   }
 
-  if (!to || !to.trim()) {
+  const toList = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
+  if (toList.length === 0) {
     return Response.json({ success: false, error: "No recipient phone number provided." }, { status: 400 });
   }
+  to = toList;
 
   // Resolve ticket and client data for variable replacement
   let vars = {};
@@ -171,14 +174,20 @@ Deno.serve(async (req) => {
   }
 
   const creds = btoa(`${sid}:${token}`);
-  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-    method: "POST",
-    headers: { "Authorization": `Basic ${creds}`, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ To: to, From: from, Body: finalMessage })
-  });
-
-  const data = await res.json();
-  if (!res.ok) return Response.json({ success: false, error: data.message || "Twilio error" });
+  // Twilio accepts one To per request — send to each recipient in sequence.
+  const sids = [];
+  const errors = [];
+  for (const recipient of toList) {
+    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: "POST",
+      headers: { "Authorization": `Basic ${creds}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ To: recipient, From: from, Body: finalMessage })
+    });
+    const data = await res.json();
+    if (!res.ok) { errors.push(`${recipient}: ${data.message || "Twilio error"}`); }
+    else { sids.push(data.sid); }
+  }
+  if (sids.length === 0) return Response.json({ success: false, error: errors.join("; ") || "Twilio error" });
 
   // Auto-log to ClientCommsLog
   const logClientId = client_id || null;
@@ -188,7 +197,7 @@ Deno.serve(async (req) => {
         client_id: cid,
         channel: "SMS",
         direction: "Outbound",
-        subject: `SMS to ${to}`,
+        subject: `SMS to ${toList.join(", ")}`,
         body: finalMessage || "",
         sent_at: new Date().toISOString(),
         related_entity_type: ticket_id ? "Ticket" : "None",
@@ -213,5 +222,5 @@ Deno.serve(async (req) => {
     }
   }
 
-  return Response.json({ success: true, sid: data.sid });
+  return Response.json({ success: true, sid: sids[0], sids, sent_count: sids.length, errors: errors.length ? errors : undefined });
 });

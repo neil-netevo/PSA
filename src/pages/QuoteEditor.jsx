@@ -13,6 +13,7 @@ import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
 import ApprovalSummary from "@/components/quotes/ApprovalSummary";
 import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";
 import PCPartPickerQuoteModal from "@/components/quotes/PCPartPickerQuoteModal";
+import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 import QuoteVersionHistory from "@/components/quotes/QuoteVersionHistory";
 import QuoteFeedbackModal from "@/components/quotes/QuoteFeedbackModal";
 import NewRevisionDialog from "@/components/quotes/NewRevisionDialog";
@@ -38,8 +39,7 @@ export default function QuoteEditor() {
   const [showFeedback, setShowFeedback] = useState(false);
   const [showNewRevision, setShowNewRevision] = useState(false);
   const [showPartsOrder, setShowPartsOrder] = useState(false);
-  const [extraEmails, setExtraEmails] = useState("");
-  const extraEmailRef = useRef(null);
+  const [extraEmails, setExtraEmails] = useState([]);
 
   const [localQuoteOverride, setLocalQuoteOverride] = useState(null);
   const editingRef = useRef(false);
@@ -127,19 +127,18 @@ export default function QuoteEditor() {
       queryClient.invalidateQueries(["quote", id]);
       toast.success(`Sent to ${res?.data?.sentTo || "customer"}`);
       setShowSendDialog(false);
-      setExtraEmails("");
+      setExtraEmails([]);
     },
     onError: (err) => toast.error(err.message || "Failed to send"),
   });
 
   const handleSendClick = () => {
-    setExtraEmails("");
+    setExtraEmails([]);
     setShowSendDialog(true);
   };
 
   const handleSendConfirm = () => {
-    const extras = extraEmails.split(/[,;\s]+/).map(e => e.trim()).filter(e => e.includes('@'));
-    sendMutation.mutate(extras);
+    sendMutation.mutate(extraEmails);
   };
 
   const handleRegenerate = async () => {
@@ -540,15 +539,14 @@ Rules:
             </p>
             <div className="mb-4">
               <label className="text-xs font-medium text-muted-foreground block mb-1">Additional recipients (optional)</label>
-              <Input
-                ref={extraEmailRef}
-                placeholder="e.g. manager@company.com, accounts@company.com"
+              <MultiRecipientPicker
+                channel="email"
                 value={extraEmails}
-                onChange={e => setExtraEmails(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSendConfirm()}
-                className="text-sm"
+                onChange={setExtraEmails}
+                client={client}
+                placeholder="e.g. manager@company.com, accounts@company.com"
               />
-              <p className="text-xs text-muted-foreground mt-1">Separate multiple addresses with commas or spaces.</p>
+              <p className="text-xs text-muted-foreground mt-1">The primary contact is included automatically. Add more above.</p>
             </div>
             <div className="flex gap-2 justify-end">
               <Button variant="outline" onClick={() => setShowSendDialog(false)} disabled={sendMutation.isPending}>Cancel</Button>

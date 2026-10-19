@@ -14,7 +14,8 @@ Deno.serve(async (req) => {
   }
 
   const { to: providedTo, subject, body, ticket_id, client_id, invoice_id, attachment_urls, _skip_quiet_hours } = await req.json();
-  let to = providedTo;
+  // Normalise to an array of recipient addresses (string or string[] accepted)
+  let to = Array.isArray(providedTo) ? providedTo.filter(Boolean) : providedTo;
 
   // If no user (service-role / scheduled invoke), derive recipient from the record
   // to prevent open email relay to arbitrary addresses.
@@ -38,9 +39,11 @@ Deno.serve(async (req) => {
     to = derivedClient.email;
   }
 
-  if (!to || !to.trim()) {
+  const toList = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
+  if (toList.length === 0) {
     return Response.json({ success: false, error: "No recipient email address provided." }, { status: 400 });
   }
+  to = toList;
 
   // Resolve ticket and client data for variable replacement
   let vars = {};
@@ -192,7 +195,7 @@ Deno.serve(async (req) => {
 
   const emailPayload = {
     from: fromEmail,
-    to: [to],
+    to: toList,
     subject: finalSubject || (vars.ticket_number ? `[Ticket #${vars.ticket_number}] Update` : "Ticket Update"),
     text: finalBody,
   };

@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Lock, Globe, MessageSquare, Mail, Send, Trash2, CheckCircle, AlertCircle, ChevronDown, Phone, PhoneIncoming, PhoneOutgoing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import EmailAttachments from "@/components/shared/EmailAttachments";
+import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 
 const TYPE_CONFIG = {
   private: { label: "Private Note", icon: Lock,          color: "text-slate-600",  bg: "bg-slate-100 border-slate-300",   badge: "bg-slate-200 text-slate-700",   text: "text-slate-900" },
@@ -19,7 +20,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
   const [sendNotification, setSendNotification] = useState("both");
   const [sendAsSMS, setSendAsSMS] = useState(false);
   const [sendAsEmail, setSendAsEmail] = useState(false);
-  const [recipient, setRecipient] = useState({ name: "", address: "" });
+  const [recipients, setRecipients] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(ticketId ? true : false);
   const [saving, setSaving] = useState(false);
@@ -28,7 +29,6 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
   const [emailSubject, setEmailSubject] = useState("");
   const [smsTemplates, setSmsTemplates] = useState([]);
   const [emailTemplates, setEmailTemplates] = useState([]);
-  const [manualRecipient, setManualRecipient] = useState(false);
   const [attachments, setAttachments] = useState([]);
 
   useEffect(() => {
@@ -70,8 +70,8 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
       note_type: noteType,
       is_public: noteType === "public",
       author_name: user?.full_name || user?.email || "Unknown",
-      recipient_name: (sendAsSMS || sendAsEmail) ? recipient.name : "",
-      recipient_address: (sendAsSMS || sendAsEmail) ? recipient.address : "",
+      recipient_name: (sendAsSMS || sendAsEmail) ? recipients.join(", ") : "",
+      recipient_address: (sendAsSMS || sendAsEmail) ? recipients.join(", ") : "",
       send_status: "pending",
       workflow_status: workflowStatus || null,
       send_notification: sendNotification
@@ -103,14 +103,14 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
 
     // Send via backend if SMS or Email (never for private notes)
     let sendResult = null;
-    if (noteType !== "private" && sendAsSMS && recipient.address) {
+    if (noteType !== "private" && sendAsSMS && recipients.length > 0) {
       sendResult = await base44.functions.invoke("sendTicketSMS", {
-        to: recipient.address, message: content.trim(), ticket_id: ticketId || null, note_id: note.id,
+        to: recipients, message: content.trim(), ticket_id: ticketId || null, note_id: note.id,
         client_id: client?.id || null,
       });
-    } else if (noteType !== "private" && sendAsEmail && recipient.address) {
+    } else if (noteType !== "private" && sendAsEmail && recipients.length > 0) {
       sendResult = await base44.functions.invoke("sendTicketEmail", {
-        to: recipient.address, subject: emailSubject, body: content.trim(), ticket_id: ticketId || null, note_id: note.id,
+        to: recipients, subject: emailSubject, body: content.trim(), ticket_id: ticketId || null, note_id: note.id,
         client_id: client?.id || null,
         attachment_urls: attachments.map(a => a.url),
       });
@@ -148,10 +148,10 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
     setSendAsSMS(false);
     setSendAsEmail(false);
     setEmailSubject("");
-    setManualRecipient(false);
     setAttachments([]);
+    setRecipients([]);
     setSaving(false);
-    if (onPendingChange) onPendingChange(false, "", false, false, { name: "", address: "" });
+    if (onPendingChange) onPendingChange(false, "", false, false, []);
   };
 
   const deleteNote = async (id) => {
@@ -201,18 +201,6 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
   const cfg = TYPE_CONFIG[noteType];
   const TypeIcon = cfg.icon;
 
-  const allRecipientOptions = [
-    ...(client?.mobile ? [{ label: `${client.company_name} (Mobile: ${client.mobile})`, address: client.mobile, type: "sms" }] : []),
-    ...(client?.phone ? [{ label: `${client.company_name} (Phone: ${client.phone})`, address: client.phone, type: "sms" }] : []),
-    ...(client?.email ? [{ label: `${client.company_name} (Email: ${client.email})`, address: client.email, type: "email" }] : []),
-    ...contacts.map(c => ([
-      c.mobile ? { label: `${c.first_name} ${c.last_name} (Mobile: ${c.mobile})`, address: c.mobile, type: "sms" } : null,
-      c.email ? { label: `${c.first_name} ${c.last_name} (Email: ${c.email})`, address: c.email, type: "email" } : null,
-    ])).flat().filter(Boolean),
-  ];
-
-  const recipientOptions = allRecipientOptions.filter(o => o.type === noteType);
-
   return (
     <div className="space-y-4">
       {/* Composer */}
@@ -252,11 +240,11 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
           {noteType !== "private" && (
             <div className="ml-auto flex items-center gap-2 px-3 py-2.5 border-l border-border">
               <label className="flex items-center gap-1.5 text-xs cursor-pointer text-muted-foreground hover:text-foreground">
-                <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" }); const tpl = applyTemplateForStatus(workflowStatus, true, false); setContent(prev => ensureTicketRefPrefix(tpl?.body ?? prev)); } }} className="h-3.5 w-3.5 rounded border border-input" />
+                <input type="checkbox" checked={sendAsSMS} onChange={e => { setSendAsSMS(e.target.checked); if (e.target.checked && client) { setRecipients(prev => prev.length ? prev : [client.mobile || client.phone || ""].filter(Boolean)); const tpl = applyTemplateForStatus(workflowStatus, true, false); setContent(prev => ensureTicketRefPrefix(tpl?.body ?? prev)); } }} className="h-3.5 w-3.5 rounded border border-input" />
                 <MessageSquare className="h-3.5 w-3.5" /> SMS
               </label>
               <label className="flex items-center gap-1.5 text-xs cursor-pointer text-muted-foreground hover:text-foreground">
-                <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipient({ name: client.company_name, address: client.email || "" }); const tpl = applyTemplateForStatus(workflowStatus, false, true); const baseSubject = tpl?.subject || ticket?.title || ""; setEmailSubject(`Ticket Ref #${ticket?.ticket_number || ""}: ${baseSubject}`); setContent(prev => ensureTicketRefPrefix(tpl?.body ?? prev)); } }} className="h-3.5 w-3.5 rounded border border-input" />
+                <input type="checkbox" checked={sendAsEmail} onChange={e => { setSendAsEmail(e.target.checked); if (e.target.checked && client) { setRecipients(prev => prev.length ? prev : [client.email || ""].filter(Boolean)); const tpl = applyTemplateForStatus(workflowStatus, false, true); const baseSubject = tpl?.subject || ticket?.title || ""; setEmailSubject(`Ticket Ref #${ticket?.ticket_number || ""}: ${baseSubject}`); setContent(prev => ensureTicketRefPrefix(tpl?.body ?? prev)); } }} className="h-3.5 w-3.5 rounded border border-input" />
                 <Mail className="h-3.5 w-3.5" /> Email
               </label>
             </div>
@@ -277,43 +265,19 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
 
           {/* Recipient selector for SMS / Email */}
           {(sendAsSMS || sendAsEmail) && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground whitespace-nowrap">To:</span>
-              {recipientOptions.length > 0 && !manualRecipient ? (
-                <select
-                  value={recipient.address}
-                  onChange={e => {
-                    if (e.target.value === "__manual__") { setManualRecipient(true); setRecipient({ name: "", address: "" }); return; }
-                    const opt = recipientOptions.find(o => o.address === e.target.value);
-                    if (opt) setRecipient({ name: opt.label.split(" (")[0], address: opt.address });
-                  }}
-                  className="flex-1 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5">
-                  <option value="">-- Select recipient --</option>
-                  {recipientOptions.map((o, i) => <option key={i} value={o.address}>{o.label}</option>)}
-                  <option value="__manual__">✎ Enter manually...</option>
-                </select>
-              ) : (
-                <div className="flex-1 flex items-center gap-1">
-                  <input
-                    value={recipient.address}
-                    onChange={e => setRecipient(r => ({ ...r, address: e.target.value }))}
-                    placeholder={sendAsSMS ? "Phone number..." : "Email address..."}
-                    className="flex-1 bg-background border border-input text-foreground text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                  {recipientOptions.length > 0 && (
-                    <button type="button" onClick={() => { setManualRecipient(false); setRecipient({ name: "", address: "" }); }}
-                      className="text-xs text-muted-foreground hover:text-foreground whitespace-nowrap px-2 py-1.5 border border-input rounded">
-                      Contacts
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            <MultiRecipientPicker
+              channel={sendAsSMS ? "sms" : "email"}
+              value={recipients}
+              onChange={setRecipients}
+              client={client}
+              contacts={contacts}
+              compact
+            />
           )}
 
           <textarea
             value={content}
-            onChange={e => { setContent(e.target.value); if (onPendingChange) onPendingChange(!!e.target.value.trim(), e.target.value.trim(), sendAsSMS, sendAsEmail, recipient); }}
+            onChange={e => { setContent(e.target.value); if (onPendingChange) onPendingChange(!!e.target.value.trim(), e.target.value.trim(), sendAsSMS, sendAsEmail, recipients); }}
             placeholder={noteType === "sms" ? "Type SMS message..." : noteType === "email" ? "Type email body..." : "Add a note..."}
             rows={4}
             className="w-full bg-background border border-input text-foreground text-sm rounded-md px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-ring"
@@ -324,7 +288,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
           )}
 
           <div className="flex items-center justify-end">
-            <Button size="sm" onClick={send} disabled={saving || !content.trim() || ((sendAsSMS || sendAsEmail) && !recipient.address)}
+            <Button size="sm" onClick={send} disabled={saving || !content.trim() || ((sendAsSMS || sendAsEmail) && recipients.length === 0)}
               className={`h-8 text-xs gap-1.5 ${
                 sendAsSMS || sendAsEmail ? "bg-blue-600 hover:bg-blue-700" :
                 noteType === "public" ? "bg-blue-600 hover:bg-blue-700" :

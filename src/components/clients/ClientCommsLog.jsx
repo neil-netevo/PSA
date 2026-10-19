@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Mail, Phone, MessageSquare, Users, FileText, Plus, ArrowDownLeft, ArrowUpRight, X, PlayCircle, Clock, UserPlus, ChevronDown, ChevronUp, Pencil, TicketCheck, Send, Trash2 } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import EmailAttachments from "@/components/shared/EmailAttachments";
+import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -120,27 +121,28 @@ function LogForm({ clientId, client, onSave, onCancel }) {
     source: "Manual",
     recipient: "",
   });
+  const [recipients, setRecipients] = useState([]);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [attachments, setAttachments] = useState([]);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  // Pre-fill recipient from the client record when channel changes
+  // Pre-fill recipients from the client record when channel changes
   useEffect(() => {
     if (!client) return;
-    if (form.channel === "Email") set("recipient", client.email || "");
-    else if (form.channel === "SMS") set("recipient", client.mobile || client.phone || "");
+    if (form.channel === "Email") setRecipients(client.email ? [client.email] : []);
+    else if (form.channel === "SMS") setRecipients([client.mobile, client.phone].filter(Boolean));
   }, [form.channel]);
 
   const save = async () => {
     if (!form.subject && !form.body) return alert("Please enter a subject or message.");
     setSaving(true);
-    await base44.entities.ClientCommsLog.create({ ...form, client_id: clientId, sent_at: new Date(form.sent_at).toISOString() });
+    await base44.entities.ClientCommsLog.create({ ...form, recipient: recipients.join(", "), client_id: clientId, sent_at: new Date(form.sent_at).toISOString() });
     setSaving(false);
     onSave();
   };
 
-  const canSend = (form.channel === "Email" || form.channel === "SMS") && form.direction === "Outbound" && !!form.recipient && (!!form.subject || !!form.body);
+  const canSend = (form.channel === "Email" || form.channel === "SMS") && form.direction === "Outbound" && recipients.length > 0 && (!!form.subject || !!form.body);
 
   const sendAndLog = async () => {
     if (!canSend) return;
@@ -149,7 +151,7 @@ function LogForm({ clientId, client, onSave, onCancel }) {
       let res;
       if (form.channel === "Email") {
         res = await base44.functions.invoke("sendTicketEmail", {
-          to: form.recipient,
+          to: recipients,
           subject: form.subject || "(no subject)",
           body: form.body || "",
           client_id: clientId,
@@ -157,7 +159,7 @@ function LogForm({ clientId, client, onSave, onCancel }) {
         });
       } else {
         res = await base44.functions.invoke("sendTicketSMS", {
-          to: form.recipient,
+          to: recipients,
           message: form.body || form.subject || "",
           client_id: clientId,
         });
@@ -212,11 +214,14 @@ function LogForm({ clientId, client, onSave, onCancel }) {
         {(form.channel === "Email" || form.channel === "SMS") && form.direction === "Outbound" && (
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">
-              Send To {form.channel === "Email" ? "(email address)" : "(mobile number)"}
+              Send To {form.channel === "Email" ? "(email address)" : "(mobile number)"} — one or more
             </label>
-            <Input value={form.recipient} onChange={e => set("recipient", e.target.value)}
-              placeholder={form.channel === "Email" ? "client@email.com" : "+447..."}
-              className="text-sm" />
+            <MultiRecipientPicker
+              channel={form.channel === "Email" ? "email" : "sms"}
+              value={recipients}
+              onChange={setRecipients}
+              client={client}
+            />
           </div>
         )}
         <div>
