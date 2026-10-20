@@ -13,7 +13,7 @@ export default function QuietHoursSettings() {
   const [existingRecords, setExistingRecords] = useState({});
   const [queue, setQueue] = useState([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
-  const [channelFilter, setChannelFilter] = useState("sms");
+  const [channelFilter, setChannelFilter] = useState("all");
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
