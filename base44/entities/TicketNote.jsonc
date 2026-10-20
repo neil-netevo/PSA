@@ -29,16 +29,7 @@
     },
     "workflow_status": {
       "type": "string",
-      "title": "Workflow Status",
-      "enum": [
-        "booked_in",
-        "diagnosis",
-        "awaiting_parts",
-        "repair_in_progress",
-        "ready_for_collection",
-        "completed",
-        "other"
-      ]
+      "title": "Workflow Status"
     },
     "send_notification": {
       "type": "string",

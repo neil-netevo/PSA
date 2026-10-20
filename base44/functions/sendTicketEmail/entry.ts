@@ -164,8 +164,18 @@ Deno.serve(async (req) => {
           send_after: sendAfter.toISOString(),
           status: "pending",
           payload: { to, subject: finalSubject, body: finalBody, ticket_id, client_id, invoice_id, attachment_urls },
-          queued_by: user.email
+          queued_by: user?.email || 'system'
         });
+        // Audit log — queued during quiet hours
+        if (ticket_id) {
+          try {
+            await base44.asServiceRole.entities.AuditLog.create({
+              entity_type: "Ticket", entity_id: ticket_id, action: "update",
+              changed_by: user?.email || 'system', changed_at: new Date().toISOString(),
+              summary: `Queued email to ${Array.isArray(to) ? to.join(", ") : to} (quiet hours)`,
+            });
+          } catch (_) {}
+        }
         return Response.json({ success: true, queued: true, send_after: sendAfter.toISOString() });
       }
     }
@@ -256,6 +266,17 @@ Deno.serve(async (req) => {
     } catch (e) {
       console.warn("Failed to log comms:", e.message);
     }
+  }
+
+  // Audit log — email sent
+  if (ticket_id) {
+    try {
+      await base44.asServiceRole.entities.AuditLog.create({
+        entity_type: "Ticket", entity_id: ticket_id, action: "update",
+        changed_by: user?.email || 'system', changed_at: new Date().toISOString(),
+        summary: `Sent email to ${Array.isArray(to) ? to.join(", ") : to}`,
+      });
+    } catch (_) {}
   }
 
   return Response.json({ success: true, id: data.id });
