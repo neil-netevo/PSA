@@ -168,3 +168,20 @@ export async function bootstrapAdmin() {
   await sql`update users set role = 'admin' where id = ${row.id}`;
   log.info(`created admin user ${config.adminEmail}. Remove ADMIN_PASSWORD from .env now.`);
 }
+
+/** A caller acting as a given user (used for workflow runs). */
+export async function callerForUser(userId: string | null | undefined): Promise<Caller | null> {
+  if (!userId) return null;
+  const [row] = await sql`select * from users where id = ${userId} and not disabled`;
+  if (!row) return null;
+  return { user: userToPublic(row) as Principal, service: false, token: await signUserToken(row as any) };
+}
+
+/** Base44 runs scheduled automations as the app owner: WORKFLOW_RUN_AS, else the first admin. */
+export async function ownerCaller(): Promise<Caller> {
+  const email = (Deno.env.get("WORKFLOW_RUN_AS") ?? "").trim().toLowerCase();
+  const [row] = email
+    ? await sql`select id from users where lower(email) = ${email} and not disabled`
+    : await sql`select id from users where role = 'admin' and not disabled order by created_date limit 1`;
+  return (await callerForUser(row?.id)) ?? { user: null, service: true };
+}

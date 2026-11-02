@@ -6,6 +6,7 @@ import { config, log } from "./config.ts";
 import { sql } from "./db.ts";
 import { onChange, type ChangeEvent } from "./events.ts";
 import { invokeJson } from "./functions.ts";
+import { callerForUser, ownerCaller, type Caller } from "./auth.ts";
 import { parseJsonc } from "./util.ts";
 
 type Workflow = { name: string; file: string; trigger: any; steps: { fn: string; args: any }[] };
@@ -30,7 +31,7 @@ export async function loadWorkflows() {
   log.info(`loaded ${workflows.length} workflows`);
 }
 
-async function runWorkflow(w: Workflow, payload: any) {
+async function runWorkflow(w: Workflow, payload: any, as?: Caller | null) {
   if (running.has(w.name) && w.trigger?.config?.trigger_type === "scheduled") {
     log.warn(`workflow "${w.name}" still running from last time; skipping this run`);
     return;
@@ -39,7 +40,8 @@ async function runWorkflow(w: Workflow, payload: any) {
   let ok = true, err: string | null = null;
   try {
     for (const s of w.steps) {
-      const r = await invokeJson(s.fn, { user: null, service: true }, { ...s.args, ...payload });
+      const caller = as ?? (w.trigger?.config?.trigger_type === "scheduled" ? await ownerCaller() : { user: null, service: true });
+      const r = await invokeJson(s.fn, caller, { ...s.args, ...payload });
       if (r.status >= 400) {
         ok = false;
         err = `${s.fn} -> ${r.status} ${typeof r.body === "string" ? r.body.slice(0, 300) : JSON.stringify(r.body).slice(0, 300)}`;
@@ -128,7 +130,8 @@ export function startTriggers() {
         changed_fields: e.changed_fields ?? [],
       };
       if (!conditionHolds(w.trigger?.condition ?? null, payload, w)) continue;
-      runWorkflow(w, payload);
+      // Run as the person who made the change (none if a backend function made it).
+      callerForUser(e.user?.id).then((as) => runWorkflow(w, payload, as ?? { user: null, service: true }));
     }
   });
   log.info(`entity triggers active for ${workflows.filter((w) => w.trigger?.config?.trigger_type === "entity").length} workflows`);

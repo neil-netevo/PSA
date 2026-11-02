@@ -134,7 +134,7 @@ As an admin, `https://psa.netevo.com/api/admin/status` shows each workflow's las
 - **Five logo images** in `src/` are still loaded from `media.base44.com`. Copy the logo into `public/` and change those links before closing the Base44 account.
 - **AI features** need `ANTHROPIC_API_KEY`; audio transcription needs `OPENAI_API_KEY`.
 - Not implemented, because the app doesn't use them: entity `aggregate`/`import`, `GenerateImage`, OAuth/MCP consent, social logins.
-- **Schedules** run in UTC, exactly as they were set on Base44.
+- **Schedules** run in UTC, exactly as they were set on Base44. Scheduled jobs run as the first admin (or `WORKFLOW_RUN_AS`), as Base44 runs them as the app owner. Entity-triggered jobs run as the person who made the change.
 
 ## Testing
 
