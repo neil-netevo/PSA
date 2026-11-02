@@ -1,0 +1,36 @@
+# /srv/netevo-psa/compose.yaml on netevo-psa.
+# The app repo is cloned into /srv/netevo-psa/app (see server/README.md).
+name: netevo-psa
+services:
+  caddy:
+    image: caddy:2.10            # or build: ./caddy for the Cloudflare DNS certificate (see the build guide)
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]  # the ONLY published ports
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/data:/data
+      - ./caddy/config:/config
+    depends_on: [app]
+
+  app:                           # React app + API + backend functions + scheduled workflows
+    build: ./app
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./uploads:/data/uploads  # uploaded files (backed up by psa-backup)
+    depends_on:
+      db: {condition: service_healthy}
+    # No ports: Caddy reaches it as app:3000 on the internal network.
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: psa
+      POSTGRES_USER: psa
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["./db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U psa -d psa"]
+      interval: 10s
+      retries: 5

@@ -183,9 +183,31 @@ async function serveStatic(url: URL): Promise<Response> {
   return new Response(await Deno.readFile(`${config.distDir}/index.html`), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
 }
 
+// Hosts reachable from the internet (e.g. portal.netevo.com through a Cloudflare Tunnel) only
+// get the customer pages, their functions, webhooks and public files. Staff screens and the
+// data API answer 404 there. Comma-separated, empty = no public host.
+const PUBLIC_HOSTS = new Set((Deno.env.get("PUBLIC_HOSTS") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
+const PUBLIC_FUNCTIONS = new Set((Deno.env.get("PUBLIC_FUNCTIONS") ??
+  "clientPortalAuth,wbrootSecurityReport,approvePublicQuote,getPublicQuote,getTicketStatus,submitHealthCheck,receiveInboundEmail,receiveSMS,incomingCall,outgoingCall,checkPartsApprovalReply,getBookingByRef")
+  .split(",").map((s) => s.trim()).filter(Boolean));
+const PUBLIC_PAGES = /^\/(portal|ticket-status|view-quote|it-health-check)(\/|$)/;
+
+function publicHostAllows(path: string): boolean {
+  if (PUBLIC_PAGES.test(path) || path.startsWith("/assets/") || path.startsWith("/files/public/")) return true;
+  if (/^\/[^/]+\.(png|svg|ico|json|webmanifest|txt)$/.test(path)) return true;
+  if (path.startsWith("/api/apps/public/prod/public-settings/")) return true;
+  const fm = path.match(/^\/(?:api\/apps\/[^/]+\/)?functions\/([A-Za-z0-9_-]+)\/?$/);
+  return !!fm && PUBLIC_FUNCTIONS.has(fm[1]);
+}
+
 async function handle(req: Request, info: Deno.ServeHandlerInfo): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname;
+  const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (PUBLIC_HOSTS.has(host)) {
+    if (path === "/") return new Response(null, { status: 302, headers: { location: "/portal" } });
+    if (!publicHostAllows(path)) return new Response("Not found", { status: 404 });
+  }
   try {
     if (path.startsWith("/ws-user-apps/socket.io")) return await handleSocket(req);
     if (path === "/api/health") { await sql`select 1`; return json({ ok: true }); }

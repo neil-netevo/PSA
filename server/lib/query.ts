@@ -43,7 +43,7 @@ function jsonPath(field: string, p: Params): string {
 }
 
 function toJsonParam(v: unknown, p: Params): string {
-  return `${p.add(v instanceof Date ? v.toISOString() : v)}::jsonb`;
+  return `${p.add(JSON.stringify(v instanceof Date ? v.toISOString() : v))}::text::jsonb`;
 }
 
 function jsonEq(x: string, v: unknown, p: Params): string {

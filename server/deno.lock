@@ -6,6 +6,7 @@
     "npm:@base44/sdk@0.8.31": "0.8.31",
     "npm:@base44/sdk@0.8.40": "0.8.40",
     "npm:@base44/sdk@0.8.48": "0.8.48",
+    "npm:@base44/sdk@0.8.57": "0.8.57",
     "npm:bcryptjs@2.4.3": "2.4.3",
     "npm:croner@9.0.0": "9.0.0",
     "npm:jose@5.9.6": "5.9.6",
@@ -53,6 +54,15 @@
     },
     "@base44/sdk@0.8.48": {
       "integrity": "sha512-AXDLduglymT+RM6OZu+VFQtsLe++FhXZlvn/I/M2PFOVAC3MTpdmqnm5zL5D0BPK86JBeNpeK5vd9tkKFmAdZQ==",
+      "dependencies": [
+        "axios",
+        "partysocket",
+        "socket.io-client",
+        "uuid"
+      ]
+    },
+    "@base44/sdk@0.8.57": {
+      "integrity": "sha512-/uBkC/zQa3C7nNWRyPUPT5Gxh4gE0nV3NjWMP2GMJjivY2Jm4sh3GA7cST3rMVRlsWxLyQhzAfEN3eWw8XqYKg==",
       "dependencies": [
         "axios",
         "partysocket",
