@@ -43,3 +43,7 @@ export const log = {
     if (config.logLevel === "debug") console.log(new Date().toISOString(), "DEBUG", ...a);
   },
 };
+
+// Some functions read these to build links back to the app.
+if (!Deno.env.get("BASE44_APP_ID")) Deno.env.set("BASE44_APP_ID", config.appId);
+if (!Deno.env.get("APP_URL")) Deno.env.set("APP_URL", config.appUrl);

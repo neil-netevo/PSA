@@ -39,11 +39,11 @@ const hasOps = (v: unknown) => isPlainObject(v) && Object.keys(v).some((k) => k.
 
 function jsonPath(field: string, p: Params): string {
   const parts = field.split(".");
-  return "data" + parts.map((k) => ` -> ${p.add(k)}`).join("");
+  return "data" + parts.map((k) => ` -> ${p.add(k)}::text`).join("");
 }
 
 function toJsonParam(v: unknown, p: Params): string {
-  return `${p.add(JSON.stringify(v instanceof Date ? v.toISOString() : v))}::jsonb`;
+  return `${p.add(v instanceof Date ? v.toISOString() : v)}::jsonb`;
 }
 
 function jsonEq(x: string, v: unknown, p: Params): string {

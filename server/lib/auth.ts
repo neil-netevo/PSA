@@ -112,7 +112,7 @@ export async function login(email: string, password: string, ip: string) {
     throw new HttpError(401, "Invalid email or password", "invalid_credentials");
   }
   await sql`update users set last_login = now() where id = ${row.id}`;
-  return { access_token: await signUserToken(row), user: userToPublic(row) };
+  return { access_token: await signUserToken(row as any), user: userToPublic(row) };
 }
 
 export async function createUser(email: string, role: string, opts: { full_name?: string; password?: string; data?: any } = {}) {

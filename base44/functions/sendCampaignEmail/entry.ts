@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
         vars.ticket_description = ticket.description || '';
         vars.due_date = ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '';
         vars.assigned_to = ticket.assigned_to || '';
-        vars.ticket_url = `https://app.base44.com/tickets/${ticket.id}`;
+        vars.ticket_url = `${Deno.env.get('APP_URL') || 'https://app.base44.com'}/tickets/${ticket.id}`;
 
         // Asset variables
         if (ticket.asset_id) {

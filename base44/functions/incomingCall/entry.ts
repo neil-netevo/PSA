@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     const secret = Deno.env.get('INBOUND_WEBHOOK_SECRET');
     if (!secret) return Response.json({ error: 'Webhook secret not configured' }, { status: 403 });
     const appId = Deno.env.get('BASE44_APP_ID') || '';
-    const baseUrl = `https://api.base44.app/api/apps/${appId}/functions/incomingCall`;
+    const baseUrl = `${Deno.env.get('APP_URL') || 'https://api.base44.app'}/api/apps/${appId}/functions/incomingCall`;
     return Response.json({
       ringingUrl: `${baseUrl}?secret=${encodeURIComponent(secret)}&cli=%Call\\CallerContact\\Tel%`,
       completedUrl: `${baseUrl}?secret=${encodeURIComponent(secret)}`,

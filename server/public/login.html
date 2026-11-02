@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign in · __APP_NAME__</title>
+<style>
+  :root { --bg:#f1f5f9; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --brand:#1d4ed8; --bad:#b91c1c; --ok:#15803d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1220; --card:#111a2e; --ink:#e2e8f0; --muted:#94a3b8; --line:#1e293b; --brand:#3b82f6; --bad:#f87171; --ok:#4ade80; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+         font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:16px; }
+  .card { width:100%; max-width:380px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:28px; }
+  h1 { font-size:20px; margin:0 0 4px; } p.sub { color:var(--muted); margin:0 0 20px; font-size:14px; }
+  label { display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
+  input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font-size:15px; }
+  input:focus { outline:2px solid var(--brand); outline-offset:1px; }
+  button { width:100%; margin-top:20px; padding:11px; border:0; border-radius:8px; background:var(--brand); color:#fff; font-weight:600; font-size:15px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  .msg { margin-top:14px; font-size:14px; min-height:20px; } .msg.bad { color:var(--bad); } .msg.ok { color:var(--ok); }
+  a { color:var(--brand); font-size:13px; } .links { margin-top:16px; text-align:center; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1 id="title">Sign in</h1>
+  <p class="sub" id="sub">__APP_NAME__</p>
+
+  <form id="login">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Sign in</button>
+    <div class="links"><a href="#" id="forgot">Forgot password?</a></div>
+  </form>
+
+  <form id="request" hidden>
+    <label for="remail">Email</label>
+    <input id="remail" type="email" autocomplete="username" required>
+    <button type="submit">Email me a reset link</button>
+    <div class="links"><a href="#" class="back">Back to sign in</a></div>
+  </form>
+
+  <form id="setpw" hidden>
+    <label for="pw1">New password (at least 10 characters)</label>
+    <input id="pw1" type="password" autocomplete="new-password" minlength="10" required>
+    <label for="pw2">Confirm new password</label>
+    <input id="pw2" type="password" autocomplete="new-password" minlength="10" required>
+    <button type="submit">Save password</button>
+  </form>
+
+  <div class="msg" id="msg" role="status"></div>
+</main>
+<script>
+(() => {
+  const APP_ID = __APP_ID__;
+  const $ = (id) => document.getElementById(id);
+  const qs = new URLSearchParams(location.search);
+  const msg = (t, kind) => { $("msg").textContent = t || ""; $("msg").className = "msg " + (kind || ""); };
+  const show = (id) => ["login", "request", "setpw"].forEach((f) => ($(f).hidden = f !== id));
+  const api = async (path, body) => {
+    const r = await fetch(`/api/apps/${APP_ID}/auth/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || j.detail || "Something went wrong");
+    return j;
+  };
+  const target = () => {
+    const f = qs.get("from_url");
+    try { const u = new URL(f || "/", location.origin); if (u.origin === location.origin && u.pathname !== "/login") return u.href; } catch {}
+    return "/";
+  };
+  try { localStorage.removeItem("base44_access_token"); localStorage.removeItem("token"); } catch {}
+
+  const token = qs.get("reset") || qs.get("invite");
+  if (token) {
+    show("setpw");
+    $("title").textContent = qs.get("invite") ? "Set your password" : "Choose a new password";
+  }
+  if (qs.get("logged_out")) msg("You have been signed out.", "ok");
+
+  $("login").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const b = e.submitter; b.disabled = true; msg("");
+    try {
+      const r = await api("login", { email: $("email").value, password: $("password").value });
+      localStorage.setItem("base44_access_token", r.access_token);
+      localStorage.setItem("token", r.access_token);
+      location.replace(target());
+    } catch (err) { msg(err.message, "bad"); b.disabled = false; }
+  });
+  $("forgot").addEventListener("click", (e) => { e.preventDefault(); $("remail").value = $("email").value; show("request"); $("title").textContent = "Reset password"; msg(""); });
+  document.querySelectorAll(".back").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); show("login"); $("title").textContent = "Sign in"; msg(""); }));
+  $("request").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const b = e.submitter; b.disabled = true;
+    try { await api("reset-password-request", { email: $("remail").value }); msg("If that address has an account, a reset link is on its way.", "ok"); }
+    catch (err) { msg(err.message, "bad"); }
+    b.disabled = false;
+  });
+  $("setpw").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if ($("pw1").value !== $("pw2").value) return msg("The passwords don't match.", "bad");
+    const b = e.submitter; b.disabled = true;
+    try {
+      await api("reset-password", { reset_token: token, new_password: $("pw1").value });
+      history.replaceState(null, "", "/login");
+      show("login"); $("title").textContent = "Sign in"; msg("Password saved. Sign in with it now.", "ok");
+    } catch (err) { msg(err.message, "bad"); b.disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>
