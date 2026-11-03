@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { authorizeReportRequest } from '../../shared/schedulerAuth.ts';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 // Format a date string as DD/MM/YYYY
 function fmt(d) {
@@ -419,14 +420,14 @@ ${diffHtmlRows}
 <p style="margin-top:16px">
   <a href="${fileUrl}" style="background:#1d4ed8;color:white;padding:8px 16px;border-radius:6px;text-decoration:none;font-family:Arial,sans-serif">Download Full Report (Plain Text)</a>
 </p>
-<p style="color:#64748b;font-size:12px;margin-top:12px">Generated ${dayName} 17:30 — ClickIT Group Work Log System</p>
+<p style="color:#64748b;font-size:12px;margin-top:12px">Generated ${dayName} 17:30 — ${(await companyFor(base44)).company_trading_name} Work Log System</p>
 `.trim();
 
   for (const email of adminEmails) {
     try {
       await base44.asServiceRole.integrations.Core.SendEmail({
         to: email,
-        from_name: 'ClickIT Work Log',
+        from_name: `${(await companyFor(base44)).company_trading_name} Work Log`,
         subject: `Daily Work Log — ${dayName} ${displayDate}`,
         body: emailBody,
       });

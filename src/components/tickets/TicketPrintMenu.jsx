@@ -3,6 +3,8 @@ import { Printer, ChevronDown, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import TicketDetailPrintModal from "@/components/tickets/TicketDetailPrintModal";
+import { companyFor, companyLine } from "@/lib/company";
+import { escapeHtml } from "@/lib/escapeHtml";
 
 const PRINT_OPTIONS = [
 { key: "details", label: "Ticket Details (select sections)..." },
@@ -15,6 +17,8 @@ const PRINT_OPTIONS = [
 export async function printTicketDocument(type, ticket, client, asset) {
   const { printWithSettings } = await import("@/utils/printWithSettings.js");
   const ticketNum = ticket.ticket_number || "N/A";
+  const co = await companyFor(ticket);
+  const coName = escapeHtml(co.company_name);
   const barcodeUrl = `https://barcodeapi.org/api/128/${encodeURIComponent(ticketNum)}`;
 
   if (type === "receipt") {
@@ -59,7 +63,7 @@ export async function printTicketDocument(type, ticket, client, asset) {
       .terms { font-size: 9px; color: #555; margin-top: 16px; border-top: 1px solid #ccc; padding-top: 8px; }
     </style></head><body>
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
-        <div><h1>Workshop Intake Form</h1><div style="font-size:11px">Click IT Group Ltd · 11 Brook Square, Rugeley, WS15 2DU · +44 1 889 579 990</div></div>
+        <div><h1>Workshop Intake Form</h1><div style="font-size:11px">${escapeHtml(companyLine(co))}</div></div>
         <div class="barcode"><img src="${barcodeUrl}" alt="${ticketNum}"/><div style="font-size:10px;font-weight:bold">#${ticketNum}</div></div>
       </div>
       <div style="margin-top:4px;font-size:11px">Date: ${signedAt}</div>
@@ -95,13 +99,13 @@ export async function printTicketDocument(type, ticket, client, asset) {
       ${accessories.notes ? `<div class="field"><div class="label">Notes</div><div class="val">${accessories.notes}</div></div>` : ""}
 
       <h2>Customer Authorisation</h2>
-      <p style="font-size:11px">I authorise Click IT Group Ltd to carry out the necessary work on my device. I agree to the standard terms and conditions.</p>
+      <p style="font-size:11px">I authorise ${coName} to carry out the necessary work on my device. I agree to the standard terms and conditions.</p>
       <div class="row" style="margin-top:12px">
         <div class="field"><div class="label">Signature</div>${signatureHtml}</div>
         <div class="field"><div class="label">Date Signed</div><div class="val" style="padding-top:4px">${signedAt}</div></div>
       </div>
       ${intakeForm?.staff_name ? `<div style="margin-top:8px;font-size:10px;color:#555">Staff member: ${intakeForm.staff_name}</div>` : ""}
-      <div class="terms">Click IT Group Ltd standard terms apply. We accept no liability for data loss. Please ensure all data is backed up before leaving your device. Items not collected after 90 days may be disposed of.</div>
+      <div class="terms">${coName} standard terms apply. We accept no liability for data loss. Please ensure all data is backed up before leaving your device. Items not collected after 90 days may be disposed of.</div>
     </body></html>`;
     await printWithSettings(html, "receipts");
 
@@ -122,7 +126,7 @@ export async function printTicketDocument(type, ticket, client, asset) {
       .barcode img { height: 36px; }
     </style></head><body>
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
-        <div><h1>Diagnosis Sheet</h1><div style="font-size:11px">Click IT Group Ltd · Ticket #${ticketNum}</div></div>
+        <div><h1>Diagnosis Sheet</h1><div style="font-size:11px">${coName} · Ticket #${ticketNum}</div></div>
         <div class="barcode"><img src="${barcodeUrl}" alt="${ticketNum}"/></div>
       </div>
 

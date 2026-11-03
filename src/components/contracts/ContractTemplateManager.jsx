@@ -95,7 +95,7 @@ export default function ContractTemplateManager({ templates, setTemplates }) {
                 value={form.content || ""}
                 onChange={e => set("content", e.target.value)}
                 rows={14}
-                placeholder={"SERVICE AGREEMENT\n\nThis agreement is entered into between ClickIT Services and {{client_name}}.\n\nSERVICES PROVIDED:\n...\n\nTERM:\nThis agreement commences on {{start_date}} and continues until {{end_date}}.\n\nFEES:\nThe monthly fee for the services described herein is £{{value}}.\n\nTERMS AND CONDITIONS:\n..."}
+                placeholder={"SERVICE AGREEMENT\n\nThis agreement is entered into between Netevo and {{client_name}}.\n\nSERVICES PROVIDED:\n...\n\nTERM:\nThis agreement commences on {{start_date}} and continues until {{end_date}}.\n\nFEES:\nThe monthly fee for the services described herein is £{{value}}.\n\nTERMS AND CONDITIONS:\n..."}
                 className="w-full rounded-md bg-white border border-slate-300 text-slate-900 text-sm px-3 py-2 resize-none font-mono"
               />
             </div>

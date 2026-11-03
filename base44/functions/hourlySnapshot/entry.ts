@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 // Lightweight hourly snapshot: only records changed/created since the last EOD snapshot.
 // Stores a compact JSON (not CSV) to keep size small.
@@ -115,7 +116,7 @@ Deno.serve(async (req) => {
     const { counts } = snapshot;
     await base44.asServiceRole.integrations.Core.SendEmail({
       to: toEmail,
-      from_name: 'ClickIT Ops Register',
+      from_name: `${(await companyFor(base44)).company_trading_name} Ops Register`,
       subject: `Hourly Snapshot ${String(now.getHours()).padStart(2,'0')}:00 — ${todayStr}`,
       body: `<h3 style="color:#1e40af">Hourly Change Snapshot — ${String(now.getHours()).padStart(2,'0')}:00</h3>
 <p style="font-family:Arial,sans-serif;font-size:13px">Changes since last EOD (${new Date(baselineISO).toLocaleString('en-GB')}):</p>

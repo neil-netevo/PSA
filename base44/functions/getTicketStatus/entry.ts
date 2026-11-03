@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { companyFor } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -35,9 +36,11 @@ Deno.serve(async (req) => {
     const publicNotes = allNotes.filter(n => n.is_public || n.note_type === 'public');
 
     // Company settings
-    const settings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' });
-    const company = {};
-    settings.forEach(s => { company[s.key] = s.value; });
+    // Only the public contact details: this endpoint needs no login.
+    const co = await companyFor(base44);   // live status: whoever is doing the work now
+    const company = Object.fromEntries(['company_name', 'company_trading_name', 'company_phone', 'company_email',
+      'company_support_email', 'company_website', 'company_logo_url', 'company_address', 'company_postcode']
+      .map((k) => [k, co[k] || '']));
 
     // Return only public-safe fields — exclude internal data like client_id,
     // assigned_to, parts pricing, etc. that could be used for further exploits.

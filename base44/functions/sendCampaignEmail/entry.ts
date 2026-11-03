@@ -1,10 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
 const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL');
-const FROM_NAME = 'ClickIT Group';
+// Sender name: the company's trading name from Settings (loaded per request).
+let FROM_NAME = 'Netevo';
+let OUR: any = {};
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -12,6 +15,8 @@ function replacePlaceholders(text, vars) {
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  OUR = await companyFor(base44);
+  FROM_NAME = OUR.company_trading_name;
   const user = await base44.auth.me().catch(() => null);
 
   const body = await req.json().catch(() => ({}));
@@ -60,9 +65,12 @@ Deno.serve(async (req) => {
       client_phone: client.phone || client.mobile || '',
       client_email: client.email || '',
       company_name: clientName,
-      phone: '',
-      website: '',
-      review_link: '',
+      first_name: client.first_name || clientName,
+      // Our own details, from Settings → Company.
+      our_company: OUR.company_trading_name,
+      phone: OUR.company_phone || '',
+      website: OUR.website_url || '',
+      review_link: OUR.company_google_review_link || '',
     };
 
     // Add ticket/asset variables if ticket_id provided

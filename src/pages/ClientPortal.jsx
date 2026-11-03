@@ -9,6 +9,7 @@ import {
   Clock, TrendingUp, User, MapPin, MessageSquare, Plus, Save,
   Trash2, UserPlus, X, HardDrive as AssetIcon
 } from "lucide-react";
+import { useCompany } from "@/lib/company";
 
 // ─── Status helpers ───────────────────────────────────────────────────────────
 const INV_STATUS = {
@@ -567,6 +568,7 @@ function PinBoxes({ pin, setPin, error, showPin, inputsRef }) {
 
 // ─── Email entry screen ───────────────────────────────────────────────────────
 function EmailEntryScreen({ onConfirm }) {
+  const co = useCompany();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
 
@@ -585,7 +587,7 @@ function EmailEntryScreen({ onConfirm }) {
       <div className="w-full max-w-sm relative">
         <div className="flex flex-col items-center mb-10">
           <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
-          <p className="text-slate-400 text-sm mt-1.5">ClickIT Group Ltd</p>
+          <p className="text-slate-400 text-sm mt-1.5">{co.company_name}</p>
         </div>
         <div className="bg-slate-800/50 border border-slate-700/50 rounded-3xl p-7 shadow-2xl backdrop-blur-xl">
           <h2 className="text-white font-semibold text-lg mb-1">Welcome back</h2>
@@ -609,7 +611,7 @@ function EmailEntryScreen({ onConfirm }) {
           </form>
         </div>
         <p className="text-center text-slate-600 text-xs mt-6">
-          Need help? <a href="mailto:support@clickitgroup.co.uk" className="text-slate-400 hover:text-white transition-colors">Contact support</a>
+          Need help? <a href={`mailto:${co.company_support_email}`} className="text-slate-400 hover:text-white transition-colors">Contact support</a>
         </p>
       </div>
     </div>
@@ -932,6 +934,7 @@ function SecurityTab({ client }) {
 
 // ─── Main Portal ──────────────────────────────────────────────────────────────
 export default function ClientPortal() {
+  const co = useCompany();
   const urlEmail = (() => { try { return new URLSearchParams(window.location.search).get("email") || ""; } catch { return ""; } })();
 
   const [portalEmail, setPortalEmail] = useState(urlEmail);
@@ -987,7 +990,7 @@ export default function ClientPortal() {
         <div className="h-14 w-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mx-auto mb-4"><AlertCircle className="h-7 w-7 text-amber-400" /></div>
         <h2 className="text-white text-lg font-semibold mb-2">Account Not Found</h2>
         <p className="text-slate-400 text-sm leading-relaxed">No client account is linked to <span className="text-white font-medium">{portalEmail}</span>.</p>
-        <a href="mailto:support@clickitgroup.co.uk" className="inline-flex items-center gap-2 mt-5 text-sm text-blue-400 hover:text-blue-300 transition-colors"><Mail className="h-4 w-4" /> support@clickitgroup.co.uk</a>
+        <a href={`mailto:${co.company_support_email}`} className="inline-flex items-center gap-2 mt-5 text-sm text-blue-400 hover:text-blue-300 transition-colors"><Mail className="h-4 w-4" /> {co.company_support_email}</a>
       </div>
     </div>
   );
@@ -1024,7 +1027,7 @@ export default function ClientPortal() {
             <div className="h-9 w-9 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/20"><Shield className="h-5 w-5 text-white" /></div>
             <div>
               <p className="text-white font-semibold text-sm leading-none">{clientName}</p>
-              <p className="text-slate-500 text-xs mt-0.5">Client Portal · ClickIT Group</p>
+              <p className="text-slate-500 text-xs mt-0.5">Client Portal · {co.company_trading_name}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -1159,8 +1162,8 @@ export default function ClientPortal() {
       {/* Footer */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
         <div className="border-t border-slate-800/60 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
-          <p>© {new Date().getFullYear()} ClickIT Group Ltd · All rights reserved</p>
-          <a href="mailto:support@clickitgroup.co.uk" className="hover:text-slate-400 transition-colors">support@clickitgroup.co.uk</a>
+          <p>© {new Date().getFullYear()} {co.company_name} · All rights reserved</p>
+          <a href={`mailto:${co.company_support_email}`} className="hover:text-slate-400 transition-colors">{co.company_support_email}</a>
         </div>
       </div>
     </div>

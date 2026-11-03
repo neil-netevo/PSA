@@ -17,6 +17,7 @@ import { config } from "../lib/config.ts";
 import { migrate, sql } from "../lib/db.ts";
 import { entities, loadEntities, upsertRaw } from "../lib/entities.ts";
 import { newId, parseDate } from "../lib/util.ts";
+import { ensureRebrand, rebrandDone } from "../lib/rebrand.ts";
 
 const args = Deno.args;
 const copyFiles = args.includes("--copy-files");
@@ -117,13 +118,19 @@ if (!only || only.has("User")) {
   }
 }
 
+// Once the company has been switched over, keep this server's company settings.
+const keepCompany = await rebrandDone();
+let companySkipped = 0;
+
 for (const name of [...entities.keys()].sort()) {
   if (only && !only.has(name)) continue;
+  if (name === "User") continue;           // done above
   try {
     const rows = await fetchAll(name);
     let n = 0;
     for (let r of rows) {
       sampleDate ??= r.created_date ?? null;
+      if (keepCompany && name === "AppSetting" && /^company/.test(String(r.category ?? ""))) { companySkipped++; n++; continue; }
       if (copyFiles) r = await rewriteFiles(r);
       await upsertRaw(name, r);
       n++;
@@ -147,5 +154,7 @@ if (sampleDate) {
   const naive = !/[zZ]|[+-]\d{2}:?\d{2}$/.test(sampleDate);
   console.log(`Base44 date format sample: ${sampleDate} -> ${naive ? "naive UTC (DATE_FORMAT=naive, the default, is right)" : "set DATE_FORMAT=iso in .env"}`);
 }
+await ensureRebrand();
+if (companySkipped) console.log(`Kept this server's company settings (${companySkipped} Base44 company settings not copied).`);
 console.log("Users must set new passwords: 'Forgot password?' on the login page.");
 await sql.end();

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { companyFor } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -22,7 +23,7 @@ Deno.serve(async (req) => {
     if (!booking) return Response.json({ error: 'Booking not found' }, { status: 404 });
 
     const co = {};
-    companySettings.forEach(s => { co[s.key] = s.value; });
+    Object.assign(co, await companyFor(base44, booking));
 
     const bs = {};
     bookingSettings.forEach(s => {

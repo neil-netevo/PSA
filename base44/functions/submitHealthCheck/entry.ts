@@ -1,5 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { escapeHtml } from '../../shared/urlValidation.ts';
+import { companyFor } from '../../shared/company.ts';
+
+// Company details for this request (set at the top of the handler).
+let CO: any = {};
 
 const RECOMMENDATIONS_MAP = {
   mfa: "Enable Multi-Factor Authentication (MFA) immediately — it blocks over 99% of account takeover attacks and takes less than an hour to set up.",
@@ -94,7 +98,7 @@ function buildUserEmailHtml({ contact_name, company_name, score, rating, recomme
 <body style="margin:0;padding:0;background:#0A2A35;font-family:Arial,sans-serif;">
   <div style="max-width:600px;margin:0 auto;padding:40px 20px;">
     <div style="background:#0A2A35;padding:20px 0;text-align:center;border-bottom:2px solid #00BCD4;margin-bottom:30px;">
-      <h1 style="color:#00BCD4;margin:0;font-size:22px;font-weight:700;">ClickIT Group Ltd</h1>
+      <h1 style="color:#00BCD4;margin:0;font-size:22px;font-weight:700;">${escapeHtml(CO.company_name || "")}</h1>
       <p style="color:rgba(255,255,255,0.5);margin:4px 0 0;font-size:13px;">IT Health Check Results</p>
     </div>
     <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:32px;text-align:center;margin-bottom:24px;">
@@ -115,9 +119,9 @@ function buildUserEmailHtml({ contact_name, company_name, score, rating, recomme
     <div style="text-align:center;padding:24px;background:rgba(0,188,212,0.08);border:1px solid rgba(0,188,212,0.25);border-radius:16px;">
       <p style="color:white;font-size:16px;font-weight:700;margin:0 0 8px;">Want to fix these gaps?</p>
       <p style="color:rgba(255,255,255,0.6);font-size:13px;margin:0 0 16px;">Book a free 30-minute consultation with our IT specialists.</p>
-      <a href="mailto:help@clickitservice.co.uk?subject=IT Health Check - Free Consultation Request" style="display:inline-block;background:#00BCD4;color:#0A2A35;font-weight:700;font-size:14px;padding:12px 28px;border-radius:10px;text-decoration:none;">Book a Free Consultation →</a>
+      <a href="mailto:${CO.company_support_email}?subject=IT Health Check - Free Consultation Request" style="display:inline-block;background:#00BCD4;color:#0A2A35;font-weight:700;font-size:14px;padding:12px 28px;border-radius:10px;text-decoration:none;">Book a Free Consultation →</a>
     </div>
-    <p style="color:rgba(255,255,255,0.25);font-size:11px;text-align:center;margin-top:24px;">ClickIT Group Ltd · Rugeley, Staffordshire · help@clickitservice.co.uk</p>
+    <p style="color:rgba(255,255,255,0.25);font-size:11px;text-align:center;margin-top:24px;">${escapeHtml([CO.company_name, CO.address_one_line, CO.company_support_email].filter(Boolean).join(" · "))}</p>
   </div>
 </body>
 </html>`;
@@ -176,6 +180,7 @@ function buildStaffEmailHtml({ contact_name, company_name, email, phone, score, 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    CO = await companyFor(base44);
     const body = await req.json();
 
     const { contact_name, company_name, email, phone, answers } = body;
@@ -231,7 +236,7 @@ Deno.serve(async (req) => {
 
     // Send email to submitter
     const resendKey = Deno.env.get("RESEND_API_KEY");
-    const fromEmail = Deno.env.get("RESEND_FROM_EMAIL") || "noreply@clickitservice.co.uk";
+    const fromEmail = `${CO.company_trading_name} <${Deno.env.get("RESEND_FROM_EMAIL") || CO.company_email}>`;
 
     if (resendKey) {
       // Send staff notification only — do not email the submitter's address
@@ -242,7 +247,7 @@ Deno.serve(async (req) => {
         headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           from: fromEmail,
-          to: "help@clickitservice.co.uk",
+          to: CO.company_support_email,
           subject: `New IT Health Check: ${company_name} — ${rating} (${score}/50)`,
           html: buildStaffEmailHtml({ contact_name, company_name, email, phone, score, rating, answers, recommendations, highest_risk_flags }),
         }),

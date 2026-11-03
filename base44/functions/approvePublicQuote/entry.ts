@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -46,6 +47,7 @@ Deno.serve(async (req) => {
 
     // Send notification email if configured on the client
     if (notificationEmail) {
+      const co = await companyFor(base44, quote);
       const approvedList = (quote.sections || []).filter(s => (approvedSections || []).includes(s.id));
       const declinedList = (quote.sections || []).filter(s => !(approvedSections || []).includes(s.id));
 
@@ -63,13 +65,13 @@ ${approvedList.map(s => `  ✅ ${s.title} — £${Number(s.section_total_inc_vat
 ${declinedList.length > 0 ? `\nNOT APPROVED:\n${declinedList.map(s => `  ❌ ${s.title}`).join('\n')}` : ''}
 
 Best regards,
-Click IT Group Quote System`.trim();
+${co.company_trading_name} Quote System`.trim();
 
       await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL')}>`,
+          from: `${co.company_trading_name} <${Deno.env.get('RESEND_FROM_EMAIL')}>`,
           to: [notificationEmail],
           subject: `✅ Quote Approved: ${companyName} - ${quote.quote_number}`,
           text: body,

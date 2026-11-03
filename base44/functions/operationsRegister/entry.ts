@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { authorizeReportRequest } from '../../shared/schedulerAuth.ts';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 // End-of-day full snapshot (6pm) + merge-with-hourly mode.
 // Also used for manual "generate CSV" from the UI.
@@ -23,7 +24,7 @@ function escape(val) {
   return s;
 }
 
-const DEFAULT_NOTIFY_EMAIL = 'backup@clickitservice.co.uk';
+const DEFAULT_NOTIFY_EMAIL = 'backup@netevo.co.uk';
 
 async function getNotifyEmail(base44, override) {
   if (override) return override;
@@ -253,14 +254,14 @@ Deno.serve(async (req) => {
       : eodCSV;
 
     const dateLabel = todayStr;
-    const filename = `ClickIT-Register-MERGED-${dateLabel}.csv`;
+    const filename = `Register-MERGED-${dateLabel}.csv`;
     const file = new File([mergedCSV], filename, { type: 'text/csv' });
     const uploadRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });
 
     // Email merged file
     try {
       await base44.asServiceRole.integrations.Core.SendEmail({
-        to: notifyEmail, from_name: 'ClickIT Ops Register',
+        to: notifyEmail, from_name: `${(await companyFor(base44)).company_trading_name} Ops Register`,
         subject: `Merged Register — ${todayStr}`,
         body: `<h3 style="color:#7c3aed">Merged Operations Register — ${todayStr}</h3>
 <p style="font-family:Arial,sans-serif;font-size:13px">EOD snapshot merged with ${relevantHourly.length} hourly snapshot(s). ${newRows.length} new rows added.</p>
@@ -283,8 +284,8 @@ Deno.serve(async (req) => {
 
   const dateLabel = from === to ? from : `${from}_to_${to}`;
   const filename = mode === 'eod'
-    ? `ClickIT-EOD-${dateLabel}.csv`
-    : `ClickIT-Register-${dateLabel}.csv`;
+    ? `EOD-${dateLabel}.csv`
+    : `Register-${dateLabel}.csv`;
 
   const file = new File([csv], filename, { type: 'text/csv' });
   const uploadRes = await base44.asServiceRole.integrations.Core.UploadFile({ file });
@@ -329,12 +330,12 @@ Deno.serve(async (req) => {
       : `Operations Register — ${from}${from !== to ? ' to ' + to : ''}`;
     const color = mode === 'eod' ? '#ea580c' : '#1d4ed8';
     await base44.asServiceRole.integrations.Core.SendEmail({
-      to: notifyEmail, from_name: 'ClickIT Ops Register',
+      to: notifyEmail, from_name: `${(await companyFor(base44)).company_trading_name} Ops Register`,
       subject,
       body: `<h3 style="color:${color}">${subject}</h3>
 <p style="font-family:Arial,sans-serif;font-size:13px">${rows.length} transactions captured.</p>
 <p><a href="${uploadRes.file_url}" style="background:${color};color:white;padding:8px 16px;border-radius:6px;text-decoration:none;font-family:Arial,sans-serif">Download CSV</a></p>
-<p style="color:#64748b;font-size:11px;margin-top:12px">Generated ${new Date().toLocaleString('en-GB')} — ClickIT Ops Register</p>`,
+<p style="color:#64748b;font-size:11px;margin-top:12px">Generated ${new Date().toLocaleString('en-GB')} — ${(await companyFor(base44)).company_trading_name} Ops Register</p>`,
     });
   } catch (_) {}
 

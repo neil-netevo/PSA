@@ -11,6 +11,7 @@ import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
 import QuoteOptionPicker from "@/components/quotes/QuoteOptionPicker";
 import SignaturePad from "@/components/quotes/SignaturePad";
 import { toast } from "sonner";
+import { useCompany } from "@/lib/company";
 
 function PinEntry({ pin, setPin, error, onSubmit }) {
   return (
@@ -39,6 +40,7 @@ function PinEntry({ pin, setPin, error, onSubmit }) {
 }
 
 export default function CustomerView() {
+  const co = useCompany();
   const { id } = useParams();
   const queryClient = useQueryClient();
   const [pin, setPin] = useState("");
@@ -141,7 +143,7 @@ export default function CustomerView() {
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            If you have questions, please contact <strong>sales@clickitservice.co.uk</strong>
+            If you have questions, please contact <strong>{co.company_sales_email}</strong>
           </p>
         </div>
       </div>

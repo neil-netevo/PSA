@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
         pingOk = pingRes.ok;
       } catch (_) {}
       if (!pingOk) {
-        return Response.json({ error: `API not reachable at ${url}/v1/ping. Check NETLOCK_RMM_URL points to the NetLock server (e.g. https://agent.clickitservice.co.uk), not the console UI.` }, { status: 502 });
+        return Response.json({ error: `API not reachable at ${url}/v1/ping. Check NETLOCK_RMM_URL points to the NetLock server (e.g. https://nl-backend.netevo.com), not the console UI.` }, { status: 502 });
       }
       const me = await apiGet("/v1/me", token);
       return Response.json({

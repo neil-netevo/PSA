@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -35,7 +36,8 @@ Deno.serve(async (req) => {
   const addressLine = appt.address ? `\nAddress: ${appt.address}` : '';
   const engineerLine = appt.assigned_to ? `\nEngineer: ${appt.assigned_to}` : '';
 
-  const smsBody = `Hi ${clientName}, your appointment "${appt.title}" has been rescheduled to ${dateStr} at ${startStr}–${endStr}.${addressLine}${engineerLine} - Click IT Group`;
+  const co = await companyFor(base44);
+  const smsBody = `Hi ${clientName}, your appointment "${appt.title}" has been rescheduled to ${dateStr} at ${startStr}–${endStr}.${addressLine}${engineerLine} - ${co.company_trading_name}`;
 
   const emailSubject = `Appointment Rescheduled – ${appt.title}`;
   const emailBody = `
@@ -51,7 +53,7 @@ Deno.serve(async (req) => {
         ${appt.assigned_to ? `<p style="margin:0"><strong>Engineer:</strong> ${appt.assigned_to}</p>` : ''}
       </div>
       <p>If you have any questions, please don't hesitate to contact us.</p>
-      <p style="color:#64748b;font-size:12px;">Click IT Group Ltd · 11 Brook Square, Rugeley, WS15 2DU · 01889 579 990</p>
+      <p style="color:#64748b;font-size:12px;">${companyLine(co)}</p>
     </div>`;
 
   const results = { sms: null, email: null };
@@ -81,7 +83,7 @@ Deno.serve(async (req) => {
     const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
     const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
     const emailRes = await resend.emails.send({
-      from: `Click IT Group <${fromEmail}>`,
+      from: `${co.company_trading_name} <${fromEmail}>`,
       to: clientRecord.email,
       subject: emailSubject,
       html: emailBody,

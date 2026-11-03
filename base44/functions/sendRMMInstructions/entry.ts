@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -42,9 +43,10 @@ Deno.serve(async (req) => {
     }
 
     // Send email
+    const co = await companyFor(base44);
     const emailParams = {
       to: client.email,
-      from_name: "ClickIT Services",
+      from_name: co.company_trading_name,
       subject: template.subject,
       body: emailBody
     };

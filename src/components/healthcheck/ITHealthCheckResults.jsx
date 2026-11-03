@@ -1,4 +1,6 @@
+import { useCompany } from "@/lib/company";
 export default function ITHealthCheckResults({ submission }) {
+  const co = useCompany();
   const { score, rating, recommendations, highest_risk_flags, contact_name, company_name } = submission;
 
   const maxScore = 50;
@@ -18,7 +20,7 @@ export default function ITHealthCheckResults({ submission }) {
 
         {/* Logo */}
         <div className="flex justify-center">
-          <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-12 w-auto object-contain" />
+          {co.company_logo_url ? <img src={co.company_logo_url} alt={co.company_name} className="h-12 w-auto object-contain" /> : <span className="text-xl font-bold text-white">{co.company_name}</span>}
         </div>
 
         {/* Score card */}
@@ -89,7 +91,7 @@ export default function ITHealthCheckResults({ submission }) {
             Book a free 30-minute consultation with one of our IT specialists. No pressure — just expert advice.
           </p>
           <a
-            href="mailto:support@clickitservice.co.uk?subject=IT Health Check - Free Consultation Request"
+            href={`mailto:${co.company_support_email}?subject=IT Health Check - Free Consultation Request`}
             className="inline-block px-8 py-3 rounded-xl font-semibold text-sm text-white transition-all hover:opacity-90"
             style={{ backgroundColor: "#00BCD4" }}
           >

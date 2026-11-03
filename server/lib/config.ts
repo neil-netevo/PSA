@@ -11,7 +11,7 @@ export const config = {
   // Must match VITE_BASE44_APP_ID used when the front end was built.
   appId: env("APP_ID", "clickit-support"),
   appUrl: env("APP_URL", "http://localhost:3000").replace(/\/$/, ""),
-  appName: env("APP_NAME", "ClickIT Support"),
+  appName: env("APP_NAME", "Netevo PSA"),
   dataDir: env("DATA_DIR", `${ROOT}/data`),
   distDir: env("DIST_DIR", `${ROOT}/dist`),
   base44Dir: env("BASE44_DIR", `${ROOT}/base44`),
@@ -43,6 +43,16 @@ export const log = {
     if (config.logLevel === "debug") console.log(new Date().toISOString(), "DEBUG", ...a);
   },
 };
+
+// Backend functions build "Name <${RESEND_FROM_EMAIL}>" themselves, so they need the bare address.
+{
+  const f = Deno.env.get("RESEND_FROM_EMAIL") ?? "";
+  const m = f.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  if (m) {
+    Deno.env.set("RESEND_FROM_EMAIL", m[2].trim());
+    if (m[1] && !Deno.env.get("RESEND_FROM_NAME")) Deno.env.set("RESEND_FROM_NAME", m[1].replace(/"/g, ""));
+  }
+}
 
 // Some functions read these to build links back to the app.
 if (!Deno.env.get("BASE44_APP_ID")) Deno.env.set("BASE44_APP_ID", config.appId);

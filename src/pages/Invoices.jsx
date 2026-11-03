@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { companyFor, companyHeaderHtml } from "@/lib/company";
+import { escapeHtml } from "@/lib/escapeHtml";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw, Package, Loader2, EyeOff } from "lucide-react";
@@ -489,24 +491,17 @@ export default function Invoices() {
     return { label: inv.status, color: statusColors[inv.status] || "slate" };
   };
 
-  const printInvoice = (inv) => {
+  const printInvoice = async (inv) => {
     const client = clientMap[inv.client_id];
-    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
-    const w = window.open("", "_blank");
+    const w = window.open("", "_blank");   // open first so the pop-up isn't blocked
+    const co = await companyFor(inv);
+    const e = escapeHtml;
     w.document.write(`<html><head><title>Invoice ${inv.invoice_number}</title>
       <style>body{font-family:Arial,sans-serif;padding:40px;color:#333;position:relative}table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #ddd}th{background:#f5f5f5}.total{font-size:18px;font-weight:bold}.desc-note{font-size:12px;color:#666;margin-top:4px}.company-info{font-size:12px;color:#666;line-height:1.4}.paid-stamp{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);font-size:120px;font-weight:bold;color:rgba(0,128,0,0.15);z-index:-1;white-space:nowrap;pointer-events:none}</style>
     </head><body>${inv.status === "Paid" ? '<div class="paid-stamp">PAID</div>' : ''}
       <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:30px">
-        <div style="flex:1"><img src="${logoUrl}" style="height:60px;margin-bottom:10px"/>
-        <div class="company-info">
-          <strong>ClickIT Group Ltd</strong><br>
-          11 Brook Square<br>
-          Rugeley<br>
-          Staffs WS15 2DU<br>
-          <br>
-          REG No. 13934056<br>
-          VAT No. GB314337722
-        </div></div>
+        <div style="flex:1">${co.company_logo_url ? `<img src="${e(co.company_logo_url)}" style="height:60px;margin-bottom:10px"/>` : ""}
+        <div class="company-info">${companyHeaderHtml(co)}</div></div>
         <div style="text-align:right"><h1 style="margin:0;color:#2563eb">INVOICE</h1><h2 style="margin:5px 0;color:#2563eb">#${inv.invoice_number}</h2><p style="margin:5px 0">Date: ${formatDate(inv.invoice_date)}</p><p style="margin:5px 0">Due: ${formatDate(inv.due_date)}</p>${inv.client_po_ref ? `<p style="margin:5px 0"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}</div>
       </div>
       <div style="margin-bottom:20px;border-top:2px solid #333;padding-top:15px"><strong>Bill To:</strong><br>${client?.company_name || ""}<br>${client?.address_line1 || ""}<br>${client?.city || ""} ${client?.postcode || ""}</div>
@@ -525,22 +520,21 @@ export default function Invoices() {
       </div>
       ${inv.notes ? `<div style="margin-top:30px;padding-top:20px;border-top:1px solid #ddd"><p><strong>Notes:</strong> ${inv.notes}</p></div>` : ""}
       <div style="margin-top:40px;padding-top:20px;border-top:2px solid #333;font-size:11px;line-height:1.6;color:#333">
-        <p style="margin:0 0 10px 0"><strong>DISCLAIMER:</strong><br>Cleared payment for all hardware is required prior to the placement of any orders.</p>
-        <p style="margin:0 0 10px 0"><strong>PAYMENT DETAILS:</strong><br>
-        Bank Name: Barclays Bank<br>
-        Account Name: Click IT Group Ltd<br>
-        Account Number: 23904121<br>
-        Sort Code: 20-84-13<br>
-        SWIFTBIC: BUKBGB22<br>
-        IBAN: GB48 BUKB 2084 1323 9041 21<br>
-        <br>
-        Cheques made payable to Click IT Group Ltd<br>
-        or by Direct Debit using GoCardless service click on the link below to setup<br>
-        <a href="https://pay.gocardless.com/AL000052Y2Q9E7" style="color:#2563eb">https://pay.gocardless.com/AL000052Y2Q9E7</a><br>
-        You will then set up a direct debit agreement whereby we invoice via GoCardless then if you are happy with the invoice you agree to pay.</p>
+        <p style="margin:0 0 10px 0"><strong>DISCLAIMER:</strong><br>${co.invoice_disclaimer || "Cleared payment for all hardware is required prior to the placement of any orders."}</p>
+        ${(co.bank_name || co.bank_account_number || co.payment_link) ? `<p style="margin:0 0 10px 0"><strong>PAYMENT DETAILS:</strong><br>
+        ${co.bank_name ? `Bank Name: ${e(co.bank_name)}<br>` : ""}
+        ${co.bank_account_name ? `Account Name: ${e(co.bank_account_name)}<br>` : ""}
+        ${co.bank_account_number ? `Account Number: ${e(co.bank_account_number)}<br>` : ""}
+        ${co.bank_sort_code ? `Sort Code: ${e(co.bank_sort_code)}<br>` : ""}
+        ${co.bank_swift_bic ? `SWIFTBIC: ${e(co.bank_swift_bic)}<br>` : ""}
+        ${co.bank_iban ? `IBAN: ${e(co.bank_iban)}<br>` : ""}
+        ${co.bank_account_name ? `<br>Cheques made payable to ${e(co.bank_account_name)}<br>` : ""}
+        ${co.payment_link ? `or by Direct Debit using GoCardless service click on the link below to setup<br>
+        <a href="${e(co.payment_link)}" style="color:#2563eb">${e(co.payment_link)}</a><br>
+        You will then set up a direct debit agreement whereby we invoice via GoCardless then if you are happy with the invoice you agree to pay.` : ""}</p>` : ""}
         <p style="margin:0 0 10px 0"><strong>Queries or Corrections:</strong><br>
-        Any queries or questions to be raised within 5 days of invoice - contact@clickitgroup.co.uk<br>
-        All goods remain the property of Click IT Group Ltd until payment has been received in full</p>
+        ${co.invoice_queries_text || `Any queries or questions to be raised within 5 days of invoice - ${e(co.company_email)}<br>
+        All goods remain the property of ${e(co.company_name)} until payment has been received in full`}</p>
       </div>
     </body></html>`);
     w.document.close(); w.print();
@@ -558,11 +552,12 @@ export default function Invoices() {
       };
 
       // Let the backend generate the PDF inline — avoids upload + fetch roundtrip causing 502
+      const co = await companyFor(inv);
       await base44.functions.invoke('sendInvoiceEmail', {
         to: client.email,
-        from_name: "ClickIT Services",
-        subject: `Invoice #${inv.invoice_number} from ClickIT Services`,
-        body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(inv.due_date)}\n\nThank you for your business.\n\nClickIT Services`,
+        from_name: co.company_trading_name,
+        subject: `Invoice #${inv.invoice_number} from ${co.company_trading_name}`,
+        body: `Dear ${client.contact_name || client.company_name},\n\nPlease find attached your invoice #${inv.invoice_number} for £${(inv.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(inv.due_date)}\n\nThank you for your business.\n\n${co.company_trading_name}`,
         invoice_id: inv.id,
         client_id: inv.client_id
       });

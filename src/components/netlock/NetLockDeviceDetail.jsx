@@ -6,7 +6,7 @@ import NetLockDeviceData from "@/components/assets/NetLockDeviceData";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
-const NETLOCK_URL = "https://agent.clickitservice.co.uk";
+const NETLOCK_URL = "https://nl-webconsole.netevo.com";
 const TABS = ["System Info", "Hardware", "Storage", "Security", "Software", "Status", "Monitoring", "Scripts", "Patches"];
 
 export default function NetLockDeviceDetail({ device, onClose }) {

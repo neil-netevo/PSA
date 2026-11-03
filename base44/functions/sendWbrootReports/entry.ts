@@ -1,7 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
+  const co = await companyFor(base44);
   const user = await base44.auth.me();
   if (!user?.role !== 'admin') {
     return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
@@ -97,7 +99,7 @@ Deno.serve(async (req) => {
     
     <p>Please contact our support team to discuss these findings and remediation steps.</p>
     
-    <p>Best regards,<br><strong>ClickIT PSA</strong></p>
+    <p>Best regards,<br><strong>${co.company_trading_name}</strong></p>
   </div>
   
   <div class="footer">

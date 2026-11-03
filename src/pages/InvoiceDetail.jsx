@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { companyFor } from "@/lib/company";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -264,10 +265,7 @@ export default function InvoiceDetail() {
   const downloadPDF = async () => {
     if (!invoice || !client) return;
     setSaving(true);
-    const companySettings = await base44.entities.AppSetting.filter({ category: "company" }).catch(() => []);
-    const logoUrl = (companySettings.find(s => s.key === "company_logo_url")?.value) ||
-      "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
-    const pdf = await generateInvoicePDF(invoice, client, logoUrl);
+    const pdf = await generateInvoicePDF(invoice, client);
     pdf.save(`Invoice-${invoice.invoice_number}.pdf`);
     setSaving(false);
   };
@@ -336,10 +334,7 @@ export default function InvoiceDetail() {
     }
 
     // Load company settings
-    const companySettings = await base44.entities.AppSetting.filter({ category: "company" }).catch(() => []);
-    const companyMap = {};
-    companySettings.forEach(s => { companyMap[s.key] = s.value; });
-    const companyName = companyMap.company_name || "ClickIT Services";
+    const companyName = (await companyFor(invoice)).company_trading_name;
 
     const formatUKDate = (dateStr) => {
       if (!dateStr) return "Immediate";

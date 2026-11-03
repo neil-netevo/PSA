@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
+import { companyFor } from "@/lib/company";
+import { escapeHtml } from "@/lib/escapeHtml";
 
 const TILL_CLIENT_NAME = "Till1 Register";
 
@@ -413,6 +415,7 @@ export default function EPOS() {
     }).join("");
 
     const barcodeUrl = `https://barcodeapi.org/api/128/${encodeURIComponent(saleNum)}`;
+    const co = await companyFor(saleObj);
 
     const receiptHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">
     <style>
@@ -436,10 +439,10 @@ export default function EPOS() {
     </head><body>
       <div class="center">
         <div class="title">RECEIPT</div>
-        <div class="company">Click IT Group Ltd</div>
-        <div style="font-size:10px;margin:2px 0">+44 1 889 579 990</div>
-        <div style="font-size:10px">11 Brook Square, Rugeley, WS15 2DU</div>
-        <div style="font-size:10px">Tax ID: 314337722</div>
+        <div class="company">${escapeHtml(co.company_name)}</div>
+        ${co.company_phone ? `<div style="font-size:10px;margin:2px 0">${escapeHtml(co.company_phone)}</div>` : ""}
+        ${co.address_one_line ? `<div style="font-size:10px">${escapeHtml(co.address_one_line)}</div>` : ""}
+        ${co.company_vat_number ? `<div style="font-size:10px">VAT No: ${escapeHtml(co.company_vat_number)}</div>` : ""}
       </div>
 
       <hr class="divider" style="margin:8px 0"/>

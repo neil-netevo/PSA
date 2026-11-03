@@ -3,8 +3,10 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, Shield, Download, Mail, Loader2, RefreshCw, Bug, Activity, Wifi, WifiOff, AlertTriangle } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { useCompany } from "@/lib/company";
 
 export default function ThreatdownSecurityReport({ clients = [] }) {
+  const co = useCompany();
   const [selectedClientObj, setSelectedClientObj] = useState(null);
   const [selectedClient, setSelectedClient] = useState(null);
   const [report, setReport] = useState(null);
@@ -56,7 +58,7 @@ Recommendation: ${report.recommendation}
 For full details, please contact our support team.
 
 Best regards,
-ClickIT PSA
+${co.company_trading_name}
       `;
 
       await base44.integrations.Core.SendEmail({

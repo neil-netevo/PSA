@@ -9,6 +9,7 @@ import {
 } from "./lib/auth.ts";
 import * as E from "./lib/entities.ts";
 import { functionFailures, functionNames, invoke, loadFunctions } from "./lib/functions.ts";
+import { ensureRebrand } from "./lib/rebrand.ts";
 import { loadWorkflows, startScheduler, startTriggers, workflowStatus } from "./lib/workflows.ts";
 import { handleSocket } from "./lib/realtime.ts";
 import { serveFile, signedUrl, uploadPrivate, uploadPublic } from "./lib/files.ts";
@@ -21,6 +22,7 @@ await migrate();
 await E.loadEntities();
 await A.loadAgents();
 await bootstrapAdmin();
+await ensureRebrand();
 
 const LOGIN_HTML = (await Deno.readTextFile(new URL("./public/login.html", import.meta.url)))
   .replaceAll("__APP_ID__", JSON.stringify(config.appId))
@@ -188,7 +190,7 @@ async function serveStatic(url: URL): Promise<Response> {
 // data API answer 404 there. Comma-separated, empty = no public host.
 const PUBLIC_HOSTS = new Set((Deno.env.get("PUBLIC_HOSTS") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
 const PUBLIC_FUNCTIONS = new Set((Deno.env.get("PUBLIC_FUNCTIONS") ??
-  "clientPortalAuth,wbrootSecurityReport,approvePublicQuote,getPublicQuote,getTicketStatus,submitHealthCheck,receiveInboundEmail,receiveSMS,incomingCall,outgoingCall,checkPartsApprovalReply,getBookingByRef")
+  "clientPortalAuth,getCompanyProfiles,wbrootSecurityReport,approvePublicQuote,getPublicQuote,getTicketStatus,submitHealthCheck,receiveInboundEmail,receiveSMS,incomingCall,outgoingCall,checkPartsApprovalReply,getBookingByRef")
   .split(",").map((s) => s.trim()).filter(Boolean));
 const PUBLIC_PAGES = /^\/(portal|ticket-status|view-quote|it-health-check)(\/|$)/;
 

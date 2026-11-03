@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
+import { companyFor } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -31,7 +32,7 @@ Deno.serve(async (req) => {
     if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
 
     const co = {};
-    companySettings.forEach(s => { co[s.key] = s.value; });
+    Object.assign(co, await companyFor(base44));
 
     const companyName = co.company_name || 'Your Company';
     const companyAddress = (co.company_address || '').replace(/\n/g, '<br>');

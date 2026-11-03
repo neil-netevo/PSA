@@ -20,6 +20,7 @@ import NewRevisionDialog from "@/components/quotes/NewRevisionDialog";
 import CreatePartsOrderFromQuoteModal from "@/components/quotes/CreatePartsOrderFromQuoteModal";
 import QuoteOptionsManager from "@/components/quotes/QuoteOptionsManager";
 import { toast } from "sonner";
+import { currentCompany } from "@/lib/company";
 
 export default function QuoteEditor() {
   const { id } = useParams();
@@ -155,7 +156,7 @@ export default function QuoteEditor() {
       }));
 
       const aiResult = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a professional IT solutions consultant at Click IT Group LTD, UK. Regenerate the written content of an IT quotation for "${companyName}" in British English.
+        prompt: `You are a professional IT solutions consultant at ${(await currentCompany()).company_name}, UK. Regenerate the written content of an IT quotation for "${companyName}" in British English.
 
 Staff brief: "${quote.staff_prompt || "No brief provided — use the existing section and item names as context."}"
 

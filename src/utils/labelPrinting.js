@@ -1,3 +1,5 @@
+import { companyForSync } from "@/lib/company";
+import { escapeHtml } from "@/lib/escapeHtml";
 /**
  * Label printing utility for Dymo Labelwriter 450 (4x6 labels - 30252)
  * Generates HTML content optimized for thermal printing
@@ -242,6 +244,7 @@ export async function generateClientLabel(client) {
 }
 
 export function generateTicketReceiptHtml(ticket, client, asset) {
+  const co = companyForSync(ticket);
   const ticketNum = ticket.ticket_number || "N/A";
   const now = new Date();
   const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + " " + now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -276,9 +279,9 @@ export function generateTicketReceiptHtml(ticket, client, asset) {
   </head><body>
     <div class="center">
       <div class="ticket-num">#${ticketNum}</div>
-      <div class="company">Click IT Group Ltd</div>
-      <div style="font-size:10px">+44 1 889 579 990</div>
-      <div style="font-size:10px">11 Brook Square, Rugeley, WS15 2DU</div>
+      <div class="company">${escapeHtml(co.company_name)}</div>
+      ${co.company_phone ? `<div style="font-size:10px">${escapeHtml(co.company_phone)}</div>` : ""}
+      ${co.address_one_line ? `<div style="font-size:10px">${escapeHtml(co.address_one_line)}</div>` : ""}
       <div style="font-size:10px">${dateStr}</div>
     </div>
 
@@ -319,7 +322,7 @@ export function generateTicketReceiptHtml(ticket, client, asset) {
     <div class="field" style="white-space:pre-wrap">${ticket.description}</div>` : ""}
 
     <hr class="divider"/>
-    <div class="footer-note center">These are Click IT standard ticket terms. Please retain this receipt.</div>
+    <div class="footer-note center">These are ${escapeHtml(co.company_trading_name)} standard ticket terms. Please retain this receipt.</div>
 
     <div class="center" style="margin-top:8px">
       <img src="${barcodeUrl}" style="max-width:100%;height:45px" alt="${ticketNum}" />

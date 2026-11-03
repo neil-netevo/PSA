@@ -75,7 +75,7 @@ function getPeriodDates(value, fyConfig = { startMonth: 3, startDay: 1, endMonth
 
 async function sendEmail(to, subject, htmlBody) {
   const resendKey = Deno.env.get('RESEND_API_KEY');
-  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'reports@clickit-uk.com';
+  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'reports@netevo.co.uk';
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${resendKey}`, 'Content-Type': 'application/json' },

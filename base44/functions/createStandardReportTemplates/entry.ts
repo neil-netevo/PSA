@@ -1,8 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { companyFor } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const _co = await companyFor(base44);
+    const companyInfo = [_co.company_name, _co.company_phone ? `Phone: ${_co.company_phone}` : ''].filter(Boolean).join('\n');
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -25,7 +28,7 @@ Deno.serve(async (req) => {
         header: {
           title: "Invoice Report",
           subtitle: "Monthly Statement",
-          company_info: "ClickIT Services Ltd\nPhone: 01234 567890"
+          company_info: companyInfo
         },
         footer: {
           payment_details: "Bank: National Bank\nAccount: 12345678\nSort Code: 12-34-56\nPayment Terms: 30 Days",
@@ -51,7 +54,7 @@ Deno.serve(async (req) => {
         header: {
           title: "Contract Report",
           subtitle: "Active Service Contracts",
-          company_info: "ClickIT Services Ltd"
+          company_info: companyInfo
         },
         footer: {
           disclaimer: "This report contains confidential contract information.",
@@ -76,7 +79,7 @@ Deno.serve(async (req) => {
         header: {
           title: "Ticket Report",
           subtitle: "Service Ticket Summary",
-          company_info: "ClickIT Services Ltd"
+          company_info: companyInfo
         },
         footer: {
           footer_text: "Generated automatically by the ticketing system"
@@ -101,7 +104,7 @@ Deno.serve(async (req) => {
         header: {
           title: "Asset Inventory Report",
           subtitle: "Complete Hardware Listing",
-          company_info: "ClickIT Services Ltd"
+          company_info: companyInfo
         },
         footer: {
           disclaimer: "Asset information current as of report generation date.",
@@ -126,7 +129,7 @@ Deno.serve(async (req) => {
         header: {
           title: "Client Directory",
           subtitle: "Current Client Listing",
-          company_info: "ClickIT Services Ltd"
+          company_info: companyInfo
         },
         footer: {
           footer_text: "Client directory - confidential"
@@ -151,7 +154,7 @@ Deno.serve(async (req) => {
         header: {
           title: "RMM Nodes Status Report",
           subtitle: "Monitored Systems Overview",
-          company_info: "ClickIT Services Ltd"
+          company_info: companyInfo
         },
         footer: {
           disclaimer: "System metrics are real-time snapshots and may vary.",

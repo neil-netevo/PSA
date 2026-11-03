@@ -18,39 +18,40 @@ const CAMPAIGN_TYPES = [
 const PLACEHOLDERS = [
   { key: "{{client_name}}", desc: "Client / company name" },
   { key: "{{first_name}}", desc: "First name" },
+  { key: "{{our_company}}", desc: "Your company name" },
   { key: "{{phone}}", desc: "Your phone number" },
   { key: "{{review_link}}", desc: "Google review link" },
   { key: "{{website}}", desc: "Your website URL" },
 ];
 
 const DEFAULT_SUBJECTS = {
-  "New Equipment Follow-up": "How is your new equipment settling in? — ClickIT Group",
-  "Repair Review Request": "We'd love your feedback — ClickIT Group",
-  "Trial Service Reminder": "Your 1-month trial — any questions? — ClickIT Group",
-  "General Follow-up": "Checking in from ClickIT Group",
+  "New Equipment Follow-up": "How is your new equipment settling in? — {{our_company}}",
+  "Repair Review Request": "We'd love your feedback — {{our_company}}",
+  "Trial Service Reminder": "Your 1-month trial — any questions? — {{our_company}}",
+  "General Follow-up": "Checking in from {{our_company}}",
 };
 
 const DEFAULT_BODIES = {
   "New Equipment Follow-up": `<p>Hi {{first_name}},</p>
 <p>We hope your new equipment is working perfectly! As part of our service, we offer a <strong>1-month support trial</strong> — so if you experience <em>any</em> issues, just give us a call on <strong>{{phone}}</strong> and we'll sort it out straight away.</p>
 <p>We're always here to help — don't hesitate to get in touch.</p>
-<p>Kind regards,<br><strong>The ClickIT Team</strong><br>{{phone}} | <a href="{{website}}">{{website}}</a></p>`,
+<p>Kind regards,<br><strong>The {{our_company}} Team</strong><br>{{phone}} | <a href="{{website}}">{{website}}</a></p>`,
 
   "Repair Review Request": `<p>Hi {{first_name}},</p>
 <p>We hope your repaired device is working great! We'd really appreciate it if you could spare a couple of minutes to leave us a review — it helps us enormously.</p>
 <p style="text-align:center;margin:24px 0;"><a href="{{review_link}}" style="background:#4285f4;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;">⭐ Leave a Google Review</a></p>
-<p>Thank you so much for choosing ClickIT Group. We really value your feedback!</p>
-<p>Kind regards,<br><strong>The ClickIT Team</strong><br>{{phone}}</p>`,
+<p>Thank you so much for choosing {{our_company}}. We really value your feedback!</p>
+<p>Kind regards,<br><strong>The {{our_company}} Team</strong><br>{{phone}}</p>`,
 
   "Trial Service Reminder": `<p>Hi {{first_name}},</p>
 <p>It's been a month since we last saw you — we hope everything is running smoothly!</p>
 <p>As a reminder, your <strong>1-month trial support period</strong> is coming to an end. If you'd like to continue with ongoing managed support, or if you have any questions at all, please don't hesitate to give us a call on <strong>{{phone}}</strong>.</p>
-<p>Kind regards,<br><strong>The ClickIT Team</strong><br>{{phone}} | <a href="{{website}}">{{website}}</a></p>`,
+<p>Kind regards,<br><strong>The {{our_company}} Team</strong><br>{{phone}} | <a href="{{website}}">{{website}}</a></p>`,
 
   "General Follow-up": `<p>Hi {{first_name}},</p>
-<p>Just a quick note from the team at ClickIT Group to check in and make sure everything is running smoothly for you.</p>
+<p>Just a quick note from the team at {{our_company}} to check in and make sure everything is running smoothly for you.</p>
 <p>If you need any IT support or have any questions, we're always happy to help — just call us on <strong>{{phone}}</strong>.</p>
-<p>Kind regards,<br><strong>The ClickIT Team</strong></p>`,
+<p>Kind regards,<br><strong>The {{our_company}} Team</strong></p>`,
 };
 
 export default function CampaignTemplateModal({ template, onClose, onSave }) {

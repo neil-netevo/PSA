@@ -1,5 +1,7 @@
 import { useState, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { companyFor } from "@/lib/company";
+import { escapeHtml } from "@/lib/escapeHtml";
 import { X, CreditCard, Printer, CheckCircle2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,8 +45,9 @@ export default function TakePaymentModal({ clients, onClose, onSave, initialClie
     if (onSave) onSave();
   };
 
-  const printReceipt = () => {
+  const printReceipt = async () => {
     const w = window.open("", "_blank");
+    const co = await companyFor({ created_date: saved.payment_date });
     w.document.write(`<html><head><title>Payment Receipt</title>
       <style>
         body { font-family: Arial, sans-serif; padding: 40px; color: #333; max-width: 400px; margin: 0 auto; }
@@ -61,7 +64,7 @@ export default function TakePaymentModal({ clients, onClose, onSave, initialClie
     </head><body>
       <div class="header">
         <h1>PAYMENT RECEIPT</h1>
-        <p>ClickIT Services</p>
+        <p>${escapeHtml(co.company_name)}</p>
         <p>Date: ${saved.payment_date}</p>
       </div>
       <div class="amount">£${parseFloat(saved.amount).toFixed(2)}</div>

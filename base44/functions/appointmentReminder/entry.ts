@@ -4,10 +4,12 @@
  * 2. Sends a client SMS/email communication note on the morning of the appointment (8:30am).
  */
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const co = await companyFor(base44);
     // Allow scheduled (no-user) calls; block non-staff direct HTTP calls
     const user = await base44.auth.me().catch(() => null);
     if (user && !['admin', 'manager'].includes(user.role)) {
@@ -104,7 +106,7 @@ ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
               const apptTimeStr = startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz });
               const endTimeStr = new Date(appt.end_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz });
               const clientName = client.first_name || client.company_name;
-              const smsMessage = `Hi ${clientName}, your ${appt.appointment_type} appointment is today at ${apptTimeStr}${appt.address ? ` at ${appt.address}` : ''}.${appt.assigned_to ? ` Engineer: ${appt.assigned_to}.` : ''} Questions? Call us. - Click IT Group`;
+              const smsMessage = `Hi ${clientName}, your ${appt.appointment_type} appointment is today at ${apptTimeStr}${appt.address ? ` at ${appt.address}` : ''}.${appt.assigned_to ? ` Engineer: ${appt.assigned_to}.` : ''} Questions? Call us${co.company_phone ? ` on ${co.company_phone}` : ''}. - ${co.company_trading_name}`;
 
               const emailBody = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
   <h2 style="color:#1e3a5f;margin-bottom:4px;">Appointment Reminder</h2>
@@ -121,7 +123,7 @@ ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
   </div>
   ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
   <p>If you need to reschedule or have any questions, please contact us as soon as possible.</p>
-  <p style="color:#64748b;font-size:12px;margin-top:24px;">Click IT Group Ltd · 11 Brook Square, Rugeley, Staffs · 01889 579990</p>
+  <p style="color:#64748b;font-size:12px;margin-top:24px;">${companyLine(co)}</p>
 </div>`;
 
               // Send SMS if mobile available, otherwise email

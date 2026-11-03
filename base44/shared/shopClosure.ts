@@ -114,7 +114,7 @@ export async function detectShopVisitIntent(base44: any, message: string): Promi
   try {
     const res = await base44.integrations.Core.InvokeLLM({
       prompt:
-        `You are a message classifier for an IT repair shop ("ClickIT"). Read the customer message below and determine if the customer is asking about ANY of: (a) visiting the shop in person, (b) collecting or picking up a device, (c) dropping off a device, (d) asking if the shop is open or about shop hours, or (e) asking when they can come in. Reply only with JSON.\n\nCustomer message: """${String(message).replace(/"""/g, "")}"""`,
+        `You are a message classifier for an IT support business. Read the customer message below and determine if the customer is asking about ANY of: (a) visiting the shop in person, (b) collecting or picking up a device, (c) dropping off a device, (d) asking if the shop is open or about shop hours, or (e) asking when they can come in. Reply only with JSON.\n\nCustomer message: """${String(message).replace(/"""/g, "")}"""`,
       response_json_schema: {
         type: "object",
         properties: {
@@ -174,7 +174,7 @@ export async function handleShopClosureAutoReply(
       try {
         await base44.integrations.Core.SendEmail({
           to: opts.fromEmail,
-          subject: "Shop Closure Notice — ClickIT",
+          subject: "Closure Notice",
           body: reply,
         });
         channels.push("email");

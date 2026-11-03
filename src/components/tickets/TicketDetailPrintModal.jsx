@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { X, Printer, FileDown, Loader2, CheckSquare, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDraggable } from "@/hooks/useDraggable";
+import { useCompany } from "@/lib/company";
 
 const PRINT_SECTIONS = [
   { key: "header", label: "Ticket Header (status, priority, client, asset)", defaultOn: true, alwaysOn: true },
@@ -36,6 +37,7 @@ function stripHtml(html) {
 }
 
 export default function TicketDetailPrintModal({ ticket, client, asset, linkedInvoices, onClose }) {
+  const co = useCompany(ticket);
   const { dragHandleProps, modalStyle } = useDraggable();
   const [selected, setSelected] = useState(() =>
     PRINT_SECTIONS.filter(s => s.defaultOn).map(s => s.key)
@@ -353,7 +355,7 @@ export default function TicketDetailPrintModal({ ticket, client, asset, linkedIn
       .footer { margin-top:20px;border-top:1px solid #ccc;padding-top:6px;font-size:9px;color:#555;text-align:center }
     </style></head><body>
       ${sections.join("")}
-      <div class="footer">Click IT Group Ltd · Ticket #${esc(ticketNum)} · Generated ${esc(new Date().toLocaleString("en-GB"))}</div>
+      <div class="footer">${esc(co.company_name)} · Ticket #${esc(ticketNum)} · Generated ${esc(new Date().toLocaleString("en-GB"))}</div>
     </body></html>`;
   };
 

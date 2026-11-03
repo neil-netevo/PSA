@@ -4,6 +4,7 @@
  */
 import { printWithSettings } from "@/utils/printWithSettings";
 import { base44 } from "@/api/base44Client";
+import { companyFor } from "@/lib/company";
 
 async function loadCompanySettings() {
   try {
@@ -17,7 +18,7 @@ async function loadCompanySettings() {
 }
 
 export async function printInvoiceReceipt(invoice, client) {
-  const co = await loadCompanySettings();
+  const co = await companyFor(invoice);
 
   const companyName = co.company_name || "";
   const companyPhone = co.company_phone || "";

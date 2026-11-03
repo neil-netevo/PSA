@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -35,19 +36,21 @@ Deno.serve(async (req) => {
     const companyName = client.company_name || [client.first_name, client.last_name].filter(Boolean).join(' ') || 'N/A';
     const clientRef = client.client_ref ? `Client Ref: ${client.client_ref}` : '';
 
-    const origin = req.headers.get('origin') || 'https://app.clickitgroup.co.uk';
+    const co = await companyFor(base44, quote);
+    // Customers can't reach the LAN address, so prefer the public one once it's set.
+    const origin = (Deno.env.get('PUBLIC_APP_URL') || req.headers.get('origin') || Deno.env.get('APP_URL') || '').replace(/\/$/, '');
     const viewUrl = `${origin}/view-quote/${quoteId}`;
 
     const emailRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: `Click IT Group <${Deno.env.get('RESEND_FROM_EMAIL')}>`,
+        from: `${co.company_trading_name} <${Deno.env.get('RESEND_FROM_EMAIL')}>`,
         to: toEmails,
         subject: `Your Quotation is Ready – ${quote.quote_number}`,
         text: `Dear ${contactName},
 
-We are pleased to share your quotation from Click IT Group.
+We are pleased to share your quotation from ${co.company_trading_name}.
 
 Quote Reference: ${quote.quote_number}
 Client: ${companyName}${clientRef ? `\n${clientRef}` : ''}
@@ -61,7 +64,8 @@ Your Access PIN: ${quote.pin}
 If you have any questions, please don't hesitate to get in touch.
 
 Kind regards,
-The Click IT Group Team`.trim(),
+The ${co.company_trading_name} Team
+${[co.company_phone, co.company_sales_email].filter(Boolean).join(' · ')}`.trim(),
       }),
     });
 

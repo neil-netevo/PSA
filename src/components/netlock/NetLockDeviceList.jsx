@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
-const NETLOCK_URL = (import.meta.env.VITE_NETLOCK_URL || "https://agent.clickitservice.co.uk").replace(/\/$/, "");
+const NETLOCK_URL = (import.meta.env.VITE_NETLOCK_URL || "https://nl-webconsole.netevo.com").replace(/\/$/, "");
 
 export default function NetLockDeviceList({ devices, clients, contracts, onSelectDevice, onPollDevice }) {
   const [search, setSearch] = useState("");

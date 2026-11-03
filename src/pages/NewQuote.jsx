@@ -10,6 +10,7 @@ import { Sparkles, ArrowRight, Loader2, Building2, Mail, Calendar, Info, ArrowLe
 import { Link } from "react-router-dom";
 import { format, addDays } from "date-fns";
 import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
+import { currentCompany } from "@/lib/company";
 
 function generatePin() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 function generateQuoteNumber() {
@@ -65,7 +66,7 @@ export default function NewQuote() {
     try {
       const companyName = getClientDisplayName(selectedClient);
       const aiResult = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a professional IT solutions consultant at Click IT Group LTD, UK. Generate a detailed professional quotation for "${companyName}".
+        prompt: `You are a professional IT solutions consultant at ${(await currentCompany()).company_name}, UK. Generate a detailed professional quotation for "${companyName}".
 
 Write ALL content in British English.
 Staff brief: "${staffPrompt}"

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { checkQuietHours } from '../../shared/quietHours.ts';
+import { companyFor } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
 
     const companySettings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' });
     const co = {};
-    companySettings.forEach(s => { co[s.key] = s.value; });
+    Object.assign(co, await companyFor(base44));
     const companyName = co.company_name || 'Repair Shop';
     const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
 

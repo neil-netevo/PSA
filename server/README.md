@@ -53,7 +53,7 @@ Add the new settings to the existing `.env` (keep `DB_PASSWORD`, `DATABASE_URL`,
 grep -q '^APP_ID=' .env || cat >> .env <<'EOF'
 APP_ID=clickit-support
 APP_NAME=ClickIT Support
-APP_URL=https://psa.netevo.com
+APP_URL=https://psa.netevo.co.uk
 SCHEDULER_ENABLED=false
 ADMIN_EMAIL=you@netevo.co.uk
 ADMIN_PASSWORD=choose-a-long-password
@@ -83,7 +83,7 @@ docker compose logs app | grep -E "loaded|failed|ready|admin"
 You should see `loaded 69 entity definitions`, `loaded 112 backend functions`,
 `loaded 33 workflows` and `ready`. Then remove `ADMIN_PASSWORD` from `.env`.
 
-Caddy already sends `psa.netevo.com` to `app:3000`. Open **https://psa.netevo.com**, sign in, and check the dashboard.
+Caddy already sends `psa.netevo.co.uk` to `app:3000`. Open **https://psa.netevo.co.uk**, sign in, and check the dashboard.
 
 ### 4. Copy the data from Base44
 
@@ -104,10 +104,34 @@ Everyone then sets a new password with **Forgot password?** on the login page. P
 
 1. Turn off the automations in Base44 and set `SCHEDULER_ENABLED=true` in `.env`, then run `docker compose up -d app`.
 2. Point the webhooks at the new server:
-   - Resend inbound email: `https://portal.netevo.com/functions/receiveInboundEmail`
-   - Twilio SMS: `https://portal.netevo.com/functions/receiveSMS?secret=…`
-   - Phone system: `https://portal.netevo.com/functions/incomingCall?secret=…`
-3. The internet-facing parts go through the Cloudflare Tunnel (build guide, Reverse proxy section). Set `PUBLIC_HOSTS=portal.netevo.com` in `.env`. That host then serves only the customer portal, quote view, ticket status, health check, their functions and the webhooks. Staff screens stay LAN or Tailscale only.
+   - Resend inbound email: `https://portal.netevo.co.uk/functions/receiveInboundEmail`
+   - Twilio SMS: `https://portal.netevo.co.uk/functions/receiveSMS?secret=…`
+   - Phone system: `https://portal.netevo.co.uk/functions/incomingCall?secret=…`
+3. The internet-facing parts go through the Cloudflare Tunnel (build guide, Reverse proxy section). Set `PUBLIC_HOSTS=portal.netevo.co.uk` in `.env`. That host then serves only the customer portal, quote view, ticket status, health check, their functions and the webhooks. Staff screens stay LAN or Tailscale only.
+
+## Company details (ClickIT → Netevo)
+
+Nothing in the app hard-codes the company any more. Everything comes from
+**Settings → Company Details**:
+
+- **Current company:** used on every new invoice, quote, contract, ticket, receipt, report,
+  email and SMS. Empty fields fall back to Netevo's name, phone, email and website.
+- **Previous company:** ClickIT Group Ltd. Only used when an invoice, quote, contract or
+  ticket **dated before the cutover date** (default 1 Nov 2026) is reprinted or re-sent,
+  so old documents still show who issued them.
+
+On first start the server moves the imported ClickIT settings into "Previous company"
+and clears them from "Current company" (log line `rebrand: ...`). Re-running the Base44
+import after that leaves the company settings alone.
+
+Templates stored as data (email, SMS, contract and campaign templates, invoice text)
+were copied from Base44 as they are. Check them for ClickIT wording:
+
+```bash
+docker compose exec db psql -U psa -d psa -c "select entity, id, left(data::text, 120) from records
+  where entity in ('EmailTemplate','SMSTemplate','ContractTemplate','CampaignTemplate','ReportTemplate','WorkflowTemplate','AppSetting')
+  and data->>'category' is distinct from 'company_legacy' and data::text ~* 'click ?it|brook square'"
+```
 
 ## Updating
 
@@ -122,10 +146,10 @@ docker compose build app && docker compose up -d app
 ```bash
 docker compose exec -it app deno task create-admin you@netevo.co.uk   # new admin / reset a password
 docker compose logs -f app                                            # live log (functions, workflows, logins)
-curl -s https://psa.netevo.com/api/health                             # {"ok":true}
+curl -s https://psa.netevo.co.uk/api/health                             # {"ok":true}
 ```
 
-As an admin, `https://psa.netevo.com/api/admin/status` shows each workflow's last run and any functions that failed to load.
+As an admin, `https://psa.netevo.co.uk/api/admin/status` shows each workflow's last run and any functions that failed to load.
 
 ## Known limits
 
@@ -139,7 +163,7 @@ As an admin, `https://psa.netevo.com/api/admin/status` shows each workflow's las
 ## Testing
 
 ```bash
-EMAIL=you@netevo.co.uk PASSWORD=... BASE=https://psa.netevo.com node server/tests/smoke.mjs
+EMAIL=you@netevo.co.uk PASSWORD=... BASE=https://psa.netevo.co.uk node server/tests/smoke.mjs
 ```
 
 This needs `npm install` in the repo. It signs in with the real `@base44/sdk`, creates, queries and deletes test records, and checks realtime, functions, uploads and access rules.

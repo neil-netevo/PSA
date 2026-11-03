@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { currentCompany } from "@/lib/company";
 
 async function loadCompanySettings() {
   try {
@@ -12,7 +13,7 @@ async function loadCompanySettings() {
 }
 
 export async function printProductSheet(product, categoryName) {
-  const co = await loadCompanySettings();
+  const co = await currentCompany();
 
   const logoUrl = co.company_logo_url || "";
   const companyName = co.company_name || "";

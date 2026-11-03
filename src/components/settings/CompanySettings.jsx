@@ -7,6 +7,8 @@ import { Textarea } from "@/components/ui/textarea";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import { DEFAULT_FY_CONFIG, formatFinancialYearLabel } from "@/lib/financialYear";
+import { clearCompanyCache, DEFAULT_CUTOVER, LEGACY_DEFAULTS } from "@/lib/company";
+import { Upload, History } from "lucide-react";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -18,29 +20,35 @@ const FY_FIELDS = [
 ];
 
 const FIELDS = [
-  { key: "company_name", label: "Company Name", placeholder: "e.g. ClickIT Group Ltd" },
-  { key: "company_address", label: "Address (multi-line)", placeholder: "e.g. 11 Brook Square\nRugeley\nStaffs", multiline: true },
-  { key: "company_postcode", label: "Postcode", placeholder: "e.g. WS15 2DU" },
-  { key: "company_phone", label: "Phone Number", placeholder: "e.g. 01234 567890" },
-  { key: "company_email", label: "General Email Address", placeholder: "e.g. info@clickit.co.uk" },
-  { key: "company_support_email", label: "Support Email Address", placeholder: "e.g. support@clickit.co.uk" },
-  { key: "company_website", label: "Website", placeholder: "e.g. www.clickit.co.uk" },
-  { key: "company_facebook", label: "Facebook URL", placeholder: "e.g. https://facebook.com/clickitgroup" },
-  { key: "company_linkedin", label: "LinkedIn URL", placeholder: "e.g. https://linkedin.com/company/clickitgroup" },
-  { key: "company_reg_number", label: "Company No.", placeholder: "e.g. 13934056" },
-  { key: "company_vat_number", label: "VAT Ref", placeholder: "e.g. GB314337722" },
-  { key: "company_logo_url", label: "Logo URL (for PDF)", placeholder: "https://..." },
+  { key: "company_name", label: "Company Name (legal name on invoices)", placeholder: "e.g. Netevo" },
+  { key: "company_trading_name", label: "Trading / Short Name (emails, SMS, app title)", placeholder: "e.g. Netevo" },
+  { key: "company_tagline", label: "Tagline", placeholder: "e.g. IT Support. Simply done." },
+  { key: "company_address", label: "Address (multi-line)", placeholder: "e.g. 1 High Street\nHixon\nStafford", multiline: true },
+  { key: "company_postcode", label: "Postcode", placeholder: "e.g. ST18 0AA" },
+  { key: "company_phone", label: "Phone Number", placeholder: "e.g. 07508 396656" },
+  { key: "company_email", label: "General Email Address", placeholder: "e.g. contact@netevo.co.uk" },
+  { key: "company_support_email", label: "Support Email Address", placeholder: "e.g. support@netevo.co.uk" },
+  { key: "company_sales_email", label: "Sales / Quotes Email Address", placeholder: "e.g. contact@netevo.co.uk" },
+  { key: "company_website", label: "Website", placeholder: "e.g. www.netevo.co.uk" },
+  { key: "company_facebook", label: "Facebook URL", placeholder: "e.g. https://facebook.com/netevo" },
+  { key: "company_linkedin", label: "LinkedIn URL", placeholder: "e.g. https://linkedin.com/company/netevo" },
+  { key: "company_google_review_link", label: "Google Review Link", placeholder: "https://g.page/r/.../review" },
+  { key: "company_reg_number", label: "Company No.", placeholder: "Leave blank if not a limited company" },
+  { key: "company_vat_number", label: "VAT Ref", placeholder: "Leave blank if not VAT registered" },
+  { key: "company_logo_url", label: "Logo (for PDFs, emails and the portal)", placeholder: "Upload a logo or paste a URL", logo: true },
 ];
 
 const BANK_FIELDS = [
-  { key: "bank_name", label: "Bank Name", placeholder: "e.g. Barclays Bank" },
-  { key: "bank_account_name", label: "Account Name", placeholder: "e.g. Click IT Group Ltd" },
-  { key: "bank_account_number", label: "Account Number", placeholder: "e.g. 23904121" },
-  { key: "bank_sort_code", label: "Sort Code", placeholder: "e.g. 20-84-13" },
-  { key: "bank_swift_bic", label: "SWIFT/BIC", placeholder: "e.g. BUKBGB22" },
-  { key: "bank_iban", label: "IBAN", placeholder: "e.g. GB48 BUKB 2084 1323 9041 21" },
+  { key: "bank_name", label: "Bank Name", placeholder: "e.g. Starling Bank" },
+  { key: "bank_account_name", label: "Account Name", placeholder: "e.g. Netevo" },
+  { key: "bank_account_number", label: "Account Number", placeholder: "e.g. 12345678" },
+  { key: "bank_sort_code", label: "Sort Code", placeholder: "e.g. 60-83-71" },
+  { key: "bank_swift_bic", label: "SWIFT/BIC", placeholder: "optional" },
+  { key: "bank_iban", label: "IBAN", placeholder: "optional" },
   { key: "payment_link", label: "GoCardless / Payment Link", placeholder: "https://pay.gocardless.com/..." },
 ];
+
+const CUTOVER_FIELD = { key: "brand_cutover_date", label: "Documents dated before this use the previous company's details", placeholder: DEFAULT_CUTOVER };
 
 const OTHER_FIELDS = [
   { key: "invoice_disclaimer", label: "Invoice Disclaimer", placeholder: "e.g. Cleared payment for all hardware is required prior to the placement of any orders.", richtext: true },
@@ -48,23 +56,43 @@ const OTHER_FIELDS = [
 ];
 
 export default function CompanySettings() {
+  // "company" = the current business; "company_legacy" = ClickIT Group Ltd, used for
+  // reprints of documents dated before the cutover.
+  const [profile, setProfile] = useState("company");
   const [values, setValues] = useState({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const isLegacy = profile === "company_legacy";
 
-  const allFields = [...FIELDS, ...BANK_FIELDS, ...OTHER_FIELDS, ...FY_FIELDS];
+  const allFields = isLegacy
+    ? [...FIELDS, ...BANK_FIELDS, ...OTHER_FIELDS]
+    : [...FIELDS, ...BANK_FIELDS, ...OTHER_FIELDS, ...FY_FIELDS, CUTOVER_FIELD];
 
   useEffect(() => {
-    base44.entities.AppSetting.filter({ category: "company" }).then(settings => {
-      const map = {};
-      settings.forEach(s => { map[s.key] = s.value; });
+    setValues({});
+    base44.entities.AppSetting.filter({ category: profile }).then(settings => {
+      const map = isLegacy ? { ...LEGACY_DEFAULTS } : {};
+      settings.forEach(s => { if (!isLegacy || s.value) map[s.key] = s.value; });
       setValues(map);
     }).catch(() => {});
-  }, []);
+  }, [profile]);
+
+  const uploadLogo = async (file) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setValues(v => ({ ...v, company_logo_url: file_url }));
+    } catch (e) {
+      alert("Logo upload failed: " + (e.message || e));
+    }
+    setUploading(false);
+  };
 
   const handleSave = async () => {
     setSaving(true);
-    const existing = await base44.entities.AppSetting.filter({ category: "company" });
+    const existing = await base44.entities.AppSetting.filter({ category: profile });
     const existingMap = {};
     existing.forEach(s => { existingMap[s.key] = s; });
 
@@ -73,9 +101,10 @@ export default function CompanySettings() {
       if (existingMap[field.key]) {
         await base44.entities.AppSetting.update(existingMap[field.key].id, { value: val });
       } else {
-        await base44.entities.AppSetting.create({ key: field.key, value: val, category: "company" });
+        await base44.entities.AppSetting.create({ key: field.key, value: val, category: profile });
       }
     }
+    clearCompanyCache();
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -97,6 +126,20 @@ export default function CompanySettings() {
             placeholder={f.placeholder}
             theme="snow"
           />
+        </div>
+      ) : f.logo ? (
+        <div className="flex items-center gap-3">
+          {values[f.key] ? <img src={values[f.key]} alt="" className="h-12 w-auto max-w-[120px] object-contain rounded border border-border bg-white p-1" /> : null}
+          <Input
+            value={values[f.key] || ""}
+            onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
+            placeholder={f.placeholder}
+            className="bg-background flex-1"
+          />
+          <label className="inline-flex items-center gap-1.5 text-xs px-3 h-9 rounded-md border border-input cursor-pointer hover:bg-accent whitespace-nowrap">
+            <Upload className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Upload"}
+            <input type="file" accept="image/*" className="hidden" onChange={e => uploadLogo(e.target.files?.[0])} />
+          </label>
         </div>
       ) : f.multiline ? (
         <Textarea
@@ -123,9 +166,25 @@ export default function CompanySettings() {
         <h2 className="text-lg font-semibold text-foreground mb-1 flex items-center gap-2">
           <Building2 className="h-5 w-5 text-primary" /> Company Details
         </h2>
-        <p className="text-sm text-muted-foreground mb-5">
-          Used in invoices, PDFs, emails and SMS messages sent to customers.
+        <p className="text-sm text-muted-foreground mb-3">
+          Used in invoices, quotes, contracts, tickets, receipts, reports, emails and SMS messages sent to customers.
         </p>
+        <div className="inline-flex rounded-lg border border-border p-0.5 text-sm">
+          <button type="button" onClick={() => setProfile("company")}
+            className={`px-3 py-1.5 rounded-md ${!isLegacy ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+            Current company
+          </button>
+          <button type="button" onClick={() => setProfile("company_legacy")}
+            className={`px-3 py-1.5 rounded-md flex items-center gap-1.5 ${isLegacy ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+            <History className="h-3.5 w-3.5" /> Previous company
+          </button>
+        </div>
+        {isLegacy && (
+          <p className="text-xs text-muted-foreground mt-3">
+            ClickIT Group Ltd details. Only used when reprinting or re-sending invoices, quotes, contracts and tickets
+            dated before the cutover date, so old documents still show who issued them. Check them once and leave them.
+          </p>
+        )}
       </div>
 
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
@@ -138,6 +197,18 @@ export default function CompanySettings() {
         {BANK_FIELDS.map(renderField)}
       </div>
 
+      {!isLegacy && (
+      <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Brand Cutover</p>
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-1 block">{CUTOVER_FIELD.label}</label>
+          <Input type="date" value={values.brand_cutover_date || DEFAULT_CUTOVER}
+            onChange={e => setValues(v => ({ ...v, brand_cutover_date: e.target.value }))} className="bg-background w-44" />
+        </div>
+      </div>
+      )}
+
+      {!isLegacy && (
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> Financial Year</p>
         <p className="text-xs text-muted-foreground -mt-2">
@@ -168,10 +239,11 @@ export default function CompanySettings() {
           })}
         </div>
       </div>
+      )}
 
       <Button onClick={handleSave} disabled={saving} className="gap-1.5">
         <Save className="h-4 w-4" />
-        {saving ? "Saving..." : saved ? "Saved ✓" : "Save Company Details"}
+        {saving ? "Saving..." : saved ? "Saved ✓" : isLegacy ? "Save Previous Company Details" : "Save Company Details"}
       </Button>
     </div>
   );

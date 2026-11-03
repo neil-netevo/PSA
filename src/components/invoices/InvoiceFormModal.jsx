@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useDraggable } from "@/hooks/useDraggable";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { base44 } from "@/api/base44Client";
+import { companyFor } from "@/lib/company";
 import { X, Plus, Trash2, Package, CreditCard, Mail, Download, RefreshCw, Ticket } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
@@ -211,8 +212,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
   const downloadPDF = async () => {
     setSaving(true);
-    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
-    const pdf = await generateInvoicePDF(form, selectedClient, logoUrl);
+    const pdf = await generateInvoicePDF(form, selectedClient);
     pdf.save(`Invoice-${form.invoice_number}.pdf`);
     setSaving(false);
   };
@@ -227,8 +227,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       setSaving(false);
       return;
     }
-    const logoUrl = "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png";
-    const pdf = await generateInvoicePDF(form, selectedClient, logoUrl);
+    const pdf = await generateInvoicePDF(form, selectedClient);
+    const co = await companyFor(form);
     const pdfBlob = pdf.output('blob');
     const file = new File([pdfBlob], `Invoice-${form.invoice_number}.pdf`, { type: 'application/pdf' });
     const { file_url } = await base44.integrations.Core.UploadFile({ file });
@@ -242,11 +242,11 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       return `${day}-${month}-${year}`;
     };
     
-    const emailSubject = `Invoice #${form.invoice_number} from ClickIT Services`;
-    const emailBody = `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(form.due_date)}\n\nThank you for your business.\n\nClickIT Services`;
+    const emailSubject = `Invoice #${form.invoice_number} from ${co.company_trading_name}`;
+    const emailBody = `Dear ${selectedClient.company_name},\n\nPlease find attached your invoice #${form.invoice_number} for £${(form.total || 0).toFixed(2)}.\n\nDue date: ${formatUKDate(form.due_date)}\n\nThank you for your business.\n\n${co.company_trading_name}`;
     await base44.functions.invoke('sendInvoiceEmail', {
       to: emailAddr,
-      from_name: "ClickIT Services",
+      from_name: co.company_trading_name,
       subject: emailSubject,
       body: emailBody,
       pdf_url: file_url

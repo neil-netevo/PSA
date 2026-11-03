@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
+import { companyFor } from '../../shared/company.ts';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
 const FROM_EMAIL = Deno.env.get('RESEND_FROM_EMAIL');
@@ -308,7 +309,7 @@ Deno.serve(async (req) => {
               <p style="color:#fca5a5;font-weight:bold;margin:0 0 8px;">⚠️ Important — Please Read Before Confirming</p>
               <p style="color:#94a3b8;font-size:13px;margin:0;">Deleting your account means we will no longer have your repair history, invoices, warranty records, or any previous service information. This will make it significantly harder for us to process future repairs or provide support. This action cannot be undone.</p>
             </div>
-            <p style="color:#94a3b8;">If you still wish to proceed, please contact us directly at <a href="mailto:support@clickitgroup.co.uk" style="color:#3b82f6;">support@clickitgroup.co.uk</a> referencing your deletion request, or reply to this email.</p>
+            <p style="color:#94a3b8;">If you still wish to proceed, please contact us directly at <a href="mailto:${(await companyFor(base44)).company_support_email}" style="color:#3b82f6;">${(await companyFor(base44)).company_support_email}</a> referencing your deletion request, or reply to this email.</p>
             <p style="color:#94a3b8;font-size:12px;margin-top:20px;">If you did not request this, you can safely ignore this email. No data has been deleted.</p>
           </div>`,
       });

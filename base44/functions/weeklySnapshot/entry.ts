@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { authorizeReportRequest } from '../../shared/schedulerAuth.ts';
+import { companyFor, companyLine } from '../../shared/company.ts';
 
 function fmt(d) {
   if (!d) return '';
@@ -304,7 +305,9 @@ Deno.serve(async (req) => {
   });
 
   // Email admins
-  const adminEmails = ['support@clickit-uk.com'];
+  // Admin users get the snapshot (was a fixed ClickIT address).
+  const adminEmails = (await base44.asServiceRole.entities.User.filter({ role: 'admin' }).catch(() => [])).map((u) => u.email).filter(Boolean);
+  if (!adminEmails.length) adminEmails.push((await companyFor(base44)).company_support_email);
   const emailBody = `
 <h2 style="color:#1e40af">Weekly Snapshot — Monday ${displayDate}</h2>
 <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;margin-top:8px">
@@ -317,13 +320,13 @@ Deno.serve(async (req) => {
 <p style="margin-top:16px">
   <a href="${fileUrl}" style="background:#1d4ed8;color:white;padding:8px 16px;border-radius:6px;text-decoration:none;font-family:Arial,sans-serif">Download Full Snapshot (Plain Text)</a>
 </p>
-<p style="color:#64748b;font-size:12px;margin-top:12px">Generated Monday 07:00 — ClickIT Group Work Log System</p>
+<p style="color:#64748b;font-size:12px;margin-top:12px">Generated Monday 07:00 — ${(await companyFor(base44)).company_trading_name} Work Log System</p>
 `.trim();
 
   for (const email of adminEmails) {
     try {
       await base44.asServiceRole.integrations.Core.SendEmail({
-        to: email, from_name: 'ClickIT Work Log',
+        to: email, from_name: `${(await companyFor(base44)).company_trading_name} Work Log`,
         subject: `Weekly Snapshot — ${openTickets.length} Tickets · £${overdueTotal.toFixed(2)} Overdue — ${displayDate}`,
         body: emailBody,
       });

@@ -2,12 +2,14 @@ import { useState, useEffect } from "react";
 import { X, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useCompany } from "@/lib/company";
 
 // columns: [{ key, label }]
 // rows: all data rows
 // clients: optional array for client lookup
 // altRows / altColumns / altTitle: optional second dataset (e.g. payments)
 export default function ExportModal({ title, columns, rows, clients = [], onClose, altRows, altColumns, altTitle, includeAllFields = false, entity = null }) {
+  const co = useCompany();
   const today = new Date().toISOString().split("T")[0];
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState(today);
@@ -116,7 +118,7 @@ export default function ExportModal({ title, columns, rows, clients = [], onClos
           <thead><tr>${exportColumns.map(c => `<th>${c.label}</th>`).join("")}</tr></thead>
           <tbody>${filtered.map(r => `<tr>${exportColumns.map(c => `<td>${getValue(r, c)}</td>`).join("")}</tr>`).join("")}</tbody>
         </table>
-        <div class="footer">ClickIT ServiceDesk Pro</div>
+        <div class="footer">${co.company_trading_name || ""}</div>
       </body></html>`);
       w.document.close(); w.print();
     }

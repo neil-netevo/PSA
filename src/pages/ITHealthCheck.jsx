@@ -3,8 +3,10 @@ import { base44 } from "@/api/base44Client";
 import ITHealthCheckForm from "@/components/healthcheck/ITHealthCheckForm";
 import ITHealthCheckGate from "@/components/healthcheck/ITHealthCheckGate";
 import ITHealthCheckResults from "@/components/healthcheck/ITHealthCheckResults";
+import { useCompany } from "@/lib/company";
 
 export default function ITHealthCheck() {
+  const co = useCompany();
   const [step, setStep] = useState("form"); // form | gate | results
   const [started, setStarted] = useState(false);
   const [answers, setAnswers] = useState({});
@@ -40,7 +42,7 @@ export default function ITHealthCheck() {
         {/* Header */}
         <header className="px-6 py-4 bg-white border-b border-gray-100">
           <div className="max-w-2xl mx-auto flex flex-col items-center gap-2">
-            <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-12 w-auto object-contain" />
+            {co.company_logo_url ? <img src={co.company_logo_url} alt={co.company_name} className="h-12 w-auto object-contain" /> : <span className="text-xl font-bold text-white">{co.company_name}</span>}
             <span className="text-sm font-semibold text-gray-700">IT Health Check</span>
           </div>
         </header>
@@ -92,8 +94,8 @@ export default function ITHealthCheck() {
         </main>
 
         <footer className="text-center py-6 text-xs text-gray-400">
-          © {new Date().getFullYear()} ClickIT Group Ltd · Rugeley, Staffordshire ·{" "}
-          <a href="mailto:help@clickitservice.co.uk" style={{ color: "#00BCD4" }}>help@clickitservice.co.uk</a>
+          © {new Date().getFullYear()} {co.company_name}{co.address_lines?.length ? ` · ${co.address_lines[co.address_lines.length - 1]}` : ""} ·{" "}
+          <a href={`mailto:${co.company_support_email}`} style={{ color: "#00BCD4" }}>{co.company_support_email}</a>
         </footer>
       </div>
     );
@@ -104,7 +106,7 @@ export default function ITHealthCheck() {
       {/* Header */}
       <header className="bg-white border-b border-gray-100 px-6 py-4">
         <div className="max-w-3xl mx-auto flex flex-col items-center gap-2">
-          <img src="https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png" alt="ClickIT Group Ltd" className="h-12 w-auto object-contain" />
+          {co.company_logo_url ? <img src={co.company_logo_url} alt={co.company_name} className="h-12 w-auto object-contain" /> : <span className="text-xl font-bold text-white">{co.company_name}</span>}
           <span className="text-sm font-semibold text-gray-700">IT Health Check</span>
         </div>
       </header>
@@ -124,8 +126,8 @@ export default function ITHealthCheck() {
       </main>
 
       <footer className="text-center py-8 text-xs text-gray-400">
-        © {new Date().getFullYear()} ClickIT Group Ltd · Rugeley, Staffordshire ·{" "}
-        <a href="mailto:help@clickitservice.co.uk" style={{ color: "#00BCD4" }}>help@clickitservice.co.uk</a>
+        © {new Date().getFullYear()} {co.company_name}{co.address_lines?.length ? ` · ${co.address_lines[co.address_lines.length - 1]}` : ""} ·{" "}
+        <a href={`mailto:${co.company_support_email}`} style={{ color: "#00BCD4" }}>{co.company_support_email}</a>
       </footer>
     </div>
   );

@@ -103,7 +103,7 @@ export default function NotificationsPage() {
 
   const acknowledge = async (n, e) => {
     e?.stopPropagation();
-    await base44.entities.Notification.update(n.id, { acknowledged_by: "support@clickit-uk.com", is_read: true });
+    await base44.entities.Notification.update(n.id, { acknowledged_by: currentUser?.email || "", is_read: true });
   };
 
   const acknowledgeAll = async () => {
@@ -111,7 +111,7 @@ export default function NotificationsPage() {
     for (let i = 0; i < unacknowledged.length; i += 3) {
       const batch = unacknowledged.slice(i, i + 3);
       await Promise.all(batch.map(n => 
-        base44.entities.Notification.update(n.id, { acknowledged_by: "support@clickit-uk.com", is_read: true }).catch(() => {})
+        base44.entities.Notification.update(n.id, { acknowledged_by: currentUser?.email || "", is_read: true }).catch(() => {})
       ));
       if (i + 3 < unacknowledged.length) {
         await new Promise(resolve => setTimeout(resolve, 400));
@@ -197,7 +197,7 @@ export default function NotificationsPage() {
     for (let i = 0; i < ids.length; i += 3) {
       const batch = ids.slice(i, i + 3);
       await Promise.all(batch.map(id => 
-        base44.entities.Notification.update(id, { acknowledged_by: "support@clickit-uk.com", is_read: true }).catch(() => {})
+        base44.entities.Notification.update(id, { acknowledged_by: currentUser?.email || "", is_read: true }).catch(() => {})
       ));
       if (i + 3 < ids.length) {
         await new Promise(resolve => setTimeout(resolve, 400));

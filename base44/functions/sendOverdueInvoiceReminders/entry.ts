@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { companyFor, loadCompanyProfiles, pickCompany, companyLine, companyFrom } from '../../shared/company.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? '');
@@ -96,10 +97,7 @@ Deno.serve(async (req) => {
     clients.forEach(c => { clientMap[c.id] = c; });
 
     // Load company name from settings
-    const companySettings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }).catch(() => []);
-    const company = {};
-    companySettings.forEach(s => { company[s.key] = s.value; });
-    const companyName = company.company_name || 'ClickIT Services';
+    const companyProfiles = await loadCompanyProfiles(base44);
 
     // Group invoices by client
     const byClient = {};
@@ -144,6 +142,7 @@ Deno.serve(async (req) => {
         // Build total outstanding for this client across qualifying invoices
         const totalOutstanding = qualifying.reduce((s, inv) => s + ((inv.total || 0) - (inv.amount_paid || 0)), 0);
         const firstInv = qualifying[0];
+        const companyName = pickCompany(companyProfiles, firstInv).company_trading_name;
 
         const vars = {
           client_name: client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim(),

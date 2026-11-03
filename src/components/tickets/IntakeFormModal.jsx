@@ -2,16 +2,19 @@ import { useState, useRef, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { X, PenLine, RotateCcw, Check, Loader2, ClipboardList, Maximize2, Minimize2 } from "lucide-react";
+import { useCompany } from "@/lib/company";
 
-const TERMS = `By signing below, I authorise Click IT Group Ltd to carry out diagnostic and repair work on the device described above. I confirm that the information provided is accurate and that I have the authority to authorise this repair.
+const termsFor = (name) => `By signing below, I authorise ${name} to carry out diagnostic and repair work on the device described above. I confirm that the information provided is accurate and that I have the authority to authorise this repair.
 
 I understand that:
 • A diagnosis fee may apply if the repair is not carried out.
-• Click IT Group Ltd accepts no responsibility for data loss — please ensure all data is backed up before leaving your device.
+• ${name} accepts no responsibility for data loss — please ensure all data is backed up before leaving your device.
 • Items not collected within 90 days may be disposed of.
 • Quoted prices may be subject to change upon further diagnosis.`;
 
 export default function IntakeFormModal({ ticket, client, asset, onClose, onSaved }) {
+  const co = useCompany(ticket);
+  const TERMS = termsFor(co.company_name);
   const [customerName, setCustomerName] = useState(client?.first_name ? `${client.first_name} ${client.last_name || ""}`.trim() : client?.company_name || "");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -140,8 +143,8 @@ export default function IntakeFormModal({ ticket, client, asset, onClose, onSave
 
           {/* Business header */}
           <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700/30 rounded-lg px-5 py-4">
-            <p className="text-xl font-bold text-foreground">Click IT Group Ltd</p>
-            <p className="text-lg text-muted-foreground">11 Brook Square, Rugeley, WS15 2DU · +44 1 889 579 990</p>
+            <p className="text-xl font-bold text-foreground">{co.company_name}</p>
+            <p className="text-lg text-muted-foreground">{[co.address_one_line, co.company_phone].filter(Boolean).join(" · ")}</p>
           </div>
 
           {/* Customer & Device info */}

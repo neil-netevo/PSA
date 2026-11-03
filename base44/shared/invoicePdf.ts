@@ -54,9 +54,9 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
   const contentW = pageW - margin * 2;
   let y = 18;
 
-  const companyName = company.company_name || 'ClickIT Group Ltd';
-  const companyAddressRaw = company.company_address || '11 Brook Square\nRugeley\nStaffs WS15 2DU';
-  const companyAddress = companyAddressRaw.replace(/\n/g, ', ');
+  // Pass the result of companyFor(base44, invoice) from shared/company.ts.
+  const companyName = company.company_name || '';
+  const companyAddress = company.address_one_line ?? String(company.company_address || '').replace(/\n/g, ', ');
   const regLine = [
     company.company_reg_number ? `REG No. ${company.company_reg_number}` : '',
     company.company_vat_number ? `VAT No. ${company.company_vat_number}` : '',

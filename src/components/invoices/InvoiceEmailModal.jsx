@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { companyFor } from "@/lib/company";
 import { X, Mail, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,13 +16,12 @@ export default function InvoiceEmailModal({ invoice, client, onClose, onSent }) 
   const [body, setBody] = useState("");
   const [attachments, setAttachments] = useState([]);
   const [sending, setSending] = useState(false);
-  const [companyName, setCompanyName] = useState("ClickIT Services");
+  const [companyName, setCompanyName] = useState("");
 
   useEffect(() => {
     const init = async () => {
       // Company name
-      const settings = await base44.entities.AppSetting.filter({ category: "company" }).catch(() => []);
-      const co = settings.find(s => s.key === "company_name")?.value || "ClickIT Services";
+      const co = (await companyFor(invoice)).company_trading_name;
       setCompanyName(co);
 
       // Resolve recipient: accounts contact → primary contact → client email

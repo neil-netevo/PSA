@@ -1,10 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { buildInvoicePdfBase64, fetchImageAsBase64 } from '../../shared/invoicePdf.ts';
+import { companyFor } from '../../shared/company.ts';
 
 async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
   const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || company.company_email;
-  const companyName = company.company_name || 'ClickIT Group';
+  const companyName = company.company_trading_name || company.company_name;
   const contactEmail = company.company_email || '';
   if (!apiKey || !fromEmail) {
     throw new Error('RESEND_API_KEY or RESEND_FROM_EMAIL not configured');
@@ -61,9 +62,8 @@ Deno.serve(async (req) => {
   const today = new Date().toISOString().split('T')[0];
 
   // Load company settings once for use in PDFs and emails
-  const companySettings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }).catch(() => []);
-  const company = {};
-  companySettings.forEach(s => { company[s.key] = s.value; });
+  // New invoices are always issued by the current company.
+  const company = { ...(await companyFor(base44)) };
   if (company.invoice_disclaimer_image) {
     company._disclaimer_img = await fetchImageAsBase64(company.invoice_disclaimer_image);
   }

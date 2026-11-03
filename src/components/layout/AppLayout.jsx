@@ -20,6 +20,7 @@ import { useTillMode } from "@/hooks/useTillMode";
 import { Bell } from "lucide-react";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
 import { useToast } from "@/components/ui/use-toast";
+import { useCompany } from "@/lib/company";
 
 const defaultNavItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard", moduleKey: "dashboard" },
@@ -67,6 +68,7 @@ const MIN_RIGHT_WIDTH = 160;
 const MAX_RIGHT_WIDTH = 480;
 
 export default function AppLayout() {
+  const co = useCompany();
   useTillMode(); // Applies till-mode CSS class to body when enabled
   const { toast } = useToast();
   const [collapsed, setCollapsed] = useState(false);
@@ -423,8 +425,8 @@ export default function AppLayout() {
         <div className="flex items-center justify-between px-3 py-4 border-b border-border">
           {!collapsed && (
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 bg-primary rounded flex items-center justify-center text-xs font-bold text-primary-foreground">CI</div>
-              <span className="text-sm font-semibold text-foreground">ClickIT PSA</span>
+              <div className="w-7 h-7 bg-primary rounded flex items-center justify-center text-xs font-bold text-primary-foreground">{(co.company_trading_name || "PSA").slice(0, 2).toUpperCase()}</div>
+              <span className="text-sm font-semibold text-foreground">{co.company_trading_name ? `${co.company_trading_name} PSA` : "PSA"}</span>
             </div>
           )}
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setCollapsed(!collapsed)}>

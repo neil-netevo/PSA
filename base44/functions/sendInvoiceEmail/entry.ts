@@ -3,6 +3,7 @@ import { encodeBase64 } from 'https://deno.land/std@0.208.0/encoding/base64.ts';
 import { buildInvoicePdfBase64 } from '../../shared/invoicePdf.ts';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
+import { companyFor, loadCompanyProfiles, pickCompany, companyLine, companyFrom } from '../../shared/company.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -27,10 +28,10 @@ Deno.serve(async (req) => {
     if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
 
     // Load company settings
-    const companySettings = await base44.asServiceRole.entities.AppSetting.filter({ category: 'company' }).catch(() => []);
-    const company = {};
-    companySettings.forEach(s => { company[s.key] = s.value; });
-    const companyName = from_name || company.company_name || 'ClickIT Services';
+    // Invoices dated before the cutover go out under the previous company's details.
+    const invForCompany = invoice_id ? await base44.asServiceRole.entities.Invoice.get(invoice_id).catch(() => null) : null;
+    const company = await companyFor(base44, invForCompany);
+    const companyName = from_name || company.company_trading_name;
 
     // Build variable map
     let vars = {};

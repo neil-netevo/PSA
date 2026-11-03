@@ -2,6 +2,7 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { base44 } from "@/api/base44Client";
 import { formatDate } from "@/lib/utils";
+import { companyFor } from "@/lib/company";
 
 async function fetchImageAsBase64(url) {
   if (!url) return null;
@@ -22,26 +23,15 @@ async function fetchImageAsBase64(url) {
   }
 }
 
-async function loadCompanySettings() {
-  try {
-    const settings = await base44.entities.AppSetting.filter({ category: "company" });
-    const map = {};
-    settings.forEach(s => { map[s.key] = s.value; });
-    return map;
-  } catch {
-    return {};
-  }
-}
-
 export async function generateInvoicePDF(inv, client, logoUrlFallback) {
-  const company = await loadCompanySettings();
+  // Invoices dated before the cutover were issued by ClickIT; everything else by the current company.
+  const company = await companyFor(inv);
 
   const logoUrl = company.company_logo_url || logoUrlFallback;
   const logoBase64 = logoUrl ? await fetchImageAsBase64(logoUrl) : null;
 
-  const companyName = company.company_name || "ClickIT Group Ltd";
-  const companyAddress = (company.company_address || "11 Brook Square\nRugeley\nStaffs WS15 2DU")
-    .split("\n").join("<br>");
+  const companyName = company.company_name;
+  const companyAddress = company.address_lines.join("<br>");
   const companyReg = company.company_reg_number || "";
   const companyVat = company.company_vat_number || "";
 

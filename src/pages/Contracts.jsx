@@ -8,6 +8,7 @@ import ExportModal from "@/components/shared/ExportModal";
 import ImportEntityModal from "@/components/shared/ImportEntityModal";
 import ContractTemplateManager from "@/components/contracts/ContractTemplateManager";
 import { formatDate } from "@/lib/utils";
+import { companyFor } from "@/lib/company";
 
 export default function Contracts() {
   const [contracts, setContracts] = useState([]);
@@ -75,11 +76,12 @@ export default function Contracts() {
     if (!client?.email) { alert("Client has no email address on record."); return; }
     if (!window.confirm(`Send contract details to ${client.email}?`)) return;
     try {
+      const co = await companyFor(c);
       const res = await base44.functions.invoke('sendInvoiceEmail', {
         to: client.email,
-        from_name: 'ClickIT Services',
+        from_name: co.company_trading_name,
         subject: `Contract #${c.contract_number} - ${c.title}`,
-        body: `Dear ${client.company_name},\n\nPlease find your service contract details below:\n\nContract: ${c.title}\nContract #: ${c.contract_number}\nStart Date: ${c.start_date || 'N/A'}\nEnd Date: ${c.end_date || 'N/A'}\nValue: £${(c.value || 0).toFixed(2)} (${c.billing_cycle || 'N/A'})\nStatus: ${c.status}\n\nIf you have any questions, please don't hesitate to get in touch.\n\nThank you.\n\nClickIT Services`,
+        body: `Dear ${client.company_name},\n\nPlease find your service contract details below:\n\nContract: ${c.title}\nContract #: ${c.contract_number}\nStart Date: ${c.start_date || 'N/A'}\nEnd Date: ${c.end_date || 'N/A'}\nValue: £${(c.value || 0).toFixed(2)} (${c.billing_cycle || 'N/A'})\nStatus: ${c.status}\n\nIf you have any questions, please don't hesitate to get in touch.\n\nThank you.\n\n${co.company_trading_name}`,
       });
       if (res.data?.success) {
         alert("Contract email sent successfully!");

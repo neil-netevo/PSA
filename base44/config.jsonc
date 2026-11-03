@@ -1,5 +1,5 @@
 {
-  "name": "ClickIT Support",
+  "name": "Netevo PSA",
   "site": {
     "installCommand": "npm install",
     "buildCommand": "npm run build",
