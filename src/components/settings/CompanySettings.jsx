@@ -197,6 +197,14 @@ export default function CompanySettings() {
         {BANK_FIELDS.map(renderField)}
       </div>
 
+      <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Invoice Text</p>
+        <p className="text-xs text-muted-foreground -mt-2">
+          Printed at the bottom of every invoice. Leave blank to use the standard wording.
+        </p>
+        {OTHER_FIELDS.map(renderField)}
+      </div>
+
       {!isLegacy && (
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Brand Cutover</p>
