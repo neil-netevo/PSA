@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { companyFor, companyFrom } from '../../shared/company.ts';
 
 async function loadFinancialYearConfig(base44) {
   try {
@@ -73,13 +74,15 @@ function getPeriodDates(value, fyConfig = { startMonth: 3, startDay: 1, endMonth
   return { from: toStr(start), to: toStr(now) };
 }
 
+let REPORT_CO: any = { company_trading_name: 'Netevo' };
+
 async function sendEmail(to, subject, htmlBody) {
   const resendKey = Deno.env.get('RESEND_API_KEY');
   const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'reports@netevo.co.uk';
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: fromEmail, to, subject, html: htmlBody }),
+    body: JSON.stringify({ from: companyFrom(REPORT_CO, fromEmail), to, subject, html: htmlBody }),
   });
   if (!res.ok) {
     const err = await res.text();
@@ -91,6 +94,7 @@ async function sendEmail(to, subject, htmlBody) {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    REPORT_CO = await companyFor(base44);
 
     // When called from a scheduled automation there is no user session.
     // Allow service-role invocations (no auth header) as well as admin users.

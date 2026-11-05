@@ -188,7 +188,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from: `${companyName} <${fromEmail}>`,
         to: [email_to],
-        subject: `Account Statement — ${client.company_name}`,
+        subject: `Account Statement — ${client.company_name || [client.first_name, client.last_name].filter(Boolean).join(' ')}`,
         html,
         ...(attachment_urls?.length ? { attachments: await Promise.all(attachment_urls.filter(isSafeFetchUrl).map(async (url) => {
           const fileName = url.split("/").pop()?.split("?")[0] || "attachment";

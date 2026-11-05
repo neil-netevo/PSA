@@ -1,0 +1,11 @@
+import { createClient } from "@base44/sdk";
+const BASE = process.env.BASE || "http://127.0.0.1:3999";
+const b = createClient({ appId: "clickit-support", serverUrl: BASE, appBaseUrl: BASE, requiresAuth: false });
+const { access_token } = await (await fetch(`${BASE}/api/apps/clickit-support/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: process.env.EMAIL, password: process.env.PASSWORD }) })).json();
+b.auth.setToken(access_token, false);
+const [client] = await b.entities.Client.filter({ email: "client-record@example.com" });
+const [ticket] = await b.entities.Ticket.filter({ client_id: client.id });
+const r = await b.functions.invoke("sendTicketStatusNotification", { ticket_id: ticket.id, send_notification: "email", workflow_status: "booked_in", content: "Status update" });
+console.log(JSON.stringify(r.data));
+const s = await b.functions.invoke("sendStatementEmail", { client_id: client.id, email_to: "typed-statement@example.com" }).catch(e => ({ data: e.data || e.message }));
+console.log(JSON.stringify(s.data).slice(0, 200));

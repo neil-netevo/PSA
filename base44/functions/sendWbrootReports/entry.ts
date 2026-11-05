@@ -1,11 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor, companyLine } from '../../shared/company.ts';
+import { companyFrom } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const co = await companyFor(base44);
   const user = await base44.auth.me();
-  if (!user?.role !== 'admin') {
+  if (user?.role !== 'admin') {
     return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
   }
 
@@ -118,7 +119,7 @@ Deno.serve(async (req) => {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: Deno.env.get('RESEND_FROM_EMAIL'),
+            from: companyFrom(co),
             to: client.email,
             subject: `Security Report - ${client.company_name} - ${reportDate}`,
             html: htmlBody,

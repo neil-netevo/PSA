@@ -953,9 +953,14 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
          await base44.entities.Ticket.update(ticketId, { parts_approval_requested: true, parts_approval_requested_date: new Date().toISOString() });
        }
      } else if ((noteType === "email" || (noteType === "parts_approval" && approvalChannel === "email")) && recipient.address) {
-       const r = await base44.functions.invoke("sendTicketEmail", { to: recipient.address, subject: emailSubject, body: savedContent, ticket_id: ticketId, attachment_urls: attachments.map(a => a.url) });
-       await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
-       note.send_status = r.data?.error ? "failed" : "sent";
+       const r = await base44.functions.invoke("sendTicketEmail", { to: recipient.address, subject: emailSubject, body: savedContent, ticket_id: ticketId, attachment_urls: attachments.map(a => a.url) })
+         .catch((e) => ({ data: { error: e?.response?.data?.error || e?.message || "Send failed" } }));
+       // Quiet hours: the email is held and sent when they end, not now.
+       const st = r.data?.error ? "failed" : r.data?.queued ? "queued" : "sent";
+       await base44.entities.TicketNote.update(note.id, { send_status: st, send_error: r.data?.error || (r.data?.queued ? `Quiet hours: will send ${new Date(r.data.send_after).toLocaleString("en-GB")}` : undefined) });
+       note.send_status = st;
+       if (r.data?.error) alert(`Email to ${recipient.address} failed: ${r.data.error}`);
+       else if (r.data?.queued) alert(`Quiet hours are on, so this email to ${recipient.address} will be sent at ${new Date(r.data.send_after).toLocaleString("en-GB")}.`);
        if (noteType === "parts_approval" && !r.data?.error) {
          await base44.entities.Ticket.update(ticketId, { parts_approval_requested: true, parts_approval_requested_date: new Date().toISOString() });
        }
@@ -1198,6 +1203,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                           <span className="text-xs text-muted-foreground">{new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
                           {note.send_status === "sent" && <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />}
                           {note.send_status === "failed" && <span className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{note.send_error || "Failed"}</span>}
+                          {note.send_status === "queued" && <span className="text-xs text-amber-600 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{note.send_error || "Held for quiet hours"}</span>}
                         </div>
                         <button onClick={async () => { await base44.entities.TicketNote.delete(note.id); setNotes(prev => { const updated = prev.filter(n => n.id !== note.id); if (onNotesCountChange) onNotesCountChange(updated.length); return updated; }); }}
                           className="text-muted-foreground hover:text-red-500 transition-colors">
