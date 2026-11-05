@@ -17,6 +17,7 @@ import { invokeLLM, transcribe } from "./lib/llm.ts";
 import { sendEmail, sendInvite, sendReset } from "./lib/email.ts";
 import * as A from "./lib/agents.ts";
 import { errorResponse, HttpError, json, readBody } from "./lib/util.ts";
+import "./lib/selffetch.ts";
 
 await migrate();
 await E.loadEntities();

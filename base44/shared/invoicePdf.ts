@@ -62,21 +62,32 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
     company.company_vat_number ? `VAT No. ${company.company_vat_number}` : '',
   ].filter(Boolean).join(' | ');
 
-  // ── Logo ──
+  const contactLine = [company.company_phone, company.company_email, company.company_website]
+    .filter(Boolean).join('  |  ');
+
+  // ── Logo (kept in proportion, max 45 x 20 mm) ──
+  let logoH = 0;
   const logo = company.company_logo_url ? await fetchImageAsBase64(company.company_logo_url) : null;
   if (logo) {
     try {
       const fmt = logo.mime.includes('png') ? 'PNG' : 'JPEG';
-      doc.addImage(logo.dataUrl, fmt, margin, y, 38, 16);
+      const props = doc.getImageProperties(logo.dataUrl);
+      const ratio = props.width / props.height || 1;
+      let h = 20, w = h * ratio;
+      if (w > 45) { w = 45; h = w / ratio; }
+      doc.addImage(logo.dataUrl, fmt, margin, y - 6, w, h);
+      logoH = h;
     } catch (_) {}
   }
 
-  // ── Company block (left) ──
+  // ── Company block (left), under the logo ──
+  let cy = y - 6 + (logoH ? logoH + 5 : 4);
   doc.setFontSize(11).setFont(undefined, 'bold').setTextColor(0, 0, 0);
-  doc.text(companyName, margin, y + 21);
+  doc.text(companyName, margin, cy); cy += 5;
   doc.setFont(undefined, 'normal').setFontSize(8).setTextColor(80, 80, 80);
-  doc.text(companyAddress, margin, y + 26);
-  if (regLine) doc.text(regLine, margin, y + 30);
+  if (companyAddress) { doc.text(companyAddress, margin, cy); cy += 4; }
+  if (contactLine) { doc.text(contactLine, margin, cy); cy += 4; }
+  if (regLine) { doc.text(regLine, margin, cy); cy += 4; }
 
   // ── Invoice title block (right) ──
   doc.setFontSize(22).setFont(undefined, 'bold').setTextColor(30, 64, 175);
@@ -88,7 +99,7 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
   doc.text(`Due: ${inv.due_date || ''}`, pageW - margin, y + 18, { align: 'right' });
   if (inv.client_po_ref) doc.text(`PO Ref: ${inv.client_po_ref}`, pageW - margin, y + 23, { align: 'right' });
 
-  y += 36;
+  y = Math.max(y + 36, cy + 3);
   doc.setDrawColor(50, 50, 50).setLineWidth(0.5).line(margin, y, pageW - margin, y);
   y += 6;
 

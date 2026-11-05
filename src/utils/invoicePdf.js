@@ -7,6 +7,11 @@ import { companyFor } from "@/lib/company";
 async function fetchImageAsBase64(url) {
   if (!url) return null;
   try {
+    // Our own uploads: load from this site whatever address they were saved under.
+    try {
+      const u = new URL(url, window.location.origin);
+      if (u.pathname.startsWith("/files/")) url = window.location.origin + u.pathname + u.search;
+    } catch { /* not a URL; use as is */ }
     // Use a proxy-style fetch with no-cors would give opaque response, so we test with cors mode
     const response = await fetch(url, { mode: 'cors' });
     if (!response.ok) return null;
@@ -84,12 +89,15 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
 
         <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 30px;">
           <div style="flex: 1;">
-            ${logoBase64 ? `<img src="${logoBase64}" style="height: 120px; margin-bottom: 15px;" />` : ""}
+            ${logoBase64 ? `<img src="${logoBase64}" style="max-height: 120px; max-width: 320px; margin-bottom: 15px;" />` : ""}
             <div class="company-info">
-              <strong style="font-size: 20px;">${companyName}</strong><br>
-              ${companyAddress}<br><br>
-              ${companyReg ? `REG No. ${companyReg}<br>` : ""}
-              ${companyVat ? `VAT No. ${companyVat}` : ""}
+              <strong style="font-size: 22px;">${companyName}</strong><br>
+              ${companyAddress ? `${companyAddress}<br>` : ""}
+              ${company.company_phone ? `Tel: ${company.company_phone}<br>` : ""}
+              ${company.company_email ? `Email: ${company.company_email}<br>` : ""}
+              ${company.company_website ? `Web: ${company.company_website}<br>` : ""}
+              ${companyReg ? `<br>REG No. ${companyReg}<br>` : ""}
+              ${companyVat ? `${companyReg ? "" : "<br>"}VAT No. ${companyVat}` : ""}
             </div>
           </div>
           <div style="text-align: right;">

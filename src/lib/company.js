@@ -141,6 +141,7 @@ export function companyHeaderHtml(co, { regVat = true } = {}) {
     `<strong>${e(co.company_name)}</strong>`,
     ...co.address_lines.map(e),
     [co.company_phone, co.company_email].filter(Boolean).map(e).join(" · "),
+    co.company_website ? e(co.company_website) : "",
     regVat && co.company_reg_number ? `REG No. ${e(co.company_reg_number)}` : "",
     regVat && co.company_vat_number ? `VAT No. ${e(co.company_vat_number)}` : "",
   ].filter(Boolean).join("<br>");
