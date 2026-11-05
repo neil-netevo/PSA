@@ -3,6 +3,13 @@ const env = (k: string, d = "") => (Deno.env.get(k) ?? d).trim();
 
 const ROOT = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 
+// A .env saved with Windows line endings leaves a hidden "\r" on every value, which breaks
+// API keys in request headers. Strip it (and stray spaces) from all settings.
+for (const [k, v] of Object.entries(Deno.env.toObject())) {
+  const clean = v.replace(/[\r\n]+$/g, "").trim();
+  if (clean !== v) Deno.env.set(k, clean);
+}
+
 export const config = {
   port: Number(env("PORT", "3000")),
   databaseUrl: env("DATABASE_URL", "postgres://psa:psa@db:5432/psa"),
