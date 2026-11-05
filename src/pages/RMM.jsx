@@ -26,7 +26,7 @@ import { RefreshCw, ExternalLink, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 
-const DEFAULT_CONSOLE_URL = "https://nl-webconsole.netevo.com";
+const DEFAULT_CONSOLE_URL = "https://nl-webconsole.netevo.co.uk";
 
 export default function RMM() {
   const [view, setView] = useState("dashboard");

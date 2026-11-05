@@ -186,7 +186,7 @@ async function serveStatic(url: URL): Promise<Response> {
   return new Response(await Deno.readFile(`${config.distDir}/index.html`), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
 }
 
-// Hosts reachable from the internet (e.g. portal.netevo.com through a Cloudflare Tunnel) only
+// Hosts reachable from the internet (e.g. portal.netevo.co.uk through a Cloudflare Tunnel) only
 // get the customer pages, their functions, webhooks and public files. Staff screens and the
 // data API answer 404 there. Comma-separated, empty = no public host.
 const PUBLIC_HOSTS = new Set((Deno.env.get("PUBLIC_HOSTS") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));

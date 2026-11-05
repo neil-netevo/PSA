@@ -1,6 +1,6 @@
 // End-to-end check of the self-hosted server using the real @base44/sdk, the same way the
 // app uses it. Run from the repo root after `npm install`:
-//   BASE=https://psa.netevo.com APP_ID=clickit-support EMAIL=... PASSWORD=... node server/tests/smoke.mjs
+//   BASE=https://psa.netevo.co.uk APP_ID=clickit-support EMAIL=... PASSWORD=... node server/tests/smoke.mjs
 // It creates and then deletes a few test records.
 
 import { createClient } from "@base44/sdk";

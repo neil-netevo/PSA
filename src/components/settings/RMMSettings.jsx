@@ -20,7 +20,7 @@ export default function RMMSettings() {
   const [lastPoll, setLastPoll] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [polling, setPolling] = useState(false);
-  const [consoleUrl, setConsoleUrl] = useState("https://nl-webconsole.netevo.com");
+  const [consoleUrl, setConsoleUrl] = useState("https://nl-webconsole.netevo.co.uk");
   const [savingConsoleUrl, setSavingConsoleUrl] = useState(false);
   const [testingApi, setTestingApi] = useState(false);
   const [apiTestResult, setApiTestResult] = useState(null);
@@ -161,7 +161,7 @@ export default function RMMSettings() {
           <Input
             value={consoleUrl}
             onChange={e => setConsoleUrl(e.target.value)}
-            placeholder="https://nl-webconsole.netevo.com"
+            placeholder="https://nl-webconsole.netevo.co.uk"
             className="flex-1"
           />
           <Button size="sm" onClick={saveConsoleUrl} disabled={savingConsoleUrl}>
