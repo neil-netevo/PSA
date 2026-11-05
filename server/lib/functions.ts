@@ -88,7 +88,14 @@ export async function invoke(name: string, caller: Caller, o: InvokeOptions = {}
   const t0 = performance.now();
   try {
     const res = await h(req);
-    log.info(`fn ${name} ${res.status} ${Math.round(performance.now() - t0)}ms${caller.user ? ` (${caller.user.email})` : ""}`);
+    const line = `fn ${name} ${res.status} ${Math.round(performance.now() - t0)}ms${caller.user ? ` (${caller.user.email})` : ""}`;
+    if (res.status >= 400) {
+      // Log why it failed (functions usually return {error: "..."}), without consuming the response.
+      const why = await res.clone().text().catch(() => "");
+      log.warn(`${line}: ${why.slice(0, 500)}`);
+    } else {
+      log.info(line);
+    }
     return res;
   } catch (e) {
     log.error(`fn ${name} threw after ${Math.round(performance.now() - t0)}ms:`, e);
