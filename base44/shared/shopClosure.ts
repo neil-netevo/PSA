@@ -1,3 +1,4 @@
+import { sendSms } from './sms.ts';
 // Shared logic for shop-closure tracking and AI auto-reply.
 // Used by receiveSMS and receiveInboundEmail to auto-reply to clients
 // asking about shop visits or collections during a closure period.
@@ -131,22 +132,9 @@ export async function detectShopVisitIntent(base44: any, message: string): Promi
 }
 
 async function sendSMS(to: string, body: string): Promise<boolean> {
-  const sid = Deno.env.get("TWILIO_ACCOUNT_SID");
-  const token = Deno.env.get("TWILIO_AUTH_TOKEN");
-  const from = Deno.env.get("TWILIO_PHONE_NUMBER");
-  if (!sid || !token || !from) return false;
-  try {
-    const creds = btoa(`${sid}:${token}`);
-    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-      method: "POST",
-      headers: { Authorization: `Basic ${creds}`, "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ To: to, From: from, Body: body }),
-    });
-    return res.ok;
-  } catch (e) {
-    console.warn("[shopClosure] SMS send failed:", e.message);
-    return false;
-  }
+  const r = await sendSms(to, body);
+  if (!r.results[0]?.ok) console.warn("[shopClosure] SMS send failed:", r.results[0]?.error);
+  return !!r.results[0]?.ok;
 }
 
 // Orchestrates auto-reply: detect intent → check closure → send reply via SMS and/or email.

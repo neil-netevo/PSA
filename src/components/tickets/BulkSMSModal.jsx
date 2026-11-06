@@ -65,6 +65,7 @@ export default function BulkSMSModal({ tickets, clients, onClose }) {
       const r = sendable[i];
       try {
         const invokeRes = await base44.functions.invoke("sendTicketSMS", {
+          bulk: true,
           to: r.phone,
           message: message.trim(),
           ticket_id: r.ticket_id,

@@ -342,6 +342,7 @@ export default function TicketComms({ ticketId, ticket, client, onSendNote, onPe
                     <span className="text-xs text-muted-foreground">·</span>
                     <span className="text-xs text-muted-foreground">{new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
                     {note.send_status === "sent" && <CheckCircle className="h-3.5 w-3.5 text-green-600" />}
+                    {note.send_status === "delivered" && <span title="Delivered" className="flex"><CheckCircle className="h-3.5 w-3.5 text-green-600" /><CheckCircle className="h-3.5 w-3.5 text-green-600 -ml-2" /></span>}
                     {note.send_status === "failed" && (
                       <span className="flex items-center gap-1 text-xs text-red-600">
                         <AlertCircle className="h-3.5 w-3.5" /> {note.send_error || "Failed"}

@@ -21,6 +21,7 @@ import { Bell } from "lucide-react";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
 import { useToast } from "@/components/ui/use-toast";
 import { useCompany } from "@/lib/company";
+import { useClickToCall } from "@/lib/clickToCall";
 
 const defaultNavItems = [
   { path: "/", icon: LayoutDashboard, label: "Dashboard", moduleKey: "dashboard" },
@@ -71,6 +72,7 @@ export default function AppLayout() {
   const co = useCompany();
   useTillMode(); // Applies till-mode CSS class to body when enabled
   const { toast } = useToast();
+  useClickToCall(toast);   // tel: links ring out from the business mobile when it is set up
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = localStorage.getItem("sidebarWidth");

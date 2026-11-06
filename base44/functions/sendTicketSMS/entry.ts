@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { sendSms } from '../../shared/sms.ts';
 
 function replacePlaceholders(text, vars) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] || '');
@@ -11,7 +12,7 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const { to: providedTo, message, ticket_id, note_id, client_id, invoice_id, _skip_quiet_hours } = await req.json();
+  const { to: providedTo, message, ticket_id, note_id, client_id, invoice_id, _skip_quiet_hours, bulk } = await req.json();
   // Normalise to an array of recipient numbers (string or string[] accepted)
   let to = Array.isArray(providedTo) ? providedTo.filter(Boolean) : providedTo;
 
@@ -157,7 +158,7 @@ Deno.serve(async (req) => {
           channel: "sms",
           send_after: sendAfter.toISOString(),
           status: "pending",
-          payload: { to, message: finalMessage, ticket_id, note_id, client_id, invoice_id },
+          payload: { to, message: finalMessage, ticket_id, note_id, client_id, invoice_id, bulk },
           queued_by: user?.email || 'system'
         });
         // Audit log — queued during quiet hours
@@ -175,29 +176,16 @@ Deno.serve(async (req) => {
     }
   }
 
-  const sid = Deno.env.get("TWILIO_ACCOUNT_SID");
-  const token = Deno.env.get("TWILIO_AUTH_TOKEN");
-  const from = Deno.env.get("TWILIO_PHONE_NUMBER");
+  // Sent from the business mobile (SMS Gateway) or Twilio — see shared/sms.ts.
+  const { provider, results } = await sendSms(toList, finalMessage, { bulk: !!bulk });
+  const sids = results.filter((r) => r.ok).map((r) => r.id || '');
+  const errors = results.filter((r) => !r.ok).map((r) => `${r.to}: ${r.error}`);
+  if (sids.length === 0) return Response.json({ success: false, error: errors.join("; ") || "SMS failed" });
 
-  if (!sid || !token || !from) {
-    return Response.json({ success: false, error: "Twilio credentials not configured. Add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER in Settings → Secrets." });
+  // Remember the gateway's message id so delivery / failure reports can update the note.
+  if (note_id && sids[0]) {
+    await base44.asServiceRole.entities.TicketNote.update(note_id, { sms_message_id: sids[0], sms_provider: provider }).catch(() => {});
   }
-
-  const creds = btoa(`${sid}:${token}`);
-  // Twilio accepts one To per request — send to each recipient in sequence.
-  const sids = [];
-  const errors = [];
-  for (const recipient of toList) {
-    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-      method: "POST",
-      headers: { "Authorization": `Basic ${creds}`, "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ To: recipient, From: from, Body: finalMessage })
-    });
-    const data = await res.json();
-    if (!res.ok) { errors.push(`${recipient}: ${data.message || "Twilio error"}`); }
-    else { sids.push(data.sid); }
-  }
-  if (sids.length === 0) return Response.json({ success: false, error: errors.join("; ") || "Twilio error" });
 
   // Auto-log to ClientCommsLog
   const logClientId = client_id || null;
@@ -212,7 +200,7 @@ Deno.serve(async (req) => {
         sent_at: new Date().toISOString(),
         related_entity_type: ticket_id ? "Ticket" : "None",
         related_entity_id: ticket_id || "",
-        sent_by: user.full_name || user.email,
+        sent_by: user?.full_name || user?.email || 'system',
         source: "Auto - SMS",
       });
     } catch (e) {
@@ -243,5 +231,5 @@ Deno.serve(async (req) => {
     } catch (_) {}
   }
 
-  return Response.json({ success: true, sid: sids[0], sids, sent_count: sids.length, errors: errors.length ? errors : undefined });
+  return Response.json({ success: true, provider, sid: sids[0], sids, sent_count: sids.length, errors: errors.length ? errors : undefined });
 });

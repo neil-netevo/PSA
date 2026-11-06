@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 import { companyFor, companyLine } from '../../shared/company.ts';
+import { sendSms } from '../../shared/sms.ts';
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -60,22 +61,8 @@ Deno.serve(async (req) => {
 
   // SMS
   if ((channel === 'sms' || channel === 'both') && clientRecord?.mobile) {
-    const accountSid = Deno.env.get('TWILIO_ACCOUNT_SID');
-    const authToken = Deno.env.get('TWILIO_AUTH_TOKEN');
-    const fromNumber = Deno.env.get('TWILIO_PHONE_NUMBER');
-    const toNumber = clientRecord.mobile.replace(/\s/g, '');
-    const twilioRes = await fetch(
-      `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Basic ' + btoa(`${accountSid}:${authToken}`),
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({ From: fromNumber, To: toNumber, Body: smsBody }),
-      }
-    );
-    results.sms = twilioRes.ok ? 'sent' : 'failed';
+    const sms = await sendSms(clientRecord.mobile, smsBody);
+    results.sms = sms.results[0]?.ok ? 'sent' : 'failed';
   }
 
   // Email

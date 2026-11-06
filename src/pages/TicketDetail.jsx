@@ -946,9 +946,12 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
      const note = await base44.entities.TicketNote.create(noteData);
      
      if ((noteType === "sms" || (noteType === "parts_approval" && approvalChannel === "sms")) && recipient.address) {
-       const r = await base44.functions.invoke("sendTicketSMS", { to: recipient.address, message: savedContent, ticket_id: ticketId });
-       await base44.entities.TicketNote.update(note.id, { send_status: r.data?.error ? "failed" : "sent", send_error: r.data?.error });
-       note.send_status = r.data?.error ? "failed" : "sent";
+       const r = await base44.functions.invoke("sendTicketSMS", { to: recipient.address, message: savedContent, ticket_id: ticketId, note_id: note.id })
+         .catch((e) => ({ data: { error: e?.response?.data?.error || e?.message || "Send failed" } }));
+       const smsSt = r.data?.error ? "failed" : r.data?.queued ? "queued" : "sent";
+       await base44.entities.TicketNote.update(note.id, { send_status: smsSt, send_error: r.data?.error || (r.data?.queued ? `Quiet hours: will send ${new Date(r.data.send_after).toLocaleString("en-GB")}` : undefined) });
+       note.send_status = smsSt;
+       if (r.data?.error) alert(`Text to ${recipient.address} failed: ${r.data.error}`);
        if (noteType === "parts_approval" && !r.data?.error) {
          await base44.entities.Ticket.update(ticketId, { parts_approval_requested: true, parts_approval_requested_date: new Date().toISOString() });
        }
@@ -1202,6 +1205,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                           <span className="text-xs font-medium text-foreground">{note.author_name}</span>
                           <span className="text-xs text-muted-foreground">{new Date(note.created_date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
                           {note.send_status === "sent" && <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />}
+                          {note.send_status === "delivered" && <span className="text-xs text-green-600 flex items-center gap-1" title="Delivered to the customer's phone"><CheckCircle2 className="h-3.5 w-3.5" /><CheckCircle2 className="h-3.5 w-3.5 -ml-2" /></span>}
                           {note.send_status === "failed" && <span className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{note.send_error || "Failed"}</span>}
                           {note.send_status === "queued" && <span className="text-xs text-amber-600 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{note.send_error || "Held for quiet hours"}</span>}
                         </div>

@@ -133,6 +133,22 @@ docker compose exec db psql -U psa -d psa -c "select entity, id, left(data::text
   and data->>'category' is distinct from 'company_legacy' and data::text ~* 'click ?it|brook square'"
 ```
 
+## Business mobile (texts and calls on the EE number)
+
+The Android business phone sends and receives the PSA's texts and reports calls, so
+customers only ever deal with one number. Set up in **Settings → Mobile Phone**:
+
+- **SMS Gateway for Android** (cloud mode) sends texts from the SIM and posts incoming
+  texts and delivery reports to `/functions/receiveSMS`. Login goes in `.env` as
+  `SMS_GATEWAY_USERNAME` / `SMS_GATEWAY_PASSWORD`; **Connect phone** registers the webhooks.
+- **MacroDroid** reports calls to `/functions/incomingCall?action=phone&event=ringing|outgoing|missed`
+  (pop-up, call log, missed-call alert) and dials numbers clicked in the PSA
+  (`MACRODROID_DIAL_URL`).
+- The phone reaches the PSA over **Tailscale**, so nothing is opened to the internet.
+- Bulk texts use Twilio when it's set up (`SMS_BULK_PROVIDER`), otherwise the phone.
+
+Test against a mock gateway: `server/tests/phone.mjs`.
+
 ## Updating
 
 ```bash

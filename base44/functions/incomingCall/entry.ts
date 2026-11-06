@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     }
   } catch {}
 
-  const action = body.action || url.searchParams.get("action") || "incoming";
+  let action = body.action || url.searchParams.get("action") || "incoming";
   const hasCallerParam = url.searchParams.has("cli") || url.searchParams.has("from") || url.searchParams.has("number") || !!body.cli || !!body.from || !!body.number;
 
   // ── Auth: webhook actions require shared secret; outbound/simulate are frontend-initiated;
@@ -48,6 +48,56 @@ Deno.serve(async (req) => {
     if (!webhookSecret) return Response.json({ error: 'Webhook secret not configured' }, { status: 403 });
     const provided = url.searchParams.get('secret') || '';
     if (provided !== webhookSecret) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // ── Business mobile (MacroDroid on the Android phone) ──────────────────────
+  // GET ?secret=…&action=phone&event=ringing|outgoing|missed&number=…
+  if (action === "phone") {
+    const event = (body.event || url.searchParams.get("event") || "ringing").toLowerCase();
+    const number = String(body.number || url.searchParams.get("number") || "").replace(/[\s\-()]/g, "");
+    if (!number || /^(private|unknown|withheld|anonymous)/i.test(number)) {
+      if (event === "ringing") {
+        await base44.asServiceRole.entities.ClientCommsLog.create({
+          channel: "Phone Call", direction: "Inbound", subject: "Inbound call from a withheld number",
+          body: "Caller withheld their number.", sent_at: new Date().toISOString(),
+          contact_name: "Withheld", source: "Auto - Phone",
+        }).catch(() => {});
+      }
+      return Response.json({ ok: true, withheld: true });
+    }
+    if (event === "ringing") {
+      action = "incoming";                 // same pop-up and log as the old phone system
+    } else {
+      const norm = (n) => { let d = String(n).replace(/\D/g, ""); if (d.startsWith("44") && d.length >= 12) d = "0" + d.slice(2); return d; };
+      const clients = await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => []);
+      const matched = clients.find((c) => [c.phone, c.mobile, c.home_phone, c.caller_id].some((f) => f && norm(f) === norm(number)));
+      const missed = event === "missed";
+      await base44.asServiceRole.entities.ClientCommsLog.create({
+        ...(matched ? { client_id: matched.id } : {}),
+        channel: "Phone Call",
+        direction: missed ? "Inbound" : "Outbound",
+        subject: missed ? `Missed call from ${number}` : `Outbound call to ${number}`,
+        body: missed ? `Missed call from ${number} on the business mobile.` : `Called ${number} from the business mobile.`,
+        sent_at: new Date().toISOString(),
+        contact_name: matched ? (matched.company_name || `${matched.first_name || ""} ${matched.last_name || ""}`.trim()) : `Unknown: ${number}`,
+        source: "Auto - Phone",
+      }).catch(() => {});
+      if (missed) {
+        const users = await base44.asServiceRole.entities.User.list().catch(() => []);
+        const who = matched ? (matched.company_name || `${matched.first_name || ""} ${matched.last_name || ""}`.trim()) : number;
+        await Promise.all(users.filter((u) => ["admin", "manager", "technician"].includes(u.role)).map((u) =>
+          base44.asServiceRole.entities.Notification.create({
+            user_email: u.email, type: "missed_call", title: `Missed call: ${who}`,
+            message: `${number} rang the business mobile.`, link: matched ? `/clients/${matched.id}` : "/notifications", is_read: false,
+          }).catch(() => {}))).catch(() => {});
+      } else {
+        // Don't pop up our own outgoing call.
+        const pending = await base44.asServiceRole.entities.CLIQueue.filter({ status: "pending" }).catch(() => []);
+        await Promise.all(pending.filter((q) => norm(q.from) === norm(number))
+          .map((q) => base44.asServiceRole.entities.CLIQueue.update(q.id, { status: "acknowledged" }).catch(() => {})));
+      }
+      return Response.json({ ok: true });
+    }
   }
 
   // ── Get webhook URL with embedded secret (admin-only, for CLISettings page) ──

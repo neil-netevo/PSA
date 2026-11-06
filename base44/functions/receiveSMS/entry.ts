@@ -1,6 +1,28 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { waitUntil } from "base44:runtime";
 import { handleShopClosureAutoReply } from "../../shared/shopClosure.ts";
+import { verifyGatewaySignature } from "../../shared/sms.ts";
+
+// Delivery reports from the phone: mark the ticket note as delivered / failed.
+async function recordDeliveryStatus(base44, event, p) {
+  const id = p.messageId;
+  if (!id) return;
+  const [note] = await base44.asServiceRole.entities.TicketNote.filter({ sms_message_id: id }).catch(() => []);
+  if (!note) return;
+  if (event === 'sms:failed') {
+    await base44.asServiceRole.entities.TicketNote.update(note.id, { send_status: 'failed', send_error: `Phone could not send: ${p.reason || 'unknown reason'}` }).catch(() => {});
+    const users = await base44.asServiceRole.entities.User.list().catch(() => []);
+    await Promise.all(users.filter((u) => ['admin', 'manager', 'technician'].includes(u.role)).map((u) =>
+      base44.asServiceRole.entities.Notification.create({
+        user_email: u.email, type: 'sms_failed', title: `SMS to ${p.recipient || 'customer'} failed`,
+        message: p.reason || 'The phone could not send this text.', link: `/tickets/${note.ticket_id}`, is_read: false,
+      }).catch(() => {}))).catch(() => {});
+  } else if (event === 'sms:delivered') {
+    await base44.asServiceRole.entities.TicketNote.update(note.id, { send_status: 'delivered', send_error: null }).catch(() => {});
+  } else if (event === 'sms:sent' && note.send_status !== 'delivered') {
+    await base44.asServiceRole.entities.TicketNote.update(note.id, { send_status: 'sent', send_error: null }).catch(() => {});
+  }
+}
 
 // Twilio webhook for inbound SMS replies.
 // Configure in Twilio console: Phone Numbers → Active Numbers → Messaging → Webhook URL
@@ -151,14 +173,18 @@ async function logSMSToClientComms(base44, from, body, fromNormalized) {
 }
 
 Deno.serve(async (req) => {
-  // Verify webhook secret to prevent forged SMS / parts approval
-  const webhookSecret = Deno.env.get('TWILIO_WEBHOOK_SECRET');
-  if (!webhookSecret) {
-    return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml" } });
-  }
-  const provided = new URL(req.url).searchParams.get('secret') || '';
-  if (provided !== webhookSecret) {
-    return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml" } });
+  // Two senders post here:
+  //  - Twilio (form-encoded From/Body), with ?secret=TWILIO_WEBHOOK_SECRET
+  //  - SMS Gateway for Android on the business mobile (JSON {event, payload}), with
+  //    ?secret=INBOUND_WEBHOOK_SECRET and/or a valid X-Signature (SMS_GATEWAY_SIGNING_KEY).
+  const url = new URL(req.url);
+  const raw = await req.text();
+  const provided = url.searchParams.get('secret') || '';
+  const secrets = [Deno.env.get('TWILIO_WEBHOOK_SECRET'), Deno.env.get('INBOUND_WEBHOOK_SECRET')].filter(Boolean);
+  const signed = await verifyGatewaySignature(raw, req.headers.get('x-signature'), req.headers.get('x-timestamp'));
+  if (!signed && !(provided && secrets.includes(provided))) {
+    console.warn('[receiveSMS] rejected: missing or wrong secret/signature');
+    return new Response("<Response></Response>", { status: 401, headers: { "Content-Type": "text/xml" } });
   }
 
   const base44 = createClientFromRequest(req);
@@ -166,14 +192,29 @@ Deno.serve(async (req) => {
   let from, body;
 
   const contentType = req.headers.get("content-type") || "";
-  if (contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data")) {
-    const formData = await req.formData();
-    from = formData.get("From");
-    body = formData.get("Body");
+  let json: any = null;
+  if (contentType.includes("application/x-www-form-urlencoded")) {
+    const fd = new URLSearchParams(raw);
+    from = fd.get("From");
+    body = fd.get("Body");
   } else {
-    const json = await req.json();
+    try { json = JSON.parse(raw); } catch { json = {}; }
     from = json.From;
     body = json.Body;
+  }
+
+  // SMS Gateway for Android events
+  if (json?.event) {
+    const p = json.payload || {};
+    if (json.event === 'sms:received') {
+      from = p.sender || p.phoneNumber;
+      body = p.message;
+    } else if (['sms:sent', 'sms:delivered', 'sms:failed'].includes(json.event)) {
+      await recordDeliveryStatus(base44, json.event, p);
+      return Response.json({ ok: true });
+    } else {
+      return Response.json({ ok: true });   // ping, app started, etc.
+    }
   }
 
   const twimlOk = new Response("<?xml version='1.0' encoding='UTF-8'?><Response></Response>", {
