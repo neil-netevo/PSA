@@ -13,7 +13,6 @@ import PaymentMethodsSettings from "@/components/settings/PaymentMethodsSettings
 import AuditLogManager from "@/components/settings/AuditLogManager";
 import UserProfileSettings from "@/components/settings/UserProfileSettings";
 import DeviceDatabaseSettings from "@/components/settings/DeviceDatabaseSettings";
-import CLISettings from "@/components/settings/CLISettings";
 import PhoneGatewaySettings from "@/components/settings/PhoneGatewaySettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
@@ -135,8 +134,7 @@ export default function Settings() {
     { key: "device_db", label: "Device Database", icon: Server },
     { key: "rmm_servers", label: "RMM Servers", icon: Server },
     { key: "audit_logs", label: "Audit Logs", icon: Bookmark },
-    { key: "mobile_phone", label: "Mobile Phone", icon: Phone },
-    { key: "cli", label: "CLI / Caller ID", icon: Phone },
+    { key: "cli", label: "Phone, SMS & Caller ID", icon: Phone },
     { key: "email_templates", label: "Email Templates", icon: Mail },
     { key: "sms_templates", label: "SMS Templates", icon: MessageSquare },
     { key: "rmm_templates", label: "RMM Templates", icon: Server },
@@ -277,12 +275,8 @@ export default function Settings() {
           <AuditLogManager />
         )}
 
-        {tab === "mobile_phone" && (
-          <PhoneGatewaySettings />
-        )}
-
         {tab === "cli" && (
-          <CLISettings />
+          <PhoneGatewaySettings />
         )}
 
         {tab === "email_templates" && (

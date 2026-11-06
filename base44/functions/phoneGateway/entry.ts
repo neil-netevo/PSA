@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { gatewayRequest, phoneConfigured, sendSms, smsProvider, toE164, twilioConfigured } from '../../shared/sms.ts';
 
-// Business mobile (Android) integration for Settings → Mobile Phone and click-to-call.
+// Business mobile (Android) integration for Settings → Phone, SMS & Caller ID and click-to-call.
 //   status            admin: what's configured + the URLs to put in the phone apps
 //   register_webhooks admin: point SMS Gateway's webhooks at this server
 //   test_sms          admin: send a test text

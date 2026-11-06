@@ -136,7 +136,7 @@ docker compose exec db psql -U psa -d psa -c "select entity, id, left(data::text
 ## Business mobile (texts and calls on the EE number)
 
 The Android business phone sends and receives the PSA's texts and reports calls, so
-customers only ever deal with one number. Set up in **Settings → Mobile Phone**:
+customers only ever deal with one number. Set up in **Settings → Phone, SMS & Caller ID**:
 
 - **SMS Gateway for Android** (cloud mode) sends texts from the SIM and posts incoming
   texts and delivery reports to `/functions/receiveSMS`. Login goes in `.env` as

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Smartphone, RefreshCw, Send, Link2, Copy, Check, X, AlertTriangle } from "lucide-react";
 
-// Settings → Mobile Phone: the business Android phone sends and receives the PSA's texts
+// Settings → Phone, SMS & Caller ID (replaces the old HiHi caller-ID page): the business Android phone sends and receives the PSA's texts
 // (SMS Gateway for Android) and reports calls (MacroDroid). Secrets live in .env; this
 // page shows what's set up, connects the phone's webhooks and sends a test text.
 
@@ -43,6 +43,7 @@ export default function PhoneGatewaySettings() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [testTo, setTestTo] = useState("");
+  const [testCaller, setTestCaller] = useState("");
 
   const load = async () => {
     setLoading(true); setError(null);
@@ -79,6 +80,15 @@ export default function PhoneGatewaySettings() {
     setBusy(false);
   };
 
+  const testPopup = async () => {
+    setBusy(true); setResult(null);
+    try {
+      await base44.functions.invoke("incomingCall", { action: "simulate", from: testCaller.trim() });
+      setResult({ ok: true, text: `Pretend call from ${testCaller.trim()} sent: the caller pop-up should appear in a few seconds.` });
+    } catch (e) { setResult({ ok: false, text: e.message }); }
+    setBusy(false);
+  };
+
   if (loading) return <div className="text-sm text-muted-foreground p-4">Checking the phone set-up…</div>;
   if (error) return <div className="text-sm text-red-600 p-4">Couldn't load: {error}</div>;
   const s = status || {};
@@ -90,7 +100,7 @@ export default function PhoneGatewaySettings() {
   return (
     <div className="space-y-5 max-w-3xl">
       <div>
-        <h2 className="text-lg font-semibold flex items-center gap-2"><Smartphone className="h-5 w-5" /> Mobile Phone</h2>
+        <h2 className="text-lg font-semibold flex items-center gap-2"><Smartphone className="h-5 w-5" /> Phone, SMS &amp; Caller ID</h2>
         <p className="text-sm text-muted-foreground mt-1">
           Your Android business phone sends and receives the PSA's texts and tells the PSA about calls, so customers only
           ever see one number. Usernames, passwords and secrets go in <code>.env</code> on the server.
@@ -124,6 +134,16 @@ export default function PhoneGatewaySettings() {
         <div className="flex gap-2">
           <Input value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="Mobile number, e.g. 07700 900123" className="max-w-xs" />
           <Button onClick={testSms} disabled={busy || !testTo}><Send className="h-4 w-4 mr-1.5" /> Send test</Button>
+        </div>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Test the caller pop-up</p>
+        <p className="text-sm text-muted-foreground">Pretends a call is coming in from this number, without ringing anything.</p>
+        <div className="flex gap-2">
+          <Input value={testCaller} onChange={(e) => setTestCaller(e.target.value)} placeholder="A client's number" className="max-w-xs"
+            onKeyDown={(e) => e.key === "Enter" && testCaller.trim() && testPopup()} />
+          <Button variant="outline" onClick={testPopup} disabled={busy || !testCaller.trim()}>Simulate call</Button>
         </div>
       </div>
 
