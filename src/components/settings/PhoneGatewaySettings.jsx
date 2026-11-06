@@ -135,8 +135,8 @@ export default function PhoneGatewaySettings() {
         <div className="bg-card border border-border rounded-xl p-5 space-y-4">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">MacroDroid web addresses</p>
           <p className="text-sm text-muted-foreground">
-            Paste each into the matching MacroDroid macro's <em>HTTP Request</em> action, then add the
-            caller's number on the end using the magic text <code>[call_number]</code>.
+            Paste each into the matching MacroDroid macro's <em>HTTP Request</em> action. Then, with the
+            cursor at the very end, tap the <em>…</em> (Magic Text) button and pick <em>Call number</em>.
           </p>
           <CopyLine label="Incoming call (trigger: Call Incoming)" value={s.urls.call_ringing} />
           <CopyLine label="Outgoing call (trigger: Call Outgoing)" value={s.urls.call_outgoing} />
