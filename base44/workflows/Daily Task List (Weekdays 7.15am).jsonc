@@ -1,0 +1,33 @@
+{
+  "name": "Daily Task List (Weekdays 7:15am)",
+  "description": "Builds the dashboard's daily task list before the working day starts (AI-ranked when ANTHROPIC_API_KEY is set).",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "15 7 * * 1-5",
+      "one_time_date": null,
+      "timezone": "Europe/London",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": { "dsl": "1.0.0", "name": "daily_task_list", "version": "1.0", "namespace": "base44" },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": { "function_name": "dashboardInsights", "args": { "action": "generate_tasks" } },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

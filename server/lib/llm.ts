@@ -14,7 +14,8 @@ const b64 = (bytes: Uint8Array) => {
 };
 
 async function anthropic(body: any): Promise<any> {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+  const base = (Deno.env.get("ANTHROPIC_BASE_URL") || "https://api.anthropic.com").replace(/\/$/, "");
+  const r = await fetch(`${base}/v1/messages`, {
     method: "POST",
     headers: { "x-api-key": config.anthropicApiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify(body),

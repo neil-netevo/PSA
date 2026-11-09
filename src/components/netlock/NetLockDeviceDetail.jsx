@@ -49,8 +49,8 @@ function Meter({ label, value }) {
 }
 
 function History({ id }) {
-  const h = useLoad(() => base44.entities.DeviceMetricHistory.filter({ node_id: `nl_${id}` }, "-timestamp", 288)
-    .then((rows) => rows.slice().reverse().map((r) => ({ t: new Date(r.timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), cpu: r.cpu_usage, ram: r.ram_usage, disk: r.disk_usage }))), [id]);
+  const h = useLoad(() => base44.entities.DeviceMetricHistory.filter({ device_id: `nl_${id}` }, "-recorded_at", 288)
+    .then((rows) => rows.slice().reverse().map((r) => ({ t: new Date(r.recorded_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), cpu: r.cpu_percent, ram: r.ram_percent, disk: Math.max(0, ...(r.disk_usages || []).map((x) => x.percent || 0)) || null }))), [id]);
   if (h.loading || !h.data?.length) return null;
   return (
     <div>

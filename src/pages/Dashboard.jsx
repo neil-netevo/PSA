@@ -1,12 +1,14 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, TrendingUp, Zap, Activity, PhoneCall, RefreshCw, Server, Wifi, WifiOff, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package, Bug, FileText, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Ticket, Monitor, Users, Activity, PhoneCall, Server, BarChart2, Maximize2, Minimize2, Cpu, HardDrive, Thermometer, Shield, Database, Package, Bug, FileText, ShieldAlert } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import SecurityMetricsDashboard from "@/components/dashboard/SecurityMetricsDashboard";
 import DailyTaskList from "@/components/dashboard/DailyTaskList";
+import DashboardKpis from "@/components/dashboard/DashboardKpis";
+import AttentionPanel from "@/components/dashboard/AttentionPanel";
 import ActivityComparisonChart from "@/components/dashboard/ActivityComparisonChart";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from "recharts";
+import { XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from "recharts";
 import { Button } from "@/components/ui/button";
 
 export default function Dashboard() {
@@ -26,6 +28,23 @@ export default function Dashboard() {
   const [allAlerts, setAllAlerts] = useState([]);
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [insights, setInsights] = useState(null);
+  const [insightsLoading, setInsightsLoading] = useState(true);
+  const [insightsError, setInsightsError] = useState(null);
+  const loadInsights = async () => {
+    setInsightsLoading(true);
+    try {
+      const r = await base44.functions.invoke("dashboardInsights", { action: "overview" });
+      if (!r.data?.success) throw new Error(r.data?.error || "Couldn't check");
+      setInsights(r.data); setInsightsError(null);
+    } catch (e) { setInsightsError(e?.response?.data?.error || e.message); }
+    setInsightsLoading(false);
+  };
+  useEffect(() => {
+    loadInsights();
+    const t = setInterval(loadInsights, 5 * 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
   const [isCompactView, setIsCompactView] = useState(() => localStorage.getItem('dashboardCompactView') === 'true');
   const [expandedSections, setExpandedSections] = useState(() => {
     const saved = localStorage.getItem('dashboardExpandedSections');
@@ -287,42 +306,13 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* AI Daily Task List */}
-      <DailyTaskList
-        tickets={tickets}
-        alerts={alerts}
-        nodes={nodes}
-        clients={clients}
-        crmTasks={crmTasks}
-      />
+      {/* Headline figures */}
+      <DashboardKpis kpis={insights?.kpis} />
 
-      {/* KPI Cards with Quick Stats */}
-      <div className="space-y-4">
-        <div className={`grid gap-4 ${isCompactView ? 'grid-cols-2 lg:grid-cols-6' : 'grid-cols-2 lg:grid-cols-5'}`}>
-          {[
-            { label: "Open Tickets", value: openTickets, icon: Ticket, color: "blue", link: "/tickets", gradient: "from-blue-500/10 to-blue-500/5" },
-            { label: "Critical Alerts", value: criticalAlerts, icon: AlertTriangle, color: "red", link: "/rmm", gradient: "from-red-500/10 to-red-500/5" },
-            { label: "SLA Breached", value: slaBreached, icon: Clock, color: "orange", link: "/tickets", gradient: "from-orange-500/10 to-orange-500/5" },
-            { label: "Nodes Online", value: `${onlineNodes}/${nodes.length}`, icon: Monitor, color: "green", link: "/rmm", gradient: "from-green-500/10 to-green-500/5" },
-            { label: "Parts on Order", value: partsOnOrder, subtitle: `£${totalPartsCost.toFixed(2)}`, icon: Package, color: "purple", link: "/parts-orders", gradient: "from-purple-500/10 to-purple-500/5" },
-          ].map(({ label, value, subtitle, icon: Icon, color, link, gradient }) => (
-            <Link key={label} to={link}
-              className={`bg-gradient-to-br ${gradient} border border-border rounded-xl ${isCompactView ? 'p-2' : 'p-4'} hover:border-${color}-500 transition-colors`}>
-              <div className={`flex ${isCompactView ? 'flex-col items-center' : 'items-center justify-between'}`}>
-                <div className={isCompactView ? 'text-center' : ''}>
-                  <p className={`text-muted-foreground ${isCompactView ? 'text-xs' : 'text-xs'}`}>{label}</p>
-                  <p className={`${isCompactView ? 'text-xl' : 'text-3xl'} font-bold mt-1 text-${color === "orange" ? "orange" : color === "purple" ? "purple" : color}-500`}>{value}</p>
-                  {subtitle && <p className={`text-xs text-muted-foreground mt-0.5`}>{subtitle}</p>}
-                </div>
-                {!isCompactView && (
-                  <div className={`w-10 h-10 rounded-lg bg-${color === "orange" ? "orange" : color === "purple" ? "purple" : color}-500/20 flex items-center justify-center`}>
-                    <Icon className={`h-5 w-5 text-${color === "orange" ? "orange" : color === "purple" ? "purple" : color}-500`} />
-                  </div>
-                )}
-              </div>
-            </Link>
-          ))}
-        </div>
+      {/* What needs doing: rule-based warnings + today's task list */}
+      <div className="grid xl:grid-cols-2 gap-4 items-start">
+        <AttentionPanel items={insights?.items} loading={insightsLoading} error={insightsError} generatedAt={insights?.generated_at} onRefresh={loadInsights} />
+        <DailyTaskList />
       </div>
 
       {/* NIS2 Incidents Overview */}
@@ -500,44 +490,52 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* RMM Dashboard Mini */}
+      {/* RMM (live from NetLock) */}
       <div className="bg-card border border-border rounded-xl p-4">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-3">
           <h2 className={`${isCompactView ? 'text-sm' : 'text-base'} font-semibold text-foreground flex items-center gap-2`}>
-            <Server className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> RMM Overview
+            <Server className={isCompactView ? 'h-3 w-3' : 'h-4 w-4'} /> RMM
           </h2>
           <Link to="/rmm" className="text-xs text-blue-500 hover:underline">Open RMM →</Link>
         </div>
-        <div className={`grid gap-3 mb-4 ${isCompactView ? 'grid-cols-3 md:grid-cols-5' : 'grid-cols-2 md:grid-cols-4'}`}>
-          {rmmNodesByStatus.map(({ label, count, color }) => (
-            <Link key={label} to="/rmm"
-              className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-${color}-500/10 border border-${color}-500/20 hover:border-${color}-500 transition-colors text-center`}>
-              <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-${color}-500`}>{count}</p>
-              <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>{label}</p>
-            </Link>
-          ))}
-          <Link to="/rmm"
-            className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-red-500/10 border border-red-500/20 hover:border-red-500 transition-colors text-center`}>
-            <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-red-500`}>{criticalAlerts}</p>
-            <p className={`text-xs text-muted-foreground ${isCompactView ? 'mt-0.5' : 'mt-1'}`}>Alerts</p>
-          </Link>
-        </div>
-        {recentAlerts.length > 0 && (
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-muted-foreground mb-2">Recent Alerts</p>
-            {recentAlerts.map(a => (
-              <Link key={a.id} to="/rmm"
-                className={`flex items-center gap-3 p-2 rounded-lg bg-muted hover:bg-accent transition-colors border-l-4 ${a.severity === "Critical" ? "border-red-500" : "border-yellow-500"}`}>
-                <div className={`w-2 h-2 rounded-full flex-shrink-0 ${a.severity === "Critical" ? "bg-red-500" : a.severity === "Warning" ? "bg-yellow-500" : "bg-blue-500"}`} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-foreground truncate">{a.message}</p>
-                  <p className="text-xs text-muted-foreground">{a.alert_type}</p>
+        {!insights?.kpis?.rmm ? (
+          <p className="text-sm text-muted-foreground">{insights?.netlock?.configured === false ? "NetLock isn't set up." : insights?.netlock?.error ? `NetLock isn't answering: ${insights.netlock.error}` : "Loading…"}</p>
+        ) : (() => {
+          const r = insights.kpis.rmm;
+          const rmmItems = (insights.items || []).filter(i => i.group === "RMM").slice(0, 6);
+          const tiles = [
+            { label: "Online", value: `${r.online}/${r.devices}`, color: "green" },
+            { label: "Servers offline", value: r.servers_offline, color: r.servers_offline ? "red" : "green" },
+            { label: "Critical/high alerts", value: r.unread_critical, color: r.unread_critical ? "red" : "green" },
+            { label: "Reboot needed", value: r.reboot_required, color: r.reboot_required ? "yellow" : "green" },
+            { label: "Patch compliance", value: r.patch_compliance != null ? `${r.patch_compliance}%` : "—", color: r.patch_compliance != null && r.patch_compliance < 90 ? "yellow" : "green" },
+          ];
+          return (
+            <>
+              <div className="grid gap-3 mb-3 grid-cols-2 md:grid-cols-5">
+                {tiles.map(({ label, value, color }) => (
+                  <Link key={label} to="/rmm" className={`rounded-lg ${isCompactView ? 'p-2' : 'p-3'} bg-${color}-500/10 border border-${color}-500/20 hover:border-${color}-500 transition-colors text-center`}>
+                    <p className={`${isCompactView ? 'text-lg' : 'text-2xl'} font-bold text-${color}-500`}>{value}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{label}</p>
+                  </Link>
+                ))}
+              </div>
+              {rmmItems.length > 0 && (
+                <div className="space-y-1.5">
+                  {rmmItems.map(i => (
+                    <Link key={i.id} to="/rmm" className={`flex items-center gap-3 p-2 rounded-lg bg-muted hover:bg-accent transition-colors border-l-4 ${i.severity === "critical" ? "border-red-500" : i.severity === "high" ? "border-orange-500" : "border-yellow-500"}`}>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-foreground truncate">{i.title}</p>
+                        <p className="text-xs text-muted-foreground truncate">{i.client ? `${i.client} · ` : ""}{i.detail}</p>
+                      </div>
+                      <span className="text-[10px] uppercase font-semibold text-muted-foreground">{i.severity}</span>
+                    </Link>
+                  ))}
                 </div>
-                <span className={`px-2 py-0.5 rounded text-xs ${a.severity === "Critical" ? "bg-red-500/20 text-red-500" : "bg-yellow-500/20 text-yellow-600"}`}>{a.severity}</span>
-              </Link>
-            ))}
-          </div>
-        )}
+              )}
+            </>
+          );
+        })()}
       </div>
 
       {/* Security & Backup Overview */}

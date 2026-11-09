@@ -164,13 +164,13 @@ export async function pollNodes(b: Base44) {
       if (nodeById[nodeId]) { await svc(b).RMMNode.update(nodeById[nodeId].id, data); results.updated++; }
       else { await svc(b).RMMNode.create(data); results.created++; }
     } catch { results.errors++; }
-    if (d.online) metrics.push({ node_id: nodeId, timestamp: now, cpu_usage: d.cpuUsage ?? null, ram_usage: d.ramUsage ?? null, disk_usage: disk, online: true });
+    if (d.online) metrics.push({ device_id: nodeId, device_name: data.name, recorded_at: now, cpu_percent: d.cpuUsage ?? null, ram_percent: d.ramUsage ?? null, disk_usages: disk != null ? [{ drive: 'max', percent: disk }] : [] });
   }
   if (metrics.length) { try { await svc(b).DeviceMetricHistory.bulkCreate(metrics); } catch { /* best effort */ } }
   // Keep 14 days of history.
   try {
     const cutoff = new Date(Date.now() - 14 * 86400 * 1000).toISOString();
-    await svc(b).DeviceMetricHistory.deleteMany({ timestamp: { $lt: cutoff } });
+    await svc(b).DeviceMetricHistory.deleteMany({ recorded_at: { $lt: cutoff } });
   } catch { /* best effort */ }
   await setSetting(b, 'rmm_last_poll', now);
   return { success: true, polled_at: now, device_count: devices.length, results };
