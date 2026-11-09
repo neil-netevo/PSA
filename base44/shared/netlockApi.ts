@@ -1,190 +1,112 @@
 /**
- * NetLock RMM Public API shared client.
- * Used by both netlockRMM and netlockMySQL backend functions.
- * Auth: Bearer token created in NetLock Console → Settings → API tokens.
+ * NetLock RMM Public API client (https://<nl-backend>/v1), shared by the netlock function
+ * (the RMM pages), the sync/poll/alert functions and the managed-client report.
+ * .env: NETLOCK_RMM_URL=https://nl-backend.netevo.co.uk  NETLOCK_RMM_API_TOKEN=nlk_…
+ * (token from NetLock console → Settings → API tokens).
  */
 
 export function getApiConfig() {
-  const url = (Deno.env.get("NETLOCK_RMM_URL") || "").replace(/\/$/, "");
-  const token = Deno.env.get("NETLOCK_RMM_API_TOKEN");
+  const url = (Deno.env.get("NETLOCK_RMM_URL") || "").trim().replace(/\/$/, "").replace(/\/v1$/, "");
+  const token = (Deno.env.get("NETLOCK_RMM_API_TOKEN") || "").trim();
   return { url, token };
 }
 
-export async function apiGet(path: string, token: string) {
-  const { url } = getApiConfig();
-  const res = await fetch(`${url}${path}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`API ${res.status} on ${path}: ${detail.slice(0, 300)}`);
+/** An error from the NetLock API, with its problem-details code (e.g. device_offline). */
+export class NetLockApiError extends Error {
+  status: number; code: string; detail: string;
+  constructor(status: number, path: string, body: any) {
+    const detail = typeof body === "string" ? body : (body?.detail || body?.title || JSON.stringify(body));
+    super(`NetLock ${status}${body?.code ? ` ${body.code}` : ""} on ${path}: ${String(detail).slice(0, 300)}`);
+    this.status = status; this.code = body?.code || ""; this.detail = String(detail || "");
   }
-  return res.json();
 }
 
-export async function apiPost(path: string, token: string, body: any = {}) {
-  const { url } = getApiConfig();
-  const res = await fetch(`${url}${path}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`API ${res.status} on ${path}: ${detail.slice(0, 300)}`);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * One request to the NetLock Public API (https://<backend>/v1/...).
+ * Retries rate limits (429, honouring Retry-After) and brief server errors.
+ * POST actions get an Idempotency-Key so a retry never runs a command twice.
+ */
+export async function apiRequest(method: string, path: string, token?: string, body?: any, opts: { idempotencyKey?: string } = {}) {
+  const { url, token: envToken } = getApiConfig();
+  const tok = token || envToken;
+  if (!url) throw new Error("NETLOCK_RMM_URL is not set.");
+  if (!tok) throw new Error("NETLOCK_RMM_API_TOKEN is not set.");
+  const headers: Record<string, string> = { Authorization: `Bearer ${tok}`, Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (method === "POST") headers["Idempotency-Key"] = opts.idempotencyKey || crypto.randomUUID();
+  for (let attempt = 0; ; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(`${url}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch (e) {
+      if (attempt < 2) { await sleep(1000 * (attempt + 1)); continue; }
+      throw new Error(`NetLock unreachable at ${url}: ${(e as Error).message}`);
+    }
+    if ((res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) && attempt < 3) {
+      const ra = Number(res.headers.get("retry-after")) || (attempt + 1) * 2;
+      await sleep(Math.min(ra, 30) * 1000);
+      continue;
+    }
+    const text = await res.text().catch(() => "");
+    let data: any = null;
+    if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+    if (!res.ok) throw new NetLockApiError(res.status, path, data);
+    return data ?? { success: true };
   }
-  return res.json();
 }
 
-export async function apiPatch(path: string, token: string, body: any = {}) {
-  const { url } = getApiConfig();
-  const res = await fetch(`${url}${path}`, {
-    method: "PATCH",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`API ${res.status} on ${path}: ${detail.slice(0, 300)}`);
-  }
-  return res.json();
+export const apiGet = (path: string, token?: string) => apiRequest("GET", path, token);
+export const apiPost = (path: string, token?: string, body: any = {}, opts: { idempotencyKey?: string } = {}) => apiRequest("POST", path, token, body, opts);
+export const apiPatch = (path: string, token?: string, body: any = {}) => apiRequest("PATCH", path, token, body);
+export const apiPut = (path: string, token?: string, body: any = {}) => apiRequest("PUT", path, token, body);
+export const apiDelete = (path: string, token?: string) => apiRequest("DELETE", path, token);
+
+function withParam(path: string, key: string, value: string | number) {
+  const [base, qs = ""] = path.split("?");
+  const p = new URLSearchParams(qs);
+  p.set(key, String(value));
+  return `${base}?${p.toString()}`;
 }
 
-export async function apiDelete(path: string, token: string) {
-  const { url } = getApiConfig();
-  const res = await fetch(`${url}${path}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`API ${res.status} on ${path}: ${detail.slice(0, 300)}`);
+/** NetLock sends platform in lower case (windows); the PSA's screens use Windows / Linux / MacOS. */
+export function platformName(p: any): string {
+  const v = String(p || "").toLowerCase();
+  return v === "windows" ? "Windows" : v === "linux" ? "Linux" : v === "macos" ? "MacOS" : v === "android" ? "Android" : v === "ios" ? "iOS" : String(p || "");
+}
+
+/**
+ * Every item of a list endpoint. Handles both kinds of NetLock list:
+ * page-numbered ({items, page, totalPages, hasMore}) and cursor ({items, nextCursor, hasMore}).
+ * maxItems stops early on very large lists.
+ */
+export async function apiGetAll(path: string, token?: string, maxItems = 5000): Promise<any[]> {
+  const out: any[] = [];
+  let first = await apiGet(withParam(path, "pageSize", 100), token);
+  out.push(...toArray(first));
+  if (first?.nextCursor !== undefined) {
+    let cursor = first.nextCursor;
+    while (cursor && first?.hasMore !== false && out.length < maxItems) {
+      first = await apiGet(withParam(withParam(path, "pageSize", 100), "cursor", cursor), token);
+      out.push(...toArray(first));
+      cursor = first?.nextCursor;
+    }
+  } else {
+    let page = 1;
+    while (first?.hasMore && out.length < maxItems) {
+      page++;
+      first = await apiGet(withParam(withParam(path, "pageSize", 100), "page", page), token);
+      const items = toArray(first);
+      if (!items.length) break;
+      out.push(...items);
+    }
   }
-  // DELETE may return empty body
-  const text = await res.text().catch(() => "");
-  if (!text) return { success: true };
-  try { return JSON.parse(text); } catch { return { success: true }; }
+  return out.slice(0, maxItems);
 }
 
 export function toArray(data: any): any[] {
   if (Array.isArray(data)) return data;
   if (!data) return [];
   return data.items || data.data || data.results || data.values || [];
-}
-
-/**
- * Map a REST API device (camelCase) to the MySQL-style shape (snake_case)
- * that the frontend components expect.
- */
-export function mapDevice(d: any) {
-  return {
-    id: d.id,
-    device_name: d.deviceName || d.label || "",
-    tenant_id: d.tenantId,
-    tenant_name: d.tenantName || "",
-    location_id: d.locationId,
-    location_name: d.locationName || "",
-    group_id: d.groupId,
-    group_name: d.groupName || "",
-    platform: d.platform || "",
-    device_class: d.deviceClass,
-    agent_version: d.agentVersion || "",
-    last_access: d.lastAccess || "",
-    online: d.online ? 1 : 0,
-    authorized: d.authorized ? 1 : 0,
-    blacklisted: d.blacklisted ? 1 : 0,
-    synced: d.online ? 1 : 0,
-    operating_system: d.operatingSystem || "",
-    cpu_usage: d.cpuUsage,
-    ram_usage: d.ramUsage,
-    ip_address_internal: d.ipAddressInternal || "",
-    ip_address_external: d.ipAddressExternal || "",
-    hwid: d.serialNumber || "",
-    serial_number: d.serialNumber || "",
-    manufacturer: d.manufacturer || "",
-    model: d.model || "",
-    domain: d.domain || "",
-    architecture: d.architecture || "",
-    antivirus_solution: d.antivirusSolution || "",
-    firewall_status: d.firewallStatus || "",
-    cpu: d.cpu || "",
-    ram: d.ram || "",
-    gpu: d.gpu || "",
-    mainboard: d.mainboard || "",
-    tpm: d.tpm || "",
-    notes: d.notes || "",
-    last_active_user: d.lastActiveUser || "",
-    last_boot: d.lastBoot || "",
-    timezone: d.timezone || "",
-    update_pending: d.updatePending ? 1 : 0,
-    reboot_required: d.rebootRequired ? 1 : 0,
-    battery_level: d.batteryLevel,
-    custom_fields: d.customFields || {},
-    // Construct info object for compatibility with old MySQL-based frontend code
-    info: {
-      OperatingSystem: d.operatingSystem || "",
-      CpuUsage: d.cpuUsage,
-      RamUsage: d.ramUsage,
-      IpAddresses: d.ipAddressInternal ? [d.ipAddressInternal] : [],
-    },
-  };
-}
-
-/**
- * Map a REST API event to the MySQL-style shape.
- */
-export function mapEvent(ev: any) {
-  return {
-    id: ev.id,
-    device_id: ev.deviceId,
-    device_name: ev.deviceName || "",
-    tenant_id: ev.tenantId,
-    tenant_name: ev.tenantName || "",
-    location_id: ev.locationId,
-    location_name: ev.locationName || "",
-    date: ev.date || "",
-    severity: ev.severity || "",
-    severity_level: ev.severityLevel,
-    type: ev.type || "",
-    title: ev.title || "",
-    description: ev.description || "",
-    message: ev.description || ev.title || "",
-    read: ev.read ? 1 : 0,
-    hidden: ev.hidden ? 1 : 0,
-    reported_by: ev.reportedBy || "",
-  };
-}
-
-/**
- * Map a REST API tenant to the MySQL-style shape with name_decoded.
- */
-export function mapTenant(t: any) {
-  const displayName = (t.company && t.company.trim()) || (t.name && t.name.trim()) || `Tenant ${t.id}`;
-  return {
-    id: t.id,
-    guid: t.guid || "",
-    name: t.name || "",
-    name_decoded: displayName,
-    company: t.company || "",
-    description: t.description || "",
-    date: t.createdAt || "",
-    author: "",
-    pending_deletion: t.pendingDeletion || false,
-    pending_deletion_at: t.pendingDeletionAt || "",
-  };
-}
-
-/**
- * Map a REST API location to the MySQL-style shape.
- */
-export function mapLocation(l: any) {
-  return {
-    id: l.id,
-    tenant_id: l.tenantId,
-    guid: l.guid || "",
-    name: l.name || "",
-    description: l.description || "",
-    date: l.createdAt || "",
-    author: "",
-  };
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
+import { nlAll, toLegacyDevice } from "@/lib/netlock";
 import { Server, Search, Link, Unlink, CheckCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -29,8 +29,8 @@ export default function RMMDevicePicker({ value, onChange, asset, clientNetlockT
   const [autoSuggestion, setAutoSuggestion] = useState(null);
 
   useEffect(() => {
-    base44.functions.invoke("netlockMySQL", { action: "get_devices" }).then(res => {
-      const devs = res.data?.devices || [];
+    nlAll("/v1/devices").then(list => {
+      const devs = list.map(toLegacyDevice);
       setDevices(devs);
       setLoading(false);
       // Auto-suggest if no value set
@@ -38,7 +38,7 @@ export default function RMMDevicePicker({ value, onChange, asset, clientNetlockT
         const match = findBestMatch(devs, asset);
         if (match) setAutoSuggestion(match);
       }
-    });
+    }).catch(() => setLoading(false));
   }, []);
 
   const selectedDevice = devices.find(d => `nl_${d.id}` === value);

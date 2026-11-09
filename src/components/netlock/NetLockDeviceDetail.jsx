@@ -1,331 +1,420 @@
-import { useState, useEffect } from "react";
+// Device panel (RMM → Devices, Assets → RMM status): everything NetLock knows about one
+// device, plus the actions that can be taken on it.
+import { useEffect, useMemo, useState } from "react";
+import { X, RefreshCw, RotateCcw, Power, Zap, Terminal, ExternalLink, MoveRight, Download, Play, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { Monitor, X, Cpu, HardDrive, Network, Clock, ExternalLink, AlertTriangle, RefreshCw, Terminal, Shield, Activity, Info, Package } from "lucide-react";
-import DevicePerformanceView from "./DevicePerformanceView";
-import NetLockDeviceData from "@/components/assets/NetLockDeviceData";
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Tabs, Loading, ErrorNote, Empty, Table, SevBadge, OnlineDot, Pill, ConfirmButton, Result, Select, SearchBox, JsonView, useLoad,
+} from "@/components/rmm/rmmUi";
+import { RunScriptModal, MoveModal } from "@/components/rmm/RMMDevicesView";
+import {
+  nlGet, nlAll, nlPatch, runDeviceAction, actionIdOf, waitForAction, actionOutput, platformLabel, timeAgo, fmtDate, EVENT_TYPES,
+  DEFAULT_CONSOLE_URL, nlPost,
+} from "@/lib/netlock";
 
-const NETLOCK_URL = "https://nl-webconsole.netevo.co.uk";
-const TABS = ["System Info", "Hardware", "Storage", "Security", "Software", "Status", "Monitoring", "Scripts", "Patches"];
+function deviceIdOf(device) {
+  if (typeof device?.id === "number") return device.id;
+  const raw = String(device?.node_id || device?.rmm_node_id || device?.id || "");
+  const n = parseInt(raw.replace(/^nl_/, ""), 10);
+  return Number.isNaN(n) ? null : n;
+}
 
-export default function NetLockDeviceDetail({ device, onClose }) {
-  const [tab, setTab] = useState("System Info");
-  const [detail, setDetail] = useState(null);
-  const [monitoring, setMonitoring] = useState(null);
-  const [scripts, setScripts] = useState([]);
-  const [patches, setPatches] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [tabLoading, setTabLoading] = useState(false);
-  const [runningScript, setRunningScript] = useState(null);
-  const [installingPatches, setInstallingPatches] = useState(false);
-  const [selectedPatches, setSelectedPatches] = useState([]);
-  const [scriptResult, setScriptResult] = useState(null);
-
-  useEffect(() => {
-    if (!device) return;
-    loadSystemInfo();
-  }, [device?.id]);
-
-  useEffect(() => {
-    if (tab === "Monitoring" && !monitoring) loadMonitoring();
-    if (tab === "Scripts" && scripts.length === 0) loadScripts();
-    if (tab === "Patches" && patches.length === 0) loadPatches();
-  }, [tab]);
-
-  const loadSystemInfo = async () => {
-    setLoading(true);
-    const res = await base44.functions.invoke("netlockMySQL", { action: "get_device_detail", device_id: device.id });
-    setDetail(res.data);
-    setLoading(false);
-  };
-
-  const loadMonitoring = async () => {
-    setTabLoading(true);
-    try {
-      const res = await base44.functions.invoke("netlockRMM", { action: "get_monitoring", nodeId: device.id });
-      setMonitoring(res.data?.monitoring || {});
-    } catch (_) { setMonitoring({}); }
-    setTabLoading(false);
-  };
-
-  const loadScripts = async () => {
-    setTabLoading(true);
-    try {
-      const res = await base44.functions.invoke("netlockRMM", { action: "get_scripts" });
-      setScripts(res.data?.scripts || []);
-    } catch (_) { setScripts([]); }
-    setTabLoading(false);
-  };
-
-  const loadPatches = async () => {
-    setTabLoading(true);
-    try {
-      const res = await base44.functions.invoke("netlockRMM", { action: "get_patches", nodeId: device.id });
-      setPatches(res.data?.patches || []);
-    } catch (_) { setPatches([]); }
-    setTabLoading(false);
-  };
-
-  const runScript = async (scriptId) => {
-    setRunningScript(scriptId);
-    setScriptResult(null);
-    try {
-      const res = await base44.functions.invoke("netlockRMM", { action: "run_script", nodeId: device.id, scriptId });
-      setScriptResult(res.data?.result || { message: "Script queued" });
-    } catch (e) { setScriptResult({ error: e.message || "Script failed" }); }
-    setRunningScript(null);
-  };
-
-  const installPatches = async () => {
-    setInstallingPatches(true);
-    await base44.functions.invoke("netlockRMM", { action: "install_patches", nodeId: device.id, patchIds: selectedPatches });
-    setInstallingPatches(false);
-    setSelectedPatches([]);
-    loadPatches();
-  };
-
-  if (!device) return null;
-  const isOnline = device.online === 1;
-  const info = detail?.info || device.info || {};
-
+function Facts({ rows }) {
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-card border border-border rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col shadow-xl"
-        onClick={e => e.stopPropagation()}>
+    <dl className="grid grid-cols-[140px_1fr] gap-x-3 gap-y-1.5 text-sm">
+      {rows.filter(([, v]) => v !== undefined).map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-muted-foreground">{k}</dt>
+          <dd className="break-words">{v === null || v === "" ? "—" : v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className={`h-3 w-3 rounded-full ${isOnline ? "bg-green-500" : "bg-slate-300"}`} />
-            <Monitor className="h-5 w-5 text-muted-foreground" />
-            <div>
-              <h2 className="font-semibold">{device.device_name || `Device ${device.id}`}</h2>
-              <p className="text-xs text-muted-foreground">{device.tenant_name} · {device.platform}</p>
+function Meter({ label, value }) {
+  const v = Number(value);
+  const ok = Number.isFinite(v);
+  const tone = !ok ? "bg-muted" : v > 90 ? "bg-red-500" : v > 75 ? "bg-amber-500" : "bg-emerald-500";
+  return (
+    <div>
+      <div className="flex justify-between text-xs mb-1"><span className="text-muted-foreground">{label}</span><span>{ok ? `${v}%` : "—"}</span></div>
+      <div className="h-1.5 rounded bg-muted overflow-hidden"><div className={`h-full ${tone}`} style={{ width: `${ok ? Math.min(v, 100) : 0}%` }} /></div>
+    </div>
+  );
+}
+
+function History({ id }) {
+  const h = useLoad(() => base44.entities.DeviceMetricHistory.filter({ node_id: `nl_${id}` }, "-timestamp", 288)
+    .then((rows) => rows.slice().reverse().map((r) => ({ t: new Date(r.timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), cpu: r.cpu_usage, ram: r.ram_usage, disk: r.disk_usage }))), [id]);
+  if (h.loading || !h.data?.length) return null;
+  return (
+    <div>
+      <div className="text-xs font-medium text-muted-foreground mb-1">Recent load (PSA poll)</div>
+      <div className="h-32">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={h.data} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
+            <XAxis dataKey="t" tick={{ fontSize: 10 }} minTickGap={40} />
+            <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+            <Tooltip formatter={(v, n) => [`${v ?? "—"}%`, n.toUpperCase()]} />
+            <Line type="monotone" dataKey="cpu" stroke="#2563eb" dot={false} strokeWidth={1.5} />
+            <Line type="monotone" dataKey="ram" stroke="#16a34a" dot={false} strokeWidth={1.5} />
+            <Line type="monotone" dataKey="disk" stroke="#d97706" dot={false} strokeWidth={1.5} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function Overview({ d, onSaved }) {
+  const [label, setLabel] = useState(d.label || "");
+  const [notes, setNotes] = useState(d.notes || "");
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState(null);
+  const disks = useLoad(() => nlAll(`/v1/devices/${d.id}/inventory/disks`), [d.id]);
+  const save = async () => {
+    setSaving(true); setResult(null);
+    try { await nlPatch(`/v1/devices/${d.id}`, { label, notes }); setResult({ ok: true, text: "Saved to NetLock." }); onSaved?.(); }
+    catch (e) { setResult({ ok: false, text: e.message }); }
+    setSaving(false);
+  };
+  const a = d.automationState || {};
+  return (
+    <div className="grid lg:grid-cols-2 gap-5">
+      <div className="space-y-4">
+        <Facts rows={[
+          ["Operating system", d.operatingSystem], ["Platform", `${platformLabel(d.platform)} · ${d.architecture || ""}`],
+          ["Last user", d.lastActiveUser], ["Last boot", d.lastBoot], ["Last seen", d.online ? "Online now" : `${fmtDate(d.lastAccess)} (${timeAgo(d.lastAccess)})`],
+          ["Internal IP", d.ipAddressInternal], ["External IP", d.ipAddressExternal], ["MAC", d.macAddress], ["Domain", d.domain],
+          ["Time zone", d.timezone], ["Agent", d.agentVersion],
+          ["Policy", a.policyName ? `${a.policyName} (${a.policySource || "—"})` : "None"],
+          ["Authorised", d.authorized ? "Yes" : "No"],
+        ]} />
+      </div>
+      <div className="space-y-4">
+        {d.online && (
+          <div className="space-y-2">
+            <Meter label="CPU" value={d.cpuUsage} />
+            <Meter label="Memory" value={d.ramUsage} />
+          </div>
+        )}
+        <History id={d.id} />
+        <Facts rows={[
+          ["CPU", d.cpu ? `${d.cpu}${d.cpuCores ? ` (${d.cpuCores} cores / ${d.cpuLogicalProcessors} threads)` : ""}` : null],
+          ["Memory", d.ram ? `${d.ram} GB` : null], ["GPU", d.gpu], ["Mainboard", d.mainboard],
+          ["Manufacturer", [d.manufacturer, d.model].filter(Boolean).join(" ") || null], ["Serial", d.serialNumber],
+          ["TPM", d.tpm === "True" ? "Present" : d.tpm], ["Antivirus", d.antivirusSolution], ["Firewall", d.firewallStatus === "True" ? "On" : d.firewallStatus === "False" ? "Off" : d.firewallStatus],
+          ["Battery", d.batteryLevel != null ? `${d.batteryLevel}%` : undefined],
+        ]} />
+        <div>
+          <div className="text-xs font-medium text-muted-foreground mb-1">Disks</div>
+          {disks.loading ? <Loading text="Loading disks…" /> : !disks.data?.length ? <p className="text-sm text-muted-foreground">No disk inventory.</p> : (
+            <div className="space-y-2">
+              {disks.data.map((k, i) => (
+                <div key={i}>
+                  <Meter label={[k.letter || k.label || k.model, k.capacity ? `${Math.round(parseFloat(k.capacity))} GB` : "", k.driveFormat].filter(Boolean).join(" · ")} value={Math.round(parseFloat(k.usage))} />
+                </div>
+              ))}
             </div>
+          )}
+        </div>
+      </div>
+      <div className="lg:col-span-2 grid md:grid-cols-[220px_1fr_auto] gap-2 items-start border-t border-border pt-4">
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label" />
+        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (stored in NetLock)" rows={2} />
+        <Button size="sm" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+        <div className="md:col-span-3"><Result result={result} /></div>
+      </div>
+    </div>
+  );
+}
+
+function Updates({ d }) {
+  const [status, setStatus] = useState("available");
+  const [selected, setSelected] = useState(new Set());
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [rebootMode, setRebootMode] = useState("policy");
+  const list = useLoad(() => status === "history"
+    ? nlAll(`/v1/devices/${d.id}/update-history`, null, 300)
+    : nlAll(`/v1/devices/${d.id}/updates`, { status }), [d.id, status]);
+  const jobs = useLoad(() => nlGet("/v1/patch-jobs", { deviceId: d.id, pageSize: 5 }).then((r) => r?.items || []), [d.id]);
+
+  const install = async (ids) => {
+    setBusy(true); setResult(null);
+    try {
+      const r = await runDeviceAction(d.id, "patch-now", { ...(ids ? { updateIds: ids } : {}), rebootMode });
+      setResult({ ok: true, text: `Installation started${r?.patchJobId || r?.jobId || r?.id ? ` (job ${r.patchJobId || r.jobId || r.id})` : ""}. Progress shows under “Recent installs”.` });
+      setSelected(new Set()); jobs.reload();
+    } catch (e) { setResult({ ok: false, text: e.message }); }
+    setBusy(false);
+  };
+  const uninstall = async (u) => {
+    setBusy(true); setResult(null);
+    try { await nlPost(`/v1/devices/${d.id}/actions/patch-uninstall`, { updateId: u.updateId, updateSource: u.updateSource }); setResult({ ok: true, text: `Removing ${u.updateId}…` }); jobs.reload(); }
+    catch (e) { setResult({ ok: false, text: e.message }); }
+    setBusy(false);
+  };
+
+  const cols = status === "history" ? [
+    { key: "actionDate", label: "When", render: (u) => fmtDate(u.actionDate) },
+    { key: "action", label: "What", render: (u) => <Pill tone={u.action === "installed" ? "good" : u.action === "failed" ? "bad" : "muted"}>{u.action}</Pill> },
+    { key: "updateName", label: "Update", render: (u) => <div><div>{u.updateName}</div><div className="text-xs text-muted-foreground">{u.updateId} · {u.details}</div></div> },
+  ] : [
+    { key: "name", label: "Update", render: (u) => <div><div>{u.name}</div><div className="text-xs text-muted-foreground">{u.updateId}{u.version ? ` · ${u.version}` : ""} · {u.updateSource}</div></div> },
+    { key: "type", label: "Type", render: (u) => <span className="text-xs">{u.updateType}</span> },
+    { key: "severity", label: "Severity", render: (u) => <SevBadge severity={u.severity} /> },
+    { key: "approval", label: "Approval", render: (u) => <Pill tone={u.approvalStatus === "approved" ? "good" : u.approvalStatus === "declined" ? "bad" : "muted"}>{u.approvalStatus || "—"}</Pill> },
+    { key: "date", label: status === "installed" ? "Installed" : "Released", render: (u) => <span className="text-xs">{fmtDate(status === "installed" ? u.installedDate : u.releaseDate, false)}</span> },
+    ...(status === "installed" ? [{ key: "x", label: "", render: (u) => <ConfirmButton size="sm" variant="ghost" confirmText="Remove?" onConfirm={() => uninstall(u)}>Remove</ConfirmButton> }] : []),
+  ];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={status} onChange={(v) => { setStatus(v); setSelected(new Set()); }} options={[["available", "Available"], ["installed", "Installed"], ["failed", "Failed"], ["history", "History"]]} />
+        {status === "available" && (
+          <>
+            <Select value={rebootMode} onChange={setRebootMode} options={[["policy", "Reboot: as policy says"], ["force", "Reboot if needed"], ["none", "Never reboot"]]} />
+            <Button size="sm" disabled={busy || !d.online || !selected.size} onClick={() => install((list.data || []).filter((u) => selected.has(u.id ?? `${u.updateId}-${u.actionDate}`)).map((u) => u.updateId))}><Download className="h-3.5 w-3.5 mr-1" /> Install selected ({selected.size})</Button>
+            <ConfirmButton disabled={busy || !d.online || !list.data?.length} confirmText="Install every update?" onConfirm={() => install(null)}>Install all</ConfirmButton>
+            {!d.online && <span className="text-xs text-amber-600">The device is offline: updates can be installed when it's back.</span>}
+          </>
+        )}
+      </div>
+      <Result result={result} />
+      <ErrorNote error={list.error} onRetry={list.reload} />
+      {list.loading ? <Loading /> : (
+        <Table columns={cols} rows={list.data || []} rowKey={(u) => u.id ?? `${u.updateId}-${u.actionDate}`}
+          selectable={status === "available"} selected={selected} onSelect={setSelected}
+          empty={status === "available" ? "No updates waiting." : "Nothing to show."} />
+      )}
+      {jobs.data?.length > 0 && (
+        <div>
+          <div className="text-xs font-medium text-muted-foreground mb-1 mt-3">Recent installs</div>
+          <div className="space-y-1">
+            {jobs.data.map((j) => (
+              <div key={j.id} className="text-xs flex gap-3 border border-border rounded px-2 py-1">
+                <span>{fmtDate(j.createdAt || j.startedAt || j.requestedAt)}</span>
+                <Pill tone={/fail/i.test(j.status) ? "bad" : /complete|success|done/i.test(j.status) ? "good" : "info"}>{j.status}</Pill>
+                <span className="text-muted-foreground">{j.action || j.mode} · {j.installedCount ?? j.succeededCount ?? 0} ok, {j.failedCount ?? 0} failed of {j.itemCount ?? j.totalCount ?? "?"}</span>
+              </div>
+            ))}
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InventoryList({ d, section, columns, searchKeys }) {
+  const [q, setQ] = useState("");
+  const list = useLoad(() => nlAll(`/v1/devices/${d.id}/inventory/${section}`), [d.id, section]);
+  const rows = useMemo(() => (list.data || []).filter((r) => !q || searchKeys.some((k) => String(r[k] || "").toLowerCase().includes(q.toLowerCase()))), [list.data, q, searchKeys]);
+  return (
+    <div className="space-y-2">
+      <SearchBox value={q} onChange={setQ} className="w-64" />
+      <ErrorNote error={list.error} onRetry={list.reload} />
+      {list.loading ? <Loading /> : <Table columns={columns} rows={rows} rowKey={(r) => `${r.name || r.displayName}-${r.pid || r.version || ""}-${r.path || ""}`} empty="No inventory reported." />}
+      {!list.loading && <div className="text-xs text-muted-foreground">{rows.length} of {list.data?.length || 0}</div>}
+    </div>
+  );
+}
+
+function Events({ d }) {
+  const list = useLoad(() => nlGet(`/v1/devices/${d.id}/events`, { pageSize: 100 }).then((r) => r?.items || []), [d.id]);
+  const [open, setOpen] = useState(null);
+  return list.loading ? <Loading /> : (
+    <div className="space-y-1">
+      <ErrorNote error={list.error} onRetry={list.reload} />
+      {!list.data?.length ? <Empty>No events for this device.</Empty> : list.data.map((e) => (
+        <div key={e.id} className="border border-border rounded-lg">
+          <button className="w-full text-left px-3 py-2 flex items-start gap-3" onClick={() => setOpen(open === e.id ? null : e.id)}>
+            <SevBadge severity={e.severity} />
+            <div className="flex-1 min-w-0"><div className="text-sm truncate">{e.title}</div><div className="text-xs text-muted-foreground">{EVENT_TYPES[e.type] || e.reportedBy}</div></div>
+            <span className="text-xs text-muted-foreground whitespace-nowrap">{fmtDate(e.date)}</span>
+          </button>
+          {open === e.id && <pre className="text-xs whitespace-pre-wrap px-3 pb-3 text-muted-foreground">{e.description}</pre>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Sensors({ d }) {
+  const list = useLoad(() => nlAll(`/v1/devices/${d.id}/sensors`), [d.id]);
+  const [testing, setTesting] = useState(null);
+  const [out, setOut] = useState({});
+  const test = async (s) => {
+    setTesting(s.id);
+    try {
+      const r = await nlPost(`/v1/sensors/${s.id}/test`, { deviceId: d.id });
+      const res = await waitForAction(actionIdOf(r), { timeoutMs: 60000 });
+      setOut((o) => ({ ...o, [s.id]: res ? (res.result ?? res.output ?? res) : "No answer yet" }));
+    } catch (e) { setOut((o) => ({ ...o, [s.id]: e.message })); }
+    setTesting(null);
+  };
+  return list.loading ? <Loading /> : (
+    <div className="space-y-2">
+      <ErrorNote error={list.error} onRetry={list.reload} />
+      <p className="text-xs text-muted-foreground">Sensors this device runs (from its policy and automations). What they find shows up as events.</p>
+      {!list.data?.length ? <Empty>No sensors.</Empty> : list.data.map((s) => (
+        <div key={s.id} className="border border-border rounded-lg px-3 py-2">
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" className="gap-2" onClick={() => window.open(NETLOCK_URL, "_blank")}>
-              <ExternalLink className="h-3 w-3" /> NetLock Console
+            <div className="flex-1 min-w-0"><div className="text-sm font-medium">{s.name}</div><div className="text-xs text-muted-foreground">{s.description}</div></div>
+            <Pill>{s.source}</Pill>
+            <Button size="sm" variant="outline" disabled={!d.online || testing === s.id} onClick={() => test(s)}>
+              {testing === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Test
             </Button>
-            <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
           </div>
+          {out[s.id] != null && <div className="mt-2"><JsonView value={out[s.id]} /></div>}
         </div>
+      ))}
+    </div>
+  );
+}
 
-        {/* Tabs */}
-        <div className="flex gap-1 border-b border-border px-4 flex-shrink-0">
-          {TABS.map(t => (
-            <button key={t} onClick={() => setTab(t)}
-              className={`px-3 py-2 text-sm font-medium transition-colors border-b-2 -mb-px flex items-center gap-1.5 ${
-                tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}>
-              {t === "System Info" && <Info className="h-3.5 w-3.5" />}
-              {t === "Hardware" && <Cpu className="h-3.5 w-3.5" />}
-              {t === "Storage" && <HardDrive className="h-3.5 w-3.5" />}
-              {t === "Security" && <Shield className="h-3.5 w-3.5" />}
-              {t === "Software" && <Package className="h-3.5 w-3.5" />}
-              {t === "Status" && <Activity className="h-3.5 w-3.5" />}
-              {t === "Monitoring" && <Activity className="h-3.5 w-3.5" />}
-              {t === "Scripts" && <Terminal className="h-3.5 w-3.5" />}
-              {t === "Patches" && <Shield className="h-3.5 w-3.5" />}
-              {t}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex-1 overflow-y-auto">
-          {/* ── SYSTEM INFO ── */}
-          {tab === "System Info" && (
-            loading ? <LoadingSpinner /> : (
-              <div className="p-4 space-y-4">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {info.OperatingSystem && <InfoCard icon={<Monitor className="h-4 w-4 text-blue-500" />} label="OS" value={info.OperatingSystem} />}
-                  {info.CpuUsage !== undefined && <InfoCard icon={<Cpu className="h-4 w-4 text-orange-500" />} label="CPU" value={`${info.CpuUsage}%`} badge={info.CpuUsage > 80 ? "high" : info.CpuUsage > 60 ? "medium" : "ok"} />}
-                  {info.RamUsage !== undefined && <InfoCard icon={<Cpu className="h-4 w-4 text-purple-500" />} label="RAM" value={`${info.RamUsage}%`} badge={info.RamUsage > 85 ? "high" : info.RamUsage > 70 ? "medium" : "ok"} />}
-                  {info.IpAddresses?.length > 0 && <InfoCard icon={<Network className="h-4 w-4 text-green-500" />} label="IP" value={info.IpAddresses[0]} />}
-                  {device.agent_version && <InfoCard icon={<Clock className="h-4 w-4 text-muted-foreground" />} label="Agent" value={`v${device.agent_version}`} />}
-                  {device.location_name && device.location_name !== "-" && <InfoCard icon={<Network className="h-4 w-4 text-muted-foreground" />} label="Location" value={device.location_name} />}
-                </div>
-
-                {info.Disks?.length > 0 && (
-                  <div className="border border-border rounded-lg p-3">
-                    <h3 className="text-sm font-semibold mb-2 flex items-center gap-2"><HardDrive className="h-4 w-4" /> Disks</h3>
-                    <div className="space-y-2">
-                      {info.Disks.map((disk, i) => (
-                        <div key={i}>
-                          <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                            <span>{disk.Drive || disk.name}</span>
-                            <span>{disk.UsedPercent || 0}% used</span>
-                          </div>
-                          <div className="h-2 bg-muted rounded-full overflow-hidden">
-                            <div className={`h-full rounded-full ${(disk.UsedPercent||0)>90?"bg-red-500":(disk.UsedPercent||0)>75?"bg-yellow-500":"bg-green-500"}`}
-                              style={{ width: `${disk.UsedPercent || 0}%` }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {detail?.events?.length > 0 && (
-                  <div className="border border-border rounded-lg p-3">
-                    <h3 className="text-sm font-semibold mb-2 flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-500" /> Recent Events</h3>
-                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                      {detail.events.slice(0, 20).map((ev, i) => (
-                        <div key={i} className="flex items-start gap-2 text-xs p-2 bg-muted/50 rounded">
-                          <span className="text-muted-foreground whitespace-nowrap">{ev.date ? new Date(ev.date).toLocaleString("en-GB") : "—"}</span>
-                          <span>{ev.message || ev.description || JSON.stringify(ev).slice(0, 80)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )
-          )}
-
-          {/* ── NETLOCK DEVICE DATA TABS ── */}
-          {["Hardware", "Storage", "Security", "Software", "Status"].includes(tab) && (
-            <NetLockDeviceData nodeId={device.id} initialTab={tab.toLowerCase()} hideSubTabs={true} />
-          )}
-
-          {/* ── MONITORING ── */}
-          {tab === "Monitoring" && (
-            <DevicePerformanceView device={device} />
-          )}
-
-          {/* ── SCRIPTS ── */}
-          {tab === "Scripts" && (
-            tabLoading ? <LoadingSpinner /> : (
-              <div className="p-4 space-y-3">
-                {scriptResult && (
-                  <div className="bg-slate-900 rounded-lg p-3 text-xs font-mono text-green-400 max-h-32 overflow-y-auto">
-                    {typeof scriptResult === "object" ? JSON.stringify(scriptResult, null, 2) : String(scriptResult)}
-                  </div>
-                )}
-                {scripts.length === 0 ? (
-                  <EmptyState icon={<Terminal className="h-10 w-10 opacity-30" />} message="No scripts found in NetLock." sub="Create scripts in the NetLock console." />
-                ) : (
-                  <div className="space-y-2">
-                    {scripts.map((s, i) => (
-                      <div key={i} className="border border-border rounded-lg p-3 flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-medium">{s.name || s.script_name || `Script ${s.id}`}</p>
-                          <p className="text-xs text-muted-foreground">{s.description || s.type || "—"}</p>
-                        </div>
-                        <Button size="sm" variant="outline" className="gap-1.5 flex-shrink-0"
-                          disabled={runningScript === (s.id || i)}
-                          onClick={() => runScript(s.id || i)}>
-                          {runningScript === (s.id || i) ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Terminal className="h-3 w-3" />}
-                          Run
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          )}
-
-          {/* ── PATCHES ── */}
-          {tab === "Patches" && (
-            tabLoading ? <LoadingSpinner /> : (
-              <div className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-muted-foreground">{patches.length} patch{patches.length !== 1 ? "es" : ""} available</p>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" className="gap-1.5" onClick={loadPatches}>
-                      <RefreshCw className="h-3 w-3" /> Refresh
-                    </Button>
-                    {selectedPatches.length > 0 && (
-                      <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
-                        disabled={installingPatches} onClick={installPatches}>
-                        {installingPatches ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Shield className="h-3 w-3" />}
-                        Install {selectedPatches.length} selected
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {patches.length === 0 ? (
-                  <EmptyState icon={<Shield className="h-10 w-10 opacity-30 text-green-500" />} message="No pending patches found." sub="This device appears to be up to date." />
-                ) : (
-                  <div className="space-y-2">
-                    {patches.map((p, i) => {
-                      const id = p.id || p.kb || i;
-                      const selected = selectedPatches.includes(id);
-                      return (
-                        <div key={i} className={`border rounded-lg p-3 flex items-center gap-3 cursor-pointer transition-colors ${selected ? "border-blue-500 bg-blue-50 dark:bg-blue-950/30" : "border-border hover:bg-muted/50"}`}
-                          onClick={() => setSelectedPatches(s => selected ? s.filter(x => x !== id) : [...s, id])}>
-                          <input type="checkbox" checked={selected} readOnly className="rounded" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{p.title || p.name || p.kb || `Patch ${i+1}`}</p>
-                            <p className="text-xs text-muted-foreground">{[p.kb, p.severity, p.category].filter(Boolean).join(" · ")}</p>
-                          </div>
-                          {p.severity && (
-                            <Badge className={`text-xs flex-shrink-0 ${
-                              p.severity?.toLowerCase() === "critical" ? "bg-red-100 text-red-700" :
-                              p.severity?.toLowerCase() === "important" ? "bg-orange-100 text-orange-700" :
-                              "bg-muted text-muted-foreground"
-                            }`}>{p.severity}</Badge>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )
-          )}
-        </div>
+function CommandRunner({ d }) {
+  const win = String(d.platform).toLowerCase() === "windows";
+  const [command, setCommand] = useState("");
+  const [language, setLanguage] = useState(win ? "powershell" : "bash");
+  const [runAsUser, setRunAsUser] = useState("");
+  const [running, setRunning] = useState(false);
+  const [history, setHistory] = useState([]);
+  const run = async () => {
+    setRunning(true);
+    const key = Date.now();
+    setHistory((h) => [{ key, command, status: "sending…", output: "" }, ...h]);
+    const update = (patch) => setHistory((h) => h.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+    try {
+      const r = await runDeviceAction(d.id, "run-command", { command, language, ...(runAsUser ? { runAsUser } : {}) });
+      const id = actionIdOf(r);
+      update({ status: id ? "waiting for the device…" : "sent", id });
+      if (id) {
+        const res = await waitForAction(id, { onUpdate: (a) => update({ status: a?.status || "running" }) });
+        update({ status: res?.status || "no answer yet", output: actionOutput(res) || (res ? "" : "The device hasn't answered within 2 minutes. Check again under its events.") });
+      }
+    } catch (e) { update({ status: "failed", output: e.message }); }
+    setRunning(false);
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <Select value={language} onChange={setLanguage} options={win ? [["powershell", "PowerShell"], ["cmd", "cmd"], ["python3", "Python 3"]] : [["bash", "bash"], ["zsh", "zsh"], ["python3", "Python 3"]]} />
+        <Input value={runAsUser} onChange={(e) => setRunAsUser(e.target.value)} placeholder="Run as user (optional)" className="w-56 h-9" />
       </div>
-    </div>
-  );
-}
-
-function LoadingSpinner() {
-  return (
-    <div className="flex items-center justify-center py-16">
-      <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
-    </div>
-  );
-}
-
-function EmptyState({ icon, message, sub }) {
-  return (
-    <div className="text-center py-12 text-muted-foreground">
-      <div className="flex justify-center mb-3">{icon}</div>
-      <p className="text-sm">{message}</p>
-      {sub && <p className="text-xs mt-1">{sub}</p>}
-    </div>
-  );
-}
-
-function InfoCard({ icon, label, value, badge }) {
-  const badgeColors = { high: "bg-red-100 text-red-700", medium: "bg-yellow-100 text-yellow-700", ok: "bg-green-100 text-green-700" };
-  return (
-    <div className="border border-border rounded-lg p-3">
-      <div className="flex items-center gap-1.5 mb-1">{icon}<span className="text-xs text-muted-foreground">{label}</span></div>
+      <Textarea value={command} onChange={(e) => setCommand(e.target.value)} rows={4} className="font-mono text-xs"
+        placeholder={win ? "Get-Service | Where-Object Status -eq 'Stopped'" : "df -h"} />
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium truncate">{value}</span>
-        {badge && <span className={`text-xs px-1.5 py-0.5 rounded-full ${badgeColors[badge]}`}>{badge}</span>}
+        <Button size="sm" disabled={!command.trim() || running || !d.online} onClick={run}><Terminal className="h-3.5 w-3.5 mr-1" /> {running ? "Running…" : "Run"}</Button>
+        {!d.online && <span className="text-xs text-amber-600">The device is offline.</span>}
+        <span className="text-xs text-muted-foreground">Runs as the NetLock agent (SYSTEM / root) unless a user is named.</span>
       </div>
+      {history.map((h) => (
+        <div key={h.key} className="border border-border rounded-lg">
+          <div className="px-3 py-1.5 text-xs flex gap-2 border-b border-border"><span className="font-mono truncate flex-1">{h.command}</span><span className="text-muted-foreground">{h.status}</span></div>
+          {h.output && <pre className="text-xs whitespace-pre-wrap p-3 max-h-80 overflow-auto">{h.output}</pre>}
+        </div>
+      ))}
     </div>
   );
 }
 
-function MetricBar({ label, value, unit, threshold }) {
-  const pct = Math.min(Number(value) || 0, 100);
+export default function NetLockDeviceDetail({ device, onClose, onChanged, consoleUrl = DEFAULT_CONSOLE_URL, tenants, locations }) {
+  const id = deviceIdOf(device);
+  const [tab, setTab] = useState("overview");
+  const [modal, setModal] = useState(null);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const dev = useLoad(() => (id ? nlGet(`/v1/devices/${id}`) : Promise.reject(new Error("This asset isn't linked to a NetLock device."))), [id]);
+  const extra = useLoad(() => (tenants && locations ? Promise.resolve({ tenants, locations }) : Promise.all([nlAll("/v1/tenants"), nlAll("/v1/locations")]).then(([t, l]) => ({ tenants: t, locations: l }))), [id]);
+  const d = dev.data;
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && !modal && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, modal]);
+
+  const act = async (verb, label) => {
+    setBusy(verb); setResult(null);
+    try { await runDeviceAction(id, verb); setResult({ ok: true, text: `${label} sent to ${d.deviceName}.` }); }
+    catch (e) { setResult({ ok: false, text: e.message }); }
+    setBusy(null);
+  };
+
+  const TABS = [["overview", "Overview"], ["updates", "Updates"], ["software", "Software"], ["services", "Services"], ["processes", "Processes"],
+    ["network", "Network"], ["events", "Events"], ["sensors", "Sensors"], ["command", "Run command"]];
+
   return (
-    <div className="border border-border rounded-lg p-3">
-      <div className="flex justify-between text-sm mb-2">
-        <span className="font-medium">{label}</span>
-        <span className={pct >= threshold ? "text-red-600 font-semibold" : "text-muted-foreground"}>{pct}{unit}</span>
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="w-full max-w-5xl h-full bg-background border-l border-border shadow-2xl flex flex-col">
+        <div className="px-5 py-3 border-b border-border flex items-start gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              {d && <OnlineDot online={d.online} />}
+              <h2 className="font-semibold text-lg truncate">{d?.deviceName || device?.deviceName || device?.device_name || device?.name || "Device"}</h2>
+              {d?.rebootRequired && <Pill tone="warn">Reboot needed</Pill>}
+              {d && !d.authorized && <Pill tone="bad">Not authorised</Pill>}
+            </div>
+            {d && <div className="text-xs text-muted-foreground">{d.tenantName} · {d.locationName}{d.groupName && d.groupName !== "-" ? ` · ${d.groupName}` : ""} · {d.online ? "online" : `last seen ${timeAgo(d.lastAccess)}`}</div>}
+          </div>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+        </div>
+        {d && (
+          <div className="px-5 py-2 border-b border-border flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => window.open(consoleUrl, "_blank")}><ExternalLink className="h-3.5 w-3.5 mr-1" /> Remote control (console)</Button>
+            <Button size="sm" variant="outline" disabled={!!busy || !d.online} onClick={() => act("sync", "Policy refresh")}><RefreshCw className="h-3.5 w-3.5 mr-1" /> Refresh policy</Button>
+            <Button size="sm" variant="outline" disabled={!d.online} onClick={() => setModal("script")}><Terminal className="h-3.5 w-3.5 mr-1" /> Run script</Button>
+            <ConfirmButton disabled={!!busy || !d.online} confirmText="Reboot now?" onConfirm={() => act("reboot", "Reboot")}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Reboot</ConfirmButton>
+            <ConfirmButton disabled={!!busy || !d.online} confirmText="Shut down now?" onConfirm={() => act("shutdown", "Shut down")}><Power className="h-3.5 w-3.5 mr-1" /> Shut down</ConfirmButton>
+            {!d.online && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => act("wake-on-lan", "Wake-on-LAN")}><Zap className="h-3.5 w-3.5 mr-1" /> Wake</Button>}
+            <Button size="sm" variant="outline" disabled={!extra.data} onClick={() => setModal("move")}><MoveRight className="h-3.5 w-3.5 mr-1" /> Move</Button>
+          </div>
+        )}
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {result && <div className="mb-3"><Result result={result} /></div>}
+          <ErrorNote error={dev.error} onRetry={dev.reload} />
+          {dev.loading && !d ? <Loading /> : d && (
+            <>
+              <Tabs tabs={TABS} value={tab} onChange={setTab} />
+              {tab === "overview" && <Overview d={d} onSaved={() => { dev.reload(); onChanged?.(); }} />}
+              {tab === "updates" && <Updates d={d} />}
+              {tab === "software" && <InventoryList d={d} section="software" searchKeys={["name", "vendor"]} columns={[
+                { key: "name", label: "Name" }, { key: "version", label: "Version" }, { key: "vendor", label: "Publisher" },
+                { key: "installedDate", label: "Installed", render: (r) => /^\d{8}$/.test(r.installedDate || "") ? `${r.installedDate.slice(6)}/${r.installedDate.slice(4, 6)}/${r.installedDate.slice(0, 4)}` : (r.installedDate || "—") },
+              ]} />}
+              {tab === "services" && <InventoryList d={d} section="services" searchKeys={["name", "displayName"]} columns={[
+                { key: "displayName", label: "Service", render: (r) => <div><div>{r.displayName || r.name}</div><div className="text-xs text-muted-foreground">{r.name}</div></div> },
+                { key: "status", label: "Status", render: (r) => <Pill tone={/run|active/i.test(r.status) ? "good" : "muted"}>{r.status}</Pill> },
+                { key: "startType", label: "Start" }, { key: "loginAs", label: "Runs as" },
+              ]} />}
+              {tab === "processes" && <InventoryList d={d} section="processes" searchKeys={["name", "user", "path"]} columns={[
+                { key: "name", label: "Process" }, { key: "pid", label: "PID" }, { key: "cpu", label: "CPU %" }, { key: "ram", label: "RAM %" }, { key: "user", label: "User" },
+              ]} />}
+              {tab === "network" && <InventoryList d={d} section="network-adapters" searchKeys={["name", "description", "ipAddress"]} columns={[
+                { key: "name", label: "Adapter", render: (r) => <div><div>{r.name || r.description}</div><div className="text-xs text-muted-foreground">{r.description}</div></div> },
+                { key: "ipAddress", label: "IP", render: (r) => r.ipAddress || r.ipv4 || r.ipAddresses || "—" },
+                { key: "macAddress", label: "MAC", render: (r) => r.macAddress || r.mac || "—" },
+                { key: "status", label: "Status", render: (r) => r.status || r.operationalStatus || "—" },
+              ]} />}
+              {tab === "events" && <Events d={d} />}
+              {tab === "sensors" && <Sensors d={d} />}
+              {tab === "command" && <CommandRunner d={d} />}
+            </>
+          )}
+        </div>
       </div>
-      <div className="h-2 bg-muted rounded-full overflow-hidden">
-        <div className={`h-full rounded-full transition-all ${pct >= threshold ? "bg-red-500" : pct >= threshold * 0.8 ? "bg-yellow-500" : "bg-green-500"}`}
-          style={{ width: `${pct}%` }} />
-      </div>
+      {modal === "script" && d && <RunScriptModal ids={[d.id]} devices={[d]} onClose={() => setModal(null)} />}
+      {modal === "move" && d && extra.data && (
+        <MoveModal ids={[d.id]} tenants={extra.data.tenants} locations={extra.data.locations} onClose={() => setModal(null)}
+          onDone={() => { dev.reload(); onChanged?.(); }} />
+      )}
     </div>
   );
 }

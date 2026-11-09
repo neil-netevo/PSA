@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { nlTest } from "@/lib/netlock";
 import { Plus, Trash2, CheckCircle, XCircle, Loader2, Server, Wifi, Clock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,8 +60,8 @@ export default function RMMSettings() {
     setTestingApi(true);
     setApiTestResult(null);
     try {
-      const res = await base44.functions.invoke("netlockRMM", { action: "test_connection" });
-      setApiTestResult({ ok: true, message: res.data?.message || "Connected", devices: res.data?.devicesVisible });
+      const r = await nlTest();
+      setApiTestResult({ ok: true, message: `${r.message}${r.expires_at ? ` · token expires ${new Date(r.expires_at).toLocaleDateString("en-GB")}` : ""}` });
     } catch (err) {
       setApiTestResult({ ok: false, message: err.message || "Connection failed" });
     }
@@ -121,7 +122,7 @@ export default function RMMSettings() {
   const runManualSync = async () => {
     setSyncing(true);
     try {
-      await base44.functions.invoke("netlockAutoSync", {});
+      await base44.functions.invoke("netlockAutoSync", { force: true });
       setLastSync(new Date().toISOString());
     } catch (_) {}
     setSyncing(false);
@@ -130,7 +131,7 @@ export default function RMMSettings() {
   const runManualPoll = async () => {
     setPolling(true);
     try {
-      await base44.functions.invoke("netlockPoll", {});
+      await base44.functions.invoke("netlockPoll", { force: true });
       setLastPoll(new Date().toISOString());
     } catch (_) {}
     setPolling(false);

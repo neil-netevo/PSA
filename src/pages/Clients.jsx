@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { nlAll, tenantName } from "@/lib/netlock";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2, Trash2, ExternalLink } from "lucide-react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
@@ -93,12 +94,9 @@ export default function Clients() {
   // Lazy-load tenants only when the tenant modal is opened
   const loadTenants = () => {
     if (tenants.length > 0) return;
-    base44.functions.invoke('netlockRMM', { action: 'list_devices' })
-      .then(res => {
-        const devices = res.data?.devices || [];
-        const uniqueTenants = [...new Map(devices.map(d => [d.tenant_id, { id: d.tenant_id, name: d.tenant_name || d.tenant_id }])).values()];
-        setTenants(uniqueTenants);
-      }).catch(() => {});
+    nlAll("/v1/tenants")
+      .then(list => setTenants(list.filter(t => !t.pendingDeletion).map(t => ({ id: t.id, name: tenantName(t) }))))
+      .catch(() => {});
   };
   
   useEffect(() => {

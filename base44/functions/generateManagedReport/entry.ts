@@ -1,17 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { createConnection } from 'npm:mysql2@3.11.0/promise';
 import { companyFor } from '../../shared/company.ts';
-
-const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
-const dbConfig = {
-  host: rawHost,
-  port: parseInt(Deno.env.get("NETLOCK_MYSQL_PORT") || "3307"),
-  database: (Deno.env.get("NETLOCK_MYSQL_DATABASE") || "").trim(),
-  user: (Deno.env.get("NETLOCK_MYSQL_USER") || "").trim(),
-  password: Deno.env.get("NETLOCK_MYSQL_PASSWORD"),
-  ssl: false,
-  connectTimeout: 8000,
-};
+import { apiGetAll } from '../../shared/netlockApi.ts';
 
 // Format an ISO/date-only string as UK dd-mm-yyyy (matches the app's frontend formatDate helper).
 function fmtUK(value: string | undefined | null): string {
@@ -24,44 +13,33 @@ function fmtUK(value: string | undefined | null): string {
   return `${day}-${month}-${year}`;
 }
 
-async function getPatchData(tenantName) {
-  if (!tenantName) return null;
-  let conn;
+// Patch figures for a client's NetLock tenant, from the NetLock Public API.
+const URGENT = ['critical', 'important', 'high'];
+async function getPatchData(client) {
+  const tenantId = parseInt(client?.netlock_tenant_id);
+  if (!tenantId) return null;
   try {
-    conn = await createConnection(dbConfig);
-    const [[summary]] = await conn.query(`
-      SELECT
-        COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending,
-        COUNT(CASE WHEN du.status='Installed' THEN 1 END) as installed,
-        COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed,
-        COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as critical_pending,
-        COUNT(DISTINCT d.id) as total_devices,
-        COUNT(DISTINCT CASE WHEN du.status='Available' THEN d.id END) as devices_with_pending
-      FROM devices d
-      LEFT JOIN device_updates du ON du.device_id = d.id
-      LEFT JOIN devices_available_updates au ON du.update_id = au.id
-      WHERE d.tenant_name = ?`, [tenantName]);
-
-    const [deviceRows] = await conn.query(`
-      SELECT d.device_name,
-        COUNT(CASE WHEN du.status='Available' THEN 1 END) as pending_count,
-        COUNT(CASE WHEN du.status='Failed' THEN 1 END) as failed_count,
-        COUNT(CASE WHEN (au.severity='Critical' OR au.severity='Important') AND du.status='Available' THEN 1 END) as critical_count
-      FROM devices d
-      LEFT JOIN device_updates du ON du.device_id = d.id
-      LEFT JOIN devices_available_updates au ON du.update_id = au.id
-      WHERE d.tenant_name = ?
-      GROUP BY d.id
-      HAVING pending_count > 0 OR failed_count > 0
-      ORDER BY critical_count DESC, pending_count DESC
-      LIMIT 20`, [tenantName]);
-
-    return { ...summary, devices_needing_patches: deviceRows };
-  } catch(e) {
+    const devices = await apiGetAll(`/v1/devices?tenantId=${tenantId}`);
+    let pending = 0, installed = 0, failed = 0, critical_pending = 0, devices_with_pending = 0;
+    const rows = [];
+    for (const d of devices) {
+      const [avail, failedList, inst] = await Promise.all([
+        apiGetAll(`/v1/devices/${d.id}/updates?status=available`).catch(() => []),
+        apiGetAll(`/v1/devices/${d.id}/updates?status=failed`).catch(() => []),
+        apiGetAll(`/v1/devices/${d.id}/updates?status=installed`, undefined, 2000).catch(() => []),
+      ]);
+      const crit = avail.filter((u) => URGENT.includes(String(u.severity || '').toLowerCase())).length;
+      pending += avail.length; failed += failedList.length; installed += inst.length; critical_pending += crit;
+      if (avail.length) devices_with_pending++;
+      if (avail.length || failedList.length) {
+        rows.push({ device_name: d.deviceName, pending_count: avail.length, failed_count: failedList.length, critical_count: crit });
+      }
+    }
+    rows.sort((a, b) => b.critical_count - a.critical_count || b.pending_count - a.pending_count);
+    return { pending, installed, failed, critical_pending, total_devices: devices.length, devices_with_pending, devices_needing_patches: rows.slice(0, 20) };
+  } catch (e) {
     console.log('[generateManagedReport] NetLock patch fetch failed:', e.message);
     return null;
-  } finally {
-    if (conn) await conn.end();
   }
 }
 
@@ -248,7 +226,7 @@ Deno.serve(async (req) => {
   const resolvedLast30 = recentTickets.filter(t => t.resolved_date).length;
 
   // 6. NetLock patch data
-  const patchData = await getPatchData(client.netlock_location || client.company_name);
+  const patchData = await getPatchData(client);
 
   // 7. Webroot security data
   let webrootData = null;

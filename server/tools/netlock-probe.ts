@@ -1,7 +1,8 @@
 // Read-only probe of the NetLock Public API, used to check the PSA's RMM code against the
-// real responses of this server. Makes GET requests only and changes nothing.
+// real responses of this server. Makes GET requests only and changes nothing (unless --action).
 //
 //   docker compose exec app deno task netlock-probe > netlock-probe.json
+//   docker compose exec app deno task netlock-probe --action > /dev/null   (prints the action shape)
 //
 // Lists are cut to 2 items, long text is shortened and anything that looks like a secret
 // (keys, tokens, passwords, recovery keys) is replaced, so the file is safe to share.
@@ -87,3 +88,25 @@ if (id) {
 }
 
 console.log(JSON.stringify({ probed_at: new Date().toISOString(), base, results: out }, null, 2));
+
+// Optional: `deno task netlock-probe --action` also sends one harmless "refresh policy" (sync)
+// to the first online device and records what the action and its status look like.
+if (Deno.args.includes("--action")) {
+  const online = devices.find((d: any) => d.online);
+  if (online) {
+    const r = await fetch(`${base}/v1/devices/${online.id}/actions/sync`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: "{}",
+    });
+    const sent = await r.json().catch(() => null);
+    const action: any = { status: r.status, body: trim(sent) };
+    const id = sent?.actionId ?? sent?.id;
+    if (id) {
+      await new Promise((res) => setTimeout(res, 4000));
+      const s = await fetch(`${base}/v1/device-actions/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      action.statusCheck = { status: s.status, body: trim(await s.json().catch(() => null)) };
+    }
+    console.error(JSON.stringify({ action }, null, 2));
+  }
+}

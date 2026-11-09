@@ -1,433 +1,166 @@
-import { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
+import { useEffect, useState } from "react";
+import { Plus, Pencil, Trash2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Briefcase, Plus, Pencil, Trash2, RefreshCw, Search, X, Save, Loader2,
-  AlertTriangle, Play, Clock, CheckCircle2, XCircle, Pause, ChevronDown,
-  Terminal, Monitor, Calendar, RotateCcw
-} from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { PageHeader, Table, Loading, ErrorNote, SearchBox, Modal, Field, Result, ConfirmButton, Pill, Select, useLoad } from "./rmmUi";
+import { RunModal } from "./RMMScripts";
+import { nlAll, nlGet, nlPost, nlPatch, nlDelete, platformLabel } from "@/lib/netlock";
 
-const JOB_TYPES = ["Script", "Patch Install", "Backup", "Restart", "Shutdown", "Antivirus Scan", "Custom Command", "File Transfer"];
-const JOB_STATUS_COLORS = {
-  pending: "text-yellow-500 bg-yellow-500/10",
-  running: "text-blue-500 bg-blue-500/10",
-  completed: "text-green-500 bg-green-500/10",
-  failed: "text-red-500 bg-red-500/10",
-  cancelled: "text-slate-400 bg-muted",
-  queued: "text-purple-500 bg-purple-500/10",
-};
+const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const SCHEDULE_TYPES = [
+  [0, "At system start-up"], [1, "Once, at a date and time"],
+  [2, "Every x seconds"], [3, "Every x minutes"], [4, "Every x hours"],
+  [5, "Every x seconds, from a date"], [6, "Every x minutes, from a date"], [7, "Every x hours, from a date"],
+  [8, "On chosen weekdays, at a time"],
+  [9, "On chosen weekdays, every x seconds"], [10, "On chosen weekdays, every x minutes"], [11, "On chosen weekdays, every x hours"],
+];
+const unitOf = (t) => ({ 2: "seconds", 3: "minutes", 4: "hours", 5: "seconds", 6: "minutes", 7: "hours", 9: "seconds", 10: "minutes", 11: "hours" })[t];
 
-const DEFAULT_JOB = {
-  name: "",
-  type: "Script",
-  command: "",
-  script_id: "",
-  target_type: "all",
-  target_nodes: [],
-  target_groups: [],
-  schedule_type: "immediate",
-  schedule_time: "",
-  timeout_minutes: 30,
-  retry_on_failure: false,
-  retry_count: 3,
-  notify_on_complete: false,
-  notify_email: "",
-  parameters: "",
-};
+export function describeSchedule(s) {
+  if (!s) return "—";
+  const t = Number(s.type);
+  const days = (s.days || []).map((d) => String(d).slice(0, 3)).join(", ");
+  const unit = unitOf(t);
+  const every = unit ? `every ${s[unit] ?? "?"} ${unit}` : "";
+  if (t === 0) return "At start-up";
+  if (t === 1) return `Once on ${s.date || "?"} at ${s.time || "?"}`;
+  if (t >= 2 && t <= 4) return every[0].toUpperCase() + every.slice(1);
+  if (t >= 5 && t <= 7) return `${every[0].toUpperCase() + every.slice(1)} from ${s.date || "?"} ${s.time || ""}`;
+  if (t === 8) return `${days || "No days"} at ${s.time || "?"}`;
+  if (t >= 9) return `${days || "No days"}, ${every}`;
+  return JSON.stringify(s);
+}
 
-function JobModal({ job, devices, groups, scripts, onSave, onClose }) {
-  const [form, setForm] = useState(job || DEFAULT_JOB);
-  const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState("general");
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+function JobModal({ job, scripts, onClose, onSaved }) {
+  const [f, setF] = useState({
+    name: "", description: "", label: "", scriptId: "", timeoutMinutes: 10, hidden: false, noLog: false,
+    schedule: { type: 8, time: "09:00", days: ["monday", "tuesday", "wednesday", "thursday", "friday"], minutes: 60, hours: 1, seconds: 300, date: "", timezone: "Europe/London" },
+    ...job, ...(job?.schedule ? { schedule: { timezone: "Europe/London", days: [], ...job.schedule } } : {}),
+  });
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const setS = (k, v) => setF((x) => ({ ...x, schedule: { ...x.schedule, [k]: v } }));
+  const script = scripts.find((s) => String(s.id) === String(f.scriptId));
+  const t = Number(f.schedule.type);
+  const unit = unitOf(t);
+
+  useEffect(() => {
+    if (!job?.id) return;
+    nlGet(`/v1/jobs/${job.id}`).then((j) => setF((x) => ({ ...x, ...j, schedule: { timezone: "Europe/London", days: [], ...(j.schedule || {}) } }))).catch(() => {});
+  }, [job?.id]);
 
   const save = async () => {
-    setSaving(true);
-    const action = form.id ? "update_job" : "create_job";
-    await base44.functions.invoke("netlockJobs", { action, jobId: form.id, data: form });
-    setSaving(false);
-    onSave();
+    setBusy(true); setResult(null);
+    const sc = f.schedule;
+    const schedule = { type: t, timezone: sc.timezone || "Europe/London" };
+    if ([1, 5, 6, 7].includes(t)) { schedule.date = sc.date; schedule.time = sc.time; }
+    if (t === 8) { schedule.time = sc.time; schedule.days = sc.days; }
+    if (t >= 9) schedule.days = sc.days;
+    if (unit) schedule[unit] = Number(sc[unit]) || 1;
+    const body = {
+      name: f.name.trim(), description: f.description || "", label: f.label || null, scriptId: Number(f.scriptId),
+      platform: script?.platform || f.platform, shell: script?.shell || f.shell, timeoutMinutes: Number(f.timeoutMinutes) || 10,
+      hidden: !!f.hidden, noLog: !!f.noLog, schedule,
+    };
+    try {
+      if (job?.id) await nlPatch(`/v1/jobs/${job.id}`, body); else await nlPost("/v1/jobs", body);
+      onSaved();
+    } catch (e) { setResult({ ok: false, text: e.message }); setBusy(false); }
   };
-
-  const TABS = [["general", "General"], ["target", "Targets"], ["schedule", "Schedule"], ["options", "Options"]];
+  const needDays = t === 8 || t >= 9;
+  const valid = f.name.trim() && f.scriptId && (!needDays || f.schedule.days?.length) && (![1, 5, 6, 7].includes(t) || f.schedule.date);
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between p-4 border-b border-border">
-          <h2 className="font-semibold flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-blue-500" />
-            {form.id ? "Edit Job" : "New Job"}
-          </h2>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}><X className="h-4 w-4" /></Button>
-        </div>
-
-        <div className="flex border-b border-border px-2 flex-shrink-0">
-          {TABS.map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)}
-              className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors ${tab === k ? "border-blue-500 text-blue-500" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-              {l}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {tab === "general" && (
-            <>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Job Name *</label>
-                <Input value={form.name} onChange={e => set("name", e.target.value)} placeholder="e.g. Deploy Security Update" />
-              </div>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Job Type</label>
-                <select value={form.type} onChange={e => set("type", e.target.value)}
-                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                  {JOB_TYPES.map(t => <option key={t}>{t}</option>)}
-                </select>
-              </div>
-              {form.type === "Script" && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Script</label>
-                  <select value={form.script_id} onChange={e => set("script_id", e.target.value)}
-                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                    <option value="">-- Select Script --</option>
-                    {scripts.map(s => <option key={s.id || s._id} value={s.id || s._id}>{s.name}</option>)}
-                  </select>
-                </div>
-              )}
-              {form.type === "Custom Command" && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Command</label>
-                  <textarea value={form.command} onChange={e => set("command", e.target.value)}
-                    rows={3} placeholder="e.g. powershell.exe -Command ..."
-                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2 resize-none font-mono" />
-                </div>
-              )}
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Parameters (optional)</label>
-                <Input value={form.parameters} onChange={e => set("parameters", e.target.value)} placeholder="-Verbose -Force" />
-              </div>
-            </>
-          )}
-
-          {tab === "target" && (
-            <>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Target</label>
-                <select value={form.target_type} onChange={e => set("target_type", e.target.value)}
-                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                  <option value="all">All Devices</option>
-                  <option value="groups">Specific Groups</option>
-                  <option value="nodes">Specific Devices</option>
-                </select>
-              </div>
-              {form.target_type === "groups" && groups.length > 0 && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Select Groups</label>
-                  <div className="space-y-1 max-h-48 overflow-y-auto border border-border rounded-lg p-2">
-                    {groups.map(g => (
-                      <label key={g.id || g._id} className="flex items-center gap-2 text-xs cursor-pointer">
-                        <input type="checkbox"
-                          checked={(form.target_groups || []).includes(g.id || g._id)}
-                          onChange={e => {
-                            const id = g.id || g._id;
-                            set("target_groups", e.target.checked ? [...(form.target_groups || []), id] : (form.target_groups || []).filter(x => x !== id));
-                          }} />
-                        {g.name || g.meshname}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {form.target_type === "nodes" && devices.length > 0 && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Select Devices</label>
-                  <div className="space-y-1 max-h-48 overflow-y-auto border border-border rounded-lg p-2">
-                    {devices.map(d => (
-                      <label key={d.nodeid || d.id} className="flex items-center gap-2 text-xs cursor-pointer">
-                        <input type="checkbox"
-                          checked={(form.target_nodes || []).includes(d.nodeid || d.id)}
-                          onChange={e => {
-                            const id = d.nodeid || d.id;
-                            set("target_nodes", e.target.checked ? [...(form.target_nodes || []), id] : (form.target_nodes || []).filter(x => x !== id));
-                          }} />
-                        {d.name || d.hostname} <span className="text-muted-foreground">({d.ip || ""})</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          {tab === "schedule" && (
-            <>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Run</label>
-                <select value={form.schedule_type} onChange={e => set("schedule_type", e.target.value)}
-                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                  <option value="immediate">Run Immediately</option>
-                  <option value="scheduled">At Specific Time</option>
-                  <option value="recurring">Recurring</option>
-                </select>
-              </div>
-              {(form.schedule_type === "scheduled" || form.schedule_type === "recurring") && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Date & Time</label>
-                  <Input type="datetime-local" value={form.schedule_time} onChange={e => set("schedule_time", e.target.value)} />
-                </div>
-              )}
-              {form.schedule_type === "recurring" && (
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Recurrence</label>
-                  <select value={form.recurrence || "daily"} onChange={e => set("recurrence", e.target.value)}
-                    className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-                    <option value="hourly">Hourly</option>
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                  </select>
-                </div>
-              )}
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Timeout (minutes)</label>
-                <Input type="number" min={1} value={form.timeout_minutes} onChange={e => set("timeout_minutes", Number(e.target.value))} />
-              </div>
-            </>
-          )}
-
-          {tab === "options" && (
-            <>
-              <div className="space-y-3">
-                {[
-                  ["retry_on_failure", "Retry on Failure"],
-                ].map(([key, label]) => (
-                  <div key={key} className="flex items-center gap-2 p-3 bg-muted rounded-lg">
-                    <input type="checkbox" id={key} checked={form[key]} onChange={e => set(key, e.target.checked)} />
-                    <label htmlFor={key} className="text-sm">{label}</label>
-                  </div>
-                ))}
-                {form.retry_on_failure && (
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Retry Count</label>
-                    <Input type="number" min={1} max={10} value={form.retry_count} onChange={e => set("retry_count", Number(e.target.value))} />
-                  </div>
-                )}
-                <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
-                  <input type="checkbox" id="notify" checked={form.notify_on_complete} onChange={e => set("notify_on_complete", e.target.checked)} />
-                  <label htmlFor="notify" className="text-sm">Notify on Completion</label>
-                </div>
-                {form.notify_on_complete && (
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Notification Email</label>
-                    <Input type="email" value={form.notify_email} onChange={e => set("notify_email", e.target.value)} placeholder="admin@company.com" />
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="flex justify-end gap-2 p-4 border-t border-border flex-shrink-0">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={save} disabled={saving || !form.name} className="bg-blue-600 hover:bg-blue-700 gap-1.5">
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            {saving ? "Saving..." : "Save Job"}
-          </Button>
+    <Modal wide title={job?.id ? `Edit ${job.name}` : "New job"} onClose={onClose}
+      footer={<><Button variant="outline" size="sm" onClick={onClose}>Cancel</Button><Button size="sm" disabled={!valid || busy} onClick={save}>{busy ? "Saving…" : "Save"}</Button></>}>
+      <div className="grid md:grid-cols-2 gap-3">
+        <Field label="Name"><Input value={f.name} onChange={(e) => set("name", e.target.value)} /></Field>
+        <Field label="Script" hint="The script's contents are copied into the job when saved.">
+          <Select className="w-full" value={f.scriptId} onChange={(v) => set("scriptId", v)}
+            options={[["", "Choose a script…"], ...scripts.map((s) => [s.id, `${s.name} (${platformLabel(s.platform)})`])]} />
+        </Field>
+        <Field label="Description"><Input value={f.description || ""} onChange={(e) => set("description", e.target.value)} /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Label"><Input value={f.label || ""} onChange={(e) => set("label", e.target.value)} /></Field>
+          <Field label="Timeout (min)"><Input type="number" min={1} value={f.timeoutMinutes ?? 10} onChange={(e) => set("timeoutMinutes", e.target.value)} /></Field>
         </div>
       </div>
-    </div>
+      <div className="border border-border rounded-lg p-3 space-y-3">
+        <Field label="When it runs"><Select className="w-full" value={t} onChange={(v) => setS("type", Number(v))} options={SCHEDULE_TYPES} /></Field>
+        <div className="grid md:grid-cols-3 gap-3">
+          {[1, 5, 6, 7].includes(t) && <Field label="Date"><Input type="date" value={f.schedule.date || ""} onChange={(e) => setS("date", e.target.value)} /></Field>}
+          {[1, 5, 6, 7, 8].includes(t) && <Field label="Time"><Input type="time" value={f.schedule.time || ""} onChange={(e) => setS("time", e.target.value)} /></Field>}
+          {unit && <Field label={`Every (${unit})`}><Input type="number" min={1} value={f.schedule[unit] ?? ""} onChange={(e) => setS(unit, e.target.value)} /></Field>}
+          {t !== 0 && <Field label="Time zone"><Input value={f.schedule.timezone || ""} onChange={(e) => setS("timezone", e.target.value)} /></Field>}
+        </div>
+        {needDays && (
+          <Field label="Days">
+            <div className="flex flex-wrap gap-1">
+              {DAYS.map((d) => {
+                const on = (f.schedule.days || []).includes(d);
+                return <button key={d} type="button" onClick={() => setS("days", on ? f.schedule.days.filter((x) => x !== d) : DAYS.filter((x) => x === d || f.schedule.days.includes(x)))}
+                  className={`text-xs px-2 py-1 rounded border ${on ? "bg-blue-600 text-white border-blue-600" : "border-border text-muted-foreground"}`}>{d.slice(0, 3)}</button>;
+              })}
+            </div>
+          </Field>
+        )}
+      </div>
+      <div className="flex gap-6 text-sm">
+        <label className="flex items-center gap-2"><Switch checked={!!f.hidden} onCheckedChange={(v) => set("hidden", v)} /> Hide its events</label>
+        <label className="flex items-center gap-2"><Switch checked={!!f.noLog} onCheckedChange={(v) => set("noLog", v)} /> Don't log runs (very frequent jobs)</label>
+      </div>
+      <p className="text-xs text-muted-foreground">A job runs on the devices whose policy or automation includes it: add it to an automation under RMM → Automations.</p>
+      <Result result={result} />
+    </Modal>
   );
 }
 
-export default function RMMJobs({ devices = [] }) {
-  const [jobs, setJobs] = useState([]);
-  const [scripts, setScripts] = useState([]);
-  const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [showModal, setShowModal] = useState(false);
-  const [editJob, setEditJob] = useState(null);
-  const [runningId, setRunningId] = useState(null);
-  const [apiError, setApiError] = useState(null);
-
-  const load = async () => {
-    setLoading(true);
-    setApiError(null);
-    try {
-      const [jRes, sRes, gRes] = await Promise.all([
-        base44.functions.invoke("netlockJobs", { action: "list_jobs" }),
-        base44.functions.invoke("netlockJobs", { action: "list_scripts" }),
-        base44.functions.invoke("netlockJobs", { action: "list_groups" }),
-      ]);
-      setJobs(jRes.data?.jobs || []);
-      setScripts(sRes.data?.scripts || []);
-      setGroups(gRes.data?.groups || []);
-    } catch (e) {
-      setApiError(e.message);
-    }
-    setLoading(false);
+export default function RMMJobs({ devices, tenants }) {
+  const jobs = useLoad(() => nlAll("/v1/jobs"), []);
+  const scripts = useLoad(() => nlAll("/v1/scripts"), []);
+  const autos = useLoad(() => nlAll("/v1/automations"), []);
+  const [q, setQ] = useState("");
+  const [edit, setEdit] = useState(null);
+  const [runNow, setRunNow] = useState(null);
+  const [result, setResult] = useState(null);
+  const usedBy = (id) => (autos.data || []).filter((a) => (a.jobIds || []).includes(id));
+  const rows = (jobs.data || []).filter((j) => !q || [j.name, j.description, j.label].some((v) => String(v || "").toLowerCase().includes(q.toLowerCase())));
+  const del = async (j) => {
+    setResult(null);
+    try { await nlDelete(`/v1/jobs/${j.id}`); jobs.reload(); } catch (e) { setResult({ ok: false, text: e.message }); }
   };
-
-  useEffect(() => { load(); }, []);
-
-  const runJob = async (id) => {
-    setRunningId(id);
-    await base44.functions.invoke("netlockJobs", { action: "run_job", jobId: id });
-    setRunningId(null);
-    setTimeout(load, 1500);
-  };
-
-  const cancelJob = async (id) => {
-    await base44.functions.invoke("netlockJobs", { action: "cancel_job", jobId: id });
-    load();
-  };
-
-  const deleteJob = async (id) => {
-    await base44.functions.invoke("netlockJobs", { action: "delete_job", jobId: id });
-    load();
-  };
-
-  const filtered = jobs.filter(j => {
-    const q = search.toLowerCase();
-    const matchSearch = (j.name || "").toLowerCase().includes(q) || (j.type || "").toLowerCase().includes(q);
-    const matchStatus = statusFilter === "all" || j.status === statusFilter;
-    return matchSearch && matchStatus;
-  });
-
-  const statusIcon = (s) => {
-    if (s === "running") return <Loader2 className="h-3.5 w-3.5 animate-spin" />;
-    if (s === "completed") return <CheckCircle2 className="h-3.5 w-3.5" />;
-    if (s === "failed") return <XCircle className="h-3.5 w-3.5" />;
-    if (s === "cancelled") return <Pause className="h-3.5 w-3.5" />;
-    return <Clock className="h-3.5 w-3.5" />;
-  };
-
-  const counts = { all: jobs.length };
-  ["pending", "running", "completed", "failed"].forEach(s => { counts[s] = jobs.filter(j => j.status === s).length; });
-
   return (
-    <div className="p-6 space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold flex items-center gap-2">
-            <Briefcase className="h-5 w-5 text-blue-500" /> RMM Jobs
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Create, schedule and monitor jobs across devices on the NetLock server</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1.5">
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
-          </Button>
-          <Button size="sm" onClick={() => { setEditJob(null); setShowModal(true); }} className="bg-blue-600 hover:bg-blue-700 gap-1.5">
-            <Plus className="h-4 w-4" /> New Job
-          </Button>
-        </div>
+    <div>
+      <PageHeader title="Jobs" subtitle="Scripts that run on a schedule on the devices their automation targets.">
+        <Button size="sm" disabled={!scripts.data?.length} onClick={() => setEdit({})}><Plus className="h-3.5 w-3.5 mr-1" /> New job</Button>
+      </PageHeader>
+      {scripts.data && !scripts.data.length && <p className="text-sm text-muted-foreground mb-3">A job needs a script: add one under RMM → Scripts first.</p>}
+      <SearchBox value={q} onChange={setQ} className="w-64 mb-3" />
+      <Result result={result} />
+      <ErrorNote error={jobs.error} onRetry={jobs.reload} />
+      <div className="bg-card border border-border rounded-xl">
+        {jobs.loading ? <Loading /> : (
+          <Table rows={rows} empty="No jobs yet." columns={[
+            { key: "n", label: "Job", render: (j) => <div><div className="font-medium">{j.name}</div><div className="text-xs text-muted-foreground">{j.description}</div></div> },
+            { key: "s", label: "Script", render: (j) => (scripts.data || []).find((s) => s.id === j.scriptId)?.name || `#${j.scriptId}` },
+            { key: "p", label: "OS", render: (j) => platformLabel(j.platform) },
+            { key: "w", label: "Schedule", render: (j) => <span className="text-xs">{describeSchedule(j.schedule)}</span> },
+            { key: "u", label: "Used by", render: (j) => { const u = usedBy(j.id); return u.length ? u.map((a) => <Pill key={a.id}>{a.name}</Pill>) : <span className="text-xs text-amber-600">No automation</span>; } },
+            { key: "x", label: "", render: (j) => (
+              <div className="flex gap-1 justify-end">
+                <Button size="sm" variant="outline" title="Run the job's script on chosen devices now" onClick={() => setRunNow(j)}><Play className="h-3.5 w-3.5 mr-1" /> Run now</Button>
+                <Button size="sm" variant="ghost" onClick={() => setEdit(j)}><Pencil className="h-3.5 w-3.5" /></Button>
+                <ConfirmButton variant="ghost" confirmText="Delete?" onConfirm={() => del(j)}><Trash2 className="h-3.5 w-3.5" /></ConfirmButton>
+              </div>) },
+          ]} />
+        )}
       </div>
-
-      {apiError && (
-        <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-xs dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300">
-          <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="font-medium">Could not load jobs from NetLock server</p>
-            <p className="opacity-70 mt-0.5">{apiError}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Status filter pills */}
-      <div className="flex gap-2 flex-wrap">
-        {[["all", "All"], ["pending", "Pending"], ["running", "Running"], ["completed", "Completed"], ["failed", "Failed"]].map(([s, l]) => (
-          <button key={s} onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${statusFilter === s ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground hover:bg-accent"}`}>
-            {l} {counts[s] > 0 && <span className="ml-1 opacity-70">({counts[s]})</span>}
-          </button>
-        ))}
-      </div>
-
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search jobs..." className="pl-9" />
-      </div>
-
-      {loading ? (
-        <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-blue-500" /></div>
-      ) : filtered.length === 0 ? (
-        <div className="text-center py-20 text-muted-foreground">
-          <Briefcase className="h-10 w-10 mx-auto mb-3 opacity-30" />
-          <p className="font-medium">No jobs found</p>
-          <p className="text-sm mt-1">Create a job to run scripts and tasks on your devices</p>
-        </div>
-      ) : (
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border bg-muted/50">
-                {["Job Name", "Type", "Status", "Target", "Scheduled", ""].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(j => {
-                const sc = JOB_STATUS_COLORS[j.status] || "text-muted-foreground bg-muted";
-                return (
-                  <tr key={j.id || j._id} className="border-b border-border hover:bg-muted/50 transition-colors">
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-foreground">{j.name}</p>
-                      {j.parameters && <p className="text-xs text-muted-foreground font-mono">{j.parameters}</p>}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{j.type}</td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${sc}`}>
-                        {statusIcon(j.status)} {j.status || "pending"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground capitalize">
-                      {j.target_type === "all" ? "All Devices" : j.target_type === "groups" ? `${(j.target_groups || []).length} group(s)` : `${(j.target_nodes || []).length} device(s)`}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
-                      {j.schedule_type === "immediate" ? "Immediate" : j.schedule_time ? new Date(j.schedule_time).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        {j.status !== "running" && (
-                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Run Now"
-                            disabled={runningId === (j.id || j._id)}
-                            onClick={() => runJob(j.id || j._id)}>
-                            {runningId === (j.id || j._id) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5 text-green-500" />}
-                          </Button>
-                        )}
-                        {j.status === "running" && (
-                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-yellow-500" title="Cancel"
-                            onClick={() => cancelJob(j.id || j._id)}>
-                            <Pause className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0"
-                          onClick={() => { setEditJob(j); setShowModal(true); }}>
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-                          onClick={() => deleteJob(j.id || j._id)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {showModal && (
-        <JobModal job={editJob} devices={devices} groups={groups} scripts={scripts}
-          onSave={() => { setShowModal(false); load(); }}
-          onClose={() => setShowModal(false)} />
+      {edit && <JobModal job={edit.id ? edit : null} scripts={scripts.data || []} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); jobs.reload(); }} />}
+      {runNow && (
+        <RunModal script={{ id: runNow.scriptId, name: `${runNow.name} (script ${(scripts.data || []).find((s) => s.id === runNow.scriptId)?.name || runNow.scriptId})`, platform: String(runNow.platform).toLowerCase() }}
+          devices={devices} tenants={tenants} onClose={() => setRunNow(null)} />
       )}
     </div>
   );

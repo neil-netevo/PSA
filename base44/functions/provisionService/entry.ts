@@ -1,17 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
-import { createConnection } from 'npm:mysql2@3.11.0/promise';
+import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
 import { isSafeFetchUrl } from '../../shared/urlValidation.ts';
-
-const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
-const dbConfig = {
-  host: rawHost,
-  port: parseInt(Deno.env.get("NETLOCK_MYSQL_PORT") || "3307"),
-  database: (Deno.env.get("NETLOCK_MYSQL_DATABASE") || "").trim(),
-  user: (Deno.env.get("NETLOCK_MYSQL_USER") || "").trim(),
-  password: Deno.env.get("NETLOCK_MYSQL_PASSWORD"),
-  ssl: false,
-  connectTimeout: 15000,
-};
 
 async function getWebrootToken() {
   const res = await fetch('https://unityapi.webrootcloudav.com/auth/token', {
@@ -55,54 +44,19 @@ Deno.serve(async (req) => {
       if (!tenantName) return Response.json({ error: 'No tenant name — client has no company_name' }, { status: 400 });
 
       const policyName = config?.policy_name || 'Remote(NoAuth) + Monitoring';
-
-      let conn;
       try {
-        conn = await createConnection(dbConfig);
-      } catch (e) {
-        return Response.json({ error: 'DB connection failed: ' + e.message }, { status: 500 });
-      }
-
-      try {
-        // Check if tenant already exists
-        const [existing] = await conn.query(`SELECT id, name FROM tenants WHERE name = ? LIMIT 1`, [tenantName]);
-        if (existing.length > 0) {
-          return Response.json({
-            success: true,
-            message: `Tenant "${tenantName}" already exists (ID: ${existing[0].id})`,
-            tenant_id: existing[0].id,
-            already_existed: true,
-          });
-        }
-
-        // Find target policy
-        const [policies] = await conn.query(`SELECT id, name FROM policies WHERE name LIKE ? LIMIT 1`, [`%${policyName}%`]);
-        const policyId = policies.length > 0 ? policies[0].id : null;
-        const matchedPolicyName = policies.length > 0 ? policies[0].name : null;
-
-        // Create tenant
-        const [result] = await conn.query(
-          `INSERT INTO tenants (name, description, created_date) VALUES (?, ?, NOW())`,
-          [tenantName, `Auto-provisioned for ${client?.company_name || tenantName}`]
-        );
-        const tenantId = result.insertId;
-
-        // Update client record with tenant id
-        if (client_id && tenantId) {
-          await base44.asServiceRole.entities.Client.update(client_id, {
-            netlock_tenant_id: String(tenantId),
-          }).catch(() => {});
-        }
-
+        const r = await ensureTenantForClient(base44, client, { name: tenantName, policyName });
         return Response.json({
           success: true,
-          message: `Tenant "${tenantName}" created (ID: ${tenantId})${matchedPolicyName ? ` with policy "${matchedPolicyName}"` : ''}`,
-          tenant_id: tenantId,
-          policy_applied: matchedPolicyName,
-          already_existed: false,
+          message: r.created
+            ? `Tenant "${r.tenant.name}" created (ID: ${r.tenant.id}) with location "${r.location.name}"${r.policy ? ` and policy "${r.policy}"` : ''}`
+            : `Tenant "${r.tenant.name}" already exists (ID: ${r.tenant.id})`,
+          tenant_id: r.tenant.id,
+          policy_applied: r.policy,
+          already_existed: !r.created,
         });
-      } finally {
-        await conn.end();
+      } catch (e) {
+        return Response.json({ error: 'NetLock: ' + e.message }, { status: 500 });
       }
     }
 

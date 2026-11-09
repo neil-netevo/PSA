@@ -1,159 +1,121 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { RefreshCw, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import RMMSidebar from "@/components/rmm/RMMSidebar";
 import RMMDashboard from "@/components/rmm/RMMDashboard";
 import RMMDevicesView from "@/components/rmm/RMMDevicesView";
 import RMMAlerts from "@/components/rmm/RMMAlerts";
 import RMMPatching from "@/components/rmm/RMMPatching";
 import RMMScripts from "@/components/rmm/RMMScripts";
-import RMMReports from "@/components/rmm/RMMReports";
-import RMMAIAssistant from "@/components/rmm/RMMAIAssistant";
-import RMMPolicies from "@/components/rmm/RMMPolicies";
-import RMMAutomations from "@/components/rmm/RMMAutomations";
 import RMMJobs from "@/components/rmm/RMMJobs";
 import RMMSensors from "@/components/rmm/RMMSensors";
+import RMMPolicies from "@/components/rmm/RMMPolicies";
+import RMMAutomations from "@/components/rmm/RMMAutomations";
+import RMMTenants from "@/components/rmm/RMMTenants";
+import RMMReports from "@/components/rmm/RMMReports";
+import RMMAIAssistant from "@/components/rmm/RMMAIAssistant";
 import WbrootSecurityReport from "@/components/rmm/WbrootSecurityReport";
 import ThreatdownSecurityReport from "@/components/rmm/ThreatdownSecurityReport";
 import RoboShadowDashboard from "@/components/rmm/RoboShadowDashboard";
-import NetLockSyncPanel from "@/components/netlock/NetLockSyncPanel";
-import NetLockManagement from "@/components/netlock/NetLockManagement";
-import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
 import NetLockAlertRules from "@/components/netlock/NetLockAlertRules";
-import NetLockPatching from "@/components/netlock/NetLockPatching";
-import NetLockPatchApproval from "@/components/netlock/NetLockPatchApproval";
-import NetLockMonitoring from "@/components/netlock/NetLockMonitoring";
-import { RefreshCw, ExternalLink, Mail } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import NetLockDeviceDetail from "@/components/netlock/NetLockDeviceDetail";
+import { ErrorNote } from "@/components/rmm/rmmUi";
+import { DEFAULT_CONSOLE_URL, nlAll, nlOverview, tenantName, toLegacyDevice } from "@/lib/netlock";
 
+const TITLES = {
+  dashboard: "Dashboard", devices: "Devices", alerts: "Alerts", "alert-rules": "Alert rules", patching: "Patching",
+  scripts: "Scripts", jobs: "Jobs", sensors: "Sensors", policies: "Policies", automations: "Automations",
+  tenants: "Tenants & sync", reports: "Reports", webroot: "Webroot", threatdown: "ThreatDown", roboshadow: "RoboShadow", ai: "AI assistant",
+};
 
-const DEFAULT_CONSOLE_URL = "https://nl-webconsole.netevo.co.uk";
+function initialView() {
+  try { return sessionStorage.getItem("rmm_view") || "dashboard"; } catch { return "dashboard"; }
+}
 
 export default function RMM() {
-  const [view, setView] = useState("dashboard");
-  const [devices, setDevices] = useState([]);
+  const [view, setViewState] = useState(initialView);
+  const [overview, setOverview] = useState(null);
   const [tenants, setTenants] = useState([]);
   const [locations, setLocations] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [clients, setClients] = useState([]);
-  const [contracts, setContracts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [selectedDevice, setSelectedDevice] = useState(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [consoleUrl, setConsoleUrl] = useState(DEFAULT_CONSOLE_URL);
 
+  const setView = (v) => { setViewState(v); try { sessionStorage.setItem("rmm_view", v); } catch { /* ignore */ } };
+
   useEffect(() => {
-    base44.entities.AppSetting.filter({ key: "netlock_console_url" }).then(r => {
-      if (r[0]?.value) setConsoleUrl(r[0].value);
-    }).catch(() => {});
+    base44.entities.AppSetting.filter({ key: "netlock_console_url" }).then((r) => { if (r[0]?.value) setConsoleUrl(r[0].value); }).catch(() => {});
   }, []);
 
-
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = useCallback(async () => {
+    setLoading(true); setError(null);
     try {
-      const [devRes, clientsRes, contractsRes] = await Promise.all([
-        base44.functions.invoke("netlockMySQL", { action: "sync_all" }),
-        base44.entities.Client.list(),
-        base44.entities.Contract.list(),
+      const [ov, t, l, g, c] = await Promise.all([
+        nlOverview(), nlAll("/v1/tenants"), nlAll("/v1/locations"), nlAll("/v1/groups").catch(() => []),
+        base44.entities.Client.list().catch(() => []),
       ]);
-      setDevices(devRes.data?.devices || []);
-      setTenants(devRes.data?.tenants || []);
-      setLocations(devRes.data?.locations || []);
-      setClients(clientsRes || []);
-      setContracts(contractsRes || []);
-    } catch (_) {}
+      setOverview(ov); setTenants(t); setLocations(l); setGroups(g); setClients(c || []);
+    } catch (e) { setError(e); }
     setLoading(false);
-  };
+  }, []);
+  useEffect(() => { loadData(); }, [loadData]);
 
-  useEffect(() => { loadData(); }, []);
-
-  // Device is online if last_access was within the last 24 hours
-  const isOnline = (d) => d.last_access && (Date.now() - new Date(d.last_access).getTime()) < 24 * 60 * 60 * 1000;
-  const onlineCount = devices.filter(isOnline).length;
-  const offlineCount = devices.length - onlineCount;
-
-  const sharedProps = { devices, tenants, locations, clients, contracts, loading, onRefresh: loadData, onSelectDevice: setSelectedDevice, isOnline };
+  const devices = overview?.devices || [];
+  const counts = overview?.counts || {};
+  const legacyDevices = devices.map(toLegacyDevice);
+  const legacyTenants = tenants.map((t) => ({ ...t, name_decoded: tenantName(t) }));
+  const shared = { devices, tenants, locations, groups, clients, loading, onRefresh: loadData, onSelectDevice: setSelectedDevice, consoleUrl };
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <RMMSidebar
-        activeView={view}
-        onNavigate={setView}
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed(p => !p)}
-        onlineCount={onlineCount}
-        offlineCount={offlineCount}
-        deviceCount={devices.length}
-      />
-
+      <RMMSidebar activeView={view} onNavigate={setView} collapsed={collapsed} onToggle={() => setCollapsed((p) => !p)}
+        onlineCount={counts.online || 0} offlineCount={(counts.total || 0) - (counts.online || 0)} deviceCount={counts.total || 0}
+        unread={overview?.unread} />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top bar */}
         <div className="h-12 border-b border-border bg-card flex items-center justify-between px-4 flex-shrink-0">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="font-semibold text-foreground">NetLock RMM</span>
-            <span>/</span>
-            <span className="capitalize">{view.replace(/-/g, " ")}</span>
+            <span className="font-semibold text-foreground">RMM</span><span>/</span><span>{TITLES[view] || view}</span>
+            {overview?.version?.productVersion && <span className="text-xs ml-2">NetLock {overview.version.productVersion}</span>}
           </div>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={loadData} disabled={loading}>
-              <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
-              {loading ? "Loading..." : "Refresh"}
+              <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} /> {loading ? "Loading…" : "Refresh"}
             </Button>
             <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-xs" onClick={() => window.open(consoleUrl, "_blank")}>
-              <ExternalLink className="h-3 w-3" /> Console
+              <ExternalLink className="h-3 w-3" /> NetLock console
             </Button>
           </div>
         </div>
-
-        {/* Main content */}
         <div className="flex-1 overflow-y-auto">
-          {view === "dashboard" && <RMMDashboard {...sharedProps} onNavigate={setView} />}
-          {view === "devices" && <RMMDevicesView {...sharedProps} />}
-          {view === "alerts" && <RMMAlerts />}
-          {view === "netlock-alerts" && <NetLockAlertRules tenants={tenants} />}
-          {view === "nl-patching" && <NetLockPatching />}
-          {view === "nl-patch-approval" && <NetLockPatchApproval />}
-          {view === "nl-monitoring" && <NetLockMonitoring />}
-          {view === "scripts" && <RMMScripts devices={devices} />}
-          {view === "reports" && <RMMReports devices={devices} tenants={tenants} clients={clients} />}
-          {view === "webroot" && <WbrootSecurityReport clients={clients} />}
-          {view === "threatdown" && <ThreatdownSecurityReport clients={clients} />}
-          {view === "roboshadow" && <RoboShadowDashboard clients={clients} />}
-          {view === "ai" && <RMMAIAssistant devices={devices} tenants={tenants} />}
-          {view === "policies" && <RMMPolicies devices={devices} />}
-          {view === "automations" && <RMMAutomations devices={devices} />}
-          {view === "jobs" && <RMMJobs devices={devices} />}
-          {view === "sensors" && <RMMSensors devices={devices} />}
-          {view === "sync" && (
-            <div className="p-6 space-y-6 max-w-3xl">
-              <NetLockSyncPanel onSynced={loadData} />
-              <div className="border border-border rounded-xl p-4">
-                <h3 className="font-semibold text-sm mb-3">NetLock Tenants ({tenants.length})</h3>
-                <div className="divide-y divide-border">
-                  {tenants.map(t => {
-                    const linked = clients.find(c => c.netlock_tenant_id === String(t.id));
-                    return (
-                      <div key={t.id} className="py-2 flex items-center justify-between">
-                        <p className="text-sm">{t.name_decoded || t.name}</p>
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${linked ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
-                          {linked ? "Linked" : "Not synced"}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-          {view === "manage" && (
-            <div className="p-6">
-              <NetLockManagement tenants={tenants} locations={locations} devices={devices} clients={clients} onRefresh={loadData} />
-            </div>
-          )}
+          <div className="p-5 max-w-[1600px]">
+            {error && <div className="mb-4"><ErrorNote error={error} onRetry={loadData} /></div>}
+            {view === "dashboard" && <RMMDashboard {...shared} overview={overview} onNavigate={setView} />}
+            {view === "devices" && <RMMDevicesView {...shared} />}
+            {view === "alerts" && <RMMAlerts {...shared} />}
+            {view === "alert-rules" && <NetLockAlertRules tenants={legacyTenants} />}
+            {view === "patching" && <RMMPatching {...shared} compliance={overview?.compliance} />}
+            {view === "scripts" && <RMMScripts {...shared} />}
+            {view === "jobs" && <RMMJobs {...shared} />}
+            {view === "sensors" && <RMMSensors {...shared} />}
+            {view === "policies" && <RMMPolicies {...shared} />}
+            {view === "automations" && <RMMAutomations {...shared} />}
+            {view === "tenants" && <RMMTenants {...shared} />}
+            {view === "reports" && <RMMReports devices={legacyDevices} tenants={legacyTenants} clients={clients} />}
+            {view === "webroot" && <WbrootSecurityReport clients={clients} />}
+            {view === "threatdown" && <ThreatdownSecurityReport clients={clients} />}
+            {view === "roboshadow" && <RoboShadowDashboard clients={clients} />}
+            {view === "ai" && <RMMAIAssistant devices={legacyDevices} tenants={legacyTenants} />}
+          </div>
         </div>
       </div>
-
       {selectedDevice && (
-        <NetLockDeviceDetail device={selectedDevice} onClose={() => setSelectedDevice(null)} />
+        <NetLockDeviceDetail device={selectedDevice} consoleUrl={consoleUrl} tenants={tenants} locations={locations}
+          onClose={() => setSelectedDevice(null)} onChanged={loadData} />
       )}
     </div>
   );
