@@ -9,6 +9,7 @@ import {
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { logOutboundCall } from "@/lib/logOutboundCall";
+import { startCall } from "@/lib/clickToCall";
 
 function formatPhone(raw) {
   if (!raw) return raw;
@@ -552,11 +553,12 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
               const callPhone = (e) => {
                 e.stopPropagation();
                 if (!rawPhone) return;
-                const digits = String(rawPhone).replace(/[^\d+]/g, "");
-                window.location.href = `tel:${digits}`;
-                if (client) {
-                  logOutboundCall(client.id, rawPhone, client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim());
-                }
+                // Rings out from the business mobile when click-to-call is set up (it logs the call);
+                // otherwise opens this computer's dialler and logs it here as before.
+                startCall(rawPhone, { clientId: client?.id, contactName: client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : undefined })
+                  .then((viaPhone) => {
+                    if (!viaPhone && client) logOutboundCall(client.id, rawPhone, client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim());
+                  });
               };
               return (
                 <div key={c.id} className="flex items-start gap-1.5 cursor-pointer rounded hover:bg-muted/50 px-1 -mx-1 transition-colors"
