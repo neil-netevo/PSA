@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { createConnection } from 'npm:mysql2@3.11.0/promise';
+import { optionalQuery } from '../../shared/netlockDb.ts';
 
 const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
 
@@ -102,7 +103,7 @@ Deno.serve(async (req) => {
     // ── SYNC DEVICES → ASSETS/RMM NODES ─────────────────────────────────
     if (action === "sync_devices") {
       const [devices] = await conn.query(`SELECT * FROM devices ORDER BY id`);
-      const [infoRows] = await conn.query(`
+      const [infoRows] = await optionalQuery(conn, `
         SELECT dih.device_id, dih.date, dih.json
         FROM device_information_history dih
         INNER JOIN (
@@ -159,9 +160,9 @@ Deno.serve(async (req) => {
           status: netlockStatus,
           client_id: clientId || "",
           rmm_node_id: netlockId,
-          os: info.OperatingSystem || info.os || device.platform || "",
+          os: info.OperatingSystem || info.os || device.operating_system || device.os || device.platform || "",
           os_version: info.OsVersion || "",
-          ip_address: info.IpAddresses?.[0] || info.ip_address || "",
+          ip_address: info.IpAddresses?.[0] || info.ip_address || device.ip_address_internal || device.ip_address || device.local_ip || "",
           mac_address: info.MacAddresses?.[0] || "",
           serial_number: device.hwid || "",
           ...(lastSeen ? { warranty_expiry: null } : {}), // keep field clean

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { createConnection } from 'npm:mysql2@3.11.0/promise';
+import { optionalQuery } from '../../shared/netlockDb.ts';
 
 const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
 
@@ -58,7 +59,7 @@ Deno.serve(async (req) => {
     const [devices] = await conn.query(`SELECT * FROM devices ORDER BY tenant_id, id`);
 
     // Fetch latest device_information_history for ALL devices in one query
-    const [infoRows] = await conn.query(`
+    const [infoRows] = await optionalQuery(conn, `
       SELECT dih.device_id, dih.date AS info_date, dih.json
       FROM device_information_history dih
       INNER JOIN (

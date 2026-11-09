@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { createConnection } from 'npm:mysql2@3.11.0/promise';
 import { Resend } from 'npm:resend@4.0.0';
+import { optionalQuery } from '../../shared/netlockDb.ts';
 
 const rawHost = (Deno.env.get("NETLOCK_MYSQL_HOST") || "").trim().replace(/^https?:\/\//, "").replace(/\/$/, "").replace(/:\d+$/, "");
 const dbConfig = {
@@ -49,7 +50,7 @@ Deno.serve(async (req) => {
     const [devices] = await conn.query(`SELECT id, tenant_id, device_name, tenant_name, platform FROM devices ORDER BY id`);
 
     // Fetch latest device info for cpu/ram/disk
-    const [infoRows] = await conn.query(`
+    const [infoRows] = await optionalQuery(conn, `
       SELECT dih.device_id, dih.json
       FROM device_information_history dih
       INNER JOIN (
@@ -62,7 +63,7 @@ Deno.serve(async (req) => {
     }
 
     // Fetch recent events (last 200)
-    const [events] = await conn.query(`SELECT device_id, description, event_type FROM events ORDER BY id DESC LIMIT 200`);
+    const [events] = await optionalQuery(conn, `SELECT device_id, description, event_type FROM events ORDER BY id DESC LIMIT 200`);
 
     for (const rule of rules) {
       const targetDevices = rule.tenant_id

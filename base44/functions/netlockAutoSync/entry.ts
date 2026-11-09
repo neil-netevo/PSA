@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { createConnection } from 'npm:mysql2@3.11.0/promise';
+import { optionalQuery } from '../../shared/netlockDb.ts';
 
 function cleanName(str) {
   return (str || "").replace(/^[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+/, "").replace(/[\u0000-\u001F\u007F-\u009F\uFEFF\uFFFD]+$/, "").trim();
@@ -126,7 +127,7 @@ Deno.serve(async (req) => {
 
     // ── SYNC DEVICES → ASSETS ──
     const [devices] = await conn.query(`SELECT * FROM devices ORDER BY id`);
-    const [infoRows] = await conn.query(`
+    const [infoRows] = await optionalQuery(conn, `
       SELECT dih.device_id, dih.json
       FROM device_information_history dih
       INNER JOIN (
@@ -159,9 +160,9 @@ Deno.serve(async (req) => {
         status: device.online === 0 ? "Active" : "Inactive",
         client_id: matchedClient?.id || "",
         rmm_node_id: netlockId,
-        os: info.OperatingSystem || device.platform || "",
+        os: info.OperatingSystem || device.operating_system || device.os || device.platform || "",
         os_version: info.OsVersion || "",
-        ip_address: info.IpAddresses?.[0] || "",
+        ip_address: info.IpAddresses?.[0] || device.ip_address_internal || device.ip_address || device.local_ip || "",
         mac_address: info.MacAddresses?.[0] || "",
         serial_number: device.hwid || "",
         notes: `NetLock: tenant=${device.tenant_name}, group=${device.group_name}`,
