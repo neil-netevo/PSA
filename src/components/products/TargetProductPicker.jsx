@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { vatFor, supplierCost } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { Search, X, Package, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,10 +35,13 @@ export default function TargetProductPicker({ onSelect, onClose, margin = 0 }) {
   };
 
   const handleSelect = (p) => {
-    const cost = p.cost_price || 0;
+    // Supplier prices are ex-VAT; when not VAT registered the VAT is part of the cost.
+    const vat = vatFor();
+    const rate = p.vat_rate ?? 20;
+    const cost = supplierCost(p.cost_price || 0, rate, vat);
     const sell = margin > 0
       ? parseFloat((cost * (1 + margin / 100)).toFixed(2))
-      : (p.sell_price || 0);
+      : supplierCost(p.sell_price || 0, rate, vat);
     onSelect({
       name: p.name,
       sku: p.sku,
@@ -53,7 +57,8 @@ export default function TargetProductPicker({ onSelect, onClose, margin = 0 }) {
       long_description: p.long_description,
       photo_url: p.photo_url,
       stock_quantity: p.stock_quantity || 0,
-      vat_rate: p.vat_rate || 20,
+      vat_rate: rate,
+      prices_include_vat: !vat.on,
     });
   };
 

@@ -117,7 +117,7 @@ export default function ProductDetail() {
         await base44.entities.Product.update(product.id, product);
         if (andClose) originRef.current ? navigate(originRef.current) : navigate(-1);
       } else {
-        const created = await base44.entities.Product.create(product);
+        const created = await base44.entities.Product.create({ ...product, prices_include_vat: product.prices_include_vat ?? !vat.on });
         if (andClose) originRef.current ? navigate(originRef.current) : navigate(-1);
         else navigate(`/products/${created.id}`, { state: { origin: originRef.current } });
       }

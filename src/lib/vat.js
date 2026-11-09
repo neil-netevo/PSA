@@ -71,3 +71,10 @@ export function quoteGross(exAmount, storedInc, vat, quote) {
 export function showsVat(doc) {
   return vatFor(doc).on || Number(doc?.vat_amount) > 0;
 }
+
+/** What a supplier's ex-VAT trade price really costs: unchanged when VAT registered (the VAT
+ *  is reclaimed), plus the VAT when not. Same rule as base44/shared/vat.ts. */
+export function supplierCost(tradeExVat, rate, vat) {
+  const n = Number(tradeExVat) || 0;
+  return vat?.on ? n : Math.round(n * (1 + (Number(rate) || 0) / 100) * 100) / 100;
+}

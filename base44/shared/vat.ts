@@ -22,3 +22,17 @@ export function lineRate(itemRate: any, vat: Vat): number {
   const r = parseFloat(itemRate);
   return Number.isFinite(r) ? r : vat.rate;
 }
+
+/** Rate used to gross up a product's prices (its own rate; 0 for non-taxable items). */
+export function productRate(p: any): number {
+  if (p?.taxable === false) return 0;
+  const r = parseFloat(p?.vat_rate);
+  return Number.isFinite(r) ? r : 20;
+}
+
+/** What a supplier's ex-VAT trade price really costs: unchanged when VAT registered (the VAT
+ *  is reclaimed), plus the VAT when not (it can't be reclaimed). */
+export function supplierCost(tradeExVat: number, rate: number, vat: Vat): number {
+  const n = Number(tradeExVat) || 0;
+  return vat.on ? n : Math.round(n * (1 + (Number(rate) || 0) / 100) * 100) / 100;
+}

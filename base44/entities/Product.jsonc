@@ -97,6 +97,19 @@
       "title": "VAT Rate %",
       "default": 20
     },
+    "prices_include_vat": {
+      "type": "boolean",
+      "title": "Prices include VAT",
+      "description": "Cost and sell price include VAT (set while the company isn't VAT registered: supplier VAT is a cost and is passed on in the price)."
+    },
+    "pre_vat_cost_price": {
+      "type": "number",
+      "title": "Cost price before VAT was added (kept so the change can be undone)"
+    },
+    "pre_vat_sell_price": {
+      "type": "number",
+      "title": "Sell price before VAT was added (kept so the change can be undone)"
+    },
     "taxable": {
       "type": "boolean",
       "title": "Taxable",

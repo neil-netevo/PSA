@@ -1,9 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import * as net from 'node:net';
 import { Buffer } from 'node:buffer';
+import { vatFor, supplierCost } from '../../shared/vat.ts';
 
 // Map Target Components CSV headers to our Product fields
-function mapRow(obj) {
+function mapRow(obj, vat) {
   const get = (...keys) => {
     for (const k of keys) {
       const val = obj[k] ?? obj[k.toLowerCase()] ?? obj[k.toUpperCase()];
@@ -17,14 +18,16 @@ function mapRow(obj) {
     return isNaN(n) ? 0 : n;
   };
 
-  const costPrice = parsePrice(get('Product_Cost', 'Trade Price', 'TradePrice', 'Cost', 'CostPrice'));
+  const vatRate = parsePrice(get('VAT_Rate', 'VATRate', 'VAT Rate') || '20') || 20;
+  // Target's prices are ex-VAT. Not VAT registered: the VAT is part of our cost, and the
+  // price we charge includes it.
+  const costPrice = supplierCost(parsePrice(get('Product_Cost', 'Trade Price', 'TradePrice', 'Cost', 'CostPrice')), vatRate, vat);
   const marginPercent = parseFloat(obj._margin || 0) || 0;
   const sellPrice = marginPercent > 0
     ? parseFloat((costPrice * (1 + marginPercent / 100)).toFixed(2))
-    : parsePrice(get('Product_Sell_Price', 'RRP', 'SellPrice', 'Sell Price'));
+    : supplierCost(parsePrice(get('Product_Sell_Price', 'RRP', 'SellPrice', 'Sell Price')), vatRate, vat);
 
   const stockQty = parseInt(get('Stock_Level', 'StockLevel', 'Stock') || '0', 10) || 0;
-  const vatRate = parsePrice(get('VAT_Rate', 'VATRate', 'VAT Rate') || '20') || 20;
   const imageUrl = get('Image_URL_(Standard)', 'Image_URL_(Large)', 'Image_URL_(Huge)', 'Image_URL_(Thumbnail)');
 
   return {
@@ -47,6 +50,7 @@ function mapRow(obj) {
     taxable: true,
     is_active: true,
     maintain_stock: false,
+    prices_include_vat: !vat.on,
     product_type: 'Physical',
     condition: 'New',
   };
@@ -61,6 +65,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const margin = parseFloat(body.margin || 0) || 0;
     const previewOnly = body.previewOnly === true;
+    const vat = await vatFor(base44);
 
     let host = Deno.env.get('TARGET_FTP_HOST') || 'ftp.targetcomponents.co.uk';
     host = host.replace(/^ftp:\/\//, '').replace(/^ftps:\/\//, '').trim();
@@ -108,7 +113,7 @@ Deno.serve(async (req) => {
     const products = allRows.slice(1).map(vals => {
       const obj = headers.reduce((o, h, i) => { o[h] = vals[i] ?? ''; return o; }, {});
       obj._margin = margin;
-      return mapRow(obj);
+      return mapRow(obj, vat);
     }).filter(p => p.name);
 
     if (previewOnly) {

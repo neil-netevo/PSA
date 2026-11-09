@@ -95,7 +95,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
   const doSave = async () => {
     setSaving(true);
     if (product?.id) await base44.entities.Product.update(product.id, form);
-    else await base44.entities.Product.create(form);
+    else await base44.entities.Product.create({ ...form, prices_include_vat: form.prices_include_vat ?? !vat.on });
     setSaving(false);
     setShowDuplicateWarning(false);
     onSave();

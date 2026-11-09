@@ -110,6 +110,79 @@ function VatCleanup() {
   );
 }
 
+function ProductVatPrices({ registered }) {
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [done, setDone] = useState(null);
+  const run = async (action) => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await base44.functions.invoke("productVatPrices", { action });
+      if (action === "check") setRes(r.data); else { setDone(r.data); setRes(null); }
+    } catch (e) { setErr(e?.response?.data?.error || e.message); }
+    setBusy(false);
+  };
+  const gbp = (n) => `£${Number(n || 0).toFixed(2)}`;
+  return (
+    <div className="border-t border-border pt-3 space-y-2">
+      <p className="text-sm font-medium text-foreground">Product prices</p>
+      {registered ? (
+        <>
+          <p className="text-xs text-muted-foreground">
+            Products whose prices were set to include VAT while you weren't registered need the VAT taken back out,
+            otherwise VAT gets added on top of it.
+          </p>
+          <ConfirmTwice disabled={busy} label="Take VAT out of product prices" onConfirm={() => run("undo")} />
+        </>
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground">
+            You can't reclaim supplier VAT, so it's part of your cost. This adds each product's VAT rate to its cost
+            and sell price once, so customers pay what they did before (20% for most items, nothing for zero-rated ones).
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => run("check")}>{busy && !res ? "Checking…" : "Preview"}</Button>
+            {res && res.will_change > 0 && <ConfirmTwice disabled={busy} label={`Add VAT to ${res.will_change} product price${res.will_change === 1 ? "" : "s"}`} onConfirm={() => run("apply")} />}
+          </div>
+        </>
+      )}
+      {err && <p className="text-xs text-red-600">{err}</p>}
+      {res && (
+        <div className="text-xs space-y-1">
+          <p className="text-muted-foreground">
+            {res.will_change} of {res.total} products will change{res.already_done ? `; ${res.already_done} already include VAT and are skipped` : ""}{res.unchanged ? `; ${res.unchanged} have no price or are zero-rated` : ""}.
+          </p>
+          {res.examples?.length > 0 && (
+            <table className="w-full">
+              <thead><tr className="text-muted-foreground text-left"><th className="font-medium">Product</th><th className="font-medium">Cost</th><th className="font-medium">Price</th></tr></thead>
+              <tbody>{res.examples.map((x, i) => (
+                <tr key={i}><td className="pr-2 truncate max-w-[200px]">{x.name}</td><td>{gbp(x.cost_from)} → {gbp(x.cost_to)}</td><td>{gbp(x.sell_from)} → {gbp(x.sell_to)}</td></tr>
+              ))}</tbody>
+            </table>
+          )}
+        </div>
+      )}
+      {done && (
+        <p className="text-xs text-emerald-600 font-medium">
+          {done.action === "apply" ? `Done: ${done.changed_price} product prices now include VAT.` : `Done: VAT taken out of ${done.restored} products.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ConfirmTwice({ label, onConfirm, disabled }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 5000); return () => clearTimeout(t); }, [armed]);
+  return (
+    <Button type="button" size="sm" variant={armed ? "destructive" : "default"} disabled={disabled}
+      onClick={() => { if (armed) { setArmed(false); onConfirm(); } else setArmed(true); }}>
+      {armed ? "Click again to confirm" : label}
+    </Button>
+  );
+}
+
 export default function CompanySettings() {
   // "company" = the current business; "company_legacy" = ClickIT Group Ltd, used for
   // reprints of documents dated before the cutover.
@@ -280,6 +353,7 @@ export default function CompanySettings() {
           </div>
         )}
         {!isLegacy && String(values.company_vat_registered || "").toLowerCase() !== "true" && <VatCleanup />}
+        {!isLegacy && <ProductVatPrices registered={String(values.company_vat_registered || "").toLowerCase() === "true"} />}
       </div>
 
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
