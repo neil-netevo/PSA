@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { vatFor } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -190,20 +191,22 @@ export default function CRM() {
       const d = new Date();
       const quoteNumber = `CIT-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+      const vatRate = vatFor().rate; // 0 unless VAT registered
+      const k = 1 + vatRate / 100;
       const items = suggestedServices.map((svc, i) => ({
         id: `item_${i}`,
         name: svc.name,
         description: svc.description,
         quantity: 1,
         unit_price: svc.price,
-        unit_price_inc_vat: parseFloat((svc.price * 1.2).toFixed(2)),
+        unit_price_inc_vat: parseFloat((svc.price * k).toFixed(2)),
         total_price: svc.price,
-        total_price_inc_vat: parseFloat((svc.price * 1.2).toFixed(2)),
+        total_price_inc_vat: parseFloat((svc.price * k).toFixed(2)),
         margin_percent: 0,
       }));
 
       const sectionTotal = items.reduce((s, i) => s + i.total_price, 0);
-      const sectionTotalIncVat = parseFloat((sectionTotal * 1.2).toFixed(2));
+      const sectionTotalIncVat = parseFloat((sectionTotal * k).toFixed(2));
       const sections = [{
         id: "sec_1",
         title: "IT Health Check Recommendations",
@@ -216,7 +219,7 @@ export default function CRM() {
       }];
 
       const subtotal = sectionTotal;
-      const vatAmount = parseFloat((subtotal * 0.2).toFixed(2));
+      const vatAmount = parseFloat((subtotal * vatRate / 100).toFixed(2));
       const total = parseFloat((subtotal + vatAmount).toFixed(2));
 
       const quote = await base44.entities.Quote.create({
@@ -229,7 +232,7 @@ export default function CRM() {
         intro_text: `Dear ${contact_name},\n\nThank you for completing our IT Health Check. Based on your responses, we have prepared this proposal to address the key risks identified.\n\nYour IT health score was ${score}/50 (${rating}). The services below are recommended to improve your security posture and IT resilience.`,
         sections,
         subtotal,
-        vat_rate: 20,
+        vat_rate: vatRate,
         vat_amount: vatAmount,
         total,
         notes: `Generated from IT Health Check submission. Original risk flags: ${(highest_risk_flags || []).join("; ")}`,

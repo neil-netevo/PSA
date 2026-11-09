@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { showsVat } from "@/lib/vat";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { companyFor } from "@/lib/company";
@@ -130,6 +131,7 @@ export default function InvoiceDetail() {
   const navigate = useNavigate();
   const { statuses: invoiceStatuses } = useSystemStatuses("Invoice");
   const [invoice, setInvoice] = useState(null);
+  const invVat = invoice ? showsVat(invoice) : false;
   const [client, setClient] = useState(null);
   const [paymentTermOptions, setPaymentTermOptions] = useState([]);
   const [invoiceList, setInvoiceList] = useState([]);
@@ -665,15 +667,15 @@ export default function InvoiceDetail() {
                 {sectionId === "invoice_items" && (invoice.items && invoice.items.length > 0 ? (
                   <div className="space-y-2">
                     <div className="grid grid-cols-12 gap-2 text-xs font-medium text-muted-foreground border-b border-border pb-2">
-                      <div className="col-span-6">Description</div>
+                      <div className={invVat ? "col-span-6" : "col-span-7"}>Description</div>
                       <div className="col-span-1 text-right">Qty</div>
                       <div className="col-span-2 text-right">Price</div>
-                      <div className="col-span-1 text-right">VAT%</div>
+                      {invVat && <div className="col-span-1 text-right">VAT%</div>}
                       <div className="col-span-2 text-right">Total</div>
                     </div>
                     {invoice.items.map((item, idx) => (
                       <div key={idx} className="grid grid-cols-12 gap-2 text-sm">
-                        <div className="col-span-6 text-foreground cursor-pointer"
+                        <div className={`${invVat ? "col-span-6" : "col-span-7"} text-foreground cursor-pointer`}
                           onDoubleClick={async () => {
                             const name = item.description || item.name;
                             if (item.product_id) { navigate(`/products/${item.product_id}`); return; }
@@ -694,7 +696,7 @@ export default function InvoiceDetail() {
                         </div>
                         <div className="col-span-1 text-right text-muted-foreground">{item.qty || 1}</div>
                         <div className="col-span-2 text-right text-foreground">£{(item.price || item.unit_price || 0).toFixed(2)}</div>
-                        <div className="col-span-1 text-right text-muted-foreground">{item.vat_rate || 20}%</div>
+                        {invVat && <div className="col-span-1 text-right text-muted-foreground">{item.vat_rate ?? 20}%</div>}
                         <div className="col-span-2 text-right font-medium text-foreground">£{((item.price || item.unit_price || 0) * (item.qty || 1)).toFixed(2)}</div>
                       </div>
                     ))}
@@ -705,10 +707,10 @@ export default function InvoiceDetail() {
                         <div className="text-right text-muted-foreground">Subtotal:</div>
                         <div className="col-span-2 text-right text-foreground font-medium">£{(invoice.subtotal || 0).toFixed(2)}</div>
                       </div>
-                      <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
+                      {invVat && <div className="grid grid-cols-3 gap-8 text-sm w-full max-w-xs">
                         <div className="text-right text-muted-foreground">VAT Amount:</div>
                         <div className="col-span-2 text-right text-foreground font-medium">£{(invoice.vat_amount || 0).toFixed(2)}</div>
-                      </div>
+                      </div>}
                       <div className="grid grid-cols-3 gap-8 text-base font-bold w-full max-w-xs pt-2 border-t border-border">
                         <div className="text-right text-foreground">Total:</div>
                         <div className="col-span-2 text-right text-foreground">£{(invoice.total || 0).toFixed(2)}</div>

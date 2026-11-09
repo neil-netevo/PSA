@@ -3,6 +3,7 @@
  * Matches the thermal receipt style used by EPOS.
  */
 import { printWithSettings } from "@/utils/printWithSettings";
+import { showsVat } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { companyFor } from "@/lib/company";
 
@@ -23,7 +24,8 @@ export async function printInvoiceReceipt(invoice, client) {
   const companyName = co.company_name || "";
   const companyPhone = co.company_phone || "";
   const companyAddress = (co.company_address || "").replace(/\n/g, ", ");
-  const companyTaxId = co.company_vat_number || "";
+  const withVat = showsVat(invoice);
+  const companyTaxId = withVat && co.vat_registered ? (co.company_vat_number || "") : "";
 
   const payments = invoice.payments || [];
   const totalPaid = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
@@ -116,7 +118,7 @@ export async function printInvoiceReceipt(invoice, client) {
     <hr class="divider-dash"/>` : ""}
 
     <div class="summary-row"><span class="summary-label">Subtotal:</span><span class="summary-val">£${Number(invoice.subtotal || 0).toFixed(2)}</span></div>
-    <div class="summary-row"><span class="summary-label">VAT:</span><span class="summary-val">£${Number(invoice.vat_amount || 0).toFixed(2)}</span></div>
+    ${withVat ? `<div class="summary-row"><span class="summary-label">VAT:</span><span class="summary-val">£${Number(invoice.vat_amount || 0).toFixed(2)}</span></div>` : ""}
     <div class="summary-row" style="font-weight:bold"><span class="summary-label">Total:</span><span class="summary-val">£${Number(invoice.total || 0).toFixed(2)}</span></div>
 
     <hr class="divider-dash"/>

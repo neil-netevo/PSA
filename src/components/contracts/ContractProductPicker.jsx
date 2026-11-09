@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useVat, lineRate } from "@/lib/vat";
 import { Package, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import ProductPickerModal from "@/components/shared/ProductPickerModal";
  *   onChange: ({ lineItems, discountType, discountValue, totals }) => void
  */
 export default function ContractProductPicker({ lineItems = [], discountType = "none", discountValue = 0, onChange }) {
+  const vatSetting = useVat();
   const [showPicker, setShowPicker] = useState(false);
 
   const emit = (items, dtype, dval) => {
@@ -26,7 +28,8 @@ export default function ContractProductPicker({ lineItems = [], discountType = "
       dtype === "percentage" ? subtotal * ((parseFloat(dval) || 0) / 100) :
       dtype === "fixed" ? (parseFloat(dval) || 0) : 0;
     const subtotalAfterDiscount = subtotal - discountAmount;
-    const vat = subtotalAfterDiscount * 0.20;
+    const rawVat = items.reduce((s, i) => s + (i.price || 0) * (i.qty || 1) * lineRate(i.vat_rate, vatSetting) / 100, 0);
+    const vat = subtotal > 0 ? rawVat * (subtotalAfterDiscount / subtotal) : 0;
     return {
       subtotal: Math.round(subtotal * 100) / 100,
       discount: Math.round(discountAmount * 100) / 100,
@@ -42,7 +45,7 @@ export default function ContractProductPicker({ lineItems = [], discountType = "
       short_description: product.short_description || "",
       qty: 1,
       price: parseFloat(product.sell_price) || 0,
-      vat_rate: product.vat_rate || 20,
+      vat_rate: product.vat_rate ?? 20,
       product_id: product.id,
     };
     const updated = [...lineItems, newItem];
@@ -168,7 +171,7 @@ export default function ContractProductPicker({ lineItems = [], discountType = "
             <div className="flex justify-end gap-4 text-xs text-slate-500">
               <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
               {totals.discount > 0 && <span className="text-red-500">Discount: −£{totals.discount.toFixed(2)}</span>}
-              <span>VAT: £{totals.vat.toFixed(2)}</span>
+              {vatSetting.on && <span>VAT: £{totals.vat.toFixed(2)}</span>}
               <span className="font-bold text-slate-800">Total: £{totals.total.toFixed(2)}</span>
             </div>
           </div>

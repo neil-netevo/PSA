@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, TrendingUp, ExternalLink, CalendarDays } from "lucide-react";
 
-export default function ItemCard({ item, isStaff = false, compact = false, showImage = true }) {
+export default function ItemCard({ item, vat = { on: false, rate: 0 }, rate = 0, isStaff = false, compact = false, showImage = true }) {
   const [showSpecs, setShowSpecs] = useState(false);
 
   const specs = item.tech_specs
@@ -9,9 +9,10 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
     : [];
 
   const exVat = Number(item.unit_price || 0);
-  const incVat = Number(item.unit_price_inc_vat || exVat * 1.2);
+  const k = 1 + (vat.on ? rate : 0) / 100;
+  const incVat = vat.on ? Number(item.unit_price_inc_vat || exVat * k) : exVat;
   const totalExVat = Number(item.total_price || exVat * (item.quantity || 1));
-  const totalIncVat = Number(item.total_price_inc_vat || totalExVat * 1.2);
+  const totalIncVat = vat.on ? Number(item.total_price_inc_vat || totalExVat * k) : totalExVat;
   const qty = Number(item.quantity || 1);
   const costExVat = Number(item.cost_price_ex_vat || 0);
   const margin = Number(item.margin_percent || 0);
@@ -97,15 +98,15 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
         {!hidePrices && !showRecurring && (
           <div className="rounded-lg border border-slate-200 bg-slate-50 divide-y divide-slate-200 text-xs mb-3">
             <div className="flex justify-between px-3 py-1.5">
-              <span className="text-slate-500">Unit (ex. VAT)</span>
+              <span className="text-slate-500">{vat.on ? "Unit (ex. VAT)" : "Unit price"}</span>
               <span className="font-semibold text-slate-800">£{exVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
             </div>
-            <div className="flex justify-between px-3 py-1.5">
+            {vat.on && <div className="flex justify-between px-3 py-1.5">
               <span className="text-slate-500">Unit (inc. VAT)</span>
               <span className="font-semibold text-slate-800">£{incVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
-            </div>
+            </div>}
             <div className="flex justify-between px-3 py-1.5">
-              <span className="font-medium text-slate-700">{qty > 1 ? "Line total (inc. VAT)" : "Total (inc. VAT)"}</span>
+              <span className="font-medium text-slate-700">{qty > 1 ? "Line total" : "Total"}{vat.on ? " (inc. VAT)" : ""}</span>
               <span className="font-bold text-primary">£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
             </div>
           </div>
@@ -115,7 +116,7 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
         {hidePrices && !showRecurring && (
           <div className="flex justify-end mb-3">
             <span className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 rounded-full px-3 py-1">
-              {qty > 1 ? `×${qty} · ` : ""}£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })} inc. VAT
+              {qty > 1 ? `×${qty} · ` : ""}£{totalIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}{vat.on ? " inc. VAT" : ""}
             </span>
           </div>
         )}
@@ -129,7 +130,7 @@ export default function ItemCard({ item, isStaff = false, compact = false, showI
             <div className="flex items-end justify-between">
               <div>
                 <p className="text-2xl font-bold text-blue-800">£{monthlyIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
-                <p className="text-xs text-blue-500">per month · inc. VAT</p>
+                <p className="text-xs text-blue-500">per month{vat.on ? " · inc. VAT" : ""}</p>
               </div>
               {annualIncVat > 0 && monthlySaving > 0 && (
                 <span className="bg-green-600 text-white font-bold px-2.5 py-1 rounded-full text-xs">Save {savingPct}%</span>

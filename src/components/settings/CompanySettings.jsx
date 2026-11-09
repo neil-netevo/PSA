@@ -34,8 +34,16 @@ const FIELDS = [
   { key: "company_linkedin", label: "LinkedIn URL", placeholder: "e.g. https://linkedin.com/company/netevo" },
   { key: "company_google_review_link", label: "Google Review Link", placeholder: "https://g.page/r/.../review" },
   { key: "company_reg_number", label: "Company No.", placeholder: "Leave blank if not a limited company" },
-  { key: "company_vat_number", label: "VAT Ref", placeholder: "Leave blank if not VAT registered" },
   { key: "company_logo_url", label: "Logo (for PDFs, emails and the portal)", placeholder: "Upload a logo or paste a URL", logo: true },
+];
+
+// VAT is off unless the company is registered: then every new invoice, quote, product price
+// and receipt adds it (src/lib/vat.js).
+const VAT_FIELDS = [
+  { key: "company_vat_registered" },
+  { key: "company_vat_number" },
+  { key: "company_vat_rate" },
+  { key: "company_vat_from" },
 ];
 
 const BANK_FIELDS = [
@@ -55,6 +63,53 @@ const OTHER_FIELDS = [
   { key: "invoice_queries_text", label: "Queries / Footer Text", placeholder: "e.g. Any queries to be raised within 5 days of invoice...", richtext: true },
 ];
 
+function VatCleanup() {
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const run = async (action) => {
+    setBusy(true); setErr(null);
+    try { const r = await base44.functions.invoke("vatCleanup", { action }); setRes(r.data); }
+    catch (e) { setErr(e?.response?.data?.error || e.message); }
+    setBusy(false);
+  };
+  const fix = res?.fixed_or_fixable || [];
+  const paid = res?.needs_credit_note || [];
+  const accepted = res?.accepted_quotes || [];
+  const gbp = (n) => `£${Number(n || 0).toFixed(2)}`;
+  return (
+    <div className="border-t border-border pt-3 space-y-2">
+      <p className="text-xs text-muted-foreground">Invoices and quotes made since the cutover that still charge VAT can be corrected here.</p>
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => run("check")}>{busy && !res ? "Checking…" : "Check documents"}</Button>
+        {res && !res.applied && fix.length > 0 && (
+          <Button type="button" size="sm" disabled={busy} onClick={() => run("apply")}>Remove VAT from {fix.length} document{fix.length === 1 ? "" : "s"}</Button>
+        )}
+      </div>
+      {err && <p className="text-xs text-red-600">{err}</p>}
+      {res && (
+        <div className="text-xs space-y-1.5">
+          {res.applied && <p className="text-emerald-600 font-medium">VAT removed from {fix.length} document{fix.length === 1 ? "" : "s"}.</p>}
+          {!res.applied && !fix.length && !paid.length && !accepted.length && <p className="text-emerald-600">Nothing to correct: no VAT on documents since the cutover.</p>}
+          {fix.length > 0 && <ul className="list-disc pl-4 text-muted-foreground">{fix.map(d => <li key={d.id}>{d.kind} {d.number} ({d.date}, {d.status}) — VAT {gbp(d.vat)}{res.applied ? " removed" : ""}</li>)}</ul>}
+          {paid.length > 0 && (
+            <div className="text-amber-700">
+              <p className="font-medium">Paid or part-paid, so left as they are (issue a credit note or refund the VAT):</p>
+              <ul className="list-disc pl-4">{paid.map(d => <li key={d.id}>invoice {d.number} ({d.date}) — VAT {gbp(d.vat)}</li>)}</ul>
+            </div>
+          )}
+          {accepted.length > 0 && (
+            <div className="text-amber-700">
+              <p className="font-medium">Accepted quotes, left as agreed with the customer:</p>
+              <ul className="list-disc pl-4">{accepted.map(d => <li key={d.id}>quote {d.number} ({d.date}) — VAT {gbp(d.vat)}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CompanySettings() {
   // "company" = the current business; "company_legacy" = ClickIT Group Ltd, used for
   // reprints of documents dated before the cutover.
@@ -66,8 +121,8 @@ export default function CompanySettings() {
   const isLegacy = profile === "company_legacy";
 
   const allFields = isLegacy
-    ? [...FIELDS, ...BANK_FIELDS, ...OTHER_FIELDS]
-    : [...FIELDS, ...BANK_FIELDS, ...OTHER_FIELDS, ...FY_FIELDS, CUTOVER_FIELD];
+    ? [...FIELDS, ...VAT_FIELDS, ...BANK_FIELDS, ...OTHER_FIELDS]
+    : [...FIELDS, ...VAT_FIELDS, ...BANK_FIELDS, ...OTHER_FIELDS, ...FY_FIELDS, CUTOVER_FIELD];
 
   useEffect(() => {
     setValues({});
@@ -190,6 +245,41 @@ export default function CompanySettings() {
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Company Info</p>
         {FIELDS.map(renderField)}
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">VAT</p>
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" className="mt-1 h-4 w-4"
+            checked={String(values.company_vat_registered || "").toLowerCase() === "true"}
+            onChange={e => setValues(v => ({ ...v, company_vat_registered: e.target.checked ? "true" : "false" }))} />
+          <span>
+            <span className="text-sm font-medium text-foreground">VAT registered</span>
+            <span className="block text-xs text-muted-foreground">
+              {String(values.company_vat_registered || "").toLowerCase() === "true"
+                ? "VAT is added to invoices, quotes, product prices and receipts, and shown on them with your VAT number."
+                : "Not registered: prices are charged as they are, with no VAT added and no VAT shown anywhere. Tick this if you register."}
+            </span>
+          </span>
+        </label>
+        {String(values.company_vat_registered || "").toLowerCase() === "true" && (
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">VAT number</label>
+              <Input value={values.company_vat_number || ""} onChange={e => setValues(v => ({ ...v, company_vat_number: e.target.value }))} placeholder="GB123456789" className="bg-background" />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Standard rate %</label>
+              <Input type="number" min={0} max={100} value={values.company_vat_rate || "20"} onChange={e => setValues(v => ({ ...v, company_vat_rate: e.target.value }))} className="bg-background" />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Registered from</label>
+              <Input type="date" value={values.company_vat_from || ""} onChange={e => setValues(v => ({ ...v, company_vat_from: e.target.value }))} className="bg-background" />
+            </div>
+            <p className="col-span-3 text-xs text-muted-foreground">Documents dated before the registration date stay without VAT. Products keep their own rate (e.g. 0% items).</p>
+          </div>
+        )}
+        {!isLegacy && String(values.company_vat_registered || "").toLowerCase() !== "true" && <VatCleanup />}
       </div>
 
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">

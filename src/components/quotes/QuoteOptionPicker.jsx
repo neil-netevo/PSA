@@ -1,4 +1,5 @@
 import { CheckCircle2, Star, Package } from "lucide-react";
+import { useVat, quoteGross } from "@/lib/vat";
 
 const getColClass = (layout) => {
   if (Number(layout) === 1) return "grid-cols-1";
@@ -8,6 +9,7 @@ const getColClass = (layout) => {
 };
 
 export default function QuoteOptionPicker({ quote, selectedOptionId, onSelect }) {
+  const vat = useVat(quote);
   const sections = quote.sections || [];
   const options = quote.options || [];
   if (options.length === 0) return null;
@@ -15,7 +17,7 @@ export default function QuoteOptionPicker({ quote, selectedOptionId, onSelect })
   const calcOptionTotal = (sectionIds) => {
     return sectionIds.reduce((sum, sid) => {
       const section = sections.find(s => s.id === sid);
-      return sum + Number(section?.section_total_inc_vat || (section?.section_total || 0) * 1.2 || 0);
+      return sum + quoteGross(section?.section_total, section?.section_total_inc_vat, vat, quote);
     }, 0);
   };
 
@@ -53,7 +55,7 @@ export default function QuoteOptionPicker({ quote, selectedOptionId, onSelect })
                 <tr key={item.id}>
                   <td className="px-2 py-1.5 text-slate-700">{item.name}</td>
                   <td className="text-right px-2 py-1.5 text-slate-500">{item.quantity}</td>
-                  <td className="text-right px-2 py-1.5 font-medium text-slate-700">£{Number(item.total_price_inc_vat || 0).toFixed(2)}</td>
+                  <td className="text-right px-2 py-1.5 font-medium text-slate-700">£{quoteGross(item.total_price, item.total_price_inc_vat, vat, quote).toFixed(2)}</td>
                 </tr>
               ))}
             </tbody>
@@ -70,7 +72,7 @@ export default function QuoteOptionPicker({ quote, selectedOptionId, onSelect })
               <img src={item.image_url} alt="" className="w-full h-16 object-contain mb-1.5 bg-white rounded" />
             )}
             <p className="text-xs font-medium text-slate-700 leading-tight line-clamp-2">{item.name}</p>
-            <p className="text-xs text-primary font-semibold mt-0.5">£{Number(item.total_price_inc_vat || 0).toFixed(2)}</p>
+            <p className="text-xs text-primary font-semibold mt-0.5">£{quoteGross(item.total_price, item.total_price_inc_vat, vat, quote).toFixed(2)}</p>
           </div>
         ))}
       </div>
@@ -120,7 +122,7 @@ export default function QuoteOptionPicker({ quote, selectedOptionId, onSelect })
                 {renderItems(option)}
               </div>
               <div className="mt-4 pt-3 border-t border-slate-200">
-                <p className="text-xs text-slate-500">Total inc. VAT</p>
+                <p className="text-xs text-slate-500">Total{vat.on ? " inc. VAT" : ""}</p>
                 <p className="font-bold text-xl text-primary">£{total.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { vatFor } from '../../shared/vat.ts';
 import { companyFor, companyLine } from '../../shared/company.ts';
 
 Deno.serve(async (req) => {
@@ -12,6 +13,7 @@ Deno.serve(async (req) => {
     const quote = quotes[0];
     if (!quote) return Response.json({ error: 'Quote not found' }, { status: 404 });
     if (quote.pin !== pin) return Response.json({ error: 'Incorrect PIN' }, { status: 403 });
+    const vat = await vatFor(base44, quote);
 
     // Fetch client for notification email and company name
     let client = null;
@@ -61,7 +63,7 @@ Approved by: ${approvalName}
 Date: ${new Date().toLocaleDateString('en-GB')}
 
 APPROVED:
-${approvedList.map(s => `  ✅ ${s.title} — £${Number(s.section_total_inc_vat || (s.section_total || 0) * 1.2).toFixed(2)} inc. VAT`).join('\n')}
+${approvedList.map(s => `  ✅ ${s.title} — £${(vat.on ? Number(s.section_total_inc_vat || (s.section_total || 0) * (1 + vat.rate / 100)) : Number(s.section_total || 0)).toFixed(2)}${vat.on ? ' inc. VAT' : ''}`).join('\n')}
 ${declinedList.length > 0 ? `\nNOT APPROVED:\n${declinedList.map(s => `  ❌ ${s.title}`).join('\n')}` : ''}
 
 Best regards,

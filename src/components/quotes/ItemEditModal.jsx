@@ -8,7 +8,8 @@ import RichTextEditor from "@/components/quotes/RichTextEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Upload, Loader2, X, Image, Link, RefreshCw, CalendarDays } from "lucide-react";
 
-export default function ItemEditModal({ item, onSave, onClose }) {
+export default function ItemEditModal({ item, vat = { on: false, rate: 0 }, rate = 0, onSave, onClose }) {
+  const k = 1 + (vat.on ? rate : 0) / 100;
   const [form, setForm] = useState({ ...item });
   // Raw string inputs so fields don't snap back to 0/1 while typing
   const [raw, setRaw] = useState({
@@ -56,12 +57,12 @@ export default function ItemEditModal({ item, onSave, onClose }) {
 
         if (field === "unit_price") {
           const sell = parseFloat(value) || 0;
-          updated.unit_price_inc_vat = parseFloat((sell * 1.2).toFixed(2));
+          updated.unit_price_inc_vat = parseFloat((sell * k).toFixed(2));
           updated.margin_percent = sell > 0 ? parseFloat((((sell - cost) / sell) * 100).toFixed(2)) : 0;
           setRaw(r => ({ ...r, unit_price_inc_vat: String(updated.unit_price_inc_vat), margin_percent: String(updated.margin_percent) }));
         } else if (field === "unit_price_inc_vat") {
           const incVat = parseFloat(value) || 0;
-          const sell = parseFloat((incVat / 1.2).toFixed(2));
+          const sell = parseFloat((incVat / k).toFixed(2));
           updated.unit_price = sell;
           updated.margin_percent = sell > 0 ? parseFloat((((sell - cost) / sell) * 100).toFixed(2)) : 0;
           setRaw(r => ({ ...r, unit_price: String(sell), margin_percent: String(updated.margin_percent) }));
@@ -70,7 +71,7 @@ export default function ItemEditModal({ item, onSave, onClose }) {
           if (cost > 0 && margin < 100) {
             const sell = parseFloat((cost / (1 - margin / 100)).toFixed(2));
             updated.unit_price = sell;
-            updated.unit_price_inc_vat = parseFloat((sell * 1.2).toFixed(2));
+            updated.unit_price_inc_vat = parseFloat((sell * k).toFixed(2));
             setRaw(r => ({ ...r, unit_price: String(sell), unit_price_inc_vat: String(updated.unit_price_inc_vat) }));
           }
         } else if (field === "cost_price_ex_vat") {
@@ -80,7 +81,8 @@ export default function ItemEditModal({ item, onSave, onClose }) {
         }
 
         const exVat = parseFloat(updated.unit_price) || 0;
-        const incVat = parseFloat(updated.unit_price_inc_vat) || 0;
+        const incVat = vat.on ? (parseFloat(updated.unit_price_inc_vat) || 0) : exVat;
+        if (!vat.on) updated.unit_price_inc_vat = exVat;
         updated.total_price = parseFloat((exVat * qty).toFixed(2));
         updated.total_price_inc_vat = parseFloat((incVat * qty).toFixed(2));
       }
@@ -183,14 +185,14 @@ export default function ItemEditModal({ item, onSave, onClose }) {
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs">Monthly Price (inc. VAT) £</Label>
+                    <Label className="text-xs">Monthly Price{vat.on ? " (inc. VAT)" : ""} £</Label>
                     <Input type="number" step="0.01" min="0"
                       value={form.monthly_price_inc_vat ?? ""}
                       onChange={e => setForm(p => ({ ...p, monthly_price_inc_vat: e.target.value === "" ? "" : parseFloat(e.target.value) || 0 }))}
                       placeholder="e.g. 9.99" className="border-blue-200 focus:border-blue-500" />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs">Annual Price (inc. VAT) £ <span className="text-muted-foreground font-normal">(discounted)</span></Label>
+                    <Label className="text-xs">Annual Price{vat.on ? " (inc. VAT)" : ""} £ <span className="text-muted-foreground font-normal">(discounted)</span></Label>
                     <Input type="number" step="0.01" min="0"
                       value={form.annual_price_inc_vat ?? ""}
                       onChange={e => setForm(p => ({ ...p, annual_price_inc_vat: e.target.value === "" ? "" : parseFloat(e.target.value) || 0 }))}
@@ -226,26 +228,26 @@ export default function ItemEditModal({ item, onSave, onClose }) {
                   onBlur={e => { const v = parseFloat(e.target.value); if (!v || v <= 0) { setRawField("quantity", "1"); set("quantity", 1); } }} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-amber-700">Buy Price (ex. VAT) £ <span className="text-muted-foreground font-normal">— cost</span></Label>
+                <Label className="text-xs text-amber-700">Buy Price{vat.on ? " (ex. VAT)" : ""} £ <span className="text-muted-foreground font-normal">— cost</span></Label>
                 <Input type="number" step="0.01" min="0" value={raw.cost_price_ex_vat}
                   onChange={e => { setRawField("cost_price_ex_vat", e.target.value); set("cost_price_ex_vat", parseFloat(e.target.value) || 0); }}
                   className="border-amber-200 focus:border-amber-400" />
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 bg-background border border-border rounded-lg p-3">
+            <div className={`grid ${vat.on ? "grid-cols-3" : "grid-cols-2"} gap-3 bg-background border border-border rounded-lg p-3`}>
               <div className="space-y-1.5">
-                <Label className="text-xs text-blue-700">Sell Price (ex. VAT) £</Label>
+                <Label className="text-xs text-blue-700">Sell Price{vat.on ? " (ex. VAT)" : ""} £</Label>
                 <Input type="number" step="0.01" min="0" value={raw.unit_price}
                   onChange={e => { setRawField("unit_price", e.target.value); set("unit_price", e.target.value); }}
                   className="border-blue-200 focus:border-blue-500" />
               </div>
-              <div className="space-y-1.5">
+              {vat.on && <div className="space-y-1.5">
                 <Label className="text-xs text-blue-700">Sell Price (inc. VAT) £</Label>
                 <Input type="number" step="0.01" min="0" value={raw.unit_price_inc_vat}
                   onChange={e => { setRawField("unit_price_inc_vat", e.target.value); set("unit_price_inc_vat", e.target.value); }}
                   className="border-blue-200 focus:border-blue-500" />
-              </div>
+              </div>}
               <div className="space-y-1.5">
                 <Label className="text-xs text-green-700">Margin %</Label>
                 <Input type="number" step="0.1" min="0" max="99" value={raw.margin_percent}
@@ -254,17 +256,17 @@ export default function ItemEditModal({ item, onSave, onClose }) {
               </div>
             </div>
 
-            <p className="text-xs text-muted-foreground italic">Enter sell ex-VAT, sell inc-VAT, or margin — the others will auto-calculate. Changing the buy price recalculates margin.</p>
+            <p className="text-xs text-muted-foreground italic">{vat.on ? "Enter sell ex-VAT, sell inc-VAT, or margin — the others will auto-calculate." : "Enter the sell price or the margin — the other auto-calculates."} Changing the buy price recalculates margin.</p>
 
-            <div className="bg-slate-50 border border-border rounded-lg p-3 grid grid-cols-3 gap-3 text-sm">
+            <div className={`bg-slate-50 border border-border rounded-lg p-3 grid ${vat.on ? "grid-cols-3" : "grid-cols-2"} gap-3 text-sm`}>
               <div>
-                <p className="text-xs text-muted-foreground">Line Total (ex. VAT)</p>
+                <p className="text-xs text-muted-foreground">Line Total{vat.on ? " (ex. VAT)" : ""}</p>
                 <p className="font-bold">£{Number(form.total_price || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
               </div>
-              <div>
+              {vat.on && <div>
                 <p className="text-xs text-muted-foreground">Line Total (inc. VAT)</p>
                 <p className="font-bold">£{Number(form.total_price_inc_vat || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
-              </div>
+              </div>}
               <div>
                 <p className="text-xs text-muted-foreground">Gross Margin</p>
                 <p className={`font-bold text-lg ${Number(form.margin_percent) > 0 ? "text-green-600" : "text-muted-foreground"}`}>

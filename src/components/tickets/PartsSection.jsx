@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useVat, lineRate } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Plus, Trash2, Search, X, ShoppingCart, Loader2, CheckCircle, AlertCircle, Send, ExternalLink, Package } from "lucide-react";
@@ -21,7 +22,9 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
   const [approvingParts, setApprovingParts] = useState(false);
   const [checkingApproval, setCheckingApproval] = useState(false);
   const [approvalStatus, setApprovalStatus] = useState(null);
-  const [priceIncVat, setPriceIncVat] = useState(false);
+  const vat = useVat();
+  const [priceIncVatRaw, setPriceIncVat] = useState(false);
+  const priceIncVat = priceIncVatRaw && vat.on;
   const [selectedIndices, setSelectedIndices] = useState(new Set());
 
   const handlePartsOrderSave = async (orderId) => {
@@ -150,7 +153,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
     let value = rawValue;
     if ((field === "unit_price" || field === "cost_price") && priceIncVat) {
       const parsed = parseFloat(rawValue) || 0;
-      const vatRate = parseFloat(parts[i]?.vat_rate ?? 20) / 100;
+      const vatRate = lineRate(parts[i]?.vat_rate, vat) / 100;
       // Preserve full precision in the stored ex-VAT value; the display rounds to 2 decimals.
       // Rounding here (e.g. 69.99/1.2 = 58.325 → 58.33) loses precision and shows 70.00 on the way back.
       value = parsed / (1 + vatRate);
@@ -199,7 +202,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
   };
 
   const subtotal = Math.round(parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0), 0) * 100) / 100;
-  const vatTotal = Math.round(parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0) * ((parseFloat(r.vat_rate) || 0) / 100), 0) * 100) / 100;
+  const vatTotal = Math.round(parts.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.unit_price) || 0) * (lineRate(r.vat_rate, vat) / 100), 0) * 100) / 100;
 
   return (
     <>
@@ -299,14 +302,14 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-32">
                   <div className="flex items-center gap-1.5">
                     <span>Unit Price</span>
-                    <div className="flex rounded border border-border overflow-hidden text-[10px]">
+                    {vat.on && <div className="flex rounded border border-border overflow-hidden text-[10px]">
                       <button onClick={() => setPriceIncVat(false)} className={`px-1.5 py-0.5 transition-colors ${!priceIncVat ? "bg-slate-700 text-white" : "text-muted-foreground hover:bg-muted"}`}>Ex</button>
                       <button onClick={() => setPriceIncVat(true)} className={`px-1.5 py-0.5 transition-colors ${priceIncVat ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"}`}>Inc</button>
-                    </div>
+                    </div>}
                   </div>
                 </th>
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-28">Cost Price</th>
-                <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-20">VAT %</th>
+                {vat.on && <th className="text-left text-xs font-medium text-muted-foreground pb-2 pr-2 w-20">VAT %</th>}
                 <th className="text-left text-xs font-medium text-muted-foreground pb-2 w-20">Total</th>
                 <th className="w-8" />
               </tr>
@@ -332,7 +335,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                     <td className="pr-2 py-1.5">
                       <input type="number" min="0" step="0.01"
                         value={priceIncVat
-                          ? +((parseFloat(row.unit_price || 0)) * (1 + (parseFloat(row.vat_rate ?? 20) / 100))).toFixed(2)
+                          ? +((parseFloat(row.unit_price || 0)) * (1 + (lineRate(row.vat_rate, vat) / 100))).toFixed(2)
                           : (row.unit_price || 0)}
                         onChange={e => update(i, "unit_price", e.target.value)}
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
@@ -340,19 +343,19 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
                     <td className="pr-2 py-1.5">
                       <input type="number" min="0" step="0.01"
                         value={priceIncVat
-                          ? +((parseFloat(row.cost_price) || 0) * (1 + (parseFloat(row.vat_rate ?? 20) / 100))).toFixed(2)
+                          ? +((parseFloat(row.cost_price) || 0) * (1 + (lineRate(row.vat_rate, vat) / 100))).toFixed(2)
                           : (row.cost_price ?? "")}
                         onChange={e => update(i, "cost_price", e.target.value)}
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
                     </td>
-                    <td className="pr-2 py-1.5">
+                    {vat.on && <td className="pr-2 py-1.5">
                       <select value={row.vat_rate} onChange={e => update(i, "vat_rate", parseFloat(e.target.value))}
                         className="w-full bg-background border border-input rounded px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
                         <option value={0}>0%</option>
                         <option value={5}>5%</option>
                         <option value={20}>20%</option>
                       </select>
-                    </td>
+                    </td>}
                     <td className="py-1.5 text-sm text-foreground font-medium">£{lineTotal.toFixed(2)}</td>
                     <td className="py-1.5 pl-1">
                       <button onClick={() => remove(i)} className="text-muted-foreground hover:text-red-500 transition-colors">
@@ -464,7 +467,7 @@ export default function PartsSection({ parts, onChange, ticketId, onAutoSave, ti
       {parts.length > 0 && (
         <div className="flex justify-end gap-6 text-sm border-t border-border pt-3">
           <span className="text-muted-foreground">Subtotal: <span className="font-medium text-foreground">£{subtotal.toFixed(2)}</span></span>
-          <span className="text-muted-foreground">VAT: <span className="font-medium text-foreground">£{vatTotal.toFixed(2)}</span></span>
+          {vat.on && <span className="text-muted-foreground">VAT: <span className="font-medium text-foreground">£{vatTotal.toFixed(2)}</span></span>}
           <span className="text-muted-foreground">Total: <span className="font-bold text-foreground">£{(subtotal + vatTotal).toFixed(2)}</span></span>
         </div>
       )}

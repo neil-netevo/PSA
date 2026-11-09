@@ -1,7 +1,9 @@
 import { CheckCircle2, XCircle, User, Calendar, MessageSquare } from "lucide-react";
+import { useVat, quoteGross } from "@/lib/vat";
 import { format } from "date-fns";
 
 export default function ApprovalSummary({ quote }) {
+  const vat = useVat(quote);
   if (quote.status !== "approved") return null;
 
   const sections = quote.sections || [];
@@ -15,7 +17,7 @@ export default function ApprovalSummary({ quote }) {
   approvedSections.forEach(section => {
     const ids = approvedItemsMap[section.id] || [];
     (section.items || []).forEach(item => {
-      if (ids.includes(item.id)) approvedTotal += Number(item.total_price_inc_vat || item.total_price || 0);
+      if (ids.includes(item.id)) approvedTotal += quoteGross(item.total_price, item.total_price_inc_vat, vat, quote);
     });
   });
 
@@ -28,7 +30,7 @@ export default function ApprovalSummary({ quote }) {
           <p className="text-green-100 text-xs mt-0.5">{approvedSections.length} of {sections.length} sections approved</p>
         </div>
         <div className="text-right">
-          <p className="text-xs text-green-200">Approved Value (inc. VAT)</p>
+          <p className="text-xs text-green-200">Approved Value{vat.on ? " (inc. VAT)" : ""}</p>
           <p className="text-xl font-bold text-white">£{approvedTotal.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
         </div>
       </div>
@@ -59,7 +61,7 @@ export default function ApprovalSummary({ quote }) {
                 const ids = approvedItemsMap[section.id] || [];
                 const approvedItems = (section.items || []).filter(i => ids.includes(i.id));
                 const declinedItems = (section.items || []).filter(i => !ids.includes(i.id));
-                const sectionTotal = approvedItems.reduce((sum, i) => sum + Number(i.total_price_inc_vat || i.total_price || 0), 0);
+                const sectionTotal = approvedItems.reduce((sum, i) => sum + quoteGross(i.total_price, i.total_price_inc_vat, vat, quote), 0);
                 const note = sectionNotes[section.id];
                 return (
                   <div key={section.id} className="bg-green-50 border border-green-200 rounded-xl overflow-hidden">
@@ -73,7 +75,7 @@ export default function ApprovalSummary({ quote }) {
                           </span>
                         )}
                       </div>
-                      <p className="font-bold text-sm text-green-800">£{sectionTotal.toLocaleString("en-GB", { minimumFractionDigits: 2 })} <span className="text-xs font-normal text-green-600">inc. VAT</span></p>
+                      <p className="font-bold text-sm text-green-800">£{sectionTotal.toLocaleString("en-GB", { minimumFractionDigits: 2 })}{vat.on && <span className="text-xs font-normal text-green-600"> inc. VAT</span>}</p>
                     </div>
                     <div className="px-4 py-2 space-y-1">
                       {approvedItems.map(item => (
@@ -82,7 +84,7 @@ export default function ApprovalSummary({ quote }) {
                             <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
                             <span>{item.name}{item.quantity > 1 ? ` ×${item.quantity}` : ""}</span>
                           </div>
-                          <span className="font-medium">£{Number(item.total_price_inc_vat || item.total_price || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+                          <span className="font-medium">£{quoteGross(item.total_price, item.total_price_inc_vat, vat, quote).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
                         </div>
                       ))}
                       {declinedItems.map(item => (
@@ -91,7 +93,7 @@ export default function ApprovalSummary({ quote }) {
                             <XCircle className="w-3.5 h-3.5 text-muted-foreground" />
                             <span className="line-through text-muted-foreground">{item.name}</span>
                           </div>
-                          <span className="text-muted-foreground line-through">£{Number(item.total_price_inc_vat || item.total_price || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+                          <span className="text-muted-foreground line-through">£{quoteGross(item.total_price, item.total_price_inc_vat, vat, quote).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
                         </div>
                       ))}
                     </div>
@@ -118,7 +120,7 @@ export default function ApprovalSummary({ quote }) {
                     <XCircle className="w-4 h-4 text-muted-foreground" />
                     <p className="font-medium text-sm">{section.title}</p>
                   </div>
-                  <p className="font-medium text-sm text-muted-foreground">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
+                  <p className="font-medium text-sm text-muted-foreground">£{quoteGross(section.section_total, section.section_total_inc_vat, vat, quote).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
                 </div>
               ))}
             </div>

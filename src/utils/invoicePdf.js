@@ -1,4 +1,5 @@
 import html2canvas from 'html2canvas';
+import { showsVat } from "@/lib/vat";
 import jsPDF from 'jspdf';
 import { base44 } from "@/api/base44Client";
 import { formatDate } from "@/lib/utils";
@@ -38,7 +39,8 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
   const companyName = company.company_name;
   const companyAddress = company.address_lines.join("<br>");
   const companyReg = company.company_reg_number || "";
-  const companyVat = company.company_vat_number || "";
+  const withVat = showsVat(inv);
+  const companyVat = withVat && company.vat_registered ? (company.company_vat_number || "") : "";
 
   const bankName = company.bank_name || "";
   const bankAccountName = company.bank_account_name || "";
@@ -119,7 +121,7 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
             <th>Description</th>
             <th>Qty</th>
             <th>Price</th>
-            <th>VAT%</th>
+            ${withVat ? "<th>VAT%</th>" : ""}
             <th>Total</th>
           </tr>
           ${(inv.items || []).map(item => `
@@ -131,7 +133,7 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
               </td>
               <td>${item.qty ?? item.quantity ?? 1}</td>
               <td>£${Number(item.price ?? item.unit_price ?? 0).toFixed(2)}</td>
-              <td>${item.vat_rate ?? 20}%</td>
+              ${withVat ? `<td>${item.vat_rate ?? 20}%</td>` : ""}
               <td>£${(Number(item.price ?? item.unit_price ?? 0) * (item.qty ?? item.quantity ?? 1)).toFixed(2)}</td>
             </tr>
           `).join("")}
@@ -139,7 +141,7 @@ export async function generateInvoicePDF(inv, client, logoUrlFallback) {
         <div class="totals-section">
           <div class="totals-column">
             <div class="totals-row"><span>Subtotal:</span><span>£${(inv.subtotal || 0).toFixed(2)}</span></div>
-            <div class="totals-row"><span>VAT:</span><span>£${(inv.vat_amount || 0).toFixed(2)}</span></div>
+            ${withVat ? `<div class="totals-row"><span>VAT:</span><span>£${(inv.vat_amount || 0).toFixed(2)}</span></div>` : ""}
             <div class="totals-row total-amt"><span>Total:</span><span>£${(inv.total || 0).toFixed(2)}</span></div>
             ${inv.amount_paid ? `<div class="totals-row"><span>Paid:</span><span>£${inv.amount_paid.toFixed(2)}</span></div>
             <div class="totals-row"><span>Balance:</span><span>£${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</span></div>` : ""}

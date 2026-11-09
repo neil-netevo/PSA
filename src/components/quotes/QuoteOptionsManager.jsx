@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useVat, quoteGross } from "@/lib/vat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -6,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Plus, Trash2, Pencil, Star, Check, Package, Square, LayoutGrid, Columns, List, ArrowUp, ArrowDown } from "lucide-react";
 
 export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
+  const vat = useVat(quote);
   const sections = quote.sections || [];
   const options = quote.options || [];
   const [editingId, setEditingId] = useState(null);
@@ -14,7 +16,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
   const calcOptionTotal = (sectionIds) => {
     return sectionIds.reduce((sum, sid) => {
       const section = sections.find(s => s.id === sid);
-      return sum + Number(section?.section_total_inc_vat || (section?.section_total || 0) * 1.2 || 0);
+      return sum + quoteGross(section?.section_total, section?.section_total_inc_vat, vat, quote);
     }, 0);
   };
 
@@ -129,7 +131,7 @@ export default function QuoteOptionsManager({ quote, editing, onUpdate }) {
                     </div>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    <p className="text-xs text-slate-500">Total inc. VAT</p>
+                    <p className="text-xs text-slate-500">Total{vat.on ? " inc. VAT" : ""}</p>
                     <p className="font-bold text-primary">£{calcOptionTotal(option.section_ids).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
                   </div>
                 </div>
@@ -188,7 +190,7 @@ function OptionEditor({ draft, sections, setDraft, toggleSection, onSave, onCanc
             <label key={section.id} className="flex items-center gap-2 cursor-pointer p-2 hover:bg-white rounded-lg transition-colors">
               <Checkbox checked={draft.section_ids.includes(section.id)} onCheckedChange={() => toggleSection(section.id)} />
               <span className="text-sm flex-1">{section.title}</span>
-              <span className="text-xs text-slate-500">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+              <span className="text-xs text-slate-500">£{quoteGross(section.section_total, section.section_total_inc_vat, vat, quote).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
             </label>
           ))}
         </div>

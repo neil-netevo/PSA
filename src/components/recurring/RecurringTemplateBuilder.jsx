@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useVat, lineRate } from "@/lib/vat";
 
 import { base44 } from "@/api/base44Client";
 import { Plus, Minus, Check, Search, Package } from "lucide-react";
@@ -70,6 +71,7 @@ function ProductSearch({ onSelect }) {
 
 // ─── Invoice Template Builder ────────────────────────────────────────────────
 function InvoiceTemplateBuilder({ clientId, onCreated }) {
+  const vat = useVat();
   const [items, setItems] = useState([{ name: "", qty: 1, price: 0, vat_rate: 20 }]);
   const [notes, setNotes] = useState("");
   const [paymentTerms, setPaymentTerms] = useState("30 Days");
@@ -91,7 +93,7 @@ function InvoiceTemplateBuilder({ clientId, onCreated }) {
   };
 
   const subtotal = items.reduce((s, it) => s + (parseFloat(it.price) || 0) * (parseFloat(it.qty) || 1), 0);
-  const vatAmount = items.reduce((s, it) => s + (parseFloat(it.price) || 0) * (parseFloat(it.qty) || 1) * ((parseFloat(it.vat_rate) || 0) / 100), 0);
+  const vatAmount = Math.round(items.reduce((s, it) => s + (parseFloat(it.price) || 0) * (parseFloat(it.qty) || 1) * (lineRate(it.vat_rate, vat) / 100), 0) * 100) / 100;
   const total = subtotal + vatAmount;
 
   const handleCreate = async () => {
@@ -105,7 +107,7 @@ function InvoiceTemplateBuilder({ clientId, onCreated }) {
         name: it.name,
         qty: parseFloat(it.qty) || 1,
         price: parseFloat(it.price) || 0,
-        vat_rate: parseFloat(it.vat_rate) || 0,
+        vat_rate: lineRate(it.vat_rate, vat),
         total: (parseFloat(it.price) || 0) * (parseFloat(it.qty) || 1),
       })),
       subtotal,
@@ -136,17 +138,17 @@ function InvoiceTemplateBuilder({ clientId, onCreated }) {
       <div className="space-y-1">
         {/* Header */}
         <div className="grid grid-cols-12 gap-1 text-xs text-muted-foreground font-medium px-0.5">
-          <div className="col-span-5">Description</div>
+          <div className={vat.on ? "col-span-5" : "col-span-7"}>Description</div>
           <div className="col-span-1 text-center">Qty</div>
           <div className="col-span-2">Price £</div>
-          <div className="col-span-2">VAT %</div>
+          {vat.on && <div className="col-span-2">VAT %</div>}
           <div className="col-span-1 text-right">Total</div>
           <div className="col-span-1" />
         </div>
         {items.map((it, i) => (
           <div key={i} className="grid grid-cols-12 gap-1 items-center">
             <input
-              className="col-span-5 border border-border rounded px-2 py-1 text-xs bg-background"
+              className={`${vat.on ? "col-span-5" : "col-span-7"} border border-border rounded px-2 py-1 text-xs bg-background`}
               placeholder="Description"
               value={it.name}
               onChange={e => updateItem(i, 'name', e.target.value)}
@@ -163,12 +165,12 @@ function InvoiceTemplateBuilder({ clientId, onCreated }) {
               value={it.price}
               onChange={e => updateItem(i, 'price', e.target.value)}
             />
-            <input
+            {vat.on && <input
               className="col-span-2 border border-border rounded px-2 py-1 text-xs bg-background"
               type="number" min={0} placeholder="20"
               value={it.vat_rate}
               onChange={e => updateItem(i, 'vat_rate', e.target.value)}
-            />
+            />}
             <div className="col-span-1 text-xs text-right text-muted-foreground">
               £{((parseFloat(it.price) || 0) * (parseFloat(it.qty) || 1)).toFixed(2)}
             </div>
@@ -185,7 +187,7 @@ function InvoiceTemplateBuilder({ clientId, onCreated }) {
       {/* Totals */}
       <div className="text-xs text-right space-y-0.5 text-muted-foreground border-t border-border pt-2">
         <div>Subtotal: £{subtotal.toFixed(2)}</div>
-        <div>VAT: £{vatAmount.toFixed(2)}</div>
+        {vat.on && <div>VAT: £{vatAmount.toFixed(2)}</div>}
         <div className="font-semibold text-foreground">Total: £{total.toFixed(2)}</div>
       </div>
 

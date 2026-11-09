@@ -57,9 +57,11 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
   // Pass the result of companyFor(base44, invoice) from shared/company.ts.
   const companyName = company.company_name || '';
   const companyAddress = company.address_one_line ?? String(company.company_address || '').replace(/\n/g, ', ');
+  // VAT shows only when this invoice charged it, or the issuing company was VAT registered.
+  const withVat = !!company.vat_registered || Number(inv.vat_amount) > 0;
   const regLine = [
     company.company_reg_number ? `REG No. ${company.company_reg_number}` : '',
-    company.company_vat_number ? `VAT No. ${company.company_vat_number}` : '',
+    withVat && company.vat_registered && company.company_vat_number ? `VAT No. ${company.company_vat_number}` : '',
   ].filter(Boolean).join(' | ');
 
   const contactLine = [company.company_phone, company.company_email, company.company_website]
@@ -120,7 +122,7 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
   doc.text('Description', margin + 2, y + 5);
   doc.text('Qty', 128, y + 5, { align: 'right' });
   doc.text('Unit Price', 152, y + 5, { align: 'right' });
-  doc.text('VAT%', 170, y + 5, { align: 'right' });
+  if (withVat) doc.text('VAT%', 170, y + 5, { align: 'right' });
   doc.text('Total', pageW - margin - 2, y + 5, { align: 'right' });
   y += 9;
 
@@ -153,7 +155,7 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
 
     doc.text(String(qty), 128, y + 4, { align: 'right' });
     doc.text(`£${Number(price).toFixed(2)}`, 152, y + 4, { align: 'right' });
-    doc.text(`${item.vat_rate ?? 20}%`, 170, y + 4, { align: 'right' });
+    if (withVat) doc.text(`${item.vat_rate ?? 20}%`, 170, y + 4, { align: 'right' });
     doc.text(`£${lineTotal.toFixed(2)}`, pageW - margin - 2, y + 4, { align: 'right' });
     doc.setDrawColor(220, 220, 220).line(margin, nextY - 1, pageW - margin, nextY - 1);
 
@@ -169,9 +171,11 @@ export async function buildInvoicePdfBase64(inv, client, company = {}) {
   doc.text('Subtotal:', totalsX, y);
   doc.text(`£${(inv.subtotal || 0).toFixed(2)}`, pageW - margin - 2, y, { align: 'right' });
   y += 6;
-  doc.text('VAT:', totalsX, y);
-  doc.text(`£${(inv.vat_amount || 0).toFixed(2)}`, pageW - margin - 2, y, { align: 'right' });
-  y += 3;
+  if (withVat) {
+    doc.text('VAT:', totalsX, y);
+    doc.text(`£${(inv.vat_amount || 0).toFixed(2)}`, pageW - margin - 2, y, { align: 'right' });
+    y += 3;
+  } else y -= 3;
   doc.setDrawColor(50, 50, 50).line(totalsX, y, pageW - margin, y);
   y += 5;
   doc.setFont(undefined, 'bold').text('Total:', totalsX, y);

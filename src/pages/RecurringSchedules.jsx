@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useVat, lineRate } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { resolveUnitCost } from "@/lib/supplierCost";
@@ -88,7 +89,9 @@ export default function RecurringSchedules() {
   };
 
   const [invoiceTotals, setInvoiceTotals] = useState({});
-  const [showVatInc, setShowVatInc] = useState(() => localStorage.getItem("recurring_vat_inc") !== "false");
+  const vat = useVat();
+  const [showVatIncRaw, setShowVatInc] = useState(() => localStorage.getItem("recurring_vat_inc") !== "false");
+  const showVatInc = showVatIncRaw && vat.on;
 
   const load = async () => {
     setLoading(true);
@@ -136,8 +139,8 @@ export default function RecurringSchedules() {
         const qty = item.quantity || item.qty || 1;
         const unitPrice = item.unit_price || item.sell_price || item.price || 0;
         const lineEx = item.total_price ?? (qty * unitPrice);
-        const vatRate = item.vat_rate ?? 20;
-        const lineInc = item.total_price_inc_vat ?? (lineEx * (1 + vatRate / 100));
+        const vatRate = lineRate(item.vat_rate, vat);
+        const lineInc = vat.on ? (item.total_price_inc_vat ?? (lineEx * (1 + vatRate / 100))) : lineEx;
         exVat += lineEx;
         incVat += lineInc;
       }
@@ -179,7 +182,7 @@ export default function RecurringSchedules() {
     const incVat = s.line_items.reduce((sum, item) => {
       const qty = item.quantity || item.qty || 1;
       const unitCost = resolveUnitCost(item, products.find(p => p.id === item.product_id), { useLivePrice: s.keep_prices_updated });
-      const vatRate = item.vat_rate ?? 20;
+      const vatRate = lineRate(item.vat_rate, vat);
       return sum + (unitCost * qty * (1 + vatRate / 100));
     }, 0);
     return showVatInc ? incVat : exVat;
@@ -417,10 +420,15 @@ export default function RecurringSchedules() {
           invoice_date: today,
           due_date: template.due_date || "",
           status: "Draft",
-          items: template.items || [],
-          subtotal: template.subtotal || 0,
-          vat_amount: template.vat_amount || 0,
-          total: template.total || 0,
+          // Copied lines take today's VAT setting (an older template may have charged VAT).
+          ...(() => {
+            const items = (template.items || []).map(i => ({ ...i, vat_rate: lineRate(i.vat_rate, vat) }));
+            const lineVat = items.reduce((sum, i) => sum + (Number(i.price ?? i.unit_price) || 0) * (Number(i.qty ?? i.quantity) || 1) * ((i.vat_rate || 0) / 100), 0);
+            const rawSub = items.reduce((sum, i) => sum + (Number(i.price ?? i.unit_price) || 0) * (Number(i.qty ?? i.quantity) || 1), 0);
+            const subtotal = Number(template.subtotal) || 0; // keeps any invoice-level discount
+            const vat_amount = Math.round((rawSub > 0 ? lineVat * (subtotal / rawSub) : 0) * 100) / 100;
+            return { items, subtotal, vat_amount, total: Math.round((subtotal + vat_amount) * 100) / 100 };
+          })(),
           payment_terms: template.payment_terms || "",
           notes: template.notes || "",
           client_po_ref: template.client_po_ref || "",
@@ -435,7 +443,7 @@ export default function RecurringSchedules() {
         // No template — create a new invoice from scratch using schedule line items
         const items = s.line_items || [];
         const subtotal = Math.round(items.reduce((sum, i) => sum + (i.price || 0) * (i.qty || 1), 0) * 100) / 100;
-        const vat_amount = Math.round(items.reduce((sum, i) => sum + (i.price || 0) * (i.qty || 1) * ((i.vat_rate || 20) / 100), 0) * 100) / 100;
+        const vat_amount = Math.round(items.reduce((sum, i) => sum + (i.price || 0) * (i.qty || 1) * (lineRate(i.vat_rate, vat) / 100), 0) * 100) / 100;
         const total = Math.round((subtotal + vat_amount) * 100) / 100;
         created = await base44.entities.Invoice.create({
           client_id: s.client_id,
@@ -472,7 +480,7 @@ export default function RecurringSchedules() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
           <Button variant="outline" size="sm" onClick={() => setShowExport(true)}><Download className="h-4 w-4 mr-1" /> Export</Button>
-          <button
+          {vat.on && <button
             onClick={() => {
               const next = !showVatInc;
               setShowVatInc(next);
@@ -481,7 +489,7 @@ export default function RecurringSchedules() {
             className="text-xs px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted transition-colors font-medium text-muted-foreground"
           >
             {showVatInc ? "Inc. VAT" : "Ex. VAT"}
-          </button>
+          </button>}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">
@@ -511,17 +519,17 @@ export default function RecurringSchedules() {
         <div className="bg-card border border-border rounded-xl p-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Monthly Recurring Revenue</p>
           <p className="text-2xl font-bold text-foreground">£{totalMonthly.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          <p className="text-xs text-muted-foreground mt-1">After discount · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
+          <p className="text-xs text-muted-foreground mt-1">After discount{vat.on ? (showVatInc ? " · Inc. VAT" : " · Ex. VAT") : ""}</p>
         </div>
         <div className="bg-card border border-border rounded-xl p-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Annual Recurring Revenue</p>
           <p className="text-2xl font-bold text-primary">£{totalAnnual.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          <p className="text-xs text-muted-foreground mt-1">After discount · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
+          <p className="text-xs text-muted-foreground mt-1">After discount{vat.on ? (showVatInc ? " · Inc. VAT" : " · Ex. VAT") : ""}</p>
         </div>
         <div className="bg-card border border-border rounded-xl p-4">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Total Product/Service Cost</p>
           <p className="text-2xl font-bold text-foreground">£{totalCostMonthly.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          <p className="text-xs text-muted-foreground mt-1">Cost price · £{totalCostAnnual.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/yr · {showVatInc ? "Inc. VAT" : "Ex. VAT"}</p>
+          <p className="text-xs text-muted-foreground mt-1">Cost price · £{totalCostAnnual.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/yr{vat.on ? (showVatInc ? " · Inc. VAT" : " · Ex. VAT") : ""}</p>
         </div>
       </div>
 

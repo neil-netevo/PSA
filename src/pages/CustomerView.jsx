@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useVat, quoteGross } from "@/lib/vat";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -63,6 +64,7 @@ export default function CustomerView() {
     retry: false,
   });
   const quote = quoteData?.quote;
+  const vat = useVat(quote);
   const client = quoteData?.client;
 
   const approveMutation = useMutation({
@@ -120,7 +122,7 @@ export default function CustomerView() {
     let approvedTotal = 0;
     sections.filter(s => effApproved.includes(s.id)).forEach(section => {
       const ids = effItems[section.id] || [];
-      (section.items || []).forEach(item => { if (ids.includes(item.id)) approvedTotal += Number(item.total_price_inc_vat || item.total_price || 0); });
+      (section.items || []).forEach(item => { if (ids.includes(item.id)) approvedTotal += quoteGross(item.total_price, item.total_price_inc_vat, vat, quote); });
     });
 
     return (
@@ -138,7 +140,7 @@ export default function CustomerView() {
             <p className="font-bold">{quote?.quote_number}</p>
             <p className="text-sm text-muted-foreground">{getClientDisplayName(client)}</p>
             <div className="border-t border-border pt-3 mt-3 flex justify-between items-center">
-              <p className="text-sm font-medium">Approved Total (inc. VAT)</p>
+              <p className="text-sm font-medium">Approved Total{vat.on ? " (inc. VAT)" : ""}</p>
               <p className="text-xl font-bold text-green-600">£{approvedTotal.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
             </div>
           </div>

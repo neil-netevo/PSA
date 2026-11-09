@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { useVat } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Search, Plus, Trash2, ShoppingCart, Printer, X, CreditCard, Banknote, Building, Package, LayoutGrid, List, TrendingUp, History, AlertCircle } from "lucide-react";
@@ -40,7 +41,9 @@ export default function EPOS() {
   const [tillClient, setTillClient] = useState(null);
   const [showRecentSales, setShowRecentSales] = useState(false);
   const [barcodeNotFound, setBarcodeNotFound] = useState(null); // scanned barcode that had no match
-  const [showVatInclusive, setShowVatInclusive] = useState(false);
+  const vat = useVat(); // a sale is dated today
+  const [showVatInclusiveRaw, setShowVatInclusive] = useState(false);
+  const showVatInclusive = showVatInclusiveRaw && vat.on;
   const [vatInclusiveSettingId, setVatInclusiveSettingId] = useState(null);
   const [selectedProductDetail, setSelectedProductDetail] = useState(null);
   const paymentMethods = usePaymentMethods();
@@ -181,10 +184,11 @@ export default function EPOS() {
   }, [products, search, catFilter, inStockOnly, topSellerIds, hiddenCategoryIds, categoryL1Map]);
 
   const getVatRate = (p) => {
+    if (!vat.on) return 0; // not VAT registered: no VAT on anything
     if (p.taxable === false) return 0;
     // If vat_rate is explicitly 0 AND taxable is not false, treat as 0% VAT
     // If vat_rate is null/undefined, default to 20%
-    if (p.vat_rate === null || p.vat_rate === undefined) return 20;
+    if (p.vat_rate === null || p.vat_rate === undefined) return vat.rate;
     return Number(p.vat_rate);
   };
 
@@ -442,7 +446,7 @@ export default function EPOS() {
         <div class="company">${escapeHtml(co.company_name)}</div>
         ${co.company_phone ? `<div style="font-size:10px;margin:2px 0">${escapeHtml(co.company_phone)}</div>` : ""}
         ${co.address_one_line ? `<div style="font-size:10px">${escapeHtml(co.address_one_line)}</div>` : ""}
-        ${co.company_vat_number ? `<div style="font-size:10px">VAT No: ${escapeHtml(co.company_vat_number)}</div>` : ""}
+        ${co.vat_registered && co.company_vat_number ? `<div style="font-size:10px">VAT No: ${escapeHtml(co.company_vat_number)}</div>` : ""}
       </div>
 
       <hr class="divider" style="margin:8px 0"/>
@@ -478,7 +482,7 @@ export default function EPOS() {
       <hr class="divider-dash"/>
 
       <div class="summary-row"><span class="summary-label">Subtotal:</span><span class="summary-val">£${Number(saleSubtotal).toFixed(2)}</span></div>
-      <div class="summary-row"><span class="summary-label">VAT:</span><span class="summary-val">£${Number(saleVat).toFixed(2)}</span></div>
+      ${Number(saleVat) > 0 || co.vat_registered ? `<div class="summary-row"><span class="summary-label">VAT:</span><span class="summary-val">£${Number(saleVat).toFixed(2)}</span></div>` : ""}
       <div class="summary-row"><span class="summary-label">Total:</span><span class="summary-val">£${Number(saleTotal).toFixed(2)}</span></div>
 
       <hr class="divider-dash"/>
@@ -535,7 +539,7 @@ export default function EPOS() {
   };
 
   const toggleVatInclusive = async () => {
-    const newVal = !showVatInclusive;
+    const newVal = !showVatInclusiveRaw;
     setShowVatInclusive(newVal);
     if (vatInclusiveSettingId) {
       await base44.entities.AppSetting.update(vatInclusiveSettingId, { value: String(newVal) });
@@ -553,7 +557,7 @@ export default function EPOS() {
     const rate = getVatRate(p);
     return +(base * (1 + rate / 100)).toFixed(2);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showVatInclusive]);
+  }, [showVatInclusive, vat.on, vat.rate]);
 
   const getCatName = (id) => categories.find(c => c.id === id)?.name || "";
 
@@ -580,10 +584,10 @@ export default function EPOS() {
               <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
               In Stock
             </label>
-            <label className="flex items-center gap-1.5 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
+            {vat.on && <label className="flex items-center gap-1.5 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
               <input type="checkbox" checked={showVatInclusive} onChange={() => toggleVatInclusive()} className="rounded" />
               Inc. VAT
-            </label>
+            </label>}
             <Button variant="outline" size="sm" onClick={() => setShowManual(true)} className="flex-shrink-0">
               <Plus className="h-4 w-4 mr-1" /> Manual
             </Button>
@@ -708,7 +712,7 @@ export default function EPOS() {
                 {p.photo_url && <img src={p.photo_url} className="w-full h-20 object-cover rounded-lg mb-2" alt="" />}
                 <p className="text-sm font-medium text-foreground leading-snug">{p.name}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{p.sku}</p>
-                <p className="text-green-600 font-bold mt-1">£{displayPrice(p).toFixed(2)}{showVatInclusive ? <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span> : <span className="text-xs font-normal text-muted-foreground ml-1">ex. VAT</span>}</p>
+                <p className="text-green-600 font-bold mt-1">£{displayPrice(p).toFixed(2)}{vat.on && (showVatInclusive ? <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span> : <span className="text-xs font-normal text-muted-foreground ml-1">ex. VAT</span>)}</p>
                 {p.stock_quantity !== undefined && p.product_type !== "Service" && (
                   <p className={`text-xs mt-0.5 ${p.stock_quantity <= 0 ? "text-red-500" : "text-muted-foreground"}`}>
                     Stock: {p.stock_quantity}
@@ -728,7 +732,7 @@ export default function EPOS() {
                     Stock: {p.stock_quantity}
                   </p>
                 )}
-                <p className="text-green-600 font-bold text-sm flex-shrink-0">£{displayPrice(p).toFixed(2)}{showVatInclusive ? <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span> : <span className="text-xs font-normal text-muted-foreground ml-1">ex. VAT</span>}</p>
+                <p className="text-green-600 font-bold text-sm flex-shrink-0">£{displayPrice(p).toFixed(2)}{vat.on && (showVatInclusive ? <span className="text-xs font-normal text-muted-foreground ml-1">inc. VAT</span> : <span className="text-xs font-normal text-muted-foreground ml-1">ex. VAT</span>)}</p>
               </button>
             ))}
         </div>
@@ -782,8 +786,8 @@ export default function EPOS() {
         </div>
 
         <div className="border-t border-border p-3 space-y-1 flex-shrink-0 bg-card">
-          <div className="flex justify-between text-sm text-muted-foreground"><span>Subtotal (ex. VAT)</span><span>£{subtotal.toFixed(2)}</span></div>
-          <div className="flex justify-between text-sm text-muted-foreground"><span>VAT</span><span>£{vatAmount.toFixed(2)}</span></div>
+          {vat.on && <div className="flex justify-between text-sm text-muted-foreground"><span>Subtotal (ex. VAT)</span><span>£{subtotal.toFixed(2)}</span></div>}
+          {vat.on && <div className="flex justify-between text-sm text-muted-foreground"><span>VAT</span><span>£{vatAmount.toFixed(2)}</span></div>}
           <div className="flex justify-between text-lg font-bold text-foreground"><span>Total</span><span>£{total.toFixed(2)}</span></div>
           <div className="flex gap-2 pt-2">
             <Button className="flex-1 bg-red-100 hover:bg-red-200 text-red-700 font-bold text-base h-14 border border-red-200 rounded-xl" variant="ghost" onClick={() => setCart([])}>Cancel</Button>
@@ -801,7 +805,7 @@ export default function EPOS() {
       {priceKeypad !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-card border border-border rounded-2xl p-5 w-72 shadow-2xl">
-            <h3 className="text-foreground font-semibold mb-3 text-center">Set Price {showVatInclusive ? "(inc. VAT)" : "(ex. VAT)"}</h3>
+            <h3 className="text-foreground font-semibold mb-3 text-center">Set Price{vat.on ? (showVatInclusive ? " (inc. VAT)" : " (ex. VAT)") : ""}</h3>
             <div className="bg-muted rounded-xl px-4 py-3 text-right text-2xl font-bold text-foreground mb-4 min-h-[3rem]">
               £{priceKeypad.value || "0"}
             </div>
@@ -857,14 +861,14 @@ export default function EPOS() {
             <h3 className="text-foreground font-semibold mb-3">Add Manual Item</h3>
             <Input value={manualItem.name} onChange={e => setManualItem(m => ({ ...m, name: e.target.value }))} placeholder="Item description" className="mb-2" />
             <Input type="number" value={manualItem.price} onChange={e => setManualItem(m => ({ ...m, price: parseFloat(e.target.value) || 0 }))}
-              placeholder={showVatInclusive ? "Price inc. VAT" : "Price ex. VAT"} className="mb-1" />
-            <p className="text-xs text-muted-foreground mb-3">{showVatInclusive ? "Price entered inc. VAT (20% assumed)" : "Price entered ex. VAT"}</p>
+              placeholder={!vat.on ? "Price" : showVatInclusive ? "Price inc. VAT" : "Price ex. VAT"} className="mb-1" />
+            {vat.on && <p className="text-xs text-muted-foreground mb-3">{showVatInclusive ? `Price entered inc. VAT (${vat.rate}% assumed)` : "Price entered ex. VAT"}</p>}
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowManual(false)}>Cancel</Button>
               <Button className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground" onClick={() => {
                 if (manualItem.name) {
-                  const exVatPrice = showVatInclusive ? Math.round((manualItem.price / 1.2) * 100) / 100 : manualItem.price;
-                  addToCart({ id: `manual-${Date.now()}`, name: manualItem.name, sell_price: exVatPrice, vat_rate: 20, product_type: "Service" });
+                  const exVatPrice = showVatInclusive ? Math.round((manualItem.price / (1 + vat.rate / 100)) * 100) / 100 : manualItem.price;
+                  addToCart({ id: `manual-${Date.now()}`, name: manualItem.name, sell_price: exVatPrice, vat_rate: vat.on ? vat.rate : 0, product_type: "Service" });
                 }
                 setManualItem({ name: "", price: 0 }); setShowManual(false);
               }}>Add</Button>

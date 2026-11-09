@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useVat, lineRate } from "@/lib/vat";
 import { useDraggable } from "@/hooks/useDraggable";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
 import { base44 } from "@/api/base44Client";
@@ -41,6 +42,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     payment_terms: "Immediate",
     items: [], payments: [], subtotal: 0, vat_amount: 0, total: 0, amount_paid: 0, notes: "", invoice_email: ""
   });
+  const vat = useVat({ invoice_date: form.invoice_date, created_date: form.created_date });
   const [saving, setSaving] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
@@ -112,7 +114,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     const vat_amount = Math.round(items.reduce((s, i) => {
       const price = parseFloat(i.price ?? i.unit_price ?? 0) || 0;
       const qty = parseFloat(i.qty || 1) || 1;
-      const vatRate = parseFloat(i.vat_rate || 20) || 20;
+      const vatRate = lineRate(i.vat_rate, vat);
       const itemDiscount = parseFloat(i.discount_percent || 0) / 100;
       return s + (price * qty * (1 - itemDiscount) * (vatRate / 100));
     }, 0) * 100) / 100;
@@ -123,6 +125,13 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
     return { subtotal: discountedSubtotal, vat_amount: discounted_vat, total, _raw_subtotal: subtotal };
   };
 
+  // New invoices: recalculate when the VAT setting for the invoice date is known or changes.
+  useEffect(() => {
+    if (isPaid || invoice?.id) return;
+    setForm(f => (f.items?.length ? { ...f, ...calcTotals(f.items, f.invoice_discount_percent || 0, f.invoice_discount_amount || 0) } : f));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vat.on, vat.rate]);
+
   const addProductAsItem = (p) => {
     const newItem = { 
       description: p.name, 
@@ -131,7 +140,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       qty: 1, 
       price: Number(p.sell_price) || 0, 
       cost_price: Number(p.cost_price) || 0,
-      vat_rate: Number(p.vat_rate) || 20, 
+      vat_rate: p.vat_rate ?? 20, 
       product_id: p.id,
       product_type: p.product_type || ""
     };
@@ -155,8 +164,8 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
       let newVal = val;
       if (field === "price") {
         const parsed = val ? parseFloat(val) : 0;
-        if (priceIncVat) {
-          const vatRate = parseFloat(f.items[idx]?.vat_rate || 20) / 100;
+        if (priceIncVat && vat.on) {
+          const vatRate = lineRate(f.items[idx]?.vat_rate, vat) / 100;
           newVal = Math.round((parsed / (1 + vatRate)) * 100) / 100;
         } else {
           newVal = parsed;
@@ -465,13 +474,13 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
 
           <div>
             <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-            <label className="text-sm font-medium text-slate-700">Line Items <span className="text-xs text-slate-400 font-normal">(Qty · Price ex-VAT · VAT% · Markup% · Disc%)</span></label>
+            <label className="text-sm font-medium text-slate-700">Line Items <span className="text-xs text-slate-400 font-normal">{vat.on ? "(Qty · Price ex-VAT · VAT% · Markup% · Disc%)" : "(Qty · Price · Markup% · Disc%)"}</span></label>
             <div className="flex items-center gap-2 flex-wrap">
-              {/* VAT entry mode toggle */}
-              <div className="flex items-center rounded-md border border-slate-200 overflow-hidden text-xs">
+              {/* VAT entry mode toggle (only when VAT registered) */}
+              {vat.on && <div className="flex items-center rounded-md border border-slate-200 overflow-hidden text-xs">
                 <button onClick={() => setPriceIncVat(false)} className={`px-2.5 py-1 transition-colors ${!priceIncVat ? "bg-slate-700 text-white" : "text-slate-500 hover:bg-slate-50"}`}>Ex VAT</button>
                 <button onClick={() => setPriceIncVat(true)} className={`px-2.5 py-1 transition-colors ${priceIncVat ? "bg-blue-600 text-white" : "text-slate-500 hover:bg-slate-50"}`}>Inc VAT</button>
-              </div>
+              </div>}
               {!isPaid && (
                 <>
                   <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} className="h-7 text-xs"><Package className="h-3 w-3 mr-1" /> From Products</Button>
@@ -522,13 +531,15 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
                 </div>
                 <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
                 <Input type="number" step="0.01"
-                  value={priceIncVat
-                    ? +(( (parseFloat(item.price ?? item.unit_price ?? 0)) * (1 + (parseFloat(item.vat_rate || 20) / 100))).toFixed(2))
+                  value={priceIncVat && vat.on
+                    ? +(( (parseFloat(item.price ?? item.unit_price ?? 0)) * (1 + (lineRate(item.vat_rate, vat) / 100))).toFixed(2))
                     : (item.price ?? item.unit_price ?? 0)}
                   onChange={e => updateItem(idx, "price", e.target.value)}
-                  placeholder={priceIncVat ? "Price inc. VAT" : "Price ex. VAT"}
+                  placeholder={!vat.on ? "Price" : priceIncVat ? "Price inc. VAT" : "Price ex. VAT"}
                   disabled={isPaid} className="col-span-2 bg-white border-slate-300 text-slate-900 text-sm h-8" />
-                <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                {vat.on
+                  ? <Input type="number" value={item.vat_rate ?? 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" disabled={isPaid} className="col-span-1 bg-white border-slate-300 text-slate-900 text-sm h-8" />
+                  : <span className="col-span-1" />}
                 <div className="col-span-1 relative">
                   <Input
                     type="number"
@@ -581,7 +592,7 @@ export default function InvoiceFormModal({ invoice, clients: initialClients, onC
           <div className="flex justify-end gap-4 pt-2 border-t border-slate-200">
             <div className="text-right space-y-1">
               <div className="flex gap-8 text-sm text-slate-600"><span>Subtotal</span><span>£{(form.subtotal || 0).toFixed(2)}</span></div>
-              <div className="flex gap-8 text-sm text-slate-600"><span>VAT</span><span>£{(form.vat_amount || 0).toFixed(2)}</span></div>
+              {(vat.on || Number(form.vat_amount) > 0) && <div className="flex gap-8 text-sm text-slate-600"><span>VAT</span><span>£{(form.vat_amount || 0).toFixed(2)}</span></div>}
               <div className="flex gap-8 text-lg font-bold text-slate-900"><span>Total</span><span>£{(form.total || 0).toFixed(2)}</span></div>
             </div>
           </div>

@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
+import { vatFor } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { X, Search, Package, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function ProductPickerModal({ onSelect, onClose }) {
+  const vatOn = vatFor().on;
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
@@ -95,7 +97,7 @@ export default function ProductPickerModal({ onSelect, onClose }) {
                   <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground">Product</th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground">SKU</th>
                   <th className="px-4 py-2 text-right text-xs font-medium text-muted-foreground">Price</th>
-                  <th className="px-4 py-2 text-right text-xs font-medium text-muted-foreground">VAT%</th>
+                  {vatOn && <th className="px-4 py-2 text-right text-xs font-medium text-muted-foreground">VAT%</th>}
                   <th className="px-4 py-2 text-right text-xs font-medium text-muted-foreground">Stock</th>
                   <th className="px-4 py-2"></th>
                 </tr>
@@ -109,7 +111,7 @@ export default function ProductPickerModal({ onSelect, onClose }) {
                     </td>
                     <td className="px-4 py-2.5 text-muted-foreground font-mono text-xs">{p.sku}</td>
                     <td className="px-4 py-2.5 text-right text-green-600 font-medium">£{(p.sell_price || 0).toFixed(2)}</td>
-                    <td className="px-4 py-2.5 text-right text-muted-foreground">{p.vat_rate || 20}%</td>
+                    {vatOn && <td className="px-4 py-2.5 text-right text-muted-foreground">{p.vat_rate ?? 20}%</td>}
                     <td className="px-4 py-2.5 text-right text-muted-foreground">{p.product_type === "Service" ? "—" : (p.stock_quantity || 0)}</td>
                     <td className="px-4 py-2.5">
                       <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-7">Select</Button>

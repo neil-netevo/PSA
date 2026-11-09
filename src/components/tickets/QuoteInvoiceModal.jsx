@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useVat } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,8 @@ function categoriseItem(item, section) {
 function round2(n) { return Math.round(n * 100) / 100; }
 
 export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCreated }) {
+  // The invoice is new (dated today), so it follows today's VAT setting.
+  const vat = useVat();
   const navigate = useNavigate();
   const [paymentOption, setPaymentOption] = useState("full");
   const [split5050, setSplit5050] = useState(false);
@@ -49,7 +52,7 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
           description: item.description || "",
           quantity: item.quantity || 1,
           unit_price: item.unit_price || 0,
-          vat_rate: 20,
+          vat_rate: vat.on ? vat.rate : 0,
           cost_price_ex_vat: Number(item.cost_price_ex_vat) || 0,
           product_id: item.product_id || "",
           category: categoriseItem(item, section),
@@ -57,7 +60,7 @@ export default function QuoteInvoiceModal({ quote, ticket, client, onClose, onCr
       });
     });
     return items;
-  }, [quote]);
+  }, [quote, vat.on, vat.rate]);
 
   // Fetch existing invoices linked to this quote to determine what's already been invoiced
   useEffect(() => {

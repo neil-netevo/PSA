@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useVat } from "@/lib/vat";
 import RichTextEditor from "@/components/quotes/RichTextEditor";
 import { ChevronDown, ChevronUp, Info, CheckCircle2, Pencil, Plus, Columns, LayoutGrid, Square, List, Trash2, Image, ImageOff } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,18 +33,31 @@ const sanitizeHtml = (html) => {
     .replace(/javascript:/gi, '');
 };
 
-function recalcTotals(sections, vatRate = 20) {
-  const updated = sections.map(s => ({
-    ...s,
-    section_total: parseFloat((s.items || []).reduce((sum, i) => sum + (Number(i.total_price) || 0), 0).toFixed(2)),
-    section_total_inc_vat: parseFloat((s.items || []).reduce((sum, i) => sum + (Number(i.total_price_inc_vat) || 0), 0).toFixed(2)),
-    layout: s.layout,
-    compact_mode: s.compact_mode
-  }));
+const r2 = (n) => parseFloat((Number(n) || 0).toFixed(2));
+
+// vatRate is 0 when the company isn't VAT registered: the "inc. VAT" figures then equal
+// the plain prices and the quote shows no VAT.
+function recalcTotals(sections, vatRate = 0) {
+  const k = 1 + vatRate / 100;
+  const updated = sections.map(s => {
+    const items = (s.items || []).map(i => ({
+      ...i,
+      unit_price_inc_vat: r2(Number(i.unit_price || 0) * k),
+      total_price_inc_vat: r2(Number(i.total_price || 0) * k),
+    }));
+    return {
+      ...s,
+      items,
+      section_total: r2(items.reduce((sum, i) => sum + (Number(i.total_price) || 0), 0)),
+      section_total_inc_vat: r2(items.reduce((sum, i) => sum + (Number(i.total_price_inc_vat) || 0), 0)),
+      layout: s.layout,
+      compact_mode: s.compact_mode
+    };
+  });
   const subtotal = updated.reduce((sum, s) => sum + (Number(s.section_total) || 0), 0);
-  const vat_amount = parseFloat((subtotal * (vatRate / 100)).toFixed(2));
-  const total = parseFloat((subtotal + vat_amount).toFixed(2));
-  return { sections: updated, subtotal: parseFloat(subtotal.toFixed(2)), vat_amount, total };
+  const vat_amount = r2(subtotal * (vatRate / 100));
+  const total = r2(subtotal + vat_amount);
+  return { sections: updated, subtotal: r2(subtotal), vat_rate: vatRate, vat_amount, total };
 }
 
 export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff = false, approvedSections = [], approvedItems = {}, sectionNotes = {}, onSectionApprovalChange }) {
@@ -53,6 +67,10 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
 
   const q = quote;
   const sections = q.sections || [];
+  const vat = useVat(q);
+  const rate = vat.on ? (q.vat_rate ?? vat.rate) : 0;
+  // Gross figure for display: the stored inc-VAT value when VAT applies, else the plain price.
+  const inc = (ex, storedInc) => (vat.on ? Number(storedInc || (Number(ex) || 0) * (1 + rate / 100)) : Number(ex) || 0);
 
   const toggle = (id) => setExpanded(p => ({ ...p, [id]: !p[id] }));
 
@@ -63,19 +81,19 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
 
   const setSectionLayout = (sectionId, layout) => {
     const newSections = sections.map(s => s.id === sectionId ? { ...s, layout } : s);
-    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    const recalc = recalcTotals(newSections, rate);
     onUpdate && onUpdate(recalc);
   };
 
   const toggleCompactMode = (sectionId) => {
     const newSections = sections.map(s => s.id === sectionId ? { ...s, compact_mode: !s.compact_mode } : s);
-    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    const recalc = recalcTotals(newSections, rate);
     onUpdate && onUpdate(recalc);
   };
 
   const toggleShowImages = (sectionId) => {
     const newSections = sections.map(s => s.id === sectionId ? { ...s, show_images: s.show_images === false ? true : false } : s);
-    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    const recalc = recalcTotals(newSections, rate);
     onUpdate && onUpdate(recalc);
   };
 
@@ -83,7 +101,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     const newSections = sections.map(s =>
       s.id !== sectionId ? s : { ...s, items: s.items.map(i => i.id === updatedItem.id ? updatedItem : i) }
     );
-    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    const recalc = recalcTotals(newSections, rate);
     onUpdate && onUpdate(recalc);
     setEditingItem(null);
   };
@@ -92,7 +110,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     const newSections = sections.map(s =>
       s.id !== sectionId ? s : { ...s, items: [...(s.items || []), newItem] }
     );
-    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    const recalc = recalcTotals(newSections, rate);
     onUpdate && onUpdate(recalc);
   };
 
@@ -100,14 +118,14 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     const newSections = sections.map(s =>
       s.id !== sectionId ? s : { ...s, items: (s.items || []).filter(i => i.id !== itemId) }
     );
-    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    const recalc = recalcTotals(newSections, rate);
     onUpdate && onUpdate(recalc);
   };
 
   const handleRemoveSection = (sectionId) => {
     if (!window.confirm("Remove this section and all its items?")) return;
     const newSections = sections.filter(s => s.id !== sectionId);
-    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    const recalc = recalcTotals(newSections, rate);
     onUpdate && onUpdate(recalc);
   };
 
@@ -122,7 +140,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
       section_total_inc_vat: 0,
     };
     const newSections = [...sections, newSection];
-    const recalc = recalcTotals(newSections, q.vat_rate || 20);
+    const recalc = recalcTotals(newSections, rate);
     onUpdate && onUpdate(recalc);
   };
 
@@ -172,7 +190,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
     const ids = approvedItems[section.id] || [];
     (section.items || []).forEach(item => {
       totalItemCount++;
-      if (ids.includes(item.id)) { approvedItemCount++; approvedIncVat += Number(item.total_price_inc_vat || item.total_price || 0); }
+      if (ids.includes(item.id)) { approvedItemCount++; approvedIncVat += inc(item.total_price, item.total_price_inc_vat); }
     });
   });
 
@@ -229,8 +247,8 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
               </div>
               <div className="flex items-center gap-3 ml-4 flex-shrink-0">
                 <div className="text-right hidden sm:block">
-                  <p className="text-xs text-slate-500">inc. VAT</p>
-                  <p className="font-bold text-primary">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
+                  {vat.on && <p className="text-xs text-slate-500">inc. VAT</p>}
+                  <p className="font-bold text-primary">£{inc(section.section_total, section.section_total_inc_vat).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</p>
                 </div>
                 {editing && (
                   <button onClick={e => { e.stopPropagation(); handleRemoveSection(section.id); }}
@@ -301,8 +319,8 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                         <tr>
                           <th className="text-left px-4 py-2.5 font-semibold">Item</th>
                           <th className="text-right px-4 py-2.5 font-semibold w-16">Qty</th>
-                          <th className="text-right px-4 py-2.5 font-semibold w-28">Unit (ex.VAT)</th>
-                          <th className="text-right px-4 py-2.5 font-semibold w-28">Total (inc.VAT)</th>
+                          <th className="text-right px-4 py-2.5 font-semibold w-28">{vat.on ? "Unit (ex.VAT)" : "Unit"}</th>
+                          <th className="text-right px-4 py-2.5 font-semibold w-28">{vat.on ? "Total (inc.VAT)" : "Total"}</th>
                           {editing && <th className="w-20 px-2 py-2.5" />}
                         </tr>
                       </thead>
@@ -310,7 +328,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                         {(section.items || []).map(item => {
                           const qty = Number(item.quantity || 1);
                           const unitEx = Number(item.unit_price || 0);
-                          const totalInc = Number(item.total_price_inc_vat || (Number(item.total_price || unitEx * qty) * 1.2));
+                          const totalInc = inc(item.total_price || unitEx * qty, item.total_price_inc_vat);
                           return (
                             <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                               <td className="px-4 py-3">
@@ -344,7 +362,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                    <div className={`grid ${getColClass(section.layout ?? 2)} gap-4`}>
                      {(section.items || []).map(item => (
                        <div key={item.id} className="relative group">
-                         <ItemCard item={item} isStaff={isStaff} compact={section.compact_mode} showImage={section.show_images !== false} />
+                         <ItemCard item={item} vat={vat} rate={rate} isStaff={isStaff} compact={section.compact_mode} showImage={section.show_images !== false} />
                         {editing && (
                           <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                             <button onClick={() => setEditingItem({ sectionId: section.id, itemId: item.id })}
@@ -363,13 +381,13 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
                 )}
 
                 <div className="mt-4 pt-4 border-t border-slate-200 space-y-1">
-                  <div className="flex items-center justify-between text-sm">
+                  {vat.on && <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-500">Section Total (ex. VAT)</span>
                     <span className="font-semibold text-slate-800">£{Number(section.section_total || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
-                  </div>
+                  </div>}
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-slate-500">Section Total (inc. VAT)</span>
-                    <span className="font-bold text-lg text-primary">£{Number(section.section_total_inc_vat || (section.section_total || 0) * 1.2).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
+                    <span className="text-slate-500">{vat.on ? "Section Total (inc. VAT)" : "Section Total"}</span>
+                    <span className="font-bold text-lg text-primary">£{inc(section.section_total, section.section_total_inc_vat).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
                   </div>
                 </div>
 
@@ -396,22 +414,22 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
       <div className="bg-slate-100 rounded-2xl p-6 text-slate-900 shadow-lg border border-slate-200">
         <h3 className="font-bold text-base mb-4 text-slate-900">Pricing Summary</h3>
         <div className="space-y-2.5">
-          <div className="flex justify-between text-sm">
+          {vat.on && <div className="flex justify-between text-sm">
             <span className="text-slate-600">Subtotal (ex. VAT)</span>
             <span className="font-medium">£{Number(q.subtotal || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-slate-600">VAT ({q.vat_rate || 20}%)</span>
+          </div>}
+          {vat.on && <div className="flex justify-between text-sm">
+            <span className="text-slate-600">VAT ({rate}%)</span>
             <span className="font-medium">£{Number(q.vat_amount || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
-          </div>
-          <div className="border-t border-slate-300 pt-2.5 flex justify-between items-center">
-            <p className="font-bold text-lg text-slate-900">Total (inc. VAT)</p>
+          </div>}
+          <div className={`${vat.on ? "border-t border-slate-300 pt-2.5 " : ""}flex justify-between items-center`}>
+            <p className="font-bold text-lg text-slate-900">{vat.on ? "Total (inc. VAT)" : "Total"}</p>
             <span className="font-bold text-2xl text-blue-600">£{Number(q.total || 0).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
           </div>
           {!isStaff && approvedItemCount > 0 && (
            <div className="border-t border-green-300 pt-2.5 flex justify-between items-center bg-green-50 -mx-2 px-2 py-2 rounded-xl mt-1">
              <div>
-               <p className="font-bold text-base text-green-700">Your Approved Total (inc. VAT)</p>
+               <p className="font-bold text-base text-green-700">Your Approved Total{vat.on ? " (inc. VAT)" : ""}</p>
                <p className="text-xs text-green-600">{approvedItemCount} of {totalItemCount} items selected</p>
              </div>
              <span className="font-bold text-2xl text-green-700">£{approvedIncVat.toLocaleString("en-GB", { minimumFractionDigits: 2 })}</span>
@@ -438,13 +456,13 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
       </div>
 
       {editingItem && editingItemData && (
-        <ItemEditModal item={editingItemData}
+        <ItemEditModal item={editingItemData} vat={vat} rate={rate}
           onSave={(updated) => handleItemSave(editingItem.sectionId, updated)}
           onClose={() => setEditingItem(null)} />
       )}
 
       {addingToSection && (
-        <ProductPickerForQuote
+        <ProductPickerForQuote vat={vat} rate={rate}
           onAdd={(item) => handleAddItemToSection(addingToSection, item)}
           onClose={() => setAddingToSection(null)} />
       )}

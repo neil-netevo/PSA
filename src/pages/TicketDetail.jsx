@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { vatFor, lineRate } from "@/lib/vat";
 import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -1532,15 +1533,16 @@ export default function TicketDetail() {
     if (parts.length === 0) { alert("Add at least one part or service before creating an invoice."); return; }
     setCreatingInvoice(true);
     await base44.entities.Ticket.update(ticket.id, ticket);
+    const vat = vatFor(); // a new invoice, dated today
     const subtotal = parts.reduce((s, r) => s + (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0), 0);
-    const vatAmount = parts.reduce((s, r) => s + (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0) * ((parseFloat(r.vat_rate)||0)/100), 0);
+    const vatAmount = Math.round(parts.reduce((s, r) => s + (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0) * (lineRate(r.vat_rate, vat)/100), 0) * 100) / 100;
     const items = parts.map(r => ({
       description: r.name,
       quantity: parseFloat(r.qty) || 1,
       unit_price: parseFloat(r.unit_price) || 0,
       cost_price: parseFloat(r.cost_price) || 0,
       product_id: r.product_id || "",
-      vat_rate: parseFloat(r.vat_rate) || 0,
+      vat_rate: lineRate(r.vat_rate, vat),
       total: (parseFloat(r.qty)||0) * (parseFloat(r.unit_price)||0),
     }));
     const invNumRes = await base44.functions.invoke('getNextInvoiceNumber', {}).catch(() => ({ data: {} }));

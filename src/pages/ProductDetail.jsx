@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useVat } from "@/lib/vat";
 
 // Module-level cache so the full product list is only fetched once per session
 let _productListCache = null;
@@ -51,6 +52,7 @@ export default function ProductDetail() {
   // Remember the page we came from before entering any product detail (survive prev/next navigation)
   const originRef = useRef(location.state?.origin || (location.key !== "default" ? null : "/products"));
   const [product, setProduct] = useState(null);
+  const vat = useVat();
   const [categories, setCategories] = useState([]);
   const [vendors, setVendors] = useState([]);
   const [productList, setProductList] = useState([]);
@@ -662,18 +664,18 @@ export default function ProductDetail() {
                   });
                 }} className="h-8 text-sm" />
               </div>
-              <div>
+              {vat.on && <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">VAT Rate %</label>
-                <Input type="number" value={product.vat_rate ?? 20} onChange={e => setProduct(p => ({ ...p, vat_rate: parseFloat(e.target.value) || 20 }))} className="h-8 text-sm" />
-              </div>
+                <Input type="number" value={product.vat_rate ?? 20} onChange={e => setProduct(p => ({ ...p, vat_rate: e.target.value === "" ? 20 : parseFloat(e.target.value) }))} className="h-8 text-sm" />
+              </div>}
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Discount %</label>
                 <Input type="number" value={product.discount_percent ?? 0} onChange={e => setProduct(p => ({ ...p, discount_percent: parseFloat(e.target.value) || 0 }))} className="h-8 text-sm" />
               </div>
-              <div className="flex items-center gap-2 mt-4">
+              {vat.on && <div className="flex items-center gap-2 mt-4">
                 <input type="checkbox" checked={product.taxable ?? true} onChange={e => setProduct(p => ({ ...p, taxable: e.target.checked }))} id="taxable" className="rounded" />
                 <label htmlFor="taxable" className="text-sm text-foreground">Taxable</label>
-              </div>
+              </div>}
               {product.cost_price > 0 && product.sell_price > 0 && (
                 <div className="col-span-2 md:col-span-4 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-500/30 rounded-lg text-sm text-green-700 dark:text-green-400">
                   Profit: £{(product.sell_price - product.cost_price).toFixed(2)} per unit · Margin: {product.margin_percent?.toFixed(1)}%

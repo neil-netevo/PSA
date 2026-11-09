@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { vatFor } from "@/lib/vat";
 import { createPortal } from "react-dom";
 import { base44 } from "@/api/base44Client";
 import { X, Package, Globe, ExternalLink, Phone, Mail, User, FileText, Building2, Tag, MapPin } from "lucide-react";
@@ -74,7 +75,7 @@ export default function ProductDetailPopup({ product: initialProduct, productId,
                   {row("Sell Price", product.sell_price != null ? `£${Number(product.sell_price).toFixed(2)}` : null)}
                   {row("Cost Price", product.cost_price != null ? `£${Number(product.cost_price).toFixed(2)}` : null)}
                   {row("Margin", product.margin_percent != null ? `${product.margin_percent}%` : null)}
-                  {row("VAT Rate", product.vat_rate != null ? `${product.vat_rate}%` : null)}
+                  {vatFor().on && row("VAT Rate", product.vat_rate != null ? `${product.vat_rate}%` : null)}
                 </div>
               </div>
 

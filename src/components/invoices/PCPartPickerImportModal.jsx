@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useVat } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { X, Link, Loader2, CheckCircle2, Package, ShoppingCart, ClipboardPaste, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,8 +19,10 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
   const [globalMarkup, setGlobalMarkup] = useState(0);
   const [hideNotes, setHideNotes] = useState(false);
 
-  // PCPartPicker prices are inc-VAT retail prices — convert to ex-VAT
-  const exVat = (incVatPrice) => Math.round((incVatPrice / 1.2) * 100) / 100;
+  // PCPartPicker prices include VAT. When VAT registered, convert to ex-VAT (VAT is added on
+  // the invoice); when not, the full price is the cost and no VAT is added.
+  const vat = useVat();
+  const exVat = (incVatPrice) => Math.round((incVatPrice / (vat.on ? 1.2 : 1)) * 100) / 100;
   // Apply markup to ex-VAT price
   const withMarkup = (exVatPrice, markup) => Math.round((exVatPrice * (1 + (markup || 0) / 100)) * 100) / 100;
 
@@ -63,7 +66,7 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
 
   const calcTotals = (items) => {
     const subtotal = items.reduce((s, i) => s + (i.price * i.qty), 0);
-    const vat_amount = items.reduce((s, i) => s + (i.price * i.qty * 0.2), 0);
+    const vat_amount = items.reduce((s, i) => s + (i.price * i.qty * (vat.on ? vat.rate : 0) / 100), 0);
     return {
       subtotal: Math.round(subtotal * 100) / 100,
       vat_amount: Math.round(vat_amount * 100) / 100,
@@ -87,7 +90,7 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
           hide_notes_from_pdf: hideNotes,
           qty: p.quantity || 1,
           price: finalPrice,
-          vat_rate: 20,
+          vat_rate: vat.on ? vat.rate : 0,
           margin_percent: globalMarkup || 0,
         };
       });
@@ -230,7 +233,7 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
 
               {/* Info banner */}
               <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg px-3 py-2">
-                Prices shown are <strong>ex-VAT</strong> (PCPartPicker prices ÷ 1.2){globalMarkup > 0 ? ` with ${globalMarkup}% markup applied` : ""}.
+                {vat.on ? <>Prices shown are <strong>ex-VAT</strong> (PCPartPicker prices ÷ 1.2)</> : <>Prices shown are PCPartPicker prices (no VAT is added)</>}{globalMarkup > 0 ? ` with ${globalMarkup}% markup applied` : ""}.
               </div>
 
               {/* Parts table */}
@@ -288,9 +291,9 @@ export default function PCPartPickerImportModal({ clients, onClose, onImported }
               {/* Totals */}
               {totals && selectedCount > 0 && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm space-y-1">
-                  <div className="flex justify-between text-slate-600"><span>Subtotal ex-VAT ({selectedCount} parts)</span><span>{symbol}{totals.subtotal.toFixed(2)}</span></div>
-                  <div className="flex justify-between text-slate-600"><span>VAT (20%)</span><span>{symbol}{totals.vat_amount.toFixed(2)}</span></div>
-                  <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-1 mt-1"><span>Total inc-VAT</span><span>{symbol}{totals.total.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-slate-600"><span>Subtotal{vat.on ? " ex-VAT" : ""} ({selectedCount} parts)</span><span>{symbol}{totals.subtotal.toFixed(2)}</span></div>
+                  {vat.on && <div className="flex justify-between text-slate-600"><span>VAT ({vat.rate}%)</span><span>{symbol}{totals.vat_amount.toFixed(2)}</span></div>}
+                  <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-1 mt-1"><span>Total{vat.on ? " inc-VAT" : ""}</span><span>{symbol}{totals.total.toFixed(2)}</span></div>
                 </div>
               )}
             </>

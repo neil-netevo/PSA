@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { vatFor } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
 import { X } from "lucide-react";
@@ -234,7 +235,7 @@ export default function ContractFormModal({ contract, clients: initialClients, t
       contract_id: savedContract.id,
       line_items: savedContract.line_items?.length
         ? savedContract.line_items
-        : [{ description: savedContract.title, qty: 1, price: savedContract.value || 0, vat_rate: 20 }],
+        : [{ description: savedContract.title, qty: 1, price: savedContract.value || 0, vat_rate: vatFor().rate }],
       discount_type: savedContract.discount_type || "none",
       discount_value: savedContract.discount_value || 0,
       frequency,

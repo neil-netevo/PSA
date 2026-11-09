@@ -1,4 +1,5 @@
 import { companyForSync } from "@/lib/company";
+import { vatFor, lineRate } from "@/lib/vat";
 import { escapeHtml } from "@/lib/escapeHtml";
 /**
  * Label printing utility for Dymo Labelwriter 450 (4x6 labels - 30252)
@@ -110,7 +111,8 @@ export async function generateTicketLabel(ticket, client, barcodeUrl) {
 }
 
 export async function generateProductLabel(product, barcodeUrl) {
-  const priceIncVat = (product.sell_price || 0) * (1 + ((product.vat_rate || 20) / 100));
+  const vat = vatFor();
+  const priceIncVat = (product.sell_price || 0) * (1 + (lineRate(product.vat_rate, vat) / 100));
   
   const html = `
     <!DOCTYPE html>
@@ -189,7 +191,7 @@ export async function generateProductLabel(product, barcodeUrl) {
       <div class="product-name">${product.name || 'N/A'}</div>
       
       <div class="price">£${priceIncVat.toFixed(2)}</div>
-      <div class="vat-note">inc. VAT</div>
+      ${vat.on ? '<div class="vat-note">inc. VAT</div>' : ''}
     </body>
     </html>
   `;

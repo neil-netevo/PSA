@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useVat } from "@/lib/vat";
 import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
 import { X, Upload, Plus, Download, Loader2, Info, Search, User } from "lucide-react";
@@ -38,7 +39,9 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
   const [clients, setClients] = useState([]);
   const [relatedSearch, setRelatedSearch] = useState("");
   const [showRelatedDropdown, setShowRelatedDropdown] = useState(false);
-  const [priceIncVat, setPriceIncVat] = useState(false);
+  const vat = useVat();
+  const [priceIncVatRaw, setPriceIncVat] = useState(false);
+  const priceIncVat = priceIncVatRaw && vat.on;
 
   useEffect(() => {
     base44.entities.Product.list("name", 500).then(setAllProducts).catch(() => {});
@@ -355,11 +358,11 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
           <div>
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pricing</p>
-              <VatToggle incVat={priceIncVat} setIncVat={setPriceIncVat} size="sm" />
+              {vat.on && <VatToggle incVat={priceIncVat} setIncVat={setPriceIncVat} size="sm" />}
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div key="cost_price">
-                <label className="text-xs text-muted-foreground mb-1 block">Cost Price (£) {priceIncVat ? 'inc VAT' : 'ex VAT'}</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Cost Price (£){vat.on ? (priceIncVat ? ' inc VAT' : ' ex VAT') : ''}</label>
                 <Input type="number" step="0.01"
                   value={toDisplayValue(form.cost_price, form.vat_rate, priceIncVat)}
                   onChange={e => {
@@ -378,7 +381,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                   }} className="text-sm" />
               </div>
               <div key="sell_price">
-                <label className="text-xs text-muted-foreground mb-1 block">Sell Price (£) {priceIncVat ? 'inc VAT' : 'ex VAT'}</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Sell Price (£){vat.on ? (priceIncVat ? ' inc VAT' : ' ex VAT') : ''}</label>
                 <Input type="number" step="0.01"
                   value={toDisplayValue(form.sell_price, form.vat_rate, priceIncVat)}
                   onChange={e => {
@@ -398,7 +401,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
                   </p>
                 )}
               </div>
-              {field("VAT Rate %", "vat_rate", "number")}
+              {vat.on && field("VAT Rate %", "vat_rate", "number")}
             </div>
           </div>
 
@@ -534,7 +537,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Options</p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {checkbox("Active", "is_active")}
-              {checkbox("Taxable", "taxable")}
+              {vat.on && checkbox("Taxable", "taxable")}
               {checkbox("Maintain Stock", "maintain_stock")}
               {checkbox("Disabled", "disabled")}
               {checkbox("Can be Asset", "can_be_asset")}

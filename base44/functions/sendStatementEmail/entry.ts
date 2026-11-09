@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
     const companyFacebook = co.company_facebook || '';
     const companyLinkedIn = co.company_linkedin || '';
     const companyReg = co.company_reg_number || '';
-    const companyVat = co.company_vat_number || '';
+    const companyVat = co.vat_registered ? (co.company_vat_number || '') : '';
     const logoUrl = co.company_logo_url || '';
     const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
 

@@ -37,6 +37,8 @@ export const LEGACY_DEFAULTS = {
   company_website: "www.clickitgroup.co.uk",
   company_reg_number: "13934056",
   company_vat_number: "GB314337722",
+  company_vat_registered: "true",
+  company_vat_rate: "20",
   company_logo_url: "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png",
   bank_name: "Barclays Bank",
   bank_account_name: "Click IT Group Ltd",
@@ -56,6 +58,9 @@ const nonEmpty = (rows) => {
 function finish(p) {
   const co = { ...p };
   co.company_trading_name = co.company_trading_name || co.company_name;
+  // VAT: only charged when the company is VAT registered (Settings → Company → VAT).
+  co.vat_registered = String(co.company_vat_registered || '').toLowerCase() === 'true';
+  co.vat_rate = co.vat_registered ? (parseFloat(co.company_vat_rate) || 20) : 0;
   co.company_support_email = co.company_support_email || co.company_email;
   co.company_sales_email = co.company_sales_email || co.company_email;
   // One-line address, with the postcode added if it isn't already in the address.
@@ -143,7 +148,7 @@ export function companyHeaderHtml(co, { regVat = true } = {}) {
     [co.company_phone, co.company_email].filter(Boolean).map(e).join(" · "),
     co.company_website ? e(co.company_website) : "",
     regVat && co.company_reg_number ? `REG No. ${e(co.company_reg_number)}` : "",
-    regVat && co.company_vat_number ? `VAT No. ${e(co.company_vat_number)}` : "",
+    regVat && co.vat_registered && co.company_vat_number ? `VAT No. ${e(co.company_vat_number)}` : "",
   ].filter(Boolean).join("<br>");
 }
 

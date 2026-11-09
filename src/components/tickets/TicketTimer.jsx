@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { vatFor } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -163,7 +164,7 @@ export default function TicketTimer({ ticket, onPartsChange }) {
     const durationMins = Math.ceil(session.duration_seconds / 60);
     const hours = minutesToDecimal(durationMins);
     const unitPrice = parseFloat((hours * session.rate).toFixed(2));
-    const vatRate = 20;
+    const vatRate = vatFor().rate; // 0 unless VAT registered
     const newPart = {
       id: `labour_${session.id}`,
       name: `Labour: ${session.label}`,

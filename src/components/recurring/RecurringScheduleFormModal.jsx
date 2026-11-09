@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useVat, lineRate } from "@/lib/vat";
 import { useDraggable } from "@/hooks/useDraggable";
 import { base44 } from "@/api/base44Client";
 import { X, RefreshCw, Mail, Package, AlertCircle, Trash2, Plus, FileText, Ticket } from "lucide-react";
@@ -30,6 +31,7 @@ function calcNextRunDate(startDate, frequency, interval, dayOfMonth) {
 }
 
 export default function RecurringScheduleFormModal({ schedule, onClose, onSave }) {
+  const vatSetting = useVat();
   const { dragHandleProps, modalStyle } = useDraggable();
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
@@ -99,7 +101,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
             short_description: item.short_description || "",
             qty: item.qty || item.quantity || 1,
             price: parseFloat(item.price ?? item.unit_price ?? 0) || 0,
-            vat_rate: parseFloat(item.vat_rate ?? 20) || 20,
+            vat_rate: Number.isFinite(parseFloat(item.vat_rate)) ? parseFloat(item.vat_rate) : 20,
             product_id: item.product_id || null,
             product_type: item.product_type || "",
             cost_price: parseFloat(item.cost_price) || 0,
@@ -147,7 +149,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
       short_description: product.short_description || "",
       qty,
       price: parseFloat(price) || 0,
-      vat_rate: product.vat_rate || 20,
+      vat_rate: product.vat_rate ?? 20,
       product_id: product.id,
       product_type: product.product_type || "Physical",
       cost_price: parseFloat(product.cost_price) || 0,
@@ -174,7 +176,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
         short_description: item.short_description || "",
         qty: item.qty || item.quantity || 1,
         price: parseFloat(item.price ?? item.unit_price ?? 0) || 0,
-        vat_rate: parseFloat(item.vat_rate ?? 20) || 20,
+        vat_rate: Number.isFinite(parseFloat(item.vat_rate)) ? parseFloat(item.vat_rate) : 20,
         product_id: item.product_id || null,
         product_type: item.product_type || "",
         cost_price: parseFloat(item.cost_price) || 0,
@@ -190,7 +192,8 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
     const subtotal = items.reduce((s, i) => s + (i.price * (i.qty || 1)), 0);
     const discountAmount = discountType === "percentage" ? (subtotal * (parseFloat(discountValue) || 0) / 100) : (discountType === "fixed" ? (parseFloat(discountValue) || 0) : 0);
     const subtotalAfterDiscount = subtotal - discountAmount;
-    const vat = subtotalAfterDiscount * 0.20;
+    const rawVat = items.reduce((s, i) => s + (i.price * (i.qty || 1) * lineRate(i.vat_rate, vatSetting) / 100), 0);
+    const vat = subtotal > 0 ? rawVat * (subtotalAfterDiscount / subtotal) : 0;
     return {
       subtotal: Math.round(subtotal * 100) / 100,
       discount: Math.round(discountAmount * 100) / 100,
@@ -407,7 +410,7 @@ export default function RecurringScheduleFormModal({ schedule, onClose, onSave }
                     <div className="flex justify-end gap-4 text-xs text-muted-foreground">
                       <span>Subtotal: £{totals.subtotal.toFixed(2)}</span>
                       {totals.discount > 0 && <span className="text-red-600">Discount: −£{totals.discount.toFixed(2)}</span>}
-                      <span>VAT: £{totals.vat.toFixed(2)}</span>
+                      {vatSetting.on && <span>VAT: £{totals.vat.toFixed(2)}</span>}
                       <span className="font-bold text-foreground">Total: £{totals.total.toFixed(2)}</span>
                     </div>
                   </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { showsVat } from "@/lib/vat";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { companyFor, companyHeaderHtml } from "@/lib/company";
@@ -505,16 +506,16 @@ export default function Invoices() {
         <div style="text-align:right"><h1 style="margin:0;color:#2563eb">INVOICE</h1><h2 style="margin:5px 0;color:#2563eb">#${inv.invoice_number}</h2><p style="margin:5px 0">Date: ${formatDate(inv.invoice_date)}</p><p style="margin:5px 0">Due: ${formatDate(inv.due_date)}</p>${inv.client_po_ref ? `<p style="margin:5px 0"><strong>PO Ref:</strong> ${inv.client_po_ref}</p>` : ""}</div>
       </div>
       <div style="margin-bottom:20px;border-top:2px solid #333;padding-top:15px"><strong>Bill To:</strong><br>${client?.company_name || ""}<br>${client?.address_line1 || ""}<br>${client?.city || ""} ${client?.postcode || ""}</div>
-      <table><tr><th>Description</th><th>Qty</th><th>Price</th><th>VAT%</th><th>Total</th></tr>
+      <table><tr><th>Description</th><th>Qty</th><th>Price</th>${showsVat(inv) ? "<th>VAT%</th>" : ""}<th>Total</th></tr>
         ${(inv.items || []).map(item => {
           const shortDesc = item.product_id ? getProductShortDesc(item.product_id) : null;
           const fullDesc = item.name || item.description || "";
-          return `<tr><td>${fullDesc}${item.notes ? `<div class="desc-note">${item.notes}</div>` : ""}</td><td>${item.qty || 1}</td><td>£${(item.price || 0).toFixed(2)}</td><td>${item.vat_rate || 20}%</td><td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td></tr>`;
+          return `<tr><td>${fullDesc}${item.notes ? `<div class="desc-note">${item.notes}</div>` : ""}</td><td>${item.qty || 1}</td><td>£${(item.price || 0).toFixed(2)}</td>${showsVat(inv) ? `<td>${item.vat_rate ?? 20}%</td>` : ""}<td>£${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td></tr>`;
         }).join("")}
       </table>
       <div style="text-align:right;margin-top:20px">
         <p>Subtotal: £${(inv.subtotal || 0).toFixed(2)}</p>
-        <p>VAT: £${(inv.vat_amount || 0).toFixed(2)}</p>
+        ${showsVat(inv) ? `<p>VAT: £${(inv.vat_amount || 0).toFixed(2)}</p>` : ""}
         <p class="total">Total: £${(inv.total || 0).toFixed(2)}</p>
         ${inv.amount_paid ? `<p>Paid: £${inv.amount_paid.toFixed(2)}</p><p>Balance: £${((inv.total || 0) - (inv.amount_paid || 0)).toFixed(2)}</p>` : ""}
       </div>

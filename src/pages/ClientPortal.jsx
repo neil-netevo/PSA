@@ -88,7 +88,7 @@ function InvoiceCard({ invoice }) {
           <div className="flex justify-end">
             <div className="space-y-1.5 text-sm min-w-48">
               <div className="flex justify-between gap-8 text-slate-400"><span>Subtotal</span><span>£{(invoice.subtotal || 0).toFixed(2)}</span></div>
-              <div className="flex justify-between gap-8 text-slate-400"><span>VAT</span><span>£{(invoice.vat_amount || 0).toFixed(2)}</span></div>
+              {Number(invoice.vat_amount) > 0 && <div className="flex justify-between gap-8 text-slate-400"><span>VAT</span><span>£{(invoice.vat_amount || 0).toFixed(2)}</span></div>}
               <div className="flex justify-between gap-8 text-white font-bold text-base pt-1 border-t border-slate-700/50"><span>Total</span><span>£{(invoice.total || 0).toFixed(2)}</span></div>
               {(invoice.amount_paid || 0) > 0 && <div className="flex justify-between gap-8 text-emerald-400"><span>Paid</span><span>£{(invoice.amount_paid || 0).toFixed(2)}</span></div>}
             </div>
@@ -322,7 +322,7 @@ function QuoteCard({ quote }) {
           <div className="flex justify-end">
             <div className="space-y-1 text-sm min-w-40">
               {quote.subtotal != null && <div className="flex justify-between gap-6 text-slate-400"><span>Subtotal</span><span>£{(quote.subtotal || 0).toFixed(2)}</span></div>}
-              {quote.vat_amount != null && <div className="flex justify-between gap-6 text-slate-400"><span>VAT</span><span>£{(quote.vat_amount || 0).toFixed(2)}</span></div>}
+              {Number(quote.vat_amount) > 0 && <div className="flex justify-between gap-6 text-slate-400"><span>VAT</span><span>£{(quote.vat_amount || 0).toFixed(2)}</span></div>}
               <div className="flex justify-between gap-6 text-white font-bold pt-1 border-t border-slate-700/50"><span>Total</span><span>£{(quote.total || 0).toFixed(2)}</span></div>
             </div>
           </div>

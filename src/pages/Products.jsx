@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useVat, lineRate } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
@@ -101,6 +102,7 @@ export default function Products() {
   const [showFlagDropdown, setShowFlagDropdown] = useState(false);
   const flagDropdownRef = useRef(null);
   const [showVatInc, setShowVatInc] = useState(savedFilters.showVatInc || false);
+  const vat = useVat();
 
   // Persist filters to sessionStorage whenever they change
   useEffect(() => {
@@ -576,10 +578,10 @@ export default function Products() {
           <input type="checkbox" checked={inStockOnly} onChange={e => setInStockOnly(e.target.checked)} className="rounded" />
           In Stock Only
         </label>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
+        {vat.on && <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none whitespace-nowrap flex-shrink-0">
           <input type="checkbox" checked={showVatInc} onChange={e => setShowVatInc(e.target.checked)} className="rounded" />
           VAT Inc.
-        </label>
+        </label>}
         {availableProductTags.length > 0 && (
           <select value={tagFilter} onChange={e => setTagFilter(e.target.value)}
             className={`rounded-lg bg-muted border border-border text-foreground text-xs px-3 py-1.5 h-9 flex-shrink-0 ${tagFilter ? "border-primary text-primary" : ""}`}>
@@ -777,13 +779,13 @@ export default function Products() {
                   if (col.key === "category_id") return <td key={col.key} style={style} className={`px-4 ${py} text-muted-foreground truncate`}>{getCatName(p.category_id)}</td>;
                   if (col.key === "product_type") return <td key={col.key} style={style} className={`px-4 ${py} truncate`}><span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs">{p.product_type}</span></td>;
                   if (col.key === "sell_price") {
-                    const vatRate = p.vat_rate ?? 20;
+                    const vatRate = lineRate(p.vat_rate, vat);
                     const basePrice = p.sell_price || 0;
-                    const vatIncPrice = showVatInc ? basePrice * (1 + vatRate / 100) : basePrice;
+                    const vatIncPrice = showVatInc && vat.on ? basePrice * (1 + vatRate / 100) : basePrice;
                     return (
                       <td key={col.key} style={style} className={`px-4 ${py} text-green-600 font-medium truncate`}>
                         £{vatIncPrice.toFixed(2)}
-                        {showVatInc && <span className="text-xs text-muted-foreground ml-1">inc VAT</span>}
+                        {showVatInc && vat.on && <span className="text-xs text-muted-foreground ml-1">inc VAT</span>}
                       </td>
                     );
                   }

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useVat } from "@/lib/vat";
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,9 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
   const [importUrl, setImportUrl] = useState('');
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState('');
-  const [priceIncVat, setPriceIncVat] = useState(false);
+  const vat = useVat();
+  const [priceIncVatRaw, setPriceIncVat] = useState(false);
+  const priceIncVat = priceIncVatRaw && vat.on;
   const DEFAULT_VAT = 20;
 
   useEffect(() => {
@@ -242,7 +245,7 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
         <div className="border border-border rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-medium">Add Part</h3>
-            <VatToggle incVat={priceIncVat} setIncVat={setPriceIncVat} size="sm" />
+            {vat.on && <VatToggle incVat={priceIncVat} setIncVat={setPriceIncVat} size="sm" />}
           </div>
 
           {/* URL Import */}
@@ -277,13 +280,13 @@ export default function PartsOrderForm({ orderId, ticketId, onClose, onSave }) {
               <Input placeholder="Optional details" value={newLine.description} onChange={e => handleNewLineChange('description', e.target.value)} />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Cost Price (£) {priceIncVat ? 'inc VAT' : 'ex VAT'}</label>
+              <label className="text-xs font-medium text-muted-foreground">Cost Price (£){vat.on ? (priceIncVat ? ' inc VAT' : ' ex VAT') : ''}</label>
               <Input type="number" placeholder="0.00" step="0.01"
                 value={toDisplayValue(newLine.cost_price, DEFAULT_VAT, priceIncVat)}
                 onChange={e => handleNewLineChange('cost_price', fromDisplayValue(e.target.value, DEFAULT_VAT, priceIncVat))} />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Sell Price (£) {priceIncVat ? 'inc VAT' : 'ex VAT'}</label>
+              <label className="text-xs font-medium text-muted-foreground">Sell Price (£){vat.on ? (priceIncVat ? ' inc VAT' : ' ex VAT') : ''}</label>
               <Input type="number" placeholder="0.00" step="0.01"
                 value={toDisplayValue(newLine.sell_price, DEFAULT_VAT, priceIncVat)}
                 onChange={e => handleNewLineChange('sell_price', fromDisplayValue(e.target.value, DEFAULT_VAT, priceIncVat))} />

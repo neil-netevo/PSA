@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { vatFor, lineRate } from "@/lib/vat";
 import { currentCompany } from "@/lib/company";
 
 async function loadCompanySettings() {
@@ -27,7 +28,8 @@ export async function printProductSheet(product, categoryName) {
     return html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   };
 
-  const vatRate = product.vat_rate ?? 20;
+  const vat = vatFor();
+  const vatRate = lineRate(product.vat_rate, vat);
   const sellPrice = product.sell_price || 0;
   const priceIncVat = sellPrice * (1 + vatRate / 100);
   const description = stripHtml(product.description || product.short_description || "");
@@ -244,11 +246,11 @@ export async function printProductSheet(product, categoryName) {
           <div class="price-header">Sell Price</div>
           <div class="price-body">
             <div class="price-ex">£${sellPrice.toFixed(2)}</div>
-            <div class="price-ex-label">ex. VAT</div>
+            ${vat.on ? `<div class="price-ex-label">ex. VAT</div>
             <hr class="price-divider" />
             <div class="price-inc-label">Inc. VAT (${vatRate}%)</div>
             <div class="price-inc-val">£${priceIncVat.toFixed(2)}</div>
-            <div class="price-vat-note">VAT @ ${vatRate}% = £${(priceIncVat - sellPrice).toFixed(2)}</div>
+            <div class="price-vat-note">VAT @ ${vatRate}% = £${(priceIncVat - sellPrice).toFixed(2)}</div>` : ''}
           </div>
         </div>
 
@@ -278,7 +280,7 @@ export async function printProductSheet(product, categoryName) {
 
     <!-- Footer -->
     <div class="footer">
-      <div class="footer-text">All prices subject to change. E&amp;OE. Prices shown exclusive of VAT unless stated.</div>
+      <div class="footer-text">All prices subject to change. E&amp;OE.${vat.on ? ' Prices shown exclusive of VAT unless stated.' : ''}</div>
       ${companyWebsite ? `<div class="footer-url">${companyWebsite}</div>` : ''}
     </div>
   </div>

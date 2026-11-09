@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { vatFor } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -56,7 +57,7 @@ export default function NewQuote() {
       intro_text: "",
       sections: [],
       notes: "",
-      subtotal: 0, vat_rate: 20, vat_amount: 0, total: 0,
+      subtotal: 0, vat_rate: vatFor().rate, vat_amount: 0, total: 0,
     });
   };
 
@@ -179,7 +180,7 @@ Return JSON:
         intro_text: aiResult.intro_text || "",
         sections: sanitizedSections,
         notes: aiResult.notes || "",
-        subtotal: 0, vat_rate: 20, vat_amount: 0, total: 0,
+        subtotal: 0, vat_rate: vatFor().rate, vat_amount: 0, total: 0,
       });
     } catch (error) {
       console.error("Quote generation failed:", error);

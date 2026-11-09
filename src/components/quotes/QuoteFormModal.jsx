@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useVat, lineRate } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { X, Plus, Trash2, Package } from "lucide-react";
 
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function QuoteFormModal({ quote, clients, onClose, onSave }) {
+  const vat = useVat(quote);
   const today = new Date().toISOString().split("T")[0];
   const [form, setForm] = useState(quote || {
     quote_number: `QT${Date.now().toString().slice(-6)}`,
@@ -18,7 +20,7 @@ export default function QuoteFormModal({ quote, clients, onClose, onSave }) {
   const [showPicker, setShowPicker] = useState(false);
 
   const addProductAsItem = (p) => {
-    const items = [...(form.items || []), { description: p.name, qty: 1, price: p.sell_price || 0, vat_rate: p.vat_rate || 20, product_id: p.id }];
+    const items = [...(form.items || []), { description: p.name, qty: 1, price: p.sell_price || 0, vat_rate: p.vat_rate ?? 20, product_id: p.id }];
     setForm(f => ({ ...f, items, ...calcTotals(items) }));
   };
 
@@ -26,7 +28,7 @@ export default function QuoteFormModal({ quote, clients, onClose, onSave }) {
 
   const calcTotals = (items) => {
     const subtotal = items.reduce((s, i) => s + (parseFloat(i.price || 0) * (parseInt(i.qty || 1))), 0);
-    const vat_amount = items.reduce((s, i) => s + (parseFloat(i.price || 0) * (parseInt(i.qty || 1)) * ((parseFloat(i.vat_rate || 20)) / 100)), 0);
+    const vat_amount = items.reduce((s, i) => s + (parseFloat(i.price || 0) * (parseInt(i.qty || 1)) * (lineRate(i.vat_rate, vat) / 100)), 0);
     return { subtotal, vat_amount, total: subtotal + vat_amount };
   };
 
@@ -114,7 +116,7 @@ export default function QuoteFormModal({ quote, clients, onClose, onSave }) {
                   <Input value={item.description || ""} onChange={e => updateItem(idx, "description", e.target.value)} placeholder="Description" className="col-span-5 bg-slate-800 border-slate-700 text-white text-sm h-8" />
                   <Input type="number" value={item.qty || 1} onChange={e => updateItem(idx, "qty", parseInt(e.target.value))} className="col-span-1 bg-slate-800 border-slate-700 text-white text-sm h-8" />
                   <Input type="number" value={item.price || 0} onChange={e => updateItem(idx, "price", parseFloat(e.target.value))} placeholder="£" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" />
-                  <Input type="number" value={item.vat_rate || 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" />
+                  {vat.on ? <Input type="number" value={item.vat_rate ?? 20} onChange={e => updateItem(idx, "vat_rate", parseFloat(e.target.value))} placeholder="VAT%" className="col-span-2 bg-slate-800 border-slate-700 text-white text-sm h-8" /> : <span className="col-span-2" />}
                   <span className="col-span-1 text-green-400 text-xs text-right">£{((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
                   <button onClick={() => removeItem(idx)} className="col-span-1 text-slate-500 hover:text-red-400 flex justify-center"><Trash2 className="h-4 w-4" /></button>
                 </div>
@@ -125,7 +127,7 @@ export default function QuoteFormModal({ quote, clients, onClose, onSave }) {
           <div className="flex justify-end gap-4 pt-2 border-t border-slate-800">
             <div className="text-right space-y-1">
               <div className="flex gap-8 text-sm text-slate-400"><span>Subtotal</span><span>£{(form.subtotal || 0).toFixed(2)}</span></div>
-              <div className="flex gap-8 text-sm text-slate-400"><span>VAT</span><span>£{(form.vat_amount || 0).toFixed(2)}</span></div>
+              {vat.on && <div className="flex gap-8 text-sm text-slate-400"><span>VAT</span><span>£{(form.vat_amount || 0).toFixed(2)}</span></div>}
               <div className="flex gap-8 text-lg font-bold text-white"><span>Total</span><span>£{(form.total || 0).toFixed(2)}</span></div>
             </div>
           </div>

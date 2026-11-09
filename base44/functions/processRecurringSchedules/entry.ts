@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { buildInvoicePdfBase64, fetchImageAsBase64 } from '../../shared/invoicePdf.ts';
 import { companyFor } from '../../shared/company.ts';
+import { vatFor, lineRate } from '../../shared/vat.ts';
 
 async function sendInvoiceEmailWithPdf(invoice, client, schedule, company = {}) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
@@ -82,6 +83,8 @@ Deno.serve(async (req) => {
 
   const results = [];
 
+  // VAT only when the company is VAT registered (Settings → Company → VAT).
+  const vat = await vatFor(base44, { invoice_date: today });
   for (const schedule of due) {
     // Deactivate if past end date
     if (schedule.end_date && today > schedule.end_date) {
@@ -110,7 +113,7 @@ Deno.serve(async (req) => {
             return {
               ...item,
               price: parseFloat(prod.sell_price) || item.price,
-              vat_rate: parseFloat(prod.vat_rate) ?? item.vat_rate,
+              vat_rate: Number.isFinite(parseFloat(prod.vat_rate)) ? parseFloat(prod.vat_rate) : item.vat_rate,
               cost_price: parseFloat(prod.cost_price) || item.cost_price || 0,
             };
           }
@@ -120,7 +123,8 @@ Deno.serve(async (req) => {
 
       // Recalculate totals, then apply the schedule-level discount
       let subtotal = items.reduce((s, i) => s + (i.price * (i.qty || 1)), 0);
-      let vat_amount = items.reduce((s, i) => s + (i.price * (i.qty || 1) * ((i.vat_rate || 20) / 100)), 0);
+      items = items.map(i => ({ ...i, vat_rate: lineRate(i.vat_rate, vat) }));
+      let vat_amount = items.reduce((s, i) => s + (i.price * (i.qty || 1) * ((i.vat_rate || 0) / 100)), 0);
       const discountType = schedule.discount_type || 'none';
       const discountValue = parseFloat(schedule.discount_value) || 0;
       if (discountType !== 'none' && discountValue > 0 && subtotal > 0) {
@@ -273,7 +277,7 @@ Deno.serve(async (req) => {
               client_id: schedule.client_id,
               channel: 'Email',
               direction: 'Outbound',
-              subject: `Invoice ${invoice.invoice_number || ''} – ${schedule.name}`,
+              subject: `Invoice ${createdInvoice.invoice_number || ''} – ${schedule.name}`,
               body: `Recurring invoice email sent to ${emailTarget}`,
               sent_at: new Date().toISOString(),
               related_entity_type: 'Invoice',

@@ -27,6 +27,8 @@ export const LEGACY_DEFAULTS: Record<string, string> = {
   company_website: 'www.clickitgroup.co.uk',
   company_reg_number: '13934056',
   company_vat_number: 'GB314337722',
+  company_vat_registered: 'true',
+  company_vat_rate: '20',
   company_logo_url: 'https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png',
   bank_name: 'Barclays Bank',
   bank_account_name: 'Click IT Group Ltd',
@@ -51,6 +53,9 @@ const nonEmpty = (rows: any[]) => {
 function finish(p: Record<string, any>): Company {
   const co: any = { ...p };
   co.company_trading_name = co.company_trading_name || co.company_name;
+  // VAT: only charged when the company is VAT registered (Settings → Company → VAT).
+  co.vat_registered = String(co.company_vat_registered || '').toLowerCase() === 'true';
+  co.vat_rate = co.vat_registered ? (parseFloat(co.company_vat_rate) || 20) : 0;
   co.company_support_email = co.company_support_email || co.company_email;
   co.company_sales_email = co.company_sales_email || co.company_email;
   const lines = String(co.company_address || '').split('\n').map((s: string) => s.trim()).filter(Boolean);

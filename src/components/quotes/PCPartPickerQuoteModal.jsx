@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useVat } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { ShoppingCart, X, Loader2, Plus, CheckCircle, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,11 @@ function extractDomain(url) {
 }
 
 export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, onCreated }) {
+  // Supplier prices include VAT. When VAT registered it's reclaimable, so cost is ex-VAT;
+  // when not, the VAT is a real cost and the full price is used.
+  const vat = useVat();
+  const k = 1 + (vat.on ? vat.rate : 0) / 100;
+  const supplierCost = (incPrice) => Math.round(((parseFloat(incPrice) || 0) / (vat.on ? 1.2 : 1)) * 100) / 100;
   const navigate = useNavigate();
   const [url, setUrl] = useState("");
   const [pastedText, setPastedText] = useState("");
@@ -103,8 +109,7 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
     };
 
     const items = selected.map(p => {
-      const costIncVat = parseFloat(p.price) || 0;
-      const costExVat = Math.round((costIncVat / 1.2) * 100) / 100;
+      const costExVat = supplierCost(p.price);
       const sell = applyMarkup(costExVat);
       // Use vendor from parsed data to derive supplier_url if no direct url
       const vendorName = p.vendor || "";
@@ -117,10 +122,10 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
         vendor: vendorName,
         cost_price_ex_vat: costExVat,
         unit_price: sell,
-        unit_price_inc_vat: Math.round(sell * 1.2 * 100) / 100,
+        unit_price_inc_vat: Math.round(sell * k * 100) / 100,
         quantity: p.quantity || 1,
         total_price: sell,
-        total_price_inc_vat: Math.round(sell * 1.2 * 100) / 100,
+        total_price_inc_vat: Math.round(sell * k * 100) / 100,
       };
     });
 
@@ -134,7 +139,7 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
       title: quoteTitle,
       status: "draft",
       quote_date: new Date().toISOString().split("T")[0],
-      vat_rate: 20,
+      vat_rate: vat.on ? vat.rate : 0,
       custom_fields: { ticket_id: ticketId },
       sections: [{
         id: crypto.randomUUID(),
@@ -143,12 +148,12 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
         is_optional: false,
         layout: 1,
         section_total: sectionTotal,
-        section_total_inc_vat: Math.round(sectionTotal * 1.2 * 100) / 100,
+        section_total_inc_vat: Math.round(sectionTotal * k * 100) / 100,
         items,
       }],
       subtotal: sectionTotal,
-      vat_amount: Math.round(sectionTotal * 0.2 * 100) / 100,
-      total: Math.round(sectionTotal * 1.2 * 100) / 100,
+      vat_amount: Math.round(sectionTotal * (k - 1) * 100) / 100,
+      total: Math.round(sectionTotal * k * 100) / 100,
     });
 
     setCreating(false);
@@ -158,7 +163,7 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
 
   const selectedParts = (parts || []).filter(p => p.selected);
   const subtotal = selectedParts.reduce((s, p) => {
-    const costExVat = Math.round((parseFloat(p.price) || 0) / 1.2 * 100) / 100;
+    const costExVat = supplierCost(p.price);
     return s + applyMarkup(costExVat);
   }, 0);
 
@@ -228,8 +233,7 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
                   <span className="text-xs text-muted-foreground">{selectedParts.length} selected · Subtotal: £{subtotal.toFixed(2)}</span>
                 </div>
                 {parts.map((p, idx) => {
-                  const costIncVat = parseFloat(p.price) || 0;
-                  const costExVat = Math.round((costIncVat / 1.2) * 100) / 100;
+                  const costExVat = supplierCost(p.price);
                   const sell = applyMarkup(costExVat);
                   return (
                     <div key={idx}
@@ -241,7 +245,7 @@ export default function PCPartPickerQuoteModal({ clientId, ticketId, onClose, on
                         {p.part_type && <p className="text-xs text-muted-foreground">{p.part_type}</p>}
                       </div>
                       <div className="text-right flex-shrink-0">
-                        <p className="text-xs text-muted-foreground">Cost (ex VAT): £{costExVat.toFixed(2)}</p>
+                        <p className="text-xs text-muted-foreground">Cost{vat.on ? " (ex VAT)" : ""}: £{costExVat.toFixed(2)}</p>
                         <p className="text-sm font-semibold text-foreground">Sell: £{sell.toFixed(2)}</p>
                       </div>
                     </div>

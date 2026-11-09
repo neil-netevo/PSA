@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Search, Package, Link as LinkIcon, Loader2, CheckCircle2, X, Plus } from "lucide-react";
 import ProductFormModal from "@/components/products/ProductFormModal";
 
-export default function ProductPickerForQuote({ onAdd, onClose }) {
+export default function ProductPickerForQuote({ onAdd, onClose , vat = { on: false, rate: 0 }, rate = 0 }) {
+  const k = 1 + (vat.on ? rate : 0) / 100;
   const [tab, setTab] = useState("db"); // "db" | "url"
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
@@ -45,7 +46,7 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
   const handleAddProduct = (p, qty = 1, customPrice = null) => {
     const sellPrice = customPrice !== null ? Number(customPrice) : Number(p.sell_price || 0);
     const totalEx = parseFloat((sellPrice * qty).toFixed(2));
-    const totalInc = parseFloat((totalEx * 1.2).toFixed(2));
+    const totalInc = parseFloat((totalEx * k).toFixed(2));
     const item = {
       id: `i${Math.random().toString(36).slice(2, 8)}`,
       product_id: p.id,
@@ -57,7 +58,7 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
       supplier_url: p.supplier_url || "",
       cost_price_ex_vat: Number(p.buy_price || p.cost_price || 0),
       unit_price: sellPrice,
-      unit_price_inc_vat: parseFloat((sellPrice * 1.2).toFixed(2)),
+      unit_price_inc_vat: parseFloat((sellPrice * k).toFixed(2)),
       quantity: qty,
       total_price: totalEx,
       total_price_inc_vat: totalInc,
@@ -193,13 +194,13 @@ export default function ProductPickerForQuote({ onAdd, onClose }) {
                               className="h-8 w-20 text-sm" />
                           </div>
                           <div>
-                            <label className="text-xs text-muted-foreground block mb-1">Sale Price (ex. VAT)</label>
+                            <label className="text-xs text-muted-foreground block mb-1">Sale Price{vat.on ? " (ex. VAT)" : ""}</label>
                             <Input type="number" step="0.01" min={0} value={inlineAdd.price}
                               onChange={e => setInlineAdd(a => ({ ...a, price: e.target.value }))}
                               className="h-8 w-32 text-sm" />
                           </div>
                           <div className="text-xs text-muted-foreground pb-1">
-                            Total inc. VAT: <span className="font-semibold text-primary">£{(Number(inlineAdd.price || 0) * (inlineAdd.qty || 1) * 1.2).toFixed(2)}</span>
+                            Total{vat.on ? " inc. VAT" : ""}: <span className="font-semibold text-primary">£{(Number(inlineAdd.price || 0) * (inlineAdd.qty || 1) * k).toFixed(2)}</span>
                           </div>
                           <Button size="sm" className="bg-green-600 hover:bg-green-700 gap-1.5 ml-auto"
                             onClick={() => handleAddProduct(p, inlineAdd.qty, inlineAdd.price)}>
