@@ -92,7 +92,9 @@ console.log(JSON.stringify({ probed_at: new Date().toISOString(), base, results:
 // Optional: `deno task netlock-probe --action` also sends one harmless "refresh policy" (sync)
 // to the first online device and records what the action and its status look like.
 if (Deno.args.includes("--action")) {
-  const online = devices.find((d: any) => d.online);
+  const r0 = await fetch(`${base}/v1/devices?online=true&pageSize=1`, { headers: { Authorization: `Bearer ${token}` } });
+  const online = items(await r0.json().catch(() => null))[0];
+  if (!online) console.error("--action: no device is online right now, so nothing was sent.");
   if (online) {
     const r = await fetch(`${base}/v1/devices/${online.id}/actions/sync`, {
       method: "POST",
