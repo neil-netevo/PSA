@@ -41,11 +41,12 @@ function mapRow(obj) {
     description: get('Description_(Short)', 'Short Description'),
     long_description: get('Description_(Extended)', 'Long Description', 'Key_Features'),
     photo_url: imageUrl || undefined,
-    stock_quantity: stockQty,
+    // Netevo doesn't hold stock: supplier stock isn't our stock.
+    stock_quantity: 0,
     vat_rate: vatRate,
     taxable: true,
     is_active: true,
-    maintain_stock: true,
+    maintain_stock: false,
     product_type: 'Physical',
     condition: 'New',
   };

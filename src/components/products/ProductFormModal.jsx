@@ -17,7 +17,7 @@ export default function ProductFormModal({ product, categories, onClose, onSave,
   const defaults = {
     name: "", sku: "", barcode: "", product_id: "", description: "", long_description: "",
     product_type: "Physical", condition: "New", cost_price: 0, margin_percent: 0, sell_price: 0, discount_percent: 0,
-    vat_rate: 20, taxable: true, maintain_stock: true, stock_quantity: 0, min_stock_level: 0,
+    vat_rate: 20, taxable: true, maintain_stock: false, stock_quantity: 0, min_stock_level: 0,
     reorder_at: 0, desired_stock_level: 0, location: "", warranty: "", vendor: "", supplier: "",
     pdf: "", is_active: true, disabled: false, can_be_asset: false, can_be_rmm: false,
     is_consignment: false, consignment_client_id: "", consignment_fee_type: "percentage", consignment_fee_value: 0
