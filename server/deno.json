@@ -10,6 +10,7 @@
     "build-functions": "deno run -A tools/build-functions.ts",
     "create-admin": "deno run -A tools/create-admin.ts",
     "import-base44": "deno run -A tools/import-from-base44.ts",
+    "netlock-probe": "deno run -A tools/netlock-probe.ts",
     "test": "deno test -A tests/"
   },
   "compilerOptions": {
