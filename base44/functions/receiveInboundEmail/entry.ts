@@ -10,12 +10,15 @@ import { handleShopClosureAutoReply } from "../../shared/shopClosure.ts";
  * with a whsec_ signing secret). Falls back to a shared query-param secret for
  * backward compatibility.
  * 
- * Routing logic:
- * 1. Subject/body contains a ticket reference (TKT-xxxxx) → add as ticket note
- * 2. Sender email matches a client/contact → match by email
- * 3. Sender name or email domain matches a client name → match by name
- * 4. Sender phone found in subject → match by phone
- * 5. No match → associate to "Unknown Client" placeholder
+ * Mail to psa@netevo.co.uk is forwarded to Resend's receiving address, and Resend posts it here.
+ *
+ * Routing:
+ * 1. Subject/body has a ticket reference (TKT-xxxxx, #12345) → note on that ticket
+ * 2. Sender's address matches a client's email (main, quote contact or quote
+ *    notification address) or one of its contacts → logged against that client (and added
+ *    to its ticket when it has exactly one open)
+ * 3. No match → logged against the client "Unknown" (created if missing)
+ * Every email raises a notification for all staff, matched or not.
  */
 
 function extractTicketNumber(text) {
@@ -25,23 +28,10 @@ function extractTicketNumber(text) {
   return null;
 }
 
-function extractPhoneFromText(text) {
-  if (!text) return null;
-  // Look for UK-style phone numbers in text
-  const match = text.match(/(?:\+44|0)[\s\-]?(?:\d[\s\-]?){9,10}/);
-  return match ? match[0].replace(/[\s\-]/g, '') : null;
-}
-
-function normalisePhone(phone) {
-  if (!phone) return null;
-  const clean = phone.replace(/[\s\-\(\)]/g, '');
-  // Normalise +44 → 0
-  return clean.startsWith('+44') ? '0' + clean.slice(3) : clean;
-}
-
 async function notifyAdmins(base44, type, title, message, link, entity_type, entity_id) {
+  // Every staff account (admin, manager, technician, billing, sales, user) that's active.
   const users = await base44.entities.User.list();
-  const recipients = users.filter(u => u.role === 'admin' || u.role === 'user');
+  const recipients = users.filter(u => u.email && !u.disabled && u.is_active !== false);
   for (const user of recipients) {
     await base44.entities.Notification.create({
       user_email: user.email,
@@ -56,13 +46,21 @@ async function notifyAdmins(base44, type, title, message, link, entity_type, ent
   }
 }
 
+const UNKNOWN = 'Unknown';
+const isUnknownName = (n) => /^unknown( client)?$/i.test(String(n || '').trim());
+
 async function getOrCreateUnknownClient(base44) {
-  // Look for an existing "Unknown Client" placeholder
-  const existing = await base44.entities.Client.filter({ company_name: 'Unknown Client' });
-  if (existing.length > 0) return existing[0];
-  // Create one if not found
+  // The client "Unknown" (an older "Unknown Client" placeholder is reused if that's what exists).
+  const exact = await base44.entities.Client.filter({ company_name: UNKNOWN });
+  if (exact.length > 0) return exact[0];
+  const legacy = await base44.entities.Client.filter({ company_name: 'Unknown Client' });
+  if (legacy.length > 0) {
+    // Rename the older placeholder so there's one client called "Unknown".
+    await base44.entities.Client.update(legacy[0].id, { company_name: UNKNOWN });
+    return { ...legacy[0], company_name: UNKNOWN };
+  }
   return await base44.entities.Client.create({
-    company_name: 'Unknown Client',
+    company_name: UNKNOWN,
     client_type: 'Retail',
     status: 'Active',
     notes: 'Auto-created placeholder for unmatched inbound emails.',
@@ -118,6 +116,11 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Resend sends other event types to the same webhook if they're ticked: only mail matters.
+    if (payload?.type && payload.type !== 'email.received') {
+      return Response.json({ ignored: payload.type });
+    }
+
     const base44 = createClientFromRequest(req).asServiceRole;
 
     const emailData = payload.data || payload;
@@ -147,9 +150,11 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (!from || !subject) {
-      return Response.json({ error: 'Missing from or subject' }, { status: 400 });
+    if (!from) {
+      return Response.json({ error: 'Missing sender' }, { status: 400 });
     }
+    subject = subject || '(no subject)';
+    if (typeof from === 'object') from = from.name ? `${from.name} <${from.email || from.address}>` : (from.email || from.address || '');
 
     // Deduplication
     if (messageId) {
@@ -160,12 +165,8 @@ Deno.serve(async (req) => {
     }
 
     const senderEmail = (from.match(/<(.+?)>/) || [null, from])[1]?.trim().toLowerCase();
-    // Extract sender display name from "Name <email>" format
-    const senderNameMatch = from.match(/^"?([^"<]+)"?\s*</);
-    const senderDisplayName = senderNameMatch ? senderNameMatch[1].trim() : '';
 
     const emailBody = text || (html ? html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
-    const fullSearchText = `${subject} ${emailBody}`;
     const receivedAt = new Date().toISOString();
     const noteContent = `📧 Inbound Email from ${from}\nSubject: ${subject}\n\n${emailBody}`;
 
@@ -227,71 +228,20 @@ Deno.serve(async (req) => {
     let matchedClient = null;
     let matchMethod = '';
 
-    // ─── ROUTE 2: Match by sender email ──────────────────────────────────────
-    matchedClient = allClients.find(c => c.email?.toLowerCase() === senderEmail);
-    if (matchedClient) {
-      matchMethod = 'email';
-    } else {
-      const contact = allContacts.find(c => c.email?.toLowerCase() === senderEmail);
+    // ─── ROUTE 2: Match by sender email (client addresses, then contacts) ───
+    const addrs = (v) => String(v || '').toLowerCase().split(/[;,\s]+/).map(x => x.trim()).filter(Boolean);
+    const real = allClients.filter(c => !isUnknownName(c.company_name) && c.status !== 'Archived' && !c.archived);
+    matchedClient = real.find(c => addrs(c.email).includes(senderEmail));
+    if (matchedClient) matchMethod = 'email';
+    if (!matchedClient) {
+      matchedClient = real.find(c => [...addrs(c.quote_contact_email), ...addrs(c.quote_notification_email)].includes(senderEmail));
+      if (matchedClient) matchMethod = 'email';
+    }
+    if (!matchedClient) {
+      const contact = allContacts.find(c => addrs(c.email).includes(senderEmail));
       if (contact) {
-        matchedClient = allClients.find(c => c.id === contact.client_id);
-        if (matchedClient) matchMethod = 'contact_email';
-      }
-    }
-
-    // ─── ROUTE 3: Match by client name in subject/body or display name ───────
-    if (!matchedClient && senderDisplayName) {
-      const nameLower = senderDisplayName.toLowerCase();
-      // Try to match display name against company name
-      matchedClient = allClients.find(c => {
-        const company = c.company_name?.toLowerCase() || '';
-        if (!company || company === 'unknown client') return false;
-        return company.includes(nameLower) || nameLower.includes(company);
-      });
-      if (!matchedClient) {
-        // Try full name match on individual client names
-        matchedClient = allClients.find(c => {
-          const fullName = `${c.first_name || ''} ${c.last_name || ''}`.trim().toLowerCase();
-          return fullName && (fullName === nameLower || nameLower.includes(fullName));
-        });
-      }
-      if (matchedClient) matchMethod = 'name';
-    }
-
-    // Also try matching company name mentioned in subject
-    if (!matchedClient) {
-      for (const c of allClients) {
-        if (!c.company_name || c.company_name === 'Unknown Client') continue;
-        const company = c.company_name.toLowerCase();
-        if (company.length > 3 && subject.toLowerCase().includes(company)) {
-          matchedClient = c;
-          matchMethod = 'name_in_subject';
-          break;
-        }
-      }
-    }
-
-    // ─── ROUTE 4: Match by phone number found in subject/body ────────────────
-    if (!matchedClient) {
-      const phone = extractPhoneFromText(fullSearchText);
-      if (phone) {
-        const normPhone = normalisePhone(phone);
-        matchedClient = allClients.find(c => {
-          const clientPhone = normalisePhone(c.phone);
-          const clientMobile = normalisePhone(c.mobile);
-          return (clientPhone && clientPhone === normPhone) || (clientMobile && clientMobile === normPhone);
-        });
-        if (!matchedClient) {
-          const contact = allContacts.find(c => {
-            const cp = normalisePhone(c.phone);
-            const cm = normalisePhone(c.mobile);
-            return (cp && cp === normPhone) || (cm && cm === normPhone);
-          });
-          if (contact) {
-            matchedClient = allClients.find(c => c.id === contact.client_id);
-          }
-        }
-        if (matchedClient) matchMethod = 'phone';
+        matchedClient = real.find(c => c.id === contact.client_id);
+        if (matchedClient) matchMethod = 'contact email';
       }
     }
 
@@ -385,9 +335,9 @@ Deno.serve(async (req) => {
       call_ref: messageId || null,
     });
 
-    await notifyAdmins(base44, 'general',
-      `Inbound email from Unknown Sender`,
-      `Email from ${senderEmail}: "${subject}" — no matching client found. Assigned to Unknown Client.`,
+    await notifyAdmins(base44, 'client_chat',
+      `Email from unknown sender ${senderEmail}`,
+      `"${subject}" — no client has this email address, so it's filed under ${unknownClient.company_name}.`,
       `/clients/${unknownClient.id}`, 'Client', unknownClient.id
     );
 
