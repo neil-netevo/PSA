@@ -17,6 +17,7 @@ import CLIPopup from "@/components/layout/CLIPopup";
 import InternalChat from "@/components/chat/InternalChat";
 import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
+import { useModules } from "@/lib/modules";
 import { Bell } from "lucide-react";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
 import { useToast } from "@/components/ui/use-toast";
@@ -71,6 +72,7 @@ const MAX_RIGHT_WIDTH = 480;
 export default function AppLayout() {
   const co = useCompany();
   useTillMode(); // Applies till-mode CSS class to body when enabled
+  const modules = useModules();
   const { toast } = useToast();
   useClickToCall(toast);   // tel: links ring out from the business mobile when it is set up
   const [collapsed, setCollapsed] = useState(false);
@@ -198,6 +200,7 @@ export default function AppLayout() {
 
   // Filter nav items based on user permissions (null = show all)
   const visibleNavItems = navItems.filter(item => {
+    if (!modules.pathOn(item.path)) return false; // switched off in Settings → Modules
     if (!item.moduleKey) return true; // always visible (e.g. Notifications)
     if (userPermissions === null) return true; // not loaded yet or no record = show all
     // Use explicit permission if set, otherwise deny access

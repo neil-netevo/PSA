@@ -33,6 +33,29 @@ function formatDate(iso) {
   });
 }
 
+function ServerBackupStatus() {
+  // The nightly psa-backup to Netevo-RS001 (deploy/psa-backup.sh). The JSON exports below
+  // are the older Base44-era backups and don't cover everything; this one is the full backup.
+  const [d, setD] = useState(null);
+  useEffect(() => { base44.functions.invoke("backupStatus", {}).then(r => setD(r.data)).catch(() => setD({ error: true })); }, []);
+  if (!d || d.error || !d.self_hosted) return null;
+  const s = d.status;
+  const when = s ? new Date(s.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : null;
+  const tone = d.problem ? (d.problem.severity === "critical" ? "border-red-300 bg-red-50 dark:bg-red-950/30" : "border-amber-300 bg-amber-50 dark:bg-amber-950/30") : "border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30";
+  return (
+    <div className={`border rounded-xl p-4 ${tone}`}>
+      <div className="flex items-center gap-2 font-semibold text-sm text-foreground">
+        {d.problem ? <AlertTriangle className="h-4 w-4 text-amber-600" /> : <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+        Server backup to NAS (Netevo-RS001 → PSA)
+      </div>
+      {d.problem
+        ? <p className="text-sm mt-1 text-foreground">{d.problem.title}. <span className="text-muted-foreground">{d.problem.detail}</span></p>
+        : <p className="text-sm mt-1 text-foreground">Last backup {when} · {s.size_mb} MB · <span className="text-muted-foreground">{s.message}</span></p>}
+      <p className="text-xs text-muted-foreground mt-1.5">Database, uploaded files and server settings, every night at 02:30. Keeps 14 daily, 8 weekly and 12 monthly copies. Check a restore with <code>sudo psa-restore-test</code> on netevo-psa.</p>
+    </div>
+  );
+}
+
 export default function BackupManager() {
   const [backups, setBackups] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -200,11 +223,12 @@ export default function BackupManager() {
 
   return (
     <div className="space-y-5 max-w-2xl">
+      <ServerBackupStatus />
       <div>
         <h2 className="text-lg font-semibold text-foreground flex items-center gap-2 mb-1">
           <Database className="h-5 w-5 text-primary" /> Database Backups
         </h2>
-        <p className="text-sm text-muted-foreground">Full nightly backups of all data. Stored for 14 days. Run manually anytime.</p>
+        <p className="text-sm text-muted-foreground">JSON exports of the main records, kept 14 days — handy for looking things up. The server backup above is the complete one for restoring.</p>
       </div>
 
       <div className="bg-card border border-border rounded-xl p-4 flex items-start gap-3">

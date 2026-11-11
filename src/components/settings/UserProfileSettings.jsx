@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useModules } from "@/lib/modules";
 import { useTheme } from "@/lib/ThemeContext";
 import { Save, User, Palette, Layout, Type, Home, MessageSquare, Monitor, Lock, Loader2, CheckCircle2 } from "lucide-react";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
@@ -64,6 +65,7 @@ export function restoreUserPreferences() {
 
 export default function UserProfileSettings() {
   const { theme, changeTheme, color, changeColor } = useTheme();
+  const { pathOn } = useModules();
   const [user, setUser] = useState(null);
   const [form, setForm] = useState({ full_name: "", email: "" });
   const [fontSize, setFontSize] = useState(() => localStorage.getItem("userFontSize") || "md");
@@ -311,7 +313,7 @@ export default function UserProfileSettings() {
         </div>
         <p className="text-xs text-muted-foreground mb-3">Choose which page opens automatically when you log in.</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {DEFAULT_SCREENS.map(s => (
+          {DEFAULT_SCREENS.filter(s => pathOn(s.path)).map(s => (
             <button key={s.path} onClick={() => handleDefaultScreenChange(s.path)}
               className={`flex items-center px-3 py-2 rounded-lg border-2 text-sm transition-colors text-left ${defaultScreen === s.path ? "border-primary bg-primary/10 text-primary font-medium" : "border-border bg-background hover:bg-muted text-foreground"}`}>
               {s.label}

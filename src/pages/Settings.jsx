@@ -35,6 +35,9 @@ import BookingInSettings from "@/components/settings/BookingInSettings";
 import QuietHoursSettings from "@/components/settings/QuietHoursSettings";
 import ServiceProvisioningManager from "@/components/settings/ServiceProvisioningManager";
 import SettingsExport from "@/components/settings/SettingsExport";
+import ModuleSettings from "@/components/settings/ModuleSettings";
+import { MODULES, useModules } from "@/lib/modules";
+import { Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -42,7 +45,7 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
 export default function Settings() {
   const { theme, changeTheme, color, changeColor } = useTheme();
-  const [tab, setTab] = useState("profile");
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get("tab") || "profile");
   const [statuses, setStatuses] = useState([]);
   const [workingHours, setWorkingHours] = useState([]);
   const [holidays, setHolidays] = useState([]);
@@ -118,6 +121,7 @@ export default function Settings() {
 
   const tabs = [
     { key: "company", label: "Company Details", icon: Building2 },
+    { key: "modules", label: "Modules", icon: Power },
     { key: "profile", label: "My Profile", icon: UserCircle },
     { key: "workflows", label: "Workflows & Statuses", icon: Tag },
     { key: "payment_methods", label: "Payment Methods", icon: Tag },
@@ -152,7 +156,10 @@ export default function Settings() {
     { key: "provisioning", label: "Service Provisioning", icon: Zap },
   ];
 
-  const visibleTabs = hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile");
+  const modOff = useModules().off;
+  const hiddenTabs = new Set(MODULES.filter(m => modOff.has(m.key)).flatMap(m => m.settingsTabs));
+  const visibleTabs = (hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile")).filter(t => !hiddenTabs.has(t.key));
+  useEffect(() => { if (!visibleTabs.some(t => t.key === tab)) setTab("profile"); }, [hasSettingsAccess, modOff]);
 
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" /></div>;
 
@@ -249,6 +256,10 @@ export default function Settings() {
 
         {tab === "payment_terms" && (
           <PaymentTermsSettings />
+        )}
+
+        {tab === "modules" && (
+          <ModuleSettings />
         )}
 
         {tab === "till_mode" && (

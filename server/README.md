@@ -157,6 +157,29 @@ sudo /usr/local/bin/psa-backup
 docker compose build app && docker compose up -d app
 ```
 
+## Backups (to the NAS)
+
+Every night at 02:30 `psa-backup` copies the database, uploaded files and server settings to the
+`PSA` shared folder on Netevo-RS001 (14 daily, 8 weekly, 12 monthly copies), checks the copy, and
+reports the result in Settings → Backups and on the dashboard. Set it up once with:
+
+```bash
+sudo bash /srv/netevo-psa/app/deploy/setup-nas-backup.sh <NAS IP address>
+```
+
+Run a backup now: `sudo psa-backup`. Prove the latest one restores (into a throwaway database,
+the live PSA isn't touched): `sudo psa-restore-test`. Log: `/var/log/psa-backup.log`.
+
+To restore for real, from a backup folder `B` on the NAS:
+
+```bash
+cd /srv/netevo-psa && docker compose stop app
+docker compose exec -T db dropdb -U psa psa && docker compose exec -T db createdb -U psa psa
+docker compose exec -T db pg_restore -U psa -d psa --no-owner < B/db.dump
+tar -C /srv/netevo-psa -xzf B/uploads.tar.gz          # and config.tar.gz if the server was rebuilt
+docker compose start app
+```
+
 ## Useful commands
 
 ```bash

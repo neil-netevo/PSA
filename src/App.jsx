@@ -15,6 +15,7 @@ import RMM from "@/pages/RMM";
 import Products from "@/pages/Products";
 import ProductDetail from "@/pages/ProductDetail";
 import EPOS from "@/pages/EPOS";
+import ModuleGate from "@/components/ModuleGate";
 import Quotes from "@/pages/Quotes";
 import NewQuote from "@/pages/NewQuote";
 import QuoteEditor from "@/pages/QuoteEditor";
@@ -107,7 +108,7 @@ function AuthenticatedApp() {
         <Route path="/products" element={<Products />} />
         <Route path="/products/new" element={<ProductDetail />} />
         <Route path="/products/:id" element={<ProductDetail />} />
-        <Route path="/epos" element={<EPOS />} />
+        <Route path="/epos" element={<ModuleGate module="epos"><EPOS /></ModuleGate>} />
         <Route path="/quotes" element={<Quotes />} />
         <Route path="/new-quote" element={<NewQuote />} />
         <Route path="/quote/:id" element={<QuoteEditor />} />
@@ -128,8 +129,8 @@ function AuthenticatedApp() {
         <Route path="/campaigns" element={<Campaigns />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/ai-analyst" element={<AIAnalyst />} />
-        <Route path="/stock-control" element={<StockControl />} />
-        <Route path="/donor-parts" element={<DonorParts />} />
+        <Route path="/stock-control" element={<ModuleGate module="stock_control"><StockControl /></ModuleGate>} />
+        <Route path="/donor-parts" element={<ModuleGate module="donor_parts"><DonorParts /></ModuleGate>} />
         <Route path="/bookings" element={<BookingsList />} />
         <Route path="/bookings/:id" element={<BookingApproval />} />
         <Route path="/health-check-leads" element={<ITHealthCheckAdmin />} />

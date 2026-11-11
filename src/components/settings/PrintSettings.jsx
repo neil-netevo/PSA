@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { moduleOn } from "@/lib/modules";
 import { Printer, Save, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +45,7 @@ export default function PrintSettings() {
         try { map[r.key] = JSON.parse(r.value); } catch (_) { map[r.key] = {}; }
       });
       setSettings(map);
-      setIsTill(tillRows.length > 0 && tillRows[0].value === "true");
+      setIsTill(moduleOn("till_mode") && tillRows.length > 0 && tillRows[0].value === "true");
       setLoading(false);
     });
   }, []);

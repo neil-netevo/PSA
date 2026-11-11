@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { apiGet, apiGetAll, toArray } from '../../shared/netlockApi.ts';
+import { backupProblem, readBackupStatus } from '../../shared/backupStatus.ts';
 
 // Main dashboard: what needs attention today, headline figures and the daily task list.
 //
@@ -54,8 +55,8 @@ async function collect(b: any) {
     b.asServiceRole.entities.NetLockAlertFired.filter({ acknowledged: false }).catch(() => []),
     b.asServiceRole.entities.AppSetting.filter({ category: 'rmm' }).catch(() => []),
   ]);
-  const nl = await netlockSnapshot();
-  return { tickets, clients, invoices, contracts, crm, parts, mb, acronis, alertFired, settings, nl };
+  const [nl, backup] = await Promise.all([netlockSnapshot(), readBackupStatus()]);
+  return { tickets, clients, invoices, contracts, crm, parts, mb, acronis, alertFired, settings, nl, backup };
 }
 
 function analyse(d: Awaited<ReturnType<typeof collect>>) {
@@ -172,6 +173,12 @@ function analyse(d: Awaited<ReturnType<typeof collect>>) {
   if (Deno.env.get('SCHEDULER_ENABLED') === 'false') add({ id: 'sys-sched', kind: 'system', severity: 'high', title: 'Scheduled jobs are switched off', detail: 'SCHEDULER_ENABLED=false: reminders, syncs and backups don’t run', group: 'System' });
   const lastSync = setting('rmm_last_sync');
   if (nl.configured && lastSync && ageDays(lastSync) > 0.25) add({ id: 'sys-rmmsync', kind: 'system', severity: 'medium', title: 'RMM sync hasn’t run for a while', detail: `last ran ${Math.round(ageDays(lastSync) * 24)} h ago`, link: '/settings', group: 'System' });
+
+  // Server backups (only on the self-hosted server, where DATA_DIR is set).
+  if (Deno.env.get('DATA_DIR')) {
+    const bp = backupProblem(d.backup);
+    if (bp) add({ id: 'sys-backup', kind: 'system', ...bp, link: '/settings?tab=backups', group: 'System' });
+  }
 
   items.sort((a, b) => (SEV_RANK[a.severity] - SEV_RANK[b.severity]) || (Number(!!b.managed) - Number(!!a.managed)));
 
