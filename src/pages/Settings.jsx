@@ -30,7 +30,6 @@ import ReferenceNumberSettings from "@/components/settings/ReferenceNumberSettin
 import DeduplicateManager from "@/components/settings/DeduplicateManager";
 import BackupManager from "@/components/settings/BackupManager";
 import CompanySettings from "@/components/settings/CompanySettings";
-import OpsRegisterSettings from "@/components/settings/OpsRegisterSettings";
 import BookingInSettings from "@/components/settings/BookingInSettings";
 import QuietHoursSettings from "@/components/settings/QuietHoursSettings";
 import ServiceProvisioningManager from "@/components/settings/ServiceProvisioningManager";
@@ -163,7 +162,6 @@ export default function Settings() {
     { group: "Data", key: "backups", label: "Backups", icon: HardDrive },
     { group: "Data", key: "export_settings", label: "Export Settings", icon: Download },
     { group: "Data", key: "deduplicate", label: "Deduplication", icon: Copy },
-    { group: "Data", key: "ops_register", label: "Ops Register", icon: FileSpreadsheet },
   ];
 
   const modOff = useModules().off;
@@ -367,10 +365,6 @@ export default function Settings() {
 
         {tab === "export_settings" && (
           <SettingsExport />
-        )}
-
-        {tab === "ops_register" && (
-          <OpsRegisterSettings />
         )}
 
         {tab === "booking_in" && (

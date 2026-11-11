@@ -1,6 +1,7 @@
 // Removes the old in-app backups that the NAS backup replaced: the nightly JSON exports,
 // weekly ticket snapshots and daily work logs (AppSetting categories backup, weekly_snapshot,
-// worklog) and the files they point at. Shows what it would remove unless --apply is given.
+// worklog), the Ops Register snapshots (eod_snapshot, hourly_snapshot, operations_register),
+// and the files they point at. Shows what it would remove unless --apply is given.
 // On netevo-psa:
 //   docker compose exec app deno task cleanup-old-backups            (look)
 //   docker compose exec app deno task cleanup-old-backups --apply    (remove)
@@ -13,7 +14,7 @@ const UPLOADS = `${config.dataDir}/uploads`;
 const FILE_RE = /(?:public|private)\/[A-Za-z0-9]+\/[^"'\s?&)]+/g;
 
 const rows = await sql`select id, data from records where entity = 'AppSetting'
-  and data->>'category' in ('backup', 'weekly_snapshot', 'worklog')`;
+  and (data->>'category' in ('backup', 'weekly_snapshot', 'worklog', 'eod_snapshot', 'hourly_snapshot', 'operations_register') or data->>'key' = 'ops_register_email')`;
 const files = new Set<string>();
 for (const r of rows) {
   for (const f of String(r.data?.value ?? "").match(FILE_RE) ?? []) {
@@ -35,6 +36,6 @@ if (!apply) {
   Deno.exit(0);
 }
 for (const d of dirs) await Deno.remove(`${UPLOADS}/${d}`, { recursive: true }).catch(() => {});
-await sql`delete from records where entity = 'AppSetting' and data->>'category' in ('backup', 'weekly_snapshot', 'worklog')`;
+await sql`delete from records where entity = 'AppSetting' and (data->>'category' in ('backup', 'weekly_snapshot', 'worklog', 'eod_snapshot', 'hourly_snapshot', 'operations_register') or data->>'key' = 'ops_register_email')`;
 console.log("Removed.");
 await sql.end();
