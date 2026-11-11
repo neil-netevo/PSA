@@ -26,6 +26,39 @@ async function anthropic(body: any): Promise<any> {
   return j;
 }
 
+// Some models refuse a forced tool choice ("tool_choice: type tool/any not supported").
+// Then: offer the tool freely, tell the model to use it, and as a last resort read JSON
+// from its text. Remembered so later calls go straight to the fallback.
+let forcedToolsUnsupported = false;
+const FORCE_RE = /tool_choice/i;
+
+function jsonFromText(r: any) {
+  const t = (r?.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
+  const a = t.indexOf("{"), z = t.lastIndexOf("}");
+  if (a < 0 || z <= a) return null;
+  try { return JSON.parse(t.slice(a, z + 1)); } catch { return null; }
+}
+
+/** One call that must end in the named tool; returns that tool's input. */
+async function callForTool(body: any, name: string): Promise<any> {
+  const pick = (r: any) => r?.content?.find((c: any) => c.type === "tool_use" && c.name === name)?.input;
+  if (!forcedToolsUnsupported) {
+    try {
+      return pick(await anthropic({ ...body, tool_choice: { type: "tool", name } })) ?? {};
+    } catch (e) {
+      if (!FORCE_RE.test((e as Error).message)) throw e;
+      forcedToolsUnsupported = true;
+      console.warn(`[llm] ${config.llmModel} doesn't accept a forced tool choice; asking for the tool instead`);
+    }
+  }
+  const nudge = { type: "text", text: `Give your final answer by calling the ${name} tool (do not answer in plain text).` };
+  const msgs = body.messages.map((m: any, i: number) => i === body.messages.length - 1 && m.role === "user"
+    ? { ...m, content: [...(Array.isArray(m.content) ? m.content : [{ type: "text", text: String(m.content) }]), nudge] } : m);
+  const { tool_choice: _drop, ...rest } = body;
+  const r = await anthropic({ ...rest, messages: msgs });
+  return pick(r) ?? jsonFromText(r) ?? {};
+}
+
 async function openai(body: any): Promise<any> {
   const r = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -64,10 +97,9 @@ export async function invokeLLM(p: { prompt: string; response_json_schema?: any;
     const body: any = { model: config.llmModel, max_tokens: schema ? 16000 : 8000, messages: [{ role: "user", content }] };
     if (schema) {
       body.tools = [{ name: "respond", description: "Return the answer in the required structure.", input_schema: normaliseSchema(schema) }];
-      body.tool_choice = { type: "tool", name: "respond" };
+      return await callForTool(body, "respond");
     }
     const r = await anthropic(body);
-    if (schema) return r.content.find((c: any) => c.type === "tool_use")?.input ?? {};
     return r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
   }
 
@@ -99,9 +131,8 @@ async function withWebSearch(content: any[], schema: any) {
     if (r.stop_reason === "pause_turn") continue; // long search: let it carry on
     if (!schema) return r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
     // Finished researching without answering: ask for the structured answer now.
-    const r2 = await anthropic({ model: config.llmModel, max_tokens: 16000, tools, tool_choice: { type: "tool", name: "respond" },
-      messages: [...messages, { role: "user", content: [{ type: "text", text: "Now call respond with the complete answer." }] }] });
-    return r2.content.find((c: any) => c.type === "tool_use" && c.name === "respond")?.input ?? {};
+    return await callForTool({ model: config.llmModel, max_tokens: 16000, tools,
+      messages: [...messages, { role: "user", content: [{ type: "text", text: "Now call respond with the complete answer." }] }] }, "respond");
   }
   throw new Error("web search did not finish");
 }
