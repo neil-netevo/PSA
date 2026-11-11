@@ -8,6 +8,7 @@ import { matches, orderBy, Params, RECORD_COLUMNS, USER_COLUMNS, whereClause } f
 import { accessQuery, Op, Principal } from "./rls.ts";
 import { fmtDate, HttpError, newId, parseDate, parseJsonc } from "./util.ts";
 import { forgetUser, userToPublic, type Caller } from "./auth.ts";
+import { applyDefaultAssignee, forgetDefaultAssignee } from "./autoassign.ts";
 
 export type EntityDef = { name: string; schema: any; rls: any };
 export const entities = new Map<string, EntityDef>();
@@ -159,6 +160,8 @@ export async function create(c: Caller, entity: string, body: any, opts: { quiet
   if (entity === "User") return await createUserRecord(c, body);
   const def = entityDef(entity);
   const data = applyDefaults(def, cleanData(body));
+  await applyDefaultAssignee(entity, data);
+  if (entity === "AppSetting") forgetDefaultAssignee();
   const by = who(c);
   const id = typeof body?.id === "string" && c.service && /^[A-Za-z0-9_-]{6,64}$/.test(body.id) ? body.id : newId();
   const acc = access(c, def, "create");
@@ -217,6 +220,7 @@ function applyUpdate(current: Record<string, unknown>, body: any): Record<string
 
 export async function update(c: Caller, entity: string, id: string, body: any) {
   if (entity === "User") return await updateUserRecord(c, id, body);
+  if (entity === "AppSetting") forgetDefaultAssignee();
   const def = entityDef(entity);
   const { row, rec: before } = await loadForWrite(c, def, id, "update");
   const data = applyUpdate(row.data ?? {}, body);

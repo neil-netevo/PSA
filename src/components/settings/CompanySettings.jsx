@@ -183,6 +183,62 @@ function ConfirmTwice({ label, onConfirm, disabled }) {
   );
 }
 
+function DefaultAssignee() {
+  // New tickets, appointments and CRM tasks without an assignee go to this person (the
+  // server fills it in, however they're created). Stored as AppSetting assignment/default_assignee.
+  const [users, setUsers] = useState([]);
+  const [rec, setRec] = useState(null);
+  const [email, setEmail] = useState("");
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [counts, setCounts] = useState(null);
+  useEffect(() => {
+    base44.functions.invoke("getUsers", {}).then(r => setUsers((r.data?.users || []).filter(u => !u.disabled))).catch(() => {});
+    base44.entities.AppSetting.filter({ category: "assignment", key: "default_assignee" })
+      .then(r => { setRec(r[0] || null); setEmail(r[0]?.value || ""); }).catch(() => {});
+  }, []);
+  const save = async (v) => {
+    setEmail(v); setMsg(null); setCounts(null);
+    if (rec) await base44.entities.AppSetting.update(rec.id, { value: v });
+    else setRec(await base44.entities.AppSetting.create({ category: "assignment", key: "default_assignee", value: v }));
+    setMsg(v ? "Saved — new work will be assigned automatically." : "Saved — new work will be left unassigned.");
+    if (v) check();
+  };
+  const run = async (action) => {
+    setBusy(true);
+    try { const r = await base44.functions.invoke("assignUnassigned", { action }); setCounts(r.data); }
+    catch (e) { setMsg(e?.response?.data?.error || e.message); }
+    setBusy(false);
+  };
+  const check = () => run("check");
+  useEffect(() => { if (rec?.value) check(); }, [rec?.id]);
+  const total = counts ? counts.tickets + counts.appointments + counts.tasks : 0;
+  return (
+    <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+      <div>
+        <h3 className="text-sm font-semibold text-foreground">Assign new work to</h3>
+        <p className="text-xs text-muted-foreground">New tickets, appointments and CRM tasks created without an engineer are given to this person — from forms, emails, bookings, recurring schedules and RMM alerts. You can still change it on each one.</p>
+      </div>
+      <select value={email} onChange={e => save(e.target.value)}
+        className="w-full max-w-sm rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+        <option value="">— Nobody (leave unassigned) —</option>
+        {users.map(u => <option key={u.id} value={u.email}>{u.full_name || u.email}</option>)}
+      </select>
+      {msg && <p className="text-xs text-muted-foreground">{msg}</p>}
+      {email && counts && (
+        counts.applied
+          ? <p className="text-xs text-emerald-600 font-medium">Assigned {total} item{total === 1 ? "" : "s"} to {counts.assignee}.</p>
+          : total > 0
+            ? <div className="flex items-center gap-3 flex-wrap">
+                <p className="text-xs text-muted-foreground">Still unassigned: {counts.tickets} open ticket{counts.tickets === 1 ? "" : "s"}, {counts.appointments} upcoming appointment{counts.appointments === 1 ? "" : "s"}, {counts.tasks} open task{counts.tasks === 1 ? "" : "s"}.</p>
+                <Button type="button" size="sm" disabled={busy} onClick={() => run("apply")}>{busy ? "Assigning…" : `Assign them to ${counts.assignee}`}</Button>
+              </div>
+            : <p className="text-xs text-emerald-600">Nothing open is unassigned.</p>
+      )}
+    </div>
+  );
+}
+
 export default function CompanySettings() {
   // "company" = the current business; "company_legacy" = ClickIT Group Ltd, used for
   // reprints of documents dated before the cutover.
@@ -355,6 +411,8 @@ export default function CompanySettings() {
         {!isLegacy && String(values.company_vat_registered || "").toLowerCase() !== "true" && <VatCleanup />}
         {!isLegacy && <ProductVatPrices registered={String(values.company_vat_registered || "").toLowerCase() === "true"} />}
       </div>
+
+      {!isLegacy && <DefaultAssignee />}
 
       <div className="bg-card border border-border rounded-xl p-5 space-y-4">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bank / Payment Details</p>
