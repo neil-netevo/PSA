@@ -11,7 +11,6 @@ import { Sparkles, ArrowRight, Loader2, Building2, Mail, Calendar, Info, ArrowLe
 import { Link } from "react-router-dom";
 import { format, addDays } from "date-fns";
 import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
-import { currentCompany } from "@/lib/company";
 
 function generatePin() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 function generateQuoteNumber() {
@@ -27,6 +26,7 @@ export default function NewQuote() {
   const [valid_until, setValidUntil] = useState(format(addDays(new Date(), 30), "yyyy-MM-dd"));
   const [staffPrompt, setStaffPrompt] = useState("");
   const [quoteTitle, setQuoteTitle] = useState("");
+  const [genError, setGenError] = useState(null);
 
   // Auto-select client from URL param
   useEffect(() => {
@@ -64,111 +64,15 @@ export default function NewQuote() {
   const handleGenerate = async () => {
     if (!staffPrompt.trim() || !selectedClient) return;
     setGenerating(true);
+    setGenError(null);
     try {
-      const companyName = getClientDisplayName(selectedClient);
-      const aiResult = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a professional IT solutions consultant at ${(await currentCompany()).company_name}, UK. Generate a detailed professional quotation for "${companyName}".
-
-Write ALL content in British English.
-Staff brief: "${staffPrompt}"
-
-IMPORTANT: Set ALL pricing fields to 0. Staff will enter prices manually.
-
-Write a thorough intro_text of 4-5 paragraphs explaining the customer's situation and proposed solution in plain English. Reference specific details from the brief.
-
-For each item's "description": 2-3 plain English sentences.
-For each item's "why_needed": 2-4 sentences explaining why THIS specific product was chosen for THIS customer.
-For each item's "tech_specs": key specs separated by |
-
-Return JSON:
-{
-  "intro_text": "...",
-  "sections": [{ "id": "s1", "title": "...", "description": "...", "category": "hardware|software|networking|services|licensing", "is_optional": false, "section_total": 0, "section_total_inc_vat": 0, "items": [{ "id": "i1", "name": "...", "description": "...", "tech_specs": "...", "why_needed": "...", "image_url": "", "cost_price_ex_vat": 0, "unit_price": 0, "unit_price_inc_vat": 0, "quantity": 1, "total_price": 0, "total_price_inc_vat": 0, "margin_percent": 0 }] }],
-  "notes": "...",
-  "subtotal": 0, "vat_rate": 20, "vat_amount": 0, "total": 0
-}`,
-        response_json_schema: {
-          type: "object",
-          properties: {
-            intro_text: { type: "string" },
-            sections: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  id: { type: "string" },
-                  title: { type: "string" },
-                  description: { type: "string" },
-                  category: { type: "string" },
-                  is_optional: { type: "boolean" },
-                  section_total: { type: "number" },
-                  section_total_inc_vat: { type: "number" },
-                  items: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        id: { type: "string" },
-                        name: { type: "string" },
-                        description: { type: "string" },
-                        tech_specs: { type: "string" },
-                        why_needed: { type: "string" },
-                        image_url: { type: "string" },
-                        cost_price_ex_vat: { type: "number" },
-                        unit_price: { type: "number" },
-                        unit_price_inc_vat: { type: "number" },
-                        quantity: { type: "number" },
-                        total_price: { type: "number" },
-                        total_price_inc_vat: { type: "number" },
-                        margin_percent: { type: "number" }
-                      },
-                      required: ["name"]
-                    }
-                  }
-                },
-                required: ["title", "items"]
-              }
-            },
-            notes: { type: "string" },
-            subtotal: { type: "number" },
-            vat_rate: { type: "number" },
-            vat_amount: { type: "number" },
-            total: { type: "number" }
-          },
-          required: ["intro_text", "sections", "notes"]
-        },
-        model: "gemini_3_flash",
-        add_context_from_internet: true,
+      // Server-side: finds matching products in the catalogue, researches the rest online,
+      // and writes the quote (see base44/functions/generateAIQuote).
+      const res = await base44.functions.invoke("generateAIQuote", {
+        client_id: selectedClient.id, title: quoteTitle.trim(), brief: staffPrompt,
       });
-
-      if (!aiResult) throw new Error("Failed to generate quote content");
-
-      const sanitizedSections = (aiResult.sections || []).map(section => ({
-        id: section.id || `s${Math.random().toString(36).slice(2, 7)}`,
-        title: section.title || "",
-        description: section.description || "",
-        category: section.category || "services",
-        is_optional: !!section.is_optional,
-        section_total: 0,
-        section_total_inc_vat: 0,
-        items: (section.items || []).filter(i => i && typeof i === "object").map(item => ({
-          id: item.id || `i${Math.random().toString(36).slice(2, 7)}`,
-          name: item.name || "",
-          description: item.description || "",
-          tech_specs: item.tech_specs || "",
-          why_needed: item.why_needed || "",
-          image_url: item.image_url || "",
-          supplier_url: item.supplier_url || "",
-          cost_price_ex_vat: 0,
-          unit_price: 0,
-          unit_price_inc_vat: 0,
-          quantity: Number(item.quantity) || 1,
-          total_price: 0,
-          total_price_inc_vat: 0,
-          margin_percent: 0,
-        })),
-      }));
-
+      const ai = res.data;
+      if (!ai?.success) throw new Error(ai?.error || "The AI didn't return a quote");
       await createMutation.mutateAsync({
         quote_number: generateQuoteNumber(),
         client_id: selectedClient.id,
@@ -177,14 +81,14 @@ Return JSON:
         staff_prompt: staffPrompt,
         pin: generatePin(),
         status: "draft",
-        intro_text: aiResult.intro_text || "",
-        sections: sanitizedSections,
-        notes: aiResult.notes || "",
-        subtotal: 0, vat_rate: vatFor().rate, vat_amount: 0, total: 0,
+        intro_text: ai.intro_text || "",
+        sections: ai.sections || [],
+        notes: ai.notes || "",
+        subtotal: ai.subtotal || 0, vat_rate: ai.vat_rate ?? vatFor().rate, vat_amount: ai.vat_amount || 0, total: ai.total || 0,
       });
     } catch (error) {
       console.error("Quote generation failed:", error);
-      throw error;
+      setGenError(error?.response?.data?.error || error.message || "Quote generation failed");
     } finally {
       setGenerating(false);
     }
@@ -267,7 +171,7 @@ Return JSON:
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex gap-3">
                   <Info className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
                   <p className="text-sm text-blue-700">
-                    Describe what you're quoting — include product names, quantities, and reasoning. <strong>Do not worry about prices</strong> — enter those manually after generation.
+                    Describe what the customer needs — products, quantities and the reasons. Items in your product catalogue are used with their prices; anything else is researched online and left for you to price. Prices you put in the brief are used.
                   </p>
                 </div>
                 <div className="space-y-2">
@@ -282,7 +186,14 @@ Return JSON:
                     {generating ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating...</> : <><Sparkles className="w-4 h-4" /> Generate AI Quote</>}
                   </Button>
                 </div>
-                {generating && <p className="text-center text-sm text-muted-foreground animate-pulse">🤖 Crafting your professional quotation...</p>}
+                {generating && <p className="text-center text-sm text-muted-foreground animate-pulse">Matching products from the catalogue, researching the rest and writing the quote — this takes up to a minute…</p>}
+                {genError && (
+                  <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-sm text-red-700">
+                    <p className="font-semibold">The AI quote couldn't be created</p>
+                    <p>{genError}</p>
+                    {/ANTHROPIC_API_KEY|not configured/i.test(genError) && <p className="mt-1 text-xs">Add ANTHROPIC_API_KEY to /srv/netevo-psa/.env and run <code>docker compose up -d app</code>.</p>}
+                  </div>
+                )}
               </>
             )}
           </div>

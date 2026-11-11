@@ -39,7 +39,7 @@ async function openai(body: any): Promise<any> {
 }
 
 /** Core.InvokeLLM: { prompt, response_json_schema?, file_urls?, add_context_from_internet? } */
-export async function invokeLLM(p: { prompt: string; response_json_schema?: any; file_urls?: string[] | string; model?: string }) {
+export async function invokeLLM(p: { prompt: string; response_json_schema?: any; file_urls?: string[] | string; model?: string; add_context_from_internet?: boolean }) {
   if (!llmConfigured()) throw new HttpError(503, "AI is not configured on this server (set ANTHROPIC_API_KEY in .env)");
   const urls = p.file_urls ? (Array.isArray(p.file_urls) ? p.file_urls : [p.file_urls]) : [];
   const schema = p.response_json_schema;
@@ -53,7 +53,15 @@ export async function invokeLLM(p: { prompt: string; response_json_schema?: any;
       else content.push({ type: "text", text: `File ${f.name}:\n${new TextDecoder().decode(f.bytes).slice(0, 200_000)}` });
     }
     content.push({ type: "text", text: String(p.prompt ?? "") });
-    const body: any = { model: config.llmModel, max_tokens: 8000, messages: [{ role: "user", content }] };
+    if (p.add_context_from_internet) {
+      try {
+        return await withWebSearch(content, schema);
+      } catch (e) {
+        // Web search not available on this API account (or failed): answer without it.
+        console.warn(`[llm] web search unavailable, answering without it: ${(e as Error).message}`);
+      }
+    }
+    const body: any = { model: config.llmModel, max_tokens: schema ? 16000 : 8000, messages: [{ role: "user", content }] };
     if (schema) {
       body.tools = [{ name: "respond", description: "Return the answer in the required structure.", input_schema: normaliseSchema(schema) }];
       body.tool_choice = { type: "tool", name: "respond" };
@@ -74,6 +82,28 @@ export async function invokeLLM(p: { prompt: string; response_json_schema?: any;
   const r = await openai(body);
   const text = r.choices?.[0]?.message?.content ?? "";
   return schema ? JSON.parse(text || "{}") : text;
+}
+
+/** Claude with its web search tool: researches first, then answers (via "respond" when a
+ *  structure is required). Handles pause_turn continuations of long searches. */
+async function withWebSearch(content: any[], schema: any) {
+  const search = { type: "web_search_20250305", name: "web_search", max_uses: 6, user_location: { type: "approximate", country: "GB" } };
+  const respond = schema ? { name: "respond", description: "Return the final answer in the required structure, after any research.", input_schema: normaliseSchema(schema) } : null;
+  const tools: any[] = respond ? [search, respond] : [search];
+  const messages: any[] = [{ role: "user", content: [...content, { type: "text", text: "Use web search where it improves accuracy (current models, specifications, availability)." + (schema ? " Then call respond with the final answer." : "") }] }];
+  for (let turn = 0; turn < 4; turn++) {
+    const r = await anthropic({ model: config.llmModel, max_tokens: 16000, messages, tools });
+    const answer = r.content.find((c: any) => c.type === "tool_use" && c.name === "respond");
+    if (answer) return answer.input;
+    messages.push({ role: "assistant", content: r.content });
+    if (r.stop_reason === "pause_turn") continue; // long search: let it carry on
+    if (!schema) return r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
+    // Finished researching without answering: ask for the structured answer now.
+    const r2 = await anthropic({ model: config.llmModel, max_tokens: 16000, tools, tool_choice: { type: "tool", name: "respond" },
+      messages: [...messages, { role: "user", content: [{ type: "text", text: "Now call respond with the complete answer." }] }] });
+    return r2.content.find((c: any) => c.type === "tool_use" && c.name === "respond")?.input ?? {};
+  }
+  throw new Error("web search did not finish");
 }
 
 /** Tool input schemas must be objects; wrap anything else. */
