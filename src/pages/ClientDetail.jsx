@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays, Bell, Receipt } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays, Bell, Receipt, MoreHorizontal } from "lucide-react";
+import { useCompactScreen } from "@/hooks/useCompactScreen";
 import StatementActionModal from "@/components/clients/StatementActionModal";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
@@ -26,6 +27,9 @@ import ClientSectionNav from "@/components/clients/ClientSectionNav";
 import { CLIENT_SECTION_CONFIG_MAP } from "@/lib/clientSections";
 
 export default function ClientDetail() {
+  // Phones: section icons hidden, less-used actions behind "…".
+  const compact = useCompactScreen();
+  const [moreOpen, setMoreOpen] = useState(false);
   const { id } = useParams();
   const navigate = useNavigate();
   const [client, setClient] = useState(null);
@@ -288,7 +292,7 @@ export default function ClientDetail() {
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
       {/* Header */}
-      <div className="flex-shrink-0 border-b border-border bg-card px-5 py-3 space-y-2">
+      <div className={`flex-shrink-0 border-b border-border bg-card ${compact ? "px-2 py-1.5 space-y-1" : "px-5 py-3 space-y-2"}`}>
         {/* Row 1: Back, Minimize buttons + Status badges */}
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -326,13 +330,18 @@ export default function ClientDetail() {
         </div>
 
         {/* Row 2: Company name (full width) */}
-        <h1 className="text-lg font-bold text-foreground">{client.company_name}</h1>
+        <h1 className={`${compact ? "text-base" : "text-lg"} font-bold text-foreground`}>{client.company_name}</h1>
 
         {/* Row 3: Action buttons */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <Button variant="outline" onClick={() => setShowStatementModal(true)} className="h-7 text-xs">
+          {compact && (
+            <Button size="sm" variant={moreOpen ? "default" : "outline"} className="h-7 w-7 p-0 flex-shrink-0" onClick={() => setMoreOpen(o => !o)} title="More actions">
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          )}
+          {(!compact || moreOpen) && <Button variant="outline" onClick={() => setShowStatementModal(true)} className="h-7 text-xs">
             <Download className="h-3 w-3 mr-1" /> Statement
-          </Button>
+          </Button>}
           <Button variant="outline" onClick={() => setShowTakePayment(true)} className="border-green-600 text-green-700 hover:bg-green-50 h-7 text-xs">
             <CreditCard className="h-3 w-3 mr-1" /> Payment
           </Button>
@@ -340,7 +349,7 @@ export default function ClientDetail() {
           <Button variant="ghost" size="sm" onClick={() => navigate("/clients")} className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground" title="Close">
             <X className="h-4 w-4" />
           </Button>
-          {clientList.length > 0 && (() => {
+          {clientList.length > 0 && (!compact || moreOpen) && (() => {
             const currentIdx = clientList.findIndex(c => c.id === id);
             const prevClient = currentIdx > 0 ? clientList[currentIdx - 1] : null;
             const nextClient = currentIdx < clientList.length - 1 ? clientList[currentIdx + 1] : null;
@@ -431,7 +440,7 @@ export default function ClientDetail() {
 
       {/* Content - Nav + Sections */}
       <div ref={scrollBodyRef} className="flex-1 overflow-y-auto flex">
-        <div className="sticky top-0 flex-shrink-0">
+        <div className={`sticky top-0 flex-shrink-0 ${compact ? "hidden" : ""}`}>
           <ClientSectionNav enabledSections={ALL_SECTIONS} sectionOrder={sectionOrder} scrollContainerRef={scrollBodyRef} />
         </div>
         <div className="flex-1 min-w-0">

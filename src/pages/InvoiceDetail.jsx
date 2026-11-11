@@ -13,6 +13,8 @@ import {
   ArrowLeft, Save, Loader2, Minus, FileText, CreditCard, Mail, Download,
   RefreshCw, Ticket, CheckCircle, AlertCircle, User, Phone, MapPin, ScrollText, PauseCircle, Link2, X, Printer, Copy, ChevronLeft, ChevronRight
 } from "lucide-react";
+import { MoreHorizontal, Building2 as ClientIcon } from "lucide-react";
+import { useCompactScreen } from "@/hooks/useCompactScreen";
 import TagInput from "@/components/shared/TagInput";
 import { formatDate } from "@/lib/utils";
 import { printInvoiceReceipt } from "@/utils/invoiceReceiptPrint";
@@ -127,6 +129,11 @@ function CollapsibleSection({ icon: Icon, title, color = "text-foreground", defa
 }
 
 export default function InvoiceDetail() {
+  // Phones: client sidebar as a slide-over, less-used actions behind "…".
+  const compact = useCompactScreen();
+  const [showClientPanel, setShowClientPanel] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const more = !compact || moreOpen;
   const { id } = useParams();
   const navigate = useNavigate();
   const { statuses: invoiceStatuses } = useSystemStatuses("Invoice");
@@ -421,8 +428,16 @@ export default function InvoiceDetail() {
   return (
     <div className="flex h-full overflow-hidden bg-background">
 
-      {/* ── Left Sidebar ── */}
-      <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
+      {/* ── Left Sidebar (a slide-over on phones) ── */}
+      {compact && showClientPanel && <div className="fixed inset-0 z-[55] bg-black/40" onClick={() => setShowClientPanel(false)} />}
+      <div className={compact
+        ? (showClientPanel ? "fixed left-0 top-0 bottom-0 z-[56] w-[85vw] max-w-xs border-r border-border bg-card overflow-y-auto shadow-2xl" : "hidden")
+        : "w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto"}>
+        {compact && (
+          <div className="flex justify-end p-1 sticky top-0 bg-card z-10">
+            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => setShowClientPanel(false)} title="Close"><X className="h-4 w-4" /></Button>
+          </div>
+        )}
         <ClientSidebar client={client} invoice={invoice} />
       </div>
 
@@ -430,13 +445,18 @@ export default function InvoiceDetail() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
 
         {/* Top header bar */}
-        <div className="px-5 py-3 border-b border-border bg-card flex-shrink-0 space-y-2">
+        <div className={`border-b border-border bg-card flex-shrink-0 ${compact ? "px-2 py-1.5 space-y-1" : "px-5 py-3 space-y-2"}`}>
           {/* Row 1: Back, Minimize buttons + Badges */}
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-shrink-0">
               <Button variant="ghost" size="sm" onClick={() => navigate("/invoices")} className="h-8 w-8 p-0">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
+              {compact && (
+                <Button variant="outline" size="sm" onClick={() => setShowClientPanel(true)} className="h-8 px-2 gap-1 text-xs" title="Client details">
+                  <ClientIcon className="h-3.5 w-3.5" /> Client
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -475,14 +495,19 @@ export default function InvoiceDetail() {
             {client?.company_name || "Unknown Client"}
           </h1>
 
-          {/* Row 3: Action buttons */}
+          {/* Row 3: Action buttons (less-used ones behind "…" on phones) */}
           <div className="flex items-center gap-1.5 flex-wrap">
+            {compact && (
+              <Button size="sm" variant={moreOpen ? "default" : "outline"} className="h-8 w-8 p-0 flex-shrink-0" onClick={() => setMoreOpen(o => !o)} title="More actions">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            )}
             {!isPaid && !isWriteoff && !isCancelled && (
               <Button onClick={() => setShowPaymentModal(invoice)} size="sm" variant="outline" className="border-green-600 text-green-600 hover:bg-green-50">
                 <CreditCard className="h-3.5 w-3.5" /> Payment
               </Button>
             )}
-            {(isPaid || invoice.status === "Partial") && (
+            {more && (isPaid || invoice.status === "Partial") && (
               <Button onClick={() => printInvoiceReceipt(invoice, client)} size="sm" variant="outline" className="border-teal-600 text-teal-600 hover:bg-teal-50">
                 <Printer className="h-3.5 w-3.5" /> Receipt
               </Button>
@@ -490,12 +515,13 @@ export default function InvoiceDetail() {
             <Button onClick={downloadPDF} disabled={saving} size="sm" variant="outline" className="border-purple-600 text-purple-600 hover:bg-purple-50">
               <Download className="h-3.5 w-3.5" /> PDF
             </Button>
-            <Button onClick={generateStatement} disabled={saving} size="sm" variant="outline" className="border-indigo-600 text-indigo-600 hover:bg-indigo-50">
+            {more && <Button onClick={generateStatement} disabled={saving} size="sm" variant="outline" className="border-indigo-600 text-indigo-600 hover:bg-indigo-50">
               <ScrollText className="h-3.5 w-3.5" /> Statement
-            </Button>
+            </Button>}
             <Button onClick={() => setShowEmailModal(true)} size="sm" variant="outline" className="border-blue-600 text-blue-600 hover:bg-blue-50">
               <Mail className="h-3.5 w-3.5" /> Send
             </Button>
+            {more && <>
             <Button onClick={() => setShowRecurringModal(true)} size="sm" variant="outline" className="border-orange-500 text-orange-600 hover:bg-orange-50">
               <RefreshCw className="h-3.5 w-3.5" /> Recurring
             </Button>
@@ -530,6 +556,7 @@ export default function InvoiceDetail() {
                 </div>
               );
             })()}
+            </>}
             <Button onClick={save} disabled={saving} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-1.5 flex-shrink-0">
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {saving ? "Saving..." : "Save"}
