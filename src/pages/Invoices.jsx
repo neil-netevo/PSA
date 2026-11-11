@@ -1,3 +1,4 @@
+import { useMobileFold, FoldBar } from "@/components/layout/MobileFold";
 import { useState, useEffect } from "react";
 import { showsVat } from "@/lib/vat";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -25,6 +26,7 @@ import { generateInvoicePDF } from "@/utils/invoicePdf";
 import PCPartPickerImportModal from "@/components/invoices/PCPartPickerImportModal";
 
 export default function Invoices() {
+  const fold = useMobileFold("invoices");
   const location = useLocation();
   const navigate = useNavigate();
   const { statuses: invoiceStatuses } = useSystemStatuses("Invoice");
@@ -643,7 +645,13 @@ export default function Invoices() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4 sticky top-0 z-20 bg-background">
-      <div className="flex items-center justify-between gap-4">
+      {fold.compact && (
+        <FoldBar fold={fold} icon={PoundSterling} count={view === "invoices" ? filtered.length : filteredPayments.length}
+          search={filterSearch} onSearch={setFilterSearch} placeholder={view === "invoices" ? "Search invoices…" : "Search payments…"}
+          onNew={() => navigate("/invoices/new")} newTitle="New Invoice" active={hasActiveFilters ? 1 : 0} />
+      )}
+      {!fold.folded && (
+      <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><PoundSterling className="h-6 w-6 text-primary" /> Invoices</h1>
           <div className="flex bg-muted rounded-lg p-0.5">
@@ -707,6 +715,7 @@ export default function Invoices() {
           </Button>
         </div>
       </div>
+      )}
 
       {selected.length > 0 && (
         <div className="flex items-center gap-3 px-4 py-2 bg-primary/10 border border-primary/30 rounded-lg flex-wrap">
@@ -760,6 +769,7 @@ export default function Invoices() {
           <button onClick={() => setClientFilter("")} className="ml-auto text-primary hover:text-primary/80 font-medium">✕ Clear</button>
         </div>
       )}
+      {!fold.folded && (
       <div className="space-y-2">
         <div className="flex gap-2 flex-wrap items-center">
           {/* Period */}
@@ -843,7 +853,7 @@ export default function Invoices() {
              </div>
            )}
           {/* Text search */}
-          <div className="relative flex-1 min-w-48">
+          <div className={`relative flex-1 min-w-48 ${fold.compact ? "hidden" : ""}`}>
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <Input value={filterSearch} onChange={e => setFilterSearch(e.target.value)}
               placeholder={view === "invoices" ? "Search invoice #, client, notes..." : "Search invoice, client, reference, amount, date..."}
@@ -862,8 +872,9 @@ export default function Invoices() {
           </div>
         )}
       </div>
+      )}
       </div>
-      <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
+      <div className={`flex-1 overflow-auto px-6 pb-6 ${fold.compact ? "pt-1" : "pt-4"}`}>
       {view === "invoices" ? (
       <div className="space-y-2">
       <div className="bg-card border border-border rounded-xl">

@@ -22,7 +22,8 @@ import AssetFormModal from "@/components/assets/AssetFormModal";
 import IntakeFormViewer from "@/components/tickets/IntakeFormViewer";
 import IntakeFormModal from "@/components/tickets/IntakeFormModal";
 import ThirdPartyRepairSection from "@/components/tickets/ThirdPartyRepairSection";
-import { Link2 } from "lucide-react";
+import { Link2, MoreHorizontal, Building2 as ClientIcon } from "lucide-react";
+import { useCompactScreen } from "@/hooks/useCompactScreen";
 import VaultPanel from "@/components/vault/VaultPanel";
 import TicketAttachments from "@/components/tickets/TicketAttachments";
 import DraggableCollapsibleSection from "@/components/shared/DraggableCollapsibleSection";
@@ -1264,6 +1265,10 @@ function DescriptionFromComms({ fallback, status, onChange }) {
 
 /* ── Main Page ── */
 export default function TicketDetail() {
+  // Phones: client sidebar as a slide-over, section icons hidden, action buttons behind "…".
+  const compact = useCompactScreen();
+  const [showClientPanel, setShowClientPanel] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const { id } = useParams();
   const navigate = useNavigate();
   const isNew = !id || id === "new";
@@ -1622,8 +1627,16 @@ export default function TicketDetail() {
   return (
     <div className="flex h-full overflow-hidden bg-background">
 
-      {/* ── Left Sidebar ── */}
-      <div className="w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto">
+      {/* ── Left Sidebar (a slide-over on phones) ── */}
+      {compact && showClientPanel && <div className="fixed inset-0 z-[55] bg-black/40" onClick={() => setShowClientPanel(false)} />}
+      <div className={compact
+        ? (showClientPanel ? "fixed left-0 top-0 bottom-0 z-[56] w-[85vw] max-w-xs border-r border-border bg-card overflow-y-auto shadow-2xl" : "hidden")
+        : "w-60 flex-shrink-0 border-r border-border bg-card overflow-y-auto"}>
+        {compact && (
+          <div className="flex justify-end p-1 sticky top-0 bg-card z-10">
+            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => setShowClientPanel(false)} title="Close"><X className="h-4 w-4" /></Button>
+          </div>
+        )}
         <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority}
           ticketId={id}
           allClients={allClients}
@@ -1670,23 +1683,28 @@ export default function TicketDetail() {
       </div>
 
       {/* ── Section navigation icons ── */}
-      <TicketSectionNav
+      {!compact && <TicketSectionNav
         enabledSections={enabledSections}
         sectionOrder={sectionOrder}
         scrollContainerRef={scrollBodyRef}
-      />
+      />}
 
       {/* ── Main content ── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
 
         {/* Top header bar */}
-        <div className="px-5 py-3 border-b border-border bg-card flex-shrink-0 space-y-2">
+        <div className={`border-b border-border bg-card flex-shrink-0 ${compact ? "px-2 py-1.5 space-y-1" : "px-5 py-3 space-y-2"}`}>
           {/* Row 1: Back, Minimize buttons + Badges */}
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-shrink-0">
               <Button variant="ghost" size="sm" onClick={() => navigate("/tickets")} className="h-8 w-8 p-0">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
+              {compact && (
+                <Button variant="outline" size="sm" onClick={() => setShowClientPanel(true)} className="h-8 px-2 gap-1 text-xs" title="Client details">
+                  <ClientIcon className="h-3.5 w-3.5" /> Client
+                </Button>
+              )}
               {!isNew && (
                 <Button
                   variant="ghost"
@@ -1743,9 +1761,14 @@ export default function TicketDetail() {
             </div>
           )}
 
-          {/* Row 3: Action buttons — right-aligned */}
+          {/* Row 3: Action buttons — right-aligned (behind "…" on phones) */}
           <div className="flex items-center gap-1.5 flex-wrap justify-end">
-            {!isNew && <>
+            {compact && !isNew && (
+              <Button size="sm" variant={moreOpen ? "default" : "outline"} className="h-7 w-7 p-0 flex-shrink-0 mr-auto" onClick={() => setMoreOpen(o => !o)} title="More actions">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            )}
+            {!isNew && (!compact || moreOpen) && <>
               {linkedInvoices.map(inv => (
                 <button
                   key={inv.id}
@@ -1786,7 +1809,7 @@ export default function TicketDetail() {
               )}
             </>}
 
-            {!isNew && ticketList.length > 0 && (() => {
+            {!isNew && ticketList.length > 0 && (!compact || moreOpen) && (() => {
               const currentIdx = ticketList.findIndex(t => t.id === id);
               const prevTicket = currentIdx > 0 ? ticketList[currentIdx - 1] : null;
               const nextTicket = currentIdx < ticketList.length - 1 ? ticketList[currentIdx + 1] : null;
@@ -1817,7 +1840,7 @@ export default function TicketDetail() {
 
           {/* ── Ticket Details ── */}
           <div className="border-b border-border bg-card px-5 py-2">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-2">
+            <div className={`grid lg:grid-cols-4 mb-2 ${compact ? "grid-cols-2 gap-2" : "grid-cols-1 sm:grid-cols-2 gap-3"}`}>
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
                 <select value={ticket.status} onChange={async e => {

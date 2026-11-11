@@ -1,3 +1,5 @@
+import { useMobileFold, FoldBar } from "@/components/layout/MobileFold";
+import { Users } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -43,6 +45,7 @@ const CLIENT_CATEGORIES = ["Business", "Domestic", "Both"];
 const categoryColors = { Business: "bg-blue-100 text-blue-700", Domestic: "bg-purple-100 text-purple-700", Both: "bg-teal-100 text-teal-700" };
 
 export default function Clients() {
+  const fold = useMobileFold("clients");
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -393,7 +396,13 @@ export default function Clients() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex-shrink-0 px-6 pt-6 space-y-4">
-      <div className="flex items-center justify-between">
+      {fold.compact && (
+        <FoldBar fold={fold} icon={Users} count={filtered.length} search={search} onSearch={setSearch} placeholder="Search clients…"
+          onNew={() => { setEditClient(null); setShowModal(true); }} newTitle="Add Client"
+          active={[filterType !== "All", filterCategory !== "All", showArchived, !!tagFilter].filter(Boolean).length} />
+      )}
+      {!fold.folded && (
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <span className="h-6 w-6 text-primary">👥</span> Clients
           <span className="ml-2 text-sm font-normal text-muted-foreground">({filtered.length})</span>
@@ -409,6 +418,7 @@ export default function Clients() {
           </Button>
         </div>
       </div>
+      )}
 
       <BulkActionBar count={selected.length} onClear={() => setSelected([])} actions={[
         { label: "Open in Taskbar", icon: ExternalLink, onClick: () => {
@@ -423,11 +433,12 @@ export default function Clients() {
         { label: "Delete", icon: Trash2, onClick: bulkDelete, className: "text-red-500 border-red-300 hover:bg-red-50" },
       ]} />
 
+      {!fold.folded && (
       <div className="flex gap-3 flex-wrap items-center">
-        <div className="relative flex-1 min-w-48">
+        {!fold.compact && <div className="relative flex-1 min-w-48">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search clients..." className="pl-9" />
-        </div>
+        </div>}
         {["All", "Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"].map(t => (
           <button key={t} onClick={() => setFilterType(t)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterType === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{t}</button>
@@ -449,8 +460,9 @@ export default function Clients() {
           </select>
         )}
       </div>
+      )}
       </div>
-      <div className="flex-1 overflow-auto px-6 pb-6 pt-4">
+      <div className={`flex-1 overflow-auto px-6 pb-6 ${fold.compact ? "pt-1" : "pt-4"}`}>
       <div className="bg-card border border-border rounded-xl">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-card">

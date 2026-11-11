@@ -131,3 +131,18 @@
   :root.dark ::-webkit-scrollbar-thumb { background: #334155; border: 2px solid transparent; background-clip: padding-box; }
   :root.dark ::-webkit-scrollbar-thumb:hover { background: #475569; border: 2px solid transparent; background-clip: padding-box; }
 }
+/* ── Phones and small screens (html.compact-ui, set by AppLayout) ─────────────────────────
+   Tighter page padding, slimmer table rows and smaller page titles, so more of each list
+   fits on screen. Desktop is unaffected. */
+html.compact-ui main .p-6 { padding: 0.75rem; }
+html.compact-ui main .px-6 { padding-left: 0.75rem; padding-right: 0.75rem; }
+html.compact-ui main .pt-6 { padding-top: 0.5rem; }
+html.compact-ui main .pb-6 { padding-bottom: 0.75rem; }
+html.compact-ui main .px-5 { padding-left: 0.75rem; padding-right: 0.75rem; }
+html.compact-ui main .p-4 { padding: 0.5rem; }
+html.compact-ui main .px-4.pt-4 { padding-top: 0.5rem; }
+html.compact-ui main .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
+html.compact-ui main h1.text-2xl { font-size: 1.125rem; line-height: 1.5rem; }
+html.compact-ui main table th,
+html.compact-ui main table td { padding-top: 0.3rem !important; padding-bottom: 0.3rem !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
+html.compact-ui main table thead th { line-height: 1.1; }

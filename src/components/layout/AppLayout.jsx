@@ -89,6 +89,8 @@ export default function AppLayout() {
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
+  // html.compact-ui switches on the tighter phone styles in index.css.
+  useEffect(() => { document.documentElement.classList.toggle("compact-ui", isNarrow); }, [isNarrow]);
   // Quick text size (Aa) in the top bar — same setting as Settings → My Profile.
   const [textSize, setTextSize] = useState(() => localStorage.getItem("userFontSize") || "md");
   useEffect(() => {
@@ -563,7 +565,7 @@ export default function AppLayout() {
       {/* Main Content + Right Panel */}
       <div className="flex-1 flex overflow-hidden min-w-0 print:block print:overflow-visible">
       <div className="flex-1 flex flex-col overflow-hidden min-w-0 print:block print:overflow-visible">
-        <header className="bg-card border-b border-border px-2 sm:px-4 py-2 flex items-center gap-1.5 sm:gap-3 print:hidden">
+        <header className={`bg-card border-b border-border px-2 sm:px-4 flex items-center gap-1.5 sm:gap-3 print:hidden ${isNarrow ? "py-0.5 [&_button]:h-8" : "py-2"}`}>
           <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={goBack} disabled={!canGoBack} title="Go back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -571,7 +573,7 @@ export default function AppLayout() {
             <ArrowRight className="h-4 w-4" />
           </Button>
           <div ref={searchRef} className={`flex flex-col gap-0 bg-muted rounded-md px-0 py-0 relative transition-all duration-200 ${searchQuery || showSearchResults ? "flex-1 min-w-0 max-w-md" : "flex-1 min-w-0 sm:flex-none sm:w-48"}`}>
-            <div className="flex items-center gap-2 px-3 py-1.5">
+            <div className={`flex items-center gap-2 px-3 ${isNarrow ? "py-1" : "py-1.5"}`}>
               <Search className="h-4 w-4 text-muted-foreground flex-shrink-0" />
               <input 
                 placeholder={searchQuery || showSearchResults ? "Search tickets, clients, assets, products, invoices..." : "Search..."} 

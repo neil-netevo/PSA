@@ -1,3 +1,4 @@
+import { useMobileFold, FoldBar } from "@/components/layout/MobileFold";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -41,6 +42,7 @@ function isSameDay(a, b) {
 }
 
 export default function Calendar() {
+  const fold = useMobileFold("calendar");
   const navigate = useNavigate();
   const today = new Date();
   const [viewMode, setViewMode] = useState("month"); // month | week | day
@@ -293,7 +295,21 @@ export default function Calendar() {
   return (
     <div className="flex flex-col h-full overflow-hidden pb-[38px]">
       {/* Header */}
-      <div className="flex-shrink-0 px-4 pt-4 pb-2 space-y-2">
+      <div className={`flex-shrink-0 px-4 space-y-2 ${fold.compact ? "pt-1 pb-1" : "pt-4 pb-2"}`}>
+        {fold.compact && (
+          <FoldBar fold={fold} active={[filterType !== "All", showInternalCalendar].filter(Boolean).length}
+            onNew={() => { setEditAppt(null); setDefaultStart(null); setShowModal(true); }} newTitle="New Appointment">
+            <button onClick={viewMode === "month" ? prevMonth : viewMode === "week" ? prevWeek : prevDay} className="h-8 w-8 flex items-center justify-center rounded hover:bg-muted flex-shrink-0"><ChevronLeft className="h-4 w-4" /></button>
+            <span className="text-sm font-semibold text-foreground truncate text-center flex-1 min-w-0">
+              {viewMode === "month" && `${MONTHS[current.month].slice(0, 3)} ${current.year}`}
+              {viewMode === "week" && `${weekDays[0].getDate()} ${MONTHS[weekDays[0].getMonth()].slice(0, 3)} – ${weekDays[6].getDate()} ${MONTHS[weekDays[6].getMonth()].slice(0, 3)}`}
+              {viewMode === "day" && `${DAYS[new Date(current.year, current.month, current.day).getDay()]} ${current.day} ${MONTHS[current.month].slice(0, 3)}`}
+            </span>
+            <button onClick={viewMode === "month" ? nextMonth : viewMode === "week" ? nextWeek : nextDay} className="h-8 w-8 flex items-center justify-center rounded hover:bg-muted flex-shrink-0"><ChevronRight className="h-4 w-4" /></button>
+            <button onClick={goToday} className="text-xs px-2 h-8 rounded-md border border-border hover:bg-muted text-muted-foreground flex-shrink-0">Today</button>
+          </FoldBar>
+        )}
+        {!fold.folded && (<>
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
@@ -365,6 +381,7 @@ export default function Calendar() {
             ))}
           </div>
         )}
+        </>)}
       </div>
 
       {/* Calendar Grid */}
