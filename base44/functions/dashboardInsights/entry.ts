@@ -55,8 +55,9 @@ async function collect(b: any) {
     b.asServiceRole.entities.NetLockAlertFired.filter({ acknowledged: false }).catch(() => []),
     b.asServiceRole.entities.AppSetting.filter({ category: 'rmm' }).catch(() => []),
   ]);
-  const [nl, backup] = await Promise.all([netlockSnapshot(), readBackupStatus()]);
-  return { tickets, clients, invoices, contracts, crm, parts, mb, acronis, alertFired, settings, nl, backup };
+  const [nl, backup, queued] = await Promise.all([netlockSnapshot(), readBackupStatus(),
+    b.asServiceRole.entities.ScheduledMessage.filter({ status: { $in: ['pending', 'failed'] } }).catch(() => [])]);
+  return { tickets, clients, invoices, contracts, crm, parts, mb, acronis, alertFired, settings, nl, backup, queued };
 }
 
 function analyse(d: Awaited<ReturnType<typeof collect>>) {
@@ -173,6 +174,16 @@ function analyse(d: Awaited<ReturnType<typeof collect>>) {
   if (Deno.env.get('SCHEDULER_ENABLED') === 'false') add({ id: 'sys-sched', kind: 'system', severity: 'high', title: 'Scheduled jobs are switched off', detail: 'SCHEDULER_ENABLED=false: reminders and syncs don’t run', group: 'System' });
   const lastSync = setting('rmm_last_sync');
   if (nl.configured && lastSync && ageDays(lastSync) > 0.25) add({ id: 'sys-rmmsync', kind: 'system', severity: 'medium', title: 'RMM sync hasn’t run for a while', detail: `last ran ${Math.round(ageDays(lastSync) * 24)} h ago`, link: '/settings', group: 'System' });
+
+  // Quiet-hours queue: messages that should have gone out, or failed to.
+  {
+    const overdue = d.queued.filter((m: any) => m.status === 'pending' && new Date(m.send_after).getTime() < now - 15 * 60000);
+    const failed = d.queued.filter((m: any) => m.status === 'failed' && new Date(m.updated_date || m.send_after).getTime() > now - 3 * 864e5);
+    if (overdue.length) add({ id: 'sys-queue-overdue', kind: 'system', severity: 'high', title: `${overdue.length} queued message(s) not sent`,
+      detail: 'Due after quiet hours but still waiting — open Quiet Hours to send them', link: '/settings?tab=quiet_hours', group: 'System' });
+    if (failed.length) add({ id: 'sys-queue-failed', kind: 'system', severity: 'high', title: `${failed.length} queued message(s) failed`,
+      detail: String(failed[0].error || 'see Quiet Hours').slice(0, 140), link: '/settings?tab=quiet_hours', group: 'System' });
+  }
 
   // Server backups (only on the self-hosted server, where DATA_DIR is set).
   if (Deno.env.get('DATA_DIR')) {

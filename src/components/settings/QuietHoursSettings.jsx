@@ -21,11 +21,11 @@ export default function QuietHoursSettings() {
   const loadQueue = async () => {
     setLoadingQueue(true);
     try {
-      const filter = channelFilter === "all"
-        ? { status: "pending" }
-        : { status: "pending", channel: channelFilter };
+      // Pending, plus ones that failed in the last 7 days (so a failure is never silent).
+      const filter = { status: { $in: ["pending", "failed"] }, ...(channelFilter === "all" ? {} : { channel: channelFilter }) };
       const msgs = await base44.entities.ScheduledMessage.filter(filter, "send_after", 200);
-      setQueue(msgs);
+      const weekAgo = Date.now() - 7 * 864e5;
+      setQueue(msgs.filter(m => m.status === "pending" || new Date(m.updated_date || m.send_after).getTime() > weekAgo));
     } catch {
       setQueue([]);
     }
@@ -55,13 +55,18 @@ export default function QuietHoursSettings() {
   const sendNow = async (msg) => {
     if (!confirm("Send this queued message now?")) return;
     try {
-      const fn = msg.payload?._target_function;
-      if (fn) await base44.functions.invoke(fn, { ...msg.payload, skip_quiet_hours: true });
-      await base44.entities.ScheduledMessage.update(msg.id, { status: "sent", sent_at: new Date().toISOString() });
-      loadQueue();
+      const { _target_function: fn, ...payload } = msg.payload || {};
+      const target = fn || (msg.channel === "email" ? "sendTicketEmail" : "sendTicketSMS");
+      // _skip_quiet_hours: send now rather than queue it again.
+      const res = await base44.functions.invoke(target, { ...payload, _skip_quiet_hours: true });
+      if (res?.data?.success === false || res?.data?.queued) throw new Error(res.data.error || "it was queued again");
+      await base44.entities.ScheduledMessage.update(msg.id, { status: "sent", sent_at: new Date().toISOString(), error: null });
     } catch (err) {
-      alert("Failed to send: " + (err.message || "unknown error"));
+      const reason = err?.response?.data?.error || err.message || "unknown error";
+      await base44.entities.ScheduledMessage.update(msg.id, { status: "failed", error: reason }).catch(() => {});
+      alert("Failed to send: " + reason);
     }
+    loadQueue();
   };
 
   const formatLondon = (iso) => {
@@ -202,7 +207,7 @@ export default function QuietHoursSettings() {
         <div className="flex items-center justify-between p-4 border-b border-border flex-wrap gap-2">
           <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
             <Clock className="h-4 w-4 text-primary" /> Queued Messages
-            <span className="text-xs font-normal text-muted-foreground">({queue.length} pending)</span>
+            <span className="text-xs font-normal text-muted-foreground">({queue.filter(m => m.status === "pending").length} pending{queue.some(m => m.status === "failed") ? `, ${queue.filter(m => m.status === "failed").length} failed` : ""})</span>
           </h3>
           <div className="flex items-center gap-2">
             <div className="flex border border-border rounded-md overflow-hidden">
@@ -286,13 +291,18 @@ export default function QuietHoursSettings() {
                         <span className="text-xs text-muted-foreground">· queued by {msg.queued_by || "system"}</span>
                       </div>
                       <p className="text-sm text-muted-foreground line-clamp-2 break-words">{previewMessage(msg)}</p>
-                      <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> Sends after {formatLondon(msg.send_after)}
-                      </p>
+                      {msg.status === "failed" ? (
+                        <p className="text-xs text-red-600 mt-1 break-words">Failed: {msg.error || "unknown error"}</p>
+                      ) : (
+                        <p className={`text-xs mt-1 flex items-center gap-1 ${new Date(msg.send_after) < Date.now() - 15 * 60000 ? "text-red-600" : "text-amber-600"}`}>
+                          <Clock className="h-3 w-3" /> Sends after {formatLondon(msg.send_after)}
+                          {new Date(msg.send_after) < Date.now() - 15 * 60000 && " — overdue, check the server's scheduler"}
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => sendNow(msg)} title="Send now">
-                        <Send className="h-3 w-3" /> Send
+                        <Send className="h-3 w-3" /> {msg.status === "failed" ? "Retry" : "Send"}
                       </Button>
                       <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-blue-500" onClick={() => startEdit(msg)} title="Edit">
                         <Pencil className="h-3.5 w-3.5" />

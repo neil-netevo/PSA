@@ -25,7 +25,9 @@ Deno.serve(async (req) => {
     try {
       const targetFn = msg.payload?._target_function || (msg.channel === 'email' ? 'sendTicketEmail' : 'sendTicketSMS');
       const { _target_function, ...sendPayload } = msg.payload;
-      await base44.asServiceRole.functions.invoke(targetFn, { ...sendPayload, _skip_quiet_hours: true });
+      const res = await base44.asServiceRole.functions.invoke(targetFn, { ...sendPayload, _skip_quiet_hours: true });
+      // The send functions report some failures (e.g. SMS gateway down) as success: false.
+      if (res?.data?.success === false) throw new Error(res.data.error || 'Send failed');
       await base44.asServiceRole.entities.ScheduledMessage.update(msg.id, {
         status: 'sent',
         sent_at: new Date().toISOString()

@@ -31,6 +31,8 @@ export async function loadWorkflows() {
   log.info(`loaded ${workflows.length} workflows`);
 }
 
+const STEP_TIMEOUT_MS = 10 * 60_000;
+
 async function runWorkflow(w: Workflow, payload: any, as?: Caller | null) {
   if (running.has(w.name) && w.trigger?.config?.trigger_type === "scheduled") {
     log.warn(`workflow "${w.name}" still running from last time; skipping this run`);
@@ -41,7 +43,12 @@ async function runWorkflow(w: Workflow, payload: any, as?: Caller | null) {
   try {
     for (const s of w.steps) {
       const caller = as ?? (w.trigger?.config?.trigger_type === "scheduled" ? await ownerCaller() : { user: null, service: true });
-      const r = await invokeJson(s.fn, caller, { ...s.args, ...payload });
+      // A step that hangs (e.g. an unreachable SMS or mail server) must not block this job for
+      // ever: give up after 10 minutes so the next scheduled run can go ahead.
+      const r = await Promise.race([
+        invokeJson(s.fn, caller, { ...s.args, ...payload }),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`${s.fn} took over 10 minutes`)), STEP_TIMEOUT_MS)),
+      ]);
       if (r.status >= 400) {
         ok = false;
         err = `${s.fn} -> ${r.status} ${typeof r.body === "string" ? r.body.slice(0, 300) : JSON.stringify(r.body).slice(0, 300)}`;

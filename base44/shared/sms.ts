@@ -58,6 +58,7 @@ export function gatewayAuth(): string {
 /** Call the SMS Gateway cloud API (also used to register webhooks). */
 export async function gatewayRequest(path: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; data: any }> {
   const res = await fetch(gatewayBase() + path, {
+    signal: AbortSignal.timeout(20_000), // a stuck gateway must not hold up the sender
     ...init,
     headers: { Authorization: gatewayAuth(), 'Content-Type': 'application/json', ...(init.headers || {}) },
   });
@@ -86,6 +87,7 @@ async function sendViaTwilio(to: string, text: string): Promise<SmsResult> {
   try {
     const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
       method: 'POST',
+      signal: AbortSignal.timeout(20_000),
       headers: {
         Authorization: 'Basic ' + btoa(`${sid}:${env('TWILIO_AUTH_TOKEN')}`),
         'Content-Type': 'application/x-www-form-urlencoded',
