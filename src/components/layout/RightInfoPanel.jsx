@@ -548,12 +548,7 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
         ) : (
           <div className="space-y-1.5">
             {lastCalls.map(c => {
-              // The call's client, or failing that (ringing / unmatched calls) the client with this number.
-              const tail = (v) => String(v || "").replace(/\D/g, "").slice(-10);
-              const num = tail(c.contact_name || c.from);
-              const client = (c.client_id && c.client_id !== "unknown" ? clients.find(cl => cl.id === c.client_id) : null)
-                || (num.length >= 9 ? clients.find(cl => [cl.mobile, cl.phone, cl.home_phone].some(p => tail(p) === num)) : null)
-                || null;
+              const client = c.client_id && c.client_id !== "unknown" ? clients.find(cl => cl.id === c.client_id) : null;
               const rawPhone = c.contact_name || client?.mobile || client?.phone || "";
               const callPhone = (e) => {
                 e.stopPropagation();
@@ -570,9 +565,7 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
                   onDoubleClick={() => openCallDetail(c, client)}>
                   <div className={`h-1.5 w-1.5 rounded-full mt-1.5 flex-shrink-0 ${c._isPending ? "bg-amber-500 animate-pulse" : c.direction === "Inbound" ? "bg-green-500" : "bg-blue-500"}`} />
                   <div className="flex-1 min-w-0">
-                    <p className={`${fs.title} font-medium text-foreground truncate ${c._isPending ? "text-amber-600" : ""} ${client ? "hover:text-primary hover:underline" : ""}`}
-                      title={client ? "Double-click to open the client" : undefined}
-                      onDoubleClick={client ? (e) => { e.stopPropagation(); navigate(`/clients/${client.id}`); } : undefined}>
+                    <p className={`${fs.title} font-medium text-foreground truncate ${c._isPending ? "text-amber-600" : ""}`}>
                       {client ? (client.company_name || `${client.first_name || ""} ${client.last_name || ""}`.trim()) : (c.contact_name || "Unknown")}
                     </p>
                     {rawPhone && (
