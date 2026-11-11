@@ -19,7 +19,11 @@ NAME=psa-restore-test
 docker rm -f $NAME >/dev/null 2>&1 || true
 trap 'docker rm -f $NAME >/dev/null 2>&1 || true' EXIT
 docker run -d --name $NAME -e POSTGRES_PASSWORD=test -e POSTGRES_DB=psa -e POSTGRES_USER=psa "$IMG" >/dev/null
-for i in $(seq 1 30); do docker exec $NAME pg_isready -U psa -d psa >/dev/null 2>&1 && break; sleep 1; done
+# The postgres image starts a temporary server to initialise, stops it, then starts the real
+# one: wait for "init process complete" and then for the real server to answer.
+for i in $(seq 1 90); do docker logs $NAME 2>&1 | grep -q "init process complete" && break; sleep 1; done
+for i in $(seq 1 60); do docker exec $NAME psql -U psa -d psa -tAc "select 1" >/dev/null 2>&1 && break; sleep 1; done
+sleep 2
 docker exec -i $NAME pg_restore -U psa -d psa --no-owner < "$B/db.dump"
 q() { docker exec -i "$1" psql -U psa -d psa -tAc "$2"; }
 LIVE=$(docker compose -f "$STACK/compose.yaml" exec -T db psql -U psa -d psa -tAc "select count(*) from records")
