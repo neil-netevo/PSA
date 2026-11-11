@@ -1,3 +1,4 @@
+import { generateQuoteNumber } from "@/lib/quoteNumber";
 import { useState } from "react";
 import { useVat, lineRate } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
@@ -12,7 +13,7 @@ export default function QuoteFormModal({ quote, clients, onClose, onSave }) {
   const vat = useVat(quote);
   const today = new Date().toISOString().split("T")[0];
   const [form, setForm] = useState(quote || {
-    quote_number: `QT${Date.now().toString().slice(-6)}`,
+    quote_number: generateQuoteNumber(),
     client_id: "", title: "", quote_date: today, expiry_date: "",
     status: "Draft", items: [], subtotal: 0, vat_amount: 0, total: 0, notes: "", terms: ""
   });

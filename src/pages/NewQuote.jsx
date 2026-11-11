@@ -1,3 +1,4 @@
+import { generateQuoteNumber } from "@/lib/quoteNumber";
 import { useState, useEffect } from "react";
 import { vatFor } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
@@ -13,10 +14,6 @@ import { format, addDays } from "date-fns";
 import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
 function generatePin() { return Math.floor(100000 + Math.random() * 900000).toString(); }
-function generateQuoteNumber() {
-  const d = new Date();
-  return `CIT-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${Math.floor(1000 + Math.random() * 9000)}`;
-}
 
 export default function NewQuote() {
   const navigate = useNavigate();

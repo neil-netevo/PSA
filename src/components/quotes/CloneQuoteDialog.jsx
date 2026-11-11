@@ -1,3 +1,4 @@
+import { generateQuoteNumber } from "@/lib/quoteNumber";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,10 +10,6 @@ import { toast } from "sonner";
 import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 
 function generatePin() { return Math.floor(100000 + Math.random() * 900000).toString(); }
-function generateQuoteNumber() {
-  const d = new Date();
-  return `CIT-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${Math.floor(1000 + Math.random() * 9000)}`;
-}
 
 export default function CloneQuoteDialog({ quote, open, onClose }) {
   const navigate = useNavigate();

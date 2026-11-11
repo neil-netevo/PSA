@@ -1,3 +1,4 @@
+import { generateQuoteNumber } from "@/lib/quoteNumber";
 import { useState, useEffect } from "react";
 import { vatFor } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
@@ -185,7 +186,7 @@ function SubmissionDetail({ submission, onBack }) {
       const today = new Date().toISOString().split("T")[0];
       const validUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
       const d = new Date();
-      const quoteNumber = `CIT-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const quoteNumber = generateQuoteNumber();
 
       const vatRate = vatFor().rate; // 0 unless VAT registered
       const k = 1 + vatRate / 100;
