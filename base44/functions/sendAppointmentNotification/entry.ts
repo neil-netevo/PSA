@@ -1,82 +1,31 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { Resend } from 'npm:resend@4.0.0';
 import { checkQuietHours } from '../../shared/quietHours.ts';
-import { companyFor, companyLine } from '../../shared/company.ts';
-import { sendSms } from '../../shared/sms.ts';
+import { notifyClientOfAppointment, type NotifyKind } from '../../shared/appointmentNotify.ts';
+
+// Tells the client about an appointment: { appointment_id, kind?, channel? }
+//   kind     booked | changed | cancelled            (default: changed)
+//   channel  email | sms | both                      (default: both — whichever the client has)
+// Called by the appointment form after a save, and by the calendar after a drag-and-drop move.
+// During quiet hours the message is queued and sent when they end.
 
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
-  const user = await base44.auth.me();
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  const user = await base44.auth.me().catch(() => null);
+  const body = await req.json().catch(() => ({}));
+  const { appointment_id, _skip_quiet_hours } = body;
+  const kind: NotifyKind = ['booked', 'changed', 'cancelled'].includes(body.kind) ? body.kind : 'changed';
+  const channel = ['sms', 'email', 'both'].includes(body.channel) ? body.channel : 'both';
+  // Staff only, or a queued message being released by the scheduler.
+  if (!user && !_skip_quiet_hours) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!appointment_id) return Response.json({ error: 'Missing appointment_id' }, { status: 400 });
 
-  const { appointment_id, channel, _skip_quiet_hours } = await req.json();
-  if (!appointment_id || !channel) return Response.json({ error: 'Missing params' }, { status: 400 });
-
-  // Quiet hours check — queue if outside working hours
-  const qhChannel = channel === 'sms' ? 'sms' : 'email';
-  const qh = await checkQuietHours(base44.asServiceRole, qhChannel, 'sendAppointmentNotification', { appointment_id, channel }, user?.email, _skip_quiet_hours);
+  const qh = await checkQuietHours(base44.asServiceRole, channel === 'sms' ? 'sms' : 'email', 'sendAppointmentNotification',
+    { appointment_id, kind, channel }, user?.email, _skip_quiet_hours);
   if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
 
-  const appointments = await base44.asServiceRole.entities.Appointment.filter({ id: appointment_id });
-  const appt = appointments[0];
+  const appt = (await base44.asServiceRole.entities.Appointment.filter({ id: appointment_id }))[0];
   if (!appt) return Response.json({ error: 'Appointment not found' }, { status: 404 });
 
-  let clientRecord = null;
-  if (appt.client_id) {
-    const clients = await base44.asServiceRole.entities.Client.filter({ id: appt.client_id });
-    clientRecord = clients[0] || null;
-  }
-
-  const startDate = new Date(appt.start_time);
-  const endDate = new Date(appt.end_time);
-  const dateStr = startDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const startStr = startDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const endStr = endDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-
-  const clientName = clientRecord?.company_name || clientRecord?.first_name || 'Customer';
-  const addressLine = appt.address ? `\nAddress: ${appt.address}` : '';
-  const engineerLine = appt.assigned_to ? `\nEngineer: ${appt.assigned_to}` : '';
-
-  const co = await companyFor(base44);
-  const smsBody = `Hi ${clientName}, your appointment "${appt.title}" has been rescheduled to ${dateStr} at ${startStr}–${endStr}.${addressLine}${engineerLine} - ${co.company_trading_name}`;
-
-  const emailSubject = `Appointment Rescheduled – ${appt.title}`;
-  const emailBody = `
-    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
-      <h2 style="color:#1e40af">Appointment Rescheduled</h2>
-      <p>Hi ${clientName},</p>
-      <p>Your appointment has been rescheduled. Please see the updated details below:</p>
-      <div style="background:#f1f5f9;border-radius:8px;padding:16px;margin:16px 0;">
-        <p style="margin:0 0 8px"><strong>Appointment:</strong> ${appt.title}</p>
-        <p style="margin:0 0 8px"><strong>Date:</strong> ${dateStr}</p>
-        <p style="margin:0 0 8px"><strong>Time:</strong> ${startStr} – ${endStr}</p>
-        ${appt.address ? `<p style="margin:0 0 8px"><strong>Address:</strong> ${appt.address}</p>` : ''}
-        ${appt.assigned_to ? `<p style="margin:0"><strong>Engineer:</strong> ${appt.assigned_to}</p>` : ''}
-      </div>
-      <p>If you have any questions, please don't hesitate to contact us.</p>
-      <p style="color:#64748b;font-size:12px;">${companyLine(co)}</p>
-    </div>`;
-
-  const results = { sms: null, email: null };
-
-  // SMS
-  if ((channel === 'sms' || channel === 'both') && clientRecord?.mobile) {
-    const sms = await sendSms(clientRecord.mobile, smsBody);
-    results.sms = sms.results[0]?.ok ? 'sent' : 'failed';
-  }
-
-  // Email
-  if ((channel === 'email' || channel === 'both') && clientRecord?.email) {
-    const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
-    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL');
-    const emailRes = await resend.emails.send({
-      from: `${co.company_trading_name} <${fromEmail}>`,
-      to: clientRecord.email,
-      subject: emailSubject,
-      html: emailBody,
-    });
-    results.email = emailRes.error ? 'failed' : 'sent';
-  }
-
-  return Response.json({ success: true, results });
+  const results = await notifyClientOfAppointment(base44, appt, kind, channel);
+  return Response.json({ success: true, kind, results });
 });

@@ -1,6 +1,6 @@
 {
   "name": "Appointment Reminders",
-  "description": "Sends engineer reminder emails 30 mins before appointment, and morning client SMS/email notes on the day of appointment",
+  "description": "Engineer reminder 1 hour before; client reminders on the morning (08:00-09:00) and 30 minutes before, by email and SMS",
   "trigger": {
     "condition": null,
     "config": {

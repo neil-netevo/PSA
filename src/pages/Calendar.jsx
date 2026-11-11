@@ -189,10 +189,13 @@ export default function Calendar() {
       return;
     }
     const updated = { ...dragAppt, start_time: newStart.toISOString(), end_time: newEnd.toISOString() };
-    await base44.entities.Appointment.update(dragAppt.id, { start_time: updated.start_time, end_time: updated.end_time });
+    await base44.entities.Appointment.update(dragAppt.id, {
+      start_time: updated.start_time, end_time: updated.end_time,
+      reminder_sent: false, client_morning_note_sent: false, client_soon_reminder_sent: false,
+    });
     setAppointments(prev => prev.map(a => a.id === dragAppt.id ? { ...a, start_time: updated.start_time, end_time: updated.end_time } : a));
     setDragAppt(null);
-    setNotifyModal({ appt: updated });
+    if (updated.client_id && updated.status !== "Cancelled") setNotifyModal({ appt: updated });
     setNotifyChannel("both");
   };
 
@@ -204,7 +207,7 @@ export default function Calendar() {
   const sendNotification = async () => {
     if (!notifyModal) return;
     setNotifySending(true);
-    await base44.functions.invoke("sendAppointmentNotification", { appointment_id: notifyModal.appt.id, channel: notifyChannel });
+    await base44.functions.invoke("sendAppointmentNotification", { appointment_id: notifyModal.appt.id, kind: "changed", channel: notifyChannel }).catch(() => {});
     setNotifySending(false);
     setNotifyModal(null);
   };

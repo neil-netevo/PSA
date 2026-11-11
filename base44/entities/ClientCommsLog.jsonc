@@ -55,6 +55,7 @@
         "Invoice",
         "Quote",
         "Contract",
+        "Appointment",
         "None"
       ]
     },

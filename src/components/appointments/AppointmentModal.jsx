@@ -53,6 +53,7 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
       address: "",
       status: "Scheduled",
       closes_shop: true,
+      notify_client: true,
       ...(appointment || {}),
     };
   });
@@ -110,12 +111,30 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
       start_time: new Date(form.start_time).toISOString(),
       end_time: new Date(form.end_time).toISOString(),
     };
-    if (appointment?.id) {
-      await base44.entities.Appointment.update(appointment.id, data);
-    } else {
-      await base44.entities.Appointment.create(data);
+    const prev = appointment?.id ? appointment : null;
+    const ms = (v) => (v ? new Date(v).getTime() : 0);
+    const timeChanged = !!prev && (ms(prev.start_time) !== ms(data.start_time) || ms(prev.end_time) !== ms(data.end_time));
+    // A new time re-arms the reminders (engineer 1 hour, client morning-of and 30 minutes).
+    if (timeChanged) Object.assign(data, { reminder_sent: false, client_morning_note_sent: false, client_soon_reminder_sent: false });
+
+    // What to tell the client, if anything.
+    let kind = null;
+    if (!prev || prev.client_id !== data.client_id) kind = "booked";
+    else if (data.status === "Cancelled" && prev.status !== "Cancelled") kind = "cancelled";
+    else if (timeChanged || (prev.address || "") !== (data.address || "") || (prev.assigned_to || "") !== (data.assigned_to || "")) kind = "changed";
+    if (kind !== "cancelled" && ["Cancelled", "Completed"].includes(data.status)) kind = null;
+    if (ms(data.start_time) < Date.now() - 10 * 60000) kind = null; // past appointments: just record them
+
+    let saved;
+    try {
+      saved = prev ? await base44.entities.Appointment.update(prev.id, data) : await base44.entities.Appointment.create(data);
+      const id = saved?.id || prev?.id;
+      if (kind && id && data.client_id && data.notify_client !== false) {
+        await base44.functions.invoke("sendAppointmentNotification", { appointment_id: id, kind, channel: "both" }).catch(() => {});
+      }
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
     onSave();
   };
 
@@ -249,6 +268,21 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
               {["Scheduled", "Confirmed", "In Progress", "Completed", "Cancelled"].map(s => <option key={s}>{s}</option>)}
             </select>
           </div>
+
+          {/* Client messages */}
+          {form.client_id && (
+            <label className="flex items-start gap-2.5 p-2.5 bg-muted/50 border border-border rounded-lg cursor-pointer hover:bg-muted">
+              <input type="checkbox" checked={form.notify_client !== false} onChange={e => set("notify_client", e.target.checked)} className="rounded w-4 h-4 mt-0.5" />
+              <div>
+                <p className="text-sm text-foreground font-medium">Message the client</p>
+                <p className="text-xs text-muted-foreground">
+                  {client && !client.email && !client.mobile
+                    ? "This client has no email or mobile number, so nothing can be sent."
+                    : `By ${[client?.email && "email", client?.mobile && "SMS"].filter(Boolean).join(" and ") || "email/SMS"}: when booked, changed or cancelled, on the morning, and 30 minutes before.`}
+                </p>
+              </div>
+            </label>
+          )}
 
           {/* Description */}
           <div>

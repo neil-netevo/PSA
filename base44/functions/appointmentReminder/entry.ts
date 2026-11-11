@@ -1,171 +1,101 @@
 /**
- * Scheduled function — runs every 5 minutes.
- * 1. Sends engineer reminder notifications 30 mins before appointment.
- * 2. Sends a client SMS/email communication note on the morning of the appointment (8:30am).
+ * Scheduled — runs every 5 minutes ("Appointment Reminders" workflow).
+ *  1. Engineer: email + in-app notification 1 hour before.
+ *  2. Client: reminder on the morning of the appointment (08:00–09:00 UK time).
+ *  3. Client: reminder 30 minutes before it starts.
+ * Client reminders go by email and SMS (whichever the client has) unless the appointment has
+ * "Message the client" turned off. Each is sent once; moving the appointment re-arms them.
  */
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { companyFor, companyLine } from '../../shared/company.ts';
+import { notifyClientOfAppointment, ukDay, ukHour, ukTime } from '../../shared/appointmentNotify.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const co = await companyFor(base44);
     // Allow scheduled (no-user) calls; block non-staff direct HTTP calls
     const user = await base44.auth.me().catch(() => null);
     if (user && !['admin', 'manager'].includes(user.role)) {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
+    const db = base44.asServiceRole.entities;
     const now = new Date();
+    const today = ukDay(now);
+    const hour = ukHour(now);
 
-    const allAppointments = await base44.asServiceRole.entities.Appointment.filter({
-      status: { $nin: ['Cancelled', 'Completed'] }
-    });
+    const appts = await db.Appointment.filter({ status: { $nin: ['Cancelled', 'Completed'] } });
+    let engineer = 0, morning = 0, soon = 0;
+    const errors: string[] = [];
+    let users: any[] | null = null;
 
-    let remindersCount = 0;
-    let clientNotesCount = 0;
-    const errors = [];
-
-    for (const appt of allAppointments) {
+    for (const appt of appts) {
       try {
-        // Convert both times to user's local timezone (Europe/London) for comparison
-        const userTz = 'Europe/London';
-        const formatter = new Intl.DateTimeFormat('en-GB', {
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false,
-          timeZone: userTz
-        });
-        
-        const startTime = new Date(appt.start_time);
-        const nowLocal = new Date(formatter.format(now).replace(/(\d+)\/(\d+)\/(\d+),\s(\d+):(\d+):(\d+)/, '$3-$2-$1T$4:$5:$6'));
-        const startLocal = new Date(formatter.format(startTime).replace(/(\d+)\/(\d+)\/(\d+),\s(\d+):(\d+):(\d+)/, '$3-$2-$1T$4:$5:$6'));
-        
-        const msUntilStart = startLocal - nowLocal;
-        const minutesUntilStart = msUntilStart / 60000;
+        const start = new Date(appt.start_time);
+        const mins = (start.getTime() - now.getTime()) / 60000;
+        if (mins < -5) continue; // already started
 
-        // --- 1. Engineer reminder: 1 hour before ---
-        if (!appt.reminder_sent && minutesUntilStart > 0 && minutesUntilStart <= 60) {
-          const apptTimeStr = startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz });
-
-          // Notify engineer via email
+        // --- 1. Engineer, 1 hour before ---
+        if (!appt.reminder_sent && mins > 0 && mins <= 60) {
+          await db.Appointment.update(appt.id, { reminder_sent: true });
+          const at = ukTime(appt.start_time);
           if (appt.assigned_to) {
-            const allUsers = await base44.asServiceRole.entities.User.list();
-            const engineer = allUsers.find(u =>
-              u.full_name === appt.assigned_to || u.email === appt.assigned_to
-            );
-            if (engineer?.email) {
+            users ??= await db.User.list();
+            const eng = users.find((u) => u.full_name?.toLowerCase() === String(appt.assigned_to).toLowerCase() || u.email === appt.assigned_to);
+            if (eng?.email) {
               await base44.asServiceRole.integrations.Core.SendEmail({
-                to: engineer.email,
-                subject: `Reminder: Appointment in 1 hour — ${appt.title}`,
-                body: `<p>Hi ${engineer.full_name || appt.assigned_to},</p>
-<p>This is a reminder that you have an appointment starting at <strong>${apptTimeStr}</strong>.</p>
+                to: eng.email,
+                subject: `Reminder: appointment at ${at} — ${appt.title}`,
+                body: `<p>Hi ${eng.full_name || appt.assigned_to},</p>
+<p>You have an appointment starting at <strong>${at}</strong>.</p>
 <h3 style="margin:12px 0 4px">${appt.title}</h3>
-<p><strong>Type:</strong> ${appt.appointment_type}</p>
+<p><strong>Type:</strong> ${appt.appointment_type || ''}</p>
 ${appt.address ? `<p><strong>Address:</strong> ${appt.address}</p>` : ''}
 ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
-<p style="color:#666;font-size:12px;margin-top:16px">This reminder was sent automatically by the system.</p>`
-              });
+<p style="color:#666;font-size:12px;margin-top:16px">Sent automatically by the PSA.</p>`,
+              }).catch(() => {});
             }
+            await db.Notification.create({
+              title: `Appointment at ${at}: ${appt.title}`,
+              message: `${appt.appointment_type || 'Appointment'} at ${at}${appt.address ? ' — ' + appt.address : ''}`,
+              type: 'general',
+              user_email: eng?.email || appt.assigned_to,
+              link: '/calendar',
+              entity_type: 'Appointment',
+              entity_id: appt.id,
+              is_read: false,
+            }).catch(() => {});
           }
-
-          // In-app notification (1 hour popup)
-          await base44.asServiceRole.entities.Notification.create({
-            title: `Appointment in 1 hour: ${appt.title}`,
-            message: `${appt.appointment_type} at ${startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz })}${appt.address ? ' — ' + appt.address : ''}`,
-            type: 'general',
-            user_email: appt.assigned_to || '',
-            entity_type: 'Appointment',
-            entity_id: appt.id,
-            is_read: false,
-          }).catch(() => {});
-
-          await base44.asServiceRole.entities.Appointment.update(appt.id, { reminder_sent: true });
-          remindersCount++;
+          engineer++;
         }
 
-        // --- 2. Client morning note: on the day of appointment, between 08:00 and 09:00 ---
-        if (!appt.client_morning_note_sent && appt.client_id) {
-          const apptDate = startLocal.toDateString();
-          const todayDate = nowLocal.toDateString();
-          const hour = parseInt(formatter.format(now).split(',')[1].trim().split(':')[0], 10);
+        if (!appt.client_id || appt.notify_client === false) continue;
 
-          if (apptDate === todayDate && hour >= 8 && hour < 9) {
-            // Mark sent FIRST, before sending, so overlapping/next runs cannot
-            // re-send the same morning note (this runs every 5 minutes).
-            await base44.asServiceRole.entities.Appointment.update(appt.id, { client_morning_note_sent: true });
+        // Don't repeat ourselves: no morning note if they were already messaged today (e.g. booked
+        // this morning), and no 30-minute note if they were messaged in the last 45 minutes.
+        const last = appt.client_last_messaged_at ? new Date(appt.client_last_messaged_at) : null;
+        const messagedToday = last && ukDay(last) === today;
+        const messagedRecently = last && now.getTime() - last.getTime() < 45 * 60000;
 
-            // Get client details
-            const clients = await base44.asServiceRole.entities.Client.filter({ id: appt.client_id });
-            const client = clients[0];
+        // --- 2. Client, morning of the appointment (08:00–09:00) ---
+        // Skipped for appointments at 9:30 or earlier: the 30-minute reminder covers those.
+        if (!appt.client_morning_note_sent && ukDay(start) === today && hour === 8 && mins > 60 && !messagedToday) {
+          await db.Appointment.update(appt.id, { client_morning_note_sent: true }); // first, so a slow send can't repeat
+          await notifyClientOfAppointment(base44, appt, 'morning');
+          morning++;
+        }
 
-            if (client) {
-              const apptTimeStr = startTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz });
-              const endTimeStr = new Date(appt.end_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: userTz });
-              const clientName = client.first_name || client.company_name;
-              const smsMessage = `Hi ${clientName}, your ${appt.appointment_type} appointment is today at ${apptTimeStr}${appt.address ? ` at ${appt.address}` : ''}.${appt.assigned_to ? ` Engineer: ${appt.assigned_to}.` : ''} Questions? Call us${co.company_phone ? ` on ${co.company_phone}` : ''}. - ${co.company_trading_name}`;
-
-              const emailBody = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
-  <h2 style="color:#1e3a5f;margin-bottom:4px;">Appointment Reminder</h2>
-  <p style="color:#64748b;margin-top:0;">Your appointment is today</p>
-  <p>Hi ${clientName},</p>
-  <p>This is a reminder that you have an appointment booked with us today. Please see the details below:</p>
-  <div style="background:#f1f5f9;border-radius:8px;padding:16px;margin:16px 0;border-left:4px solid #1e3a5f;">
-    <p style="margin:0 0 8px;font-size:16px;font-weight:bold;">${appt.title}</p>
-    <p style="margin:0 0 6px"><strong>Type:</strong> ${appt.appointment_type}</p>
-    <p style="margin:0 0 6px"><strong>Date:</strong> ${startTime.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: userTz })}</p>
-    <p style="margin:0 0 6px"><strong>Time:</strong> ${apptTimeStr} – ${endTimeStr}</p>
-    ${appt.address ? `<p style="margin:0 0 6px"><strong>Address:</strong> ${appt.address}</p>` : ''}
-    ${appt.assigned_to ? `<p style="margin:0"><strong>Engineer:</strong> ${appt.assigned_to}</p>` : ''}
-  </div>
-  ${appt.description ? `<p><strong>Notes:</strong> ${appt.description}</p>` : ''}
-  <p>If you need to reschedule or have any questions, please contact us as soon as possible.</p>
-  <p style="color:#64748b;font-size:12px;margin-top:24px;">${companyLine(co)}</p>
-</div>`;
-
-              // Send SMS if mobile available, otherwise email
-              if (client.mobile) {
-                await base44.asServiceRole.functions.invoke('sendTicketSMS', {
-                  to: client.mobile,
-                  message: smsMessage,
-                  ticket_id: appt.ticket_id || null,
-                }).catch(() => {});
-              } else if (client.email) {
-                await base44.asServiceRole.integrations.Core.SendEmail({
-                  to: client.email,
-                  subject: `Appointment Reminder — Today at ${apptTimeStr}`,
-                  body: emailBody,
-                }).catch(() => {});
-              }
-
-              // Log in ClientCommsLog
-              await base44.asServiceRole.entities.ClientCommsLog.create({
-                client_id: appt.client_id,
-                direction: 'Outbound',
-                channel: client.mobile ? 'SMS' : 'Email',
-                subject: `Appointment Reminder — Today at ${apptTimeStr}`,
-                body: smsMessage,
-                sent_at: now.toISOString(),
-                sent_by: 'System',
-                source: client.mobile ? 'Auto - SMS' : 'Auto - Email',
-                related_entity_type: 'Appointment',
-                related_entity_id: appt.id,
-              }).catch(() => {});
-
-              clientNotesCount++;
-            }
-          }
+        // --- 3. Client, 30 minutes before ---
+        if (!appt.client_soon_reminder_sent && mins > 0 && mins <= 30 && !messagedRecently) {
+          await db.Appointment.update(appt.id, { client_soon_reminder_sent: true });
+          await notifyClientOfAppointment(base44, appt, 'soon');
+          soon++;
         }
       } catch (e) {
-        errors.push(`Appt ${appt.id}: ${e.message}`);
+        errors.push(`Appt ${appt.id}: ${(e as Error).message}`);
       }
     }
 
-    return Response.json({ ok: true, remindersCount, clientNotesCount, errors });
+    return Response.json({ ok: true, engineer, morning, soon, errors });
   } catch (e) {
-    return Response.json({ error: e.message }, { status: 500 });
+    return Response.json({ error: (e as Error).message }, { status: 500 });
   }
 });

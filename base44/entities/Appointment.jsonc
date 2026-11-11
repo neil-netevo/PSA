@@ -62,6 +62,22 @@
       "title": "Client Morning Note Sent",
       "default": false
     },
+    "client_soon_reminder_sent": {
+      "type": "boolean",
+      "title": "Client 30-minute Reminder Sent",
+      "default": false
+    },
+    "client_last_messaged_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Client last messaged"
+    },
+    "notify_client": {
+      "type": "boolean",
+      "title": "Message the client",
+      "description": "Email/SMS the client when booked, changed or cancelled, on the morning, and 30 minutes before",
+      "default": true
+    },
     "status": {
       "type": "string",
       "title": "Status",
