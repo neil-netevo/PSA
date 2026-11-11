@@ -52,6 +52,20 @@
       "title": "Keep Prices Up To Date",
       "default": false
     },
+    "prices_include_vat": {
+      "type": "boolean",
+      "title": "Prices include the VAT customers used to pay",
+      "default": false
+    },
+    "pre_vat_line_items": {
+      "type": "array",
+      "title": "Line items before VAT was added to prices",
+      "items": { "type": "object" }
+    },
+    "pre_vat_discount_value": {
+      "type": "number",
+      "title": "Fixed discount before VAT was added to prices"
+    },
     "auto_apply_credit": {
       "type": "boolean",
       "title": "Auto-Apply Account Credit",

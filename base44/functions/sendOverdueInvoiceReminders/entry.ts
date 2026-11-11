@@ -75,9 +75,15 @@ Deno.serve(async (req) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const allInvoices = await base44.asServiceRole.entities.Invoice.list('-due_date', 500);
+    // Invoices issued before the brand cutover (1 Nov 2026, ClickIT) never get automatic
+    // reminders: those are chased by hand, if at all.
+    const companyProfiles = await loadCompanyProfiles(base44);
+    const issued = (inv) => String(inv.invoice_date || inv.created_date || '').slice(0, 10);
+
+    const allInvoices = await base44.asServiceRole.entities.Invoice.list('-due_date', 2000);
     const overdueInvoices = allInvoices.filter(inv => {
       if (!inv.due_date) return false;
+      if (issued(inv) < companyProfiles.cutover) return false;
       const due = new Date(inv.due_date);
       due.setHours(0, 0, 0, 0);
       if (due >= today) return false; // not yet overdue
@@ -96,8 +102,6 @@ Deno.serve(async (req) => {
     const clientMap = {};
     clients.forEach(c => { clientMap[c.id] = c; });
 
-    // Load company name from settings
-    const companyProfiles = await loadCompanyProfiles(base44);
 
     // Group invoices by client
     const byClient = {};

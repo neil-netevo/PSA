@@ -172,6 +172,70 @@ function ProductVatPrices({ registered }) {
   );
 }
 
+function RecurringVatPrices({ registered }) {
+  // Recurring invoice schedules: same idea as ProductVatPrices (see recurringVatPrices).
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [done, setDone] = useState(null);
+  const run = async (action) => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await base44.functions.invoke("recurringVatPrices", { action });
+      if (action === "check") setRes(r.data); else { setDone(r.data); setRes(null); }
+    } catch (e) { setErr(e?.response?.data?.error || e.message); }
+    setBusy(false);
+  };
+  const gbp = (n) => `£${Number(n || 0).toFixed(2)}`;
+  return (
+    <div className="border-t border-border pt-3 space-y-2">
+      <p className="text-sm font-medium text-foreground">Recurring invoice prices</p>
+      {registered ? (
+        <>
+          <p className="text-xs text-muted-foreground">Recurring schedules whose prices were raised to include VAT need it taken back out, otherwise VAT gets added on top.</p>
+          <ConfirmTwice disabled={busy} label="Take VAT out of recurring prices" onConfirm={() => run("undo")} />
+        </>
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground">
+            Recurring invoices no longer add VAT, so they'd drop by the VAT customers used to pay. This adds each line's VAT rate
+            to its price once, so the invoice total stays the same. Percentage discounts stay as they are; fixed discounts are
+            scaled so the total after discount matches too.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => run("check")}>{busy && !res ? "Checking…" : "Preview"}</Button>
+            {res && res.will_change > 0 && <ConfirmTwice disabled={busy} label={`Update ${res.will_change} recurring schedule${res.will_change === 1 ? "" : "s"}`} onConfirm={() => run("apply")} />}
+          </div>
+        </>
+      )}
+      {err && <p className="text-xs text-red-600">{err}</p>}
+      {res && (
+        <div className="text-xs space-y-1">
+          <p className="text-muted-foreground">
+            {res.will_change} of {res.total} invoice schedules will change{res.already_done ? `; ${res.already_done} already done and skipped` : ""}{res.unchanged ? `; ${res.unchanged} are zero-rated or £0` : ""}.
+          </p>
+          {res.examples?.length > 0 && (
+            <table className="w-full">
+              <thead><tr className="text-muted-foreground text-left"><th className="font-medium">Schedule</th><th className="font-medium">Was (inc. VAT)</th><th className="font-medium">Without this</th><th className="font-medium">After</th></tr></thead>
+              <tbody>{res.examples.map((x, i) => (
+                <tr key={i}>
+                  <td className="pr-2 truncate max-w-[180px]">{x.name}{!x.active && <span className="text-muted-foreground"> (paused)</span>}{x.discount && <span className="text-muted-foreground"> · discount {x.discount}</span>}</td>
+                  <td>{gbp(x.was)}</td><td className="text-muted-foreground">{gbp(x.now_without)}</td><td className="font-medium">{gbp(x.after)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          )}
+        </div>
+      )}
+      {done && (
+        <p className="text-xs text-emerald-600 font-medium">
+          {done.action === "apply" ? `Done: ${done.changed_price} recurring schedules updated.` : `Done: VAT taken out of ${done.restored} recurring schedules.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ConfirmTwice({ label, onConfirm, disabled }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 5000); return () => clearTimeout(t); }, [armed]);
@@ -410,6 +474,7 @@ export default function CompanySettings() {
         )}
         {!isLegacy && String(values.company_vat_registered || "").toLowerCase() !== "true" && <VatCleanup />}
         {!isLegacy && <ProductVatPrices registered={String(values.company_vat_registered || "").toLowerCase() === "true"} />}
+        {!isLegacy && <RecurringVatPrices registered={String(values.company_vat_registered || "").toLowerCase() === "true"} />}
       </div>
 
       {!isLegacy && <DefaultAssignee />}
