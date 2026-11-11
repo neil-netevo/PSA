@@ -25,9 +25,28 @@ LOG=/var/log/psa-backup.log
 exec > >(tee -a "$LOG") 2>&1
 echo "=== $(date -Is) backup $STAMP"
 
-status() { # ok message size_mb
-  local tmp; tmp=$(mktemp)
-  printf '{"ok":%s,"at":"%s","message":"%s","size_mb":%s,"name":"%s"}\n' "$1" "$(date -Is)" "${2//\"/\'}" "${3:-0}" "$STAMP" > "$tmp"
+list_json() { # folder → [{"name":..,"size_mb":..}, ...] newest first
+  local first=1 d s
+  printf '['
+  if [ -d "$1" ]; then
+    while read -r d; do
+      [ -n "$d" ] || continue
+      s=$(du -sm "$d" 2>/dev/null | cut -f1)
+      [ $first = 1 ] || printf ','; first=0
+      printf '{"name":"%s","size_mb":%s}' "$(basename "$d")" "${s:-0}"
+    done < <(find "$1" -mindepth 1 -maxdepth 1 -type d -name '20*' ! -name '*.part' 2>/dev/null | sort -r)
+  fi
+  printf ']'
+}
+status() { # ok message size_mb — also lists what's stored on the NAS, for Settings → Backups
+  local tmp stored='null' src=''
+  tmp=$(mktemp)
+  if [ -n "${PSA_BACKUP_SKIP_MOUNT:-}" ] || mountpoint -q "$NAS"; then
+    stored="{\"daily\":$(list_json "$NAS/daily"),\"weekly\":$(list_json "$NAS/weekly"),\"monthly\":$(list_json "$NAS/monthly")}"
+    src=$(findmnt -no SOURCE "$NAS" 2>/dev/null || echo "$NAS")
+  fi
+  printf '{"ok":%s,"at":"%s","message":"%s","size_mb":%s,"name":"%s","nas":"%s","keep":{"daily":%s,"weekly":%s,"monthly":%s},"stored":%s}\n' \
+    "$1" "$(date -Is)" "${2//\"/\'}" "${3:-0}" "$STAMP" "$src" "$KEEP_DAILY" "$KEEP_WEEKLY" "$KEEP_MONTHLY" "$stored" > "$tmp"
   chmod 644 "$tmp"; mv "$tmp" "$STATUS"
 }
 fail() { echo "FAILED: $1"; status false "$1"; exit 1; }
@@ -73,5 +92,5 @@ prune() { # dir keep
 prune "$NAS/daily" $KEEP_DAILY; prune "$NAS/weekly" $KEEP_WEEKLY; prune "$NAS/monthly" $KEEP_MONTHLY; prune "$LOCAL" $KEEP_LOCAL
 
 SIZE=$(du -sm "$WORK" | cut -f1)
-status true "Backed up to Netevo-RS001/PSA/daily/$STAMP" "$SIZE"
+status true "Backed up to the NAS (daily/$STAMP)" "$SIZE"
 echo "OK  ${SIZE} MB → $NAS/daily/$STAMP"

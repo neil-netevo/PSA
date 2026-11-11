@@ -11,6 +11,7 @@
     "create-admin": "deno run -A tools/create-admin.ts",
     "import-base44": "deno run -A tools/import-from-base44.ts",
     "netlock-probe": "deno run -A tools/netlock-probe.ts",
+    "cleanup-old-backups": "deno run -A tools/cleanup-old-backups.ts",
     "test": "deno test -A tests/"
   },
   "compilerOptions": {

@@ -170,7 +170,7 @@ function analyse(d: Awaited<ReturnType<typeof collect>>) {
   const setting = (k: string) => d.settings.find((s: any) => s.key === k)?.value;
   if (!env('ANTHROPIC_API_KEY') && !env('OPENAI_API_KEY')) add({ id: 'sys-ai', kind: 'system', severity: 'low', title: 'AI is not set up', detail: 'Add ANTHROPIC_API_KEY to .env for AI task lists and analysis', link: '/settings', group: 'System' });
   if (!env('RESEND_API_KEY')) add({ id: 'sys-mail', kind: 'system', severity: 'high', title: 'Email sending is not set up', detail: 'RESEND_API_KEY is missing from .env', link: '/settings', group: 'System' });
-  if (Deno.env.get('SCHEDULER_ENABLED') === 'false') add({ id: 'sys-sched', kind: 'system', severity: 'high', title: 'Scheduled jobs are switched off', detail: 'SCHEDULER_ENABLED=false: reminders, syncs and backups don’t run', group: 'System' });
+  if (Deno.env.get('SCHEDULER_ENABLED') === 'false') add({ id: 'sys-sched', kind: 'system', severity: 'high', title: 'Scheduled jobs are switched off', detail: 'SCHEDULER_ENABLED=false: reminders and syncs don’t run', group: 'System' });
   const lastSync = setting('rmm_last_sync');
   if (nl.configured && lastSync && ageDays(lastSync) > 0.25) add({ id: 'sys-rmmsync', kind: 'system', severity: 'medium', title: 'RMM sync hasn’t run for a while', detail: `last ran ${Math.round(ageDays(lastSync) * 24)} h ago`, link: '/settings', group: 'System' });
 

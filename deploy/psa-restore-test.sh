@@ -6,9 +6,19 @@ set -Eeuo pipefail
 STACK=${PSA_STACK:-/srv/netevo-psa}
 NAS=${PSA_BACKUP_NAS:-/mnt/psa-nas}
 [ "$(id -u)" = 0 ] || { echo "Run as root: sudo psa-restore-test"; exit 1; }
+# The result is shown in Settings → Backups.
+RSTATUS=$STACK/uploads/.restore-test-status.json
+B=""; REST=0; USERS=0; LIVE=0
+rstatus() { # ok message
+  local tmp; tmp=$(mktemp)
+  printf '{"ok":%s,"at":"%s","message":"%s","backup":"%s","records":%s,"users":%s,"live_records":%s}\n' \
+    "$1" "$(date -Is)" "${2//\"/\'}" "$(basename "${B:-none}")" "${REST:-0}" "${USERS:-0}" "${LIVE:-0}" > "$tmp"
+  chmod 644 "$tmp"; mv "$tmp" "$RSTATUS"
+}
+trap 'rstatus false "Restore test stopped at line $LINENO"; docker rm -f psa-restore-test >/dev/null 2>&1 || true' ERR
 mountpoint -q "$NAS" || mount "$NAS"
 B=$(find "$NAS/daily" -mindepth 1 -maxdepth 1 -type d -name '20*' ! -name '*.part' | sort | tail -1)
-[ -n "$B" ] || { echo "No backups found in $NAS/daily"; exit 1; }
+[ -n "$B" ] || { echo "No backups found in $NAS/daily"; rstatus false "No backups found on the NAS"; exit 1; }
 echo "Testing $B"
 (cd "$B" && sha256sum -c --quiet SHA256SUMS) && echo "  checksums OK"
 tar -tzf "$B/uploads.tar.gz" > /dev/null && echo "  uploads archive OK ($(tar -tzf "$B/uploads.tar.gz" | grep -vc '/$') files)"
@@ -31,5 +41,6 @@ REST=$(q $NAME "select count(*) from records")
 USERS=$(q $NAME "select count(*) from users")
 echo "  database restored: $REST records, $USERS users (live now: $LIVE records)"
 echo "  per type (restored):"; q $NAME "select entity, count(*) from records group by 1 order by 2 desc limit 8" | sed 's/|/: /;s/^/    /'
-[ "$REST" -gt 0 ] && [ "$USERS" -gt 0 ] || { echo "FAILED: restored database is empty"; exit 1; }
+[ "$REST" -gt 0 ] && [ "$USERS" -gt 0 ] || { echo "FAILED: restored database is empty"; rstatus false "Restored database is empty"; exit 1; }
+rstatus true "Restored $REST records and $USERS user(s)"
 echo "PASS — this backup restores."

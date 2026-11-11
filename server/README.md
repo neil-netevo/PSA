@@ -167,7 +167,7 @@ reports the result in Settings → Backups and on the dashboard. Set it up once 
 sudo bash /srv/netevo-psa/app/deploy/setup-nas-backup.sh <NAS IP address>
 ```
 
-Run a backup now: `sudo psa-backup`. Prove the latest one restores (into a throwaway database,
+Run a backup now: `sudo psa-backup`. After updating these scripts, run the set-up again (it keeps the saved NAS login). Prove the latest one restores (into a throwaway database,
 the live PSA isn't touched): `sudo psa-restore-test`. Log: `/var/log/psa-backup.log`.
 
 To restore for real, from a backup folder `B` on the NAS:
