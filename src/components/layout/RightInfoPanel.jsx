@@ -201,7 +201,7 @@ const FONT_SIZES = [
   { label: '27"', key: "2xl", title: "text-[16px]", body: "text-[14px]" },
 ];
 
-export default function RightInfoPanel({ clients = [], currentUser, width = 224, onResizeStart }) {
+export default function RightInfoPanel({ clients = [], currentUser, width = 224, onResizeStart, overlay = false, onClose }) {
   const navigate = useNavigate();
 
   const { prefs, setPrefs } = useUserPreferences("rip_prefs", currentUser?.email, PREFS_DEFAULTS);
@@ -669,7 +669,7 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
     ),
   };
 
-  if (collapsed) {
+  if (collapsed && !overlay) {
     return (
       <div className="flex flex-col items-center gap-3 py-3 px-1.5 bg-card border-l border-border w-10 flex-shrink-0">
         <button onClick={() => setCollapsed(false)} className="text-muted-foreground hover:text-foreground">
@@ -689,11 +689,11 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
     <DetailPopup item={detail} onClose={() => setDetail(null)} onNavigate={navigate} />
     <div className="flex flex-col bg-card border-l border-border flex-shrink-0 overflow-hidden h-full relative" style={{ width }}> 
       {/* Left-edge resize handle */}
-      <div
+      {!overlay && <div
         onMouseDown={onResizeStart}
         className="absolute top-0 left-0 w-1.5 h-full cursor-ew-resize z-10 hover:bg-primary/30 transition-colors"
         title="Drag to resize"
-      />
+      />}
       <div className="flex items-center justify-between px-3 py-2 border-b border-border">
         <span className="text-xs font-semibold text-foreground">Info Panel</span>
         <div className="flex items-center gap-1.5">
@@ -707,8 +707,8 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
               className={`px-1.5 py-0.5 transition-colors ${notifScope === "all" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >All</button>
           </div>
-          <button onClick={() => setCollapsed(true)} className="text-muted-foreground hover:text-foreground">
-            <ChevronRight className="h-4 w-4" />
+          <button onClick={() => (overlay ? onClose?.() : setCollapsed(true))} className="text-muted-foreground hover:text-foreground p-1 -m-1" title={overlay ? "Close" : "Collapse"}>
+            {overlay ? <X className="h-5 w-5" /> : <ChevronRight className="h-4 w-4" />}
           </button>
         </div>
       </div>

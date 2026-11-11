@@ -18,7 +18,8 @@ import InternalChat from "@/components/chat/InternalChat";
 import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
 import { useModules } from "@/lib/modules";
-import { Bell } from "lucide-react";
+import { Bell, PanelRight, Type } from "lucide-react";
+import { FONT_SIZES, setDeviceFontSize } from "@/components/settings/UserProfileSettings";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
 import { useToast } from "@/components/ui/use-toast";
 import { useCompany } from "@/lib/company";
@@ -75,7 +76,26 @@ export default function AppLayout() {
   const modules = useModules();
   const { toast } = useToast();
   useClickToCall(toast);   // tel: links ring out from the business mobile when it is set up
-  const [collapsed, setCollapsed] = useState(false);
+  // Phones and small tablets: left menu starts as icons, and the info panel becomes a
+  // slide-over opened from the top bar instead of taking up a column.
+  const narrowQuery = "(max-width: 900px)";
+  const [isNarrow, setIsNarrow] = useState(() => window.matchMedia(narrowQuery).matches);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia(narrowQuery).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(narrowQuery);
+    const on = () => { setIsNarrow(mq.matches); if (mq.matches) setCollapsed(true); else setInfoOpen(false); };
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  // Quick text size (Aa) in the top bar — same setting as Settings → My Profile.
+  const [textSize, setTextSize] = useState(() => localStorage.getItem("userFontSize") || "md");
+  useEffect(() => {
+    const on = () => setTextSize(localStorage.getItem("userFontSize") || "md");
+    window.addEventListener("userFontSize", on);
+    return () => window.removeEventListener("userFontSize", on);
+  }, []);
+  const [textMenu, setTextMenu] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = localStorage.getItem("sidebarWidth");
     return saved ? parseInt(saved, 10) : DEFAULT_WIDTH;
@@ -163,6 +183,8 @@ export default function AppLayout() {
   });
   const [pageLoading, setPageLoading] = useState(false);
   const location = useLocation();
+  // On a phone, close the expanded menu and the info panel after moving to another page.
+  useEffect(() => { if (isNarrow) { setCollapsed(true); setInfoOpen(false); } }, [location.pathname]);
   const navigate = useNavigate();
   const [editingOrder, setEditingOrder] = useState(false);
   const [hoveredNav, setHoveredNav] = useState(null); // { label, y }
@@ -540,14 +562,14 @@ export default function AppLayout() {
       {/* Main Content + Right Panel */}
       <div className="flex-1 flex overflow-hidden min-w-0 print:block print:overflow-visible">
       <div className="flex-1 flex flex-col overflow-hidden min-w-0 print:block print:overflow-visible">
-        <header className="bg-card border-b border-border px-4 py-2 flex items-center gap-3 print:hidden">
+        <header className="bg-card border-b border-border px-2 sm:px-4 py-2 flex items-center gap-1.5 sm:gap-3 print:hidden">
           <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={goBack} disabled={!canGoBack} title="Go back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={goForward} disabled={!canGoForward} title="Go forward">
+          <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0 hidden sm:inline-flex" onClick={goForward} disabled={!canGoForward} title="Go forward">
             <ArrowRight className="h-4 w-4" />
           </Button>
-          <div ref={searchRef} className={`flex flex-col gap-0 bg-muted rounded-md px-0 py-0 relative transition-all duration-200 ${searchQuery || showSearchResults ? "flex-1 max-w-md" : "w-40 sm:w-48"}`}>
+          <div ref={searchRef} className={`flex flex-col gap-0 bg-muted rounded-md px-0 py-0 relative transition-all duration-200 ${searchQuery || showSearchResults ? "flex-1 min-w-0 max-w-md" : "flex-1 min-w-0 sm:flex-none sm:w-48"}`}>
             <div className="flex items-center gap-2 px-3 py-1.5">
               <Search className="h-4 w-4 text-muted-foreground flex-shrink-0" />
               <input 
@@ -583,7 +605,27 @@ export default function AppLayout() {
               </div>
             )}
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-0.5 sm:gap-2 flex-shrink-0">
+            <div className="relative">
+              <Button variant="ghost" size="icon" title="Text size" onClick={() => setTextMenu(o => !o)}>
+                <Type className="h-4 w-4" />
+              </Button>
+              {textMenu && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setTextMenu(false)} />
+                  <div className="absolute right-0 top-full mt-1 z-50 bg-card border border-border rounded-lg shadow-lg p-1 w-44">
+                    <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Text size (this device)</p>
+                    {FONT_SIZES.map(f => (
+                      <button key={f.key} onClick={() => { setDeviceFontSize(f.key); setTextMenu(false); }}
+                        className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md text-sm hover:bg-muted ${textSize === f.key ? "text-primary font-medium" : "text-foreground"}`}>
+                        <span>{f.label.replace(" (Default)", "")}</span>
+                        <span style={{ fontSize: f.base }} className="font-semibold">Aa</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
             <Button variant="ghost" size="icon" onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
@@ -593,10 +635,15 @@ export default function AppLayout() {
                 {currentUser.full_name || currentUser.email?.split("@")[0] || ""}
               </span>
             )}
-            <Button size="sm" className="gap-1.5" onClick={() => navigate('/tickets/new')}>
+            <Button size="sm" className="gap-1.5" onClick={() => navigate('/tickets/new')} title="New Ticket">
               <Plus className="h-4 w-4" />
-              New Ticket
+              <span className="hidden sm:inline">New Ticket</span>
             </Button>
+            {isNarrow && (
+              <Button variant="ghost" size="icon" title="Info panel" onClick={() => setInfoOpen(true)}>
+                <PanelRight className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </header>
         <main className={`flex-1 overflow-y-auto bg-background relative print:overflow-visible print:h-auto ${hasWindows ? "pb-[38px]" : ""}`}>
@@ -612,7 +659,17 @@ export default function AppLayout() {
         </main>
         <RecordWindowManager />
       </div>
-      <div className="print:hidden"><RightInfoPanel clients={clients} currentUser={currentUser} width={rightPanelWidth} onResizeStart={handleRightResizeStart} /></div>
+      {!isNarrow && (
+        <div className="print:hidden"><RightInfoPanel clients={clients} currentUser={currentUser} width={rightPanelWidth} onResizeStart={handleRightResizeStart} /></div>
+      )}
+      {isNarrow && infoOpen && (
+        <div className="fixed inset-0 z-[60] print:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setInfoOpen(false)} />
+          <div className="absolute right-0 top-0 h-full shadow-2xl">
+            <RightInfoPanel clients={clients} currentUser={currentUser} width={Math.min(340, Math.round(window.innerWidth * 0.88))} overlay onClose={() => setInfoOpen(false)} />
+          </div>
+        </div>
+      )}
       </div>
       <div className="print:hidden"><TicketWindowManager clients={clients} /></div>
       <div className="print:hidden"><CLIPopup clients={clients} /></div>

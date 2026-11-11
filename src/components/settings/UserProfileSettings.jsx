@@ -17,7 +17,9 @@ const COLORS = [
   { key: "cyan", label: "Cyan", light: "188 94% 40%", dark: "188 94% 50%" },
 ];
 
-const FONT_SIZES = [
+export const FONT_SIZES = [
+  { key: "xxs", label: "Smallest", base: "11px" },
+  { key: "xs", label: "Extra Small", base: "12px" },
   { key: "sm", label: "Small", base: "13px" },
   { key: "md", label: "Medium (Default)", base: "14px" },
   { key: "lg", label: "Large", base: "16px" },
@@ -53,9 +55,16 @@ const DASHBOARD_VIEWS = [
   { key: "compact", label: "Compact Dashboard", desc: "Condensed layout" },
 ];
 
-function applyFontSize(sizeKey) {
-  const size = FONT_SIZES.find(f => f.key === sizeKey) || FONT_SIZES[1];
+export function applyFontSize(sizeKey) {
+  const size = FONT_SIZES.find(f => f.key === sizeKey) || FONT_SIZES.find(f => f.key === "md");
   document.documentElement.style.fontSize = size.base;
+}
+
+/** Text size for this device (saved in this browser only, so phone and PC can differ). */
+export function setDeviceFontSize(sizeKey) {
+  try { localStorage.setItem("userFontSize", sizeKey); } catch { /* private mode */ }
+  applyFontSize(sizeKey);
+  window.dispatchEvent(new Event("userFontSize"));
 }
 
 export function restoreUserPreferences() {
@@ -123,8 +132,7 @@ export default function UserProfileSettings() {
 
   const handleFontSizeChange = (key) => {
     setFontSize(key);
-    localStorage.setItem("userFontSize", key);
-    applyFontSize(key);
+    setDeviceFontSize(key);
   };
 
   const handleDashViewChange = (key) => {
@@ -398,9 +406,9 @@ export default function UserProfileSettings() {
       <section className="bg-card border border-border rounded-xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Type className="h-4 w-4 text-primary" />
-          <h3 className="font-medium text-foreground">Font Size</h3>
+          <h3 className="font-medium text-foreground">Text Size <span className="text-xs font-normal text-muted-foreground">(this device only)</span></h3>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
           {FONT_SIZES.map(f => (
             <button key={f.key} onClick={() => handleFontSizeChange(f.key)}
               className={`flex flex-col items-center p-3 rounded-xl border-2 transition-colors ${fontSize === f.key ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-muted"}`}>
