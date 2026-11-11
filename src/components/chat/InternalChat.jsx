@@ -1,3 +1,4 @@
+import { useCompactScreen } from "@/hooks/useCompactScreen";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { base44 } from "@/api/base44Client";
@@ -24,6 +25,7 @@ function Avatar({ name, email, color, size = 7 }) {
 }
 
 export default function InternalChat({ currentUser, chatPermission }) {
+  const compact = useCompactScreen();
   const [allMessages, setAllMessages] = useState([]);
   const [input, setInput] = useState("");
   const [minimised, setMinimised] = useState(true);
@@ -671,26 +673,27 @@ export default function InternalChat({ currentUser, chatPermission }) {
     <div
       ref={floatRef}
       className="fixed z-[9999] select-none"
-      style={{ ...initialFloatStyle, width: minimised ? 220 : 480, height: minimised ? "auto" : 460 }}
+      style={{ ...initialFloatStyle, width: minimised ? (compact ? 48 : 220) : Math.min(480, window.innerWidth - 16), height: minimised ? "auto" : Math.min(460, window.innerHeight - 16) }}
     >
       {minimised ? (
         <button
           onMouseDown={onMouseDown}
           onClick={() => { if (!dragMovedRef.current) setMinimised(false); }}
-          className="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl text-white font-medium text-sm cursor-grab active:cursor-grabbing w-full transition-all duration-300"
+          title="Team Chat"
+          className={`flex items-center gap-2 shadow-xl text-white font-medium text-sm cursor-grab active:cursor-grabbing w-full transition-all duration-300 relative ${compact ? "justify-center h-12 rounded-full" : "px-4 py-3 rounded-2xl"}`}
           style={{
             backgroundColor: flashingSender ? (flashOn ? flashingSender.color : "#ffffff") : myColor,
             color: flashingSender && !flashOn ? flashingSender.color : "#ffffff",
             boxShadow: flashingSender && flashOn ? `0 0 18px 4px ${flashingSender.color}88` : undefined,
           }}
         >
-          <GripHorizontal className="h-4 w-4 opacity-60 flex-shrink-0" />
-          <MessageSquare className="h-4 w-4 flex-shrink-0" />
-          <span className="flex-1 text-left">
+          {!compact && <GripHorizontal className="h-4 w-4 opacity-60 flex-shrink-0" />}
+          <MessageSquare className={`${compact ? "h-5 w-5" : "h-4 w-4"} flex-shrink-0`} />
+          {!compact && <span className="flex-1 text-left">
             {flashingSender ? `💬 ${flashingSender.name}` : "Team Chat"}
-          </span>
+          </span>}
           {unread > 0 && (
-            <span className="text-xs font-bold rounded-full px-2 py-0.5"
+            <span className={`text-xs font-bold rounded-full px-2 py-0.5 ${compact ? "absolute -top-1 -right-1 px-1.5" : ""}`}
               style={{
                 backgroundColor: flashingSender && !flashOn ? flashingSender.color : "#ffffff",
                 color: flashingSender && !flashOn ? "#ffffff" : myColor,

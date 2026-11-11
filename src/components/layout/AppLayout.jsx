@@ -19,6 +19,7 @@ import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
 import { useModules } from "@/lib/modules";
 import { Bell, PanelRight, Type } from "lucide-react";
+import { COMPACT_QUERY } from "@/hooks/useCompactScreen";
 import { FONT_SIZES, setDeviceFontSize } from "@/components/settings/UserProfileSettings";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
 import { useToast } from "@/components/ui/use-toast";
@@ -78,7 +79,7 @@ export default function AppLayout() {
   useClickToCall(toast);   // tel: links ring out from the business mobile when it is set up
   // Phones and small tablets: left menu starts as icons, and the info panel becomes a
   // slide-over opened from the top bar instead of taking up a column.
-  const narrowQuery = "(max-width: 900px)";
+  const narrowQuery = COMPACT_QUERY; // narrow, or short like a phone in landscape
   const [isNarrow, setIsNarrow] = useState(() => window.matchMedia(narrowQuery).matches);
   const [infoOpen, setInfoOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => window.matchMedia(narrowQuery).matches);

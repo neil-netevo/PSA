@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink, Bookmark, MessageSquare } from "lucide-react";
+import { Plus, Search, Ticket, ChevronUp, ChevronDown, AlertTriangle, Trash2, Clock, Upload, Printer, Download, Layers, EyeOff, GripVertical, ExternalLink, Bookmark, MessageSquare, SlidersHorizontal, X } from "lucide-react";
+import { useCompactScreen } from "@/hooks/useCompactScreen";
 import BulkSMSModal from "@/components/tickets/BulkSMSModal";
 import { generateTicketLabel, generateBarcodeUrl, printLabel } from "@/utils/labelPrinting";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
@@ -53,6 +54,10 @@ export default function Tickets() {
   const urlParams = new URLSearchParams(window.location.search);
 
   const [search, setSearch] = useState(_sf.search || "");
+  // Phones: the toolbars fold away behind a "Filters" button so the list gets the screen.
+  const compact = useCompactScreen();
+  const [toolsOpen, setToolsOpen] = useState(() => { try { return localStorage.getItem("ticketsToolsOpen") === "1"; } catch { return false; } });
+  const toggleTools = () => setToolsOpen(o => { try { localStorage.setItem("ticketsToolsOpen", o ? "0" : "1"); } catch { /* */ } return !o; });
   const [tagFilter, setTagFilter] = useState(_sf.tagFilter || "");
   const [availableTicketTags, setAvailableTicketTags] = useState([]);
   const [clientFilter, setClientFilter] = useState(urlParams.get("client_id") || "");
@@ -664,10 +669,28 @@ export default function Tickets() {
         );
         }
 
+  const activeFilters = [typeFilter !== "All", priorityFilter !== "All", assigneeFilter !== "All", periodFilter !== "all", !!tagFilter, !!clientFilter].filter(Boolean).length;
+  const folded = compact && !toolsOpen;
+
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
       <div className="flex-shrink-0 px-3 pt-2 space-y-1">
-      <div className="flex items-center justify-between flex-wrap gap-2">
+      {compact && (
+        <div className="flex items-center gap-1.5">
+          <h1 className="text-base font-bold text-foreground flex items-center gap-1 flex-shrink-0"><Ticket className="h-4 w-4 text-primary" /> {filtered.length}</h1>
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tickets…" className="pl-8 h-8 text-sm" />
+          </div>
+          <Button variant={toolsOpen ? "default" : "outline"} size="sm" className="h-8 px-2.5 gap-1 flex-shrink-0" onClick={toggleTools} title={toolsOpen ? "Hide filters" : "Filters and options"}>
+            {toolsOpen ? <X className="h-4 w-4" /> : <SlidersHorizontal className="h-4 w-4" />}
+            {!toolsOpen && activeFilters > 0 && <span className="text-xs font-semibold">{activeFilters}</span>}
+          </Button>
+          <Button size="sm" className="h-8 w-8 p-0 flex-shrink-0" onClick={() => navigate('/tickets/new')} title="New Ticket"><Plus className="h-4 w-4" /></Button>
+        </div>
+      )}
+      {!folded && (<>
+      <div className={`flex items-center justify-between flex-wrap gap-2 ${compact ? "hidden" : ""}`}>
         <div className="flex items-center gap-2">
           <h1 className="text-xl font-bold text-foreground flex items-center gap-1.5"><Ticket className="h-5 w-5 text-primary" /> Tickets <span className="text-sm font-normal text-muted-foreground">({filtered.length})</span></h1>
           <div className="flex gap-2 ml-2">
@@ -701,6 +724,8 @@ export default function Tickets() {
           </Button>
         </div>
       </div>
+
+      </>)}
 
       {selected.length > 0 && (
         <div className="flex items-center gap-3 px-4 py-2 bg-primary/10 border border-primary/30 rounded-lg flex-wrap">
@@ -747,8 +772,16 @@ export default function Tickets() {
         </div>
       )}
 
+      {!folded && (<>
       <div className="flex gap-2 flex-wrap items-center text-xs">
-        <div className={`relative transition-all duration-200 ${search ? "flex-1 min-w-48" : "w-28 sm:w-36"}`}>
+        {compact && (
+          <div className="flex gap-1.5 flex-wrap w-full">
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setView("board")}>Board</Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={exportCSV}><Download className="h-3.5 w-3.5 mr-1" /> Export</Button>
+            <ColumnCustomizer columns={ticketCols} onToggle={toggleColumn} onReset={resetColumns} onReorder={reorderColumns} />
+          </div>
+        )}
+        <div className={`relative transition-all duration-200 ${compact ? "hidden" : search ? "flex-1 min-w-48" : "w-28 sm:w-36"}`}>
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
           <Input value={search} onChange={e => setSearch(e.target.value)} placeholder={search ? "Search..." : "Search..."} className="pl-8 h-7 text-xs" />
         </div>
@@ -856,8 +889,9 @@ export default function Tickets() {
           </select>
         </div>
       </div>
+      </>)}
       </div>
-      <div className="flex-1 overflow-auto px-3 pb-3 pt-2 w-full">
+      <div className={`flex-1 overflow-auto px-3 pb-3 w-full ${compact ? "pt-1" : "pt-2"}`}>
       <div className="bg-card border border-border rounded-lg h-full overflow-auto">
         <GroupedTicketList
           groupedData={groupedData}
