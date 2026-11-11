@@ -33,6 +33,11 @@ const r4 = await send(`Stranger <who${tag}@nowhere.test>`, "Acme quote please", 
 ok(r4.routed === "duplicate", "the same email twice is only filed once");
 const r5 = await send(`x${tag}@nowhere.test`, "", 5);
 ok(r5.routed === "unknown_client", "an email with no subject is still filed");
+const c3 = await mk("Client", { company_name: `Gamma ${tag}`, email: ` Sam Smith <Sam${tag}@Gamma.test>; accounts${tag}@gamma.test `, status: "Active" });
+const r6 = await send(`sam${tag}@gamma.test`, "Laptop", 6);
+ok(r6.client_id === c3.id, `client email stored as "Name <address>" with spaces still matches (${r6.routed})`);
+const r7 = await send(`Accounts <accounts${tag}+billing@gamma.test>`, "Invoice", 7);
+ok(r7.client_id === c3.id, `"+tag" sender matches the plain address (${r7.routed})`);
 const logs = await b.entities.ClientCommsLog.filter({ client_id: c.id });
 ok(logs.some((l) => l.subject === "Printer" && l.direction === "Inbound"), "appears in the client's communications log");
 const notes = await b.entities.Notification.list("-created_date", 20);

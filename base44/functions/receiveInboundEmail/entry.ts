@@ -14,8 +14,8 @@ import { handleShopClosureAutoReply } from "../../shared/shopClosure.ts";
  *
  * Routing:
  * 1. Subject/body has a ticket reference (TKT-xxxxx, #12345) → note on that ticket
- * 2. Sender's address matches a client's email (main, quote contact or quote
- *    notification address) or one of its contacts → logged against that client (and added
+ * 2. Sender's address matches a client's email (main or quote contact address, as a
+ *    plain address or "Name <address>", ignoring case and any "+tag") or one of its contacts → logged against that client (and added
  *    to its ticket when it has exactly one open)
  * 3. No match → logged against the client "Unknown" (created if missing)
  * Every email raises a notification for all staff, matched or not.
@@ -164,7 +164,12 @@ Deno.serve(async (req) => {
       }
     }
 
-    const senderEmail = (from.match(/<(.+?)>/) || [null, from])[1]?.trim().toLowerCase();
+    // Pull plain addresses out of anything: "Name <a@b.com>", "mailto:a@b.com", "a@b.com; c@d.com".
+    const EMAIL_RE = /[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
+    const emailsIn = (v) => (String(v || '').match(EMAIL_RE) || []).map(x => x.toLowerCase());
+    // a.b+tag@x → a.b@x, so "neil+psa@gmail.com" still matches "neil@gmail.com".
+    const baseAddr = (e) => e.replace(/\+[^@]*@/, '@');
+    const senderEmail = emailsIn((from.match(/<(.+?)>/) || [null, from])[1])[0] || emailsIn(from)[0] || '';
 
     const emailBody = text || (html ? html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '');
     const receivedAt = new Date().toISOString();
@@ -229,20 +234,17 @@ Deno.serve(async (req) => {
     let matchMethod = '';
 
     // ─── ROUTE 2: Match by sender email (client addresses, then contacts) ───
-    const addrs = (v) => String(v || '').toLowerCase().split(/[;,\s]+/).map(x => x.trim()).filter(Boolean);
     const real = allClients.filter(c => !isUnknownName(c.company_name) && c.status !== 'Archived' && !c.archived);
-    matchedClient = real.find(c => addrs(c.email).includes(senderEmail));
-    if (matchedClient) matchMethod = 'email';
-    if (!matchedClient) {
-      matchedClient = real.find(c => [...addrs(c.quote_contact_email), ...addrs(c.quote_notification_email)].includes(senderEmail));
-      if (matchedClient) matchMethod = 'email';
-    }
-    if (!matchedClient) {
-      const contact = allContacts.find(c => addrs(c.email).includes(senderEmail));
-      if (contact) {
-        matchedClient = real.find(c => c.id === contact.client_id);
-        if (matchedClient) matchMethod = 'contact email';
-      }
+    const has = (v, exact) => emailsIn(v).some(e => exact ? e === senderEmail : baseAddr(e) === baseAddr(senderEmail));
+    // Exact address first, then the same address ignoring any "+tag".
+    for (const exact of [true, false]) {
+      if (matchedClient || !senderEmail) break;
+      matchedClient = real.find(c => has(c.email, exact));
+      if (matchedClient) { matchMethod = 'email'; break; }
+      matchedClient = real.find(c => has(c.quote_contact_email, exact));
+      if (matchedClient) { matchMethod = 'quote contact email'; break; }
+      const contact = allContacts.find(c => has(c.email, exact) && real.some(x => x.id === c.client_id));
+      if (contact) { matchedClient = real.find(c => c.id === contact.client_id); matchMethod = 'contact email'; break; }
     }
 
     // ─── Route matched client ─────────────────────────────────────────────────
