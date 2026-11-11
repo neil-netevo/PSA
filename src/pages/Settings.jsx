@@ -37,7 +37,7 @@ import ServiceProvisioningManager from "@/components/settings/ServiceProvisionin
 import SettingsExport from "@/components/settings/SettingsExport";
 import ModuleSettings from "@/components/settings/ModuleSettings";
 import { MODULES, useModules } from "@/lib/modules";
-import { Power } from "lucide-react";
+import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Factory, HardDrive, Copy, ScrollText, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -45,6 +45,7 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
 export default function Settings() {
   const { theme, changeTheme, color, changeColor } = useTheme();
+  const [navFilter, setNavFilter] = useState("");
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get("tab") || "profile");
   const [statuses, setStatuses] = useState([]);
   const [workingHours, setWorkingHours] = useState([]);
@@ -119,61 +120,89 @@ export default function Settings() {
     alert("Working hours saved!");
   };
 
+  // Grouped under headings in the side menu; order here is the order shown.
   const tabs = [
-    { key: "company", label: "Company Details", icon: Building2 },
-    { key: "modules", label: "Modules", icon: Power },
-    { key: "profile", label: "My Profile", icon: UserCircle },
-    { key: "workflows", label: "Workflows & Statuses", icon: Tag },
-    { key: "payment_methods", label: "Payment Methods", icon: Tag },
-    { key: "payment_terms", label: "Payment Terms", icon: Tag },
-    { key: "working_hours", label: "Working Hours", icon: Clock },
-    { key: "sla", label: "SLA Policies", icon: Clock },
-    { key: "categories", label: "Categories", icon: Tag },
-    { key: "permissions", label: "Permissions", icon: Shield },
-    { key: "security", label: "Security", icon: Lock },
-    { key: "till_mode", label: "Till Mode", icon: Printer },
-    { key: "epos_categories", label: "EPOS Categories", icon: ShoppingCart },
-    { key: "printing", label: "Printing", icon: Printer },
-    { key: "calendar", label: "Internal Calendar", icon: Calendar },
-    { key: "device_db", label: "Device Database", icon: Server },
-    { key: "rmm_servers", label: "RMM Servers", icon: Server },
-    { key: "audit_logs", label: "Audit Logs", icon: Bookmark },
-    { key: "cli", label: "Phone, SMS & Caller ID", icon: Phone },
-    { key: "email_templates", label: "Email Templates", icon: Mail },
-    { key: "sms_templates", label: "SMS Templates", icon: MessageSquare },
-    { key: "rmm_templates", label: "RMM Templates", icon: Server },
-    { key: "email_domains", label: "Email Domains", icon: Mail },
-    { key: "manufacturers", label: "Manufacturers", icon: Tag },
-    { key: "ticket_types", label: "Ticket Types", icon: Tag },
-    { key: "product_types", label: "Product Types", icon: Tag },
-    { key: "ref_numbers", label: "Reference Numbers", icon: Hash },
-    { key: "deduplicate", label: "Deduplication", icon: Shield },
-    { key: "backups", label: "Backups", icon: Database },
-    { key: "export_settings", label: "Export Settings", icon: Download },
-    { key: "ops_register", label: "Ops Register", icon: FileSpreadsheet },
-    { key: "booking_in", label: "Booking-In", icon: Bookmark },
-    { key: "quiet_hours", label: "Quiet Hours", icon: Moon },
-    { key: "provisioning", label: "Service Provisioning", icon: Zap },
+    { group: "Account", key: "profile", label: "My Profile", icon: UserCircle },
+
+    { group: "Organisation", key: "company", label: "Company Details", icon: Building2 },
+    { group: "Organisation", key: "modules", label: "Modules", icon: Puzzle },
+    { group: "Organisation", key: "working_hours", label: "Working Hours", icon: Clock },
+    { group: "Organisation", key: "quiet_hours", label: "Quiet Hours", icon: Moon },
+    { group: "Organisation", key: "calendar", label: "Internal Calendar", icon: Calendar },
+    { group: "Organisation", key: "ref_numbers", label: "Reference Numbers", icon: Hash },
+
+    { group: "Users & Security", key: "permissions", label: "Permissions", icon: Shield },
+    { group: "Users & Security", key: "security", label: "Security", icon: Lock },
+    { group: "Users & Security", key: "audit_logs", label: "Audit Logs", icon: ScrollText },
+
+    { group: "Service Desk", key: "workflows", label: "Workflows & Statuses", icon: Workflow },
+    { group: "Service Desk", key: "ticket_types", label: "Ticket Types", icon: TicketIcon },
+    { group: "Service Desk", key: "categories", label: "Categories", icon: FolderTree },
+    { group: "Service Desk", key: "sla", label: "SLA Policies", icon: CalendarClock },
+    { group: "Service Desk", key: "booking_in", label: "Booking-In", icon: ClipboardCheck },
+    { group: "Service Desk", key: "provisioning", label: "Service Provisioning", icon: Zap },
+
+    { group: "Sales & Billing", key: "payment_methods", label: "Payment Methods", icon: CreditCard },
+    { group: "Sales & Billing", key: "payment_terms", label: "Payment Terms", icon: CalendarClock },
+    { group: "Sales & Billing", key: "product_types", label: "Product Types", icon: Package },
+    { group: "Sales & Billing", key: "printing", label: "Printing", icon: Printer },
+    { group: "Sales & Billing", key: "till_mode", label: "Till Mode", icon: Printer },
+    { group: "Sales & Billing", key: "epos_categories", label: "EPOS Categories", icon: ShoppingCart },
+
+    { group: "Communication", key: "cli", label: "Phone, SMS & Caller ID", icon: Phone },
+    { group: "Communication", key: "email_domains", label: "Email Domains", icon: AtSign },
+
+    { group: "Templates", key: "email_templates", label: "Email", icon: Mail },
+    { group: "Templates", key: "sms_templates", label: "SMS", icon: MessageSquare },
+    { group: "Templates", key: "rmm_templates", label: "RMM", icon: Server },
+
+    { group: "Devices & RMM", key: "rmm_servers", label: "RMM Servers", icon: Server },
+    { group: "Devices & RMM", key: "device_db", label: "Device Database", icon: Database },
+    { group: "Devices & RMM", key: "manufacturers", label: "Manufacturers", icon: Factory },
+
+    { group: "Data", key: "backups", label: "Backups", icon: HardDrive },
+    { group: "Data", key: "export_settings", label: "Export Settings", icon: Download },
+    { group: "Data", key: "deduplicate", label: "Deduplication", icon: Copy },
+    { group: "Data", key: "ops_register", label: "Ops Register", icon: FileSpreadsheet },
   ];
 
   const modOff = useModules().off;
   const hiddenTabs = new Set(MODULES.filter(m => modOff.has(m.key)).flatMap(m => m.settingsTabs));
   const visibleTabs = (hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile")).filter(t => !hiddenTabs.has(t.key));
   useEffect(() => { if (!visibleTabs.some(t => t.key === tab)) setTab("profile"); }, [hasSettingsAccess, modOff]);
+  const q = navFilter.trim().toLowerCase();
+  const groups = Object.entries(visibleTabs
+    .filter(t => !q || t.label.toLowerCase().includes(q) || t.group.toLowerCase().includes(q))
+    .reduce((acc, t) => { (acc[t.group] ||= []).push(t); return acc; }, {}));
 
   if (loading) return <div className="flex items-center justify-center h-full"><div className="animate-spin h-8 w-8 border-b-2 border-primary rounded-full" /></div>;
 
   return (
     <div className="flex h-[calc(100vh-52px)] pb-[38px] overflow-hidden">
-      <div className="w-48 bg-card border-r border-border p-3 space-y-1 flex-shrink-0 overflow-y-auto">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-3">Settings</p>
-        {visibleTabs.map(({ key, label, icon: Icon }) => (
-          <button key={key} onClick={() => setTab(key)}
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${tab === key ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
-            <Icon className="h-4 w-4" />{label}
-          </button>
-        ))}
-      </div>
+      <nav className="w-60 bg-card border-r border-border flex-shrink-0 overflow-y-auto">
+        <div className="p-3 pb-2 sticky top-0 bg-card z-10 border-b border-border">
+          <p className="text-sm font-semibold text-foreground px-1 mb-2">Settings</p>
+          <div className="relative">
+            <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder="Find a setting…"
+              className="w-full pl-8 pr-2 py-1.5 text-sm rounded-md bg-background border border-input focus:outline-none focus:ring-1 focus:ring-ring" />
+          </div>
+        </div>
+        <div className="p-2 pb-6">
+          {groups.map(([group, items]) => (
+            <div key={group} className="mt-3 first:mt-1">
+              <p className="px-2 mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">{group}</p>
+              {items.map(({ key, label, icon: Icon }) => (
+                <button key={key} onClick={() => setTab(key)}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-sm text-left transition-colors ${tab === key ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}>
+                  <Icon className="h-4 w-4 flex-shrink-0" /><span className="truncate">{label}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+          {groups.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">No setting matches “{navFilter}”.</p>}
+        </div>
+      </nav>
 
       <div className="flex-1 bg-background overflow-y-auto">
         <div className="p-6 space-y-6 max-w-6xl">
