@@ -566,6 +566,18 @@ function PinBoxes({ pin, setPin, error, showPin, inputsRef }) {
   );
 }
 
+// ─── Company logo (Settings → Company → Logo, else the Netevo shield) ─────────
+const DEFAULT_PORTAL_LOGO = "/icon-512.png";
+function PortalLogo({ co, className = "h-20 w-20 mb-5" }) {
+  const [src, setSrc] = useState(co?.company_logo_url || DEFAULT_PORTAL_LOGO);
+  useEffect(() => { setSrc(co?.company_logo_url || DEFAULT_PORTAL_LOGO); }, [co?.company_logo_url]);
+  return (
+    <img src={src} alt={co?.company_trading_name || co?.company_name || "Logo"}
+      onError={() => src !== DEFAULT_PORTAL_LOGO && setSrc(DEFAULT_PORTAL_LOGO)}
+      className={`${className} object-contain drop-shadow-[0_8px_24px_rgba(59,130,246,0.35)]`} />
+  );
+}
+
 // ─── Email entry screen ───────────────────────────────────────────────────────
 function EmailEntryScreen({ onConfirm }) {
   const co = useCompany();
@@ -586,6 +598,7 @@ function EmailEntryScreen({ onConfirm }) {
       </div>
       <div className="w-full max-w-sm relative">
         <div className="flex flex-col items-center mb-10">
+          <PortalLogo co={co} />
           <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
           <p className="text-slate-400 text-sm mt-1.5">{co.company_name}</p>
         </div>
@@ -620,6 +633,7 @@ function EmailEntryScreen({ onConfirm }) {
 
 // ─── PIN login screen ─────────────────────────────────────────────────────────
 function PinLoginScreen({ email, onSuccess, onBack, fromQR }) {
+  const co = useCompany();
   const [screen, setScreen] = useState("login");
   const [pin, setPin] = useState(["", "", "", ""]);
   const [newPin, setNewPin] = useState(["", "", "", ""]);
@@ -714,9 +728,7 @@ function PinLoginScreen({ email, onSuccess, onBack, fromQR }) {
 
   const Brand = () => (
     <div className="flex flex-col items-center mb-10">
-      <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center mb-5 shadow-2xl shadow-blue-500/30">
-        <Lock className="h-7 w-7 text-white" />
-      </div>
+      <PortalLogo co={co} className="h-16 w-16 mb-5" />
       <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
       <p className="text-slate-400 text-sm mt-1.5">{email}</p>
     </div>
