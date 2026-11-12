@@ -326,6 +326,17 @@ function CommandRunner({ d }) {
 }
 
 export default function NetLockDeviceDetail({ device, onClose, onChanged, consoleUrl = DEFAULT_CONSOLE_URL, tenants, locations }) {
+  // NetLock has no API or link that starts a remote session (it runs only in its console or
+  // Relay App), so get as close as possible: open the console's Devices page in one reused
+  // tab — where you stay signed in — with the device name on the clipboard to paste into search.
+  const [remoteHint, setRemoteHint] = useState("");
+  const openRemote = async (name) => {
+    window.open(`${String(consoleUrl).replace(/\/$/, "")}/devices`, "netlock-console");
+    let copied = false;
+    try { await navigator.clipboard.writeText(name || ""); copied = true; } catch { /* not allowed */ }
+    setRemoteHint(copied ? `"${name}" copied: paste it into the console search, open the device, then Remote Control.` : `In the console, search for "${name}", open it, then Remote Control.`);
+    setTimeout(() => setRemoteHint(""), 12000);
+  };
   const id = deviceIdOf(device);
   const [tab, setTab] = useState("overview");
   const [modal, setModal] = useState(null);
@@ -368,13 +379,14 @@ export default function NetLockDeviceDetail({ device, onClose, onChanged, consol
         </div>
         {d && (
           <div className="px-5 py-2 border-b border-border flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => window.open(consoleUrl, "_blank")}><ExternalLink className="h-3.5 w-3.5 mr-1" /> Remote control (console)</Button>
+            <Button size="sm" variant="outline" onClick={() => openRemote(d.deviceName)} title="Opens the NetLock console on Devices (reusing its tab) and copies this device's name to paste into its search"><ExternalLink className="h-3.5 w-3.5 mr-1" /> Remote control</Button>
             <Button size="sm" variant="outline" disabled={!!busy || !d.online} onClick={() => act("sync", "Policy refresh")}><RefreshCw className="h-3.5 w-3.5 mr-1" /> Refresh policy</Button>
             <Button size="sm" variant="outline" disabled={!d.online} onClick={() => setModal("script")}><Terminal className="h-3.5 w-3.5 mr-1" /> Run script</Button>
             <ConfirmButton disabled={!!busy || !d.online} confirmText="Reboot now?" onConfirm={() => act("reboot", "Reboot")}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Reboot</ConfirmButton>
             <ConfirmButton disabled={!!busy || !d.online} confirmText="Shut down now?" onConfirm={() => act("shutdown", "Shut down")}><Power className="h-3.5 w-3.5 mr-1" /> Shut down</ConfirmButton>
             {!d.online && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => act("wake-on-lan", "Wake-on-LAN")}><Zap className="h-3.5 w-3.5 mr-1" /> Wake</Button>}
             <Button size="sm" variant="outline" disabled={!extra.data} onClick={() => setModal("move")}><MoveRight className="h-3.5 w-3.5 mr-1" /> Move</Button>
+            {remoteHint && <p className="w-full text-xs text-blue-700 dark:text-blue-400">{remoteHint}</p>}
           </div>
         )}
         <div className="flex-1 overflow-y-auto px-5 py-4">
