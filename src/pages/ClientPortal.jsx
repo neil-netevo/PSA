@@ -566,14 +566,12 @@ function PinBoxes({ pin, setPin, error, showPin, inputsRef }) {
   );
 }
 
-// ─── Company logo (Settings → Company → Logo, else the Netevo shield) ─────────
-const DEFAULT_PORTAL_LOGO = "/icon-512.png";
+// ─── Portal logo: always the Netevo shield (bundled, so it shows at once and never swaps
+// to a different-sized image when the company settings finish loading) ──────────────────
+const PORTAL_LOGO = "/icon-512.png";
 function PortalLogo({ co, className = "h-20 w-20 mb-5" }) {
-  const [src, setSrc] = useState(co?.company_logo_url || DEFAULT_PORTAL_LOGO);
-  useEffect(() => { setSrc(co?.company_logo_url || DEFAULT_PORTAL_LOGO); }, [co?.company_logo_url]);
   return (
-    <img src={src} alt={co?.company_trading_name || co?.company_name || "Logo"}
-      onError={() => src !== DEFAULT_PORTAL_LOGO && setSrc(DEFAULT_PORTAL_LOGO)}
+    <img src={PORTAL_LOGO} alt={co?.company_trading_name || co?.company_name || "Netevo"} width={80} height={80}
       className={`${className} object-contain drop-shadow-[0_8px_24px_rgba(59,130,246,0.35)]`} />
   );
 }
@@ -728,7 +726,7 @@ function PinLoginScreen({ email, onSuccess, onBack, fromQR }) {
 
   const Brand = () => (
     <div className="flex flex-col items-center mb-10">
-      <PortalLogo co={co} className="h-16 w-16 mb-5" />
+      <PortalLogo co={co} />
       <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
       <p className="text-slate-400 text-sm mt-1.5">{email}</p>
     </div>
