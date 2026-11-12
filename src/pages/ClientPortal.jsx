@@ -9,7 +9,7 @@ import {
   Clock, TrendingUp, User, MapPin, MessageSquare, Plus, Save,
   Trash2, UserPlus, X, HardDrive as AssetIcon
 } from "lucide-react";
-import { useCompany } from "@/lib/company";
+import { useCompany, companyFor } from "@/lib/company";
 
 // ─── Status helpers ───────────────────────────────────────────────────────────
 const INV_STATUS = {
@@ -566,13 +566,28 @@ function PinBoxes({ pin, setPin, error, showPin, inputsRef }) {
   );
 }
 
-// ─── Portal logo: always the Netevo shield (bundled, so it shows at once and never swaps
-// to a different-sized image when the company settings finish loading) ──────────────────
+// ─── Portal logo: the logo from Settings → Company Details (the Netevo shield if none),
+// shown large on a white card so a dark wordmark reads on the dark page. Waits for the
+// company settings before showing anything, so it never starts as one image and swaps. ───
 const PORTAL_LOGO = "/icon-512.png";
-function PortalLogo({ co, className = "h-20 w-20 mb-5" }) {
+function PortalLogo() {
+  const [src, setSrc] = useState(null);
+  const [name, setName] = useState("");
+  useEffect(() => {
+    let live = true;
+    companyFor().then((c) => { if (live) { setSrc(c.company_logo_url || PORTAL_LOGO); setName(c.company_trading_name || c.company_name || ""); } })
+      .catch(() => live && setSrc(PORTAL_LOGO));
+    return () => { live = false; };
+  }, []);
   return (
-    <img src={PORTAL_LOGO} alt={co?.company_trading_name || co?.company_name || "Netevo"} width={80} height={80}
-      className={`${className} object-contain drop-shadow-[0_8px_24px_rgba(59,130,246,0.35)]`} />
+    <div className="h-28 mb-5 flex items-center justify-center">
+      {src && (
+        <div className="bg-white rounded-2xl px-6 py-4 shadow-2xl shadow-blue-500/20 animate-in fade-in duration-300">
+          <img src={src} alt={name || "Logo"} onError={() => src !== PORTAL_LOGO && setSrc(PORTAL_LOGO)}
+            className="h-20 w-auto max-w-[280px] object-contain" />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -596,7 +611,7 @@ function EmailEntryScreen({ onConfirm }) {
       </div>
       <div className="w-full max-w-sm relative">
         <div className="flex flex-col items-center mb-10">
-          <PortalLogo co={co} />
+          <PortalLogo />
           <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
           <p className="text-slate-400 text-sm mt-1.5">{co.company_name}</p>
         </div>
@@ -726,7 +741,7 @@ function PinLoginScreen({ email, onSuccess, onBack, fromQR }) {
 
   const Brand = () => (
     <div className="flex flex-col items-center mb-10">
-      <PortalLogo co={co} />
+      <PortalLogo />
       <h1 className="text-white text-2xl font-bold tracking-tight">Client Portal</h1>
       <p className="text-slate-400 text-sm mt-1.5">{email}</p>
     </div>
