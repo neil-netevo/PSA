@@ -2,6 +2,9 @@
 import tailwindcssAnimate from "tailwindcss-animate";
 
 export default {
+  // The app switches theme by putting "dark" on <html> (top-bar toggle), not by the
+  // OS setting, so dark: styles must follow that class.
+  darkMode: ["class"],
   content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
   safelist: [
     "py-1.5", "py-2.5", "py-4",

@@ -619,6 +619,10 @@ function NoteBody({ content, isRichText }) {
   let text = content;
   if (isRichText) {
     text = text.replace(/<img[^>]*src=["']([^"']+)["'][^>]*\/?>/g, '\n![]($1)\n');
+    // Keep the email's line breaks: paragraphs, divs, rows and <br> become new lines.
+    text = text.replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/gi, "")
+      .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|li|h[1-6]|table)>/gi, "\n")
+      .replace(/\n{3,}/g, "\n\n");
     text = text.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').trim();
   }
   // Split by image markdown pattern: ![](url)
