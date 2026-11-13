@@ -134,26 +134,29 @@ export default function GroupedTicketList({
     if (hex) {
       return {
         style: { color: hex, backgroundColor: hexToRgba(hex, 0.1), borderColor: hexToRgba(hex, 0.3) },
-        className: "text-xs font-semibold px-2 py-0.5 rounded-full border",
+        className: "text-sm font-bold px-2.5 py-0.5 rounded-full border",
       };
     }
     const tailwind = PRIORITY_COLORS[key] || STATUS_FALLBACK_COLORS[key];
     return {
       style: {},
-      className: `text-xs font-semibold px-2 py-0.5 rounded-full border ${tailwind || "text-muted-foreground bg-muted border-border"}`,
+      className: `text-sm font-bold px-2.5 py-0.5 rounded-full border ${tailwind || "text-muted-foreground bg-muted border-border"}`,
     };
   };
 
+  // Group header rows stand out from ticket rows: a solid muted band (the row's bg-muted)
+  // with a stronger tint of the group's colour on top, and a coloured bar on the left.
   const getGroupRowStyle = (key) => {
     const hex = statusColors[key];
-    if (!hex) return {};
-    return { backgroundColor: hexToRgba(hex, 0.1) };
+    return hex ? { backgroundColor: hexToRgba(hex, 0.22) } : {};
   };
 
   const getGroupFirstCellStyle = (key) => {
     const hex = statusColors[key];
-    if (!hex) return {};
-    return { backgroundColor: hexToRgba(hex, 0.1), borderLeft: `4px solid ${hex}` };
+    return {
+      ...(hex ? { backgroundColor: hexToRgba(hex, 0.22) } : {}),
+      borderLeft: `4px solid ${hex || "hsl(var(--primary))"}`,
+    };
   };
 
   const SortIcon = ({ field }) => sortField === field
@@ -260,7 +263,7 @@ export default function GroupedTicketList({
                   <Draggable key={group.key} draggableId={group.key} index={index}>
                     {(drag, snapshot) => (
                       <>
-                        <tr key={`group-${group.key}`} className={`border-b border-border ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-400/50" : ""}`} ref={drag.innerRef} {...drag.draggableProps} style={{ ...drag.draggableProps.style }}>
+                        <tr key={`group-${group.key}`} className={`group-header-row bg-muted border-y-2 border-border ${snapshot.isDragging ? "shadow-lg ring-2 ring-blue-400/50" : ""}`} ref={drag.innerRef} {...drag.draggableProps} style={{ ...drag.draggableProps.style }}>
                           <td className="px-4 py-1.5 w-10" style={getGroupFirstCellStyle(group.key)} onClick={e => e.stopPropagation()}>
                             <input
                               type="checkbox"
@@ -287,7 +290,7 @@ export default function GroupedTicketList({
                                   ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                                   : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
                                 {(() => { const b = getGroupBadgeStyle(group.key); return <span className={b.className} style={b.style}>{group.key || "Unassigned"}</span>; })()}
-                                <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
+                                <span className="text-xs font-semibold text-foreground/70">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
                                 {(() => {
                                   const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
                                   if (totalParts > 0) {
@@ -405,7 +408,7 @@ export default function GroupedTicketList({
           ) : paginatedGroups.map(group => (
             <>
               {groupBy !== "none" && (
-                <tr key={`group-${group.key}`} className="border-b border-border">
+                <tr key={`group-${group.key}`} className="group-header-row bg-muted border-y-2 border-border">
                  <td className="px-4 py-1.5 w-10" style={getGroupFirstCellStyle(group.key)} onClick={e => e.stopPropagation()}>
                    <input
                      type="checkbox"
@@ -429,7 +432,7 @@ export default function GroupedTicketList({
                           ? <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                           : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
                         {(() => { const b = getGroupBadgeStyle(group.key); return <span className={b.className} style={b.style}>{group.key || "Unassigned"}</span>; })()}
-                        <span className="text-xs text-muted-foreground">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
+                        <span className="text-xs font-semibold text-foreground/70">{group.tickets.length} ticket{group.tickets.length !== 1 ? "s" : ""}</span>
                         {(() => {
                           const { totalParts, totalPartsCost } = calculateGroupParts(group.tickets);
                            if (totalParts > 0) {
