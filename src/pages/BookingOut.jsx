@@ -250,7 +250,7 @@ export default function BookingOut() {
                   reset(true);
                 }
               }}
-              className="absolute right-0 top-0 flex items-center gap-1.5 text-sm text-slate-400 hover:text-red-500 transition-colors font-medium"
+              className="absolute right-0 top-0 flex items-center gap-1.5 text-sm text-slate-600 hover:text-red-500 transition-colors font-medium"
             >
               <X className="h-4 w-4" /> Close
             </button>
