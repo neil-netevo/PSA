@@ -94,8 +94,9 @@ export default function PhoneGatewaySettings() {
   const s = status || {};
   const providerName = (p) => (p === "phone" ? "Mobile phone (EE number)" : p === "twilio" ? "Twilio" : "Not set up");
   const lastSeen = s.device?.last_seen ? new Date(s.device.last_seen).toLocaleString("en-GB") : null;
-  const hooks = new Set((s.webhooks || []).map((w) => w.event));
-  const allHooks = ["sms:received", "sms:sent", "sms:delivered", "sms:failed"].every((e) => hooks.has(e));
+  const goodHooks = new Set((s.webhooks || []).filter((w) => !w.stale).map((w) => w.event));
+  const allHooks = ["sms:received", "sms:sent", "sms:delivered", "sms:failed"].every((e) => goodHooks.has(e));
+  const staleHooks = (s.webhooks || []).some((w) => w.stale);
 
   return (
     <div className="space-y-5 max-w-3xl">
@@ -115,7 +116,7 @@ export default function PhoneGatewaySettings() {
         <Row ok={s.phone_configured} label="SMS Gateway login" detail={s.phone_configured ? "set" : "add SMS_GATEWAY_USERNAME and SMS_GATEWAY_PASSWORD to .env"} />
         <Row ok={!!s.device} label="Phone online"
           detail={s.device ? `${s.device.name || s.device.model || "phone"}, last seen ${lastSeen}` : (s.device_error || "the SMS Gateway app hasn't connected yet")} />
-        <Row ok={allHooks} label="Incoming texts and delivery reports" detail={allHooks ? "connected" : "press Connect phone below"} />
+        <Row ok={allHooks} label="Incoming texts and delivery reports" detail={allHooks ? `connected via ${s.hook_base}` : staleHooks ? `the phone is sending texts to an old address — press Connect phone below to send them to ${s.hook_base}` : "press Connect phone below"} />
         <Row ok={s.webhook_secret} label="Webhook secret" detail={s.webhook_secret ? "set" : "add INBOUND_WEBHOOK_SECRET to .env (any long random text)"} />
         <Row ok={s.dial_configured} label="Click-to-call" detail={s.dial_configured ? "phone numbers in the PSA ring out from your mobile" : "add MACRODROID_DIAL_URL to .env"} />
         <div className="text-sm pt-1">

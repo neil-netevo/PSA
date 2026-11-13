@@ -15,9 +15,19 @@ function appBase(): string {
   return (env('APP_URL') || '').replace(/\/$/, '');
 }
 
+// Where the phone posts texts and call events. Staff addresses (APP_URL) sit behind Cloudflare
+// Access, which answers the phone with a login page, so use the public host (the customer portal)
+// that lets webhooks through: WEBHOOK_BASE_URL, else the first PUBLIC_HOSTS entry, else APP_URL.
+function hookBase(): string {
+  const explicit = env('WEBHOOK_BASE_URL');
+  if (explicit) return explicit.replace(/\/$/, '');
+  const pub = env('PUBLIC_HOSTS').split(',').map((h) => h.trim()).filter(Boolean)[0];
+  return pub ? `https://${pub}` : appBase();
+}
+
 function urls() {
   const secret = encodeURIComponent(env('INBOUND_WEBHOOK_SECRET'));
-  const base = appBase();
+  const base = hookBase();
   const call = `${base}/functions/incomingCall?secret=${secret}&action=phone`;
   return {
     sms_webhook: `${base}/functions/receiveSMS?secret=${secret}`,
@@ -79,13 +89,13 @@ Deno.serve(async (req) => {
         device = d.data.sort((a: any, b: any) => String(b.lastSeen || '').localeCompare(String(a.lastSeen || '')))[0] || null;
       } else deviceError = `Gateway ${d.status}: ${typeof d.data === 'string' ? d.data : JSON.stringify(d.data)}`.slice(0, 200);
       const w = await gatewayRequest('/webhooks').catch(() => ({ ok: false, status: 0, data: [] }));
-      if (w.ok && Array.isArray(w.data)) webhooks = w.data.map((x: any) => ({ event: x.event, url: String(x.url || '').replace(/secret=[^&]+/, 'secret=…') }));
+      if (w.ok && Array.isArray(w.data)) webhooks = w.data.map((x: any) => ({ event: x.event, stale: !String(x.url || '').startsWith(hookBase()), url: String(x.url || '').replace(/secret=[^&]+/, 'secret=…') }));
     }
     return Response.json({
       sms_provider: smsProvider(false), bulk_provider: smsProvider(true),
       phone_configured: phoneConfigured(), twilio_configured: twilioConfigured(),
       signing_key: !!env('SMS_GATEWAY_SIGNING_KEY'), webhook_secret: !!env('INBOUND_WEBHOOK_SECRET'),
-      dial_configured: !!env('MACRODROID_DIAL_URL'), app_url: appBase(),
+      dial_configured: !!env('MACRODROID_DIAL_URL'), app_url: appBase(), hook_base: hookBase(),
       device: device && { name: device.name, model: device.model, last_seen: device.lastSeen }, device_error: deviceError,
       webhooks, urls: env('INBOUND_WEBHOOK_SECRET') ? urls() : null,
     });
@@ -99,7 +109,8 @@ Deno.serve(async (req) => {
     // Remove earlier registrations pointing at this server, then add one per event.
     if (existing.ok && Array.isArray(existing.data)) {
       for (const w of existing.data) {
-        if (String(w.url || '').startsWith(`${appBase()}/functions/receiveSMS`) && w.id) {
+        // Any earlier PSA registration (old Base44 address, staff address or this one).
+        if (String(w.url || '').includes('/functions/receiveSMS') && w.id) {
           await gatewayRequest(`/webhooks/${encodeURIComponent(w.id)}`, { method: 'DELETE' });
         }
       }
