@@ -12,10 +12,11 @@ export default function StatusMultiSelect({ statuses, selected, onChange, resolv
   }, []);
 
   const toggle = (status) => {
-    if (selected.includes(status)) {
-      onChange(selected.filter(s => s !== status));
+    const cur = selected.filter(s => s !== "*"); // picking a status replaces "Every ticket"
+    if (cur.includes(status)) {
+      onChange(cur.filter(s => s !== status));
     } else {
-      onChange([...selected, status]);
+      onChange([...cur, status]);
     }
   };
 
@@ -23,7 +24,9 @@ export default function StatusMultiSelect({ statuses, selected, onChange, resolv
   const resolvedOnlyStatuses = statuses.filter(s => resolvedStatuses.includes(s));
 
   const label = selected.length === 0
-    ? "All Statuses"
+    ? "Open tickets"
+    : selected[0] === "*"
+    ? "Every ticket"
     : selected.length === 1
     ? selected[0]
     : `${selected.length} Statuses`;
@@ -46,8 +49,15 @@ export default function StatusMultiSelect({ statuses, selected, onChange, resolv
             onClick={() => onChange([])}
             className={`w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-muted transition-colors ${selected.length === 0 ? "font-semibold text-primary" : "text-foreground"}`}
           >
-            All Statuses
+            Open tickets <span className="text-muted-foreground font-normal ml-1">(hides {resolvedStatuses.join(", ")})</span>
             {selected.length === 0 && <Check className="h-3 w-3 text-primary" />}
+          </button>
+          <button
+            onClick={() => onChange(["*"])}
+            className={`w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-muted transition-colors ${selected[0] === "*" ? "font-semibold text-primary" : "text-foreground"}`}
+          >
+            Every ticket
+            {selected[0] === "*" && <Check className="h-3 w-3 text-primary" />}
           </button>
           <div className="border-t border-border my-1" />
           {activeStatuses.map(status => (

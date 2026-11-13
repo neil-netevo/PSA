@@ -41,6 +41,9 @@ const DEFAULT_TICKET_COLUMNS = [
 const WORKSHOP_STATUSES = ["Awaiting Device", "In Diagnosis", "Awaiting Parts", "Repair in Progress", "QC Testing", "Ready for Collection"];
 const RMM_STATUSES = ["New", "Assigned", "Waiting on Client", "Escalated", "Resolved"];
 const RESOLVED_STATUSES = ["Resolved", "Closed", "Ready for Collection", "Cancelled"];
+// Hidden when no status is picked ("Open tickets"). "Ready for Collection" stays visible:
+// the job isn't finished until the customer has collected (and paid).
+const HIDDEN_BY_DEFAULT = ["Resolved", "Closed", "Cancelled"];
 const ALL_STATUSES = [...new Set([...WORKSHOP_STATUSES, ...RMM_STATUSES, ...RESOLVED_STATUSES])];
 
 export default function Tickets() {
@@ -357,7 +360,7 @@ export default function Tickets() {
   const baseFiltered = useMemo(() => tickets
     .filter(t => !clientFilter || t.client_id === clientFilter)
     .filter(t => {
-      const q = search.toLowerCase();
+      const q = search.toLowerCase().trim().replace(/^#/, "");
       if (!q) return true;
       return t.title?.toLowerCase().includes(q) ||
              t.ticket_number?.includes(q) ||
@@ -395,7 +398,9 @@ export default function Tickets() {
 
   // List view: additionally apply status filter (default hides resolved)
   const filtered = useMemo(() => baseFiltered
-    .filter(t => statusFilter.length === 0 ? !RESOLVED_STATUSES.includes(t.status) : statusFilter.includes(t.status))
+    // No status picked: hide finished tickets — unless searching, so a ticket number or name
+    // always finds the ticket whatever its status.
+    .filter(t => statusFilter.length === 0 ? (search.trim() !== "" || !HIDDEN_BY_DEFAULT.includes(t.status)) : statusFilter[0] === "*" || statusFilter.includes(t.status))
     .sort((a, b) => {
       let av = a[sortField] || "";
       let bv = b[sortField] || "";
@@ -404,7 +409,8 @@ export default function Tickets() {
         bv = b.custom_fields?.syncro_created_at || b.created_date || "";
       }
       return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
-    }), [baseFiltered, statusFilter, sortField, sortDir]);
+    }), [baseFiltered, statusFilter, sortField, sortDir, search]);
+  const hiddenFinished = statusFilter.length === 0 && !search.trim() ? baseFiltered.filter(t => HIDDEN_BY_DEFAULT.includes(t.status)).length : 0;
 
   const groupedData = useMemo(() => {
     if (groupBy === "none") return [{ key: "__all__", tickets: filtered }];
@@ -791,7 +797,7 @@ export default function Tickets() {
         </select>
         <StatusMultiSelect 
           statuses={ALL_STATUSES} 
-          resolvedStatuses={RESOLVED_STATUSES}
+          resolvedStatuses={HIDDEN_BY_DEFAULT}
           selected={statusFilter} 
           onChange={setStatusFilter} 
         />
@@ -892,6 +898,13 @@ export default function Tickets() {
       </>)}
       </div>
       <div className={`flex-1 overflow-auto px-3 pb-3 w-full ${compact ? "pt-1" : "pt-2"}`}>
+        {hiddenFinished > 0 && (
+          <p className="text-[11px] text-muted-foreground mb-1">
+            Showing open tickets · {hiddenFinished} resolved, closed or cancelled hidden ·{" "}
+            <button className="text-primary hover:underline" onClick={() => setStatusFilter(["*"])}>show every ticket</button>
+            {" "}(searching always looks through every ticket)
+          </p>
+        )}
       <div className="bg-card border border-border rounded-lg h-full overflow-auto">
         <GroupedTicketList
           groupedData={groupedData}
