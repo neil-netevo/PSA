@@ -70,7 +70,7 @@ export default function SignaturePad({ onSign, onClear }) {
 
   return (
     <div className="space-y-2">
-      <div className="relative border-2 border-dashed border-border rounded-xl bg-white overflow-hidden" style={{ touchAction: "none" }}>
+      <div className="keep-light relative border-2 border-dashed border-border rounded-xl bg-white overflow-hidden" style={{ touchAction: "none" }}>
         <canvas ref={canvasRef} width={600} height={150} className="w-full cursor-crosshair"
           onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseLeave={stopDrawing}
           onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={stopDrawing} />

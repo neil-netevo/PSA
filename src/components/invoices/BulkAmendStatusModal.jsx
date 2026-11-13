@@ -24,7 +24,7 @@ export default function BulkAmendStatusModal({ selectedIds, onClose, onSaved }) 
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[70] p-4">
-      <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 space-y-5" style={{ colorScheme: "light" }}>
+      <div className="keep-light bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 space-y-5" style={{ colorScheme: "light" }}>
         <div>
           <h2 className="text-base font-bold text-slate-900">Bulk Amend Invoice Status</h2>
           <p className="text-xs text-slate-500 mt-0.5">{selectedIds.length} invoice{selectedIds.length !== 1 ? "s" : ""} selected</p>

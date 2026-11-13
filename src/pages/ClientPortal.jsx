@@ -582,7 +582,7 @@ function PortalLogo() {
   return (
     <div className="h-28 mb-5 flex items-center justify-center">
       {src && (
-        <div className="bg-white rounded-2xl px-6 py-4 shadow-2xl shadow-blue-500/20 animate-in fade-in duration-300">
+        <div className="keep-light bg-white rounded-2xl px-6 py-4 shadow-2xl shadow-blue-500/20 animate-in fade-in duration-300">
           <img src={src} alt={name || "Logo"} onError={() => src !== PORTAL_LOGO && setSrc(PORTAL_LOGO)}
             className="h-20 w-auto max-w-[280px] object-contain" />
         </div>

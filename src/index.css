@@ -146,3 +146,59 @@ html.compact-ui main h1.text-2xl { font-size: 1.125rem; line-height: 1.5rem; }
 html.compact-ui main table th,
 html.compact-ui main table td { padding-top: 0.3rem !important; padding-bottom: 0.3rem !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
 html.compact-ui main table thead th { line-height: 1.1; }
+
+
+/* ── Dark mode: native controls ───────────────────────────────────────────────────────────
+   Date/time pickers, dropdown lists, number spinners, checkboxes and scrollbars follow the
+   app's theme (otherwise e.g. the calendar button on date fields is black on dark). */
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+:root.dark .keep-light { color-scheme: light; }
+
+/* ── Dark mode safety net ─────────────────────────────────────────────────────────────────
+   Many screens use light-only colours (white panels, pale tinted boxes, dark slate text)
+   with no dark: version. In the app's dark mode these are mapped to dark equivalents.
+   :where() keeps the specificity of a plain utility, so any explicit dark: class still
+   wins. Not in print, and not inside .keep-light (customer documents, signature pads,
+   previews that must stay white). */
+@media screen {
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)).bg-white { background-color: hsl(var(--card)); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-gray-50, .bg-slate-50, .bg-zinc-50, .bg-neutral-50) { background-color: rgb(30 41 59 / 0.45); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-gray-100, .bg-slate-100, .bg-zinc-100, .bg-neutral-100) { background-color: rgb(30 41 59 / 0.8); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-gray-200, .bg-slate-200) { background-color: rgb(51 65 85); }
+
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.text-black, .text-gray-900, .text-gray-800, .text-slate-900, .text-slate-800, .text-zinc-900, .text-neutral-900) { color: hsl(var(--foreground)); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.text-gray-700, .text-slate-700, .text-gray-600, .text-slate-600) { color: rgb(203 213 225); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.text-gray-500, .text-slate-500) { color: rgb(148 163 184); }
+
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.border-gray-100, .border-gray-200, .border-gray-300, .border-slate-100, .border-slate-200, .border-slate-300) { border-color: hsl(var(--border)); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.divide-gray-200, .divide-slate-200) > * + * { border-color: hsl(var(--border)); }
+
+  /* Pale tinted boxes → dark tints; their dark text → light text. */
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-blue-50, .bg-sky-50, .bg-indigo-50) { background-color: rgb(30 58 138 / 0.22); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-blue-100, .bg-sky-100, .bg-indigo-100) { background-color: rgb(30 58 138 / 0.4); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-green-50, .bg-emerald-50, .bg-teal-50, .bg-lime-50) { background-color: rgb(20 83 45 / 0.22); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-green-100, .bg-emerald-100, .bg-teal-100) { background-color: rgb(20 83 45 / 0.4); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-red-50, .bg-rose-50, .bg-pink-50) { background-color: rgb(127 29 29 / 0.22); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-red-100, .bg-rose-100, .bg-pink-100) { background-color: rgb(127 29 29 / 0.4); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-amber-50, .bg-yellow-50, .bg-orange-50) { background-color: rgb(120 53 15 / 0.22); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-amber-100, .bg-yellow-100, .bg-orange-100) { background-color: rgb(120 53 15 / 0.4); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-purple-50, .bg-violet-50, .bg-fuchsia-50) { background-color: rgb(88 28 135 / 0.22); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.bg-purple-100, .bg-violet-100, .bg-fuchsia-100) { background-color: rgb(88 28 135 / 0.4); }
+
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.text-blue-700, .text-blue-800, .text-blue-900, .text-indigo-700, .text-indigo-800, .text-sky-700, .text-sky-800) { color: rgb(147 197 253); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.text-green-700, .text-green-800, .text-green-900, .text-emerald-700, .text-emerald-800, .text-teal-700, .text-teal-800) { color: rgb(134 239 172); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.text-red-700, .text-red-800, .text-red-900, .text-rose-700, .text-rose-800) { color: rgb(252 165 165); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.text-amber-700, .text-amber-800, .text-amber-900, .text-yellow-700, .text-yellow-800, .text-orange-700, .text-orange-800) { color: rgb(252 211 77); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.text-purple-700, .text-purple-800, .text-violet-700, .text-violet-800, .text-fuchsia-700) { color: rgb(216 180 254); }
+
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.border-blue-100, .border-blue-200, .border-blue-300, .border-indigo-200, .border-sky-200) { border-color: rgb(30 64 175 / 0.5); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.border-green-100, .border-green-200, .border-green-300, .border-emerald-200, .border-teal-200) { border-color: rgb(21 128 61 / 0.5); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.border-red-100, .border-red-200, .border-red-300, .border-rose-200) { border-color: rgb(185 28 28 / 0.5); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.border-amber-100, .border-amber-200, .border-amber-300, .border-yellow-200, .border-orange-200, .border-orange-300) { border-color: rgb(180 83 9 / 0.5); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.border-purple-200, .border-purple-300, .border-violet-200) { border-color: rgb(126 34 206 / 0.5); }
+
+  /* Hover states that turn white/pale. */
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.hover\:bg-white, .hover\:bg-gray-50, .hover\:bg-slate-50, .hover\:bg-gray-100, .hover\:bg-slate-100):hover { background-color: hsl(var(--muted)); }
+  :where(:root.dark) :where(:not(.keep-light, .keep-light *)):is(.hover\:bg-blue-50, .hover\:bg-indigo-50):hover { background-color: rgb(30 58 138 / 0.35); }
+}

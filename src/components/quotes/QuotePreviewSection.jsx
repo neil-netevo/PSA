@@ -195,7 +195,7 @@ export default function QuotePreviewSection({ quote, editing, onUpdate, isStaff 
   });
 
   return (
-    <div className="space-y-6 bg-white text-slate-900" style={{ colorScheme: 'light' }}>
+    <div className="keep-light space-y-6 bg-white text-slate-900" style={{ colorScheme: 'light' }}>
 
       {/* Intro */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">

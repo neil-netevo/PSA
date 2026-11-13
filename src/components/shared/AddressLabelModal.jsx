@@ -101,7 +101,7 @@ export default function AddressLabelModal({ entity, entityType = "client", conta
 
         <div className="p-4 space-y-4">
           {/* Preview */}
-          <div className="bg-white border-2 border-dashed border-border rounded-lg p-4 font-mono text-sm leading-6 min-h-24">
+          <div className="keep-light bg-white text-black border-2 border-dashed border-border rounded-lg p-4 font-mono text-sm leading-6 min-h-24">
             {getAddresseeLine() && (
               <div className="font-bold text-base">{getAddresseeLine()}</div>
             )}

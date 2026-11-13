@@ -101,7 +101,7 @@ export default function CustomerView() {
 
   if (!unlocked || queryError) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4" style={{ colorScheme: 'light' }}>
+      <div className="keep-light min-h-screen bg-slate-50 flex items-center justify-center p-4" style={{ colorScheme: 'light' }}>
         <PinEntry pin={pin} setPin={(v) => { setPin(v); setUnlocked(false); }}
           error={queryError ? "Incorrect PIN or quote not found. Please try again." : ""}
           onSubmit={() => setUnlocked(true)} />
@@ -110,7 +110,7 @@ export default function CustomerView() {
   }
 
   if (isLoading) return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center" style={{ colorScheme: 'light' }}>
+    <div className="keep-light min-h-screen bg-slate-50 flex items-center justify-center" style={{ colorScheme: 'light' }}>
       <Loader2 className="w-8 h-8 animate-spin text-primary" />
     </div>
   );
@@ -126,7 +126,7 @@ export default function CustomerView() {
     });
 
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4" style={{ colorScheme: 'light' }}>
+      <div className="keep-light min-h-screen bg-slate-50 flex items-center justify-center p-4" style={{ colorScheme: 'light' }}>
         <div className="max-w-md w-full text-center space-y-6">
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-10 h-10 text-green-600" />
@@ -157,7 +157,7 @@ export default function CustomerView() {
   const canApprove = totalApprovedItems > 0 && approvalName.trim().length > 0 && signatureData;
 
   return (
-    <div className="min-h-screen bg-slate-50" style={{ colorScheme: 'light' }}>
+    <div className="keep-light min-h-screen bg-slate-50" style={{ colorScheme: 'light' }}>
       <div className="bg-slate-800 px-4 py-8 md:px-10 text-center">
         <h1 className="text-2xl md:text-3xl font-bold text-white">Your IT Quotation</h1>
         <p className="text-slate-400 mt-2">Prepared for <strong className="text-white">{getClientDisplayName(client)}</strong></p>
