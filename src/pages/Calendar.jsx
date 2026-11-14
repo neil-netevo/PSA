@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil, MessageSquare, Mail, Send, Loader2, Ticket, Eye , Lock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil, MessageSquare, Mail, Send, Loader2, Ticket, Eye, Lock, Car, AlertTriangle, RefreshCw } from "lucide-react";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 
 const TYPE_STYLES = {
@@ -40,6 +40,10 @@ function formatTime(iso) {
   if (!iso) return "";
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
+
+// When to set off for an on-site appointment (live traffic if checked today, else the plan).
+const leaveOf = (a) => (a.leave_by_live || a.leave_by) && !["Cancelled", "Completed"].includes(a.status) ? (a.leave_by_live || a.leave_by) : null;
+const driveOf = (a) => a.travel_live_minutes ?? a.travel_minutes;
 
 function isSameDay(a, b) {
   const da = new Date(a), db = new Date(b);
@@ -226,6 +230,31 @@ export default function Calendar() {
     setShowModal(true);
   };
 
+  // Opened from a reminder or traffic notification: /calendar?appt=<id>
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("appt");
+    if (!id || !appointments.length) return;
+    const a = appointments.find(x => x.id === id);
+    if (!a) return;
+    const d = new Date(a.start_time);
+    setCurrent({ year: d.getFullYear(), month: d.getMonth(), day: d.getDate() });
+    setViewMode("day");
+    setSelectedAppt(a);
+    window.history.replaceState(null, "", "/calendar");
+  }, [appointments]);
+
+  const [checking, setChecking] = useState(false);
+  const checkTraffic = async (appt) => {
+    setChecking(true);
+    try {
+      const r = await base44.functions.invoke("appointmentTravel", { op: "check", appointment_id: appt.id });
+      const fresh = (await base44.entities.Appointment.filter({ id: appt.id }))[0];
+      if (fresh) { setSelectedAppt({ ...fresh, _checked: r.data?.text }); setAppointments(list => list.map(x => x.id === fresh.id ? fresh : x)); }
+    } catch (e) {
+      setSelectedAppt(a => ({ ...a, _checked: e?.response?.data?.error || e.message }));
+    } finally { setChecking(false); }
+  };
+
   const handleApptClick = (appt, e) => {
     e.stopPropagation();
     setSelectedAppt(appt);
@@ -286,6 +315,12 @@ export default function Calendar() {
           <span className="text-xs font-medium truncate">{appt.title}</span>
           {!compact && <span className="text-[10px] flex-shrink-0 ml-auto">{formatTime(appt.start_time)}</span>}
         </div>
+        {!compact && leaveOf(appt) && (
+          <p className={`text-[10px] truncate ${s.text} opacity-75 flex items-center gap-0.5`}>
+            <Car className="h-2.5 w-2.5 flex-shrink-0" /> leave {formatTime(leaveOf(appt))}
+            {appt.travel_conflict_minutes > 0 && <AlertTriangle className="h-2.5 w-2.5 text-red-600 ml-0.5" />}
+          </p>
+        )}
         {!compact && appt.assigned_to && (
           <p className={`text-[10px] truncate ${s.text} opacity-75`}>{appt.assigned_to}</p>
         )}
@@ -526,6 +561,19 @@ export default function Calendar() {
                     <div key={h} className="absolute border-b border-border w-full hover:bg-muted/10 transition-colors"
                       style={{ top: `${h * HOUR_H}px`, height: HOUR_H }} />
                   ))}
+                  {/* Drive before each on-site appointment */}
+                  {filtered.filter(a => leaveOf(a) && isSameDay(a.start_time, new Date(current.year, current.month, current.day))).map(a => {
+                    const leave = new Date(leaveOf(a)), start = new Date(a.start_time);
+                    const top = ((leave.getHours() * 60 + leave.getMinutes()) / 60) * HOUR_H;
+                    const h = Math.max(14, ((start - leave) / 60000 / 60) * HOUR_H);
+                    if (!isSameDay(leave, start)) return null;
+                    return (
+                      <div key={`drive-${a.id}`} style={{ top: `${top}px`, height: `${h}px`, backgroundImage: "repeating-linear-gradient(135deg, transparent 0 6px, hsl(var(--muted-foreground) / 0.12) 6px 12px)" }}
+                        className={`absolute left-2 right-2 rounded-md border border-dashed ${a.travel_conflict_minutes > 0 ? "border-red-500" : "border-muted-foreground/40"} px-2 text-[10px] text-muted-foreground overflow-hidden pointer-events-none`}>
+                        <span className="inline-flex items-center gap-1 bg-background/80 rounded px-1 mt-0.5"><Car className="h-2.5 w-2.5" /> {formatTime(leave)} · {driveOf(a)} min from {a.travel_origin_label || "Home"}{a.travel_conflict_minutes > 0 ? ` · ${a.travel_conflict_minutes} min short` : ""}</span>
+                      </div>
+                    );
+                  })}
                   {filtered.filter(a => isSameDay(a.start_time, new Date(current.year, current.month, current.day))).map(a => {
                     const s = styleFor(a.appointment_type);
                     const Icon = s.icon;
@@ -588,6 +636,33 @@ export default function Calendar() {
                 <div className="flex items-center gap-2 text-sm text-foreground">
                   <MapPin className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
                   <span className="text-sm">{selectedAppt.address}</span>
+                </div>
+              )}
+              {(selectedAppt.leave_by || selectedAppt.travel_error) && (
+                <div className="text-sm border-t border-border pt-2 space-y-1">
+                  {selectedAppt.travel_error ? (
+                    <p className="text-amber-700 dark:text-amber-400 text-xs flex gap-1.5"><AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" /> {selectedAppt.travel_error}</p>
+                  ) : (
+                    <>
+                      <p className="flex items-center gap-2 text-foreground">
+                        <Car className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                        <span>Leave by <strong>{formatTime(leaveOf(selectedAppt))}</strong> · {driveOf(selectedAppt)} min from {selectedAppt.travel_origin_label || "Home"}</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground pl-5">
+                        {selectedAppt.leave_by_live
+                          ? `Live traffic${selectedAppt.travel_live_checked_at ? ` at ${formatTime(selectedAppt.travel_live_checked_at)}` : ""}${selectedAppt.travel_delay_minutes ? `, ${selectedAppt.travel_delay_minutes} min of hold-ups` : ", clear"} — planned ${formatTime(selectedAppt.leave_by)}`
+                          : selectedAppt.travel_delay_minutes ? `Includes ${selectedAppt.travel_delay_minutes} min of expected traffic` : "Expected traffic: clear"}
+                      </p>
+                      {selectedAppt.travel_conflict_minutes > 0 && (
+                        <p className="text-xs text-red-600 pl-5">About {selectedAppt.travel_conflict_minutes} min short after the previous appointment.</p>
+                      )}
+                    </>
+                  )}
+                  {selectedAppt._checked && <p className="text-xs text-muted-foreground pl-5">{selectedAppt._checked}</p>}
+                  <button onClick={() => checkTraffic(selectedAppt)} disabled={checking}
+                    className="text-xs text-primary hover:underline flex items-center gap-1 pl-5">
+                    <RefreshCw className={`h-3 w-3 ${checking ? "animate-spin" : ""}`} /> Check traffic now
+                  </button>
                 </div>
               )}
               {selectedAppt.description && (

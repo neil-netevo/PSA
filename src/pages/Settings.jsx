@@ -15,6 +15,7 @@ import UserProfileSettings from "@/components/settings/UserProfileSettings";
 import DeviceDatabaseSettings from "@/components/settings/DeviceDatabaseSettings";
 import PhoneGatewaySettings from "@/components/settings/PhoneGatewaySettings";
 import PushSettings from "@/components/settings/PushSettings";
+import TravelSettings from "@/components/settings/TravelSettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
 import RMMTemplateManager from "@/components/rmm/RMMTemplateManager";
@@ -37,7 +38,7 @@ import ServiceProvisioningManager from "@/components/settings/ServiceProvisionin
 import SettingsExport from "@/components/settings/SettingsExport";
 import ModuleSettings from "@/components/settings/ModuleSettings";
 import { MODULES, useModules } from "@/lib/modules";
-import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Factory, HardDrive, Copy, ScrollText, Search, BellRing } from "lucide-react";
+import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Factory, HardDrive, Copy, ScrollText, Search, BellRing, Car } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -128,6 +129,7 @@ export default function Settings() {
     { group: "Organisation", key: "company", label: "Company Details", icon: Building2 },
     { group: "Organisation", key: "modules", label: "Modules", icon: Puzzle },
     { group: "Organisation", key: "working_hours", label: "Working Hours", icon: Clock },
+    { group: "Organisation", key: "travel", label: "Travel & Traffic", icon: Car },
     { group: "Organisation", key: "quiet_hours", label: "Quiet Hours", icon: Moon },
     { group: "Organisation", key: "calendar", label: "Internal Calendar", icon: Calendar },
     { group: "Organisation", key: "ref_numbers", label: "Reference Numbers", icon: Hash },
@@ -317,6 +319,10 @@ export default function Settings() {
 
         {tab === "cli" && (
           <PhoneGatewaySettings />
+        )}
+
+        {tab === "travel" && (
+          <TravelSettings />
         )}
 
         {tab === "push" && (

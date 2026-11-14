@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Save, Loader2, MapPin, Calendar, Clock, User, Ticket, Lock } from "lucide-react";
+import { X, Save, Loader2, MapPin, Calendar, Clock, User, Ticket, Lock, Bell, Car, AlertTriangle } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 const TYPE_COLORS = {
@@ -11,6 +11,10 @@ const TYPE_COLORS = {
   "Remote": "bg-purple-100 text-purple-800 border-purple-300",
   "Private": "bg-slate-200 text-slate-800 border-slate-400 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-500",
 };
+
+const REMIND = [[0, "No reminder"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"], [120, "2 hours"]];
+const ON_SITE = ["Residential Site", "Business Site"];
+const hm = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 const TYPES = [
   { label: "Residential Site", icon: "🏠" },
@@ -60,6 +64,8 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
       address: "",
       status: "Scheduled",
       notify_client: true,
+      reminder_minutes: 60,
+      travel_from: "auto",
       ...(appointment || {}),
     };
   });
@@ -106,6 +112,25 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const isPrivate = form.appointment_type === "Private";
+  const drives = (ON_SITE.includes(form.appointment_type) || isPrivate) && !!String(form.address || "").trim();
+
+  // Driving time with the traffic expected then (worked out on the server, see shared/travel.ts).
+  const [trip, setTrip] = useState(null);
+  const [tripLoading, setTripLoading] = useState(false);
+  useEffect(() => {
+    if (!drives || !form.start_time) { setTrip(null); return; }
+    const timer = setTimeout(() => {
+      setTripLoading(true);
+      base44.functions.invoke("appointmentTravel", { op: "plan", appointment: {
+        ...form, id: appointment?.id,
+        start_time: new Date(form.start_time).toISOString(),
+        end_time: form.end_time ? new Date(form.end_time).toISOString() : undefined,
+      } })
+        .then(r => setTrip(r.data)).catch(e => setTrip({ error: e?.response?.data?.error || e.message }))
+        .finally(() => setTripLoading(false));
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [drives, form.address, form.start_time, form.appointment_type, form.travel_from, form.travel_from_address, form.assigned_to, form.status]);
 
   // Private time is yours: no client, ticket or client messages — but it still blocks the diary.
   const pickType = (label) => setForm(f => label === "Private"
@@ -127,6 +152,8 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
     const timeChanged = !!prev && (ms(prev.start_time) !== ms(data.start_time) || ms(prev.end_time) !== ms(data.end_time));
     // A new time re-arms the reminders (engineer 1 hour, client morning-of and 30 minutes).
     if (timeChanged) Object.assign(data, { reminder_sent: false, client_morning_note_sent: false, client_soon_reminder_sent: false });
+    if (prev && Number(prev.reminder_minutes ?? 60) !== Number(data.reminder_minutes ?? 60)) data.reminder_sent = false;
+    data.reminder_minutes = Number(data.reminder_minutes ?? 60);
 
     // What to tell the client, if anything.
     let kind = null;
@@ -140,6 +167,8 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
     try {
       saved = prev ? await base44.entities.Appointment.update(prev.id, data) : await base44.entities.Appointment.create(data);
       const id = saved?.id || prev?.id;
+      // Save the drive now so the calendar shows "leave by" straight away (the 5-minute job keeps it up to date).
+      if (id && drives) await base44.functions.invoke("appointmentTravel", { op: "check", appointment_id: id, live: false }).catch(() => {});
       if (kind && id && data.client_id && data.notify_client !== false) {
         await base44.functions.invoke("sendAppointmentNotification", { appointment_id: id, kind, channel: "both" }).catch(() => {});
       }
@@ -210,6 +239,15 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
             </div>
           </div>
 
+          {/* Reminder */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1"><Bell className="h-3 w-3" /> Remind me</label>
+            <select value={Number(form.reminder_minutes ?? 60)} onChange={e => set("reminder_minutes", Number(e.target.value))}
+              className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5">
+              {REMIND.map(([v, l]) => <option key={v} value={v}>{v ? `${l} before ${drives ? "I need to leave" : "it starts"}` : l}</option>)}
+            </select>
+          </div>
+
           {/* Client */}
           {!isPrivate && <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
@@ -251,6 +289,45 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><MapPin className="h-3 w-3" /> {isPrivate ? "Where (optional)" : "Address"}</label>
               <Input value={form.address} onChange={e => set("address", e.target.value)} placeholder={isPrivate ? "Only you see this" : "Visit address"} className="bg-background" />
+            </div>
+          )}
+
+          {/* Driving */}
+          {drives && (
+            <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
+              <div className="flex items-center gap-2">
+                <Car className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                <label className="text-xs font-medium text-muted-foreground">Travelling from</label>
+                <select value={form.travel_from || "auto"} onChange={e => set("travel_from", e.target.value)}
+                  className="ml-auto rounded-md bg-background border border-input text-foreground text-sm px-2 py-1">
+                  <option value="auto">Auto (previous visit, else home)</option>
+                  <option value="home">Home</option>
+                  <option value="previous">Previous appointment</option>
+                  <option value="custom">Another address…</option>
+                </select>
+              </div>
+              {form.travel_from === "custom" && (
+                <Input value={form.travel_from_address || ""} onChange={e => set("travel_from_address", e.target.value)} placeholder="Address or postcode you'll be leaving from" className="bg-background h-8 text-sm" />
+              )}
+              <div className="text-sm">
+                {tripLoading ? (
+                  <span className="text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking the drive…</span>
+                ) : trip?.error ? (
+                  <span className="text-amber-700 dark:text-amber-400 flex gap-1.5"><AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" /> {trip.error}</span>
+                ) : trip?.leave_by ? (
+                  <div className="space-y-1">
+                    <p className="text-foreground"><strong>Leave by {hm(trip.leave_by)}</strong> — {trip.travel_minutes} min from {trip.origin_label}{trip.travel_km ? `, ${trip.travel_km} km` : ""}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {trip.travel_delay_minutes ? `Includes ${trip.travel_delay_minutes} min of traffic expected at that time. ` : "Traffic expected to be clear. "}
+                      Allows {trip.buffer} min to arrive. Live traffic is checked on the day and you'll be warned if it changes.
+                    </p>
+                    {trip.conflict_minutes > 0 && (
+                      <p className="text-red-600 flex gap-1.5 text-xs font-medium"><AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" />
+                        Not enough time after {trip.origin_label}: you'd arrive about {trip.conflict_minutes} min late. Move this later or finish earlier.</p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
             </div>
           )}
 

@@ -48,6 +48,34 @@
       "type": "string",
       "title": "Address"
     },
+    "reminder_minutes": {
+      "type": "number",
+      "title": "Remind me (minutes before)",
+      "description": "Before you need to leave (site visits) or before the start (remote/private). 0 = no reminder. Empty = 60.",
+      "enum": [0, 5, 10, 15, 30, 60, 120]
+    },
+    "travel_from": {
+      "type": "string",
+      "title": "Travelling from",
+      "enum": ["auto", "home", "previous", "custom"],
+      "default": "auto"
+    },
+    "travel_from_address": { "type": "string", "title": "Travelling from (address)" },
+    "travel_minutes": { "type": "number", "title": "Drive (minutes, traffic expected at the time)" },
+    "travel_delay_minutes": { "type": "number", "title": "Of which traffic delay (minutes)" },
+    "travel_km": { "type": "number", "title": "Drive distance (km)" },
+    "travel_origin_label": { "type": "string", "title": "Driving from" },
+    "leave_by": { "type": "string", "format": "date-time", "title": "Leave by (planned)" },
+    "travel_live_minutes": { "type": "number", "title": "Drive in live traffic (minutes)" },
+    "leave_by_live": { "type": "string", "format": "date-time", "title": "Leave by (live traffic)" },
+    "travel_checked_at": { "type": "string", "format": "date-time", "title": "Drive last worked out" },
+    "travel_live_checked_at": { "type": "string", "format": "date-time", "title": "Live traffic last checked" },
+    "travel_conflict_minutes": { "type": "number", "title": "Minutes short after previous appointment" },
+    "travel_error": { "type": "string", "title": "Drive problem" },
+    "travel_plan_key": { "type": "string", "title": "Drive plan key (internal)" },
+    "travel_alerts": { "type": "array", "items": { "type": "string" }, "title": "Traffic alerts sent (internal)" },
+    "travel_alert_shift": { "type": "number", "title": "Last traffic alert shift (internal)" },
+    "travel_alert_late": { "type": "number", "title": "Last running-late alert minutes (internal)" },
     "reminder_sent": {
       "type": "boolean",
       "title": "Reminder Sent",

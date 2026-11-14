@@ -20,8 +20,8 @@ import { requireUser, type Caller } from "./auth.ts";
 const STAFF = new Set(["admin", "manager", "technician", "billing", "sales"]);
 const actKey = new TextEncoder().encode(`push-action:${config.jwtSecret}`);
 
-export type Prefs = { calls: boolean; messages: boolean; other: boolean };
-const DEFAULT_PREFS: Prefs = { calls: true, messages: true, other: true };
+export type Prefs = { calls: boolean; messages: boolean; travel: boolean; other: boolean };
+const DEFAULT_PREFS: Prefs = { calls: true, messages: true, travel: true, other: true };
 
 // ---------------------------------------------------------------- keys
 
@@ -79,7 +79,7 @@ async function sendTo(sub: any, msg: PushMessage, userId: string) {
       {
         vapidDetails: { subject: vapidSubject(), publicKey: k.publicKey, privateKey: k.privateKey },
         TTL: msg.kind === "calls" ? 60 : 24 * 3600,
-        urgency: msg.kind === "calls" ? "high" : "normal",
+        urgency: msg.kind === "calls" || msg.kind === "travel" ? "high" : "normal",
       },
     );
   } catch (e) {
@@ -149,7 +149,9 @@ async function onNotification(e: ChangeEvent) {
     actions.length = 2;
   }
   await pushToUsers([u.id], {
-    kind: MESSAGE_TYPES.has(n.type) ? "messages" : "other",
+    kind: MESSAGE_TYPES.has(n.type) ? "messages" : n.type === "travel" ? "travel" : "other",
+    // "Running late" and "Tight schedule" stay on screen until dealt with.
+    requireInteraction: n.type === "travel" && /^(Running late|Tight schedule)/.test(String(n.title || "")),
     title: n.title || "Netevo PSA",
     body: n.message || "",
     url,

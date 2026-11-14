@@ -11,9 +11,10 @@ import {
 const KINDS = [
   { key: "calls", label: "Incoming calls", hint: "Who's calling, their open tickets — Open client / New ticket" },
   { key: "messages", label: "Texts and emails from clients", hint: "Inbound SMS and email — Open / New ticket / Mark read" },
+  { key: "travel", label: "Appointment reminders and traffic", hint: "Leave-by reminders, traffic changes, running late, tight schedules" },
   { key: "other", label: "Everything else in the bell", hint: "Assignments, approvals, reminders, alerts — Open / Mark read" },
 ];
-const DEFAULT = { calls: true, messages: true, other: true };
+const DEFAULT = { calls: true, messages: true, travel: true, other: true };
 const when = (d) => (d ? new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "never");
 
 export default function PushSettings() {

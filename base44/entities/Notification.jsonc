@@ -16,6 +16,7 @@
         "inbound_sms",
         "client_chat",
         "rmm_alert",
+        "travel",
         "general"
       ]
     },
