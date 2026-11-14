@@ -188,6 +188,16 @@ export default function AppLayout() {
   const location = useLocation();
   // On a phone, close the expanded menu and the info panel after moving to another page.
   useEffect(() => { if (isNarrow) { setCollapsed(true); setInfoOpen(false); } }, [location.pathname]);
+
+  // "New ticket" from a phone notification: /tickets?new_ticket=1&client_id=… (or &phone=…)
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    if (p.get("new_ticket") !== "1") return;
+    const clientId = p.get("client_id"), phone = p.get("phone");
+    ticketWindowStore.open(clientId ? { client_id: clientId } : { client_phone: phone || "", is_new_client: true });
+    p.delete("new_ticket"); p.delete("client_id"); p.delete("phone");
+    navigate({ pathname: location.pathname, search: p.toString() ? `?${p}` : "" }, { replace: true });
+  }, [location.search]);
   const navigate = useNavigate();
   const [editingOrder, setEditingOrder] = useState(false);
   const [hoveredNav, setHoveredNav] = useState(null); // { label, y }

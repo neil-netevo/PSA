@@ -14,6 +14,7 @@ import AuditLogManager from "@/components/settings/AuditLogManager";
 import UserProfileSettings from "@/components/settings/UserProfileSettings";
 import DeviceDatabaseSettings from "@/components/settings/DeviceDatabaseSettings";
 import PhoneGatewaySettings from "@/components/settings/PhoneGatewaySettings";
+import PushSettings from "@/components/settings/PushSettings";
 import EmailTemplateManager from "@/components/settings/EmailTemplateManager";
 import SMSTemplateManager from "@/components/settings/SMSTemplateManager";
 import RMMTemplateManager from "@/components/rmm/RMMTemplateManager";
@@ -36,7 +37,7 @@ import ServiceProvisioningManager from "@/components/settings/ServiceProvisionin
 import SettingsExport from "@/components/settings/SettingsExport";
 import ModuleSettings from "@/components/settings/ModuleSettings";
 import { MODULES, useModules } from "@/lib/modules";
-import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Factory, HardDrive, Copy, ScrollText, Search } from "lucide-react";
+import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Factory, HardDrive, Copy, ScrollText, Search, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -122,6 +123,7 @@ export default function Settings() {
   // Grouped under headings in the side menu; order here is the order shown.
   const tabs = [
     { group: "Account", key: "profile", label: "My Profile", icon: UserCircle },
+    { group: "Account", key: "push", label: "Phone Notifications", icon: BellRing },
 
     { group: "Organisation", key: "company", label: "Company Details", icon: Building2 },
     { group: "Organisation", key: "modules", label: "Modules", icon: Puzzle },
@@ -166,7 +168,7 @@ export default function Settings() {
 
   const modOff = useModules().off;
   const hiddenTabs = new Set(MODULES.filter(m => modOff.has(m.key)).flatMap(m => m.settingsTabs));
-  const visibleTabs = (hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile")).filter(t => !hiddenTabs.has(t.key));
+  const visibleTabs = (hasSettingsAccess ? tabs : tabs.filter(t => t.key === "profile" || t.key === "push")).filter(t => !hiddenTabs.has(t.key));
   useEffect(() => { if (!visibleTabs.some(t => t.key === tab)) setTab("profile"); }, [hasSettingsAccess, modOff]);
   const q = navFilter.trim().toLowerCase();
   const groups = Object.entries(visibleTabs
@@ -315,6 +317,10 @@ export default function Settings() {
 
         {tab === "cli" && (
           <PhoneGatewaySettings />
+        )}
+
+        {tab === "push" && (
+          <PushSettings />
         )}
 
         {tab === "email_templates" && (

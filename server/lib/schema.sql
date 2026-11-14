@@ -64,3 +64,23 @@ CREATE TABLE IF NOT EXISTS workflow_state (
   last_ok   boolean,
   last_error text
 );
+
+-- Phone/desktop push notifications (Web Push). One row per browser or phone that signed up.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint     text        PRIMARY KEY,
+  user_id      text        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  keys         jsonb       NOT NULL,
+  device       text,
+  prefs        jsonb       NOT NULL DEFAULT '{}'::jsonb,
+  created_date timestamptz NOT NULL DEFAULT now(),
+  last_ok      timestamptz,
+  last_error   text,
+  fail_count   integer     NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions (user_id);
+
+-- Small server-owned settings (e.g. the push signing keys, made on first use).
+CREATE TABLE IF NOT EXISTS server_kv (
+  k text PRIMARY KEY,
+  v jsonb NOT NULL
+);

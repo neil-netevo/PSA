@@ -18,6 +18,7 @@ import { sendEmail, sendInvite, sendReset } from "./lib/email.ts";
 import * as A from "./lib/agents.ts";
 import { errorResponse, HttpError, json, readBody } from "./lib/util.ts";
 import "./lib/selffetch.ts";
+import { pushApi, startPush } from "./lib/push.ts";
 
 await migrate();
 await E.loadEntities();
@@ -227,6 +228,7 @@ async function handle(req: Request, info: Deno.ServeHandlerInfo): Promise<Respon
       if (m[1] !== config.appId) throw new HttpError(404, `Unknown app ${m[1]}`);
       return await appApi(req, url, m[2].split("/").map(decodeURIComponent), info);
     }
+    if (path.startsWith("/api/push/")) return await pushApi(req, path, await getCaller(req));
     if (path.startsWith("/api/")) throw new HttpError(404, "Not found");
     // Webhooks from Twilio, Resend etc.: Base44's public function URLs.
     const fm = path.match(/^\/functions\/([A-Za-z0-9_-]+)\/?$/);
@@ -249,5 +251,6 @@ Deno.serve({ port: config.port, hostname: "0.0.0.0", onListen: ({ port }) => log
 await loadFunctions();
 await loadWorkflows();
 startTriggers();
+startPush();
 await startScheduler();
 log.info("ready");

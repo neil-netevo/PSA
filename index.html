@@ -13,10 +13,15 @@
          We do this synchronously by checking a version stamp and doing a hard reload if stale. -->
     <script>
       (function() {
-        // Always unregister ALL service workers immediately
+        // Unregister every service worker except the PSA's notifications worker (push-sw.js),
+        // which never caches pages, so phone notifications keep working.
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then(function(regs) {
-            regs.forEach(function(reg) { reg.unregister(); });
+            regs.forEach(function(reg) {
+              var w = reg.active || reg.waiting || reg.installing;
+              if (w && /\/push-sw\.js$/.test(new URL(w.scriptURL).pathname)) return;
+              reg.unregister();
+            });
           });
           // Also clear any SW caches
           if ('caches' in window) {
