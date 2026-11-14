@@ -3,14 +3,19 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil, MessageSquare, Mail, Send, Loader2, Ticket, Eye } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Clock, MapPin, User, Home, Building2, Monitor, Trash2, Pencil, MessageSquare, Mail, Send, Loader2, Ticket, Eye , Lock } from "lucide-react";
 import AppointmentModal from "@/components/appointments/AppointmentModal";
 
 const TYPE_STYLES = {
   Residential: { bg: "bg-green-100 dark:bg-green-900/40", border: "border-green-400", text: "text-green-800 dark:text-green-200", dot: "bg-green-500", icon: Home },
   Business:    { bg: "bg-blue-100 dark:bg-blue-900/40",  border: "border-blue-400",  text: "text-blue-800 dark:text-blue-200",  dot: "bg-blue-500",  icon: Building2 },
   Remote:      { bg: "bg-purple-100 dark:bg-purple-900/40", border: "border-purple-400", text: "text-purple-800 dark:text-purple-200", dot: "bg-purple-500", icon: Monitor },
+  Private:     { bg: "bg-slate-200 dark:bg-slate-700/60", border: "border-slate-500", text: "text-slate-700 dark:text-slate-200", dot: "bg-slate-500", icon: Lock },
+  Shop:        { bg: "bg-orange-100 dark:bg-orange-900/40", border: "border-orange-400", text: "text-orange-800 dark:text-orange-200", dot: "bg-orange-500", icon: Building2 },
 };
+// "Residential Site" → "Residential", "Business Site" → "Business", others as they are.
+const typeKey = (t) => String(t || "Business").split(" ")[0];
+const styleFor = (t) => TYPE_STYLES[typeKey(t)] || TYPE_STYLES.Business;
 
 const STATUS_DOT = {
   Scheduled: "bg-slate-400",
@@ -89,7 +94,7 @@ export default function Calendar() {
   const getClientName = (id) => clients.find(c => c.id === id)?.company_name || "";
 
   const filtered = useMemo(() =>
-    appointments.filter(a => filterType === "All" || a.appointment_type === filterType),
+    appointments.filter(a => filterType === "All" || typeKey(a.appointment_type) === filterType),
     [appointments, filterType]);
 
   // --- Month view helpers ---
@@ -263,7 +268,7 @@ export default function Calendar() {
   };
 
   const AppointmentPill = ({ appt, compact = false, draggable = false, onDragStart, onDragEnd }) => {
-    const s = TYPE_STYLES[appt.appointment_type] || TYPE_STYLES.Business;
+    const s = styleFor(appt.appointment_type);
     const Icon = s.icon;
     const isSelected = selectedAppt?.id === appt.id;
     const isDragging = dragAppt?.id === appt.id;
@@ -336,7 +341,7 @@ export default function Calendar() {
           <div className="flex items-center gap-2 flex-wrap">
             {/* Type filter */}
             <div className="flex rounded-lg border border-input overflow-hidden text-xs">
-              {["All","Residential","Business","Remote"].map(t => (
+              {["All","Residential","Business","Remote","Private"].map(t => (
                 <button key={t} onClick={() => setFilterType(t)}
                   className={`px-2.5 py-1.5 transition-colors border-r border-input last:border-0 ${filterType === t ? "bg-primary text-white" : "bg-background text-muted-foreground hover:text-foreground"}`}>
                   {t}
@@ -363,7 +368,7 @@ export default function Calendar() {
 
         {/* Legend */}
         <div className="flex items-center gap-4 flex-wrap text-xs text-muted-foreground">
-          {Object.entries(TYPE_STYLES).map(([type, s]) => (
+          {Object.entries(TYPE_STYLES).filter(([type]) => type !== "Shop").map(([type, s]) => (
             <div key={type} className="flex items-center gap-1">
               <div className={`h-2.5 w-2.5 rounded-sm ${s.dot}`} />
               <span>{type}</span>
@@ -522,7 +527,7 @@ export default function Calendar() {
                       style={{ top: `${h * HOUR_H}px`, height: HOUR_H }} />
                   ))}
                   {filtered.filter(a => isSameDay(a.start_time, new Date(current.year, current.month, current.day))).map(a => {
-                    const s = TYPE_STYLES[a.appointment_type] || TYPE_STYLES.Business;
+                    const s = styleFor(a.appointment_type);
                     const Icon = s.icon;
                     const style = getApptStyle(a);
                     const isSelected = selectedAppt?.id === a.id;
@@ -550,7 +555,7 @@ export default function Calendar() {
 
       {/* Appointment detail popover */}
       {selectedAppt && (() => {
-        const s = TYPE_STYLES[selectedAppt.appointment_type] || TYPE_STYLES.Business;
+        const s = styleFor(selectedAppt.appointment_type);
         const Icon = s.icon;
         return (
           <div className="fixed bottom-16 right-4 z-[300] w-80 bg-card border border-border rounded-xl shadow-2xl overflow-hidden">

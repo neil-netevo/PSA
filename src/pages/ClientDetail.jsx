@@ -542,6 +542,7 @@ export default function ClientDetail() {
                               "Business Site": "bg-blue-100 text-blue-700",
                               "Shop": "bg-orange-100 text-orange-700",
                               "Remote": "bg-purple-100 text-purple-700",
+                              "Private": "bg-slate-200 text-slate-700",
                             };
                             const statusColors = {
                               "Scheduled": "bg-blue-100 text-blue-700",

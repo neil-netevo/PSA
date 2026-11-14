@@ -4,7 +4,7 @@ import { X, Ticket, CalendarDays, Clock, MapPin } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Link, useNavigate } from "react-router-dom";
 
-const TYPE_DOT = { Residential: "bg-green-500", Business: "bg-primary", Remote: "bg-purple-500" };
+const TYPE_DOT = { Residential: "bg-green-500", Business: "bg-primary", Remote: "bg-purple-500", Private: "bg-slate-500", Shop: "bg-orange-500" };
 const TASKBAR_MAX = 8;
 
 function AppointmentBadge() {
@@ -68,7 +68,7 @@ function AppointmentBadge() {
               return (
                 <Link key={a.id} to="/calendar" onClick={() => setShowPopup(false)}
                   className={`flex items-start gap-2.5 px-3 py-2.5 hover:bg-muted transition-colors border-b border-border last:border-0 ${isImminent ? "bg-orange-50 dark:bg-orange-900/20" : ""}`}>
-                  <div className={`h-2 w-2 rounded-full mt-1.5 flex-shrink-0 ${TYPE_DOT[a.appointment_type] || "bg-slate-400"} ${isPast ? "opacity-40" : ""}`} />
+                  <div className={`h-2 w-2 rounded-full mt-1.5 flex-shrink-0 ${TYPE_DOT[String(a.appointment_type || "").split(" ")[0]] || "bg-slate-400"} ${isPast ? "opacity-40" : ""}`} />
                   <div className="flex-1 min-w-0">
                     <p className={`text-xs font-medium text-foreground truncate ${isPast ? "opacity-50 line-through" : ""}`}>{a.title}</p>
                     <p className="text-[10px] text-muted-foreground flex items-center gap-1">

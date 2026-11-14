@@ -1,16 +1,23 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Save, Loader2, MapPin, Calendar, Clock, User, Ticket } from "lucide-react";
+import { X, Save, Loader2, MapPin, Calendar, Clock, User, Ticket, Lock } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 const TYPE_COLORS = {
   "Residential Site": "bg-green-100 text-green-800 border-green-300",
   "Business Site": "bg-blue-100 text-blue-800 border-blue-300",
-  "Shop": "bg-orange-100 text-orange-800 border-orange-300",
   "Remote": "bg-purple-100 text-purple-800 border-purple-300",
+  "Private": "bg-slate-200 text-slate-800 border-slate-400 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-500",
 };
+
+const TYPES = [
+  { label: "Residential Site", icon: "🏠" },
+  { label: "Business Site", icon: "🏢" },
+  { label: "Remote", icon: "💻" },
+  { label: "Private", icon: "🔒" },
+];
 
 export default function AppointmentModal({ appointment, onClose, onSave, defaultStart }) {
   const toLocal = (iso) => {
@@ -52,15 +59,11 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
       assigned_to: "",
       address: "",
       status: "Scheduled",
-      closes_shop: true,
       notify_client: true,
       ...(appointment || {}),
     };
   });
 
-  // Tracks whether the user manually toggled "Closes Shop" — when false,
-  // changing the appointment type auto-updates closes_shop for on-site types.
-  const closesShopTouched = useRef(false);
   const [saving, setSaving] = useState(false);
   const [client, setClient] = useState(null);
   const [users, setUsers] = useState([]);
@@ -102,12 +105,20 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
   }, [client, form.appointment_type]);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const isPrivate = form.appointment_type === "Private";
+
+  // Private time is yours: no client, ticket or client messages — but it still blocks the diary.
+  const pickType = (label) => setForm(f => label === "Private"
+    ? { ...f, appointment_type: label, client_id: "", ticket_id: "", notify_client: false, title: f.title || "Private" }
+    : { ...f, appointment_type: label, notify_client: f.appointment_type === "Private" ? true : f.notify_client, title: f.title === "Private" ? "" : f.title });
 
   const save = async () => {
     if (!form.title || !form.start_time || !form.end_time) return;
     setSaving(true);
+    const { closes_shop: _unused, ...rest } = form;
     const data = {
-      ...form,
+      ...rest,
+      ...(rest.appointment_type === "Private" ? { client_id: "", ticket_id: "", notify_client: false } : {}),
       start_time: new Date(form.start_time).toISOString(),
       end_time: new Date(form.end_time).toISOString(),
     };
@@ -158,18 +169,8 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Type</label>
             <div className="grid grid-cols-2 gap-2">
-              {[
-                { label: "Residential Site", icon: "🏠" },
-                { label: "Business Site", icon: "🏢" },
-                { label: "Shop", icon: "🛒" },
-                { label: "Remote", icon: "💻" },
-              ].map(({ label, icon }) => (
-                <button key={label} onClick={() => {
-                  set("appointment_type", label);
-                  if (!closesShopTouched.current) {
-                    set("closes_shop", label === "Residential Site" || label === "Business Site");
-                  }
-                }}
+              {TYPES.map(({ label, icon }) => (
+                <button key={label} onClick={() => pickType(label)}
                   className={`py-2 rounded-lg border text-sm font-medium transition-colors ${form.appointment_type === label ? TYPE_COLORS[label] : "bg-background border-border text-muted-foreground hover:text-foreground"}`}>
                   {icon} {label}
                 </button>
@@ -177,19 +178,12 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
             </div>
           </div>
 
-          {/* Closes Shop toggle */}
-          <label className="flex items-center gap-2.5 p-2.5 bg-muted/50 border border-border rounded-lg cursor-pointer hover:bg-muted">
-            <input
-              type="checkbox"
-              checked={!!form.closes_shop}
-              onChange={e => { closesShopTouched.current = true; set("closes_shop", e.target.checked); }}
-              className="rounded w-4 h-4"
-            />
-            <div>
-              <p className="text-sm text-foreground font-medium">Closes Shop</p>
-              <p className="text-xs text-muted-foreground">Mark the shop as closed during this appointment — AI auto-replies to clients asking about visits or collections</p>
-            </div>
-          </label>
+          {isPrivate && (
+            <p className="flex items-start gap-2 p-2.5 bg-muted/50 border border-border rounded-lg text-xs text-muted-foreground">
+              <Lock className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+              Your own time — dentist, school run, a day off. No client and no messages are sent, but the time shows as busy so nothing gets booked over it.
+            </p>
+          )}
 
           {/* Title */}
           <div>
@@ -217,13 +211,13 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
           </div>
 
           {/* Client */}
-          <div>
+          {!isPrivate && <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Client</label>
             <ClientSearchPicker selectedClient={client} onSelect={c => { set("client_id", c?.id || ""); }} />
-          </div>
+          </div>}
 
           {/* Linked Ticket */}
-          {linkedTickets.length > 0 && (
+          {!isPrivate && linkedTickets.length > 0 && (
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><Ticket className="h-3 w-3" /> Linked Ticket</label>
               <select value={form.ticket_id} onChange={e => {
@@ -244,7 +238,7 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
 
           {/* Assigned To */}
           <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><User className="h-3 w-3" /> Assigned Engineer</label>
+            <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><User className="h-3 w-3" /> {isPrivate ? "Whose diary" : "Assigned Engineer"}</label>
             <select value={form.assigned_to} onChange={e => set("assigned_to", e.target.value)}
               className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2.5 py-1.5">
               <option value="">— Unassigned —</option>
@@ -255,8 +249,8 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
           {/* Address (not shown for Remote) */}
           {form.appointment_type !== "Remote" && form.appointment_type !== "Shop" && (
             <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><MapPin className="h-3 w-3" /> Address</label>
-              <Input value={form.address} onChange={e => set("address", e.target.value)} placeholder="Visit address" className="bg-background" />
+              <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1 block"><MapPin className="h-3 w-3" /> {isPrivate ? "Where (optional)" : "Address"}</label>
+              <Input value={form.address} onChange={e => set("address", e.target.value)} placeholder={isPrivate ? "Only you see this" : "Visit address"} className="bg-background" />
             </div>
           )}
 
@@ -270,7 +264,7 @@ export default function AppointmentModal({ appointment, onClose, onSave, default
           </div>
 
           {/* Client messages */}
-          {form.client_id && (
+          {form.client_id && !isPrivate && (
             <label className="flex items-start gap-2.5 p-2.5 bg-muted/50 border border-border rounded-lg cursor-pointer hover:bg-muted">
               <input type="checkbox" checked={form.notify_client !== false} onChange={e => set("notify_client", e.target.checked)} className="rounded w-4 h-4 mt-0.5" />
               <div>

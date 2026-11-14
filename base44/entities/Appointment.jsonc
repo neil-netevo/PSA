@@ -12,9 +12,11 @@
       "enum": [
         "Residential Site",
         "Business Site",
-        "Shop",
-        "Remote"
-      ]
+        "Remote",
+        "Private",
+        "Shop"
+      ],
+      "description": "Private = your own time (no client, no messages) that still counts as busy. Shop is no longer offered; kept so older appointments still show."
     },
     "start_time": {
       "type": "string",
@@ -45,12 +47,6 @@
     "address": {
       "type": "string",
       "title": "Address"
-    },
-    "closes_shop": {
-      "type": "boolean",
-      "title": "Closes Shop",
-      "description": "Mark the shop as closed during this appointment \u2014 triggers AI auto-replies to clients asking about visits or collections",
-      "default": false
     },
     "reminder_sent": {
       "type": "boolean",

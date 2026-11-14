@@ -1,6 +1,4 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { waitUntil } from "base44:runtime";
-import { handleShopClosureAutoReply } from "../../shared/shopClosure.ts";
 import { verifyGatewaySignature } from "../../shared/sms.ts";
 
 // Delivery reports from the phone: mark the ticket note as delivered / failed.
@@ -362,8 +360,6 @@ Deno.serve(async (req) => {
         console.warn("[receiveSMS] Failed to create notifications:", e.message);
       }
 
-      // Shop closure AI auto-reply (runs after TwiML response is sent)
-      waitUntil(handleShopClosureAutoReply(base44.asServiceRole, { message: body, fromPhone: from, client_id: ticket.client_id }));
       console.log(`[receiveSMS] Inbound SMS from ${from} logged on ticket ${ticket.id}${isApproval ? " — APPROVED" : ""}`);
       return twimlOk;
     }
@@ -372,7 +368,5 @@ Deno.serve(async (req) => {
   // ─── ROUTE 2: No ticket number → log to client comms (not last ticket) ──
   console.log(`[receiveSMS] No ticket number found in SMS from ${from} — logging to client comms.`);
   await logSMSToClientComms(base44, from, body, fromNormalized);
-  // Shop closure AI auto-reply (runs after TwiML response is sent)
-  waitUntil(handleShopClosureAutoReply(base44.asServiceRole, { message: body, fromPhone: from }));
   return twimlOk;
 });
