@@ -1,13 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import {
   isConfigured, threatdownConfig, getToken, listSites, listSiteEndpoints, getSite,
-  nameScore, normHost, normSerial, ThreatDownError,
+  nameScore, matchEndpointsToAssets, ThreatDownError,
 } from '../../shared/threatdownApi.ts';
+import { lastRuns } from '../../shared/securityJobs.ts';
 
 // Settings → Integrations → ThreatDown. Admin only. Reads from ThreatDown OneView; the only
 // writes are to the PSA's own Client.threatdown_site_* and Asset.threatdown_endpoint_id fields.
 //
-// actions: status | test | sites | saveMapping | matchDevices | linkDevices
+// actions: status | jobs | test | sites | saveMapping | matchDevices | linkDevices
 
 const MAPPABLE_TYPES = ['Managed Services', 'Internal'];
 
@@ -38,6 +39,9 @@ Deno.serve(async (req) => {
     if (body.action === 'status') {
       const c = threatdownConfig();
       return Response.json({ success: true, configured: isConfigured(), mode: c.mode });
+    }
+    if (body.action === 'jobs') {
+      return Response.json({ success: true, runs: await lastRuns(b, ['threatdown.sync', 'threatdown.detections', 'netlock.security']) });
     }
     if (!isConfigured()) {
       return Response.json({ success: false, configured: false,
@@ -97,38 +101,7 @@ Deno.serve(async (req) => {
         listSiteEndpoints(site.nebula_account_id),
         b.asServiceRole.entities.Asset.filter({ client_id: client.id }, 'name', 5000),
       ]);
-      // Only computers can run the ThreatDown agent; ignore printers, phones, switches etc.
-      const COMPUTER = /^(Desktop|Laptop|Server)$/;
-      const candidates = assets.filter((a: any) =>
-        !['Retired', 'Lost/Stolen', 'Donor'].includes(a.status) &&
-        (a.rmm_node_id || a.threatdown_endpoint_id || COMPUTER.test(a.asset_type || '')));
-
-      const byHost = new Map<string, any>(), bySerial = new Map<string, any>(), byLinked = new Map<string, any>();
-      for (const a of candidates) {
-        const h = normHost(a.name); if (h && !byHost.has(h)) byHost.set(h, a);
-        const s = normSerial(a.serial_number); if (s && !bySerial.has(s)) bySerial.set(s, a);
-        if (a.threatdown_endpoint_id) byLinked.set(a.threatdown_endpoint_id, a);
-      }
-
-      const used = new Set<string>();
-      const matched: any[] = [], tdOnly: any[] = [];
-      for (const e of endpoints) {
-        let a = byLinked.get(e.id), how = 'linked';
-        if (!a || used.has(a.id)) { a = byHost.get(normHost(e.hostname)); how = 'hostname'; }
-        if (!a || used.has(a.id)) { a = bySerial.get(normSerial(e.serial)); how = 'serial'; }
-        const ep = { id: e.id, hostname: e.hostname, serial: e.serial, os: e.os, last_seen: e.last_seen, agent_version: e.agent_version, protected: e.protected };
-        if (a && !used.has(a.id)) {
-          used.add(a.id);
-          matched.push({ endpoint: ep, asset: { id: a.id, name: a.name, serial_number: a.serial_number || '', netlock: !!a.rmm_node_id },
-            matched_by: how, linked: a.threatdown_endpoint_id === e.id });
-        } else {
-          tdOnly.push(ep);
-        }
-      }
-      const psaOnly = candidates.filter((a: any) => !used.has(a.id)).map((a: any) => ({
-        id: a.id, name: a.name, asset_type: a.asset_type || '', serial_number: a.serial_number || '',
-        netlock: !!a.rmm_node_id, stale_link: !!a.threatdown_endpoint_id,
-      }));
+      const { matched, unprotected: psaOnly, threatdown_only: tdOnly, candidates } = matchEndpointsToAssets(endpoints, assets);
       return Response.json({
         success: true,
         client: { id: client.id, company_name: client.company_name, site_name: client.threatdown_site_name },

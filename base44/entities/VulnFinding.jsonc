@@ -1,0 +1,127 @@
+{
+  "name": "VulnFinding",
+  "type": "object",
+  "description": "A CVE open (or remediated / accepted) on a client's devices, merged across sources.",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "sources": {
+      "type": "array",
+      "title": "Sources",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cve": {
+      "type": "string",
+      "title": "CVE"
+    },
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
+    "severity": {
+      "type": "string",
+      "title": "Severity",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "unknown"
+      ]
+    },
+    "cvss": {
+      "type": "number",
+      "title": "CVSS"
+    },
+    "known_exploited": {
+      "type": "boolean",
+      "title": "Known Exploited",
+      "default": false
+    },
+    "device_count": {
+      "type": "number",
+      "title": "Devices",
+      "default": 0
+    },
+    "devices": {
+      "type": "array",
+      "title": "Devices",
+      "items": {
+        "type": "string"
+      }
+    },
+    "first_seen": {
+      "type": "string",
+      "title": "First Seen",
+      "format": "date-time"
+    },
+    "last_seen": {
+      "type": "string",
+      "title": "Last Seen",
+      "format": "date-time"
+    },
+    "remediated_at": {
+      "type": "string",
+      "title": "Remediated At",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "open",
+        "remediated",
+        "accepted"
+      ],
+      "default": "open"
+    },
+    "accepted_reason": {
+      "type": "string",
+      "title": "Accepted Reason"
+    }
+  },
+  "required": [
+    "client_id",
+    "cve"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

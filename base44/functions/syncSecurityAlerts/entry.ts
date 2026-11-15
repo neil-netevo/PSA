@@ -1,10 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.48';
 import {
-  fetchThreatDownAlerts, fetchRoboShadowAlerts, fetchWebrootAlerts,
+  fetchRoboShadowAlerts, fetchWebrootAlerts,
   type NormalizedAlert
 } from '../../shared/securityAlertSync.ts';
 
-const PROVIDERS = ['ThreatDown', 'RoboShadow', 'Webroot'] as const;
+// ThreatDown alerts come from threatdownJobs (ThreatDown Detections workflow), not from here.
+const PROVIDERS = ['RoboShadow', 'Webroot'] as const;
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -13,9 +14,8 @@ export default async function(req: Request): Promise<Response> {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     if (user.role !== 'admin') return Response.json({ error: 'Admin access required' }, { status: 403 });
 
-    // ── Pull all three providers simultaneously ────────────────────────────
+    // ── Pull both providers simultaneously ────────────────────────────
     const results = await Promise.allSettled([
-      fetchThreatDownAlerts(base44),
       fetchRoboShadowAlerts(base44),
       fetchWebrootAlerts(base44),
     ]);

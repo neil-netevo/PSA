@@ -1,0 +1,44 @@
+{
+  "name": "ThreatDown Detections",
+  "description": "New ThreatDown detections for mapped clients \u2192 SecurityAlert; unhandled or repeated threats open (or add to) one ticket per device.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "Europe/London",
+      "interval_value": 15,
+      "interval_unit": "minutes",
+      "interval_anchor": "2026-11-15T00:00:00",
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "threatdown_detections",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "threatdownJobs",
+            "args": {
+              "action": "detections",
+              "trigger": "schedule"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

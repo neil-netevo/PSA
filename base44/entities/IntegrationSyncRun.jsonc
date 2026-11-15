@@ -1,0 +1,80 @@
+{
+  "name": "IntegrationSyncRun",
+  "type": "object",
+  "description": "One run of a security sync job, with counts and any error.",
+  "properties": {
+    "job": {
+      "type": "string",
+      "title": "Job"
+    },
+    "started_at": {
+      "type": "string",
+      "title": "Started",
+      "format": "date-time"
+    },
+    "finished_at": {
+      "type": "string",
+      "title": "Finished",
+      "format": "date-time"
+    },
+    "ok": {
+      "type": "boolean",
+      "title": "OK"
+    },
+    "counts": {
+      "type": "object",
+      "title": "Counts"
+    },
+    "error": {
+      "type": "string",
+      "title": "Error"
+    },
+    "trigger": {
+      "type": "string",
+      "title": "Trigger",
+      "enum": [
+        "schedule",
+        "manual"
+      ]
+    }
+  },
+  "required": [
+    "job"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

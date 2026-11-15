@@ -1,0 +1,75 @@
+{
+  "name": "SecuritySnapshot",
+  "type": "object",
+  "description": "Per-client security metrics: one 'current' row and one row per month for each source. Written by the nightly syncs.",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "source": {
+      "type": "string",
+      "title": "Source",
+      "enum": [
+        "threatdown",
+        "netlock",
+        "roboshadow",
+        "psa"
+      ]
+    },
+    "period": {
+      "type": "string",
+      "title": "Period (YYYY-MM or current)"
+    },
+    "taken_at": {
+      "type": "string",
+      "title": "Taken At",
+      "format": "date-time"
+    },
+    "metrics": {
+      "type": "object",
+      "title": "Metrics"
+    }
+  },
+  "required": [
+    "client_id",
+    "source",
+    "period"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

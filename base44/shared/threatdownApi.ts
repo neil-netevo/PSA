@@ -208,3 +208,81 @@ export function normSerial(s: string) {
   const v = (s || "").toUpperCase().replace(/\s+/g, "");
   return /^(|0+|NONE|N\/A|DEFAULTSTRING|TOBEFILLEDBYO\.E\.M\.|SYSTEMSERIALNUMBER|123456789)$/.test(v) ? "" : v;
 }
+
+/** PSA assets that should carry the ThreatDown agent: active computers (or already linked / in NetLock). */
+export function agentCandidates(assets: any[]) {
+  const COMPUTER = /^(Desktop|Laptop|Server)$/;
+  return assets.filter((a: any) =>
+    !['Retired', 'Lost/Stolen', 'Donor'].includes(a.status) &&
+    (a.rmm_node_id || a.threatdown_endpoint_id || COMPUTER.test(a.asset_type || '')));
+}
+
+/** Matches a site's endpoints to a client's assets: saved link, then hostname, then serial. */
+export function matchEndpointsToAssets(endpoints: TdEndpoint[], assets: any[]) {
+  const candidates = agentCandidates(assets);
+  const byHost = new Map<string, any>(), bySerial = new Map<string, any>(), byLinked = new Map<string, any>();
+  for (const a of candidates) {
+    const h = normHost(a.name); if (h && !byHost.has(h)) byHost.set(h, a);
+    const s = normSerial(a.serial_number); if (s && !bySerial.has(s)) bySerial.set(s, a);
+    if (a.threatdown_endpoint_id) byLinked.set(a.threatdown_endpoint_id, a);
+  }
+  const used = new Set<string>();
+  const matched: any[] = [], threatdown_only: any[] = [];
+  for (const e of endpoints) {
+    let a = byLinked.get(e.id), how = 'linked';
+    if (!a || used.has(a.id)) { a = byHost.get(normHost(e.hostname)); how = 'hostname'; }
+    if (!a || used.has(a.id)) { a = bySerial.get(normSerial(e.serial)); how = 'serial'; }
+    const ep = { id: e.id, hostname: e.hostname, serial: e.serial, os: e.os, last_seen: e.last_seen, agent_version: e.agent_version, protected: e.protected };
+    if (a && !used.has(a.id)) {
+      used.add(a.id);
+      matched.push({ endpoint: ep, asset: { id: a.id, name: a.name, serial_number: a.serial_number || '', netlock: !!a.rmm_node_id },
+        matched_by: how, linked: a.threatdown_endpoint_id === e.id });
+    } else {
+      threatdown_only.push(ep);
+    }
+  }
+  const unprotected = candidates.filter((a: any) => !used.has(a.id)).map((a: any) => ({
+    id: a.id, name: a.name, asset_type: a.asset_type || '', serial_number: a.serial_number || '',
+    netlock: !!a.rmm_node_id, stale_link: !!a.threatdown_endpoint_id,
+  }));
+  return { matched, unprotected, threatdown_only, candidates };
+}
+
+// ---------------------------------------------------------------- detections
+
+export type TdDetection = {
+  id: string; account_id: string; machine_id: string; machine_name: string; threat_name: string;
+  category: string; status: string; action_taken: string; path: string; detected_at: string; reported_at: string; handled: boolean;
+};
+const HANDLED = /(quarantin|remov|clean|delet|block|resolv)/i;
+
+export function normaliseDetection(d: any): TdDetection {
+  const status = String(d.status ?? ''), action = String(d.action_taken ?? '');
+  return {
+    id: String(d.detection_id ?? d.id ?? ''),
+    account_id: String(d.account_id ?? ''),
+    machine_id: String(d.machine_id ?? ''),
+    machine_name: String(d.machine_name ?? d.host_name ?? ''),
+    threat_name: String(d.threat_name ?? ''),
+    category: String(d.category ?? ''),
+    status, action_taken: action,
+    path: String(d.path ?? ''),
+    detected_at: d.scanned_at ?? d.reported_at ?? '',
+    reported_at: d.reported_at ?? d.scanned_at ?? '',
+    handled: HANDLED.test(status) || HANDLED.test(action),
+  };
+}
+
+/** All detections for the given Nebula account ids (paged; newest data first if the API sorts that way). */
+export async function listDetections(accountIds: string[], maxPages = 40): Promise<TdDetection[]> {
+  if (!accountIds.length) return [];
+  const out: any[] = [];
+  let cursor = '';
+  for (let page = 0; page < maxPages; page++) {
+    const d = await tdPost(`/oneview/v1/detections`, { account_ids: accountIds, page_size: 500, ...(cursor ? { next_cursor: cursor } : {}) });
+    out.push(...(Array.isArray(d?.detections) ? d.detections : listOf(d)));
+    cursor = nextCursor(d);
+    if (!cursor) break;
+  }
+  return out.map(normaliseDetection).filter((x) => x.id);
+}

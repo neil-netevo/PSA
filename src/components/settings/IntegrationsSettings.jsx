@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, CheckCircle2, Link2, PlugZap, RefreshCw, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Link2, Play, PlugZap, RefreshCw, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
 
 // Settings → Integrations: ThreatDown OneView connection, client ↔ site mapping and device
 // review. Reads ThreatDown only; saves to the PSA's own Client / Asset fields (admin only).
@@ -243,6 +243,52 @@ function Devices({ client, onClose }) {
   );
 }
 
+// ---------------------------------------------------------------- sync jobs
+
+const JOBS = [
+  { key: "threatdown.sync", label: "ThreatDown nightly sync", when: "02:00 nightly", fn: "threatdownJobs", args: { action: "nightly" } },
+  { key: "threatdown.detections", label: "ThreatDown detections", when: "every 15 minutes", fn: "threatdownJobs", args: { action: "detections" } },
+  { key: "netlock.security", label: "NetLock security", when: "02:15 nightly", fn: "netlockSecurity", args: {} },
+];
+const when = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "never");
+const countsText = (c) => Object.entries(c || {}).filter(([, v]) => typeof v === "number" || typeof v === "string").map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`).join(" · ");
+
+function Jobs() {
+  const [runs, setRuns] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const load = async () => { const r = await call("jobs"); setRuns(r.success ? r.runs : {}); };
+  useEffect(() => { load(); }, []);
+  const runNow = async (j) => {
+    setBusy(j.key);
+    try { await base44.functions.invoke(j.fn, { ...j.args, trigger: "manual" }); } catch (e) { /* shown via the run log */ }
+    setBusy(null); load();
+  };
+  return (
+    <Card icon={Clock} title="Sync jobs" right={<Button size="sm" variant="ghost" onClick={load}><RefreshCw className="h-3.5 w-3.5" /></Button>}>
+      <div className="border border-border rounded-lg divide-y divide-border">
+        {JOBS.map((j) => {
+          const r = runs?.[j.key];
+          return (
+            <div key={j.key} className="flex flex-wrap items-start gap-3 px-3 py-2 text-sm">
+              <div className="w-52"><p className="font-medium text-foreground">{j.label}</p><p className="text-xs text-muted-foreground">{j.when}</p></div>
+              <div className="flex-1 min-w-[12rem] text-xs">
+                {!runs ? "…" : !r ? <span className="text-muted-foreground">Not run yet</span> : <>
+                  <p className={r.ok ? "text-emerald-700 dark:text-emerald-400" : r.finished_at ? "text-red-600" : "text-muted-foreground"}>
+                    {r.ok ? "OK" : r.finished_at ? "Failed" : "Running"} · {when(r.started_at)} ({r.trigger})</p>
+                  {r.error ? <p className="text-red-600 break-words">{r.error}</p> : <p className="text-muted-foreground break-words">{countsText(r.counts)}</p>}
+                </>}
+              </div>
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => runNow(j)}>
+                {busy === j.key ? <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Play className="h-3.5 w-3.5 mr-1.5" />} Run now</Button>
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground">Only mapped clients are synced. Detections open a ticket only when ThreatDown didn't quarantine or remove the threat, or a device has 3+ detections in 24 hours; one open ticket per device.</p>
+    </Card>
+  );
+}
+
 // ---------------------------------------------------------------- page
 
 export default function IntegrationsSettings() {
@@ -260,6 +306,7 @@ export default function IntegrationsSettings() {
         <p className="text-sm text-muted-foreground">Security tools the PSA reads from for dashboards and monthly reports.</p>
       </div>
       <Connection onConnected={() => setConnected(true)} />
+      {connected && <Jobs />}
       {connected && <Mapping onReview={setReview} />}
       {connected && review && <Devices client={review} onClose={() => setReview(null)} />}
     </div>
