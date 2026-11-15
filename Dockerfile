@@ -20,7 +20,7 @@ COPY base44 ./base44
 COPY --from=web /src/dist ./dist
 # Prepare the functions and download every npm package they and the server use, at build time.
 RUN cd server && deno run -A tools/build-functions.ts \
- && deno cache main.ts tools/create-admin.ts tools/import-from-base44.ts tools/netlock-probe.ts tools/cleanup-old-backups.ts \
+ && deno cache main.ts tools/create-admin.ts tools/import-from-base44.ts tools/netlock-probe.ts tools/threatdown-probe.ts tools/cleanup-old-backups.ts \
  && for f in /app/.build/functions/*/entry.ts; do deno cache "$f" || exit 1; done
 RUN mkdir -p /data && chown -R deno:deno /data /app/.build /deno-dir
 USER deno

@@ -37,6 +37,7 @@ import QuietHoursSettings from "@/components/settings/QuietHoursSettings";
 import ServiceProvisioningManager from "@/components/settings/ServiceProvisioningManager";
 import SettingsExport from "@/components/settings/SettingsExport";
 import ModuleSettings from "@/components/settings/ModuleSettings";
+import IntegrationsSettings from "@/components/settings/IntegrationsSettings";
 import { MODULES, useModules } from "@/lib/modules";
 import { Puzzle, Workflow, Ticket as TicketIcon, FolderTree, CalendarClock, ClipboardCheck, CreditCard, Package, AtSign, Factory, HardDrive, Copy, ScrollText, Search, BellRing, Car } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -160,6 +161,7 @@ export default function Settings() {
     { group: "Templates", key: "rmm_templates", label: "RMM", icon: Server },
 
     { group: "Devices & RMM", key: "rmm_servers", label: "RMM Servers", icon: Server },
+    { group: "Devices & RMM", key: "integrations", label: "Security Integrations", icon: Shield },
     { group: "Devices & RMM", key: "device_db", label: "Device Database", icon: Database },
     { group: "Devices & RMM", key: "manufacturers", label: "Manufacturers", icon: Factory },
 
@@ -389,6 +391,10 @@ export default function Settings() {
 
         {tab === "provisioning" && (
           <ServiceProvisioningManager />
+        )}
+
+        {tab === "integrations" && (
+          <IntegrationsSettings />
         )}
 
         </div>

@@ -213,6 +213,14 @@
       "type": "string",
       "title": "NetLock Location"
     },
+    "threatdown_site_id": {
+      "type": "string",
+      "title": "ThreatDown Site ID"
+    },
+    "threatdown_site_name": {
+      "type": "string",
+      "title": "ThreatDown Site Name"
+    },
     "patch_out_of_hours": {
       "type": "boolean",
       "title": "Patch Out of Hours Only",

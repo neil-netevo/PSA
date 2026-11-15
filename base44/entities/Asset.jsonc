@@ -110,6 +110,10 @@
       "type": "string",
       "title": "RMM Node ID"
     },
+    "threatdown_endpoint_id": {
+      "type": "string",
+      "title": "ThreatDown Endpoint ID"
+    },
     "is_monitored": {
       "type": "boolean",
       "title": "Monitored",
