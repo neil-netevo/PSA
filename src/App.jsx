@@ -26,6 +26,7 @@ import RecurringSchedules from "@/pages/RecurringSchedules";
 import Reports from "@/pages/Reports";
 import Security from "@/pages/Security";
 import SecurityPosture from "@/pages/SecurityPosture";
+import SecurityReportReview from "@/pages/SecurityReportReview";
 import Settings from "@/pages/Settings";
 import ClientDetail from "@/pages/ClientDetail";
 import TicketDetail from "@/pages/TicketDetail";
@@ -122,6 +123,7 @@ function AuthenticatedApp() {
         <Route path="/reports" element={<Reports />} />
         <Route path="/security" element={<Security />} />
         <Route path="/security-posture" element={<SecurityPosture />} />
+        <Route path="/security-reports/:id" element={<SecurityReportReview />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/users" element={<UserManagement />} />
         <Route path="/vendors" element={<Vendors />} />

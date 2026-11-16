@@ -250,6 +250,7 @@ const JOBS = [
   { key: "threatdown.detections", label: "ThreatDown detections", when: "every 15 minutes", fn: "threatdownJobs", args: { action: "detections" } },
   { key: "netlock.security", label: "NetLock security", when: "02:15 nightly", fn: "netlockSecurity", args: {} },
   { key: "security.score", label: "Security score", when: "02:30 nightly", fn: "securityScore", args: {} },
+  { key: "security.reports", label: "Security report drafts", when: "06:00 on the 1st", fn: "securityReports", args: { action: "monthly" } },
 ];
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "never");
 const countsText = (c) => Object.entries(c || {}).filter(([, v]) => typeof v === "number" || typeof v === "string").map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`).join(" · ");
@@ -290,6 +291,71 @@ function Jobs() {
   );
 }
 
+// ---------------------------------------------------------------- monthly reports
+
+const REPORT_TYPES = ["Managed Services", "Internal"];
+
+function ReportSettings() {
+  const [clients, setClients] = useState(null);
+  const [pilot, setPilot] = useState([]);
+  const [theme, setTheme] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    Promise.all([
+      base44.functions.invoke("securityReports", { action: "settings" }).then((r) => r.data),
+      base44.entities.Client.list("company_name", 5000),
+    ]).then(([st, cl]) => {
+      setPilot(st?.pilot_client_ids || []);
+      setTheme(st?.theme || null);
+      setClients(cl.filter((c) => c.status === "Active" && (REPORT_TYPES.includes(c.client_type) || (st?.pilot_client_ids || []).includes(c.id))));
+    }).catch((e) => setMsg(e.message));
+  }, []);
+  const toggle = (id) => setPilot((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const save = async () => {
+    setSaving(true); setMsg("");
+    try {
+      const r = await base44.functions.invoke("securityReports", { action: "saveSettings", pilot_client_ids: pilot, theme });
+      setMsg(r.data?.success ? "Saved" : r.data?.error || "Could not save");
+    } catch (e) { setMsg(e?.response?.data?.error || e.message); }
+    setSaving(false);
+  };
+  if (!clients || !theme) return <Card icon={ShieldCheck} title="Monthly security reports"><p className="text-sm text-muted-foreground">{msg || "Loading…"}</p></Card>;
+  return (
+    <Card icon={ShieldCheck} title="Monthly security reports"
+      right={<Button size="sm" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>}>
+      <p className="text-sm text-muted-foreground">
+        A draft is made for each pilot client at 06:00 on the 1st. Review and send them from Security Posture → Reports; nothing is sent automatically.
+        Pilot clients are left out of the older automatic "Monthly Managed Client Reports" email.
+      </p>
+      <div>
+        <div className="text-xs font-semibold text-muted-foreground mb-1.5">Pilot clients ({pilot.length})</div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-1 max-h-64 overflow-y-auto border border-border rounded-lg p-2">
+          {clients.map((c) => (
+            <label key={c.id} className="flex items-center gap-2 text-sm px-1.5 py-1 rounded hover:bg-muted cursor-pointer">
+              <input type="checkbox" checked={pilot.includes(c.id)} onChange={() => toggle(c.id)} />
+              <span className="truncate">{c.company_name}</span>
+              {c.threatdown_site_id && <span className="text-[10px] text-primary">ThreatDown</span>}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="text-xs font-semibold text-muted-foreground mb-1.5">Report colours (from the company logo; red/amber/green stay for risk)</div>
+        <div className="flex flex-wrap gap-4">
+          {[["primary", "Primary"], ["secondary", "Headings"], ["accent", "Accent"]].map(([k, label]) => (
+            <label key={k} className="flex items-center gap-2 text-sm">
+              <input type="color" value={theme[k]} onChange={(e) => setTheme({ ...theme, [k]: e.target.value.toUpperCase() })} className="h-8 w-10 rounded border border-border bg-transparent" />
+              {label} <span className="text-xs text-muted-foreground font-mono">{theme[k]}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+      {msg && <p className="text-xs text-muted-foreground">{msg}</p>}
+    </Card>
+  );
+}
+
 // ---------------------------------------------------------------- page
 
 export default function IntegrationsSettings() {
@@ -310,6 +376,7 @@ export default function IntegrationsSettings() {
       {connected && <Jobs />}
       {connected && <Mapping onReview={setReview} />}
       {connected && review && <Devices client={review} onClose={() => setReview(null)} />}
+      <ReportSettings />
     </div>
   );
 }

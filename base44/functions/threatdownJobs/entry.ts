@@ -69,6 +69,7 @@ async function nightly(b: any) {
         coverage_matched: m.matched.length,
         coverage_pct: m.candidates.length ? Math.round((m.matched.length / m.candidates.length) * 100) : null,
         coverage_gaps: m.unprotected.map((a: any) => a.name),
+        coverage_protected: m.matched.map((x: any) => x.asset?.name).filter(Boolean),
         not_in_psa: m.threatdown_only.map((e: any) => e.hostname),
         detections_this_month: thisMonth.length,
         detections_this_month_by_category: byCat(thisMonth),

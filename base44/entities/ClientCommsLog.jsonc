@@ -56,7 +56,8 @@
         "Quote",
         "Contract",
         "Appointment",
-        "None"
+        "None",
+        "SecurityReport"
       ]
     },
     "related_entity_id": {

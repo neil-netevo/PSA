@@ -1,0 +1,44 @@
+{
+  "name": "Security Report Drafts",
+  "description": "06:00 on the 1st: drafts last month's Executive Security & Performance Report for each pilot client. Never sends; each draft is reviewed and sent by hand.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 6 1 * *",
+      "one_time_date": null,
+      "timezone": "Europe/London",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "security_report_drafts",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "securityReports",
+            "args": {
+              "action": "monthly",
+              "trigger": "schedule"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

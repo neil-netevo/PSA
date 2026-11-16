@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { ChevronDown, ChevronUp, Loader2, Search, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ScoreBadge, Pct, Sev, fmtWhen } from "@/components/security/securityUi";
+import ReportsTab from "@/components/security/ReportsTab";
 
 // Security Posture: every client with security data side by side, and open vulnerabilities
 // across all clients. Read-only; figures come from the nightly SecuritySnapshot rows.
@@ -40,7 +41,11 @@ const num = (v, warn) => (v == null ? <span className="text-muted-foreground">â€
 
 export default function SecurityPosture() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState("clients");
+  const [params, setParams] = useSearchParams();
+  const tab = ["clients", "vulns", "reports"].includes(params.get("tab")) ? params.get("tab") : "clients";
+  const setTab = (t) => setParams(t === "clients" ? {} : { tab: t }, { replace: true });
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => { base44.auth.me().then((u) => setIsAdmin(u?.role === "admin")).catch(() => {}); }, []);
   const [loading, setLoading] = useState(true);
   const [snaps, setSnaps] = useState([]);
   const [clients, setClients] = useState([]);
@@ -127,18 +132,24 @@ export default function SecurityPosture() {
           <h1 className="text-xl font-semibold text-foreground flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" /> Security Posture</h1>
           <p className="text-sm text-muted-foreground">Nightly figures from ThreatDown, NetLock and the PSA. Click a client to open its Security section.</p>
         </div>
-        <div className="relative">
-          <Search className="h-4 w-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tab === "clients" ? "Search clients" : "Search CVE, title or client"} className="pl-8 w-64 max-w-full" />
-        </div>
+        {tab !== "reports" && (
+          <div className="relative">
+            <Search className="h-4 w-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tab === "clients" ? "Search clients" : "Search CVE, title or client"} className="pl-8 w-64 max-w-full" />
+          </div>
+        )}
       </div>
 
       <div className="inline-flex bg-muted rounded-lg p-1 gap-1">
         {tabBtn("clients", "Clients", rows.length)}
         {tabBtn("vulns", "Vulnerabilities", cves.length)}
+        {isAdmin && tabBtn("reports", "Reports", "")}
       </div>
 
-      {loading ? (
+      {tab === "reports" ? (
+        isAdmin ? <ReportsTab clientName={clientName} securityClientIds={rows.map((r) => r.id)} />
+          : <p className="text-sm text-muted-foreground py-8 text-center">Only admins can see reports.</p>
+      ) : loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : tab === "clients" ? (
         rows.length === 0 ? (

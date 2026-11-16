@@ -92,11 +92,17 @@ export function policyFor(ticket: any, policies: any[]) {
  * Priorities with no target (0 or blank) aren't counted.
  */
 export function serviceMetrics(tickets: any[], policies: any[], days = 30, now = Date.now()) {
-  const since = now - days * 86400_000;
-  // Imported tickets keep their original open date in custom_fields.
-  const openedAt = (t: any) => t.custom_fields?.created_date_override || t.custom_fields?.syncro_created_at || t.created_date;
-  const created = (t: any) => Date.parse(openedAt(t));
-  const resolved = tickets.filter((t) => t.resolved_date && Date.parse(t.resolved_date) >= since && Date.parse(t.resolved_date) <= now);
+  return { days, ...serviceMetricsRange(tickets, policies, now - days * 86400_000, now) };
+}
+
+// Imported tickets keep their original open date in custom_fields.
+export const ticketOpenedAt = (t: any) => t.custom_fields?.created_date_override || t.custom_fields?.syncro_created_at || t.created_date;
+
+/** Same figures for any window [from, to) in epoch ms (the monthly report uses a calendar month). */
+export function serviceMetricsRange(tickets: any[], policies: any[], from: number, to: number) {
+  const created = (t: any) => Date.parse(ticketOpenedAt(t));
+  const inRange = (ms: number) => ms >= from && ms < to;
+  const resolved = tickets.filter((t) => t.resolved_date && inRange(Date.parse(t.resolved_date)));
   let measured = 0, met = 0, hoursTotal = 0, hoursCount = 0;
   const missed: string[] = [];
   for (const t of resolved) {
@@ -105,7 +111,7 @@ export function serviceMetrics(tickets: any[], policies: any[], days = 30, now =
     const target = Number(pol?.[`resolution_time_${key}`]);
     const business = pol ? pol.business_hours_only !== false : true;
     const hours = business
-      ? businessHoursBetween(openedAt(t), t.resolved_date, target > 0 ? target * 4 : 24 * 20)
+      ? businessHoursBetween(ticketOpenedAt(t), t.resolved_date, 24 * 40)
       : (Date.parse(t.resolved_date) - created(t)) / 3600_000;
     hoursTotal += hours; hoursCount++;
     if (!(target > 0)) continue;
@@ -113,10 +119,9 @@ export function serviceMetrics(tickets: any[], policies: any[], days = 30, now =
     if (hours <= target) met++; else missed.push(t.ticket_number || t.id);
   }
   const byType: Record<string, number> = {};
-  const raised = tickets.filter((t) => created(t) >= since);
+  const raised = tickets.filter((t) => inRange(created(t)));
   for (const t of raised) byType[t.ticket_type || 'Other'] = (byType[t.ticket_type || 'Other'] || 0) + 1;
   return {
-    days,
     tickets_raised: raised.length,
     tickets_resolved: resolved.length,
     tickets_open: tickets.filter((t) => !CLOSED.includes(t.status)).length,

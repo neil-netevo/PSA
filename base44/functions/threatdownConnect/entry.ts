@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, configured: isConfigured(), mode: c.mode });
     }
     if (body.action === 'jobs') {
-      return Response.json({ success: true, runs: await lastRuns(b, ['threatdown.sync', 'threatdown.detections', 'netlock.security', 'security.score']) });
+      return Response.json({ success: true, runs: await lastRuns(b, ['threatdown.sync', 'threatdown.detections', 'netlock.security', 'security.score', 'security.reports']) });
     }
     if (!isConfigured()) {
       return Response.json({ success: false, configured: false,

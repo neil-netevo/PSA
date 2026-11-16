@@ -213,6 +213,10 @@
       "type": "string",
       "title": "NetLock Location"
     },
+    "security_report_recipients": {
+      "type": "string",
+      "title": "Security report recipients (comma-separated emails)"
+    },
     "threatdown_site_id": {
       "type": "string",
       "title": "ThreatDown Site ID"

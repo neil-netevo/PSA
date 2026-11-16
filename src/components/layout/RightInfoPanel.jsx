@@ -258,6 +258,17 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
 
   useEffect(() => { localStorage.setItem("rip_timers", JSON.stringify(timers)); }, [timers]);
 
+  // Monthly security reports waiting for review/sending (admins only; others can't read them).
+  const [reportsToReview, setReportsToReview] = useState(0);
+  useEffect(() => {
+    if (currentUser?.role !== "admin") return;
+    const load = () => base44.entities.SecurityReport.filter({ status: { $in: ["draft", "reviewed"] } }, "-period", 100)
+      .then(r => setReportsToReview(r.length)).catch(() => {});
+    const t = setTimeout(load, 3000);
+    const unsub = base44.entities.SecurityReport.subscribe?.(load);
+    return () => { clearTimeout(t); unsub?.(); };
+  }, [currentUser?.role]);
+
   useEffect(() => {
     const load = async () => {
       if (!currentUser?.email) return;
@@ -713,6 +724,13 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
         </div>
       </div>
 
+      {reportsToReview > 0 && (
+        <button onClick={() => navigate("/security-posture?tab=reports")}
+          className="mx-2 mt-2 flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-left text-[11px] text-amber-700 dark:text-amber-300 hover:bg-amber-500/20">
+          <ShieldAlert className="h-3.5 w-3.5 flex-shrink-0" />
+          <span><strong>{reportsToReview}</strong> security report{reportsToReview === 1 ? "" : "s"} to review</span>
+        </button>
+      )}
 
       <DragDropContext onDragEnd={onDragEnd}>
         {/* Scrollable top zone */}
