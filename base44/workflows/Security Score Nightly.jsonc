@@ -1,0 +1,43 @@
+{
+  "name": "Security Score Nightly",
+  "description": "Ticket/SLA figures and the 0–100 security score per client → SecuritySnapshot (psa, score). Runs after the ThreatDown and NetLock nightly jobs.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "30 2 * * *",
+      "one_time_date": null,
+      "timezone": "Europe/London",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "security_score_nightly",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "securityScore",
+            "args": {
+              "trigger": "schedule"
+            }
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

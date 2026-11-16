@@ -249,6 +249,7 @@ const JOBS = [
   { key: "threatdown.sync", label: "ThreatDown nightly sync", when: "02:00 nightly", fn: "threatdownJobs", args: { action: "nightly" } },
   { key: "threatdown.detections", label: "ThreatDown detections", when: "every 15 minutes", fn: "threatdownJobs", args: { action: "detections" } },
   { key: "netlock.security", label: "NetLock security", when: "02:15 nightly", fn: "netlockSecurity", args: {} },
+  { key: "security.score", label: "Security score", when: "02:30 nightly", fn: "securityScore", args: {} },
 ];
 const when = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "never");
 const countsText = (c) => Object.entries(c || {}).filter(([, v]) => typeof v === "number" || typeof v === "string").map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`).join(" · ");

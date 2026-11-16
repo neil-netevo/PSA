@@ -25,6 +25,7 @@ import ClientContactFormModal from "@/components/clients/ClientContactFormModal"
 import ClientReminders from "@/components/clients/ClientReminders";
 import ClientSectionNav from "@/components/clients/ClientSectionNav";
 import { CLIENT_SECTION_CONFIG_MAP } from "@/lib/clientSections";
+import ClientSecurityPanel from "@/components/security/ClientSecurityPanel";
 
 export default function ClientDetail() {
   // Phones: section icons hidden, less-used actions behind "…".
@@ -64,6 +65,7 @@ export default function ClientDetail() {
   const [showContactModal, setShowContactModal] = useState(false);
   const [editingContact, setEditingContact] = useState(null);
   const scrollBodyRef = useRef(null);
+  const [securitySnaps, setSecuritySnaps] = useState({});
 
   const DATE_SORT_COLS = ["created_date", "invoice_date", "due_date"];
   const makeSort = (setSort) => (col) => setSort(s => ({
@@ -116,7 +118,7 @@ export default function ClientDetail() {
     created_date: a.created_date || "",
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_assets", "client_recurring", "client_contracts", "client_details"];
+    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_security", "client_assets", "client_recurring", "client_contracts", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       const merged = [...sectionPrefs.order, ...missing].filter(s => s !== "client_details");
@@ -134,7 +136,7 @@ export default function ClientDetail() {
     return () => clearTimeout(t);
   }, []);
 
-  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_assets", "client_recurring", "client_contracts", "client_details"];
+  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_security", "client_assets", "client_recurring", "client_contracts", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -242,6 +244,26 @@ export default function ClientDetail() {
 
     loadData();
   }, [client?.id]);
+
+  const loadSecurity = () => {
+    if (!client?.id) return;
+    base44.entities.SecuritySnapshot.filter({ client_id: client.id, period: "current" })
+      .then(rows => setSecuritySnaps(Object.fromEntries(rows.map(r => [r.source, r]))))
+      .catch(() => {});
+  };
+  useEffect(loadSecurity, [client?.id]);
+  const hasSecurity = !!client?.threatdown_site_id || Object.keys(securitySnaps).length > 0;
+  const visibleSections = ALL_SECTIONS.filter(s => s !== "client_security" || hasSecurity);
+
+  // Opened from Security Posture: /clients/:id#security scrolls to the Security section.
+  useEffect(() => {
+    if (!hasSecurity || window.location.hash !== "#security") return;
+    const t = setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("openSection", { detail: { sectionId: "client_security" } }));
+      document.getElementById("section-client_security")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [hasSecurity]);
 
   if (loading) {
     return (
@@ -441,12 +463,13 @@ export default function ClientDetail() {
       {/* Content - Nav + Sections */}
       <div ref={scrollBodyRef} className="flex-1 overflow-y-auto flex">
         <div className={`sticky top-0 flex-shrink-0 ${compact ? "hidden" : ""}`}>
-          <ClientSectionNav enabledSections={ALL_SECTIONS} sectionOrder={sectionOrder} scrollContainerRef={scrollBodyRef} />
+          <ClientSectionNav enabledSections={visibleSections} sectionOrder={sectionOrder} scrollContainerRef={scrollBodyRef} />
         </div>
         <div className="flex-1 min-w-0">
         {sectionOrder.map(sectionId => {
           const config = CLIENT_SECTION_CONFIG_MAP[sectionId];
           if (!config) return null;
+          if (sectionId === "client_security" && !hasSecurity) return null;
           const { icon: Icon, title, color, defaultOpen } = config;
 
           const clientReminders = client.custom_fields?.reminders || [];
@@ -475,6 +498,11 @@ export default function ClientDetail() {
             sectionId === "client_quotes" ? `${quotes.length} quote${quotes.length !== 1 ? "s" : ""}` :
             sectionId === "client_contracts" ? `${contracts.length} contract${contracts.length !== 1 ? "s" : ""}` :
             sectionId === "client_comms" ? "Communications log" :
+            sectionId === "client_security" ? (() => {
+              const sc = securitySnaps.score?.metrics;
+              if (!sc || sc.score == null) return "No score yet";
+              return `Score ${sc.score} · ${sc.rating === "green" ? "Good" : sc.rating === "amber" ? "Needs attention" : "At risk"}`;
+            })() :
             client.status;
           
           const badgeGreen = (sectionId === "client_reminders" && pendingClientReminders.length > 0 && overdueClientReminders.length === 0) ||
@@ -485,6 +513,7 @@ export default function ClientDetail() {
             (sectionId === "client_assets" && assets.length > 0) ||
             (sectionId === "client_quotes" && quotes.some(q => q.status === "draft" || q.status === "sent" || q.status === "viewed")) ||
             (sectionId === "client_contracts" && contracts.some(c => c.status === "Active")) ||
+            (sectionId === "client_security" && securitySnaps.score?.metrics?.rating === "green") ||
             (sectionId === "client_details" && client.status === "Active");
 
           return (
@@ -504,6 +533,9 @@ export default function ClientDetail() {
               badge={badge}
               badgeGreen={badgeGreen}
             >
+              {sectionId === "client_security" && (
+                <ClientSecurityPanel client={client} snaps={securitySnaps} isAdmin={user?.role === "admin"} onRefreshed={loadSecurity} />
+              )}
               {sectionId === "client_reminders" && (
                 <ClientReminders
                   client={client}
