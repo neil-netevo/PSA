@@ -1,0 +1,245 @@
+// One-click agent deployment: NetLock RMM + ThreatDown, without opening either console.
+//
+// The PSA makes a link per client (AgentDeployment). The public getAgentInstaller function
+// turns that link into:
+//   page   a landing page with one "Download installer" button
+//   cmd    NetevoSetup.cmd: asks for admin rights, then runs the PowerShell below
+//   ps1    the installer itself: NetLock (streamed through the PSA so NetLock's own installer
+//          link, which never expires, stays secret) and ThreatDown (Microsoft-signed generic
+//          MSI from ThreatDown's CDN + the site's account token). Reports back to the PSA.
+//   netlock  the NetLock installer zip for the link's tenant + location
+//   report   POST from the script: what got installed on which machine
+//
+// The staff function agentDeploy makes links, emails them, and pushes ThreatDown through
+// NetLock to machines that already have the NetLock agent.
+
+import { apiGet, apiGetAll } from './netlockApi.ts';
+
+/** ThreatDown's generic Windows MSIs (each redirects to the current signed build on cdn.mwbsys.com). */
+export const THREATDOWN_MSI: Record<string, string> = {
+  x64: 'https://ark.mwbsys.com/epa2.win.installer.x64/release',
+  x86: 'https://ark.mwbsys.com/epa2.win.installer.x86/release',
+  arm64: 'https://ark.mwbsys.com/epa2.win.installer.a64/release',
+};
+
+/** Arguments for NetLock_RMM_Agent_Installer.exe (its configuration is built into the exe). */
+export const netlockInstallerArgs = () => (Deno.env.get('NETLOCK_INSTALLER_ARGS') ?? '--hidden --no-log').trim();
+
+export function newToken(): string {
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Public base address of getAgentInstaller (the portal host when there is one). */
+export function installerBase(req?: Request): string {
+  const env = (k: string) => (Deno.env.get(k) || '').trim().replace(/\/$/, '');
+  let origin = env('AGENT_DEPLOY_URL') || env('PUBLIC_APP_URL');
+  if (!origin) {
+    const host = (Deno.env.get('PUBLIC_HOSTS') || '').split(',').map((s) => s.trim()).filter(Boolean)[0];
+    origin = host ? `https://${host}` : (env('APP_URL') || req?.headers.get('origin') || '');
+  }
+  return `${origin}/functions/getAgentInstaller`;
+}
+
+export const linkUrls = (base: string, token: string) => {
+  const u = (f?: string) => `${base}?t=${encodeURIComponent(token)}${f ? `&f=${f}` : ''}`;
+  return {
+    page: u(),
+    cmd: u('cmd'),
+    ps1: u('ps1'),
+    // For technicians: paste into an admin PowerShell window, or use as an Intune / GPO / RMM command.
+    oneLiner: `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex (irm '${u('ps1')}')"`,
+  };
+};
+
+/** Why a link can't be used any more, or '' when it can. */
+export function linkProblem(d: any, ignoreUses = false): string {
+  if (!d) return 'This installer link is not valid.';
+  if (d.revoked) return 'This installer link has been switched off.';
+  if (d.expires_at && Date.parse(d.expires_at) < Date.now()) return 'This installer link has expired.';
+  if (!ignoreUses && Number(d.max_uses) > 0 && Number(d.use_count || 0) >= Number(d.max_uses)) return 'This installer link has already been used the maximum number of times.';
+  return '';
+}
+
+// ------------------------------------------------------------------ NetLock
+
+/** The managed (console-built) package for a tenant + location; the API can't build installers itself. */
+export async function findNetlockPackage(tenantId: number, locationId?: number) {
+  const pkgs = await apiGetAll(`/v1/agent-packages?tenantId=${tenantId}`);
+  const managed = pkgs.filter((p: any) => p.managed && p.tenantId === tenantId);
+  return managed.find((p: any) => locationId && p.locationId === locationId) || managed[0] || null;
+}
+
+/** { url, sha512 } of the built installer zip, or an Error that says what's missing. */
+export async function netlockInstaller(tenantId: number, locationId: number | undefined, arch: 'win-x64' | 'win-arm64') {
+  const pkg = await findNetlockPackage(tenantId, locationId);
+  if (!pkg) throw new Error('NetLock has not built an installer for this client yet (it does so a minute or two after a location is added). Try again shortly.');
+  const r = await apiGet(`/v1/agent-packages/${pkg.id}/installer-url?architecture=${arch}`);
+  if (!r?.url) throw new Error(`NetLock installer is not ready (${r?.status || 'unknown status'}).`);
+  return { url: String(r.url), sha512: String(r.sha512 || ''), packageId: pkg.id };
+}
+
+/**
+ * Authorizes NetLock devices waiting for approval whose name is one of `hostnames`
+ * and that enrolled into `tenantId`. Returns the names it approved.
+ */
+export async function approvePending(tenantId: number, hostnames: string[]): Promise<string[]> {
+  const want = new Set(hostnames.map((h) => h.toLowerCase().split('.')[0]).filter(Boolean));
+  if (!want.size) return [];
+  const { apiPost } = await import('./netlockApi.ts');
+  const pending = await apiGetAll('/v1/enrollment/pending').catch(() => []);
+  const done: string[] = [];
+  for (const p of pending) {
+    const name = String(p.deviceName ?? p.hostname ?? p.name ?? '').toLowerCase().split('.')[0];
+    const tid = p.tenantId ?? p.tenant_id ?? p.tenant?.id;
+    if (!want.has(name)) continue;
+    if (tid != null && Number(tid) !== tenantId) continue; // never approve into another client
+    try { await apiPost(`/v1/enrollment/${p.id}/approve`); done.push(name); }
+    catch (e: any) { if (e?.status === 409) done.push(name); }
+  }
+  return done;
+}
+
+// ------------------------------------------------------------------ scripts
+
+const psq = (s: string) => `'${String(s).replace(/'/g, "''")}'`; // PowerShell single-quoted literal
+
+/** The installer the end user (or a technician) runs. Needs admin rights. */
+export function windowsInstallScript(o: {
+  clientName: string; companyName: string; links: { ps1: string; netlockX64?: string; netlockArm64?: string; report: string };
+  netlock: boolean; threatdownToken: string | null; netlockArgs: string;
+}): string {
+  return `# ${o.companyName} – security agent installer for ${o.clientName.replace(/[\r\n]/g, ' ')}
+# Installs: ${[o.netlock && 'NetLock RMM', o.threatdownToken && 'ThreatDown'].filter(Boolean).join(' + ')}. Safe to run again.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$Company   = ${psq(o.companyName)}
+$ReportUrl = ${psq(o.links.report)}
+$DoNetLock = $${o.netlock ? 'true' : 'false'}
+$TdToken   = ${psq(o.threatdownToken || '')}
+$NlArgs    = ${psq(o.netlockArgs)}
+$NlUrl     = @{ 'x64' = ${psq(o.links.netlockX64 || '')}; 'arm64' = ${psq(o.links.netlockArm64 || '')} }
+$TdMsi     = @{ 'x64' = ${psq(THREATDOWN_MSI.x64)}; 'x86' = ${psq(THREATDOWN_MSI.x86)}; 'arm64' = ${psq(THREATDOWN_MSI.arm64)} }
+
+function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
+$id = [Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  Say 'Please run this as an administrator (right-click, Run as administrator).' Red; exit 1
+}
+
+$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } elseif ([Environment]::Is64BitOperatingSystem) { 'x64' } else { 'x86' }
+$serial = ''; try { $serial = (Get-CimInstance Win32_BIOS).SerialNumber } catch {}
+$os = ''; try { $os = (Get-CimInstance Win32_OperatingSystem).Caption } catch {}
+$result = [ordered]@{ hostname = $env:COMPUTERNAME; serial = "$serial".Trim(); os = $os; arch = $arch; user = $env:USERNAME; netlock = 'skipped'; threatdown = 'skipped'; errors = @() }
+
+function Report($stage) {
+  $body = [ordered]@{ stage = $stage }; foreach ($k in $result.Keys) { $body[$k] = $result[$k] }
+  try { Invoke-RestMethod -Method Post -Uri $ReportUrl -ContentType 'application/json' -Body ($body | ConvertTo-Json -Compress) -TimeoutSec 20 | Out-Null } catch {}
+}
+function Get-File($url, $path) {
+  for ($i = 1; $i -le 3; $i++) {
+    try { Invoke-WebRequest -Uri $url -OutFile $path -UseBasicParsing -TimeoutSec 600; return } catch { if ($i -eq 3) { throw } ; Start-Sleep -Seconds (5 * $i) }
+  }
+}
+
+$work = Join-Path $env:TEMP ('agent-setup-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+Say ''
+Say "  $Company – installing security agents on $($env:COMPUTERNAME)" Cyan
+Say '  This takes a few minutes. Please leave this window open.' Cyan
+Say ''
+Report 'started'
+
+# ---------------- NetLock RMM
+if ($DoNetLock) {
+  try {
+    if (Get-Service -Name 'NetLock*' -ErrorAction SilentlyContinue) {
+      $result.netlock = 'already_installed'; Say '[NetLock]    Already installed.' Green
+    } elseif ($arch -eq 'x86') {
+      $result.netlock = 'unsupported_32bit'; Say '[NetLock]    32-bit Windows is not supported.' Yellow
+    } else {
+      Say '[NetLock]    Downloading...'
+      $zip = Join-Path $work 'netlock.zip'
+      Get-File $NlUrl[$arch] $zip
+      Expand-Archive -Path $zip -DestinationPath (Join-Path $work 'netlock') -Force
+      $exe = Get-ChildItem -Path (Join-Path $work 'netlock') -Filter '*.exe' -Recurse | Select-Object -First 1
+      if (-not $exe) { throw 'The NetLock download did not contain an installer.' }
+      Say '[NetLock]    Installing...'
+      $p = if ($NlArgs) { Start-Process -FilePath $exe.FullName -ArgumentList $NlArgs -Wait -PassThru -WindowStyle Hidden } else { Start-Process -FilePath $exe.FullName -Wait -PassThru -WindowStyle Hidden }
+      $ok = $false
+      for ($i = 0; $i -lt 24 -and -not $ok; $i++) { if (Get-Service -Name 'NetLock*' -ErrorAction SilentlyContinue) { $ok = $true } else { Start-Sleep -Seconds 5 } }
+      if ($ok) { $result.netlock = 'installed'; Say '[NetLock]    Installed.' Green }
+      else { $result.netlock = 'failed'; $result.errors += "NetLock installer exit code $($p.ExitCode), service not found"; Say "[NetLock]    Did not install (exit code $($p.ExitCode))." Red }
+    }
+  } catch { $result.netlock = 'failed'; $result.errors += "NetLock: $($_.Exception.Message)"; Say "[NetLock]    Failed: $($_.Exception.Message)" Red }
+}
+
+# ---------------- ThreatDown
+if ($TdToken) {
+  try {
+    if (Get-Service -Name 'MBEndpointAgent' -ErrorAction SilentlyContinue) {
+      $result.threatdown = 'already_installed'; Say '[ThreatDown] Already installed.' Green
+    } else {
+      Say '[ThreatDown] Downloading...'
+      $msi = Join-Path $work 'threatdown.msi'
+      Get-File $TdMsi[$arch] $msi
+      $sig = Get-AuthenticodeSignature $msi
+      if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Malwarebytes|ThreatDown') { throw "The ThreatDown download is not signed by Malwarebytes ($($sig.Status))." }
+      Say '[ThreatDown] Installing...'
+      $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', "\`"$msi\`"", '/qn', '/norestart', "NEBULA_ACCOUNTTOKEN=$TdToken", '/l*v', "\`"$work\\threatdown.log\`"") -Wait -PassThru
+      if ($p.ExitCode -in 0, 3010, 1641) { $result.threatdown = 'installed'; Say '[ThreatDown] Installed.' Green }
+      else { $result.threatdown = 'failed'; $result.errors += "ThreatDown msiexec exit code $($p.ExitCode)"; Say "[ThreatDown] Did not install (exit code $($p.ExitCode))." Red }
+    }
+  } catch { $result.threatdown = 'failed'; $result.errors += "ThreatDown: $($_.Exception.Message)"; Say "[ThreatDown] Failed: $($_.Exception.Message)" Red }
+}
+
+Report 'finished'
+if (-not ($result.errors.Count)) { Remove-Item -Path $work -Recurse -Force -ErrorAction SilentlyContinue }
+Say ''
+if ($result.errors.Count) { Say "  Something went wrong. $Company has been told and will be in touch." Yellow }
+else { Say "  All done. This computer is now protected and looked after by $Company." Green }
+Say ''
+`;
+}
+
+/** NetevoSetup.cmd: double-click, say Yes to the admin prompt, done. */
+export function cmdLauncher(ps1Url: string, companyName: string): string {
+  const ps = `[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex (irm '${ps1Url}')`;
+  return [
+    '@echo off',
+    `title ${companyName.replace(/[&|<>^%"]/g, '')} - security setup`,
+    'net session >nul 2>&1',
+    'if %errorlevel% neq 0 (',
+    '  powershell -NoProfile -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs"',
+    '  exit /b',
+    ')',
+    `powershell -NoProfile -ExecutionPolicy Bypass -Command "${ps}"`,
+    'echo.',
+    'pause',
+    '',
+  ].join('\r\n');
+}
+
+/** Runs as SYSTEM through a NetLock software deployment, on machines that already have NetLock. */
+export function threatdownPushScript(accountToken: string): string {
+  return `$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+if (Get-Service -Name 'MBEndpointAgent' -ErrorAction SilentlyContinue) { Write-Output 'ThreatDown already installed'; exit 0 }
+$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } elseif ([Environment]::Is64BitOperatingSystem) { 'x64' } else { 'x86' }
+$urls = @{ 'x64' = ${psq(THREATDOWN_MSI.x64)}; 'x86' = ${psq(THREATDOWN_MSI.x86)}; 'arm64' = ${psq(THREATDOWN_MSI.arm64)} }
+$msi = Join-Path $env:WINDIR ('Temp\\threatdown-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.msi')
+Invoke-WebRequest -Uri $urls[$arch] -OutFile $msi -UseBasicParsing -TimeoutSec 900
+$sig = Get-AuthenticodeSignature $msi
+if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Malwarebytes|ThreatDown') { Remove-Item $msi -Force; Write-Error "Download not signed by Malwarebytes ($($sig.Status))"; exit 2 }
+$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', "\`"$msi\`"", '/qn', '/norestart', ${psq('NEBULA_ACCOUNTTOKEN=' + accountToken)}) -Wait -PassThru
+Remove-Item $msi -Force -ErrorAction SilentlyContinue
+Write-Output "msiexec exit code $($p.ExitCode)"
+if ($p.ExitCode -in 0, 3010, 1641) { exit 0 } else { exit $p.ExitCode }
+`;
+}
+
+/** Exit 0 when ThreatDown is installed. */
+export const THREATDOWN_DETECT = `if (Get-Service -Name 'MBEndpointAgent' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }`;

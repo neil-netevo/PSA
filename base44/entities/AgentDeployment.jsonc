@@ -1,0 +1,34 @@
+{
+  // One "Deploy agents" link made from the PSA. The token in the link lets the public
+  // getAgentInstaller function hand out the NetLock + ThreatDown installer for this client,
+  // until it expires, runs out of uses or is revoked. Staff screens only.
+  "name": "AgentDeployment",
+  "type": "object",
+  "properties": {
+    "client_id": { "type": "string", "title": "Client" },
+    "client_name": { "type": "string", "title": "Client Name" },
+    "label": { "type": "string", "title": "Label" },
+    "token": { "type": "string", "title": "Link token" },
+    "include_netlock": { "type": "boolean", "title": "Install NetLock RMM", "default": true },
+    "include_threatdown": { "type": "boolean", "title": "Install ThreatDown", "default": true },
+    "netlock_tenant_id": { "type": "string", "title": "NetLock Tenant ID" },
+    "netlock_location_id": { "type": "string", "title": "NetLock Location ID" },
+    "netlock_location_name": { "type": "string", "title": "NetLock Location" },
+    "threatdown_site_id": { "type": "string", "title": "ThreatDown Site ID" },
+    "auto_approve": { "type": "boolean", "title": "Authorize new NetLock devices automatically", "default": true },
+    "expires_at": { "type": "string", "format": "date-time", "title": "Expires" },
+    "max_uses": { "type": "number", "title": "Maximum installs (0 = no limit)", "default": 0 },
+    "use_count": { "type": "number", "title": "Installs started", "default": 0 },
+    "download_count": { "type": "number", "title": "Downloads", "default": 0 },
+    "revoked": { "type": "boolean", "title": "Revoked", "default": false },
+    "last_used_at": { "type": "string", "format": "date-time", "title": "Last used" },
+    "sent_to": { "type": "string", "title": "Sent to" },
+    "created_by_email": { "type": "string", "title": "Created by" },
+    "devices": {
+      "type": "array",
+      "title": "Devices that ran the installer",
+      "items": { "type": "object" }
+    }
+  },
+  "required": ["client_id", "token"]
+}

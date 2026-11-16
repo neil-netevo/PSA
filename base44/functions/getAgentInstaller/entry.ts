@@ -1,0 +1,163 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { companyFor } from '../../shared/company.ts';
+import { getSite, isConfigured as tdConfigured } from '../../shared/threatdownApi.ts';
+import {
+  approvePending, cmdLauncher, installerBase, linkProblem, linkUrls, netlockInstaller, netlockInstallerArgs, windowsInstallScript,
+} from '../../shared/agentDeploy.ts';
+
+// PUBLIC (no sign-in): the customer-facing end of "Deploy agents". Everything hangs off the
+// unguessable token in ?t=, made by the staff function agentDeploy. See shared/agentDeploy.ts.
+//
+//   GET  ?t=…                landing page with a Download button
+//   GET  ?t=…&f=cmd          NetevoSetup.cmd (double-click → admin prompt → installs)
+//   GET  ?t=…&f=ps1          the PowerShell installer (for `iex (irm …)` one-liners / RMM / Intune)
+//   GET  ?t=…&f=netlock&arch=win-x64|win-arm64   NetLock installer zip, streamed from NetLock
+//   POST ?t=…&f=report       progress from the installer script
+
+const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+const text = (body: string, type: string, extra: Record<string, string> = {}) =>
+  new Response(body, { headers: { 'content-type': type, 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...extra } });
+
+function page(title: string, inner: string, status = 200) {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>${esc(title)}</title><style>
+:root{--bg:#f4f6fa;--card:#fff;--fg:#14171f;--mut:#5b6474;--acc:#1d4ed8;--accfg:#fff;--bd:#e3e7ee;--code:#f1f3f7}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--fg:#e8ebf1;--mut:#9aa3b2;--acc:#5b8cff;--accfg:#0b0d12;--bd:#2a303b;--code:#11151c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:16px}
+main{max-width:560px;margin:6vh auto;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:28px}
+h1{font-size:22px;margin:0 0 4px}p{margin:8px 0;color:var(--mut)}.who{color:var(--fg);font-weight:600}
+a.btn{display:block;text-align:center;background:var(--acc);color:var(--accfg);text-decoration:none;font-weight:600;padding:14px;border-radius:10px;margin:20px 0 8px;font-size:17px}
+ol{padding-left:20px;color:var(--mut)}li{margin:6px 0}details{margin-top:18px;color:var(--mut);font-size:14px}
+code{display:block;background:var(--code);border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:12px;word-break:break-all;color:var(--fg);margin-top:8px}
+.foot{font-size:13px;margin-top:22px}</style></head><body><main>${inner}</main></body></html>`,
+    { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+}
+
+Deno.serve(async (req) => {
+  const b = createClientFromRequest(req);
+  const db = b.asServiceRole.entities;
+  const q = new URL(req.url).searchParams;
+  const token = (q.get('t') || '').trim();
+  const f = (q.get('f') || 'page').toLowerCase();
+
+  const co = await companyFor(b).catch(() => ({ company_trading_name: 'Netevo', company_name: 'Netevo', company_phone: '', company_email: '' } as any));
+  const companyName = co.company_trading_name || co.company_name || 'Netevo';
+
+  const [dep] = token.length >= 20 ? await db.AgentDeployment.filter({ token }).catch(() => []) : [];
+  // The use limit is checked when an install starts; a running install may still fetch NetLock and report back.
+  const problem = linkProblem(dep, f === 'netlock' || f === 'report');
+  if (problem) {
+    if (f === 'page') {
+      return page('Link not available', `<h1>Link not available</h1><p>${esc(problem)}</p>
+        <p>Please contact ${esc(companyName)}${co.company_phone ? ` on ${esc(co.company_phone)}` : ''} for a new one.</p>`, 410);
+    }
+    // A script piped into iex should print the reason rather than fail silently.
+    const body = f === 'ps1' ? `Write-Host '${problem.replace(/'/g, "''")}' -ForegroundColor Red\n` : problem;
+    return new Response(body, { status: f === 'ps1' ? 200 : 410, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+
+  const base = installerBase(req);
+  const urls = linkUrls(base, token);
+  const u = (fx: string) => `${base}?t=${encodeURIComponent(token)}&f=${fx}`;
+  const now = new Date().toISOString();
+
+  try {
+    if (f === 'page') {
+      const what = [dep.include_netlock && 'remote support and monitoring', dep.include_threatdown && 'ThreatDown endpoint protection'].filter(Boolean).join(' and ');
+      return page(`${companyName} security setup`, `
+        <h1>Protect this computer</h1>
+        <p>${esc(companyName)} will install ${esc(what)} for <span class="who">${esc(dep.client_name)}</span>.</p>
+        <a class="btn" href="${esc(urls.cmd)}" download="${esc(companyName.replace(/[^A-Za-z0-9]+/g, ''))}Setup.cmd">Download installer</a>
+        <ol>
+          <li>Open the downloaded file. If Windows says it protected your PC, click <b>More info</b> then <b>Run anyway</b>.</li>
+          <li>Click <b>Yes</b> when Windows asks for permission.</li>
+          <li>Leave the window open until it says <b>All done</b> (a few minutes).</li>
+        </ol>
+        <details><summary>For IT staff: PowerShell, Intune, GPO or RMM</summary>
+          Run in an administrator PowerShell, or as a SYSTEM script:<code>${esc(urls.oneLiner)}</code></details>
+        <p class="foot">Windows 10 and 11 only. Questions? ${esc(companyName)}${co.company_phone ? ` · ${esc(co.company_phone)}` : ''}${co.company_email ? ` · ${esc(co.company_email)}` : ''}</p>`);
+    }
+
+    if (f === 'cmd') {
+      await db.AgentDeployment.update(dep.id, { download_count: (dep.download_count || 0) + 1, last_used_at: now }).catch(() => {});
+      const fname = `${companyName.replace(/[^A-Za-z0-9]+/g, '')}Setup.cmd`;
+      return text(cmdLauncher(urls.ps1, companyName), 'application/octet-stream', { 'content-disposition': `attachment; filename="${fname}"` });
+    }
+
+    if (f === 'ps1') {
+      let tdToken: string | null = null;
+      if (dep.include_threatdown && dep.threatdown_site_id && tdConfigured()) {
+        const site = await getSite(dep.threatdown_site_id);
+        tdToken = site?.raw?.nebula_account_token || null;
+        if (!tdToken) throw new Error('ThreatDown did not return an install token for this client\'s site.');
+      }
+      return text(windowsInstallScript({
+        clientName: dep.client_name || '', companyName,
+        links: { ps1: urls.ps1, netlockX64: u('netlock&arch=win-x64'), netlockArm64: u('netlock&arch=win-arm64'), report: u('report') },
+        netlock: !!dep.include_netlock && !!dep.netlock_tenant_id,
+        threatdownToken: tdToken,
+        netlockArgs: netlockInstallerArgs(),
+      }), 'text/plain; charset=utf-8');
+    }
+
+    if (f === 'netlock') {
+      if (!dep.include_netlock || !dep.netlock_tenant_id) return new Response('Not part of this link', { status: 404 });
+      const arch = q.get('arch') === 'win-arm64' ? 'win-arm64' : 'win-x64';
+      const inst = await netlockInstaller(Number(dep.netlock_tenant_id), Number(dep.netlock_location_id) || undefined, arch);
+      const r = await fetch(inst.url);
+      if (!r.ok || !r.body) throw new Error(`NetLock download failed (${r.status})`);
+      return new Response(r.body, { headers: {
+        'content-type': 'application/zip', 'content-disposition': `attachment; filename="NetLock_RMM_Agent_Installer_${arch}.zip"`,
+        'cache-control': 'no-store', ...(r.headers.get('content-length') ? { 'content-length': r.headers.get('content-length')! } : {}),
+      } });
+    }
+
+    if (f === 'report' && req.method === 'POST') {
+      let r: any = {};
+      try { r = await req.json(); } catch { /* empty */ }
+      const clip = (v: any, n = 120) => String(v ?? '').slice(0, n);
+      const entry = {
+        at: now, stage: clip(r.stage, 20), hostname: clip(r.hostname, 64), serial: clip(r.serial, 64), os: clip(r.os),
+        arch: clip(r.arch, 10), user: clip(r.user, 64), netlock: clip(r.netlock, 30), threatdown: clip(r.threatdown, 30),
+        errors: (Array.isArray(r.errors) ? r.errors : []).slice(0, 5).map((e: any) => clip(e, 300)),
+      };
+      // One row per machine: the latest stage replaces the earlier one.
+      const devices = (dep.devices || []).filter((d: any) => d.hostname !== entry.hostname).concat([entry]).slice(-200);
+      const patch: any = { devices, last_used_at: now };
+      if (entry.stage === 'started') patch.use_count = (dep.use_count || 0) + 1;
+      await db.AgentDeployment.update(dep.id, patch);
+
+      if (entry.stage === 'finished') {
+        const failed = entry.netlock === 'failed' || entry.threatdown === 'failed';
+        if (dep.created_by_email) {
+          await db.Notification.create({
+            user_email: dep.created_by_email, type: 'rmm_alert', is_read: false, link: `/clients/${dep.client_id}`,
+            title: `${failed ? 'Agent install problem' : 'Agents installed'}: ${entry.hostname} (${dep.client_name})`,
+            message: `NetLock: ${entry.netlock} · ThreatDown: ${entry.threatdown}${entry.errors.length ? ` · ${entry.errors.join('; ')}` : ''}`,
+            entity_type: 'AgentDeployment', entity_id: dep.id,
+          }).catch(() => {});
+        }
+        // The new agent shows up in NetLock's "waiting for approval" list a little after install.
+        if (dep.auto_approve !== false && dep.netlock_tenant_id && entry.netlock === 'installed' && entry.hostname) {
+          const tenantId = Number(dep.netlock_tenant_id);
+          (async () => {
+            for (let i = 0; i < 10; i++) {
+              await new Promise((res) => setTimeout(res, 30_000));
+              const ok = await approvePending(tenantId, [entry.hostname]).catch(() => []);
+              if (ok.length) { console.log(`[getAgentInstaller] authorized ${entry.hostname} in NetLock tenant ${tenantId}`); return; }
+            }
+          })();
+        }
+      }
+      return Response.json({ ok: true });
+    }
+
+    return new Response('Not found', { status: 404 });
+  } catch (e) {
+    console.error('[getAgentInstaller]', f, (e as Error).message);
+    const msg = `Sorry, the installer could not be prepared: ${(e as Error).message} Please contact ${companyName}.`;
+    if (f === 'ps1') return text(`Write-Host '${msg.replace(/'/g, "''")}' -ForegroundColor Red\n`, 'text/plain; charset=utf-8');
+    if (f === 'page') return page('Something went wrong', `<h1>Something went wrong</h1><p>${esc(msg)}</p>`, 502);
+    return new Response(msg, { status: 502 });
+  }
+});

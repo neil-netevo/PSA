@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw, ShieldPlus } from "lucide-react";
+import DeployAgentsModal from "./DeployAgentsModal";
 import { RAG, PART_LABELS, ScoreBadge, Change, Pct, Tile, NameList, Sev, fmtWhen } from "./securityUi";
 
 // Client page → Security section. Shows the latest nightly snapshots (ThreatDown, NetLock,
@@ -24,6 +25,7 @@ export default function ClientSecurityPanel({ client, snaps, isAdmin, onRefreshe
   const [alerts, setAlerts] = useState([]);
   const [vulns, setVulns] = useState([]);
   const [refreshing, setRefreshing] = useState("");
+  const [deploying, setDeploying] = useState(false);
 
   useEffect(() => {
     if (!client?.id) return;
@@ -82,13 +84,19 @@ export default function ClientSecurityPanel({ client, snaps, isAdmin, onRefreshe
             );
           })}
         </div>
-        {isAdmin && (
-          <Button variant="outline" size="sm" onClick={refresh} disabled={!!refreshing} className="self-start">
-            {refreshing ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-1" />}
-            {refreshing ? `Refreshing ${refreshing}…` : "Refresh now"}
+        <div className="flex gap-2 self-start">
+          <Button size="sm" onClick={() => setDeploying(true)}>
+            <ShieldPlus className="h-4 w-4 mr-1" /> Deploy agents
           </Button>
-        )}
+          {isAdmin && (
+            <Button variant="outline" size="sm" onClick={refresh} disabled={!!refreshing}>
+              {refreshing ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-1" />}
+              {refreshing ? `Refreshing ${refreshing}…` : "Refresh now"}
+            </Button>
+          )}
+        </div>
       </div>
+      {deploying && <DeployAgentsModal client={client} onClose={() => setDeploying(false)} />}
 
       {/* Protection */}
       <Block title="Endpoint protection (ThreatDown)" right={td?.site_name && <span className="text-xs text-muted-foreground">Site: {td.site_name}</span>}>

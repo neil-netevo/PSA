@@ -1,0 +1,197 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { apiGetAll, apiPost, NetLockApiError } from '../../shared/netlockApi.ts';
+import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
+import { getSite, isConfigured as tdConfigured } from '../../shared/threatdownApi.ts';
+import { companyFor, companyLine } from '../../shared/company.ts';
+import {
+  approvePending, findNetlockPackage, installerBase, linkProblem, linkUrls, newToken, THREATDOWN_DETECT, threatdownPushScript,
+} from '../../shared/agentDeploy.ts';
+
+// Client page → "Deploy agents". Makes, sends and tracks one-click installer links for NetLock
+// RMM + ThreatDown, and pushes ThreatDown to machines that already have NetLock, so neither
+// console needs opening. The customer-facing side is getAgentInstaller.
+//
+// actions: status | create | email | revoke | approve | pushThreatdown
+
+const WRITERS = ['admin', 'manager', 'technician'];
+const HAS_TD = /malwarebytes|threatdown/i;
+
+const publicLink = (d: any, base: string) => ({
+  id: d.id, label: d.label || '', created_date: d.created_date, created_by_email: d.created_by_email || '',
+  include_netlock: !!d.include_netlock, include_threatdown: !!d.include_threatdown,
+  netlock_location_name: d.netlock_location_name || '', expires_at: d.expires_at, max_uses: d.max_uses || 0,
+  use_count: d.use_count || 0, download_count: d.download_count || 0, revoked: !!d.revoked, sent_to: d.sent_to || '',
+  last_used_at: d.last_used_at || null, devices: d.devices || [], problem: linkProblem(d), ...linkUrls(base, d.token),
+});
+
+Deno.serve(async (req) => {
+  const b = createClientFromRequest(req);
+  const user = await b.auth.me().catch(() => null);
+  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!WRITERS.includes(user.role)) return Response.json({ success: false, error: 'Only technicians, managers and admins can deploy agents.' }, { status: 403 });
+  let body: any = {};
+  try { body = await req.json(); } catch { /* empty */ }
+  const db = b.asServiceRole.entities;
+  const base = installerBase(req);
+
+  const loadClient = async (id: string) => {
+    const [c] = id ? await db.Client.filter({ id }) : [];
+    if (!c) throw new Error('Client not found');
+    return c;
+  };
+  const loadDep = async (id: string) => {
+    const [d] = id ? await db.AgentDeployment.filter({ id }) : [];
+    if (!d) throw new Error('Link not found');
+    return d;
+  };
+
+  try {
+    if (body.action === 'status') {
+      const client = await loadClient(body.client_id);
+      const tenantId = Number(client.netlock_tenant_id) || 0;
+      const [locations, devices, links, site] = await Promise.all([
+        tenantId ? apiGetAll(`/v1/locations?tenantId=${tenantId}`).catch(() => []) : [],
+        tenantId ? apiGetAll(`/v1/devices?tenantId=${tenantId}`).catch(() => []) : [],
+        db.AgentDeployment.filter({ client_id: client.id }, '-created_date', 50),
+        client.threatdown_site_id && tdConfigured() ? getSite(client.threatdown_site_id).catch(() => null) : null,
+      ]);
+      const windows = devices.filter((d: any) => d.tenantId === tenantId && String(d.platform).toLowerCase() === 'windows');
+      return Response.json({
+        success: true,
+        netlock: {
+          tenant_id: tenantId || null, location_name: client.netlock_location || '',
+          locations: locations.map((l: any) => ({ id: l.id, name: l.name })),
+          windows_devices: windows.length,
+          missing_threatdown: windows.filter((d: any) => !HAS_TD.test(String(d.antivirusSolution || '')))
+            .map((d: any) => ({ id: d.id, name: d.deviceName, online: !!d.online, antivirus: d.antivirusSolution || '' })),
+        },
+        threatdown: {
+          configured: tdConfigured(), site_id: client.threatdown_site_id || '', site_name: client.threatdown_site_name || '',
+          ready: !!site?.raw?.nebula_account_token,
+          problem: !tdConfigured() ? 'ThreatDown API is not configured on the server.'
+            : !client.threatdown_site_id ? 'Map this client to a ThreatDown site first (Settings → Integrations → ThreatDown).'
+            : !site ? 'The mapped ThreatDown site was not found in OneView.'
+            : !site.raw?.nebula_account_token ? 'ThreatDown did not return an install token for the site.' : '',
+        },
+        contacts: [client.email, ...((await db.ClientContact.filter({ client_id: client.id }).catch(() => [])).map((c: any) => c.email))]
+          .filter(Boolean).filter((e: string, i: number, a: string[]) => a.indexOf(e) === i),
+        links: links.map((d: any) => publicLink(d, base)),
+      });
+    }
+
+    if (body.action === 'create') {
+      const client = await loadClient(body.client_id);
+      const wantNl = body.netlock !== false, wantTd = body.threatdown !== false;
+      if (!wantNl && !wantTd) throw new Error('Choose at least one agent to install.');
+
+      let tenantId = Number(client.netlock_tenant_id) || 0, location: any = null;
+      if (wantNl) {
+        if (!tenantId) {
+          // No NetLock tenant yet: make one (and its first location) now.
+          const r = await ensureTenantForClient(b, client);
+          tenantId = r.tenant.id; location = r.location;
+        }
+        const locs = await apiGetAll(`/v1/locations?tenantId=${tenantId}`);
+        location = locs.find((l: any) => String(l.id) === String(body.location_id || ''))
+          || locs.find((l: any) => l.name === client.netlock_location) || location || locs[0];
+      }
+      if (wantTd) {
+        if (!tdConfigured() || !client.threatdown_site_id) throw new Error('This client is not mapped to a ThreatDown site yet (Settings → Integrations → ThreatDown).');
+      }
+      const days = Math.min(Math.max(Number(body.expires_days) || 14, 1), 365);
+      const dep = await db.AgentDeployment.create({
+        client_id: client.id, client_name: client.company_name || '', label: String(body.label || '').slice(0, 80),
+        token: newToken(), include_netlock: wantNl, include_threatdown: wantTd,
+        netlock_tenant_id: wantNl ? String(tenantId) : '', netlock_location_id: location ? String(location.id) : '',
+        netlock_location_name: location?.name || '', threatdown_site_id: wantTd ? client.threatdown_site_id : '',
+        auto_approve: body.auto_approve !== false, expires_at: new Date(Date.now() + days * 86400_000).toISOString(),
+        max_uses: Math.max(Number(body.max_uses) || 0, 0), use_count: 0, download_count: 0, revoked: false,
+        created_by_email: user.email, devices: [],
+      });
+      let warning = '';
+      if (wantNl && !(await findNetlockPackage(tenantId, location ? Number(location.id) : undefined).catch(() => null))) {
+        warning = 'NetLock is still building the installer for this location. The link will work once it has (usually a minute or two).';
+      }
+      return Response.json({ success: true, link: publicLink(dep, base), warning });
+    }
+
+    if (body.action === 'email') {
+      const dep = await loadDep(body.deployment_id);
+      const p = linkProblem(dep);
+      if (p) throw new Error(p);
+      const to = String(body.to || '').split(/[,;\s]+/).map((s) => s.trim()).filter((s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s));
+      if (!to.length) throw new Error('Enter an email address.');
+      const co = await companyFor(b);
+      const name = co.company_trading_name || co.company_name;
+      const urls = linkUrls(base, dep.token);
+      const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+      const note = body.message ? `<p>${esc(String(body.message)).replace(/\n/g, '<br>')}</p>` : '';
+      const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#222;max-width:560px">
+        <p>Hello,</p>${note}
+        <p>To set up ${esc(name)}'s protection and support on your computer, click the button below on each Windows PC and follow the three short steps on the page.</p>
+        <p style="margin:24px 0"><a href="${urls.page}" style="background:#1d4ed8;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Set up my computer</a></p>
+        <p style="color:#666;font-size:13px">The link works until ${new Date(dep.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. If you have any questions, just reply to this email.</p>
+        <p>Thanks,<br>${esc(name)}</p><p style="color:#999;font-size:12px">${esc(companyLine(co))}</p></div>`;
+      const subject = `Set up ${name} protection on your computer`;
+      for (const addr of to) await b.asServiceRole.integrations.Core.SendEmail({ to: addr, from_name: name, subject, body: html });
+      await db.AgentDeployment.update(dep.id, { sent_to: [dep.sent_to, ...to].filter(Boolean).join(', ').slice(0, 500) });
+      await db.ClientCommsLog.create({
+        client_id: dep.client_id, channel: 'Email', direction: 'Outbound', subject, body: html, sent_at: new Date().toISOString(),
+        related_entity_type: 'AgentDeployment', related_entity_id: dep.id, source: 'Agent deployment link',
+      }).catch(() => {});
+      return Response.json({ success: true, sent: to });
+    }
+
+    if (body.action === 'revoke') {
+      const dep = await loadDep(body.deployment_id);
+      await db.AgentDeployment.update(dep.id, { revoked: true });
+      return Response.json({ success: true });
+    }
+
+    if (body.action === 'approve') {
+      const dep = await loadDep(body.deployment_id);
+      if (!dep.netlock_tenant_id) throw new Error('This link does not install NetLock.');
+      const names = (dep.devices || []).map((d: any) => d.hostname).filter(Boolean);
+      const approved = await approvePending(Number(dep.netlock_tenant_id), names);
+      return Response.json({ success: true, approved });
+    }
+
+    if (body.action === 'pushThreatdown') {
+      // Install ThreatDown on this client's NetLock machines that don't have it, as SYSTEM,
+      // through a NetLock software deployment. Machines that are offline get it when they're back.
+      const client = await loadClient(body.client_id);
+      const tenantId = Number(client.netlock_tenant_id) || 0;
+      if (!tenantId) throw new Error('This client has no NetLock tenant yet.');
+      if (!tdConfigured() || !client.threatdown_site_id) throw new Error('This client is not mapped to a ThreatDown site yet.');
+      const site = await getSite(client.threatdown_site_id);
+      const tok = site?.raw?.nebula_account_token;
+      if (!tok) throw new Error('ThreatDown did not return an install token for this client\'s site.');
+      const devices = (await apiGetAll(`/v1/devices?tenantId=${tenantId}`))
+        .filter((d: any) => d.tenantId === tenantId && String(d.platform).toLowerCase() === 'windows');
+      const want = Array.isArray(body.device_ids) && body.device_ids.length ? new Set(body.device_ids.map(Number)) : null;
+      const targets = devices.filter((d: any) => want ? want.has(d.id) : !HAS_TD.test(String(d.antivirusSolution || '')));
+      if (!targets.length) return Response.json({ success: true, queued: 0, message: 'Every Windows machine already has ThreatDown.' });
+      const job = await apiPost('/v1/software-deployments', undefined, {
+        name: `ThreatDown – ${client.company_name} – ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`,
+        description: `Started from the PSA by ${user.email}`,
+        expiresAt: new Date(Date.now() + 14 * 86400_000).toISOString(),
+        retryMax: 3, retryBackoffMinutes: 30,
+        items: [{
+          action: 'install', sourceType: 'script', scriptShell: 'powershell', requiresElevation: true,
+          scriptBody: threatdownPushScript(tok), detectionScript: THREATDOWN_DETECT, detectionWindowSeconds: 600,
+        }],
+        targets: { devices: targets.map((d: any) => d.id) },
+      });
+      return Response.json({ success: true, queued: targets.length, job_id: job?.id ?? null, devices: targets.map((d: any) => d.deviceName) });
+    }
+
+    return Response.json({ success: false, error: 'Unknown action' }, { status: 400 });
+  } catch (e) {
+    const err = e as Error;
+    console.error('[agentDeploy]', body.action, err.message);
+    const msg = e instanceof NetLockApiError && e.code === 'insufficient_scope'
+      ? `The PSA's NetLock API token is missing a permission: ${e.detail}. Add it to the token in NetLock (Settings → API tokens).`
+      : err.message;
+    return Response.json({ success: false, error: msg });
+  }
+});
