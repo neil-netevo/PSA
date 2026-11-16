@@ -500,7 +500,7 @@ export default function ClientDetail() {
             sectionId === "client_comms" ? "Communications log" :
             sectionId === "client_security" ? (() => {
               const sc = securitySnaps.score?.metrics;
-              if (!sc || sc.score == null) return "No score yet";
+              if (!sc || sc.score == null) return sc?.not_enough_data ? "Not enough data" : "No score yet";
               return `Score ${sc.score} · ${sc.rating === "green" ? "Good" : sc.rating === "amber" ? "Needs attention" : "At risk"}`;
             })() :
             client.status;

@@ -61,7 +61,12 @@ export default function ClientSecurityPanel({ client, snaps, isAdmin, onRefreshe
         <div className="flex items-center gap-3">
           <ScoreBadge score={sc?.score ?? null} rating={sc?.rating} size="lg" />
           <div>
-            <div className={`text-sm font-semibold ${r?.text || "text-muted-foreground"}`}>{r?.label || "No score yet"}</div>
+            <div className={`text-sm font-semibold ${r?.text || "text-muted-foreground"}`}>
+              {r?.label || (sc?.not_enough_data ? "Not enough data" : "No score yet")}
+            </div>
+            {sc?.not_enough_data && (
+              <div className="text-xs text-muted-foreground max-w-[14rem]">A score needs {sc.min_parts} of the 4 parts measured; {sc.parts_measured} so far.</div>
+            )}
             <Change value={sc?.change} />
             <div className="text-xs text-muted-foreground mt-0.5">Updated {fmtWhen(updated)}</div>
           </div>

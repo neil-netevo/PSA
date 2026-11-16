@@ -72,6 +72,8 @@ export default function SecurityPosture() {
         id: cid,
         name: clientName[cid] || "(unknown client)",
         score: sc?.score ?? null,
+        notEnough: !!sc?.not_enough_data,
+        measured: sc?.parts_measured ?? null,
         rating: sc?.rating,
         change: sc?.change ?? null,
         coverage: td?.coverage_pct ?? null,
@@ -163,10 +165,12 @@ export default function SecurityPosture() {
               <tbody className="divide-y divide-border">
                 {shownRows.map((r) => (
                   <tr key={r.id} className="hover:bg-muted/50 cursor-pointer" onClick={() => open(r.id)}>
-                    <td className="px-3 py-2"><ScoreBadge score={r.score} rating={r.rating} size="sm" /></td>
+                    <td className="px-3 py-2" title={r.notEnough ? `Not enough data: ${r.measured} of 4 parts measured (needs 2)` : undefined}>
+                      <ScoreBadge score={r.score} rating={r.rating} size="sm" />
+                    </td>
                     <td className="px-3 py-2">
                       <div className="font-medium text-foreground">{r.name}</div>
-                      <div className="text-xs text-muted-foreground">{r.sources}{r.change ? ` · ${r.change > 0 ? "▲" : "▼"} ${Math.abs(r.change)}` : ""}</div>
+                      <div className="text-xs text-muted-foreground">{r.sources}{r.notEnough ? " · not enough data for a score" : ""}{r.change ? ` · ${r.change > 0 ? "▲" : "▼"} ${Math.abs(r.change)}` : ""}</div>
                     </td>
                     <td className="px-3 py-2"><Pct value={r.coverage} /></td>
                     <td className="px-3 py-2">{num(r.gaps, true)}</td>

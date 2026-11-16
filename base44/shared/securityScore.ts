@@ -18,6 +18,9 @@ export function parseWeights(value: unknown): Weights {
   return out;
 }
 
+/** A score needs at least this many measured parts; one part alone isn't a fair picture. */
+export const MIN_PARTS = 2;
+
 export const rating = (score: number | null) =>
   score == null ? null : score >= 80 ? 'green' : score >= 60 ? 'amber' : 'red';
 
@@ -27,15 +30,16 @@ export const rating = (score: number | null) =>
  */
 export function computeScore(values: Record<keyof Weights, number | null>, weights: Weights) {
   const parts: Record<string, { value: number | null; weight: number; used: boolean }> = {};
-  let sum = 0, wsum = 0;
+  let sum = 0, wsum = 0, used_count = 0;
   for (const k of Object.keys(weights) as (keyof Weights)[]) {
     const v = values[k];
     const used = v != null && Number.isFinite(v) && weights[k] > 0;
     parts[k] = { value: v == null ? null : Math.round(v), weight: weights[k], used };
-    if (used) { sum += weights[k] * Math.max(0, Math.min(100, v as number)); wsum += weights[k]; }
+    if (used) { sum += weights[k] * Math.max(0, Math.min(100, v as number)); wsum += weights[k]; used_count++; }
   }
-  const score = wsum ? Math.round(sum / wsum) : null;
-  return { score, rating: rating(score), parts };
+  const enough = used_count >= MIN_PARTS;
+  const score = enough && wsum ? Math.round(sum / wsum) : null;
+  return { score, rating: rating(score), parts, parts_measured: used_count, min_parts: MIN_PARTS, not_enough_data: !enough };
 }
 
 /** Vulnerability part: 100 less 25 per open critical and 10 per open high. */
