@@ -115,21 +115,21 @@ export async function buildSecurityReportPdf(report: any, company: any, theme: {
   // ------------------------------------------------------------ cover
   doc.setFillColor(...primary).rect(0, 0, PAGE_W, 46, 'F');
   const logo = company.company_logo_url ? await fetchImageAsBase64(company.company_logo_url) : null;
-  let logoBoxW = 0;
+  // Measured first, drawn once the title is placed so its top lines up with the heading.
+  let lg: { w: number; h: number; boxW: number; boxH: number } | null = null;
   if (logo) {
     try {
       const props = doc.getImageProperties(logo.dataUrl);
       const ratio = props.width / props.height || 1;
       // Fits wide wordmarks and square marks alike: at most 40 x 18 mm.
       let h = 18, w = h * ratio; if (w > 40) { w = 40; h = w / ratio; }
-      const boxW = w + 10, boxH = Math.max(h + 8, 16), boxY = 23 - boxH / 2;
-      doc.setFillColor(255, 255, 255).roundedRect(PAGE_W - M - boxW, boxY, boxW, boxH, 2, 2, 'F');
-      doc.addImage(logo.dataUrl, logo.mime.includes('png') ? 'PNG' : 'JPEG', PAGE_W - M - boxW + 5, boxY + (boxH - h) / 2, w, h, undefined, 'FAST');
-      logoBoxW = boxW;
+      lg = { w, h, boxW: w + 10, boxH: Math.max(h + 8, 16) };
     } catch { /* logo is optional */ }
   }
-  // Title text stays clear of the logo: shrink to fit, then wrap if it still doesn't.
-  const titleW = W - (logoBoxW ? logoBoxW + 8 : 0);
+  const logoBoxW = lg?.boxW || 0;
+  // Logo top left; the title starts to its right. Shrink to fit, then wrap if it still doesn't.
+  const tx = M + (logoBoxW ? logoBoxW + 8 : 0);
+  const titleW = W - (tx - M);
   const fit = (t: string, max: number, min: number, bold = false) => {
     let size = max;
     doc.setFont('helvetica', bold ? 'bold' : 'normal');
@@ -141,10 +141,18 @@ export async function buildSecurityReportPdf(report: any, company: any, theme: {
   doc.setFont('helvetica', 'bold').setFontSize(tSize);
   const tLines: string[] = doc.getTextWidth(title) > titleW ? doc.splitTextToSize(title, titleW) : [title];
   let ty = tLines.length > 1 ? 13 : 17;
-  for (const l of tLines) { text(l, M, ty, { size: tSize, bold: true, color: '#FFFFFF' }); ty += tSize * 0.42; }
+  if (lg && logo) {
+    // Top of the white box level with the top of the heading's capitals (Helvetica cap height 0.718 em).
+    const boxY = ty - tSize * 0.3528 * 0.718;
+    try {
+      doc.setFillColor(255, 255, 255).roundedRect(M, boxY, lg.boxW, lg.boxH, 2, 2, 'F');
+      doc.addImage(logo.dataUrl, logo.mime.includes('png') ? 'PNG' : 'JPEG', M + 5, boxY + (lg.boxH - lg.h) / 2, lg.w, lg.h, undefined, 'FAST');
+    } catch { /* logo is optional */ }
+  }
+  for (const l of tLines) { text(l, tx, ty, { size: tSize, bold: true, color: '#FFFFFF' }); ty += tSize * 0.42; }
   const nSize = fit(d.client.name, 13, 9);
-  text(doc.setFontSize(nSize).getTextWidth(clean(d.client.name)) > titleW ? doc.splitTextToSize(clean(d.client.name), titleW)[0] : d.client.name, M, ty + 5, { size: nSize, color: '#FFFFFF' });
-  text(d.period_label, M, ty + 12.5, { size: 11, color: '#FFFFFF' });
+  text(doc.setFontSize(nSize).getTextWidth(clean(d.client.name)) > titleW ? doc.splitTextToSize(clean(d.client.name), titleW)[0] : d.client.name, tx, ty + 5, { size: nSize, color: '#FFFFFF' });
+  text(d.period_label, tx, ty + 12.5, { size: 11, color: '#FFFFFF' });
   y = 58;
 
   // Score
