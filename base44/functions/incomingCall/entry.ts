@@ -69,7 +69,9 @@ Deno.serve(async (req) => {
       action = "incoming";                 // same pop-up and log as the old phone system
     } else {
       const norm = (n) => { let d = String(n).replace(/\D/g, ""); if (d.startsWith("44") && d.length >= 12) d = "0" + d.slice(2); return d; };
-      const clients = await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => []);
+      const clients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => [])) as any[])
+      // Archived clients last, so a number shared with an archived duplicate matches the live record.
+      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
       const matched = clients.find((c) => [c.phone, c.mobile, c.home_phone, c.caller_id].some((f) => f && norm(f) === norm(number)));
       const missed = event === "missed";
       await base44.asServiceRole.entities.ClientCommsLog.create({
@@ -156,7 +158,9 @@ Deno.serve(async (req) => {
     const durationSecs = parseInt(dur, 10) || 0;
 
     try {
-      const clients = await base44.asServiceRole.entities.Client.list('company_name', 10000);
+      const clients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000)) as any[])
+      // Archived clients last, so a number shared with an archived duplicate matches the live record.
+      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
       const contacts = await base44.asServiceRole.entities.ClientContact.list('created_date', 10000);
 
       let matched = clients.find(c =>
@@ -268,7 +272,9 @@ Deno.serve(async (req) => {
     // Log to ClientCommsLog server-side using service role (no auth dependency)
     try {
       const normFrom = normalizePhone(from);
-      const clients = await base44.asServiceRole.entities.Client.list('company_name', 10000);
+      const clients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000)) as any[])
+      // Archived clients last, so a number shared with an archived duplicate matches the live record.
+      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
       const matched = clients.find(c =>
         [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normFrom)
       );

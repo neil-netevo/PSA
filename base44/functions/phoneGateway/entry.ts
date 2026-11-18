@@ -72,7 +72,9 @@ Deno.serve(async (req) => {
     const norm = (n: string) => { let d = String(n || '').replace(/\D/g, ''); if (d.startsWith('44') && d.length >= 12) d = '0' + d.slice(2); return d; };
     let client: any = body.client_id ? await base44.asServiceRole.entities.Client.get(body.client_id).catch(() => null) : null;
     if (!client) {
-      const all = await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => []);
+      const all = ((await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => [])) as any[])
+      // Archived clients last, so a number shared with an archived duplicate matches the live record.
+      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
       client = all.find((c: any) => [c.phone, c.mobile, c.home_phone, c.caller_id].some((f) => f && norm(f) === norm(number))) || null;
     }
     await base44.asServiceRole.entities.ClientCommsLog.create({

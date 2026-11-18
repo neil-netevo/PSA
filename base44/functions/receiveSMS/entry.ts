@@ -60,7 +60,9 @@ async function getOrCreateUnknownClient(base44) {
 async function logSMSToClientComms(base44, from, body, fromNormalized) {
   try {
     const possible = [`0${fromNormalized}`, `+44${fromNormalized}`, `44${fromNormalized}`, fromNormalized];
-    const allClients = await base44.asServiceRole.entities.Client.list();
+    const allClients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000)) as any[])
+      // Archived clients last, so a number shared with an archived duplicate matches the live record.
+      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
     const norm = (p) => {
       if (!p) return "";
       let d = String(p).replace(/\D/g, "");
@@ -193,7 +195,9 @@ async function findClientByPhone(base44, fromNormalized: string) {
     if (d.startsWith("0") && d.length === 11) d = d.slice(1);
     return d;
   };
-  const all = await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => []);
+  const all = ((await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => [])) as any[])
+      // Archived clients last, so a number shared with an archived duplicate matches the live record.
+      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
   return all.find((c) => c.company_name !== 'Unknown Client' &&
     [c.mobile, c.phone, c.home_phone, c.caller_id].some((f) => f && norm(f) === fromNormalized)) || null;
 }

@@ -76,7 +76,9 @@ Deno.serve(async (req) => {
     const durStr = `${mins}m ${secs}s`;
 
     try {
-      const clients = await base44.asServiceRole.entities.Client.list('company_name', 2000);
+      const clients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000)) as any[])
+      // Archived clients last, so a number shared with an archived duplicate matches the live record.
+      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
       const contacts = await base44.asServiceRole.entities.ClientContact.list('created_date', 2000);
 
       let matched = clients.find(c =>
