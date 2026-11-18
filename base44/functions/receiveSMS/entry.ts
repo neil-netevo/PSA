@@ -216,7 +216,7 @@ async function logVoicemailAlert(base44, from: string, body: string, fromNormali
   const summary = `Voicemail from ${who}${matched ? ` (${from})` : ''}${received ? ` at ${received}` : ''}${duration ? `, ${duration} sec` : ''}.`;
   const how = listen ? ` Call ${listen} from the business mobile to listen.` : ' Listen on the business mobile.';
 
-  await base44.asServiceRole.entities.ClientCommsLog.create({
+  const log = await base44.asServiceRole.entities.ClientCommsLog.create({
     client_id: client.id, channel: 'Voicemail', direction: 'Inbound',
     subject: `Voicemail from ${who}`, body: summary + how + `\n\n${body}`,
     sent_at: new Date().toISOString(), contact_name: from,
@@ -227,7 +227,7 @@ async function logVoicemailAlert(base44, from: string, body: string, fromNormali
   if (ticket) {
     await base44.asServiceRole.entities.TicketNote.create({
       ticket_id: ticket.id, note_type: 'voicemail', is_public: false, send_notification: 'none',
-      author_name: `${from} (Voicemail)`, recipient_name: '', content: escapeHtml(summary + how),
+      author_name: `${from} (Voicemail)`, recipient_name: '', content: escapeHtml(summary + how), alert_log_id: log.id,
     }).catch(() => {});
   }
   const users = await base44.asServiceRole.entities.User.list().catch(() => []);

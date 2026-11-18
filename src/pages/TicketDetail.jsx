@@ -1217,7 +1217,10 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                         </button>
                       </div>
                       <NoteBody content={note.content} isRichText={note.is_rich_text} />
-                      {note.note_type === "voicemail" && !note.comms_log_id && <VoicemailListenButton text={note.content} />}
+                      {note.note_type === "voicemail" && !note.comms_log_id && (
+                        <VoicemailListenButton text={note.content} noteId={note.id} clearedAt={note.voicemail_cleared_at} clearedBy={note.voicemail_cleared_by}
+                          onChange={(patch) => setNotes(prev => prev.map(n => n.id === note.id ? { ...n, ...patch } : n))} />
+                      )}
                       {note.note_type === "voicemail" && note.comms_log_id && (
                         <VoicemailPlayer noteId={note.id}
                           transcriptStatus={/\((Transcript not available|Transcribing)/.test(note.content || "") ? "failed" : "done"}

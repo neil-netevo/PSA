@@ -108,6 +108,15 @@
       "title": "Transcript status",
       "enum": ["pending", "done", "failed", "skipped"]
     },
+    "voicemail_cleared_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Voicemail cleared at"
+    },
+    "voicemail_cleared_by": {
+      "type": "string",
+      "title": "Voicemail cleared by"
+    },
     "transcript_error": {
       "type": "string",
       "title": "Transcript error"

@@ -6,6 +6,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 //   add         { client_id?, ticket_id?, file_uri, file_name, caller?, received_at?, note? }
 //   play        { log_id } | { note_id }   → short-lived signed URL for the audio
 //   transcribe  { log_id }                 → retry the transcript
+//   clear       { log_id } | { note_id }, undo?  → mark a network voicemail as listened to/cleared
+//               (the comms entry and its ticket note together), which hides the Listen button
 
 const STAFF = ['admin', 'manager', 'technician', 'billing', 'sales'];
 const AUDIO = /\.(mp3|wav|m4a|mp4|ogg|oga|opus|flac|aac|amr|webm|mpga)$/i;
@@ -96,6 +98,27 @@ Deno.serve(async (req) => {
     const t = await transcribe(b, log);
     const done = await applyTranscript(b, { ...log, contact_name: caller || clientName(client) }, t);
     return Response.json({ success: true, log_id: log.id, transcript_status: done.transcript_status, transcript_error: done.transcript_error || null });
+  }
+
+  if (action === 'clear') {
+    let log: any = null, note: any = null;
+    if (body.note_id) {
+      note = await b.asServiceRole.entities.TicketNote.get(body.note_id).catch(() => null);
+      if (!note || note.note_type !== 'voicemail') return Response.json({ success: false, error: 'Voicemail note not found.' });
+      if (note.alert_log_id) log = await b.asServiceRole.entities.ClientCommsLog.get(note.alert_log_id).catch(() => null);
+    } else if (body.log_id) {
+      log = await b.asServiceRole.entities.ClientCommsLog.get(body.log_id).catch(() => null);
+      if (!log || log.channel !== 'Voicemail') return Response.json({ success: false, error: 'Voicemail not found.' });
+    }
+    if (!log && !note) return Response.json({ success: false, error: 'Voicemail not found.' });
+    const patch = body.undo
+      ? { voicemail_cleared_at: null, voicemail_cleared_by: null }
+      : { voicemail_cleared_at: new Date().toISOString(), voicemail_cleared_by: user.full_name || user.email };
+    const notes = log ? await b.asServiceRole.entities.TicketNote.filter({ alert_log_id: log.id }).catch(() => []) : [];
+    if (note && !notes.some((n: any) => n.id === note.id)) notes.push(note);
+    if (log) await b.asServiceRole.entities.ClientCommsLog.update(log.id, patch);
+    for (const n of notes) await b.asServiceRole.entities.TicketNote.update(n.id, patch).catch(() => {});
+    return Response.json({ success: true, ...patch });
   }
 
   if (action === 'play' || action === 'transcribe') {

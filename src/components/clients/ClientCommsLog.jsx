@@ -490,7 +490,10 @@ export default function ClientCommsLogTab({ clientId, client }) {
                         )}
                       </div>
                     )}
-                    {log.channel === "Voicemail" && !log.voicemail_file_uri && <VoicemailListenButton text={log.body} />}
+                    {log.channel === "Voicemail" && !log.voicemail_file_uri && (
+                      <VoicemailListenButton text={log.body} logId={log.id} clearedAt={log.voicemail_cleared_at} clearedBy={log.voicemail_cleared_by}
+                        onChange={(patch) => setLogs(prev => prev.map(l => l.id === log.id ? { ...l, ...patch } : l))} />
+                    )}
                     {log.voicemail_file_uri && (
                       <VoicemailPlayer logId={log.id} transcriptStatus={log.transcript_status}
                         onTranscribed={(text) => setLogs(prev => prev.map(l => l.id === log.id ? { ...l, transcript: text, transcript_status: "done", body: text } : l))} />

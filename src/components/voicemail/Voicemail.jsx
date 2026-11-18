@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, PhoneCall, PlayCircle, RefreshCw, Upload, Voicemail as VoicemailIcon } from "lucide-react";
+import { CheckCircle2, Loader2, PhoneCall, Undo2, PlayCircle, RefreshCw, Upload, Voicemail as VoicemailIcon } from "lucide-react";
 import { startCall } from "@/lib/clickToCall";
 
 // Voicemails added by hand: an "Add voicemail" button + dialog for clients and tickets, and a
@@ -122,15 +122,52 @@ export function AddVoicemailButton({ clientId, client, ticketId, onAdded, classN
 // on the business mobile. Renders nothing when the text has no such code.
 export const listenCode = (text) => String(text || "").match(/\bcall\s+(\d{3,6})\b/i)?.[1] || null;
 
-export function VoicemailListenButton({ text }) {
+// Once the message has been heard and deleted on the phone, "Mark cleared" hides Listen (on the
+// comms entry and its ticket note together); Undo brings it back.
+export function VoicemailListenButton({ text, logId, noteId, clearedAt, clearedBy, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const code = listenCode(text);
   if (!code) return null;
+
+  const setCleared = async (undo) => {
+    setBusy(true); setError("");
+    try {
+      const r = await base44.functions.invoke("voicemail", { action: "clear", log_id: logId, note_id: noteId, undo });
+      if (!r.data?.success) throw new Error(r.data?.error || "Couldn't update the voicemail");
+      onChange?.({ voicemail_cleared_at: r.data.voicemail_cleared_at, voicemail_cleared_by: r.data.voicemail_cleared_by });
+    } catch (e) { setError(errMsg(e)); }
+    finally { setBusy(false); }
+  };
+
+  if (clearedAt) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
+          Cleared{clearedBy ? ` by ${clearedBy}` : ""}, {new Date(clearedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+        <button type="button" onClick={() => setCleared(true)} disabled={busy} className="inline-flex items-center gap-1 hover:text-foreground">
+          {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Undo2 className="h-3 w-3" />} Undo
+        </button>
+        {error && <span className="text-red-600 dark:text-red-400">{error}</span>}
+      </div>
+    );
+  }
   return (
-    <button type="button" onClick={() => startCall(code, { voicemail: true })}
-      title="Rings the voicemail service from the business mobile. Pick up the mobile to listen."
-      className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 hover:text-rose-900 bg-rose-50 border border-rose-200 rounded-md px-2.5 py-1 hover:bg-rose-100 transition-colors mt-2 dark:bg-rose-900/20 dark:border-rose-700/40 dark:text-rose-300">
-      <PhoneCall className="h-3.5 w-3.5" /> Listen (call {code})
-    </button>
+    <div className="flex flex-wrap items-center gap-2 mt-2">
+      <button type="button" onClick={() => startCall(code, { voicemail: true })}
+        title="Rings the voicemail service from the business mobile. Pick up the mobile to listen."
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 hover:text-rose-900 bg-rose-50 border border-rose-200 rounded-md px-2.5 py-1 hover:bg-rose-100 transition-colors dark:bg-rose-900/20 dark:border-rose-700/40 dark:text-rose-300">
+        <PhoneCall className="h-3.5 w-3.5" /> Listen (call {code})
+      </button>
+      {(logId || noteId) && (
+        <button type="button" onClick={() => setCleared(false)} disabled={busy}
+          title="Heard it and deleted it on the phone: hide the Listen button"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />} Mark cleared
+        </button>
+      )}
+      {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
+    </div>
   );
 }
 

@@ -68,6 +68,19 @@
       "type": "string",
       "title": "Send Error"
     },
+    "alert_log_id": {
+      "type": "string",
+      "title": "Voicemail alert comms log entry"
+    },
+    "voicemail_cleared_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Voicemail cleared at"
+    },
+    "voicemail_cleared_by": {
+      "type": "string",
+      "title": "Voicemail cleared by"
+    },
     "comms_log_id": {
       "type": "string",
       "title": "Comms log entry"
