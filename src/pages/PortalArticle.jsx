@@ -21,7 +21,10 @@ export default function PortalArticle() {
     if (!a || a.draft) return;
     const v = view.current;
     const token = new URLSearchParams(window.location.search).get("t") || "";
-    const ref = document.referrer ? new URL(document.referrer).hostname : "";
+    // Where the reader came from: ?s=facebook / linkedin on our own links, else the referring site.
+    const host = (() => { try { return document.referrer ? new URL(document.referrer).hostname : ""; } catch { return ""; } })();
+    const src = new URLSearchParams(window.location.search).get("s")
+      || (/facebook\.|fb\.com/.test(host) ? "facebook" : /linkedin\.|lnkd\.in/.test(host) ? "linkedin" : host.replace(/^www\./, ""));
     const tick = () => { if (v.visible) v.active += Date.now() - v.last; v.last = Date.now(); };
     const onScroll = () => {
       const el = document.documentElement;
@@ -30,7 +33,7 @@ export default function PortalArticle() {
     };
     const send = (beacon) => {
       tick();
-      const body = JSON.stringify({ post_id: a.id, t: token, seconds: Math.round(v.active / 1000), scroll: v.scroll, view_id: v.id, ref });
+      const body = JSON.stringify({ post_id: a.id, t: token, seconds: Math.round(v.active / 1000), scroll: v.scroll, view_id: v.id, src });
       if (beacon && navigator.sendBeacon) { navigator.sendBeacon("/functions/campaignTrack", new Blob([body], { type: "application/json" })); return; }
       fetch("/functions/campaignTrack", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true })
         .then(r => r.json()).then(d => { if (d?.view_id) v.id = d.view_id; }).catch(() => {});

@@ -134,6 +134,10 @@
       "type": "string",
       "title": "Last Sent",
       "format": "date-time"
+    },
+    "social": {
+      "type": "object",
+      "title": "Social posts and stats"
     }
   },
   "required": [

@@ -1,0 +1,81 @@
+{
+  "name": "SocialAccount",
+  "type": "object",
+  "properties": {
+    "platform": {
+      "type": "string",
+      "title": "Platform",
+      "enum": [
+        "facebook",
+        "linkedin"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "title": "Page name"
+    },
+    "page_id": {
+      "type": "string",
+      "title": "Page ID"
+    },
+    "picture_url": {
+      "type": "string",
+      "title": "Picture"
+    },
+    "link": {
+      "type": "string",
+      "title": "Page link"
+    },
+    "token_enc": {
+      "type": "string",
+      "title": "Access token (encrypted)"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status"
+    },
+    "is_default": {
+      "type": "boolean",
+      "title": "Default page"
+    },
+    "connected_by": {
+      "type": "string",
+      "title": "Connected By"
+    },
+    "connected_at": {
+      "type": "string",
+      "title": "Connected At",
+      "format": "date-time"
+    },
+    "last_error": {
+      "type": "string",
+      "title": "Last error"
+    }
+  },
+  "required": [
+    "platform",
+    "page_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

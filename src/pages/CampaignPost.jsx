@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, Save, Send, CheckCircle2, MessageSquare, Wand2, Loader2, Copy, ExternalLink, FlaskConical, Archive, Undo2, Download, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Save, Send, CheckCircle2, MessageSquare, Wand2, Loader2, ExternalLink, FlaskConical, Archive, Undo2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ImageMaker from "@/components/campaigns/ImageMaker";
 import SendCampaignModal from "@/components/campaigns/SendCampaignModal";
+import SocialPublish, { ArticleReads } from "@/components/campaigns/SocialPublish";
 
 export const POST_STATUS = {
   draft: { label: "Draft", cls: "bg-muted text-muted-foreground border-border" },
@@ -102,7 +103,6 @@ export default function CampaignPost() {
     setTemplates(t); setShowSend(true);
   };
 
-  const copy = (text) => { navigator.clipboard?.writeText(text || ""); flash("Copied."); };
 
   if (!post || !draft) return <div className="p-6 text-muted-foreground">{post === undefined ? "Post not found." : "Loading…"}</div>;
 
@@ -206,12 +206,7 @@ export default function CampaignPost() {
                 <div className="space-y-2">
                   <Label right={<span className={`text-[11px] ${li && text.length > 3000 ? "text-red-600" : "text-muted-foreground"}`}>{text.length}{li ? "/3000" : ""}</span>}>{li ? "LinkedIn post" : "Facebook post"}</Label>
                   <Textarea value={text} disabled={locked} onChange={v => set(tab, v)} rows={12} />
-                  <div className="flex gap-2 flex-wrap">
-                    <Button size="sm" variant="outline" className="gap-1.5" onClick={() => copy(text + (articleLink && post.article_published ? `\n\n${window.location.origin.replace("psa.", "portal.")}${articleLink}` : ""))}><Copy className="h-3.5 w-3.5" /> Copy text{articleLink && post.article_published ? " and link" : ""}</Button>
-                    {img && <a href={img} download target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="gap-1.5"><Download className="h-3.5 w-3.5" /> Image</Button></a>}
-                    <a href={li ? "https://www.linkedin.com/company/" : "https://business.facebook.com/latest/composer"} target="_blank" rel="noreferrer"><Button size="sm" variant="ghost" className="gap-1.5"><ExternalLink className="h-3.5 w-3.5" /> Open {li ? "LinkedIn" : "Facebook"}</Button></a>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">Automatic posting to your pages comes in phase 3. For now, copy the text and image and post them yourself.</p>
+                  <SocialPublish network={li ? "linkedin" : "facebook"} post={post} text={text} image={img} dirty={dirty} onChanged={load} />
                 </div>
                 <div>
                   <Label>Preview</Label>
@@ -230,6 +225,7 @@ export default function CampaignPost() {
                 <div><Label>Article title</Label><Input value={article.title || ""} disabled={locked} onChange={e => setIn("article", "title", e.target.value)} /></div>
                 <div><Label>Article (HTML)</Label><Textarea value={article.body_html} disabled={locked} onChange={v => setIn("article", "body_html", v)} rows={20} mono /></div>
                 <p className="text-[11px] text-muted-foreground">The article goes live on the portal when the post is approved. The email button links to it, and reads are tracked per client. Clear the text to send people to your own link instead.</p>
+                <ArticleReads postId={post.id} />
                 {articleLink && <a href={articleLink} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline inline-flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Open {post.article_published ? "on the portal" : "preview"}</a>}
               </div>
               <div>

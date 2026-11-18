@@ -21,7 +21,7 @@ async function recordRead(req: Request) {
   const ev = {
     type: 'read', post_id: post.id, send_id: send?.id || null, client_id: send?.client_id || null, template_id: send?.template_id || null,
     at: new Date().toISOString(), read_seconds: seconds, scroll_pct: scroll,
-    referrer: String(b.ref || '').slice(0, 40), user_agent: (req.headers.get('user-agent') || '').slice(0, 300),
+    referrer: String(b.src || b.ref || '').toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 40), user_agent: (req.headers.get('user-agent') || '').slice(0, 300),
   };
   // One read event per page view: the page sends an id and we update it as they keep reading.
   if (b.view_id && /^[a-f0-9]{24}$/.test(b.view_id)) {

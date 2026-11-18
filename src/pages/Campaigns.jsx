@@ -9,6 +9,7 @@ import SendCampaignModal from "@/components/campaigns/SendCampaignModal";
 import AudienceModal from "@/components/campaigns/AudienceModal";
 import IdeasTab from "@/components/campaigns/IdeasTab";
 import PostsTab from "@/components/campaigns/PostsTab";
+import SocialTab from "@/components/campaigns/SocialTab";
 import { pct } from "@/lib/marketingConsent";
 
 const STATUS_COLORS = {
@@ -165,7 +166,7 @@ export default function Campaigns() {
       )}
 
       <div className="flex border-b border-border gap-0 overflow-x-auto">
-        {[["results", "Results"], ["ideas", "Ideas"], ["posts", "Posts"], ["templates", "Templates"], ["audiences", "Audiences"], ["history", "Send History"]].map(([k, l]) => (
+        {[["results", "Results"], ["ideas", "Ideas"], ["posts", "Posts"], ["social", "Social"], ["templates", "Templates"], ["audiences", "Audiences"], ["history", "Send History"]].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-4 py-2.5 text-sm border-b-2 transition-colors font-medium whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {l}
@@ -231,6 +232,7 @@ export default function Campaigns() {
 
       {!loading && tab === "ideas" && <IdeasTab audiences={audiences} />}
       {!loading && tab === "posts" && <PostsTab />}
+      {!loading && tab === "social" && <SocialTab />}
 
       {/* Templates */}
       {!loading && tab === "templates" && (

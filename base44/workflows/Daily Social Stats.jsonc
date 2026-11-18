@@ -1,0 +1,18 @@
+{
+  "name": "Daily Social Stats",
+  "description": "Every day at 7am, refresh reach, reactions, comments and shares for Facebook posts from the last 90 days, and mark scheduled posts that have gone out.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled", "events": [], "schedule_mode": "recurring", "cron_expression": "0 7 * * *",
+      "one_time_date": null, "timezone": "Europe/London", "interval_value": null, "interval_unit": null,
+      "interval_anchor": null, "ends_type": "never", "ends_on_date": null, "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": { "dsl": "1.0.0", "name": "daily_social_stats", "version": "1.0", "namespace": "base44" },
+    "do": [
+      { "run_function": { "call": "invoke_backend_function", "with": { "function_name": "publishSocialPost", "args": { "action": "refresh_stats" } }, "then": "end" } }
+    ]
+  }
+}
