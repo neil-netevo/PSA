@@ -47,6 +47,8 @@ import TicketAppointments from "@/components/tickets/TicketAppointments";
 import TicketSectionNav from "@/components/tickets/TicketSectionNav";
 import { fetchAllClients } from "@/lib/fetchAllClients";
 import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
+import { AddVoicemailButton, VoicemailPlayer } from "@/components/voicemail/Voicemail";
+import { Voicemail as VoicemailIcon } from "lucide-react";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -84,6 +86,7 @@ const TYPE_CONFIG = {
   sms_reply: { label: "SMS Reply",    icon: MessageSquare, color: "text-green-500",  bg: "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-700/30",     badge: "bg-green-100 text-green-700 dark:bg-green-600/30 dark:text-green-300" },
   email:     { label: "Email",        icon: MailIcon,      color: "text-purple-500", bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-700/30", badge: "bg-purple-100 text-purple-700 dark:bg-purple-600/30 dark:text-purple-300" },
   workflow:  { label: "Workflow",     icon: CheckCircle,   color: "text-teal-500",   bg: "bg-teal-50 border-teal-200 dark:bg-teal-900/20 dark:border-teal-700/30",         badge: "bg-teal-100 text-teal-700 dark:bg-teal-600/30 dark:text-teal-300" },
+  voicemail: { label: "Voicemail",    icon: VoicemailIcon, color: "text-rose-500",   bg: "bg-rose-50 border-rose-200 dark:bg-rose-900/20 dark:border-rose-700/30",         badge: "bg-rose-100 text-rose-700 dark:bg-rose-600/30 dark:text-rose-300" },
   parts_approval: { label: "Parts Approval", icon: ShoppingCart, color: "text-orange-500", bg: "bg-orange-50 border-orange-200 dark:bg-orange-900/20 dark:border-orange-700/30", badge: "bg-orange-100 text-orange-700 dark:bg-orange-600/30 dark:text-orange-300" },
 };
 
@@ -1003,6 +1006,10 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
               </button>
             );
           })}
+          <div className="ml-auto flex items-center pr-2">
+            <AddVoicemailButton ticketId={ticketId} clientId={ticket?.client_id} client={client} className="h-7 text-xs"
+              onAdded={() => base44.entities.TicketNote.filter({ ticket_id: ticketId }, "-created_date").then(n => { setNotes(n); if (onNotesCountChange) onNotesCountChange(n.length); })} />
+          </div>
         </div>
         <div className="p-3 space-y-2">
           {/* Workflow stage selector - available on all tabs */}
@@ -1150,6 +1157,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
           { key: "sms_reply", label: "SMS Reply" },
           { key: "email", label: "Email" },
           { key: "call", label: "Call" },
+          { key: "voicemail", label: "Voicemail" },
           { key: "workflow", label: "Workflow" },
         ];
         const counts = notes.reduce((acc, n) => { const dt = getDisplayType(n); acc[dt] = (acc[dt] || 0) + 1; return acc; }, {});
@@ -1209,6 +1217,11 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                         </button>
                       </div>
                       <NoteBody content={note.content} isRichText={note.is_rich_text} />
+                      {note.note_type === "voicemail" && note.comms_log_id && (
+                        <VoicemailPlayer noteId={note.id}
+                          transcriptStatus={/\((Transcript not available|Transcribing)/.test(note.content || "") ? "failed" : "done"}
+                          onTranscribed={() => base44.entities.TicketNote.get(note.id).then(fresh => setNotes(prev => prev.map(n => n.id === note.id ? fresh : n))).catch(() => {})} />
+                      )}
                     </div>
                   );
                 })}

@@ -23,6 +23,7 @@
         "Phone Call",
         "Letter",
         "In Person",
+        "Voicemail",
         "Other"
       ]
     },
@@ -89,6 +90,27 @@
     "extension": {
       "type": "string",
       "title": "Extension"
+    },
+    "voicemail_file_uri": {
+      "type": "string",
+      "title": "Voicemail audio (private file)"
+    },
+    "voicemail_file_name": {
+      "type": "string",
+      "title": "Voicemail file name"
+    },
+    "transcript": {
+      "type": "string",
+      "title": "Transcript"
+    },
+    "transcript_status": {
+      "type": "string",
+      "title": "Transcript status",
+      "enum": ["pending", "done", "failed", "skipped"]
+    },
+    "transcript_error": {
+      "type": "string",
+      "title": "Transcript error"
     }
   },
   "required": [

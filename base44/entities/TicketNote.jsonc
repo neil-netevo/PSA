@@ -18,7 +18,8 @@
         "public",
         "sms",
         "email",
-        "call"
+        "call",
+        "voicemail"
       ],
       "default": "private"
     },
@@ -66,6 +67,10 @@
     "send_error": {
       "type": "string",
       "title": "Send Error"
+    },
+    "comms_log_id": {
+      "type": "string",
+      "title": "Comms log entry"
     },
     "syncro_comment_id": {
       "type": "string",

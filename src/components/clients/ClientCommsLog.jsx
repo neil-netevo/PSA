@@ -8,6 +8,8 @@ import EmailAttachments from "@/components/shared/EmailAttachments";
 import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
+import { AddVoicemailButton, VoicemailPlayer } from "@/components/voicemail/Voicemail";
+import { Voicemail as VoicemailIcon } from "lucide-react";
 
 const CHANNEL_ICONS = {
   Email: Mail,
@@ -15,6 +17,7 @@ const CHANNEL_ICONS = {
   "Phone Call": Phone,
   Letter: FileText,
   "In Person": Users,
+  Voicemail: VoicemailIcon,
   Other: FileText,
 };
 
@@ -24,6 +27,7 @@ const CHANNEL_COLORS = {
   "Phone Call": "text-orange-600 bg-orange-50 border-orange-200",
   Letter: "text-purple-600 bg-purple-50 border-purple-200",
   "In Person": "text-teal-600 bg-teal-50 border-teal-200",
+  Voicemail: "text-rose-600 bg-rose-50 border-rose-200",
   Other: "text-slate-600 bg-slate-50 border-slate-200",
 };
 
@@ -405,7 +409,7 @@ export default function ClientCommsLogTab({ clientId, client }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
-          {["All", "Email", "SMS", "Phone Call", "Letter", "In Person", "Other"].map(ch => (
+          {["All", "Email", "SMS", "Phone Call", "Voicemail", "Letter", "In Person", "Other"].map(ch => (
             <button key={ch} onClick={() => setChannelFilter(ch)}
               className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${channelFilter === ch ? "bg-blue-600 text-white border-blue-600" : "bg-background text-muted-foreground border-border hover:border-blue-300 hover:text-blue-600"}`}>
               {ch}
@@ -419,6 +423,7 @@ export default function ClientCommsLogTab({ clientId, client }) {
               {bulkDeleting ? "Deleting..." : "Delete All"}
             </Button>
           )}
+          <AddVoicemailButton clientId={clientId} client={client} onAdded={() => load()} />
           <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1" onClick={() => setShowForm(true)}>
             <Plus className="h-3.5 w-3.5" /> Log Communication
           </Button>
@@ -484,6 +489,13 @@ export default function ClientCommsLogTab({ clientId, client }) {
                           </button>
                         )}
                       </div>
+                    )}
+                    {log.voicemail_file_uri && (
+                      <VoicemailPlayer logId={log.id} transcriptStatus={log.transcript_status}
+                        onTranscribed={(text) => setLogs(prev => prev.map(l => l.id === log.id ? { ...l, transcript: text, transcript_status: "done", body: text } : l))} />
+                    )}
+                    {log.voicemail_file_uri && log.transcript_status === "failed" && log.transcript_error && (
+                      <p className="text-xs text-amber-600 mt-1">Not transcribed: {log.transcript_error}</p>
                     )}
                     {log.sent_by && <p className="text-xs text-muted-foreground mt-1">By: {log.sent_by}</p>}
                     {(log.recording_url || log.call_duration > 0) && (
