@@ -1,0 +1,88 @@
+{
+  "name": "CampaignEvent",
+  "type": "object",
+  "properties": {
+    "send_id": {
+      "type": "string",
+      "title": "Campaign Send"
+    },
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "template_id": {
+      "type": "string",
+      "title": "Template"
+    },
+    "type": {
+      "type": "string",
+      "title": "Type",
+      "enum": [
+        "open",
+        "click",
+        "unsubscribe",
+        "opt_in",
+        "bounce",
+        "complaint",
+        "delivered"
+      ]
+    },
+    "url": {
+      "type": "string",
+      "title": "Link"
+    },
+    "at": {
+      "type": "string",
+      "title": "At",
+      "format": "date-time"
+    },
+    "user_agent": {
+      "type": "string",
+      "title": "User Agent"
+    },
+    "ip": {
+      "type": "string",
+      "title": "IP Address"
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager"
+        ]
+      }
+    }
+  }
+}

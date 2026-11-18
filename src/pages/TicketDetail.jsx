@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { vatFor, lineRate } from "@/lib/vat";
-import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import ReactMarkdown from "react-markdown";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
   ArrowLeft, User, Phone, Mail, MapPin, FileText, Minus,
@@ -12,7 +11,7 @@ import {
   AlertTriangle, Clock, Save, Loader2, Zap, ChevronRight, ChevronDown,
   CheckCircle, Circle, Info, ClipboardList, AlertCircle,
   Lock, MessageSquare, Mail as MailIcon, Send, Trash2, Pencil,
-  Hash, Calendar, Package, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, GripVertical, PackageCheck, Bell, ChevronLeft, LayoutGrid, ShoppingCart
+  Hash, ExternalLink, Monitor, Plus, RefreshCw, PauseCircle, Paperclip, X, PackageCheck, ChevronLeft, LayoutGrid, ShoppingCart
 } from "lucide-react";
 import TicketPrintMenu from "@/components/tickets/TicketPrintMenu";
 import AssetPickerField from "@/components/tickets/AssetPickerField";
@@ -47,6 +46,7 @@ import LinkedTicketsSection from "@/components/tickets/LinkedTicketsSection";
 import TicketAppointments from "@/components/tickets/TicketAppointments";
 import TicketSectionNav from "@/components/tickets/TicketSectionNav";
 import { fetchAllClients } from "@/lib/fetchAllClients";
+import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
 
@@ -653,7 +653,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState("");
   const [noteType, setNoteType] = useState("private");
-  const [recipient, setRecipient] = useState({ name: "", address: "" });
+  const [recipients, setRecipients] = useState([]);
   const [emailSubject, setEmailSubject] = useState("");
   const [contacts, setContacts] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -672,7 +672,6 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   const [workflowCommMethod, setWorkflowCommMethod] = useState(""); // "sms" or "email"
   const [noteFilter, setNoteFilter] = useState("all");
   const [approvalChannel, setApprovalChannel] = useState("sms");
-  const [manualRecipient, setManualRecipient] = useState(false);
 
   const handleImageUpload = async (file) => {
     if (!file) return;
@@ -737,14 +736,14 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
   useEffect(() => {
     if (client?.id) base44.entities.ClientContact.filter({ client_id: client.id }).then(setContacts).catch(() => {});
     if (noteType === "sms" && client) {
-      setRecipient({ name: client.company_name, address: client.mobile || client.phone || "" });
+      setRecipients([client.mobile || client.phone].filter(Boolean));
       setContent(prev => ensureTicketRefPrefix(prev));
     } else if (noteType === "email" && client) {
-      setRecipient({ name: client.company_name, address: client.email || "" });
+      setRecipients([client.email].filter(Boolean));
       setEmailSubject(`Ticket Ref #${ticket?.ticket_number || ""}: ${ticket?.title || ""}`);
       setContent(prev => ensureTicketRefPrefix(prev));
     } else if (noteType === "parts_approval" && client) {
-      setRecipient({ name: client.company_name, address: approvalChannel === "email" ? (client.email || "") : (client.mobile || client.phone || "") });
+      setRecipients([approvalChannel === "email" ? client.email : (client.mobile || client.phone)].filter(Boolean));
       // Pre-fill parts approval message from ticket parts
       const parts = ticket?.parts || [];
       const total = parts.reduce((s, p) => s + (parseFloat(p.qty) || 1) * (parseFloat(p.unit_price) || 0), 0);
@@ -912,7 +911,13 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
       c.email ? { label: `${c.first_name} ${c.last_name} (${c.email})`, address: c.email, type: "email" } : null,
     ]).filter(Boolean),
   ];
-  const recipientOptions = allRecipientOptions.filter(o => o.type === noteType || (noteType === "parts_approval" && o.type === approvalChannel));
+  const isRecipientNote = noteType === "sms" || noteType === "email" || noteType === "parts_approval";
+  const recipientChannel = (noteType === "sms" || (noteType === "parts_approval" && approvalChannel === "sms")) ? "sms" : "email";
+  // "Acme Ltd, Jane Smith, 07700 900123" — a name where we know one, else the address
+  const recipientNames = recipients
+    .map(a => allRecipientOptions.find(o => o.address === a)?.label.split(" (")[0] || a)
+    .join(", ");
+  const recipientList = recipients.join(", ");
 
   const hasContent = content.trim().length > 0 || attachedImages.length > 0;
 
@@ -944,32 +949,32 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
        is_public: storedNoteType !== "private",
        is_rich_text: false,
        author_name: user?.full_name || user?.email || "Unknown",
-       recipient_name: (noteType === "sms" || noteType === "email" || noteType === "parts_approval") ? recipient.name : "",
-       recipient_address: (noteType === "sms" || noteType === "email" || noteType === "parts_approval") ? recipient.address : "",
+       recipient_name: isRecipientNote ? recipientNames : "",
+       recipient_address: isRecipientNote ? recipientList : "",
        send_status: "pending",
        workflow_status: selectedWorkflowStep || undefined,
      };
      const note = await base44.entities.TicketNote.create(noteData);
      
-     if ((noteType === "sms" || (noteType === "parts_approval" && approvalChannel === "sms")) && recipient.address) {
-       const r = await base44.functions.invoke("sendTicketSMS", { to: recipient.address, message: savedContent, ticket_id: ticketId, note_id: note.id })
+     if ((noteType === "sms" || (noteType === "parts_approval" && approvalChannel === "sms")) && recipients.length) {
+       const r = await base44.functions.invoke("sendTicketSMS", { to: recipients, message: savedContent, ticket_id: ticketId, note_id: note.id })
          .catch((e) => ({ data: { error: e?.response?.data?.error || e?.message || "Send failed" } }));
        const smsSt = r.data?.error ? "failed" : r.data?.queued ? "queued" : "sent";
        await base44.entities.TicketNote.update(note.id, { send_status: smsSt, send_error: r.data?.error || (r.data?.queued ? `Quiet hours: will send ${new Date(r.data.send_after).toLocaleString("en-GB")}` : undefined) });
        note.send_status = smsSt;
-       if (r.data?.error) alert(`Text to ${recipient.address} failed: ${r.data.error}`);
+       if (r.data?.error) alert(`Text to ${recipientList} failed: ${r.data.error}`);
        if (noteType === "parts_approval" && !r.data?.error) {
          await base44.entities.Ticket.update(ticketId, { parts_approval_requested: true, parts_approval_requested_date: new Date().toISOString() });
        }
-     } else if ((noteType === "email" || (noteType === "parts_approval" && approvalChannel === "email")) && recipient.address) {
-       const r = await base44.functions.invoke("sendTicketEmail", { to: recipient.address, subject: emailSubject, body: savedContent, ticket_id: ticketId, attachment_urls: attachments.map(a => a.url) })
+     } else if ((noteType === "email" || (noteType === "parts_approval" && approvalChannel === "email")) && recipients.length) {
+       const r = await base44.functions.invoke("sendTicketEmail", { to: recipients, subject: emailSubject, body: savedContent, ticket_id: ticketId, attachment_urls: attachments.map(a => a.url) })
          .catch((e) => ({ data: { error: e?.response?.data?.error || e?.message || "Send failed" } }));
        // Quiet hours: the email is held and sent when they end, not now.
        const st = r.data?.error ? "failed" : r.data?.queued ? "queued" : "sent";
        await base44.entities.TicketNote.update(note.id, { send_status: st, send_error: r.data?.error || (r.data?.queued ? `Quiet hours: will send ${new Date(r.data.send_after).toLocaleString("en-GB")}` : undefined) });
        note.send_status = st;
-       if (r.data?.error) alert(`Email to ${recipient.address} failed: ${r.data.error}`);
-       else if (r.data?.queued) alert(`Quiet hours are on, so this email to ${recipient.address} will be sent at ${new Date(r.data.send_after).toLocaleString("en-GB")}.`);
+       if (r.data?.error) alert(`Email to ${recipientList} failed: ${r.data.error}`);
+       else if (r.data?.queued) alert(`Quiet hours are on, so this email to ${recipientList} will be sent at ${new Date(r.data.send_after).toLocaleString("en-GB")}.`);
        if (noteType === "parts_approval" && !r.data?.error) {
          await base44.entities.Ticket.update(ticketId, { parts_approval_requested: true, parts_approval_requested_date: new Date().toISOString() });
        }
@@ -977,7 +982,6 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
      setContent("");
      setAttachedImages([]);
      setAttachments([]);
-     setManualRecipient(false);
      if (noteType === "workflow") {
      setSelectedWorkflowStep("");
      }
@@ -1035,34 +1039,18 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
             <input value={emailSubject} onChange={e => setEmailSubject(e.target.value)} placeholder="Subject..."
               className="w-full bg-background border border-input text-foreground text-xs rounded-md px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
           )}
-          {(noteType === "sms" || noteType === "email" || noteType === "parts_approval") && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground whitespace-nowrap">To:</span>
-              {recipientOptions.length > 0 && !manualRecipient ? (
-                <select value={recipient.address}
-                  onChange={e => {
-                    if (e.target.value === "__manual__") { setManualRecipient(true); setRecipient({ name: "", address: "" }); return; }
-                    const o = recipientOptions.find(o => o.address === e.target.value);
-                    if (o) setRecipient({ name: o.label.split(" (")[0], address: o.address });
-                  }}
-                  className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5">
-                  <option value="">-- Select recipient --</option>
-                  {recipientOptions.map((o, i) => <option key={i} value={o.address}>{o.label}</option>)}
-                  <option value="__manual__">✎ Enter manually...</option>
-                </select>
-              ) : (
-                <div className="flex-1 flex items-center gap-1">
-                  <input value={recipient.address} onChange={e => setRecipient(r => ({ ...r, address: e.target.value }))}
-                    placeholder={(noteType === "sms" || (noteType === "parts_approval" && approvalChannel === "sms")) ? "Phone number..." : "Email address..."}
-                    className="flex-1 bg-background border border-input text-foreground text-xs rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring" />
-                  {recipientOptions.length > 0 && (
-                    <button type="button" onClick={() => { setManualRecipient(false); setRecipient({ name: "", address: "" }); }}
-                      className="text-xs text-muted-foreground hover:text-foreground whitespace-nowrap px-2 py-1.5 border border-input rounded-md">
-                      Contacts
-                    </button>
-                  )}
-                </div>
-              )}
+          {isRecipientNote && (
+            <div className="flex items-start gap-2">
+              <span className="text-xs text-muted-foreground whitespace-nowrap pt-2.5">To:</span>
+              <MultiRecipientPicker
+                key={recipientChannel}
+                channel={recipientChannel}
+                value={recipients}
+                onChange={setRecipients}
+                client={client}
+                contacts={contacts}
+                compact
+              />
             </div>
           )}
           <textarea ref={textareaRef} value={content} onChange={e => setContent(e.target.value)}
@@ -1138,7 +1126,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </Button>
             <Button size="sm" onClick={send}
-              disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email" || noteType === "parts_approval") && !recipient.address)}
+              disabled={saving || !hasContent || ((noteType === "sms" || noteType === "email" || noteType === "parts_approval") && recipients.length === 0)}
               className={`gap-1.5 text-xs ${noteType === "sms" ? "bg-amber-600 hover:bg-amber-700" : noteType === "email" ? "bg-purple-600 hover:bg-purple-700" : noteType === "public" ? "bg-blue-600 hover:bg-blue-700" : noteType === "workflow" ? "bg-teal-600 hover:bg-teal-700" : noteType === "parts_approval" ? "bg-orange-600 hover:bg-orange-700" : "bg-slate-600 hover:bg-slate-500"}`}>
               <Send className="h-3.5 w-3.5" />
               {saving ? "Saving..." : noteType === "sms" ? "Send SMS" : noteType === "email" ? "Send Email" : noteType === "public" ? "Post Public Note" : noteType === "workflow" ? "Log Workflow" : noteType === "parts_approval" ? (approvalChannel === "email" ? "Send Approval Email" : "Send Approval SMS") : "Add Note"}

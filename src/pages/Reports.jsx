@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { BarChart2, TrendingUp, ShoppingCart, Ticket, DollarSign, LineChart, AlertCircle, Printer } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart as LineChartRecharts, Line } from "recharts";
+import { BarChart2, TrendingUp, Ticket, DollarSign, LineChart, AlertCircle, Printer } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { loadFinancialYearConfig, getFinancialYearRanges, DEFAULT_FY_CONFIG } from "@/lib/financialYear";
 import ReportGenerator from "@/components/reports/ReportGenerator";
 import ManagedClientReport from "@/components/reports/ManagedClientReport";
@@ -220,7 +220,6 @@ export default function Reports() {
             throw err;
           }
         }
-        await new Promise(r => setTimeout(r, 1500));
       }
     } finally {
       setTabLoading(false);
@@ -228,11 +227,10 @@ export default function Reports() {
     }
   };
 
-  // Load overview first, then current tab after overview completes (with a gap to avoid rate limits)
+  // Load overview first, then the current tab
   useEffect(() => {
     loadTab("overview").then(async () => {
       if (tab !== "overview") {
-        await new Promise(r => setTimeout(r, 2000));
         return loadTab(tab);
       }
     });

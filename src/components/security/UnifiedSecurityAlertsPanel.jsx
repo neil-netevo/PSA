@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { ShieldAlert, RefreshCw, Loader2, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, X } from "lucide-react";
+import { ShieldAlert, RefreshCw, Loader2, ChevronDown, ChevronUp, CheckCircle2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const PROVIDER_COLORS = {

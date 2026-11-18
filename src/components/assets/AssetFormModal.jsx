@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
-import { X, Shield, Database, RefreshCw, Eye, Cpu } from "lucide-react";
+import { X } from "lucide-react";
 import RMMDevicePicker from "@/components/assets/RMMDevicePicker";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import AssetCredentials from "@/components/assets/AssetCredentials";

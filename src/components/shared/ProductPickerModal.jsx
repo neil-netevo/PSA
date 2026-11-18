@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { vatFor } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
-import { X, Search, Package, ChevronDown } from "lucide-react";
+import { X, Search, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 

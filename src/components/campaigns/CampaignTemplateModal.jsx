@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { X, Zap, Eye, Code, Plus, Trash2, Link } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ const CAMPAIGN_TYPES = [
   "Repair Review Request",
   "Trial Service Reminder",
   "General Follow-up",
+  "Marketing",
 ];
 
 
@@ -22,6 +23,8 @@ const PLACEHOLDERS = [
   { key: "{{phone}}", desc: "Your phone number" },
   { key: "{{review_link}}", desc: "Google review link" },
   { key: "{{website}}", desc: "Your website URL" },
+  { key: "{{optin_link}}", desc: "Link to opt in to marketing" },
+  { key: "{{unsubscribe_link}}", desc: "Unsubscribe link (added to the footer automatically)" },
 ];
 
 const DEFAULT_SUBJECTS = {
@@ -29,9 +32,13 @@ const DEFAULT_SUBJECTS = {
   "Repair Review Request": "We'd love your feedback — {{our_company}}",
   "Trial Service Reminder": "Your 1-month trial — any questions? — {{our_company}}",
   "General Follow-up": "Checking in from {{our_company}}",
+  "Marketing": "News from {{our_company}}",
 };
 
 const DEFAULT_BODIES = {
+  "Marketing": `<p>Hi {{first_name}},</p>
+<p>Write your message here.</p>
+<p>Kind regards,<br><strong>The {{our_company}} Team</strong><br>{{phone}} | <a href="{{website}}">{{website}}</a></p>`,
   "New Equipment Follow-up": `<p>Hi {{first_name}},</p>
 <p>We hope your new equipment is working perfectly! As part of our service, we offer a <strong>1-month support trial</strong> — so if you experience <em>any</em> issues, just give us a call on <strong>{{phone}}</strong> and we'll sort it out straight away.</p>
 <p>We're always here to help — don't hesitate to get in touch.</p>
@@ -67,6 +74,7 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
     auto_trigger_delay_hours: 0,
     auto_trigger_tags: [],
     is_active: true,
+    is_marketing: true,
     ...template,
   });
   const [saving, setSaving] = useState(false);
@@ -129,6 +137,17 @@ export default function CampaignTemplateModal({ template, onClose, onSave }) {
               </select>
             </div>
           </div>
+
+          <label className="flex items-start gap-2.5 rounded-lg border border-border p-3 cursor-pointer">
+            <input type="checkbox" className="mt-0.5" checked={!!form.is_marketing} onChange={e => set("is_marketing", e.target.checked)} />
+            <span className="text-sm">
+              <span className="font-medium text-foreground">Marketing email</span>
+              <span className="block text-xs text-muted-foreground mt-0.5">
+                Only sent to clients we may market to: opted in, or business clients who haven't unsubscribed.
+                Untick for service messages about a repair or ticket. Every campaign email gets an unsubscribe link and click tracking.
+              </span>
+            </span>
+          </label>
 
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Email Subject *</label>

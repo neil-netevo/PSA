@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
 import { Bell } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import NotificationPanel from "./NotificationPanel";

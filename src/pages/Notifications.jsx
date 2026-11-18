@@ -5,7 +5,7 @@ import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor,
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { format, formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 
 const TYPE_CONFIG = {
   ticket_assigned: { icon: Ticket, color: "text-blue-500", bg: "bg-blue-500/10", label: "Ticket Assigned" },

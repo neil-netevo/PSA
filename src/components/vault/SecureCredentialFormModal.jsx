@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
 import { X, Loader2 } from "lucide-react";

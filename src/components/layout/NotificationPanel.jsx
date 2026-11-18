@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Bell, Check, CheckCheck, Ticket, AlertTriangle, MessageSquare, Monitor, Info, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 
 const TYPE_CONFIG = {

@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from "react";
-import { base44 } from "@/api/base44Client";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { Ticket } from "lucide-react";
 import { fetchAll } from "@/lib/fetchAll";

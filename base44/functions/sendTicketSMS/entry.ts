@@ -33,10 +33,25 @@ Deno.serve(async (req) => {
       derivedClient = await base44.asServiceRole.entities.Client.get(client_id).catch(() => null);
     }
     const derivedPhone = derivedClient?.mobile || derivedClient?.phone;
-    if (!derivedPhone) {
+    // Keep any requested numbers that belong to this client or its contacts
+    // (so a quiet-hours send still reaches every recipient chosen); anything else is dropped.
+    const norm = (n: string) => String(n || '').replace(/\D/g, '').replace(/^44/, '0').replace(/^0+/, '');
+    const allowed = new Set<string>();
+    for (const n of [derivedClient?.mobile, derivedClient?.phone]) if (n) allowed.add(norm(n));
+    if (derivedClient?.id) {
+      const cs = await base44.asServiceRole.entities.ClientContact.filter({ client_id: derivedClient.id }).catch(() => []);
+      for (const c of cs) for (const n of [c?.mobile, c?.phone]) if (n) allowed.add(norm(n));
+    }
+    allowed.delete('');
+    const requested = (Array.isArray(to) ? to : [to]).filter(Boolean).map((x: string) => String(x).trim());
+    const kept = requested.filter((x: string) => allowed.has(norm(x)));
+    if (kept.length) {
+      to = kept;
+    } else if (derivedPhone) {
+      to = derivedPhone;
+    } else {
       return Response.json({ error: 'Could not derive recipient' }, { status: 400 });
     }
-    to = derivedPhone;
   }
 
   const toList = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);

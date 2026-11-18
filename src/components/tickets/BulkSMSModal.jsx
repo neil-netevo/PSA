@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Send, MessageSquare, CheckCircle, AlertCircle, Phone, Loader2 } from "lucide-react";
+import { X, Send, MessageSquare, AlertCircle, Phone, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const PLACEHOLDERS = [

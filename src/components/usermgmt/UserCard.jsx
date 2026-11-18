@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { ChevronDown, ChevronUp, Lock, RotateCcw, CheckSquare, Square, Pencil, Check, X, UserCog, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronUp, Lock, RotateCcw, CheckSquare, Square, Pencil, Check, X, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MODULES, ROLES, ROLE_DEFAULTS } from "@/components/usermgmt/RolePermissionsMatrix";

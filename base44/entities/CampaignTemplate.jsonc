@@ -13,7 +13,8 @@
         "New Equipment Follow-up",
         "Repair Review Request",
         "Trial Service Reminder",
-        "General Follow-up"
+        "General Follow-up",
+        "Marketing"
       ]
     },
     "subject": {
@@ -70,6 +71,11 @@
       "type": "boolean",
       "title": "Active",
       "default": true
+    },
+    "is_marketing": {
+      "type": "boolean",
+      "title": "Marketing email (needs consent)",
+      "default": true
     }
   },
   "required": [
@@ -81,22 +87,37 @@
   "rls": {
     "create": {
       "user_condition": {
-        "role": "admin"
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
       }
     },
     "read": {
       "user_condition": {
-        "role": "admin"
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
       }
     },
     "update": {
       "user_condition": {
-        "role": "admin"
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
       }
     },
     "delete": {
       "user_condition": {
-        "role": "admin"
+        "role": [
+          "admin",
+          "manager"
+        ]
       }
     }
   }

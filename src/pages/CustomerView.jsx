@@ -6,7 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CheckCircle2, Lock, Loader2, AlertCircle, ShieldCheck, PenLine, Download } from "lucide-react";
+import { CheckCircle2, Lock, Loader2, AlertCircle, ShieldCheck, PenLine } from "lucide-react";
 import { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
 import QuotePreviewSection from "@/components/quotes/QuotePreviewSection";
 import QuoteOptionPicker from "@/components/quotes/QuoteOptionPicker";

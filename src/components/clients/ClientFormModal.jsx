@@ -344,13 +344,22 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
           {tab === "marketing" && (
             <div className="p-4 space-y-4">
               <p className="text-xs text-muted-foreground">Communication preferences and GDPR consent.</p>
+              {form.marketing_email_opt_out && (
+                <p className="text-xs rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-800 p-2.5">
+                  This client unsubscribed from marketing emails{form.marketing_opt_out_at ? ` on ${new Date(form.marketing_opt_out_at).toLocaleDateString("en-GB")}` : ""}. Only tick Email Marketing again if they've asked to opt back in.
+                </p>
+              )}
               <div className="grid grid-cols-1 gap-3">
                 {[["sms_opt_in", "SMS", "Client consents to receive SMS messages"],
                   ["email_opt_in", "Email Marketing", "Client consents to receive marketing emails"],
                   ["newsletter_opt_in", "Newsletter", "Client subscribed to newsletter"],
                   ["gdpr_consent", "GDPR Consent", "Client has given GDPR consent"]].map(([k, l, desc]) => (
                   <label key={k} className="flex items-center gap-3 p-3 bg-muted border border-border rounded-lg cursor-pointer hover:bg-accent">
-                    <input type="checkbox" checked={!!form[k]} onChange={e => set(k, e.target.checked)} className="rounded w-4 h-4" />
+                    <input type="checkbox" checked={!!form[k]} onChange={e => {
+                      set(k, e.target.checked);
+                      // Ticking marketing consent again clears an earlier unsubscribe.
+                      if (e.target.checked && (k === "email_opt_in" || k === "newsletter_opt_in")) set("marketing_email_opt_out", false);
+                    }} className="rounded w-4 h-4" />
                     <div>
                       <p className="text-sm text-foreground font-medium">{l}</p>
                       <p className="text-xs text-muted-foreground">{desc}</p>

@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { nlAll, tenantName } from "@/lib/netlock";
 import { useRowHeight } from "@/hooks/useRowHeight";
-import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, AlertTriangle, Link2, Trash2, ExternalLink } from "lucide-react";
+import { Plus, Search, ChevronUp, ChevronDown, Download, Upload, Eye, Pencil, Archive, RotateCcw, Link2, Trash2, ExternalLink } from "lucide-react";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import BulkActionBar from "@/components/shared/BulkActionBar";
 import ImportCSVModal from "@/components/shared/ImportCSVModal";

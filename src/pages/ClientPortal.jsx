@@ -4,10 +4,10 @@ import { formatDate } from "@/lib/utils";
 import {
   FileText, Ticket, HardDrive, RefreshCw, AlertCircle, CheckCircle,
   ChevronDown, ChevronUp, Shield, ShieldCheck, ShieldAlert,
-  ShieldOff, AlertTriangle, LogOut, Lock, Eye, EyeOff,
-  BarChart2, Mail, Phone, Building2, ArrowRight,
-  Clock, TrendingUp, User, MapPin, MessageSquare, Plus, Save,
-  Trash2, UserPlus, X, HardDrive as AssetIcon
+  ShieldOff, AlertTriangle, LogOut, Eye, EyeOff,
+  BarChart2, Mail, Phone, ArrowRight,
+  Clock, TrendingUp, User, MessageSquare, Plus, Save,
+  Trash2, UserPlus
 } from "lucide-react";
 import { useCompany, companyFor } from "@/lib/company";
 

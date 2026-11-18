@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { CheckCircle, Circle, Clock, Wrench, FlaskConical, Rocket, Plus, Trash2, ChevronDown, ChevronRight, Save, AlertCircle } from "lucide-react";
+import { CheckCircle, Circle, Wrench, FlaskConical, Rocket, Plus, Trash2, ChevronDown, ChevronRight, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 

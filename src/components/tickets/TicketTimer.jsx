@@ -3,7 +3,7 @@ import { vatFor } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Play, Pause, Square, Plus, Clock, Trash2, FileText } from "lucide-react";
+import { Play, Pause, Square, Plus, Trash2, FileText } from "lucide-react";
 
 const LABOUR_TYPES = [
   { label: "Remote Support", rate: 60 },

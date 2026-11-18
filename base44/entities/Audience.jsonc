@@ -1,0 +1,71 @@
+{
+  "name": "Audience",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Name"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "rules": {
+      "type": "object",
+      "title": "Rules"
+    },
+    "last_count": {
+      "type": "number",
+      "title": "Clients"
+    },
+    "last_contactable": {
+      "type": "number",
+      "title": "May email"
+    },
+    "last_counted_at": {
+      "type": "string",
+      "title": "Counted At",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager"
+        ]
+      }
+    }
+  }
+}

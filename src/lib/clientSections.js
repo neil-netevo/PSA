@@ -1,6 +1,6 @@
 import {
   Bell, User, MessageSquare, Ticket, FileText, Receipt,
-  Monitor, RefreshCw, CalendarDays, ScrollText, Building, ShieldCheck,
+  Monitor, RefreshCw, CalendarDays, ScrollText, Building, ShieldCheck, Megaphone,
 } from "lucide-react";
 
 export const CLIENT_SECTION_DEFINITIONS = [
@@ -14,6 +14,7 @@ export const CLIENT_SECTION_DEFINITIONS = [
   { id: "client_security", title: "Security", description: "Security score, protection, patching and vulnerabilities", icon: ShieldCheck, color: "text-emerald-600", defaultOpen: false },
   { id: "client_assets", title: "Assets", description: "Client assets and devices", icon: Monitor, color: "text-orange-500", defaultOpen: false },
   { id: "client_recurring", title: "Recurring Schedules", description: "Recurring billing and service schedules", icon: RefreshCw, color: "text-teal-500", defaultOpen: false },
+  { id: "client_marketing", title: "Marketing", description: "Marketing consent and campaign emails opened and clicked", icon: Megaphone, color: "text-pink-500", defaultOpen: false },
   { id: "client_contracts", title: "Contracts", description: "Active contracts", icon: ScrollText, color: "text-indigo-500", defaultOpen: false },
   { id: "client_details", title: "Client Details", description: "Full client information", icon: Building, color: "text-blue-600", defaultOpen: true },
 ];

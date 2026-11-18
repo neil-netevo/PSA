@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ChevronRight, ChevronLeft, PhoneIncoming, Bell, Server,
   ShieldAlert, Timer, X, AlertTriangle, CheckCircle2,
-  ExternalLink, GripVertical, Phone, PhoneOutgoing, User, Clock
+  ExternalLink, GripVertical, PhoneOutgoing
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
@@ -273,7 +273,6 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
     const load = async () => {
       if (!currentUser?.email) return;
       try {
-        await new Promise(r => setTimeout(r, 1000)); // stagger away from app startup
         let data;
         if (notifScope === "mine") {
           data = await base44.entities.Notification.filter({ user_email: currentUser.email }, "-created_date", 50);
@@ -306,7 +305,6 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
   useEffect(() => {
     const load = async () => {
       try {
-        await new Promise(r => setTimeout(r, 1500));
         const data = await base44.entities.RMMAlert.list("-created_date", 100);
         const filtered = data.filter(a => a.status !== "resolved" && a.status !== "dismissed").slice(0, 10);
         setRmmAlerts(prev => {
@@ -324,7 +322,6 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
   useEffect(() => {
     const load = async () => {
       try {
-        await new Promise(r => setTimeout(r, 2000));
         const data = await base44.entities.NetLockAlertFired.list("-created_date", 50);
         const filtered = data.filter(a => a.status !== "resolved").slice(0, 5);
         setSecurityAlerts(prev => {
@@ -342,7 +339,6 @@ export default function RightInfoPanel({ clients = [], currentUser, width = 224,
   useEffect(() => {
     const load = async () => {
       try {
-        await new Promise(r => setTimeout(r, 2500));
         // Fetch pending incoming calls (CLIQueue) and completed calls (ClientCommsLog) in parallel
         const [pendingCalls, commsData] = await Promise.all([
           base44.entities.CLIQueue.filter({ status: "pending" }, "-created_date", 20).catch(() => []),

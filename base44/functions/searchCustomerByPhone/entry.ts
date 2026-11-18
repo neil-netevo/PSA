@@ -38,8 +38,9 @@ Deno.serve(async (req) => {
         const p = (c.phone || '').replace(/[\s\-\(\)\+]/g, '');
         const m = (c.mobile || '').replace(/[\s\-\(\)\+]/g, '');
         const h = (c.home_phone || '').replace(/[\s\-\(\)\+]/g, '');
+        // Guard the last-6-digits check: "".slice(-6) is "" and would match every client
         if (p.includes(normalized) || m.includes(normalized) || h.includes(normalized) ||
-          normalized.includes(p.slice(-6)) || normalized.includes(m.slice(-6))) {
+          (p.length >= 6 && normalized.includes(p.slice(-6))) || (m.length >= 6 && normalized.includes(m.slice(-6)))) {
           matches.set(c.id, c);
         }
       });

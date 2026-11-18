@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Search, CheckCircle2, CreditCard, Plus, Trash2, Printer, Star, PackageCheck, ChevronRight, X, FileText, MessageSquare, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, CheckCircle2, Plus, Trash2, Printer, Star, PackageCheck, ChevronRight, X, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 
 const STEP_LOOKUP   = 'lookup';
 const STEP_PAYMENT  = 'payment';

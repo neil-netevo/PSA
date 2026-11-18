@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
-import { Plus, Trash2, Save, Clock, Tag, Shield, Calendar, Server, Printer, Lock, Bookmark, RefreshCw, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Palette, Hash, Database, Building2, FileSpreadsheet, Moon, Zap, Download } from "lucide-react";
+import { Save, Clock, Shield, Calendar, Server, Printer, Lock, UserCircle, Phone, Mail, MessageSquare, ShoppingCart, Hash, Database, Building2, Moon, Zap, Download } from "lucide-react";
 
 import UserAdmin from "@/components/settings/UserAdmin";
 import UnifiedWorkflowStatusManager from "@/components/settings/UnifiedWorkflowStatusManager";
@@ -77,19 +77,15 @@ export default function Settings() {
       try {
         const s = await base44.entities.StatusConfig.list();
         setStatuses(s);
-        await new Promise(r => setTimeout(r, 300));
         
         const wh = await base44.entities.WorkingHours.list();
         setWorkingHours(wh.length ? wh : DAYS.map((_, i) => ({ day_of_week: i, is_working_day: i >= 1 && i <= 5, start_time: "09:00", end_time: "17:30", out_of_hours_rate: 1.5 })));
-        await new Promise(r => setTimeout(r, 300));
         
         const h = await base44.entities.Holiday.list();
         setHolidays(h);
-        await new Promise(r => setTimeout(r, 300));
         
         const sla = await base44.entities.SLAPolicy.list();
         setSLAPolicies(sla);
-        await new Promise(r => setTimeout(r, 300));
         
         const cat = await base44.entities.ProductCategory.list();
         setCategories(cat);

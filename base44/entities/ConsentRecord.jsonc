@@ -1,0 +1,101 @@
+{
+  "name": "ConsentRecord",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "contact_id": {
+      "type": "string",
+      "title": "Contact"
+    },
+    "email": {
+      "type": "string",
+      "title": "Email"
+    },
+    "channel": {
+      "type": "string",
+      "title": "Channel",
+      "enum": [
+        "email",
+        "sms"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "given",
+        "withdrawn"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "title": "Source"
+    },
+    "note": {
+      "type": "string",
+      "title": "Note"
+    },
+    "recorded_by": {
+      "type": "string",
+      "title": "Recorded By"
+    },
+    "recorded_at": {
+      "type": "string",
+      "title": "Recorded At",
+      "format": "date-time"
+    },
+    "ip": {
+      "type": "string",
+      "title": "IP Address"
+    },
+    "send_id": {
+      "type": "string",
+      "title": "Campaign Send"
+    }
+  },
+  "required": [
+    "client_id",
+    "channel",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager"
+        ]
+      }
+    }
+  }
+}

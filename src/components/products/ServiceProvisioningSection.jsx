@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Zap, Plus, X, Play, CheckCircle2, XCircle, Loader2, Server, Shield, Mail, ClipboardList, Webhook, Hand, ChevronDown, ChevronRight, Info } from "lucide-react";
+import { Zap, Plus, X, Play, CheckCircle2, XCircle, Loader2, Server, Shield, Mail, ClipboardList, Webhook, Hand, ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const TYPE_ICONS = {

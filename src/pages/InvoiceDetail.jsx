@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { showsVat } from "@/lib/vat";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { companyFor } from "@/lib/company";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";

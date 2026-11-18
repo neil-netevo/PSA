@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mic, Upload, Camera, X } from 'lucide-react';
+import { Mic, Upload, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AudioRecorder from './AudioRecorder';
 import { base44 } from '@/api/base44Client';

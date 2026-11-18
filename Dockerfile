@@ -8,7 +8,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 ARG APP_ID=clickit-support
-ENV VITE_SELF_HOSTED=true VITE_BASE44_APP_ID=${APP_ID}
+ENV VITE_BASE44_APP_ID=${APP_ID}
 RUN npx vite build
 
 # ---- 2. Server (Deno) with the app's backend functions

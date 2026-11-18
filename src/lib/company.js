@@ -39,7 +39,7 @@ export const LEGACY_DEFAULTS = {
   company_vat_number: "GB314337722",
   company_vat_registered: "true",
   company_vat_rate: "20",
-  company_logo_url: "https://media.base44.com/images/public/69c122d3376f9fe88e06abd3/939bffc0a_400x400ProfileImage-Trans.png",
+  company_logo_url: "https://portal.netevo.co.uk/files/public/legacyclickitlogo/clickit-logo.png",
   bank_name: "Barclays Bank",
   bank_account_name: "Click IT Group Ltd",
   bank_account_number: "23904121",

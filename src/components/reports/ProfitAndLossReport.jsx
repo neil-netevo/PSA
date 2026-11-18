@@ -4,7 +4,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, Legend, CartesianGrid, ReferenceLine
 } from "recharts";
-import { TrendingUp, TrendingDown, ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { resolveUnitCost } from "@/lib/supplierCost";
 
 const COLORS = { revenue: "#10b981", cost: "#ef4444", profit: "#3b82f6", lastYear: "#94a3b8" };

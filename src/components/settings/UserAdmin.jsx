@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { UserPlus, Shield, Trash2, Mail, CheckCircle2, XCircle, Loader2, ChevronDown, ChevronUp, Lock } from "lucide-react";
+import { UserPlus, Shield, Mail, CheckCircle2, XCircle, Loader2, ChevronDown, ChevronUp, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 

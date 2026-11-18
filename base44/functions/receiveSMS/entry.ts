@@ -24,7 +24,7 @@ async function recordDeliveryStatus(base44, event, p) {
 
 // Twilio webhook for inbound SMS replies.
 // Configure in Twilio console: Phone Numbers → Active Numbers → Messaging → Webhook URL
-// URL: https://clickit-servicedesk.base44.app/functions/receiveSMS?secret=<TWILIO_WEBHOOK_SECRET>
+// URL: https://portal.netevo.co.uk/functions/receiveSMS?secret=<TWILIO_WEBHOOK_SECRET>
 
 function escapeHtml(str: string): string {
   if (str == null) return '';

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, TrendingUp, Shield, Download, Mail, Loader2 } from "lucide-react";
+import { AlertCircle, Shield, Download, Mail, Loader2 } from "lucide-react";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import { useCompany } from "@/lib/company";
 

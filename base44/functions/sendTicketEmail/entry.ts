@@ -34,10 +34,23 @@ Deno.serve(async (req) => {
     if (!derivedClient && client_id) {
       derivedClient = await base44.asServiceRole.entities.Client.get(client_id).catch(() => null);
     }
-    if (!derivedClient?.email) {
+    // Keep any requested addresses that belong to this client or its contacts
+    // (so a quiet-hours send still reaches every recipient chosen); anything else is dropped.
+    const allowed = new Set<string>();
+    if (derivedClient?.email) allowed.add(String(derivedClient.email).trim().toLowerCase());
+    if (derivedClient?.id) {
+      const cs = await base44.asServiceRole.entities.ClientContact.filter({ client_id: derivedClient.id }).catch(() => []);
+      for (const c of cs) if (c?.email) allowed.add(String(c.email).trim().toLowerCase());
+    }
+    const requested = (Array.isArray(to) ? to : [to]).filter(Boolean).map((x: string) => String(x).trim());
+    const kept = requested.filter((x: string) => allowed.has(x.toLowerCase()));
+    if (kept.length) {
+      to = kept;
+    } else if (derivedClient?.email) {
+      to = derivedClient.email;
+    } else {
       return Response.json({ error: 'Could not derive recipient' }, { status: 400 });
     }
-    to = derivedClient.email;
   }
 
   const toList = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
@@ -61,7 +74,7 @@ Deno.serve(async (req) => {
         ticket_description: ticket.description || '',
         due_date: ticket.due_date ? new Date(ticket.due_date).toLocaleDateString('en-GB') : '',
         assigned_to: ticket.assigned_to || '',
-        ticket_url: `${Deno.env.get('APP_URL') || 'https://app.base44.com'}/tickets/${ticket.id}`,
+        ticket_url: `${Deno.env.get('APP_URL') || ''}/tickets/${ticket.id}`,
         items_left: (ticket.parts && ticket.parts.length > 0)
           ? ticket.parts.map(p => `• ${p.product_name || p.description || p.name || ''}`).join('\n')
           : '',

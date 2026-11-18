@@ -1,5 +1,5 @@
 import { useMobileFold, FoldBar } from "@/components/layout/MobileFold";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";

@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { formatDate } from "@/lib/utils";
-import { Link, useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronRight, AlertTriangle, Ticket, EyeOff, GripVertical, Wrench } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ChevronDown, ChevronRight, AlertTriangle, EyeOff, GripVertical, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PriorityBadge, StatusBadge } from "@/components/shared/StatusBadge";
 import ResizableTh from "@/components/shared/ResizableTh";

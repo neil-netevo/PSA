@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     const logoUrl = co.company_logo_url || '';
 
     const origin = req.headers.get('origin') || req.headers.get('referer') || '';
-    const baseUrl = origin ? origin.replace(/\/$/, '').split('/').slice(0, 3).join('/') : `https://${Deno.env.get('BASE44_APP_ID') || 'app'}.base44.app`;
+    const baseUrl = origin ? origin.replace(/\/$/, '').split('/').slice(0, 3).join('/') : (Deno.env.get('PUBLIC_APP_URL') || Deno.env.get('APP_URL') || '').replace(/\/$/, '');
     const scanUrl = booking.customer_email
       ? `${baseUrl}/portal?email=${encodeURIComponent(booking.customer_email)}`
       : `${baseUrl}/portal`;

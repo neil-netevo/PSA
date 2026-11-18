@@ -2,8 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Send, FileText, Plus, Edit, Trash2 } from "lucide-react";
-import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { FileText, Plus, Edit, Trash2 } from "lucide-react";
 
 export default function RMMTemplateManager() {
   const [templates, setTemplates] = useState([]);

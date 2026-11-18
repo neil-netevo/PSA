@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { vatFor } from "@/lib/vat";
 import { createPortal } from "react-dom";
 import { base44 } from "@/api/base44Client";
-import { X, Package, Globe, ExternalLink, Phone, Mail, User, FileText, Building2, Tag, MapPin } from "lucide-react";
+import { X, Package, Globe, ExternalLink, Phone, FileText, Building2, Tag } from "lucide-react";
 import VendorPopup from "@/components/vendors/VendorPopup";
 
 export default function ProductDetailPopup({ product: initialProduct, productId, productName, onClose }) {

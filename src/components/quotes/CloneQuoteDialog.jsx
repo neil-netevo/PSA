@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Loader2, Copy } from "lucide-react";
 import { toast } from "sonner";
-import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 function generatePin() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 

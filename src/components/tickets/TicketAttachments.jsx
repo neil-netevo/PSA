@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { Paperclip, Upload, Trash2, Download, Mail, Loader2, File, Image, FileText, X, Send, Eye } from "lucide-react";
+import { Upload, Trash2, Download, Mail, Loader2, File, Image, FileText, X, Send, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 function fileIcon(name) {

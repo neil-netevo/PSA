@@ -1,6 +1,5 @@
 import { Fragment, useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { base44 } from "@/api/base44Client";
 import { Package, Users, TrendingUp, DollarSign, Search, ChevronDown, ChevronRight, Printer } from "lucide-react";
 import { fetchAll } from "@/lib/fetchAll";
 import { resolveUnitCost, getPreferredSupplierName } from "@/lib/supplierCost";

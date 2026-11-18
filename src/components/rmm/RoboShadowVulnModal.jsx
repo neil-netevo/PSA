@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { ShieldAlert, Bug, ChevronDown, ChevronRight, Search, ExternalLink } from "lucide-react";
+import { Bug, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 

@@ -263,6 +263,19 @@
     "custom_fields": {
       "type": "object",
       "title": "Custom Fields"
+    },
+    "marketing_email_opt_out": {
+      "type": "boolean",
+      "title": "Unsubscribed from marketing email"
+    },
+    "marketing_opt_out_at": {
+      "type": "string",
+      "title": "Unsubscribed At",
+      "format": "date-time"
+    },
+    "email_bounced": {
+      "type": "boolean",
+      "title": "Email address bounced"
     }
   },
   "required": [

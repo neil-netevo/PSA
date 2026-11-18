@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { ArrowLeft, CheckCircle2, Edit2, Printer, Mail, Loader2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Printer, Mail, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import BookingApprovalSection from '@/components/booking/BookingApprovalSection';
 import { useToast } from '@/components/ui/use-toast';

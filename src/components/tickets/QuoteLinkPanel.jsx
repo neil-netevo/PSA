@@ -1,9 +1,8 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { FileText, Plus, ExternalLink, CheckCircle, Clock, Eye, Link2, X, ShoppingCart, Package, CreditCard } from "lucide-react";
+import { FileText, Plus, ExternalLink, CheckCircle, Clock, Link2, X, ShoppingCart, Package, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
 import PCPartPickerQuoteModal from "@/components/quotes/PCPartPickerQuoteModal";
 import CreatePartsOrderFromQuoteModal from "@/components/quotes/CreatePartsOrderFromQuoteModal";
 import QuoteInvoiceModal from "@/components/tickets/QuoteInvoiceModal";

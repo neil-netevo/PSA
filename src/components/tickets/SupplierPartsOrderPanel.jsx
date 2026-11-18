@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import {
-  Package, Plus, Truck, CheckCircle, Clock, AlertCircle, ChevronDown, ChevronRight,
-  Trash2, ExternalLink, Edit2, Check, X, FileText
+  Package, Plus, Truck, CheckCircle, Clock, AlertCircle, ChevronDown, ChevronRight, Edit2, X, FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

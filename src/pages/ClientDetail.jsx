@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, User, Mail, Phone, MapPin, Building, Globe, CreditCard, FileText, MessageSquare, Ticket, Plus, Trash2, Pencil, Save, X, Minus, ExternalLink, Monitor, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, ToggleLeft, ToggleRight, ScrollText, Download, CalendarDays, Bell, Receipt, MoreHorizontal } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, MapPin, Building, CreditCard, MessageSquare, Plus, Pencil, X, Minus, ExternalLink, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Download, MoreHorizontal } from "lucide-react";
 import { useCompactScreen } from "@/hooks/useCompactScreen";
 import StatementActionModal from "@/components/clients/StatementActionModal";
 import TakePaymentModal from "@/components/clients/TakePaymentModal";
@@ -26,6 +26,7 @@ import ClientReminders from "@/components/clients/ClientReminders";
 import ClientSectionNav from "@/components/clients/ClientSectionNav";
 import { CLIENT_SECTION_CONFIG_MAP } from "@/lib/clientSections";
 import ClientSecurityPanel from "@/components/security/ClientSecurityPanel";
+import ClientMarketingPanel from "@/components/marketing/ClientMarketingPanel";
 
 export default function ClientDetail() {
   // Phones: section icons hidden, less-used actions behind "…".
@@ -118,7 +119,7 @@ export default function ClientDetail() {
     created_date: a.created_date || "",
   }[col]));
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_security", "client_assets", "client_recurring", "client_contracts", "client_details"];
+    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       const merged = [...sectionPrefs.order, ...missing].filter(s => s !== "client_details");
@@ -136,7 +137,7 @@ export default function ClientDetail() {
     return () => clearTimeout(t);
   }, []);
 
-  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_security", "client_assets", "client_recurring", "client_contracts", "client_details"];
+  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -498,6 +499,7 @@ export default function ClientDetail() {
             sectionId === "client_quotes" ? `${quotes.length} quote${quotes.length !== 1 ? "s" : ""}` :
             sectionId === "client_contracts" ? `${contracts.length} contract${contracts.length !== 1 ? "s" : ""}` :
             sectionId === "client_comms" ? "Communications log" :
+            sectionId === "client_marketing" ? (client.marketing_email_opt_out ? "Unsubscribed" : (client.email_opt_in || client.newsletter_opt_in) ? "Opted in" : "") :
             sectionId === "client_security" ? (() => {
               const sc = securitySnaps.score?.metrics;
               if (!sc || sc.score == null) return sc?.not_enough_data ? "Not enough data" : "No score yet";
@@ -625,6 +627,9 @@ export default function ClientDetail() {
                     />
                   )}
                 </>
+              )}
+              {sectionId === "client_marketing" && (
+                <ClientMarketingPanel client={client} onChanged={() => base44.entities.Client.filter({ id: client.id }).then(r => r[0] && setClient(r[0])).catch(() => {})} />
               )}
               {sectionId === "client_comms" && (
                 <ClientCommsLogTab clientId={client.id} client={client} />

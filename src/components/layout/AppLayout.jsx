@@ -4,10 +4,11 @@ import {
   LayoutDashboard, Users, Package, Ticket, Monitor, FileText,
   PoundSterling, ClipboardList, Settings, ShieldCheck, BarChart2,
   ChevronLeft, ChevronRight, Search, LogOut, ShoppingCart, Building2, Sun, Moon, RefreshCw, Server, PhoneCall, ArrowLeft, ArrowRight, Plus,
-  Loader2, Truck, GripVertical, CalendarDays, PhoneIncoming, Mail, Brain, BookOpen, PackageSearch, PackageCheck, Recycle
+  Loader2, Truck, GripVertical, CalendarDays, Mail, Brain, BookOpen, PackageSearch, Recycle
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { base44 } from "@/api/base44Client";
+import { fetchAllClients } from "@/lib/fetchAllClients";
 import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import NotificationBell from "@/components/layout/NotificationBell";
@@ -331,13 +332,8 @@ export default function AppLayout() {
          }
        }
     }).catch(() => {});
-    // Delay client list fetch — not critical on load, avoids rate limiting on first render
-    const clientTimer = setTimeout(() => {
-      base44.entities.Client.list('company_name', 5000).then(cl => {
-        setClients(cl);
-      }).catch(() => {});
-    }, 2000);
-    return () => clearTimeout(clientTimer);
+    // Client list for search and caller ID — every client, not just the first 5,000
+    fetchAllClients().then(setClients).catch(() => {});
   }, []);
 
   const searchTimerRef = useRef(null);

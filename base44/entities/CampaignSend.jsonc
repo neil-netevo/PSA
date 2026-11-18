@@ -36,7 +36,9 @@
       "enum": [
         "sent",
         "failed",
-        "pending"
+        "pending",
+        "bounced",
+        "complained"
       ],
       "default": "pending"
     },
@@ -61,6 +63,73 @@
     "ticket_id": {
       "type": "string",
       "title": "Related Ticket"
+    },
+    "audience_id": {
+      "type": "string",
+      "title": "Audience"
+    },
+    "audience_name": {
+      "type": "string",
+      "title": "Audience Name"
+    },
+    "batch_id": {
+      "type": "string",
+      "title": "Batch"
+    },
+    "tracking_token": {
+      "type": "string",
+      "title": "Tracking Token"
+    },
+    "resend_id": {
+      "type": "string",
+      "title": "Resend Email Id"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tracked Links"
+    },
+    "consent_basis": {
+      "type": "string",
+      "title": "Consent Basis"
+    },
+    "first_opened_at": {
+      "type": "string",
+      "title": "First Opened",
+      "format": "date-time"
+    },
+    "open_count": {
+      "type": "number",
+      "title": "Opens"
+    },
+    "first_clicked_at": {
+      "type": "string",
+      "title": "First Clicked",
+      "format": "date-time"
+    },
+    "click_count": {
+      "type": "number",
+      "title": "Clicks"
+    },
+    "last_clicked_url": {
+      "type": "string",
+      "title": "Last Clicked Link"
+    },
+    "unsubscribed_at": {
+      "type": "string",
+      "title": "Unsubscribed",
+      "format": "date-time"
+    },
+    "bounced_at": {
+      "type": "string",
+      "title": "Bounced",
+      "format": "date-time"
+    },
+    "bounce_reason": {
+      "type": "string",
+      "title": "Bounce Reason"
     }
   },
   "required": [
@@ -71,22 +140,37 @@
   "rls": {
     "create": {
       "user_condition": {
-        "role": "admin"
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
       }
     },
     "read": {
       "user_condition": {
-        "role": "admin"
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
       }
     },
     "update": {
       "user_condition": {
-        "role": "admin"
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
       }
     },
     "delete": {
       "user_condition": {
-        "role": "admin"
+        "role": [
+          "admin",
+          "manager"
+        ]
       }
     }
   }

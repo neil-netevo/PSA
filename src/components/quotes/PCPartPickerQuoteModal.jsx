@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useVat } from "@/lib/vat";
 import { base44 } from "@/api/base44Client";
-import { ShoppingCart, X, Loader2, Plus, CheckCircle, ExternalLink } from "lucide-react";
+import { ShoppingCart, X, Loader2, Plus, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useNavigate } from "react-router-dom";

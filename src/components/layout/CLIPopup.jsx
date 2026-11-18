@@ -3,6 +3,8 @@ import { base44 } from "@/api/base44Client";
 import { Phone, X, User, Ticket, ExternalLink, PhoneIncoming, Plus, Building2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
+import { fetchAll } from "@/lib/fetchAll";
+import { fetchAllClients } from "@/lib/fetchAllClients";
 
 function normalizePhone(num) {
   if (!num) return "";
@@ -90,20 +92,19 @@ export default function CLIPopup({ clients = [] }) {
     // Auto-dismiss after 30 seconds
     setTimeout(() => dismiss(id), 30000);
 
-    // Fetch clients, vendors, contacts sequentially to avoid rate limits
+    // Fetch every client, vendor and contact so any caller can be matched
     let freshClients = clientsCacheRef.current;
     let freshVendors = vendorsCacheRef.current;
     let contacts = [];
 
     try {
-      const delay = (ms) => new Promise(r => setTimeout(r, ms));
-      freshClients = await base44.entities.Client.list('company_name', 500);
+      [freshClients, freshVendors, contacts] = await Promise.all([
+        fetchAllClients(),
+        fetchAll("Vendor", "name"),
+        fetchAll("ClientContact"),
+      ]);
       clientsCacheRef.current = freshClients;
-      await delay(200);
-      freshVendors = await base44.entities.Vendor.list('name', 500);
       vendorsCacheRef.current = freshVendors;
-      await delay(200);
-      contacts = await base44.entities.ClientContact.list('created_date', 500);
     } catch (err) {
       console.error("[CLIPopup] Failed to fetch data:", err);
     }
@@ -127,7 +128,6 @@ export default function CLIPopup({ clients = [] }) {
 
     if (client) {
       try {
-        await new Promise(r => setTimeout(r, 200));
         const allTickets = await base44.entities.Ticket.filter({ client_id: client.id });
         const open = allTickets
           .filter(t => !["Resolved", "Closed", "Cancelled"].includes(t.status))

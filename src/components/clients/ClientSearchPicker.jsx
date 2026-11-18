@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { base44 } from "@/api/base44Client";
 import { fetchAllClients } from "@/lib/fetchAllClients";
 import { Input } from "@/components/ui/input";
 import { Search, Building2, CheckCircle2, X, UserPlus, Loader2 } from "lucide-react";

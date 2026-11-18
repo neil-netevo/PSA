@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useVat, lineRate } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, Trash2, ToggleLeft, RefreshCw, Tag, LayoutGrid, List, Table2, Copy, EyeOff, CheckCircle, Layers, Receipt, Cpu, Monitor, Wrench, Building } from "lucide-react";
+import { Plus, Search, Upload, Download, Package, ChevronUp, ChevronDown, LayoutGrid, List, Table2, EyeOff, CheckCircle, Layers, Receipt, Cpu, Monitor, Building } from "lucide-react";
 import TargetFTPImportModal from "@/components/products/TargetFTPImportModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -134,7 +134,6 @@ export default function Products() {
   const batchUpdate = async (ids, patch) => {
     for (const id of ids) {
       await base44.entities.Product.update(id, patch);
-      await new Promise(r => setTimeout(r, 400));
     }
   };
 
@@ -144,7 +143,6 @@ export default function Products() {
     for (let i = 0; i < selected.length; i += BATCH) {
       const chunk = selected.slice(i, i + BATCH);
       await Promise.all(chunk.map(id => base44.entities.Product.delete(id)));
-      if (i + BATCH < selected.length) await new Promise(r => setTimeout(r, 300));
     }
     setSelected([]); load();
   };
@@ -180,7 +178,7 @@ export default function Products() {
     const untaxed = products.filter(p => p.taxable !== true);
     if (untaxed.length === 0) { alert("All products already have Taxable ticked."); return; }
     if (!confirm(`Set Taxable = true on ${untaxed.length} product(s)?`)) return;
-    // Update sequentially with substantial delay and error handling
+    // Update one at a time, carrying on past any that fail
     let updated = 0;
     for (const product of untaxed) {
       try {
@@ -189,7 +187,6 @@ export default function Products() {
       } catch (err) {
         console.error(`Failed to update product ${product.id}:`, err);
       }
-      await new Promise(r => setTimeout(r, 2000)); // 2 second delay between updates
     }
     alert(`Updated ${updated}/${untaxed.length} products`);
     load();
@@ -235,11 +232,8 @@ export default function Products() {
     try {
       let staticData = staticCacheRef.current;
       if (!staticData || forceRefreshStatic) {
-        // Stagger static fetches to avoid simultaneous requests
         const c = await base44.entities.ProductCategory.list();
-        await new Promise(r => setTimeout(r, 150));
         const settings = await base44.entities.AppSetting.filter({ key: "product_types" });
-        await new Promise(r => setTimeout(r, 150));
         const v = await base44.entities.Vendor.list(undefined, 500);
         staticData = { c, settings, v };
         staticCacheRef.current = staticData;
@@ -249,7 +243,6 @@ export default function Products() {
       if (staticData.settings[0]?.value) {
         try { setProductTypes(JSON.parse(staticData.settings[0].value)); } catch {}
       }
-      await new Promise(r => setTimeout(r, 150));
       const p = await base44.entities.Product.list(undefined, 2000);
       setProducts(p);
     } finally {

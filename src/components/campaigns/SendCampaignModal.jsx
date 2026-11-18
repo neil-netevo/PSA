@@ -1,80 +1,121 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Send, CheckCircle, AlertCircle, Search } from "lucide-react";
+import { X, Send, CheckCircle, AlertCircle, Search, Loader2, Users, MousePointerClick } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BLOCK_LABELS } from "@/lib/marketingConsent";
 
-function getClientDisplayName(c) {
-  return c.company_name || `${c.first_name || ""} ${c.last_name || ""}`.trim() || c.email;
-}
+const BATCH = 20;
 
-export default function SendCampaignModal({ templates, clients, preSelectedTemplate, onClose, onSent }) {
+export default function SendCampaignModal({ templates, audiences = [], preSelectedTemplate, onClose, onSent }) {
   const [templateId, setTemplateId] = useState(preSelectedTemplate?.id || "");
-  const [selectedClientIds, setSelectedClientIds] = useState([]);
-  const [clientSearch, setClientSearch] = useState("");
-  const [sending, setSending] = useState(false);
+  const [mode, setMode] = useState(audiences.length ? "audience" : "pick");
+  const [audienceId, setAudienceId] = useState("");
+  const [members, setMembers] = useState(null);       // [{id,name,email,can_email,reason}]
+  const [loadingMembers, setLoadingMembers] = useState(false);
+  const [selected, setSelected] = useState([]);
+  const [search, setSearch] = useState("");
+  const [progress, setProgress] = useState(null);     // {done,total}
   const [results, setResults] = useState(null);
 
   const activeTemplates = templates.filter(t => t.is_active);
-  const selectedTemplate = templates.find(t => t.id === templateId);
+  const template = templates.find(t => t.id === templateId);
+  const isMarketing = template?.is_marketing === true;
+  const audience = audiences.find(a => a.id === audienceId);
 
-  const filteredClients = useMemo(() => {
-    const q = clientSearch.toLowerCase();
-    return clients.filter(c =>
-      !q || getClientDisplayName(c).toLowerCase().includes(q) || c.email?.toLowerCase().includes(q)
-    ).filter(c => c.email); // only clients with email
-  }, [clients, clientSearch]);
+  // Load who can be sent to: the chosen audience, or every active client for hand-picking.
+  useEffect(() => {
+    if (mode === "audience" && !audienceId) { setMembers(null); return; }
+    let cancelled = false;
+    setLoadingMembers(true);
+    setSelected([]);
+    const payload = mode === "audience" ? { action: "members", audience_id: audienceId } : { action: "members", rules: {} };
+    base44.functions.invoke("campaignAudience", payload)
+      .then(r => { if (!cancelled) setMembers(r.data.members || []); })
+      .catch(() => { if (!cancelled) setMembers([]); })
+      .finally(() => { if (!cancelled) setLoadingMembers(false); });
+    return () => { cancelled = true; };
+  }, [mode, audienceId]);
 
-  const toggleClient = (id) => {
-    setSelectedClientIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-  };
+  const sendable = (m) => m.email && (!isMarketing || m.can_email);
 
-  const selectAll = () => setSelectedClientIds(filteredClients.map(c => c.id));
-  const clearAll = () => setSelectedClientIds([]);
+  // In audience mode everyone sendable is included; in pick mode only those ticked.
+  const recipients = useMemo(() => {
+    if (!members) return [];
+    if (mode === "audience") return members.filter(sendable);
+    return members.filter(m => selected.includes(m.id) && sendable(m));
+  }, [members, mode, selected, isMarketing]);
+
+  const blocked = useMemo(() => {
+    if (!members || mode !== "audience") return {};
+    const out = {};
+    for (const m of members) if (!sendable(m)) { const r = m.email ? m.reason : "no_email"; out[r] = (out[r] || 0) + 1; }
+    return out;
+  }, [members, mode, isMarketing]);
+
+  const pickList = useMemo(() => {
+    if (!members) return [];
+    const q = search.toLowerCase();
+    return members.filter(m => m.email && (!q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q))).slice(0, 300);
+  }, [members, search]);
 
   const handleSend = async () => {
-    if (!templateId || selectedClientIds.length === 0) return;
-    setSending(true);
-    const res = await Promise.all(
-      selectedClientIds.map(client_id =>
-        base44.functions.invoke("sendCampaignEmail", { action: "send", template_id: templateId, client_id, trigger_type: "manual" })
-          .then(r => ({ client_id, ...r.data }))
-      )
-    );
-    setResults(res);
-    setSending(false);
+    if (!template || recipients.length === 0) return;
+    if (!confirm(`Send "${template.name}" to ${recipients.length} client${recipients.length !== 1 ? "s" : ""}?`)) return;
+    const ids = recipients.map(r => r.id);
+    const batch_id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const all = [];
+    let queued = false;
+    setProgress({ done: 0, total: ids.length });
+    for (let i = 0; i < ids.length; i += BATCH) {
+      const chunk = ids.slice(i, i + BATCH);
+      try {
+        const r = await base44.functions.invoke("sendCampaignEmail", {
+          action: "send_batch", template_id: templateId, client_ids: chunk, batch_id,
+          audience_id: audience?.id, audience_name: audience?.name,
+          soft_opt_in: mode === "audience" && !!audience?.rules?.include_soft_opt_in,
+        });
+        if (r.data?.queued) queued = true;
+        all.push(...(r.data?.results || []));
+      } catch (e) {
+        all.push(...chunk.map(client_id => ({ client_id, success: false, error: e.message })));
+      }
+      setProgress({ done: Math.min(i + BATCH, ids.length), total: ids.length });
+    }
+    setResults({ list: all, queued });
   };
 
+  const nameOf = (id) => members?.find(m => m.id === id)?.name || id;
+
   if (results) {
-    const sentOk = results.filter(r => r.success);
-    const failed = results.filter(r => !r.success);
+    const ok = results.list.filter(r => r.success);
+    const skipped = results.list.filter(r => r.skipped);
+    const failed = results.list.filter(r => !r.success && !r.skipped);
     return (
       <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
         <div className="bg-card border border-border rounded-xl w-full max-w-md p-6 space-y-4">
-          <h2 className="font-semibold text-lg text-foreground">Campaign Sent</h2>
-          {sentOk.length > 0 && (
-            <div className="flex items-center gap-2 text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+          <h2 className="font-semibold text-lg text-foreground">{results.queued ? "Campaign queued" : "Campaign sent"}</h2>
+          {results.queued && <p className="text-sm text-muted-foreground">It's outside working hours, so the emails will go out when quiet hours end.</p>}
+          {ok.length > 0 && (
+            <div className="flex items-center gap-2 text-emerald-700 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3">
               <CheckCircle className="h-4 w-4 flex-shrink-0" />
-              <span className="text-sm font-medium">{sentOk.length} email{sentOk.length !== 1 ? "s" : ""} sent successfully</span>
+              <span className="text-sm font-medium">{ok.length} email{ok.length !== 1 ? "s" : ""} sent</span>
             </div>
           )}
+          {skipped.length > 0 && <p className="text-sm text-muted-foreground">{skipped.length} skipped (no consent, unsubscribed or bounced).</p>}
           {failed.length > 0 && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-3 space-y-1">
+            <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 space-y-1 max-h-48 overflow-y-auto">
               <div className="flex items-center gap-2 text-red-600"><AlertCircle className="h-4 w-4" /><span className="text-sm font-medium">{failed.length} failed</span></div>
-              {failed.map((f, i) => {
-                const cl = clients.find(c => c.id === f.client_id);
-                return <p key={i} className="text-xs text-red-500 pl-6">{getClientDisplayName(cl || {})} — {f.error}</p>;
-              })}
+              {failed.map((f, i) => <p key={i} className="text-xs text-red-600 pl-6">{nameOf(f.client_id)}: {f.error}</p>)}
             </div>
           )}
-          <div className="flex gap-2 justify-end pt-1">
-            <Button variant="outline" onClick={onClose}>Close</Button>
-            <Button className="bg-blue-600 hover:bg-blue-700" onClick={onSent}>Done</Button>
-          </div>
+          <div className="flex justify-end pt-1"><Button onClick={onSent}>Done</Button></div>
         </div>
       </div>
     );
   }
+
+  const sending = !!progress;
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
@@ -82,74 +123,104 @@ export default function SendCampaignModal({ templates, clients, preSelectedTempl
         <div className="flex items-center justify-between p-4 border-b border-border flex-shrink-0">
           <h2 className="font-semibold text-foreground text-lg">Send Campaign</h2>
           <div className="flex gap-2 items-center">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button
-              className="bg-blue-600 hover:bg-blue-700 gap-1.5"
-              disabled={!templateId || selectedClientIds.length === 0 || sending}
-              onClick={handleSend}
-            >
-              {sending ? (
-                <><div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Sending…</>
-              ) : (
-                <><Send className="h-3.5 w-3.5" /> Send to {selectedClientIds.length || "…"}</>
-              )}
+            <Button variant="outline" onClick={onClose} disabled={sending}>Cancel</Button>
+            <Button className="gap-1.5" disabled={!template || recipients.length === 0 || sending || loadingMembers} onClick={handleSend}>
+              {sending
+                ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> {progress.done}/{progress.total}</>
+                : <><Send className="h-3.5 w-3.5" /> Send to {recipients.length || "…"}</>}
             </Button>
-            <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+            {!sending && <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
           </div>
         </div>
 
+        {sending && (
+          <div className="h-1 bg-muted"><div className="h-1 bg-primary transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} /></div>
+        )}
+
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Template selector */}
           <div>
-            <label className="text-xs text-muted-foreground mb-1.5 block font-medium">Select Template</label>
-            <select value={templateId} onChange={e => setTemplateId(e.target.value)}
+            <label className="text-xs text-muted-foreground mb-1.5 block font-medium">Template</label>
+            <select value={templateId} onChange={e => setTemplateId(e.target.value)} disabled={sending}
               className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
-              <option value="">— Choose a template —</option>
-              {activeTemplates.map(t => <option key={t.id} value={t.id}>{t.name} ({t.campaign_type})</option>)}
+              <option value="">Choose a template</option>
+              {activeTemplates.map(t => <option key={t.id} value={t.id}>{t.name} ({t.is_marketing ? "marketing" : "service"})</option>)}
             </select>
-            {selectedTemplate && (
-              <p className="text-xs text-muted-foreground mt-1.5 truncate">Subject: {selectedTemplate.subject}</p>
+            {template && (
+              <p className="text-xs text-muted-foreground mt-1.5">
+                Subject: {template.subject}
+                {isMarketing
+                  ? <span className="block mt-1">Marketing: only clients we may market to will receive it.</span>
+                  : <span className="block mt-1">Service message: sent to anyone with an email address.</span>}
+              </p>
             )}
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1"><MousePointerClick className="h-3 w-3" /> Links are tracked per client and an unsubscribe link is added.</p>
           </div>
 
-          {/* Client selector */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs text-muted-foreground font-medium">Select Recipients <span className="text-muted-foreground/60">(only clients with email)</span></label>
-              <div className="flex gap-2">
-                <button onClick={selectAll} className="text-xs text-blue-500 hover:underline">Select all ({filteredClients.length})</button>
-                <span className="text-muted-foreground/40">·</span>
-                <button onClick={clearAll} className="text-xs text-muted-foreground hover:underline">Clear</button>
-              </div>
-            </div>
-            <div className="relative mb-2">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                value={clientSearch}
-                onChange={e => setClientSearch(e.target.value)}
-                placeholder="Search clients…"
-                className="pl-8 h-8 text-sm"
-              />
-            </div>
-            <div className="border border-border rounded-lg max-h-64 overflow-y-auto divide-y divide-border">
-              {filteredClients.length === 0 ? (
-                <p className="text-center py-6 text-xs text-muted-foreground">No clients with email addresses found</p>
+          <div className="flex gap-1 bg-muted rounded-md p-0.5 w-fit">
+            {[["audience", "Audience"], ["pick", "Pick clients"]].map(([k, l]) => (
+              <button key={k} disabled={sending} onClick={() => setMode(k)}
+                className={`px-3 py-1.5 text-xs rounded ${mode === k ? "bg-background shadow-sm font-medium text-foreground" : "text-muted-foreground"}`}>{l}</button>
+            ))}
+          </div>
+
+          {mode === "audience" ? (
+            <div className="space-y-3">
+              {audiences.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No audiences yet. Create one on the Audiences tab.</p>
               ) : (
-                filteredClients.map(c => (
-                  <label key={c.id} className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-muted/50 transition-colors">
-                    <input type="checkbox" checked={selectedClientIds.includes(c.id)} onChange={() => toggleClient(c.id)} className="rounded flex-shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-sm text-foreground font-medium truncate">{getClientDisplayName(c)}</p>
-                      <p className="text-xs text-muted-foreground truncate">{c.email}</p>
-                    </div>
-                  </label>
-                ))
+                <select value={audienceId} onChange={e => setAudienceId(e.target.value)} disabled={sending}
+                  className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
+                  <option value="">Choose an audience</option>
+                  {audiences.map(a => <option key={a.id} value={a.id}>{a.name}{a.last_count != null ? ` (${a.last_count})` : ""}</option>)}
+                </select>
+              )}
+              {loadingMembers && <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Working out who's in it…</p>}
+              {members && !loadingMembers && audienceId && (
+                <div className="rounded-lg border border-border p-3 text-sm space-y-1">
+                  <p className="flex items-center gap-2 font-medium text-foreground"><Users className="h-4 w-4" /> {members.length} clients in audience, {recipients.length} will receive it</p>
+                  {Object.entries(blocked).map(([k, n]) => (
+                    <p key={k} className="text-xs text-muted-foreground pl-6">{n} left out: {BLOCK_LABELS[k] || k}</p>
+                  ))}
+                </div>
               )}
             </div>
-            {selectedClientIds.length > 0 && (
-              <p className="text-xs text-muted-foreground mt-1.5">{selectedClientIds.length} recipient{selectedClientIds.length !== 1 ? "s" : ""} selected</p>
-            )}
-          </div>
+          ) : (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs text-muted-foreground font-medium">Clients with an email address</label>
+                <div className="flex gap-2">
+                  <button onClick={() => setSelected(pickList.filter(sendable).map(m => m.id))} className="text-xs text-primary hover:underline">Select shown</button>
+                  <span className="text-muted-foreground/40">·</span>
+                  <button onClick={() => setSelected([])} className="text-xs text-muted-foreground hover:underline">Clear</button>
+                </div>
+              </div>
+              <div className="relative mb-2">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search clients…" className="pl-8 h-8 text-sm" />
+              </div>
+              <div className="border border-border rounded-lg max-h-72 overflow-y-auto divide-y divide-border">
+                {loadingMembers ? (
+                  <p className="text-center py-6 text-xs text-muted-foreground">Loading…</p>
+                ) : pickList.length === 0 ? (
+                  <p className="text-center py-6 text-xs text-muted-foreground">No clients found</p>
+                ) : pickList.map(m => {
+                  const ok = sendable(m);
+                  return (
+                    <label key={m.id} className={`flex items-center gap-3 px-3 py-2 ${ok ? "cursor-pointer hover:bg-muted/50" : "opacity-50"}`}>
+                      <input type="checkbox" disabled={!ok} checked={selected.includes(m.id)}
+                        onChange={() => setSelected(s => s.includes(m.id) ? s.filter(x => x !== m.id) : [...s, m.id])} className="rounded flex-shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-foreground font-medium truncate">{m.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">{m.email}</p>
+                      </div>
+                      {!ok && <span className="text-[11px] text-muted-foreground flex-shrink-0">{BLOCK_LABELS[m.reason] || m.reason}</span>}
+                    </label>
+                  );
+                })}
+              </div>
+              {selected.length > 0 && <p className="text-xs text-muted-foreground mt-1.5">{selected.length} selected</p>}
+            </div>
+          )}
         </div>
       </div>
     </div>

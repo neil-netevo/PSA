@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, ShoppingCart, Package, CheckCircle2, Loader2, ExternalLink, RefreshCw, TrendingDown, XCircle, ChevronDown, ChevronRight, PoundSterling, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import StockColumnConfig, { loadColumns, saveColumns } from "./StockColumnConfig";
+import StockColumnConfig, { loadColumns } from "./StockColumnConfig";
 
 const FILTER_ALL       = "all";
 const FILTER_OUT       = "out";

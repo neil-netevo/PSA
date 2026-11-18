@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, FileText, Clock, CheckCircle2, Send, Building2, Copy, Trash2, ChevronDown, Download, BarChart2 } from "lucide-react";
+import { Plus, Search, FileText, Clock, CheckCircle2, Send, Building2, Copy, Trash2, ChevronDown, Download } from "lucide-react";
 import { format } from "date-fns";
 import QuoteStatusBadge from "@/components/quotes/QuoteStatusBadge";
 import CloneQuoteDialog from "@/components/quotes/CloneQuoteDialog";

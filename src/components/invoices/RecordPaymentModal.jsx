@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useDraggable } from "@/hooks/useDraggable";
-import { X, CreditCard, Wallet, CheckCircle2, Ticket, Printer } from "lucide-react";
+import { X, CreditCard, Wallet, CheckCircle2, Printer } from "lucide-react";
 import { printInvoiceReceipt } from "@/utils/invoiceReceiptPrint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useVat, lineRate } from "@/lib/vat";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, Search, X, ShoppingCart, Loader2, CheckCircle, AlertCircle, Send, ExternalLink, Package } from "lucide-react";
+import { Plus, Trash2, Search, X, ShoppingCart, Loader2, CheckCircle, ExternalLink, Package } from "lucide-react";
 import ProductDetailPopup from "@/components/products/ProductDetailPopup";
 import { Button } from "@/components/ui/button";
 import PartsOrderForm from "@/components/parts/PartsOrderForm";

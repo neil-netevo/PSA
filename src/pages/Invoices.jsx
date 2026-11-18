@@ -7,7 +7,7 @@ import { companyFor, companyHeaderHtml } from "@/lib/company";
 import { escapeHtml } from "@/lib/escapeHtml";
 import { useRowHeight } from "@/hooks/useRowHeight";
 import { useSystemStatuses } from "@/hooks/useSystemStatuses";
-import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, CreditCard, Wallet, Settings, Trash, MoreVertical, Ticket, Copy, RefreshCw, Package, Loader2, EyeOff } from "lucide-react";
+import { PoundSterling, Plus, Search, ChevronUp, ChevronDown, Printer, Mail, Download, Upload, Trash2, Wallet, Settings, MoreVertical, Ticket, Copy, RefreshCw, Package, Loader2, EyeOff } from "lucide-react";
 import { useRef } from "react";
 import { formatDate } from "@/lib/utils";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
@@ -22,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import InvoiceFormModal from "@/components/invoices/InvoiceFormModal";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { generateInvoicePDF } from "@/utils/invoicePdf";
 import PCPartPickerImportModal from "@/components/invoices/PCPartPickerImportModal";
 
 export default function Invoices() {

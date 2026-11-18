@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Shield, RefreshCw, HardDrive, Cpu, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Loader2, Search } from "lucide-react";
+import { Shield, RefreshCw, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchAll } from "@/lib/fetchAll";

@@ -5,14 +5,13 @@ import { useVat } from "@/lib/vat";
 let _productListCache = null;
 let _productListFetching = null;
 import ReactQuill from "react-quill";
-import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { recordWindowStore } from "@/lib/recordWindowStore";
 import {
-  ArrowLeft, Package, Minus, Save, Loader2, ExternalLink, DollarSign, Tag,
-  Barcode, FileText, Image, MapPin, User, Building, Wand2, Plus, X as XIcon,
+  ArrowLeft, Package, Minus, Save, Loader2, DollarSign, Image, Building, Wand2, Plus, X as XIcon,
   ChevronDown, ChevronRight, AlertTriangle, CheckCircle, Printer, ShieldCheck, Truck,
   ChevronLeft, Info
 } from "lucide-react";

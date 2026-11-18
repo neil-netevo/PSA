@@ -5,7 +5,7 @@ import { useDraggable } from "@/hooks/useDraggable";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import ClientSearchPicker, { getClientDisplayName } from "@/components/clients/ClientSearchPicker";
+import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import ContractProductPicker from "@/components/contracts/ContractProductPicker";
 import RecurringScheduleFormModal from "@/components/recurring/RecurringScheduleFormModal";
 

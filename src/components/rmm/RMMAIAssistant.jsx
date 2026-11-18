@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sparkles, Send, RefreshCw, Monitor, AlertTriangle, ChevronDown } from "lucide-react";
+import { Sparkles, Send, RefreshCw, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import ReactMarkdown from "react-markdown";

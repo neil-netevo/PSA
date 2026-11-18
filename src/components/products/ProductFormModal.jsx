@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useVat } from "@/lib/vat";
 import ReactQuill from "react-quill";
 import { base44 } from "@/api/base44Client";
-import { X, Upload, Plus, Download, Loader2, Info, Search, User } from "lucide-react";
+import { X, Upload, Plus, Download, Loader2, Info, Search } from "lucide-react";
 import TagInput from "@/components/shared/TagInput";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 import TargetProductPicker from "./TargetProductPicker";
