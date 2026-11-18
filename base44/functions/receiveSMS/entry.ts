@@ -170,6 +170,76 @@ async function logSMSToClientComms(base44, from, body, fromNormalized) {
   }
 }
 
+// The phone sometimes posts the same text two or three times within a second. Functions run in
+// one long-lived process, so remember what was just handled and drop repeats.
+const RECENT = new Map<string, number>();
+const DUP_WINDOW_MS = 90_000;
+function seenRecently(key: string): boolean {
+  const now = Date.now();
+  for (const [k, t] of RECENT) if (now - t > DUP_WINDOW_MS) RECENT.delete(k);
+  if (RECENT.has(key)) return true;
+  RECENT.set(key, now);
+  return false;
+}
+
+// Network voicemail alerts arrive as a text from the caller's own number, e.g.
+// "Voicemail message received 09:23 on 18th Nov. Duration 22 sec. Click or call 22203 to hear this message…"
+const VOICEMAIL_ALERT = /^\s*voicemail message received/i;
+
+async function findClientByPhone(base44, fromNormalized: string) {
+  const norm = (p) => {
+    let d = String(p || "").replace(/\D/g, "");
+    if (d.startsWith("44") && d.length >= 12) d = d.slice(2);
+    if (d.startsWith("0") && d.length === 11) d = d.slice(1);
+    return d;
+  };
+  const all = await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => []);
+  return all.find((c) => c.company_name !== 'Unknown Client' &&
+    [c.mobile, c.phone, c.home_phone, c.caller_id].some((f) => f && norm(f) === fromNormalized)) || null;
+}
+
+async function logVoicemailAlert(base44, from: string, body: string, fromNormalized: string) {
+  const duration = body.match(/duration\s+(\d+)\s*sec/i)?.[1];
+  const listen = body.match(/call\s+(\d{3,6})\s+to hear/i)?.[1];
+  const received = body.match(/received\s+(\d{1,2}:\d{2})/i)?.[1];
+  let client = await findClientByPhone(base44, fromNormalized);
+  const matched = !!client;
+  if (!client) client = await getOrCreateUnknownClient(base44);
+  const who = matched ? (client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim()) : from;
+
+  let ticket = null;
+  if (matched) {
+    const ts = await base44.asServiceRole.entities.Ticket.filter({ client_id: client.id }).catch(() => []);
+    const open = ts.filter((t) => !['Closed', 'Resolved', 'Cancelled', 'Complete', 'Completed'].includes(t.status));
+    if (open.length === 1) ticket = open[0];
+  }
+  const summary = `Voicemail from ${who}${matched ? ` (${from})` : ''}${received ? ` at ${received}` : ''}${duration ? `, ${duration} sec` : ''}.`;
+  const how = listen ? ` Call ${listen} from the business mobile to listen.` : ' Listen on the business mobile.';
+
+  await base44.asServiceRole.entities.ClientCommsLog.create({
+    client_id: client.id, channel: 'Voicemail', direction: 'Inbound',
+    subject: `Voicemail from ${who}`, body: summary + how + `\n\n${body}`,
+    sent_at: new Date().toISOString(), contact_name: from,
+    source: matched ? 'Auto - Phone' : 'Auto - Phone (unmatched)',
+    related_entity_type: ticket ? 'Ticket' : 'None', ...(ticket ? { related_entity_id: ticket.id } : {}),
+    ...(duration ? { call_duration: Number(duration) } : {}),
+  });
+  if (ticket) {
+    await base44.asServiceRole.entities.TicketNote.create({
+      ticket_id: ticket.id, note_type: 'voicemail', is_public: false, send_notification: 'none',
+      author_name: `${from} (Voicemail)`, recipient_name: '', content: escapeHtml(summary + how),
+    }).catch(() => {});
+  }
+  const users = await base44.asServiceRole.entities.User.list().catch(() => []);
+  await Promise.all(users.filter((u) => ['admin', 'manager', 'technician'].includes(u.role)).map((u) =>
+    base44.asServiceRole.entities.Notification.create({
+      user_email: u.email, type: 'voicemail', title: `Voicemail from ${who}`,
+      message: (duration ? `${duration} sec.` : '') + how, link: ticket ? `/tickets/${ticket.id}` : `/clients/${client.id}`,
+      ...(ticket ? { entity_type: 'Ticket', entity_id: ticket.id } : {}), is_read: false,
+    }).catch(() => {}))).catch(() => {});
+  console.log(`[receiveSMS] voicemail alert from ${from} logged to ${who}${ticket ? ` and ticket ${ticket.id}` : ''}.`);
+}
+
 Deno.serve(async (req) => {
   // Two senders post here:
   //  - Twilio (form-encoded From/Body), with ?secret=TWILIO_WEBHOOK_SECRET
@@ -234,6 +304,17 @@ Deno.serve(async (req) => {
 
   const fromNormalized = normalizePhone(from);
   console.log(`[receiveSMS] from=${from} normalized=${fromNormalized} body="${body}"`);
+
+  if (seenRecently(`${fromNormalized}|${String(body).trim()}`)) {
+    console.log(`[receiveSMS] repeat of a text from ${from} just handled — skipping.`);
+    return twimlOk;
+  }
+
+  if (VOICEMAIL_ALERT.test(body)) {
+    try { await logVoicemailAlert(base44, from, body, fromNormalized); }
+    catch (e) { console.warn('[receiveSMS] voicemail alert failed:', (e as Error).message); }
+    return twimlOk;
+  }
 
   // ─── ROUTE 1: Ticket number found in SMS body ──────────────────────────
   const ticketNum = extractTicketNumber(body);
