@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ticketWindowStore } from "@/lib/ticketWindowStore";
 import { fetchAll } from "@/lib/fetchAll";
 import { fetchAllClients } from "@/lib/fetchAllClients";
+import { matchPhone } from "@/lib/phoneMatch";
 
 function normalizePhone(num) {
   if (!num) return "";
@@ -13,14 +14,6 @@ function normalizePhone(num) {
   // Convert 44xxxxxxxxxx to 0x format (UK numbers: 44 + 10 or 11 digits)
   if (n.startsWith("44") && n.length >= 12) n = "0" + n.slice(2);
   return n;
-}
-
-function matchClient(clients, rawNumber) {
-  const norm = normalizePhone(rawNumber);
-  if (!norm) return null;
-  return clients.find(c =>
-    [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === norm)
-  ) || null;
 }
 
 function formatPhone(raw) {
@@ -109,22 +102,14 @@ export default function CLIPopup({ clients = [] }) {
       console.error("[CLIPopup] Failed to fetch data:", err);
     }
 
-    // Match against client's own phone fields
-    let client = matchClient(freshClients, normalizedFrom);
-
-    // If no direct client match, check ClientContact records
-    if (!client) {
-      const matchedContact = contacts.find(c =>
-        [c.phone, c.mobile].some(f => f && normalizePhone(f) === normalizedFrom)
-      );
-      if (matchedContact) {
-        client = freshClients.find(c => c.id === matchedContact.client_id) || null;
-      }
-    }
+    // Client numbers, then their contacts' numbers; live clients before archived ones.
+    const m = matchPhone(freshClients, contacts, normalizedFrom);
+    const client = m?.client || null;
+    const contact = m?.contact || null;
 
     const vendor = !client ? matchVendor(freshVendors, normalizedFrom) : null;
 
-    setCalls(prev => prev.map(c => c.id === id ? { ...c, client, vendor, matching: false } : c));
+    setCalls(prev => prev.map(c => c.id === id ? { ...c, client, contact, vendor, matching: false } : c));
 
     if (client) {
       try {
@@ -210,8 +195,12 @@ export default function CLIPopup({ clients = [] }) {
                     <User className="h-4 w-4 text-blue-500" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-foreground text-sm truncate">{call.client.company_name}</p>
-                    {call.client.phone && <p className="text-xs text-muted-foreground">{call.client.phone}</p>}
+                    {call.contact && (
+                      <p className="font-semibold text-foreground text-sm truncate">{`${call.contact.first_name || ""} ${call.contact.last_name || ""}`.trim()}</p>
+                    )}
+                    <p className={`truncate ${call.contact ? "text-xs text-muted-foreground" : "font-semibold text-foreground text-sm"}`}>{call.client.company_name}</p>
+                    {!call.contact && call.client.phone && <p className="text-xs text-muted-foreground">{call.client.phone}</p>}
+                    {call.client.archived && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 inline-block mt-0.5 mr-1">Archived</span>}
                     {call.client.status && (
                       <span className={`text-xs px-1.5 py-0.5 rounded-full inline-block mt-0.5 ${
                         call.client.status === "Active" ? "bg-green-500/10 text-green-600" : "bg-muted text-muted-foreground"

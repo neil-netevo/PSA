@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { findByPhone } from '../../shared/phoneMatch.ts';
 import { verifyGatewaySignature } from "../../shared/sms.ts";
 
 // Delivery reports from the phone: mark the ticket note as delivered / failed.
@@ -59,19 +60,9 @@ async function getOrCreateUnknownClient(base44) {
 // Tries to match a client by phone number; otherwise associates to "Unknown Client".
 async function logSMSToClientComms(base44, from, body, fromNormalized) {
   try {
-    const possible = [`0${fromNormalized}`, `+44${fromNormalized}`, `44${fromNormalized}`, fromNormalized];
-    const allClients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000)) as any[])
-      // Archived clients last, so a number shared with an archived duplicate matches the live record.
-      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
-    const norm = (p) => {
-      if (!p) return "";
-      let d = String(p).replace(/\D/g, "");
-      if (d.startsWith("44") && d.length >= 12) d = d.slice(2);
-      if (d.startsWith("0") && d.length === 11) d = d.slice(1);
-      return d;
-    };
-    let client = allClients.find(c => possible.includes(c.phone) || possible.includes(c.mobile)
-      || norm(c.phone) === fromNormalized || norm(c.mobile) === fromNormalized);
+    // Client numbers, then their contacts' numbers; live clients before archived ones.
+    const match = await findByPhone(base44, from);
+    let client = match?.client || null;
 
     let source = "Auto - SMS";
     if (!client) {
@@ -188,28 +179,14 @@ function seenRecently(key: string): boolean {
 // "Voicemail message received 09:23 on 18th Nov. Duration 22 sec. Click or call 22203 to hear this message…"
 const VOICEMAIL_ALERT = /^\s*voicemail message received/i;
 
-async function findClientByPhone(base44, fromNormalized: string) {
-  const norm = (p) => {
-    let d = String(p || "").replace(/\D/g, "");
-    if (d.startsWith("44") && d.length >= 12) d = d.slice(2);
-    if (d.startsWith("0") && d.length === 11) d = d.slice(1);
-    return d;
-  };
-  const all = ((await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => [])) as any[])
-      // Archived clients last, so a number shared with an archived duplicate matches the live record.
-      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
-  return all.find((c) => c.company_name !== 'Unknown Client' &&
-    [c.mobile, c.phone, c.home_phone, c.caller_id].some((f) => f && norm(f) === fromNormalized)) || null;
-}
-
 async function logVoicemailAlert(base44, from: string, body: string, fromNormalized: string) {
   const duration = body.match(/duration\s+(\d+)\s*sec/i)?.[1];
   const listen = body.match(/call\s+(\d{3,6})\s+to hear/i)?.[1];
   const received = body.match(/received\s+(\d{1,2}:\d{2})/i)?.[1];
-  let client = await findClientByPhone(base44, fromNormalized);
-  const matched = !!client;
-  if (!client) client = await getOrCreateUnknownClient(base44);
-  const who = matched ? (client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim()) : from;
+  const match = await findByPhone(base44, from);
+  const matched = !!match;
+  const client = match?.client || await getOrCreateUnknownClient(base44);
+  const who = match ? match.name : from;
 
   let ticket = null;
   if (matched) {

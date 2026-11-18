@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { findByPhone } from '../../shared/phoneMatch.ts';
 
 function callHtml(from) {
   return `<!DOCTYPE html><html><head><title>OK</title>
@@ -69,10 +70,8 @@ Deno.serve(async (req) => {
       action = "incoming";                 // same pop-up and log as the old phone system
     } else {
       const norm = (n) => { let d = String(n).replace(/\D/g, ""); if (d.startsWith("44") && d.length >= 12) d = "0" + d.slice(2); return d; };
-      const clients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => [])) as any[])
-      // Archived clients last, so a number shared with an archived duplicate matches the live record.
-      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
-      const matched = clients.find((c) => [c.phone, c.mobile, c.home_phone, c.caller_id].some((f) => f && norm(f) === norm(number)));
+      const m = await findByPhone(base44, number);
+      const matched = m?.client || null;
       const missed = event === "missed";
       await base44.asServiceRole.entities.ClientCommsLog.create({
         ...(matched ? { client_id: matched.id } : {}),
@@ -81,12 +80,12 @@ Deno.serve(async (req) => {
         subject: missed ? `Missed call from ${number}` : `Outbound call to ${number}`,
         body: missed ? `Missed call from ${number} on the business mobile.` : `Called ${number} from the business mobile.`,
         sent_at: new Date().toISOString(),
-        contact_name: matched ? (matched.company_name || `${matched.first_name || ""} ${matched.last_name || ""}`.trim()) : `Unknown: ${number}`,
+        contact_name: m ? m.name : `Unknown: ${number}`,
         source: "Auto - Phone",
       }).catch(() => {});
       if (missed) {
         const users = await base44.asServiceRole.entities.User.list().catch(() => []);
-        const who = matched ? (matched.company_name || `${matched.first_name || ""} ${matched.last_name || ""}`.trim()) : number;
+        const who = m ? m.name : number;
         await Promise.all(users.filter((u) => ["admin", "manager", "technician"].includes(u.role)).map((u) =>
           base44.asServiceRole.entities.Notification.create({
             user_email: u.email, type: "missed_call", title: `Missed call: ${who}`,
@@ -158,20 +157,7 @@ Deno.serve(async (req) => {
     const durationSecs = parseInt(dur, 10) || 0;
 
     try {
-      const clients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000)) as any[])
-      // Archived clients last, so a number shared with an archived duplicate matches the live record.
-      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
-      const contacts = await base44.asServiceRole.entities.ClientContact.list('created_date', 10000);
-
-      let matched = clients.find(c =>
-        [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normCaller)
-      );
-      if (!matched) {
-        const matchedContact = contacts.find(c =>
-          [c.phone, c.mobile].some(f => f && normalizePhone(f) === normCaller)
-        );
-        if (matchedContact) matched = clients.find(c => c.id === matchedContact.client_id) || null;
-      }
+      const matched = (await findByPhone(base44, normCaller))?.client || null;
 
       const sentAt = (() => {
         try {
@@ -272,12 +258,8 @@ Deno.serve(async (req) => {
     // Log to ClientCommsLog server-side using service role (no auth dependency)
     try {
       const normFrom = normalizePhone(from);
-      const clients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000)) as any[])
-      // Archived clients last, so a number shared with an archived duplicate matches the live record.
-      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
-      const matched = clients.find(c =>
-        [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normFrom)
-      );
+      const m = await findByPhone(base44, normFrom);
+      const matched = m?.client || null;
       if (matched) {
         await base44.asServiceRole.entities.ClientCommsLog.create({
           client_id: matched.id,
@@ -286,7 +268,7 @@ Deno.serve(async (req) => {
           subject: `Inbound call from ${from}`,
           body: `Inbound call received from ${from}`,
           sent_at: received_at,
-          contact_name: matched.company_name,
+          contact_name: m.name,
           source: "Auto - Phone",
         });
       } else {

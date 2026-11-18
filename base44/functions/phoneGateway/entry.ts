@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { findByPhone } from '../../shared/phoneMatch.ts';
 import { gatewayRequest, phoneConfigured, sendSms, smsProvider, toE164, twilioConfigured } from '../../shared/sms.ts';
 
 // Business mobile (Android) integration for Settings → Phone, SMS & Caller ID and click-to-call.
@@ -69,19 +70,17 @@ Deno.serve(async (req) => {
     }
     if (voicemail) return Response.json({ ok: true });
     // Log against the client whose number this is, if we know them.
-    const norm = (n: string) => { let d = String(n || '').replace(/\D/g, ''); if (d.startsWith('44') && d.length >= 12) d = '0' + d.slice(2); return d; };
     let client: any = body.client_id ? await base44.asServiceRole.entities.Client.get(body.client_id).catch(() => null) : null;
+    let who = '';
     if (!client) {
-      const all = ((await base44.asServiceRole.entities.Client.list('company_name', 10000).catch(() => [])) as any[])
-      // Archived clients last, so a number shared with an archived duplicate matches the live record.
-      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
-      client = all.find((c: any) => [c.phone, c.mobile, c.home_phone, c.caller_id].some((f) => f && norm(f) === norm(number))) || null;
+      const m = await findByPhone(base44, number);   // client numbers, then contacts; live before archived
+      client = m?.client || null; who = m?.name || '';
     }
     await base44.asServiceRole.entities.ClientCommsLog.create({
       ...(client ? { client_id: client.id } : {}), channel: 'Phone Call', direction: 'Outbound',
       subject: `Outbound call to ${number}`, body: 'Dialled from the PSA on the business mobile.',
       sent_at: new Date().toISOString(), sent_by: user.full_name || user.email,
-      contact_name: client ? (client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim()) : number,
+      contact_name: who || (client ? (client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim()) : number),
       source: 'Auto - Phone',
     }).catch(() => {});
     return Response.json({ ok: true });

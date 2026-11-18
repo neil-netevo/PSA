@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { findByPhone } from '../../shared/phoneMatch.ts';
 
 function normalizePhone(num) {
   let n = String(num).replace(/\D/g, "");
@@ -76,20 +77,7 @@ Deno.serve(async (req) => {
     const durStr = `${mins}m ${secs}s`;
 
     try {
-      const clients = ((await base44.asServiceRole.entities.Client.list('company_name', 10000)) as any[])
-      // Archived clients last, so a number shared with an archived duplicate matches the live record.
-      .sort((a: any, b: any) => Number(!!a.archived) - Number(!!b.archived));
-      const contacts = await base44.asServiceRole.entities.ClientContact.list('created_date', 2000);
-
-      let matched = clients.find(c =>
-        [c.phone, c.mobile, c.home_phone, c.caller_id].some(f => f && normalizePhone(f) === normRemote)
-      );
-      if (!matched) {
-        const matchedContact = contacts.find(c =>
-          [c.phone, c.mobile].some(f => f && normalizePhone(f) === normRemote)
-        );
-        if (matchedContact) matched = clients.find(c => c.id === matchedContact.client_id) || null;
-      }
+      const matched = (await findByPhone(base44, normRemote))?.client || null;
 
       const logData = {
         channel: "Phone Call",
