@@ -7,10 +7,10 @@ import { BLOCK_LABELS } from "@/lib/marketingConsent";
 
 const BATCH = 20;
 
-export default function SendCampaignModal({ templates, audiences = [], preSelectedTemplate, onClose, onSent }) {
+export default function SendCampaignModal({ templates, audiences = [], preSelectedTemplate, preSelectedAudienceId, onClose, onSent }) {
   const [templateId, setTemplateId] = useState(preSelectedTemplate?.id || "");
   const [mode, setMode] = useState(audiences.length ? "audience" : "pick");
-  const [audienceId, setAudienceId] = useState("");
+  const [audienceId, setAudienceId] = useState(preSelectedAudienceId || "");
   const [members, setMembers] = useState(null);       // [{id,name,email,can_email,reason}]
   const [loadingMembers, setLoadingMembers] = useState(false);
   const [selected, setSelected] = useState([]);

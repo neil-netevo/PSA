@@ -130,6 +130,10 @@
     "bounce_reason": {
       "type": "string",
       "title": "Bounce Reason"
+    },
+    "post_id": {
+      "type": "string",
+      "title": "Post"
     }
   },
   "required": [

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Plus, Send, Mail, CheckCircle, XCircle, Trash2, Edit, Zap, RefreshCw, Eye, EyeOff, Users, ShieldCheck, ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import CampaignTemplateModal from "@/components/campaigns/CampaignTemplateModal";
 import SendCampaignModal from "@/components/campaigns/SendCampaignModal";
 import AudienceModal from "@/components/campaigns/AudienceModal";
+import IdeasTab from "@/components/campaigns/IdeasTab";
+import PostsTab from "@/components/campaigns/PostsTab";
 import { pct } from "@/lib/marketingConsent";
 
 const STATUS_COLORS = {
@@ -57,7 +59,9 @@ export default function Campaigns() {
   const [sends, setSends] = useState([]);
   const [audiences, setAudiences] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState("results");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") || "results";
+  const setTab = (t) => setParams(t === "results" ? {} : { tab: t }, { replace: true });
   const [editTemplate, setEditTemplate] = useState(null);
   const [editAudience, setEditAudience] = useState(null);
   const [showSend, setShowSend] = useState(false);
@@ -161,7 +165,7 @@ export default function Campaigns() {
       )}
 
       <div className="flex border-b border-border gap-0 overflow-x-auto">
-        {[["results", "Results"], ["templates", "Templates"], ["audiences", "Audiences"], ["history", "Send History"]].map(([k, l]) => (
+        {[["results", "Results"], ["ideas", "Ideas"], ["posts", "Posts"], ["templates", "Templates"], ["audiences", "Audiences"], ["history", "Send History"]].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-4 py-2.5 text-sm border-b-2 transition-colors font-medium whitespace-nowrap ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             {l}
@@ -225,6 +229,9 @@ export default function Campaigns() {
         )
       )}
 
+      {!loading && tab === "ideas" && <IdeasTab audiences={audiences} />}
+      {!loading && tab === "posts" && <PostsTab />}
+
       {/* Templates */}
       {!loading && tab === "templates" && (
         <div className="space-y-3">
@@ -245,7 +252,7 @@ export default function Campaigns() {
                       <span className={`text-xs px-2 py-0.5 rounded-full border ${t.is_marketing ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/30" : "bg-muted text-muted-foreground border-border"}`}>
                         {t.is_marketing ? "Marketing · needs consent" : "Service message"}
                       </span>
-                      {!t.is_active && <span className="text-xs px-2 py-0.5 rounded-full border bg-muted text-muted-foreground border-border">Inactive</span>}
+                      {!t.is_active && <span className="text-xs px-2 py-0.5 rounded-full border bg-muted text-muted-foreground border-border">{t.post_id ? "Waiting for approval" : "Inactive"}</span>}
                       {t.auto_trigger_status && (
                         <span className="text-xs px-2 py-0.5 rounded-full border bg-purple-500/10 text-purple-700 border-purple-500/30 flex items-center gap-1">
                           <Zap className="h-2.5 w-2.5" /> Auto: {t.auto_trigger_status}
@@ -261,10 +268,14 @@ export default function Campaigns() {
                     <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Preview" onClick={() => setPreviewId(previewId === t.id ? null : t.id)}>
                       {previewId === t.id ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Edit" onClick={() => setEditTemplate(t)}><Edit className="h-3.5 w-3.5" /></Button>
-                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => toggleActive(t)} title={t.is_active ? "Deactivate" : "Activate"}>
-                      {t.is_active ? <CheckCircle className="h-3.5 w-3.5 text-emerald-500" /> : <XCircle className="h-3.5 w-3.5 text-muted-foreground" />}
-                    </Button>
+                    {t.post_id ? (
+                      <Link to={`/campaigns/posts/${t.post_id}`}><Button size="sm" variant="ghost" className="h-8 text-xs">Open post</Button></Link>
+                    ) : (<>
+                      <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Edit" onClick={() => setEditTemplate(t)}><Edit className="h-3.5 w-3.5" /></Button>
+                      <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => toggleActive(t)} title={t.is_active ? "Deactivate" : "Activate"}>
+                        {t.is_active ? <CheckCircle className="h-3.5 w-3.5 text-emerald-500" /> : <XCircle className="h-3.5 w-3.5 text-muted-foreground" />}
+                      </Button>
+                    </>)}
                     <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-red-500 hover:text-red-600" title="Delete" onClick={() => deleteTemplate(t.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                   </div>
                 </div>

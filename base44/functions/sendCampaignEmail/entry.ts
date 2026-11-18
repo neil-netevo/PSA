@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 import { companyFor } from '../../shared/company.ts';
-import { clientName, emailConsent, newToken, preferenceLink, publicBase } from '../../shared/campaign.ts';
+import { clientName, emailConsent, newToken, preferenceLink, publicBase, publicFileUrls } from '../../shared/campaign.ts';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
 // Marketing can go from its own address/subdomain so it can't hurt support-email delivery.
@@ -76,6 +76,8 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: { ticke
     `<a href="${esc(replacePlaceholders(b.url, vars))}" style="display:inline-block;background:${b.color || '#1d4ed8'};color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;margin:6px 8px 6px 0;">${esc(b.label)}</a>`).join('');
   if (buttons) bodyHtml += `<p style="text-align:center;margin:24px 0;">${buttons}</p>`;
 
+  // Customers can't reach the staff host, so uploaded images must come from the portal.
+  bodyHtml = publicFileUrls(bodyHtml);
   // Tracked links + open pixel + unsubscribe footer.
   const tracked = trackLinks(bodyHtml, token, [`${publicBase()}/functions/campaignPreferences`]);
   bodyHtml = tracked.html
@@ -89,7 +91,7 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: { ticke
     recipient_email: email, recipient_name: name, subject, status: 'pending',
     trigger_type: o.trigger_type || 'manual', ticket_id: o.ticket_id || null,
     audience_id: o.audience_id || null, audience_name: o.audience_name || null, batch_id: o.batch_id || null,
-    tracking_token: token, links: tracked.links, consent_basis: basis, open_count: 0, click_count: 0,
+    tracking_token: token, links: tracked.links, post_id: template.post_id || null, consent_basis: basis, open_count: 0, click_count: 0,
   });
 
   try {
@@ -112,6 +114,18 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: { ticke
   }
 }
 
+/** A post's template may only go out once the post is approved. */
+async function postBlock(sr: any, template: any): Promise<string | null> {
+  if (!template.post_id) return null;
+  const [p] = await sr.entities.Post.filter({ id: template.post_id }).catch(() => []);
+  if (!p) return 'Post not found';
+  return ['approved', 'sent'].includes(p.status) ? null : 'This post has not been approved';
+}
+
+async function markPostSent(sr: any, template: any) {
+  if (template.post_id) await sr.entities.Post.update(template.post_id, { status: 'sent', last_sent_at: new Date().toISOString() }).catch(() => {});
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const sr = base44.asServiceRole;
@@ -120,7 +134,7 @@ Deno.serve(async (req) => {
   const { action, template_id, client_id, client_ids, ticket_id, trigger_type = 'manual', _skip_quiet_hours } = body;
 
   // 'send' may come from the workflow / quiet-hours queue (service role, no user).
-  if (!user && !(body._service_invoke === true && ['send', 'send_batch', 'auto_trigger'].includes(action))) {
+  if (!user && !(body._service_invoke === true && ['send', 'send_batch', 'auto_trigger', 'send_test'].includes(action))) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
   if (user && !['admin', 'manager', 'sales'].includes(user.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
@@ -134,7 +148,11 @@ Deno.serve(async (req) => {
     if (!client) return Response.json({ success: false, error: 'Client not found' }, { status: 404 });
     const qh = await checkQuietHours(sr, 'email', 'sendCampaignEmail', { action, template_id, client_id, ticket_id, trigger_type, _service_invoke: true }, user?.email || 'system', _skip_quiet_hours);
     if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after });
-    return Response.json(await sendOne(sr, OUR, template, client, { ticket_id, trigger_type }));
+    const blockOne = await postBlock(sr, template);
+    if (blockOne) return Response.json({ success: false, error: blockOne });
+    const one = await sendOne(sr, OUR, template, client, { ticket_id, trigger_type });
+    if (one.success) await markPostSent(sr, template);
+    return Response.json(one);
   }
 
   // ── A batch of clients from the Send Campaign screen ─────────────────────
@@ -142,6 +160,8 @@ Deno.serve(async (req) => {
     const ids: string[] = Array.isArray(client_ids) ? client_ids.slice(0, BATCH_MAX) : [];
     const [template] = await sr.entities.CampaignTemplate.filter({ id: template_id });
     if (!template) return Response.json({ success: false, error: 'Template not found' }, { status: 404 });
+    const block = await postBlock(sr, template);
+    if (block) return Response.json({ success: false, error: block, results: ids.map((id) => ({ client_id: id, success: false, error: block })) });
     const { audience_id, audience_name, batch_id, soft_opt_in } = body;
     const qh = await checkQuietHours(sr, 'email', 'sendCampaignEmail',
       { action, template_id, client_ids: ids, audience_id, audience_name, batch_id, soft_opt_in, trigger_type, _service_invoke: true }, user?.email || 'system', _skip_quiet_hours);
@@ -161,7 +181,32 @@ Deno.serve(async (req) => {
       results.push(await sendOne(sr, OUR, template, c, { trigger_type, audience_id, audience_name, batch_id, soft_opt_in: !!soft_opt_in, is_customer: customers.has(c.id) }));
       await sleep(550); // Resend allows 2 requests a second
     }
+    if (results.some((r: any) => r.success)) await markPostSent(sr, template);
     return Response.json({ success: true, results });
+  }
+
+  // ── Test send to a staff member: no tracking, no records ─────────────────
+  if (action === 'send_test') {
+    const [template] = await sr.entities.CampaignTemplate.filter({ id: template_id });
+    if (!template) return Response.json({ success: false, error: 'Template not found' }, { status: 404 });
+    const to = String(body.to || user?.email || '');
+    if (!/^[^\s@]+@[^\s@]+$/.test(to)) return Response.json({ success: false, error: 'No address to send the test to' });
+    const first = String(body.name || user?.full_name || '').split(' ')[0] || 'there';
+    const vars: Record<string, string> = { first_name: first, client_first_name: first, client_name: body.name || first, company_name: body.name || first,
+      our_company: OUR.company_trading_name, phone: OUR.company_phone || '', website: OUR.website_url || '', review_link: OUR.company_google_review_link || '',
+      unsubscribe_link: '#', optin_link: '#' };
+    let html = replacePlaceholders(template.body_html, vars);
+    const buttons = (template.button_links || []).filter((b: any) => b.label && b.url).map((b: any) =>
+      `<a href="${esc(replacePlaceholders(b.url, vars))}" style="display:inline-block;background:${b.color || '#1d4ed8'};color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;margin:6px 8px 6px 0;">${esc(b.label)}</a>`).join('');
+    if (buttons) html += `<p style="text-align:center;margin:24px 0;">${buttons}</p>`;
+    html = `<p style="background:#fef3c7;color:#92400e;padding:8px 12px;border-radius:6px;font-size:13px">Test email. Real sends add tracked links and an unsubscribe footer.</p>` + publicFileUrls(html);
+    try {
+      const r: any = await resend.emails.send({ from: `${OUR.company_trading_name || 'Netevo'} <${FROM_EMAIL}>`, to, subject: `[Test] ${replacePlaceholders(template.subject, vars)}`, html });
+      if (r?.error) throw new Error(r.error.message || String(r.error));
+      return Response.json({ success: true, to });
+    } catch (e) {
+      return Response.json({ success: false, error: (e as Error).message });
+    }
   }
 
   // ── Auto-trigger: templates matching a ticket status ─────────────────────

@@ -1,0 +1,121 @@
+{
+  "name": "ContentIdea",
+  "type": "object",
+  "properties": {
+    "headline": {
+      "type": "string",
+      "title": "Headline"
+    },
+    "summary": {
+      "type": "string",
+      "title": "Summary"
+    },
+    "why": {
+      "type": "string",
+      "title": "Why it suits the audience"
+    },
+    "audience_id": {
+      "type": "string",
+      "title": "Audience"
+    },
+    "audience_name": {
+      "type": "string",
+      "title": "Audience Name"
+    },
+    "sources": {
+      "type": "array",
+      "title": "Sources",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "topics": {
+      "type": "array",
+      "title": "Topics",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "new",
+        "accepted",
+        "dismissed",
+        "used"
+      ],
+      "default": "new"
+    },
+    "origin": {
+      "type": "string",
+      "title": "Origin",
+      "enum": [
+        "finder",
+        "staff"
+      ],
+      "default": "finder"
+    },
+    "post_id": {
+      "type": "string",
+      "title": "Post"
+    },
+    "found_at": {
+      "type": "string",
+      "title": "Found At",
+      "format": "date-time"
+    },
+    "created_by_name": {
+      "type": "string",
+      "title": "Added By"
+    }
+  },
+  "required": [
+    "headline"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager"
+        ]
+      }
+    }
+  }
+}

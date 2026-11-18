@@ -76,6 +76,10 @@
       "type": "boolean",
       "title": "Marketing email (needs consent)",
       "default": true
+    },
+    "post_id": {
+      "type": "string",
+      "title": "Post"
     }
   },
   "required": [

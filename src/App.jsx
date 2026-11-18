@@ -40,6 +40,8 @@ import PartsOrders from "@/pages/PartsOrders";
 import Calendar from "@/pages/Calendar";
 import MissedCalls from "@/pages/MissedCalls";
 import Campaigns from "@/pages/Campaigns";
+import CampaignPost from "@/pages/CampaignPost";
+import PortalArticle from "@/pages/PortalArticle";
 import NewInvoice from "@/pages/NewInvoice";
 import Notifications from "@/pages/Notifications";
 import AIAnalyst from "@/pages/AIAnalyst";
@@ -66,6 +68,7 @@ function AuthenticatedApp() {
     return (
       <Routes>
         <Route path="/portal" element={<ClientPortal />} />
+        <Route path="/portal/article/:slug" element={<PortalArticle />} />
         <Route path="/view-quote/:id" element={<CustomerView />} />
         <Route path="/ticket-status/:id" element={<TicketStatus />} />
         <Route path="/it-health-check" element={<ITHealthCheck />} />
@@ -131,6 +134,7 @@ function AuthenticatedApp() {
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/missed-calls" element={<MissedCalls />} />
         <Route path="/campaigns" element={<Campaigns />} />
+        <Route path="/campaigns/posts/:id" element={<CampaignPost />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/ai-analyst" element={<AIAnalyst />} />
         <Route path="/stock-control" element={<ModuleGate module="stock_control"><StockControl /></ModuleGate>} />

@@ -24,7 +24,8 @@
         "opt_in",
         "bounce",
         "complaint",
-        "delivered"
+        "delivered",
+        "read"
       ]
     },
     "url": {
@@ -43,6 +44,22 @@
     "ip": {
       "type": "string",
       "title": "IP Address"
+    },
+    "post_id": {
+      "type": "string",
+      "title": "Post"
+    },
+    "read_seconds": {
+      "type": "number",
+      "title": "Seconds on page"
+    },
+    "scroll_pct": {
+      "type": "number",
+      "title": "Scrolled %"
+    },
+    "referrer": {
+      "type": "string",
+      "title": "Came from"
     }
   },
   "required": [

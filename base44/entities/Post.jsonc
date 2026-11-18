@@ -1,0 +1,179 @@
+{
+  "name": "Post",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "title": "Title"
+    },
+    "idea_id": {
+      "type": "string",
+      "title": "Idea"
+    },
+    "audience_id": {
+      "type": "string",
+      "title": "Audience"
+    },
+    "audience_name": {
+      "type": "string",
+      "title": "Audience Name"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "draft",
+        "in_review",
+        "approved",
+        "sent",
+        "archived"
+      ],
+      "default": "draft"
+    },
+    "brief": {
+      "type": "string",
+      "title": "Brief"
+    },
+    "email": {
+      "type": "object",
+      "title": "Email version"
+    },
+    "linkedin_text": {
+      "type": "string",
+      "title": "LinkedIn post"
+    },
+    "facebook_text": {
+      "type": "string",
+      "title": "Facebook post"
+    },
+    "image": {
+      "type": "object",
+      "title": "Image settings"
+    },
+    "images": {
+      "type": "object",
+      "title": "Image files"
+    },
+    "article": {
+      "type": "object",
+      "title": "Portal article"
+    },
+    "article_slug": {
+      "type": "string",
+      "title": "Article slug"
+    },
+    "article_published": {
+      "type": "boolean",
+      "title": "Article published"
+    },
+    "sources": {
+      "type": "array",
+      "title": "Sources",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "topics": {
+      "type": "array",
+      "title": "Topics",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evergreen": {
+      "type": "boolean",
+      "title": "Evergreen"
+    },
+    "reuse_gap_months": {
+      "type": "number",
+      "title": "Reuse gap (months)",
+      "default": 12
+    },
+    "template_id": {
+      "type": "string",
+      "title": "Linked email template"
+    },
+    "submitted_by": {
+      "type": "string",
+      "title": "Submitted By"
+    },
+    "submitted_at": {
+      "type": "string",
+      "title": "Submitted At",
+      "format": "date-time"
+    },
+    "approved_by": {
+      "type": "string",
+      "title": "Approved By"
+    },
+    "approved_at": {
+      "type": "string",
+      "title": "Approved At",
+      "format": "date-time"
+    },
+    "comments": {
+      "type": "array",
+      "title": "Review comments",
+      "items": {
+        "type": "object"
+      }
+    },
+    "read_count": {
+      "type": "number",
+      "title": "Article reads"
+    },
+    "last_sent_at": {
+      "type": "string",
+      "title": "Last Sent",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager",
+          "sales"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": [
+          "admin",
+          "manager"
+        ]
+      }
+    }
+  }
+}

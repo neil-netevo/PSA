@@ -176,3 +176,45 @@ export async function giveConsent(sr: any, client: any, source: string, extra: R
   await sr.entities.Client.update(client.id, { email_opt_in: true, marketing_email_opt_out: false, email_bounced: false });
   await sr.entities.ConsentRecord.create({ client_id: client.id, email: client.email || '', channel: 'email', status: 'given', source, recorded_at: now, ...extra });
 }
+
+// ── Phase 2: content helpers ────────────────────────────────────────────────
+
+/** Uploaded files get the staff host (behind Cloudflare Access); customers need the portal host. */
+export function publicFileUrls(html: string): string {
+  const staff = (Deno.env.get('APP_URL') || '').replace(/\/$/, '');
+  const pub = publicBase();
+  if (!staff || !pub || staff === pub) return html;
+  return String(html || '').split(`${staff}/files/public/`).join(`${pub}/files/public/`);
+}
+
+export const articleUrl = (slug: string) => `${publicBase()}/portal/article/${slug}`;
+
+export function slugify(s: string): string {
+  return String(s || 'post').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'post';
+}
+
+/** Plain-English description of an audience, for prompts. */
+export function describeRules(r: AudienceRules = {}): string {
+  const p: string[] = [];
+  if (r.categories?.length) p.push(`${r.categories.join(' or ')} clients`);
+  if (r.client_types?.length) p.push(`client type ${r.client_types.join(' or ')}`);
+  if (r.asset_os_contains) p.push(`with a device running ${r.asset_os_contains}`);
+  if (r.asset_types?.length) p.push(`owning a ${r.asset_types.join(' or ')}`);
+  if (r.contract === 'active') p.push('on an active support contract');
+  if (r.contract === 'none') p.push('without a support contract');
+  if (r.last_ticket?.mode === 'within') p.push(`who contacted us in the last ${r.last_ticket.months} months`);
+  if (r.last_ticket?.mode === 'not_within') p.push(`not heard from in ${r.last_ticket.months}+ months`);
+  if (r.last_ticket?.mode === 'never') p.push('who have never had a repair or support ticket');
+  if (r.postcode_prefixes?.length) p.push(`in postcode areas ${r.postcode_prefixes.join(', ')}`);
+  if (r.tags_any?.length) p.push(`tagged ${r.tags_any.join(', ')}`);
+  return p.length ? p.join(', ') : 'all active clients';
+}
+
+/** Very small HTML sanitiser for content shown on the public portal. */
+export function cleanHtml(html: string): string {
+  return String(html || '')
+    .replace(/<\s*(script|style|iframe|object|embed|form|input|button|link|meta)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|style|iframe|object|embed|form|input|button|link|meta)[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"');
+}
