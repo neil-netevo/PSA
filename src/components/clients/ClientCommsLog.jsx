@@ -8,7 +8,7 @@ import EmailAttachments from "@/components/shared/EmailAttachments";
 import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
-import { AddVoicemailButton, VoicemailPlayer } from "@/components/voicemail/Voicemail";
+import { AddVoicemailButton, VoicemailPlayer, VoicemailListenButton } from "@/components/voicemail/Voicemail";
 import { Voicemail as VoicemailIcon } from "lucide-react";
 
 const CHANNEL_ICONS = {
@@ -490,6 +490,7 @@ export default function ClientCommsLogTab({ clientId, client }) {
                         )}
                       </div>
                     )}
+                    {log.channel === "Voicemail" && !log.voicemail_file_uri && <VoicemailListenButton text={log.body} />}
                     {log.voicemail_file_uri && (
                       <VoicemailPlayer logId={log.id} transcriptStatus={log.transcript_status}
                         onTranscribed={(text) => setLogs(prev => prev.map(l => l.id === log.id ? { ...l, transcript: text, transcript_status: "done", body: text } : l))} />

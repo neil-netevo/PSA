@@ -23,7 +23,7 @@ function checkEnabled() {
 
 /** Ring a number from the business mobile, or fall back to the computer's dialler.
  *  Returns true when the mobile was used (the server logs the call then). */
-export async function startCall(number, { clientId, contactName } = {}) {
+export async function startCall(number, { clientId, contactName, voicemail } = {}) {
   const raw = String(number || "").trim();
   const digits = raw.replace(/[^\d+]/g, "");
   if (!digits) return false;
@@ -31,9 +31,11 @@ export async function startCall(number, { clientId, contactName } = {}) {
     window.location.href = `tel:${digits}`;
     return false;
   }
-  notify?.({ title: `Calling ${raw} on your mobile…` });
+  notify?.(voicemail
+    ? { title: `Calling voicemail (${raw}) on your mobile…`, description: "Pick up the business mobile to listen." }
+    : { title: `Calling ${raw} on your mobile…` });
   try {
-    const r = await base44.functions.invoke("phoneGateway", { action: "dial", number: digits, client_id: clientId, contact_name: contactName });
+    const r = await base44.functions.invoke("phoneGateway", { action: "dial", number: digits, client_id: clientId, contact_name: contactName, ...(voicemail ? { purpose: "voicemail" } : {}) });
     if (!r?.data?.ok) notify?.({ title: "Couldn't start the call", description: r?.data?.error || "Unknown error", variant: "destructive" });
   } catch (err) {
     notify?.({ title: "Couldn't start the call", description: err?.message || String(err), variant: "destructive" });

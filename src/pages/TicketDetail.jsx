@@ -47,7 +47,7 @@ import TicketAppointments from "@/components/tickets/TicketAppointments";
 import TicketSectionNav from "@/components/tickets/TicketSectionNav";
 import { fetchAllClients } from "@/lib/fetchAllClients";
 import MultiRecipientPicker from "@/components/shared/MultiRecipientPicker";
-import { AddVoicemailButton, VoicemailPlayer } from "@/components/voicemail/Voicemail";
+import { AddVoicemailButton, VoicemailPlayer, VoicemailListenButton } from "@/components/voicemail/Voicemail";
 import { Voicemail as VoicemailIcon } from "lucide-react";
 
 // Statuses are loaded dynamically from StatusConfig in Settings
@@ -1217,6 +1217,7 @@ function CommsSection({ ticketId, ticket, client, linkedInvoices, onStatusChange
                         </button>
                       </div>
                       <NoteBody content={note.content} isRichText={note.is_rich_text} />
+                      {note.note_type === "voicemail" && !note.comms_log_id && <VoicemailListenButton text={note.content} />}
                       {note.note_type === "voicemail" && note.comms_log_id && (
                         <VoicemailPlayer noteId={note.id}
                           transcriptStatus={/\((Transcript not available|Transcribing)/.test(note.content || "") ? "failed" : "done"}

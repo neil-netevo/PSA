@@ -53,7 +53,12 @@ Deno.serve(async (req) => {
     const dialUrl = env('MACRODROID_DIAL_URL');
     if (!dialUrl) return Response.json({ ok: false, error: 'Click-to-call is not set up (MACRODROID_DIAL_URL in .env).' });
     const number = String(body.number || '').replace(/[^\d+]/g, '');
-    if (number.replace(/\D/g, '').length < 6) return Response.json({ ok: false, error: 'Not a phone number.' });
+    // Listening to network voicemail: ring the short code (e.g. 22203) from the alert text.
+    // Only 3–6 digit codes, and not logged as a call to anyone.
+    const voicemail = body.purpose === 'voicemail';
+    if (voicemail ? !/^\d{3,6}$/.test(number) : number.replace(/\D/g, '').length < 6) {
+      return Response.json({ ok: false, error: voicemail ? 'Not a voicemail number.' : 'Not a phone number.' });
+    }
     try {
       const u = new URL(dialUrl);
       u.searchParams.set('number', number);
@@ -62,6 +67,7 @@ Deno.serve(async (req) => {
     } catch (e) {
       return Response.json({ ok: false, error: `Couldn't reach the phone: ${(e as Error).message}` });
     }
+    if (voicemail) return Response.json({ ok: true });
     // Log against the client whose number this is, if we know them.
     const norm = (n: string) => { let d = String(n || '').replace(/\D/g, ''); if (d.startsWith('44') && d.length >= 12) d = '0' + d.slice(2); return d; };
     let client: any = body.client_id ? await base44.asServiceRole.entities.Client.get(body.client_id).catch(() => null) : null;

@@ -3,7 +3,8 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, PlayCircle, RefreshCw, Upload, Voicemail as VoicemailIcon } from "lucide-react";
+import { Loader2, PhoneCall, PlayCircle, RefreshCw, Upload, Voicemail as VoicemailIcon } from "lucide-react";
+import { startCall } from "@/lib/clickToCall";
 
 // Voicemails added by hand: an "Add voicemail" button + dialog for clients and tickets, and a
 // player that fetches a short-lived link to the private audio when pressed.
@@ -114,6 +115,22 @@ export function AddVoicemailButton({ clientId, client, ticketId, onAdded, classN
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+// "Listen" for network voicemail alerts: rings the short code from the alert ("call 22203")
+// on the business mobile. Renders nothing when the text has no such code.
+export const listenCode = (text) => String(text || "").match(/\bcall\s+(\d{3,6})\b/i)?.[1] || null;
+
+export function VoicemailListenButton({ text }) {
+  const code = listenCode(text);
+  if (!code) return null;
+  return (
+    <button type="button" onClick={() => startCall(code, { voicemail: true })}
+      title="Rings the voicemail service from the business mobile. Pick up the mobile to listen."
+      className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 hover:text-rose-900 bg-rose-50 border border-rose-200 rounded-md px-2.5 py-1 hover:bg-rose-100 transition-colors mt-2 dark:bg-rose-900/20 dark:border-rose-700/40 dark:text-rose-300">
+      <PhoneCall className="h-3.5 w-3.5" /> Listen (call {code})
+    </button>
   );
 }
 
