@@ -1,0 +1,14 @@
+{
+  "name": "Service Status - Managed Clients",
+  "description": "When a client becomes Managed Services, turn on their daily IT service status email (included). When they stop being managed, pause it so it can be offered as an add-on.",
+  "trigger": {
+    "condition": null,
+    "config": { "trigger_type": "entity", "events": ["create", "update"], "entity_name": "Client" }
+  },
+  "definition": {
+    "document": { "dsl": "1.0.0", "name": "service_status_managed_clients", "version": "1.0", "namespace": "base44" },
+    "do": [
+      { "run_function": { "call": "invoke_backend_function", "with": { "function_name": "serviceStatus", "args": {} }, "then": "end" } }
+    ]
+  }
+}

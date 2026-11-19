@@ -64,12 +64,56 @@ async function sendReport(sr: any, base44: any, sub: any, all: any[], opts: { da
   }
 }
 
+const isManaged = (c: any) => c?.status === 'Active' && c?.client_type === 'Managed Services';
+const clientLabel = (c: any) => c.company_name || [c.first_name, c.last_name].filter(Boolean).join(' ') || 'Client';
+const PAUSED_NOTE = 'Paused: no longer a managed services client. Turn it back on as an add-on if they want to keep it.';
+
+/**
+ * Managed services include the status email. Called when a client is created or its type, status or
+ * email changes: becoming managed turns it on (to the client's email), leaving managed pauses it.
+ */
+async function syncClient(sr: any, client: any, oldClient: any = null) {
+  const [sub] = await sr.entities.StatusReportSubscription.filter({ client_id: client.id });
+  const email = String(client.email || '').trim();
+  if (isManaged(client)) {
+    if (!sub) {
+      if (!email) return 'managed, but no email address';
+      await sr.entities.StatusReportSubscription.create({ client_id: client.id, client_name: clientLabel(client), recipients: [email], source_ids: [], enabled: true, only_when_issues: false, plan: 'included', last_result: 'Included with managed services' });
+      return 'created (included)';
+    }
+    const upd: any = {};
+    if (sub.plan !== 'included') upd.plan = 'included';
+    if (sub.enabled === false && (sub.plan === 'included' || sub.last_result === PAUSED_NOTE)) upd.enabled = true;
+    const oldEmail = String(oldClient?.email || '').trim();
+    if (email && oldEmail && email !== oldEmail && (sub.recipients || []).length === 1 && sub.recipients[0] === oldEmail) upd.recipients = [email];
+    if (Object.keys(upd).length) await sr.entities.StatusReportSubscription.update(sub.id, upd);
+    return Object.keys(upd).length ? `updated ${Object.keys(upd).join(', ')}` : 'unchanged';
+  }
+  if (sub && sub.plan === 'included' && sub.enabled !== false) {
+    await sr.entities.StatusReportSubscription.update(sub.id, { enabled: false, last_result: PAUSED_NOTE });
+    return 'paused';
+  }
+  return 'not managed';
+}
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const sr = base44.asServiceRole;
   const user = await base44.auth.me().catch(() => null);
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   const body = await req.json().catch(() => ({}));
+
+  // Entity trigger on Client (runs as whoever edited the client, or as the system). Only reads the
+  // client's saved record and applies the managed-services rule, so it is safe for any caller.
+  if (body.event?.entity_name === 'Client') {
+    const changed: string[] = body.changed_fields || [];
+    if (body.event.type === 'delete') return Response.json({ ok: true, ignored: 'delete' });
+    if (body.event.type === 'update' && !changed.some((f) => ['client_type', 'status', 'email'].includes(f))) return Response.json({ ok: true, ignored: 'no relevant change' });
+    const [client] = await sr.entities.Client.filter({ id: body.event.entity_id });
+    if (!client) return Response.json({ ok: true, ignored: 'client gone' });
+    return Response.json({ ok: true, result: await syncClient(sr, client, body.old_data) });
+  }
+
+  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   const canSend = ['admin', 'manager'].includes(user.role);
   if (!['admin', 'manager', 'technician', 'sales'].includes(user.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -88,6 +132,30 @@ Deno.serve(async (req) => {
     }
 
     if (!canSend) return Response.json({ error: 'Only admins and managers can send status reports' }, { status: 403 });
+
+    // Turn the email on for every active managed client that doesn't have it yet.
+    if (body.action === 'include_managed') {
+      const managed = (await sr.entities.Client.filter({ status: 'Active', client_type: 'Managed Services' }, 'company_name', 2000)) as any[];
+      const results = [];
+      for (const c of managed) results.push({ client: clientLabel(c), result: await syncClient(sr, c) });
+      return Response.json({ success: true, created: results.filter((r) => r.result.startsWith('created')).length, no_email: results.filter((r) => r.result.includes('no email')).map((r) => r.client), results });
+    }
+
+    // One client: managed → included; anyone else → add-on.
+    if (body.action === 'enable_for_client') {
+      const [client] = await sr.entities.Client.filter({ id: body.client_id });
+      if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
+      const email = String(client.email || '').trim();
+      const plan = isManaged(client) ? 'included' : 'addon';
+      const [sub] = await sr.entities.StatusReportSubscription.filter({ client_id: client.id });
+      if (sub) {
+        await sr.entities.StatusReportSubscription.update(sub.id, { enabled: true, plan, ...(sub.recipients?.length ? {} : email ? { recipients: [email] } : {}), last_result: plan === 'addon' ? 'Turned on as an add-on' : 'Included with managed services' });
+      } else {
+        if (!email) return Response.json({ error: 'This client has no email address. Add one, or set the recipients on the Service Status page.' }, { status: 400 });
+        await sr.entities.StatusReportSubscription.create({ client_id: client.id, client_name: clientLabel(client), recipients: [email], source_ids: [], enabled: true, only_when_issues: false, plan, last_result: plan === 'addon' ? 'Turned on as an add-on' : 'Included with managed services' });
+      }
+      return Response.json({ success: true, plan });
+    }
 
     if (body.action === 'send') {
       const [sub] = await sr.entities.StatusReportSubscription.filter({ id: body.subscription_id });

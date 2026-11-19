@@ -46,6 +46,16 @@
     "notes": {
       "type": "string",
       "title": "Notes"
+    },
+    "plan": {
+      "type": "string",
+      "title": "Plan",
+      "enum": [
+        "included",
+        "addon"
+      ],
+      "default": "addon",
+      "description": "included = part of managed services; addon = taken as an extra by a non-managed client"
     }
   },
   "required": [

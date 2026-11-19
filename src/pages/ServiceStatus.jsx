@@ -5,6 +5,7 @@ import { Activity, RefreshCw, Plus, Mail, Eye, Send, Pencil, Trash2, X, External
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
+import { PlanBadge } from "@/components/clients/ClientStatusEmailCard";
 
 const LOOK = {
   ok: { label: "Running normally", cls: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30", dot: "bg-emerald-500" },
@@ -45,7 +46,9 @@ export default function ServiceStatus() {
   const [manage, setManage] = useState(false);
   const canEdit = ["admin", "manager"].includes(user?.role);
 
+  const [managed, setManaged] = useState([]);
   const loadSubs = () => base44.entities.StatusReportSubscription.list("client_name", 500).then(setSubs).catch(() => setSubs([]));
+  const loadManaged = () => base44.entities.Client.filter({ status: "Active", client_type: "Managed Services" }, "company_name", 2000).then(setManaged).catch(() => setManaged([]));
   const check = async (force) => {
     setChecking(true); setError("");
     try { const d = await call({ action: "check", force }); setSources(d.sources || []); }
@@ -53,7 +56,19 @@ export default function ServiceStatus() {
     setChecking(false);
   };
 
-  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); check(false); loadSubs(); }, []);
+  useEffect(() => { base44.auth.me().then(setUser).catch(() => {}); check(false); loadSubs(); loadManaged(); }, []);
+
+  const subClients = new Set(subs.map(s => s.client_id));
+  const managedMissing = managed.filter(c => !subClients.has(c.id));
+  const managedNoEmail = managedMissing.filter(c => !String(c.email || "").trim());
+  const includeManaged = async () => {
+    const n = managedMissing.length - managedNoEmail.length;
+    if (!confirm(`Turn on the daily status email for ${n} managed services client${n !== 1 ? "s" : ""}? It goes to each client's main email address from the next 8am run.${managedNoEmail.length ? ` ${managedNoEmail.length} have no email address and will be skipped.` : ""}`)) return;
+    setBusy("bulk");
+    try { const d = await call({ action: "include_managed" }); alert(`${d.created} turned on.${d.no_email?.length ? ` No email address: ${d.no_email.join(", ")}.` : ""}`); }
+    catch (e) { alert(e.message); }
+    setBusy(null); loadSubs();
+  };
 
   const enabled = sources.filter(s => s.enabled !== false);
   const lastChecked = enabled.map(s => s.last_checked).filter(Boolean).sort().pop();
@@ -134,16 +149,23 @@ export default function ServiceStatus() {
           </div>
           {canEdit && <Button size="sm" className="gap-1.5" onClick={() => setEditSub({ enabled: true, recipients: [], source_ids: [], only_when_issues: false })}><Plus className="h-3.5 w-3.5" /> Add client</Button>}
         </div>
+        {canEdit && managedMissing.length > managedNoEmail.length && (
+          <div className="mx-4 mt-4 flex items-center justify-between gap-3 flex-wrap rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+            <span>Managed services include this email. <strong>{managedMissing.length - managedNoEmail.length}</strong> managed client{managedMissing.length - managedNoEmail.length !== 1 ? "s don't" : " doesn't"} have it turned on yet. New managed clients get it automatically.</span>
+            <Button size="sm" variant="outline" disabled={busy === "bulk"} onClick={includeManaged}>{busy === "bulk" ? "Turning on…" : "Turn on for all managed clients"}</Button>
+          </div>
+        )}
         {subs.length === 0 ? <p className="p-6 text-sm text-muted-foreground text-center">No clients receive the status email yet.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-border bg-muted/50">
-                {["Client", "Send to", "Services", "Last sent", ""].map(h => <th key={h} className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">{h}</th>)}
+                {["Client", "Plan", "Send to", "Services", "Last sent", ""].map(h => <th key={h} className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">{h}</th>)}
               </tr></thead>
               <tbody>
                 {subs.map(sub => (
                   <tr key={sub.id} className={`border-b border-border ${sub.enabled === false ? "opacity-50" : ""}`}>
                     <td className="px-3 py-2.5 text-xs font-medium"><Link to={`/clients/${sub.client_id}`} className="hover:underline">{sub.client_name}</Link>{sub.enabled === false && <span className="text-muted-foreground"> (paused)</span>}</td>
+                    <td className="px-3 py-2.5 text-xs"><PlanBadge plan={sub.plan} /></td>
                     <td className="px-3 py-2.5 text-xs text-muted-foreground">{(sub.recipients || []).join(", ") || <span className="text-red-600">No address</span>}</td>
                     <td className="px-3 py-2.5 text-xs text-muted-foreground">{sub.source_ids?.length ? sub.source_ids.map(id => nameOf[id]).filter(Boolean).join(", ") : "All services"}{sub.only_when_issues && <span className="block">Only when there are issues</span>}</td>
                     <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap">{when(sub.last_sent_at)}{sub.last_result && <span className={`block ${/^Failed/.test(sub.last_result) ? "text-red-600" : ""}`}>{sub.last_result}</span>}</td>
@@ -208,6 +230,7 @@ function SubscriptionModal({ sub, sources, onClose, onSaved }) {
   const [form, setForm] = useState({ ...sub });
   const [recipientText, setRecipientText] = useState((sub.recipients || []).join(", "));
   const [suggest, setSuggest] = useState([]);
+  const [isManaged, setIsManaged] = useState(sub.plan === "included");
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -217,6 +240,7 @@ function SubscriptionModal({ sub, sources, onClose, onSaved }) {
       base44.entities.Client.filter({ id: client.id }).catch(() => []),
       base44.entities.ClientContact.filter({ client_id: client.id }).catch(() => []),
     ]).then(([[c], contacts]) => {
+      setIsManaged(c?.status === "Active" && c?.client_type === "Managed Services");
       const list = [c?.email, ...contacts.map(x => x.email)].map(e => String(e || "").trim()).filter(Boolean);
       setSuggest([...new Set(list)]);
       if (!sub.id && !recipientText && c?.email) setRecipientText(c.email);
@@ -232,7 +256,7 @@ function SubscriptionModal({ sub, sources, onClose, onSaved }) {
   const save = async () => {
     if (!client?.id || !recipients.length || invalid.length) return;
     setSaving(true);
-    const data = { client_id: client.id, client_name: clientLabel(client), recipients, source_ids: form.source_ids || [], enabled: form.enabled !== false, only_when_issues: !!form.only_when_issues, notes: form.notes || "" };
+    const data = { client_id: client.id, client_name: clientLabel(client), recipients, source_ids: form.source_ids || [], enabled: form.enabled !== false, only_when_issues: !!form.only_when_issues, notes: form.notes || "", plan: isManaged ? "included" : "addon" };
     try {
       if (sub.id) await base44.entities.StatusReportSubscription.update(sub.id, data);
       else await base44.entities.StatusReportSubscription.create(data);
@@ -250,6 +274,7 @@ function SubscriptionModal({ sub, sources, onClose, onSaved }) {
         <div>
           <label className="text-xs text-muted-foreground font-medium mb-1 block">Client</label>
           {sub.id ? <p className="text-sm font-medium text-foreground">{sub.client_name}</p> : <ClientSearchPicker selectedClient={client} onSelect={setClient} />}
+          {client?.id && <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-2"><PlanBadge plan={isManaged ? "included" : "addon"} />{isManaged ? "Part of their managed services." : "Not a managed services client, so this is an add-on."}</p>}
         </div>
         <div>
           <label className="text-xs text-muted-foreground font-medium mb-1 block">Send to (separate addresses with commas)</label>

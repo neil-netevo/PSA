@@ -226,6 +226,7 @@ export default function ClientFormModal({ client, allClients = [], onClose, onSa
                 <select value={form.client_type || ""} onChange={e => set("client_type", e.target.value)} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-3 py-2">
                   {["Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"].map(v => <option key={v}>{v}</option>)}
                 </select>
+                {form.client_type === "Managed Services" && <p className="text-xs text-muted-foreground mt-1">Includes the daily IT service status email, sent to the email address above.</p>}
               </div>
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Client Category</label>

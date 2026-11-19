@@ -26,6 +26,7 @@ import ClientReminders from "@/components/clients/ClientReminders";
 import ClientSectionNav from "@/components/clients/ClientSectionNav";
 import { CLIENT_SECTION_CONFIG_MAP } from "@/lib/clientSections";
 import ClientSecurityPanel from "@/components/security/ClientSecurityPanel";
+import ClientStatusEmailCard from "@/components/clients/ClientStatusEmailCard";
 import ClientMarketingPanel from "@/components/marketing/ClientMarketingPanel";
 
 export default function ClientDetail() {
@@ -1006,6 +1007,7 @@ export default function ClientDetail() {
               )}
               {sectionId === "client_details" && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <ClientStatusEmailCard client={client} canEdit={["admin", "manager"].includes(user?.role)} />
             {/* Business Info */}
             <div className="bg-card border border-border rounded-xl p-4">
               <div className="flex items-center gap-2 mb-3">
@@ -1045,9 +1047,12 @@ export default function ClientDetail() {
                 <div>
                   <p className="text-xs text-muted-foreground">Client Type</p>
                   {editing ? (
+                    <>
                     <select value={editForm.client_type} onChange={e => setEditForm(f => ({ ...f, client_type: e.target.value }))} className="w-full rounded-md bg-background border border-input text-foreground text-sm px-2 py-1.5 h-8">
                       {["Managed Services", "Break/Fix", "Retail", "Internal", "Prospect"].map(v => <option key={v}>{v}</option>)}
                     </select>
+                    {editForm.client_type === "Managed Services" && client.client_type !== "Managed Services" && <p className="text-xs text-muted-foreground mt-1">Turns on the daily service status email (included).</p>}
+                    </>
                   ) : (
                     <p className="text-foreground">{client.client_type}</p>
                   )}
