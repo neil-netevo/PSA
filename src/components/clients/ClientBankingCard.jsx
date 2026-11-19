@@ -4,7 +4,7 @@ import { Landmark, Save, X, Pencil, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function ClientBankingCard({ client, onClientUpdated }) {
+export default function ClientBankingCard({ client, onClientUpdated, controls = null, collapsed = false }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -43,8 +43,9 @@ export default function ClientBankingCard({ client, onClientUpdated }) {
 
   return (
     <div className="bg-card border border-border rounded-xl p-4">
-      <div className="flex items-center justify-between mb-3">
+      <div className={`flex items-center justify-between ${collapsed ? "" : "mb-3"}`}>
         <div className="flex items-center gap-2">
+          {controls}
           <Landmark className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold text-foreground">Consignment Banking Details</h3>
         </div>
@@ -64,6 +65,7 @@ export default function ClientBankingCard({ client, onClientUpdated }) {
           </Button>
         )}
       </div>
+      {!collapsed && (<>
       <div className="space-y-2 text-sm">
         <div>
           <p className="text-xs text-muted-foreground">Bank Name</p>
@@ -111,6 +113,7 @@ export default function ClientBankingCard({ client, onClientUpdated }) {
           <p className="text-xs text-muted-foreground italic">No banking details on file for consignment payouts.</p>
         )}
       </div>
+      </>)}
     </div>
   );
 }

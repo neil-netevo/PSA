@@ -27,6 +27,7 @@ import ClientSectionNav from "@/components/clients/ClientSectionNav";
 import { CLIENT_SECTION_CONFIG_MAP } from "@/lib/clientSections";
 import ClientSecurityPanel from "@/components/security/ClientSecurityPanel";
 import ClientStatusEmailCard from "@/components/clients/ClientStatusEmailCard";
+import DetailCardGrid, { DetailCard } from "@/components/clients/DetailCardGrid";
 import ClientMarketingPanel from "@/components/marketing/ClientMarketingPanel";
 
 export default function ClientDetail() {
@@ -46,6 +47,8 @@ export default function ClientDetail() {
   const [editForm, setEditForm] = useState(null);
   const [user, setUser] = useState(null);
   const { prefs: sectionPrefs, setPrefs: savePrefs } = useUserPreferences("client_detail_sections", user?.email, {});
+  // Each person's own order and rolled-up state for the cards in Client Details.
+  const { prefs: cardLayout, setPrefs: saveCardLayout } = useUserPreferences("client_detail_cards", user?.email, { order: [], collapsed: [] });
   const [draggedSection, setDraggedSection] = useState(null);
   const [selectedTicketIds, setSelectedTicketIds] = useState([]);
   const [ticketSort, setTicketSort] = useState({ col: "created_date", dir: "desc" });
@@ -1006,14 +1009,14 @@ export default function ClientDetail() {
                 </>
               )}
               {sectionId === "client_details" && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <ClientStatusEmailCard client={client} canEdit={["admin", "manager"].includes(user?.role)} />
-            {/* Business Info */}
-            <div className="bg-card border border-border rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <Building className="h-4 w-4 text-muted-foreground" />
-                <h3 className="text-sm font-semibold text-foreground">Business Information</h3>
-              </div>
+                <DetailCardGrid
+                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+                  layout={cardLayout}
+                  onLayout={saveCardLayout}
+                  forceOpen={editing}
+                  cards={[
+                    { id: "business", render: (p) => (
+                      <DetailCard icon={Building} title="Business Information" {...p}>
               <div className="space-y-2 text-sm">
                 <div>
                   <p className="text-xs text-muted-foreground">Business Name</p>
@@ -1058,14 +1061,10 @@ export default function ClientDetail() {
                   )}
                 </div>
               </div>
-            </div>
-
-            {/* Account Balance */}
-            <div className="bg-card border border-border rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <CreditCard className="h-4 w-4 text-muted-foreground" />
-                <h3 className="text-sm font-semibold text-foreground">Account Balance</h3>
-              </div>
+                      </DetailCard>
+                    ) },
+                    { id: "balance", render: (p) => (
+                      <DetailCard icon={CreditCard} title="Account Balance" {...p}>
               <div className="space-y-2 text-sm">
                 <div className="flex items-center justify-between">
                   <p className="text-xs text-muted-foreground">Outstanding</p>
@@ -1086,14 +1085,10 @@ export default function ClientDetail() {
                   </p>
                 </div>
               </div>
-            </div>
-
-            {/* Contact Info */}
-            <div className="bg-card border border-border rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <Mail className="h-4 w-4 text-muted-foreground" />
-                <h3 className="text-sm font-semibold text-foreground">Contact Details</h3>
-              </div>
+                      </DetailCard>
+                    ) },
+                    { id: "contact", render: (p) => (
+                      <DetailCard icon={Mail} title="Contact Details" {...p}>
               <div className="space-y-2 text-sm">
                 <div>
                   <p className="text-xs text-muted-foreground">Email</p>
@@ -1129,14 +1124,10 @@ export default function ClientDetail() {
                   </div>
                 )}
               </div>
-            </div>
-
-            {/* Address */}
-            <div className="bg-card border border-border rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <MapPin className="h-4 w-4 text-muted-foreground" />
-                <h3 className="text-sm font-semibold text-foreground">Address</h3>
-              </div>
+                      </DetailCard>
+                    ) },
+                    { id: "address", render: (p) => (
+                      <DetailCard icon={MapPin} title="Address" {...p}>
               <div className="space-y-2 text-sm">
                 <div>
                   <p className="text-xs text-muted-foreground">Address Line 1</p>
@@ -1191,14 +1182,10 @@ export default function ClientDetail() {
                   </div>
                 )}
               </div>
-            </div>
-
-            {/* Financial */}
-            <div className="bg-card border border-border rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <CreditCard className="h-4 w-4 text-muted-foreground" />
-                <h3 className="text-sm font-semibold text-foreground">Financial Information</h3>
-              </div>
+                      </DetailCard>
+                    ) },
+                    { id: "financial", render: (p) => (
+                      <DetailCard icon={CreditCard} title="Financial Information" {...p}>
               <div className="space-y-2 text-sm">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -1257,31 +1244,24 @@ export default function ClientDetail() {
                   </div>
                 )}
               </div>
-            </div>
-
-            {/* Consignment Banking Details */}
-            <ClientBankingCard
-              client={client}
-              onClientUpdated={(updates) => setClient(prev => ({ ...prev, ...updates }))}
-            />
-
-            {/* Consignment Payouts */}
-            <ConsignmentPayoutsCard client={client} />
-
-            {/* Accounts Contact */}
-            <AccountsContactCard
-              client={client}
-              contacts={contacts}
-              onContactsChanged={() => base44.entities.ClientContact.filter({ client_id: client.id }, "-created_date").then(setContacts)}
-              onClientUpdated={(updates) => setClient(prev => ({ ...prev, ...updates }))}
-            />
-
-            {/* Notes */}
-            <div className="bg-card border border-border rounded-xl p-4 md:col-span-2">
-              <div className="flex items-center gap-2 mb-3">
-                <MessageSquare className="h-4 w-4 text-muted-foreground" />
-                <h3 className="text-sm font-semibold text-foreground">Notes</h3>
-              </div>
+                      </DetailCard>
+                    ) },
+                    { id: "status_email", render: (p) => <ClientStatusEmailCard client={client} canEdit={["admin", "manager"].includes(user?.role)} {...p} /> },
+                    { id: "banking", render: (p) => (
+                      <ClientBankingCard client={client} onClientUpdated={(updates) => setClient(prev => ({ ...prev, ...updates }))} {...p} />
+                    ) },
+                    { id: "payouts", render: (p) => <ConsignmentPayoutsCard client={client} {...p} /> },
+                    { id: "accounts_contact", render: (p) => (
+                      <AccountsContactCard
+                        client={client}
+                        contacts={contacts}
+                        onContactsChanged={() => base44.entities.ClientContact.filter({ client_id: client.id }, "-created_date").then(setContacts)}
+                        onClientUpdated={(updates) => setClient(prev => ({ ...prev, ...updates }))}
+                        {...p}
+                      />
+                    ) },
+                    { id: "notes", wide: true, render: (p) => (
+                      <DetailCard icon={MessageSquare} title="Notes" {...p}>
               {editing ? (
                 <div className="space-y-3">
                   <div>
@@ -1310,8 +1290,10 @@ export default function ClientDetail() {
                   {!client.notes && !client.custom_notes && <p className="text-sm text-muted-foreground">No notes added.</p>}
                 </div>
               )}
-            </div>
-                </div>
+                      </DetailCard>
+                    ) },
+                  ]}
+                />
               )}
             </DraggableCollapsibleSection>
           );

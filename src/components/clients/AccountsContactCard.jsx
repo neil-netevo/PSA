@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { User, Mail, Phone, Pencil, Plus, Check, X, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 
-export default function AccountsContactCard({ client, contacts, onContactsChanged, onClientUpdated }) {
+export default function AccountsContactCard({ client, contacts, onContactsChanged, onClientUpdated, controls = null, collapsed = false }) {
   const [mode, setMode] = useState("view"); // "view" | "pick" | "create"
   const [saving, setSaving] = useState(false);
   const [newContact, setNewContact] = useState({ first_name: "", last_name: "", job_title: "", email: "", phone: "", mobile: "" });
@@ -43,8 +43,9 @@ export default function AccountsContactCard({ client, contacts, onContactsChange
 
   return (
     <div className="bg-card border border-border rounded-xl p-4">
-      <div className="flex items-center justify-between mb-3">
+      <div className={`flex items-center justify-between ${collapsed ? "" : "mb-3"}`}>
         <div className="flex items-center gap-2">
+          {controls}
           <CreditCard className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold text-foreground">Accounts Contact</h3>
         </div>
@@ -61,6 +62,7 @@ export default function AccountsContactCard({ client, contacts, onContactsChange
           </div>
         )}
       </div>
+      {!collapsed && (<>
 
       {mode === "view" && (
         <>
@@ -156,6 +158,7 @@ export default function AccountsContactCard({ client, contacts, onContactsChange
           </div>
         </div>
       )}
+      </>)}
     </div>
   );
 }

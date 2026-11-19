@@ -4,7 +4,7 @@ import { Landmark, CheckCircle2, Loader2, Clock, PoundSterling } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function ConsignmentPayoutsCard({ client }) {
+export default function ConsignmentPayoutsCard({ client, controls = null, collapsed = false }) {
   const [payouts, setPayouts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [markingId, setMarkingId] = useState(null);
@@ -49,8 +49,9 @@ export default function ConsignmentPayoutsCard({ client }) {
 
   return (
     <div className="bg-card border border-border rounded-xl p-4">
-      <div className="flex items-center justify-between mb-3">
+      <div className={`flex items-center justify-between ${collapsed ? "" : "mb-3"}`}>
         <div className="flex items-center gap-2">
+          {controls}
           <Landmark className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold text-foreground">Consignment Payouts</h3>
         </div>
@@ -59,6 +60,7 @@ export default function ConsignmentPayoutsCard({ client }) {
           <span className="text-green-600 font-medium">Paid: £{totalPaid.toFixed(2)}</span>
         </div>
       </div>
+      {!collapsed && (<>
 
       {loading ? (
         <div className="flex items-center justify-center py-6">
@@ -133,6 +135,7 @@ export default function ConsignmentPayoutsCard({ client }) {
           ))}
         </div>
       )}
+      </>)}
     </div>
   );
 }
