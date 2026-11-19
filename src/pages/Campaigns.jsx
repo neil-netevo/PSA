@@ -11,6 +11,7 @@ import IdeasTab from "@/components/campaigns/IdeasTab";
 import PostsTab from "@/components/campaigns/PostsTab";
 import SocialTab from "@/components/campaigns/SocialTab";
 import { pct } from "@/lib/marketingConsent";
+import { runCampaignSend } from "@/lib/campaignSend";
 
 const STATUS_COLORS = {
   sent: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
@@ -71,6 +72,7 @@ export default function Campaigns() {
   const [previewId, setPreviewId] = useState(null);
   const [openGroup, setOpenGroup] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [retrying, setRetrying] = useState(null); // { key, done, total }
 
   const load = async () => {
     setLoading(true);
@@ -103,6 +105,45 @@ export default function Campaigns() {
     setRefreshing(true);
     await base44.functions.invoke("campaignAudience", { action: "refresh_counts" }).catch(() => {});
     setRefreshing(false);
+    load();
+  };
+
+  // Re-send to the clients whose email failed in this send-out (quota, Resend errors).
+  // The server skips anyone the template has since reached, so nobody gets it twice.
+  const retryFailed = async (g) => {
+    const failed = g.sends.filter(s => s.status === "failed");
+    const template_id = failed[0]?.template_id;
+    if (!template_id || retrying) return;
+    if (!templates.some(t => t.id === template_id)) { alert("That template has been deleted, so these emails can't be retried."); return; }
+    const clientIds = [...new Set(failed.map(s => s.client_id))];
+    if (!confirm(`Retry "${g.template_name}" for the ${clientIds.length} client${clientIds.length !== 1 ? "s" : ""} it failed for?`)) return;
+    // Older rows don't record soft opt-in; fall back to the audience's current setting.
+    const audienceSoft = audiences.find(a => a.id === failed[0]?.audience_id)?.rules?.include_soft_opt_in;
+    const softOf = (id) => { const s = failed.find(f => f.client_id === id); return !!(s?.soft_opt_in ?? audienceSoft); };
+    const groupsBySoft = [true, false].map(soft => clientIds.filter(id => softOf(id) === soft)).map((ids, i) => ({ ids, soft: i === 0 })).filter(x => x.ids.length);
+    const list = [];
+    let quotaStopped = false, queued = false, offset = 0;
+    setRetrying({ key: g.key, done: 0, total: clientIds.length });
+    for (const part of groupsBySoft) {
+      const r = await runCampaignSend({
+        template_id, ids: part.ids, batch_id: failed[0].batch_id || undefined, audience_id: failed[0].audience_id || undefined,
+        audience_name: failed[0].audience_name || undefined, soft_opt_in: part.soft, retry: true,
+        onProgress: ({ done }) => setRetrying({ key: g.key, done: offset + done, total: clientIds.length }),
+      });
+      list.push(...r.list); queued ||= r.queued; offset += part.ids.length;
+      if (r.quotaStopped) { quotaStopped = true; break; }
+    }
+    setRetrying(null);
+    const sent = list.filter(r => r.success && !r.already_sent).length;
+    const already = list.filter(r => r.already_sent).length;
+    const skipped = list.filter(r => r.skipped).length;
+    const stillFailed = clientIds.length - sent - already - skipped;
+    alert([
+      queued ? "It's quiet hours, so the retry is queued and will go out when they end." : `${sent} sent.`,
+      already ? `${already} had already received it.` : "",
+      skipped ? `${skipped} skipped (no consent, unsubscribed or bounced).` : "",
+      quotaStopped ? `Stopped again: the sending quota is used up. ${stillFailed} still to send.` : stillFailed > 0 && !queued ? `${stillFailed} failed again.` : "",
+    ].filter(Boolean).join("\n"));
     load();
   };
 
@@ -198,7 +239,16 @@ export default function Campaigns() {
                       <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap">{fmtDate(g.at)}</td>
                       <td className="px-3 py-2.5 text-xs font-medium text-foreground">{g.template_name}{g.trigger_type === "auto" && <Zap className="inline h-3 w-3 ml-1 text-purple-600" />}</td>
                       <td className="px-3 py-2.5 text-xs text-muted-foreground">{g.audience_name || (g.trigger_type === "auto" ? "Ticket status" : "Picked")}</td>
-                      <td className="px-3 py-2.5 text-xs">{t.sent}{t.failed > 0 && <span className="text-red-600"> +{t.failed} failed</span>}</td>
+                      <td className="px-3 py-2.5 text-xs whitespace-nowrap">
+                        {t.sent}{t.failed > 0 && <span className="text-red-600"> +{t.failed} failed</span>}
+                        {t.failed > 0 && (
+                          <button disabled={!!retrying} onClick={(e) => { e.stopPropagation(); retryFailed(g); }}
+                            className="ml-2 inline-flex items-center gap-1 text-primary hover:underline disabled:opacity-50 disabled:no-underline">
+                            <RefreshCw className={`h-3 w-3 ${retrying?.key === g.key ? "animate-spin" : ""}`} />
+                            {retrying?.key === g.key ? `${retrying.done}/${retrying.total}` : "Retry failed"}
+                          </button>
+                        )}
+                      </td>
                       <td className="px-3 py-2.5 text-xs">{t.tracked ? <Rate n={t.opened} of={t.tracked} /> : <span className="text-muted-foreground">not tracked</span>}</td>
                       <td className="px-3 py-2.5 text-xs">{t.tracked ? <Rate n={t.clicked} of={t.tracked} tone="text-emerald-600" /> : "—"}</td>
                       <td className="px-3 py-2.5 text-xs"><Rate n={t.unsubscribed} of={t.sent} /></td>
@@ -216,6 +266,7 @@ export default function Campaigns() {
                                 {s.first_opened_at && <span className="text-muted-foreground">opened{s.open_count > 1 ? ` ×${s.open_count}` : ""}</span>}
                                 {s.first_clicked_at && <span className="text-emerald-700 truncate" title={s.last_clicked_url}>clicked{s.click_count > 1 ? ` ×${s.click_count}` : ""}</span>}
                                 {s.unsubscribed_at && <span className="text-red-600">unsubscribed</span>}
+                                {(s.status === "failed" || s.status === "bounced") && (s.error || s.bounce_reason) && <span className="text-muted-foreground truncate" title={s.error || s.bounce_reason}>{s.error || s.bounce_reason}</span>}
                               </div>
                             ))}
                           </div>

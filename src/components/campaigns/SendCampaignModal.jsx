@@ -4,8 +4,7 @@ import { X, Send, CheckCircle, AlertCircle, Search, Loader2, Users, MousePointer
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BLOCK_LABELS } from "@/lib/marketingConsent";
-
-const BATCH = 20;
+import { runCampaignSend } from "@/lib/campaignSend";
 
 export default function SendCampaignModal({ templates, audiences = [], preSelectedTemplate, preSelectedAudienceId, onClose, onSent }) {
   const [templateId, setTemplateId] = useState(preSelectedTemplate?.id || "");
@@ -64,25 +63,11 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
     if (!confirm(`Send "${template.name}" to ${recipients.length} client${recipients.length !== 1 ? "s" : ""}?`)) return;
     const ids = recipients.map(r => r.id);
     const batch_id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const all = [];
-    let queued = false;
-    setProgress({ done: 0, total: ids.length });
-    for (let i = 0; i < ids.length; i += BATCH) {
-      const chunk = ids.slice(i, i + BATCH);
-      try {
-        const r = await base44.functions.invoke("sendCampaignEmail", {
-          action: "send_batch", template_id: templateId, client_ids: chunk, batch_id,
-          audience_id: audience?.id, audience_name: audience?.name,
-          soft_opt_in: mode === "audience" && !!audience?.rules?.include_soft_opt_in,
-        });
-        if (r.data?.queued) queued = true;
-        all.push(...(r.data?.results || []));
-      } catch (e) {
-        all.push(...chunk.map(client_id => ({ client_id, success: false, error: e.message })));
-      }
-      setProgress({ done: Math.min(i + BATCH, ids.length), total: ids.length });
-    }
-    setResults({ list: all, queued });
+    const r = await runCampaignSend({
+      template_id: templateId, ids, batch_id, audience_id: audience?.id, audience_name: audience?.name,
+      soft_opt_in: mode === "audience" && !!audience?.rules?.include_soft_opt_in, onProgress: setProgress,
+    });
+    setResults(r);
   };
 
   const nameOf = (id) => members?.find(m => m.id === id)?.name || id;
@@ -90,11 +75,12 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
   if (results) {
     const ok = results.list.filter(r => r.success);
     const skipped = results.list.filter(r => r.skipped);
-    const failed = results.list.filter(r => !r.success && !r.skipped);
+    const failed = results.list.filter(r => !r.success && !r.skipped && !r.quota);
+    const unsent = results.list.filter(r => r.quota);
     return (
       <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
         <div className="bg-card border border-border rounded-xl w-full max-w-md p-6 space-y-4">
-          <h2 className="font-semibold text-lg text-foreground">{results.queued ? "Campaign queued" : "Campaign sent"}</h2>
+          <h2 className="font-semibold text-lg text-foreground">{results.queued ? "Campaign queued" : results.quotaStopped ? "Sending stopped" : "Campaign sent"}</h2>
           {results.queued && <p className="text-sm text-muted-foreground">It's outside working hours, so the emails will go out when quiet hours end.</p>}
           {ok.length > 0 && (
             <div className="flex items-center gap-2 text-emerald-700 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3">
@@ -103,6 +89,15 @@ export default function SendCampaignModal({ templates, audiences = [], preSelect
             </div>
           )}
           {skipped.length > 0 && <p className="text-sm text-muted-foreground">{skipped.length} skipped (no consent, unsubscribed or bounced).</p>}
+          {results.quotaStopped && (
+            <div className="flex gap-2 text-amber-800 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
+              <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+              <p className="text-sm">
+                <span className="font-medium">Sending stopped: the email sending quota is used up.</span>{" "}
+                {unsent.length} client{unsent.length !== 1 ? "s were" : " was"} not sent to. They're saved as failed, so once the quota resets use <span className="font-medium">Retry failed</span> on the Results tab.
+              </p>
+            </div>
+          )}
           {failed.length > 0 && (
             <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 space-y-1 max-h-48 overflow-y-auto">
               <div className="flex items-center gap-2 text-red-600"><AlertCircle className="h-4 w-4" /><span className="text-sm font-medium">{failed.length} failed</span></div>

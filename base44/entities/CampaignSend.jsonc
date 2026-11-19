@@ -134,6 +134,10 @@
     "post_id": {
       "type": "string",
       "title": "Post"
+    },
+    "soft_opt_in": {
+      "type": "boolean",
+      "title": "Sent Under Soft Opt-in"
     }
   },
   "required": [

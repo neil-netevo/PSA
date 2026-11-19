@@ -9,6 +9,12 @@ const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
 const FROM_EMAIL = Deno.env.get('MARKETING_FROM_EMAIL') || Deno.env.get('RESEND_FROM_EMAIL');
 const BATCH_MAX = 25;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const QUOTA_NOTE = 'Not sent: the email sending quota was used up';
+
+/** Resend's daily/monthly allowance is spent: every further send will fail the same way. */
+function isQuotaError(e: any) {
+  return /quota_exceeded/i.test(String(e?.name || '')) || /sending quota/i.test(String(e?.message || ''));
+}
 
 function replacePlaceholders(text: string, vars: Record<string, string>) {
   return String(text || '').replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? '');
@@ -28,7 +34,9 @@ function trackLinks(html: string, token: string, skip: string[]) {
   return { html: out, links };
 }
 
-async function sendOne(sr: any, OUR: any, template: any, client: any, o: { ticket_id?: string; trigger_type?: string; audience_id?: string; audience_name?: string; batch_id?: string; soft_opt_in?: boolean; is_customer?: boolean }) {
+type SendOpts = { ticket_id?: string; trigger_type?: string; audience_id?: string; audience_name?: string; batch_id?: string; soft_opt_in?: boolean; is_customer?: boolean };
+
+async function sendOne(sr: any, OUR: any, template: any, client: any, o: SendOpts) {
   const name = clientName(client);
   const email = String(client.email || '').trim();
   if (!email) return { client_id: client.id, success: false, error: 'Client has no email address' };
@@ -92,6 +100,7 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: { ticke
     trigger_type: o.trigger_type || 'manual', ticket_id: o.ticket_id || null,
     audience_id: o.audience_id || null, audience_name: o.audience_name || null, batch_id: o.batch_id || null,
     tracking_token: token, links: tracked.links, post_id: template.post_id || null, consent_basis: basis, open_count: 0, click_count: 0,
+    soft_opt_in: !!o.soft_opt_in,
   });
 
   try {
@@ -100,7 +109,7 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: { ticke
       to: email, subject, html: bodyHtml,
       headers: { 'List-Unsubscribe': `<${unsubLink}&one=1>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     });
-    if (r?.error) throw new Error(r.error.message || String(r.error));
+    if (r?.error) throw Object.assign(new Error(r.error.message || String(r.error)), { name: r.error.name || 'Error' });
     await sr.entities.CampaignSend.update(sendLog.id, { status: 'sent', sent_at: new Date().toISOString(), resend_id: r?.data?.id || null });
     sr.entities.ClientCommsLog.create({
       client_id: client.id, channel: 'Email', direction: 'Outbound', subject,
@@ -110,8 +119,25 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: { ticke
     return { client_id: client.id, success: true, send_id: sendLog.id };
   } catch (err) {
     await sr.entities.CampaignSend.update(sendLog.id, { status: 'failed', error: (err as Error).message });
-    return { client_id: client.id, success: false, error: (err as Error).message };
+    return { client_id: client.id, success: false, error: (err as Error).message, send_id: sendLog.id, quota: isQuotaError(err) };
   }
+}
+
+/** Record a client the send never reached (quota used up), so it can be retried later. */
+async function logUnsent(sr: any, template: any, client: any, o: SendOpts) {
+  const name = clientName(client);
+  await sr.entities.CampaignSend.create({
+    template_id: template.id, template_name: template.name, client_id: client.id, client_name: name,
+    recipient_email: String(client.email || '').trim() || '(none)', recipient_name: name, status: 'failed', error: QUOTA_NOTE,
+    trigger_type: o.trigger_type || 'manual', audience_id: o.audience_id || null, audience_name: o.audience_name || null,
+    batch_id: o.batch_id || null, post_id: template.post_id || null, soft_opt_in: !!o.soft_opt_in, open_count: 0, click_count: 0,
+  });
+}
+
+/** After a retry attempt, earlier failed rows for that client and template are superseded. */
+async function clearOldFailures(sr: any, templateId: string, clientId: string, keepId?: string) {
+  const old = await sr.entities.CampaignSend.filter({ template_id: templateId, client_id: clientId, status: 'failed' }).catch(() => []);
+  for (const f of old) if (f.id !== keepId) await sr.entities.CampaignSend.delete(f.id).catch(() => {});
 }
 
 /** A post's template may only go out once the post is approved. */
@@ -163,8 +189,9 @@ Deno.serve(async (req) => {
     const block = await postBlock(sr, template);
     if (block) return Response.json({ success: false, error: block, results: ids.map((id) => ({ client_id: id, success: false, error: block })) });
     const { audience_id, audience_name, batch_id, soft_opt_in } = body;
+    const retry = body.retry === true;
     const qh = await checkQuietHours(sr, 'email', 'sendCampaignEmail',
-      { action, template_id, client_ids: ids, audience_id, audience_name, batch_id, soft_opt_in, trigger_type, _service_invoke: true }, user?.email || 'system', _skip_quiet_hours);
+      { action, template_id, client_ids: ids, audience_id, audience_name, batch_id, soft_opt_in, trigger_type, retry, _service_invoke: true }, user?.email || 'system', _skip_quiet_hours);
     if (qh.queued) return Response.json({ success: true, queued: true, send_after: qh.send_after, results: [] });
     const clients = ids.length ? await sr.entities.Client.filter({ id: { $in: ids } }) : [];
     // Soft opt-in only covers people who have bought from us: check for a ticket or invoice.
@@ -176,13 +203,41 @@ Deno.serve(async (req) => {
       ]);
       for (const r of [...t, ...inv]) customers.add(r.client_id);
     }
-    const results = [];
+    // A retry never re-sends to someone this template already reached.
+    const reached = new Set<string>();
+    if (retry && ids.length) {
+      const prior = await sr.entities.CampaignSend.filter({ template_id, client_id: { $in: ids }, status: { $in: ['sent', 'bounced', 'complained', 'pending'] } }, '-created_date', 5000).catch(() => []);
+      for (const p of prior) reached.add(p.client_id);
+    }
+    const results: any[] = [];
+    let quotaStopped = false;
     for (const c of clients) {
-      results.push(await sendOne(sr, OUR, template, c, { trigger_type, audience_id, audience_name, batch_id, soft_opt_in: !!soft_opt_in, is_customer: customers.has(c.id) }));
+      const o = { trigger_type, audience_id, audience_name, batch_id, soft_opt_in: !!soft_opt_in, is_customer: customers.has(c.id) };
+      if (quotaStopped) {
+        if (!retry) await logUnsent(sr, template, c, o); // a retry keeps the earlier failed row instead
+        results.push({ client_id: c.id, success: false, error: QUOTA_NOTE, quota: true });
+        continue;
+      }
+      if (reached.has(c.id)) { await clearOldFailures(sr, template_id, c.id); results.push({ client_id: c.id, success: true, already_sent: true }); continue; }
+      const r: any = await sendOne(sr, OUR, template, c, o);
+      if (retry) await clearOldFailures(sr, template_id, c.id, r.send_id);
+      results.push(r);
+      if (r.quota) { quotaStopped = true; continue; }
       await sleep(550); // Resend allows 2 requests a second
     }
-    if (results.some((r: any) => r.success)) await markPostSent(sr, template);
-    return Response.json({ success: true, results });
+    if (results.some((r: any) => r.success && !r.already_sent)) await markPostSent(sr, template);
+    return Response.json({ success: true, results, quota_stopped: quotaStopped });
+  }
+
+  // ── The rest of a send-out after the quota ran out: log them, don't call Resend ──
+  if (action === 'log_unsent') {
+    const ids: string[] = Array.isArray(client_ids) ? client_ids.slice(0, 2000) : [];
+    const [template] = await sr.entities.CampaignTemplate.filter({ id: template_id });
+    if (!template) return Response.json({ success: false, error: 'Template not found' }, { status: 404 });
+    const clients = ids.length ? await sr.entities.Client.filter({ id: { $in: ids } }) : [];
+    const { audience_id, audience_name, batch_id, soft_opt_in } = body;
+    for (const c of clients) await logUnsent(sr, template, c, { trigger_type, audience_id, audience_name, batch_id, soft_opt_in: !!soft_opt_in });
+    return Response.json({ success: true, logged: clients.length });
   }
 
   // ── Test send to a staff member: no tracking, no records ─────────────────
