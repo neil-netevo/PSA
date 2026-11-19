@@ -1,0 +1,145 @@
+{
+  "name": "StatusSource",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Name"
+    },
+    "kind": {
+      "type": "string",
+      "title": "Feed Type",
+      "enum": [
+        "statuspage",
+        "google_workspace",
+        "aws",
+        "microsoft365",
+        "azure"
+      ]
+    },
+    "url": {
+      "type": "string",
+      "title": "Feed URL"
+    },
+    "status_url": {
+      "type": "string",
+      "title": "Status Page Link"
+    },
+    "filter": {
+      "type": "string",
+      "title": "Only Include (pattern)"
+    },
+    "enabled": {
+      "type": "boolean",
+      "title": "Enabled",
+      "default": true
+    },
+    "sort_order": {
+      "type": "number",
+      "title": "Order"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "ok",
+        "minor",
+        "major",
+        "unknown"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "title": "Summary"
+    },
+    "issues": {
+      "type": "array",
+      "title": "Issues",
+      "items": {
+        "type": "object"
+      }
+    },
+    "last_checked": {
+      "type": "string",
+      "title": "Last Checked",
+      "format": "date-time"
+    },
+    "last_error": {
+      "type": "string",
+      "title": "Last Error"
+    }
+  },
+  "required": [
+    "name",
+    "kind",
+    "url"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "sales"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        }
+      ]
+    }
+  }
+}

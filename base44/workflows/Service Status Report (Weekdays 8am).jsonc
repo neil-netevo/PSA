@@ -1,0 +1,18 @@
+{
+  "name": "Service Status Report (Weekdays 8am)",
+  "description": "Checks Microsoft 365, Google Workspace, Xero, Sage, QuickBooks, AWS and the other status feeds, then emails the daily IT service status to every client who has asked for it. Skips England & Wales bank holidays.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled", "events": [], "schedule_mode": "recurring", "cron_expression": "0 8 * * 1-5",
+      "one_time_date": null, "timezone": "Europe/London", "interval_value": null, "interval_unit": null,
+      "interval_anchor": null, "ends_type": "never", "ends_on_date": null, "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": { "dsl": "1.0.0", "name": "service_status_report", "version": "1.0", "namespace": "base44" },
+    "do": [
+      { "run_function": { "call": "invoke_backend_function", "with": { "function_name": "serviceStatus", "args": { "action": "send_daily" } }, "then": "end" } }
+    ]
+  }
+}
