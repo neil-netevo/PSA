@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { Resend } from 'npm:resend@4.0.0';
 import { checkQuietHours } from '../../shared/quietHours.ts';
 import { companyFor } from '../../shared/company.ts';
-import { clientName, emailConsent, newToken, preferenceLink, publicBase, publicFileUrls } from '../../shared/campaign.ts';
+import { clientName, emailButtons, emailConsent, newToken, preferenceLink, publicBase, publicFileUrls } from '../../shared/campaign.ts';
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
 // Marketing can go from its own address/subdomain so it can't hurt support-email delivery.
@@ -80,9 +80,7 @@ async function sendOne(sr: any, OUR: any, template: any, client: any, o: SendOpt
 
   const subject = replacePlaceholders(template.subject, vars);
   let bodyHtml = replacePlaceholders(template.body_html, vars);
-  const buttons = (template.button_links || []).filter((b: any) => b.label && b.url).map((b: any) =>
-    `<a href="${esc(replacePlaceholders(b.url, vars))}" style="display:inline-block;background:${b.color || '#1d4ed8'};color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;margin:6px 8px 6px 0;">${esc(b.label)}</a>`).join('');
-  if (buttons) bodyHtml += `<p style="text-align:center;margin:24px 0;">${buttons}</p>`;
+  bodyHtml += emailButtons((template.button_links || []).map((b: any) => ({ ...b, url: replacePlaceholders(b.url, vars) })));
 
   // Customers can't reach the staff host, so uploaded images must come from the portal.
   bodyHtml = publicFileUrls(bodyHtml);
@@ -251,9 +249,7 @@ Deno.serve(async (req) => {
       our_company: OUR.company_trading_name, phone: OUR.company_phone || '', website: OUR.website_url || '', review_link: OUR.company_google_review_link || '',
       unsubscribe_link: '#', optin_link: '#' };
     let html = replacePlaceholders(template.body_html, vars);
-    const buttons = (template.button_links || []).filter((b: any) => b.label && b.url).map((b: any) =>
-      `<a href="${esc(replacePlaceholders(b.url, vars))}" style="display:inline-block;background:${b.color || '#1d4ed8'};color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;margin:6px 8px 6px 0;">${esc(b.label)}</a>`).join('');
-    if (buttons) html += `<p style="text-align:center;margin:24px 0;">${buttons}</p>`;
+    html += emailButtons((template.button_links || []).map((b: any) => ({ ...b, url: replacePlaceholders(b.url, vars) })));
     html = `<p style="background:#fef3c7;color:#92400e;padding:8px 12px;border-radius:6px;font-size:13px">Test email. Real sends add tracked links and an unsubscribe footer.</p>` + publicFileUrls(html);
     try {
       const r: any = await resend.emails.send({ from: `${OUR.company_trading_name || 'Netevo'} <${FROM_EMAIL}>`, to, subject: `[Test] ${replacePlaceholders(template.subject, vars)}`, html });

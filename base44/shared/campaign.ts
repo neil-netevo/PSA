@@ -218,3 +218,32 @@ export function cleanHtml(html: string): string {
     .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/(href|src)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1="#"');
 }
+
+/** Text colour that reads on a given button background: white on dark colours, near-black on light ones. */
+function buttonTextColour(bg: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(bg.trim());
+  if (!m) return '#ffffff';
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (1.05) / (lum + 0.05) >= (lum + 0.05) / 0.05 ? '#ffffff' : '#111827';
+}
+
+/**
+ * Email buttons that keep their colours in every client. A styled <a> alone loses its background in
+ * Outlook and gets recoloured by Gmail/Outlook.com link styles, so the colour sits on a table cell
+ * (bgcolor + background-color) and the label's colour is repeated on an inner span.
+ */
+export function emailButtons(buttons: { label: string; url: string; color?: string }[]): string {
+  const attr = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const cells = buttons.filter((b) => b.label && b.url).map((b) => {
+    const bg = /^#[0-9a-f]{6}$/i.test(String(b.color || '').trim()) ? String(b.color).trim() : '#1d4ed8';
+    const fg = buttonTextColour(bg);
+    return `<table role="presentation" border="0" cellspacing="0" cellpadding="0" style="display:inline-table;margin:6px 4px;border-collapse:separate"><tr>`
+      + `<td align="center" bgcolor="${bg}" style="background-color:${bg};border-radius:6px;mso-padding-alt:12px 24px">`
+      + `<a href="${attr(b.url)}" target="_blank" style="display:inline-block;padding:12px 24px;background-color:${bg};border:1px solid ${bg};border-radius:6px;`
+      + `font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:20px;font-weight:bold;color:${fg};text-decoration:none">`
+      + `<span style="color:${fg};text-decoration:none">${attr(b.label)}</span></a></td></tr></table>`;
+  });
+  return cells.length ? `<div style="text-align:center;margin:24px 0">${cells.join('')}</div>` : '';
+}
