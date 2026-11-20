@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import LegacyToolsPicker from "@/components/clients/LegacyToolsPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -41,6 +42,14 @@ const deploy = async (payload) => {
   const r = await base44.functions.invoke("agentDeploy", payload);
   if (r.data?.error || r.data?.success === false) throw new Error(r.data?.error || "Could not make the install link");
   return r.data;
+};
+const useLegacy = (plan) => {
+  const [mode, setMode] = useState(plan?.remove_tools?.length ? (plan.remove_mode || "check") : "off");
+  const [selected, setSelected] = useState(plan?.remove_tools || []);
+  const [authorised, setAuthorised] = useState(false);
+  const payload = mode === "off" || !selected.length ? {} : { legacy_mode: mode, legacy_tools: selected, legacy_authorised: mode === "remove" ? authorised : undefined };
+  const blocked = mode === "remove" && !authorised;
+  return { mode, setMode, selected, setSelected, authorised, setAuthorised, payload, blocked };
 };
 const errMsg = (e) => e?.response?.data?.error || e?.message || String(e);
 
@@ -132,7 +141,8 @@ export function AddServiceModal({ client, plans, onClose, onAdded }) {
   );
 }
 
-function EmailInstallModal({ client, service, plan, onClose, onDone }) {
+function EmailInstallModal({ client, service, plan, tools, onClose, onDone }) {
+  const lg = useLegacy(plan);
   const [to, setTo] = useState(client.email || "");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -140,7 +150,7 @@ function EmailInstallModal({ client, service, plan, onClose, onDone }) {
   const send = async () => {
     setBusy(true); setErr("");
     try {
-      const made = await deploy({ action: "create", client_id: client.id, netlock: plan.netlock, threatdown: plan.threatdown, label: service.plan_name });
+      const made = await deploy({ action: "create", client_id: client.id, netlock: plan.netlock, threatdown: plan.threatdown, label: service.plan_name, ...lg.payload });
       await deploy({ action: "email", deployment_id: made.link.id, to, message });
       const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
       onDone(r.service, made.warning);
@@ -153,23 +163,25 @@ function EmailInstallModal({ client, service, plan, onClose, onDone }) {
       <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Send to (separate several with commas)</label><Input value={to} onChange={e => setTo(e.target.value)} /></div>
       <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Message (optional)</label>
         <textarea value={message} onChange={e => setMessage(e.target.value)} rows={3} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" /></div>
+      <LegacyToolsPicker tools={tools} selected={lg.selected} onSelected={lg.setSelected} mode={lg.mode} onMode={lg.setMode} authorised={lg.authorised} onAuthorised={lg.setAuthorised} compact />
       {err && <p className="text-sm text-red-600">{err}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button onClick={send} disabled={busy || !to.trim()}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Sending…</> : "Send"}</Button>
+        <Button onClick={send} disabled={busy || !to.trim() || lg.blocked}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Sending…</> : "Send"}</Button>
       </div>
     </Modal>
   );
 }
 
-function UsbModal({ client, service, plan, onClose, onDone }) {
+function UsbModal({ client, service, plan, tools, onClose, onDone }) {
+  const lg = useLegacy(plan);
   const [arm, setArm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const make = async () => {
     setBusy(true); setErr("");
     try {
-      const made = await deploy({ action: "create", kind: "usb", client_id: client.id, netlock: plan.netlock, threatdown: plan.threatdown, label: `USB: ${service.plan_name}` });
+      const made = await deploy({ action: "create", kind: "usb", client_id: client.id, netlock: plan.netlock, threatdown: plan.threatdown, label: `USB: ${service.plan_name}`, ...lg.payload });
       const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
       window.location.href = `${made.link.page}&f=usb${arm ? "&arm=1" : ""}`;
       onDone(r.service, made.warning);
@@ -185,10 +197,11 @@ function UsbModal({ client, service, plan, onClose, onDone }) {
         <li>For staff only. Don't give the files to the client.</li>
       </ul>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={arm} onChange={e => setArm(e.target.checked)} /> Also include ARM PCs (Surface Pro X and similar)</label>
+      <LegacyToolsPicker tools={tools} selected={lg.selected} onSelected={lg.setSelected} mode={lg.mode} onMode={lg.setMode} authorised={lg.authorised} onAuthorised={lg.setAuthorised} compact />
       {err && <p className="text-sm text-red-600">{err}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button onClick={make} disabled={busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Preparing…</> : <><Usb className="h-4 w-4 mr-1.5" /> Download package</>}</Button>
+        <Button onClick={make} disabled={busy || lg.blocked}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Preparing…</> : <><Usb className="h-4 w-4 mr-1.5" /> Download package</>}</Button>
       </div>
     </Modal>
   );
@@ -281,7 +294,51 @@ function RemoveServiceModal({ service, isAdmin, onClose, onDone }) {
   );
 }
 
-function ServiceCard({ client, service, plan, canManage, isAdmin, onChange, onDeleted }) {
+function LegacyNetlockModal({ service, plan, tools, startMode, onClose, onChange }) {
+  const lg = useLegacy({ remove_tools: plan?.remove_tools?.length ? plan.remove_tools : tools.filter(t => t.default_on).map(t => t.id), remove_mode: startMode });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [run, setRun] = useState(null);
+  const [waiting, setWaiting] = useState(0);
+  const go = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await call({ action: "legacy_netlock", service_id: service.id, mode: lg.mode, tools: lg.selected, authorised: lg.authorised });
+      onChange(r.service); setRun(r.run);
+      // Results come back as each PC finishes; collect them for a few minutes.
+      for (let i = 0; i < 24; i++) {
+        await new Promise(res => setTimeout(res, i < 3 ? 5000 : 10000));
+        const x = await call({ action: "legacy_netlock_results", service_id: service.id });
+        onChange(x.service); setWaiting(x.pending);
+        if (!x.pending) break;
+      }
+    } catch (e) { setErr(errMsg(e)); }
+    setBusy(false);
+  };
+  const step = (service.steps || []).find(s => s.key === "legacy");
+  return (
+    <Modal title="Old tools: check or remove through NetLock" onClose={onClose}>
+      <p className="text-sm text-muted-foreground">Runs on this client's Windows PCs that are online in NetLock now. Offline PCs are skipped; run it again later for those.</p>
+      {!run && <LegacyToolsPicker tools={tools} selected={lg.selected} onSelected={lg.setSelected} mode={lg.mode} onMode={lg.setMode} authorised={lg.authorised} onAuthorised={lg.setAuthorised} allowOff={false} compact />}
+      {run && (
+        <div className="text-sm space-y-1">
+          <p>Sent to {run.actions.length} PC{run.actions.length !== 1 ? "s" : ""}{run.offline ? ` (${run.offline} offline, skipped)` : ""}: {run.actions.map(a => a.name).join(", ")}</p>
+          {busy ? <p className="text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Waiting for results{waiting ? ` from ${waiting} PC${waiting > 1 ? "s" : ""}` : ""}…</p>
+            : <p className="text-muted-foreground">{waiting ? `${waiting} PC${waiting > 1 ? "s" : ""} still running: use Check again on the service later.` : "All PCs have reported."}</p>}
+          {step?.detail && <p className="rounded-md bg-muted/50 p-2 text-xs">{step.detail}</p>}
+        </div>
+      )}
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>{run ? "Close" : "Cancel"}</Button>
+        {!run && <Button onClick={go} disabled={busy || !lg.selected.length || lg.blocked} variant={lg.mode === "remove" ? "destructive" : "default"}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : lg.mode === "remove" ? "Remove now" : "Check now"}</Button>}
+      </div>
+    </Modal>
+  );
+}
+
+function ServiceCard({ client, service, plan, tools = [], canManage, isAdmin, onChange, onDeleted }) {
   const [busy, setBusy] = useState("");
   const [modal, setModal] = useState(null);
   const [msg, setMsg] = useState("");
@@ -335,13 +392,17 @@ function ServiceCard({ client, service, plan, canManage, isAdmin, onChange, onDe
                   {st.key === "install" && st.status === "done" && (plan?.netlock || plan?.threatdown) && (
                     <button className="text-xs text-primary hover:underline" onClick={() => setModal("email")}>Install on more devices</button>
                   )}
+                  {st.key === "legacy" && <>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setModal("legacy_check")}>Check via NetLock</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setModal("legacy_remove")}>Remove via NetLock</Button>
+                  </>}
                   {st.key === "billing" && st.status === "action" && canManage && (
                     <Button size="sm" className="h-7 text-xs" disabled={!!busy} onClick={() => act("billing", { action: "activate_billing", service_id: service.id })}>Switch on billing</Button>
                   )}
                   {st.key === "billing" && service.recurring_schedule_id && <Link to="/recurring" className="text-xs text-primary hover:underline">Open billing</Link>}
                   {st.key === "contract" && service.contract_id && <Link to="/contracts" className="text-xs text-primary hover:underline">Open contracts</Link>}
                   {st.key === "threatdown" && st.status === "action" && <Link to="/settings" className="text-xs text-primary hover:underline">Settings → Integrations</Link>}
-                  {["failed", "action"].includes(st.status) && st.key !== "billing" && (
+                  {["failed", "action"].includes(st.status) && !["billing", "legacy"].includes(st.key) && (
                     <button className="text-xs text-primary hover:underline" disabled={!!busy} onClick={() => act(st.key, { action: "run_step", service_id: service.id, step: st.key })}>Retry</button>
                   )}
                 </div>
@@ -362,9 +423,10 @@ function ServiceCard({ client, service, plan, canManage, isAdmin, onChange, onDe
         </div>
       )}
 
-      {modal === "email" && <EmailInstallModal client={client} service={service} plan={plan || {}} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
+      {(modal === "legacy_check" || modal === "legacy_remove") && <LegacyNetlockModal service={service} plan={plan || {}} tools={tools} startMode={modal === "legacy_remove" ? "remove" : "check"} onClose={() => setModal(null)} onChange={onChange} />}
+      {modal === "email" && <EmailInstallModal client={client} service={service} plan={plan || {}} tools={tools} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
       {modal === "remove" && <RemoveServiceModal service={service} isAdmin={isAdmin} onClose={() => setModal(null)} onDone={(s, deletedId) => { if (deletedId) onDeleted?.(deletedId); else if (s) onChange(s); }} />}
-      {modal === "usb" && <UsbModal client={client} service={service} plan={plan || {}} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
+      {modal === "usb" && <UsbModal client={client} service={service} plan={plan || {}} tools={tools} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
     </div>
   );
 }
@@ -374,17 +436,19 @@ export default function ManagedServicesPanel({ client, onServicesChange }) {
   const { user } = useAuth();
   const [services, setServices] = useState(null);
   const [plans, setPlans] = useState([]);
+  const [tools, setTools] = useState([]);
   const [adding, setAdding] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
   const canManage = ["admin", "manager"].includes(user?.role);
 
   const load = async () => {
     try {
-      const [s, p] = await Promise.all([
+      const [s, p, t] = await Promise.all([
         call({ action: "list", client_id: client.id, refresh: true, include_ended: true }),
         call({ action: "plans" }),
+        call({ action: "legacy_tools" }).catch(() => ({ tools: [] })),
       ]);
-      setServices(s.services || []); setPlans(p.plans || []);
+      setServices(s.services || []); setPlans(p.plans || []); setTools(t.tools || []);
     } catch { setServices([]); }
   };
   useEffect(() => { load(); }, [client.id]);
@@ -408,7 +472,7 @@ export default function ManagedServicesPanel({ client, onServicesChange }) {
           {client.client_type === "Managed Services" && " This client is marked Managed Services but has no plan recorded; add it here, or link existing clients in bulk on the Managed Services page."}
         </p>
       )}
-      {live.map(s => <ServiceCard key={s.id} client={client} service={s} plan={planFor(s)} canManage={canManage} isAdmin={user?.role === "admin"} onChange={replace} onDeleted={(id) => setServices(l => l.filter(x => x.id !== id))} />)}
+      {live.map(s => <ServiceCard key={s.id} client={client} service={s} plan={planFor(s)} tools={tools} canManage={canManage} isAdmin={user?.role === "admin"} onChange={replace} onDeleted={(id) => setServices(l => l.filter(x => x.id !== id))} />)}
       <div className="flex items-center gap-3">
         <Button size="sm" className="gap-1.5" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add service</Button>
         {ended.length > 0 && <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowEnded(v => !v)}>{showEnded ? "Hide" : "Show"} {ended.length} ended</button>}

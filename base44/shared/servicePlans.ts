@@ -1,6 +1,7 @@
 // Service plans: a product with `service_plan` switched on says what a client gets when they
 // take it (agents, monitoring, SLA, contract, billing). A ClientService is one plan for one client,
 // with a checklist of setup steps. Used by the managedServices function and the PSA screens.
+import { DEFAULT_TOOL_IDS, LEGACY_TOOLS } from './legacyTools.ts';
 
 export type PlanKind = 'managed' | 'essentials' | 'payg';
 
@@ -28,6 +29,8 @@ export interface Plan {
   payg_block_minutes: number; // charged in blocks of this many minutes
   payg_min_minutes: number;   // minimum charge per session
   payg_default_mode: 'prepaid' | 'pay_after';
+  remove_tools: string[];      // old tools from a previous provider to look for / remove
+  remove_mode: 'check' | 'remove';
 }
 
 /** The product's plan with defaults filled in for its kind. */
@@ -54,6 +57,8 @@ export function planOf(product: any): Plan {
     payg_block_minutes: Math.max(1, Number(p.payg_block_minutes ?? 15) || 15),
     payg_min_minutes: Math.max(0, Number(p.payg_min_minutes ?? 15) || 0),
     payg_default_mode: p.payg_default_mode === 'pay_after' ? 'pay_after' : 'prepaid',
+    remove_tools: (Array.isArray(p.remove_tools) ? p.remove_tools : (paid ? DEFAULT_TOOL_IDS : [])).filter((id: string) => LEGACY_TOOLS.some((t) => t.id === id)),
+    remove_mode: p.remove_mode === 'remove' ? 'remove' : 'check',
   };
 }
 
@@ -62,6 +67,7 @@ export const STEP_LABEL: Record<string, string> = {
   netlock: 'NetLock tenant and policy',
   threatdown: 'ThreatDown site',
   install: 'Install agents',
+  legacy: 'Old tools from previous provider',
   contract: 'Contract',
   billing: 'Recurring billing',
   status_email: 'Daily service status email',
@@ -75,6 +81,7 @@ export function stepsFor(plan: Plan, price: number): { key: string; label: strin
   if (plan.netlock) keys.push('netlock');
   if (plan.threatdown) keys.push('threatdown');
   if (plan.netlock || plan.threatdown) keys.push('install');
+  if (plan.remove_tools.length && (plan.netlock || plan.threatdown)) keys.push('legacy');
   if (plan.contract_template_id) keys.push('contract');
   if (plan.frequency !== 'None' && price > 0) keys.push('billing');
   if (plan.kind === 'managed' && plan.status_email) keys.push('status_email');
@@ -97,6 +104,6 @@ export function overallStatus(steps: any[], current?: string): string {
   if (current === 'ended') return 'ended';
   const open = steps.filter((s) => s.status !== 'done' && s.status !== 'skipped');
   if (!open.length) return current === 'renewal_due' ? 'renewal_due' : 'active';
-  if (open.every((s) => s.key === 'install')) return 'awaiting_install';
+  if (open.every((s) => s.key === 'install' || s.key === 'legacy')) return 'awaiting_install';
   return 'setting_up';
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
+import LegacyToolsPicker from "@/components/clients/LegacyToolsPicker";
 
 const KINDS = [
   ["managed", "Managed service", "Paid plan: agents, monitoring, SLA, contract and recurring billing."],
@@ -35,7 +36,10 @@ export default function ServicePlanSection({ product, setProduct }) {
 
   useEffect(() => {
     if (!plan.enabled || opts) return;
-    base44.functions.invoke("managedServices", { action: "options" }).then(r => setOpts(r.data || {})).catch(() => setOpts({}));
+    Promise.all([
+      base44.functions.invoke("managedServices", { action: "options" }),
+      base44.functions.invoke("managedServices", { action: "legacy_tools" }),
+    ]).then(([a, b]) => setOpts({ ...(a.data || {}), legacy_tools: b.data?.tools || [] })).catch(() => setOpts({}));
   }, [plan.enabled]);
 
   // Defaults follow the kind, as the server does (shared/servicePlans.ts).
@@ -136,6 +140,16 @@ export default function ServicePlanSection({ product, setProduct }) {
               </Field>
             </div>
           </div>
+          {(v("netlock", true) || v("threatdown", paid)) && (
+            <LegacyToolsPicker
+              tools={opts?.legacy_tools || []}
+              selected={plan.remove_tools ?? (paid ? (opts?.legacy_tools || []).filter(t => t.default_on).map(t => t.id) : [])}
+              onSelected={ids => set({ remove_tools: ids })}
+              mode={(plan.remove_tools ?? (paid ? ["x"] : [])).length === 0 ? "off" : v("remove_mode", "check")}
+              onMode={m => m === "off" ? set({ remove_tools: [] }) : set({ remove_mode: m, remove_tools: (plan.remove_tools?.length ? plan.remove_tools : (opts?.legacy_tools || []).filter(t => t.default_on).map(t => t.id)) })}
+            />
+          )}
+          {(v("netlock", true) || v("threatdown", paid)) && <p className="text-[11px] text-muted-foreground -mt-2">This is the default for new installs on this plan. You confirm the client's authorisation each time before anything is removed.</p>}
           <p className="text-[11px] text-muted-foreground">Save the product to keep these settings.</p>
         </>
       )}

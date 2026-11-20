@@ -3,6 +3,7 @@ import { apiGetAll, apiPost, NetLockApiError } from '../../shared/netlockApi.ts'
 import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
 import { getSite, isConfigured as tdConfigured } from '../../shared/threatdownApi.ts';
 import { companyFor, companyLine } from '../../shared/company.ts';
+import { LEGACY_TOOLS } from '../../shared/legacyTools.ts';
 import {
   approvePending, findNetlockPackage, installerBase, linkProblem, linkUrls, newToken, THREATDOWN_DETECT, threatdownPushScript,
 } from '../../shared/agentDeploy.ts';
@@ -19,7 +20,7 @@ const HAS_TD = /malwarebytes|threatdown/i;
 const publicLink = (d: any, base: string) => ({
   id: d.id, label: d.label || '', created_date: d.created_date, created_by_email: d.created_by_email || '',
   include_netlock: !!d.include_netlock, include_threatdown: !!d.include_threatdown,
-  netlock_location_name: d.netlock_location_name || '', kind: d.kind || 'link', expires_at: d.expires_at, max_uses: d.max_uses || 0,
+  netlock_location_name: d.netlock_location_name || '', kind: d.kind || 'link', legacy_mode: d.legacy_mode || 'off', legacy_tools: d.legacy_tools || [], expires_at: d.expires_at, max_uses: d.max_uses || 0,
   use_count: d.use_count || 0, download_count: d.download_count || 0, revoked: !!d.revoked, sent_to: d.sent_to || '',
   last_used_at: d.last_used_at || null, devices: d.devices || [], problem: linkProblem(d), ...linkUrls(base, d.token),
 });
@@ -101,6 +102,10 @@ Deno.serve(async (req) => {
       // A USB package works offline, so it can't be switched off later: new devices from it are only
       // approved automatically for 7 days, after which they wait for approval in NetLock.
       const usb = body.kind === 'usb';
+      // Old tools from a previous provider: removing them needs the client's authorisation, recorded here.
+      const legacyTools = (Array.isArray(body.legacy_tools) ? body.legacy_tools : []).filter((id: string) => LEGACY_TOOLS.some((t) => t.id === id));
+      const legacyMode = legacyTools.length && ['check', 'remove'].includes(body.legacy_mode) ? body.legacy_mode : 'off';
+      if (legacyMode === 'remove' && body.legacy_authorised !== true) throw new Error('Confirm the client has authorised removing their previous provider\'s tools.');
       const days = usb ? 7 : Math.min(Math.max(Number(body.expires_days) || 14, 1), 365);
       const dep = await db.AgentDeployment.create({
         client_id: client.id, client_name: client.company_name || '', label: String(body.label || (usb ? 'USB package' : '')).slice(0, 80), kind: usb ? 'usb' : 'link',
@@ -110,6 +115,8 @@ Deno.serve(async (req) => {
         auto_approve: body.auto_approve !== false, expires_at: new Date(Date.now() + days * 86400_000).toISOString(),
         max_uses: Math.max(Number(body.max_uses) || 0, 0), use_count: 0, download_count: 0, revoked: false,
         created_by_email: user.email, devices: [],
+        legacy_tools: legacyTools, legacy_mode: legacyMode,
+        ...(legacyMode === 'remove' ? { legacy_authorised_by: user.email, legacy_authorised_at: new Date().toISOString() } : {}),
       });
       let warning = '';
       if (wantNl && !(await findNetlockPackage(tenantId, location ? Number(location.id) : undefined).catch(() => null))) {

@@ -98,6 +98,9 @@ Deno.serve(async (req) => {
         netlock: !!dep.include_netlock && !!dep.netlock_tenant_id,
         threatdownToken: tdToken,
         netlockArgs: netlockInstallerArgs(),
+        legacyIds: dep.legacy_tools || [],
+        // Removal only with a recorded authorisation; otherwise it can only look.
+        legacyMode: dep.legacy_mode === 'remove' && dep.legacy_authorised_at ? 'remove' : dep.legacy_mode === 'off' ? 'off' : (dep.legacy_tools?.length ? 'check' : 'off'),
       });
     };
 
@@ -143,7 +146,9 @@ Deno.serve(async (req) => {
           for (const file of files) {
             const entry = new ZipPassThrough(`${folder}/${file.name}`);
             zip.add(entry);
-            if (file.text != null) { entry.push(new TextEncoder().encode(file.text), true); continue; }
+            // Windows PowerShell 5.1 reads a .ps1 without a BOM as ANSI, which garbles any non-ASCII
+            // character (accents in a client name) and can break the script, so the script gets a UTF-8 BOM.
+            if (file.text != null) { entry.push(new TextEncoder().encode((file.name.endsWith('.ps1') ? '\uFEFF' : '') + file.text), true); continue; }
             const r = await fetch(file.url!);
             if (!r.ok || !r.body) throw new Error(`Download of ${file.name} failed (${r.status})`);
             const rd = r.body.getReader();
@@ -184,6 +189,9 @@ Deno.serve(async (req) => {
         at: now, stage: clip(r.stage, 20), hostname: clip(r.hostname, 64), serial: clip(r.serial, 64), os: clip(r.os),
         arch: clip(r.arch, 10), user: clip(r.user, 64), netlock: clip(r.netlock, 30), threatdown: clip(r.threatdown, 30),
         errors: (Array.isArray(r.errors) ? r.errors : []).slice(0, 5).map((e: any) => clip(e, 300)),
+        legacy: (Array.isArray(r.legacy) ? r.legacy : []).slice(0, 20).map((l: any) => ({
+          id: clip(l?.id, 30), name: clip(l?.name, 80), kind: clip(l?.kind, 10), found: clip(l?.found, 200), action: clip(l?.action, 10), detail: clip(l?.detail, 300),
+        })),
       };
       // One row per machine: the latest stage replaces the earlier one.
       const devices = (dep.devices || []).filter((d: any) => d.hostname !== entry.hostname).concat([entry]).slice(-200);
@@ -192,12 +200,12 @@ Deno.serve(async (req) => {
       await db.AgentDeployment.update(dep.id, patch);
 
       if (entry.stage === 'finished') {
-        const failed = entry.netlock === 'failed' || entry.threatdown === 'failed';
+        const failed = entry.netlock === 'failed' || entry.threatdown === 'failed' || entry.legacy.some((l: any) => l.action === 'failed');
         if (dep.created_by_email) {
           await db.Notification.create({
             user_email: dep.created_by_email, type: 'rmm_alert', is_read: false, link: `/clients/${dep.client_id}`,
             title: `${failed ? 'Agent install problem' : 'Agents installed'}: ${entry.hostname} (${dep.client_name})`,
-            message: `NetLock: ${entry.netlock} · ThreatDown: ${entry.threatdown}${entry.errors.length ? ` · ${entry.errors.join('; ')}` : ''}`,
+            message: `NetLock: ${entry.netlock} · ThreatDown: ${entry.threatdown}${entry.legacy.length ? ` · Old tools: ${entry.legacy.map((l: any) => `${l.name} ${l.action}`).join(', ')}` : ''}${entry.errors.length ? ` · ${entry.errors.join('; ')}` : ''}`,
             entity_type: 'AgentDeployment', entity_id: dep.id,
           }).catch(() => {});
         }

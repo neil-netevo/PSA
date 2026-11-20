@@ -14,6 +14,7 @@
 // NetLock to machines that already have the NetLock agent.
 
 import { apiGet, apiGetAll } from './netlockApi.ts';
+import { legacyFunctions } from './legacyTools.ts';
 
 /** ThreatDown's generic Windows MSIs (each redirects to the current signed build on cdn.mwbsys.com). */
 export const THREATDOWN_MSI: Record<string, string> = {
@@ -108,8 +109,10 @@ const psq = (s: string) => `'${String(s).replace(/'/g, "''")}'`; // PowerShell s
 export function windowsInstallScript(o: {
   clientName: string; companyName: string; links: { ps1: string; netlockX64?: string; netlockArm64?: string; report: string };
   netlock: boolean; threatdownToken: string | null; netlockArgs: string;
+  legacyIds?: string[]; legacyMode?: 'off' | 'check' | 'remove';
 }): string {
-  return `# ${o.companyName} – security agent installer for ${o.clientName.replace(/[\r\n]/g, ' ')}
+  const legacyMode = o.legacyIds?.length ? (o.legacyMode || 'off') : 'off';
+  return `# ${o.companyName} - security agent installer for ${o.clientName.replace(/[\r\n]/g, ' ')}
 # Installs: ${[o.netlock && 'NetLock RMM', o.threatdownToken && 'ThreatDown'].filter(Boolean).join(' + ')}. Safe to run again.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -132,11 +135,11 @@ if (-not (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } elseif ([Environment]::Is64BitOperatingSystem) { 'x64' } else { 'x86' }
 $serial = ''; try { $serial = (Get-CimInstance Win32_BIOS).SerialNumber } catch {}
 $os = ''; try { $os = (Get-CimInstance Win32_OperatingSystem).Caption } catch {}
-$result = [ordered]@{ hostname = $env:COMPUTERNAME; serial = "$serial".Trim(); os = $os; arch = $arch; user = $env:USERNAME; netlock = 'skipped'; threatdown = 'skipped'; errors = @() }
+$result = [ordered]@{ hostname = $env:COMPUTERNAME; serial = "$serial".Trim(); os = $os; arch = $arch; user = $env:USERNAME; netlock = 'skipped'; threatdown = 'skipped'; errors = @(); legacy = @() }
 
 function Report($stage) {
   $body = [ordered]@{ stage = $stage }; foreach ($k in $result.Keys) { $body[$k] = $result[$k] }
-  try { Invoke-RestMethod -Method Post -Uri $ReportUrl -ContentType 'application/json' -Body ($body | ConvertTo-Json -Compress) -TimeoutSec 20 | Out-Null } catch {}
+  try { Invoke-RestMethod -Method Post -Uri $ReportUrl -ContentType 'application/json' -Body ($body | ConvertTo-Json -Compress -Depth 5) -TimeoutSec 20 | Out-Null } catch {}
 }
 function Get-File($url, $path) {
   for ($i = 1; $i -le 3; $i++) {
@@ -154,7 +157,7 @@ function Get-Agent($name, $url, $path) {
 $work = Join-Path $env:TEMP ('agent-setup-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 Say ''
-Say "  $Company – installing security agents on $($env:COMPUTERNAME)" Cyan
+Say "  $Company - installing security agents on $($env:COMPUTERNAME)" Cyan
 Say '  This takes a few minutes. Please leave this window open.' Cyan
 Say ''
 Report 'started'
@@ -183,6 +186,18 @@ if ($DoNetLock) {
   } catch { $result.netlock = 'failed'; $result.errors += "NetLock: $($_.Exception.Message)"; Say "[NetLock]    Failed: $($_.Exception.Message)" Red }
 }
 
+${legacyMode === 'off' ? '' : `${legacyFunctions(o.legacyIds || [])}
+# Remote and RMM tools go only once NetLock is running (so nobody loses access); old antivirus
+# goes only when ThreatDown is going on straight after.
+$LegacyMode = '${legacyMode}'
+$nlRunning = [bool](Get-Service -Name 'NetLock*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' })
+$keepRemote = if ($nlRunning) { '' } else { 'NetLock is not running on this PC, so remote tools were kept to avoid losing access' }
+$tdComing = [bool]$TdToken -or [bool](Get-Service -Name 'MBEndpointAgent' -ErrorAction SilentlyContinue)
+$keepAv = if ($tdComing) { '' } else { 'ThreatDown is not part of this install, so the old antivirus was kept' }
+try { $result.legacy += @(Invoke-LegacyTools @('rmm', 'remote') $LegacyMode $keepRemote) } catch { $result.errors += "Old tools: $($_.Exception.Message)" }
+try { $result.legacy += @(Invoke-LegacyTools @('av') $LegacyMode $keepAv) } catch { $result.errors += "Old antivirus: $($_.Exception.Message)" }
+Report 'old_tools'
+`}
 # ---------------- ThreatDown
 if ($TdToken) {
   try {

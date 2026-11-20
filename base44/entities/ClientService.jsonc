@@ -123,6 +123,20 @@
       "type": "string",
       "format": "date-time",
       "title": "Ended"
+    },
+    "legacy_results": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Old tools found per PC"
+    },
+    "legacy_runs": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Old-tool runs through NetLock"
     }
   },
   "required": [

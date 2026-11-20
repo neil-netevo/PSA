@@ -4,11 +4,14 @@
 //
 // actions: options | plans | list | add | run_step | refresh | activate_billing | attach_deployment
 //          | set_payg_mode | end | remove_preview | remove | delete | unplanned | link_existing
+//          | legacy_netlock | legacy_netlock_results | legacy_tools
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { apiGetAll, apiPost } from '../../shared/netlockApi.ts';
 import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
 import { isConfigured as tdConfigured, listSites } from '../../shared/threatdownApi.ts';
-import { KIND_LABEL, overallStatus, planOf, renewalDate, stepsFor } from '../../shared/servicePlans.ts';
+import { KIND_LABEL, overallStatus, planOf, renewalDate, STEP_LABEL, stepsFor } from '../../shared/servicePlans.ts';
+import { LEGACY_TOOLS, legacyStandaloneScript } from '../../shared/legacyTools.ts';
+import { apiGet } from '../../shared/netlockApi.ts';
 
 const STAFF = ['admin', 'manager', 'technician', 'sales'];
 const MANAGERS = ['admin', 'manager'];
@@ -33,6 +36,17 @@ Deno.serve(async (req) => {
     .filter((c: any) => c.status !== 'Cancelled' && c.status !== 'Refunded')
     .reduce((n: number, c: any) => n + (Number(c.amount) || 0) - (Number(c.amount_used) || 0), 0);
 
+
+  // Latest old-tools report per PC: from installer runs (install links / USB) and NetLock runs.
+  const legacyByHost = async (svc: any) => {
+    const deps = (await Promise.all((svc.deployment_ids || []).map((id: string) => one('AgentDeployment', id)))).filter(Boolean);
+    const rows: any[] = [];
+    for (const d of deps) for (const dev of d.devices || []) if (Array.isArray(dev.legacy) && (d.legacy_mode || 'off') !== 'off') rows.push({ hostname: dev.hostname, at: dev.at, mode: d.legacy_mode, legacy: dev.legacy, source: d.kind === 'usb' ? 'USB' : 'install link' });
+    for (const r of svc.legacy_results || []) rows.push(r);
+    const latest: Record<string, any> = {};
+    for (const r of rows) if (r.hostname && (!latest[r.hostname] || String(r.at) > String(latest[r.hostname].at))) latest[r.hostname] = r;
+    return Object.values(latest);
+  };
   // ── One setup step. Returns { status, detail } and may update the service (links to records).
   const runStep = async (svc: any, key: string, client: any, product: any) => {
     const plan = planOf(product);
@@ -79,6 +93,16 @@ Deno.serve(async (req) => {
         r = ok.length
           ? { status: 'done', detail: `${ok.length} device${ok.length > 1 ? 's' : ''} installed: ${ok.map((d: any) => d.hostname).filter(Boolean).slice(0, 6).join(', ')}` }
           : { status: 'waiting', detail: deps.length ? `Install link ready${devices.length ? `, ${devices.length} attempt${devices.length > 1 ? 's' : ''} so far` : ', nothing installed yet'}` : 'Email the install link or save it to USB.' };
+        break;
+      }
+      case 'legacy': {
+        const hosts = await legacyByHost(svc);
+        if (!hosts.length) { r = { status: 'waiting', detail: `Checked when the installer runs (${plan.remove_mode === 'remove' ? 'removal' : 'check only'} by default), or use Old tools → Check/Remove via NetLock.` }; break; }
+        const left = hosts.flatMap((h: any) => (h.legacy || []).filter((l: any) => l.action !== 'removed').map((l: any) => `${h.hostname}: ${l.name} ${l.action === 'found' ? 'found' : l.action === 'kept' ? `kept (${l.detail})` : `could not be removed${l.detail ? ` (${l.detail})` : ''}`}`));
+        const removed = hosts.reduce((n: number, h: any) => n + (h.legacy || []).filter((l: any) => l.action === 'removed').length, 0);
+        r = left.length
+          ? { status: 'action', detail: `${left.slice(0, 8).join(' · ')}${left.length > 8 ? ` · and ${left.length - 8} more` : ''}` }
+          : { status: 'done', detail: `${hosts.length} PC${hosts.length > 1 ? 's' : ''} checked${removed ? `, ${removed} old tool${removed > 1 ? 's' : ''} removed` : ', none found'}` };
         break;
       }
       case 'contract': {
@@ -150,11 +174,21 @@ Deno.serve(async (req) => {
     if (!client) throw new Error('The client no longer exists');
     if (!product) throw new Error('The plan product no longer exists');
     const steps = [...(svc.steps || [])];
+    // Plans that gained old-tool removal after this service was set up get the step too.
+    const pl = planOf(product);
+    if (svc.status !== 'ended' && pl.remove_tools.length && (pl.netlock || pl.threatdown) && !steps.some((x: any) => x.key === 'legacy')) {
+      const at = steps.findIndex((x: any) => x.key === 'install');
+      const existing = svc.source_type === 'existing' || svc.status === 'active';
+      steps.splice(at < 0 ? steps.length : at + 1, 0, existing
+        ? { key: 'legacy', label: STEP_LABEL.legacy, status: 'skipped', detail: 'Not checked: client was set up before. Use Old tools to check through NetLock.' }
+        : { key: 'legacy', label: STEP_LABEL.legacy, status: 'pending', detail: '' });
+    }
     let upd: any = {};
     for (let i = 0; i < steps.length; i++) {
       const st = steps[i];
       if (only && st.key !== only) continue;
-      if (!only && st.status === 'done' && !['install', 'contract', 'billing'].includes(st.key)) continue;
+      const hasLegacyData = (svc.legacy_results || []).length || (svc.legacy_runs || []).length || (svc.deployment_ids || []).length;
+      if (!only && ['done', 'skipped'].includes(st.status) && !(['install', 'contract', 'billing'].includes(st.key) || (st.key === 'legacy' && hasLegacyData))) continue;
       try {
         const x = await runStep({ ...svc, ...upd }, st.key, client, product);
         upd = { ...upd, ...x.upd };
@@ -264,6 +298,59 @@ Deno.serve(async (req) => {
       for (const id of svc.deployment_ids || []) await db.AgentDeployment.update(id, { revoked: true }).catch(() => {});
       const s = await db.ClientService.update(svc.id, { status: 'ended', ended_at: new Date().toISOString(), notes: [svc.notes, body.reason ? `Ended: ${body.reason}` : ''].filter(Boolean).join('\n') });
       return Response.json({ service: s });
+    }
+
+    // ── Old tools on PCs that already have NetLock: run the check/removal script through NetLock.
+    if (body.action === 'legacy_tools') return Response.json({ tools: LEGACY_TOOLS.map((t) => ({ id: t.id, label: t.label, kind: t.kind, note: t.note || '', default_on: !!t.defaultOn })) });
+
+    if (body.action === 'legacy_netlock') {
+      const svc = await loadService();
+      const mode = body.mode === 'remove' ? 'remove' : 'check';
+      if (mode === 'remove' && !MANAGERS.includes(user.role) && user.role !== 'technician') return Response.json({ error: 'Forbidden' }, { status: 403 });
+      if (mode === 'remove' && body.authorised !== true) throw new Error("Confirm the client has authorised removing their previous provider's tools.");
+      const ids = (Array.isArray(body.tools) ? body.tools : []).filter((id: string) => LEGACY_TOOLS.some((t) => t.id === id));
+      if (!ids.length) throw new Error('Choose at least one tool to look for.');
+      const client = await one('Client', svc.client_id);
+      const tenantId = Number(client?.netlock_tenant_id) || 0;
+      if (!tenantId) throw new Error('This client has no NetLock tenant yet.');
+      const devices = (await apiGetAll(`/v1/devices?tenantId=${tenantId}`)).filter((d: any) => d.tenantId === tenantId && String(d.platform).toLowerCase() === 'windows');
+      const online = devices.filter((d: any) => d.online);
+      if (!online.length) throw new Error(`None of this client's ${devices.length} Windows PC${devices.length === 1 ? ' is' : 's are'} online in NetLock right now.`);
+      const res: any = await apiPost('/v1/devices/bulk/actions/run-command', undefined, {
+        ids: online.map((d: any) => d.id).slice(0, 500), command: legacyStandaloneScript(ids, mode), language: 'powershell', timeoutMinutes: 30,
+      });
+      const actions = (res?.results || []).map((x: any) => ({ device_id: x.deviceId, name: online.find((d: any) => d.id === x.deviceId)?.deviceName || String(x.deviceId), action_id: x.actionId || null, status: x.status, detail: x.detail || '' }));
+      const run = { at: new Date().toISOString(), mode, tools: ids, by: user.email, offline: devices.length - online.length, actions,
+        ...(mode === 'remove' ? { authorised_by: user.email, authorised_at: new Date().toISOString() } : {}) };
+      const s2 = await db.ClientService.update(svc.id, { legacy_runs: [...(svc.legacy_runs || []), run].slice(-20) });
+      return Response.json({ service: s2, run });
+    }
+
+    // Collect the output of NetLock runs that haven't reported yet, then update the step.
+    if (body.action === 'legacy_netlock_results') {
+      let svc = await loadService();
+      const runs = [...(svc.legacy_runs || [])];
+      const results = [...(svc.legacy_results || [])];
+      let pending = 0;
+      for (const run of runs.slice(-3)) {
+        for (const a of run.actions || []) {
+          if (!a.action_id || a.collected) continue;
+          const x: any = await apiGet(`/v1/device-actions/${a.action_id}`).catch(() => null);
+          const out = String(x?.output || x?.result || '');
+          const m = out.match(/NETEVO_LEGACY_RESULT:(\{.*\})/);
+          if (m) {
+            try {
+              const j = JSON.parse(m[1]);
+              results.push({ hostname: j.hostname || a.name, at: x.updatedAt || new Date().toISOString(), mode: j.mode, legacy: Array.isArray(j.legacy) ? j.legacy : (j.legacy ? [j.legacy] : []), source: 'NetLock' });
+              a.collected = true; a.status = 'completed';
+            } catch { a.status = 'bad output'; a.collected = true; }
+          } else if (x && ['failed', 'error', 'expired', 'timeout'].includes(String(x.status).toLowerCase())) {
+            a.status = String(x.status); a.collected = true; a.detail = out.slice(0, 200);
+          } else { a.status = x?.status || a.status; pending++; }
+        }
+      }
+      svc = await db.ClientService.update(svc.id, { legacy_runs: runs, legacy_results: results.slice(-200) });
+      return Response.json({ service: await runSteps(svc, 'legacy'), pending });
     }
 
     // ── Remove a service from a client: what can be undone, then do the chosen parts.
@@ -390,7 +477,8 @@ Deno.serve(async (req) => {
       // Renewal: the schedule's next invoice is the natural renewal point for annual plans.
       const renew = sched?.frequency === 'Annually' && sched.next_run_date ? sched.next_run_date : renewalDate(plan, start);
       const steps = stepsFor(plan, Number(line?.price ?? product.sell_price ?? 0)).map((s) => ({
-        ...s, status: 'done', detail: s.key === 'billing' && sched ? `Existing schedule: ${sched.name}` : 'Already in place before plans were recorded', at: new Date().toISOString(),
+        ...s, status: s.key === 'legacy' ? 'skipped' : 'done',
+        detail: s.key === 'legacy' ? 'Not checked: client was set up before. Use Old tools to check through NetLock.' : s.key === 'billing' && sched ? `Existing schedule: ${sched.name}` : 'Already in place before plans were recorded', at: new Date().toISOString(),
       }));
       const svc = await db.ClientService.create({
         client_id: client.id, client_name: client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim(),
