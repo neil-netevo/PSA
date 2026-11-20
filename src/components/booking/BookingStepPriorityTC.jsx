@@ -23,6 +23,8 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
   const [gdprEmail, setGdprEmail] = useState(false);
   const [gdprSMS, setGdprSMS] = useState(false);
   const [gdprNewsletter, setGdprNewsletter] = useState(false);
+  // Free remote support agent on the device (Netevo Essentials). Ticked by default; the customer can untick.
+  const [installEssentials, setInstallEssentials] = useState(data.install_essentials ?? true);
 
   PRIORITY_OPTIONS[2].extra = urgentCharge;
 
@@ -41,6 +43,7 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
       gdpr_contact_email: gdprEmail,
       gdpr_contact_sms: gdprSMS,
       gdpr_newsletter: gdprNewsletter,
+      install_essentials: installEssentials,
     });
   };
 
@@ -111,6 +114,11 @@ export default function BookingStepPriorityTC({ data, settings, onComplete, onBa
             <GdprCheck checked={gdprSMS} onChange={setGdprSMS} label="SMS / Text" />
             <GdprCheck checked={gdprNewsletter} onChange={setGdprNewsletter} label="Newsletter" />
           </div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-100">
+          <GdprCheck checked={installEssentials} onChange={setInstallEssentials}
+            label="Install free remote support on my device. It adds a small icon by the clock so I can ask for help; staff can only see or control my screen when I click Accept. I can remove it at any time." />
         </div>
       </div>
 

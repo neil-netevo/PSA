@@ -137,6 +137,11 @@
         "type": "object"
       },
       "title": "Old-tool runs through NetLock"
+    },
+    "billing_start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "First recurring invoice"
     }
   },
   "required": [

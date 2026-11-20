@@ -91,6 +91,7 @@ function SectionContent({ section, booking }) {
             <span className="text-sm text-red-600 font-semibold">+£{booking.priority_extra_charge} charge</span>
           )}
           <span className="text-sm text-muted-foreground">T&Cs: {booking.tc_accepted ? '✓ Accepted' : '✗ Pending'}</span>
+          <span className="text-sm text-muted-foreground">Remote support: {booking.install_essentials === false ? 'Declined' : '✓ Install'}</span>
         </div>
       );
     default:

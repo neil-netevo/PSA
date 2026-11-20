@@ -1,3 +1,4 @@
+import EssentialsInstallCard from "@/components/tickets/EssentialsInstallCard";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { vatFor, lineRate } from "@/lib/vat";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -219,7 +220,7 @@ function ClientPicker({ onSelect, allClients = [] }) {
 }
 
 /* ── Left sidebar ── */
-function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId, allClients, contactId, onContactChange, onMakePrimary, originalClientContact, selectedContact }) {
+function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, onAssignClient, onOpenAsset, linkedInvoices, onOpenInvoice, ticketId, allClients, contactId, onContactChange, onMakePrimary, originalClientContact, selectedContact, ticket, onTicketChange }) {
   const [changing, setChanging] = useState(false);
   const [recentTickets, setRecentTickets] = useState([]);
   const navigate = useNavigate();
@@ -424,6 +425,9 @@ function ClientSidebar({ client, contracts, assets, slaPolicy, ticketPriority, o
           </div>
         </div>
       )}
+
+      {/* Netevo Essentials install for this device */}
+      {ticket && client && <EssentialsInstallCard ticket={ticket} onTicketChange={onTicketChange} />}
 
       {/* Managed Devices */}
       {assets.length > 0 && (
@@ -1648,6 +1652,8 @@ export default function TicketDetail() {
         )}
         <ClientSidebar client={client} contracts={contracts} assets={assets} slaPolicy={slaPolicy} ticketPriority={ticket.priority}
           ticketId={id}
+          ticket={ticket}
+          onTicketChange={(patch) => setTicket((t) => ({ ...t, ...patch }))}
           allClients={allClients}
           linkedInvoices={linkedInvoices}
           contactId={ticket.contact_id}

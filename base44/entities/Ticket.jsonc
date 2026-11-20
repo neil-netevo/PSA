@@ -183,6 +183,14 @@
       "items": {
         "type": "string"
       }
+    },
+    "install_essentials": {
+      "type": "boolean",
+      "title": "Install Netevo Essentials"
+    },
+    "essentials_deployment_id": {
+      "type": "string",
+      "title": "Essentials install link"
     }
   },
   "required": [

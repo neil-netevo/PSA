@@ -1,0 +1,35 @@
+{
+  "name": "Managed Services - Onboard on Paid Invoice",
+  "description": "When an invoice with a service-plan product is paid, set that plan up for the client (background steps only; nothing is sent to the client).",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create",
+        "update"
+      ],
+      "entity_name": "Invoice"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "managed_services_onboard_on_paid_invoice",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "managedServices",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

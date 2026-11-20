@@ -8,7 +8,7 @@ const SEV = {
   medium: { dot: "bg-amber-400", bar: "border-amber-400", chip: "bg-amber-500/15 text-amber-700" },
   low: { dot: "bg-slate-400", bar: "border-slate-300", chip: "bg-muted text-muted-foreground" },
 };
-const GROUPS = ["All", "Tickets", "RMM", "Security", "Money", "Contracts", "CRM", "Parts", "System"];
+const GROUPS = ["All", "Tickets", "RMM", "Security", "Money", "Managed services", "Contracts", "CRM", "Parts", "System"];
 
 /** Rule-based "needs attention" list from dashboardInsights: always up to date, no AI needed. */
 export default function AttentionPanel({ items, loading, error, generatedAt, onRefresh }) {

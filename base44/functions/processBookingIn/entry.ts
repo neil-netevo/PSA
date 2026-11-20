@@ -121,6 +121,7 @@ Deno.serve(async (req) => {
       booking_in_id: booking.id,
       booking_ref: booking.booking_ref,
       intake_signed: true,
+      install_essentials: booking.install_essentials !== false,
       parts: initialParts,
       custom_fields: {
         accessories: { accessories: booking.accessories || [], bag: '', notes: '' },

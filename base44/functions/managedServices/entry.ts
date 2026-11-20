@@ -4,7 +4,8 @@
 //
 // actions: options | plans | list | add | run_step | refresh | activate_billing | attach_deployment
 //          | set_payg_mode | end | remove_preview | remove | delete | unplanned | link_existing
-//          | legacy_netlock | legacy_netlock_results | legacy_tools
+//          | legacy_netlock | legacy_netlock_results | legacy_tools | essentials_for_ticket
+// Entity triggers: Invoice / Sale saved as Paid with a plan product on it → the plan is set up for the client.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { apiGetAll, apiPost } from '../../shared/netlockApi.ts';
 import { ensureTenantForClient } from '../../shared/netlockPsa.ts';
@@ -20,11 +21,15 @@ const errText = (e: unknown) => String((e as any)?.message || e).slice(0, 300);
 
 Deno.serve(async (req) => {
   const b = createClientFromRequest(req);
-  const user = await b.auth.me().catch(() => null);
-  if (!user || !STAFF.includes(user.role)) return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const caller = await b.auth.me().catch(() => null);
   const sr = b.asServiceRole;
   const db = sr.entities;
   const body = await req.json().catch(() => ({}));
+  // Entity triggers (invoice / sale paid) may run with no user: they only re-read the saved record
+  // by id and act on what is genuinely there, so they're safe for any caller.
+  const isTrigger = ['Invoice', 'Sale'].includes(body.event?.entity_name);
+  if (!isTrigger && (!caller || !STAFF.includes(caller.role))) return Response.json({ error: 'Forbidden' }, { status: 403 });
+  const user: any = caller || { email: 'system', role: 'system', full_name: 'Automatic (payment)' };
 
   const one = async (entity: string, id: string) => (id ? (await db[entity].filter({ id }))[0] : null) || null;
   const loadService = async () => {
@@ -64,7 +69,7 @@ Deno.serve(async (req) => {
         break;
       }
       case 'netlock': {
-        const x = await ensureTenantForClient(b, client, { policyName: plan.netlock_policy || undefined });
+        const x = await ensureTenantForClient(b, client, { name: (client.company_name || `${client.first_name || ''} ${client.last_name || ''}`).trim() || undefined, policyName: plan.netlock_policy || undefined });
         client.netlock_tenant_id = String(x.tenant.id);
         const policyNote = plan.netlock_policy
           ? (x.policy ? `policy ${x.policy} assigned` : x.created ? `policy "${plan.netlock_policy}" not found in NetLock` : 'existing tenant, policy left as it is')
@@ -134,7 +139,7 @@ Deno.serve(async (req) => {
               qty: Number(svc.quantity || 1), price: Number(svc.unit_price || 0), vat_rate: Number(product.vat_rate ?? 20), cost_price: Number(product.cost_price || 0),
               product_id: product.id, description: product.name, product_type: product.product_type || 'Service', short_description: product.short_description || '',
             }],
-            frequency: plan.frequency, interval: 1, start_date: svc.start_date, next_run_date: svc.start_date, advance_days: 7,
+            frequency: plan.frequency, interval: 1, start_date: svc.billing_start_date || svc.start_date, next_run_date: svc.billing_start_date || svc.start_date, advance_days: 7,
             keep_prices_updated: true, is_active: false, send_notification: true, payment_terms: client.payment_terms || undefined,
           });
           upd.recurring_schedule_id = s.id;
@@ -147,6 +152,13 @@ Deno.serve(async (req) => {
       case 'status_email': {
         const [sub] = await db.StatusReportSubscription.filter({ client_id: client.id }).catch(() => []);
         if (sub?.enabled !== false && sub) { r = { status: 'done', detail: `To ${(sub.recipients || []).join(', ') || 'nobody yet'}` }; break; }
+        if (!caller) {
+          // Set up from a payment: becoming a managed client turns it on through the Client trigger.
+          await new Promise((res) => setTimeout(res, 3000));
+          const [again] = await db.StatusReportSubscription.filter({ client_id: client.id }).catch(() => []);
+          r = again?.enabled !== false && again ? { status: 'done', detail: `To ${(again.recipients || []).join(', ') || 'nobody yet'}` } : { status: 'action', detail: 'Not on yet: press Retry.' };
+          break;
+        }
         const x = await b.functions.invoke('serviceStatus', { action: 'enable_for_client', client_id: client.id }).catch((e: any) => ({ data: { error: errText(e) } }));
         r = x?.data?.error ? { status: 'action', detail: x.data.error } : { status: 'done', detail: 'Turned on' };
         break;
@@ -201,7 +213,83 @@ Deno.serve(async (req) => {
     return await db.ClientService.update(svc.id, { ...upd, steps, status });
   };
 
+
+  // A new service for a client on a plan. Throws if they already have that plan.
+  const createService = async (client: any, product: any, o: any = {}) => {
+    if (!product?.service_plan?.enabled) throw new Error('That product is not set up as a service plan');
+    const plan = planOf(product);
+    const existing = (await db.ClientService.filter({ client_id: client.id, product_id: product.id })).find((s: any) => s.status !== 'ended');
+    if (existing) throw new Error(`${client.company_name || 'This client'} already has ${product.name}.`);
+    const qty = plan.per === 'client' ? 1 : Math.max(1, Math.round(Number(o.quantity) || 1));
+    const price = o.unit_price != null && o.unit_price !== '' ? Number(o.unit_price) : Number(product.sell_price || 0);
+    const start = /^\d{4}-\d{2}-\d{2}$/.test(String(o.start_date || '')) ? o.start_date : today();
+    return await db.ClientService.create({
+      client_id: client.id, client_name: client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim(),
+      product_id: product.id, plan_name: product.name, kind: plan.kind, status: 'setting_up', quantity: qty, unit_price: price,
+      billing_frequency: plan.frequency, start_date: start, billing_start_date: o.billing_start_date || null,
+      renewal_date: renewalDate(plan, start), renewal_notice_days: plan.renewal_notice_days,
+      payg_mode: plan.kind === 'payg' ? (o.payg_mode === 'pay_after' ? 'pay_after' : o.payg_mode === 'prepaid' ? 'prepaid' : plan.payg_default_mode) : null,
+      steps: stepsFor(plan, price), deployment_ids: [], source_type: o.source_type || 'manual', source_id: o.source_id || '',
+      notes: String(o.notes || ''), created_by_email: user.email,
+    });
+  };
+
+  // Tell admins and managers (and whoever took the payment) that a paid plan is ready to onboard.
+  const notifyStaff = async (title: string, message: string, link: string, also?: string) => {
+    const staff = (await db.User.list('-created_date', 200).catch(() => [])).filter((u: any) => !u.disabled && ['admin', 'manager'].includes(u.role)).map((u: any) => u.email);
+    for (const email of [...new Set([...staff, also].filter(Boolean))]) {
+      await db.Notification.create({ user_email: email, type: 'info', is_read: false, title, message, link, entity_type: 'ClientService' }).catch(() => {});
+    }
+  };
+
+  // Invoice or till sale paid with plan products on it → set those plans up for the client.
+  const onboardFromPayment = async (kind: 'Invoice' | 'Sale', rec: any) => {
+    const ref = kind === 'Invoice' ? (rec.invoice_number ? `invoice ${rec.invoice_number}` : 'an invoice') : (rec.sale_number ? `sale ${rec.sale_number}` : 'a till sale');
+    if (rec.status !== 'Paid') return { skipped: 'not paid' };
+    if (kind === 'Invoice' && (rec.is_recurring || rec.recurring_schedule_id)) return { skipped: 'renewal invoice' };
+    if (kind === 'Sale' && rec.invoice_id) return { skipped: 'handled by its invoice' };
+    if (!rec.client_id) return { skipped: 'no client' };
+    const client = await one('Client', rec.client_id);
+    if (!client || client.is_walk_in) return { skipped: 'walk-in or missing client' };
+    const lines = (rec.items || []).filter((li: any) => li?.product_id);
+    if (!lines.length) return { skipped: 'no products' };
+    const done = (await db.ClientService.filter({ source_id: rec.id }).catch(() => [])).map((x: any) => x.product_id);
+    const out: any[] = [];
+    for (const li of lines) {
+      if (done.includes(li.product_id)) continue;
+      const product = await one('Product', li.product_id);
+      if (!product?.service_plan?.enabled) continue;
+      const plan = planOf(product);
+      const live = (await db.ClientService.filter({ client_id: client.id, product_id: product.id })).find((x: any) => x.status !== 'ended');
+      if (live) { out.push({ product: product.name, skipped: 'client already has it' }); continue; }
+      // The paid invoice covers the first period, so recurring billing starts one period later.
+      const paidOn = String(rec.invoice_date || rec.created_date || today()).slice(0, 10);
+      const next = new Date(`${paidOn}T12:00:00Z`);
+      if (plan.frequency === 'Monthly') next.setUTCMonth(next.getUTCMonth() + 1);
+      if (plan.frequency === 'Annually') next.setUTCFullYear(next.getUTCFullYear() + 1);
+      try {
+        const svc = await createService(client, product, {
+          quantity: li.quantity ?? li.qty ?? 1, start_date: paidOn, billing_start_date: plan.frequency === 'None' ? null : next.toISOString().slice(0, 10),
+          source_type: kind.toLowerCase(), source_id: rec.id, notes: `Set up automatically when ${ref} was paid.`,
+        });
+        const ran = await runSteps(svc);
+        await notifyStaff(`Ready to onboard: ${ran.client_name}`, `${product.name} was paid for on ${ref}. The background setup has run; send the install link or save it to USB.`, `/clients/${client.id}`, rec.created_by || rec.served_by);
+        out.push({ product: product.name, service_id: ran.id, status: ran.status });
+      } catch (e) { out.push({ product: product.name, error: errText(e) }); }
+    }
+    return { ref, services: out };
+  };
+
   try {
+    if (isTrigger) {
+      if (body.event.type === 'delete') return Response.json({ ok: true, ignored: 'delete' });
+      const changed: string[] = body.changed_fields || [];
+      if (body.event.type === 'update' && !changed.includes('status') && !changed.includes('items')) return Response.json({ ok: true, ignored: 'no status change' });
+      const rec = await one(body.event.entity_name, body.event.entity_id);
+      if (!rec) return Response.json({ ok: true, ignored: 'record gone' });
+      return Response.json({ ok: true, result: await onboardFromPayment(body.event.entity_name, rec) });
+    }
+
     // Everything the plan editor needs to offer.
     if (body.action === 'options') {
       const [policies, slas, templates] = await Promise.all([
@@ -241,22 +329,35 @@ Deno.serve(async (req) => {
       const client = await one('Client', body.client_id);
       const product = await one('Product', body.product_id);
       if (!client) throw new Error('Client not found');
-      if (!product?.service_plan?.enabled) throw new Error('That product is not set up as a service plan');
-      const plan = planOf(product);
-      const existing = (await db.ClientService.filter({ client_id: client.id, product_id: product.id })).find((s: any) => s.status !== 'ended');
-      if (existing) throw new Error(`${client.company_name || 'This client'} already has ${product.name}.`);
-      const qty = plan.per === 'client' ? 1 : Math.max(1, Math.round(Number(body.quantity) || 1));
-      const price = body.unit_price != null && body.unit_price !== '' ? Number(body.unit_price) : Number(product.sell_price || 0);
-      const start = /^\d{4}-\d{2}-\d{2}$/.test(String(body.start_date || '')) ? body.start_date : today();
-      const svc = await db.ClientService.create({
-        client_id: client.id, client_name: client.company_name || `${client.first_name || ''} ${client.last_name || ''}`.trim(),
-        product_id: product.id, plan_name: product.name, kind: plan.kind, status: 'setting_up', quantity: qty, unit_price: price,
-        billing_frequency: plan.frequency, start_date: start, renewal_date: renewalDate(plan, start), renewal_notice_days: plan.renewal_notice_days,
-        payg_mode: plan.kind === 'payg' ? (body.payg_mode === 'pay_after' ? 'pay_after' : body.payg_mode === 'prepaid' ? 'prepaid' : plan.payg_default_mode) : null,
-        steps: stepsFor(plan, price), deployment_ids: [], source_type: body.source_type || 'manual', source_id: body.source_id || '',
-        notes: String(body.notes || ''), created_by_email: user.email,
+      const svc = await createService(client, product, {
+        quantity: body.quantity, unit_price: body.unit_price, start_date: body.start_date, payg_mode: body.payg_mode,
+        source_type: body.source_type || 'manual', source_id: body.source_id || '', notes: body.notes,
       });
       return Response.json({ service: await runSteps(svc) });
+    }
+
+    // Ticket → "Install Netevo Essentials": make sure the client has a plan with the NetLock agent
+    // (Essentials, unless they already have something that includes it). The page then makes the link.
+    if (body.action === 'essentials_for_ticket') {
+      const [ticket] = await db.Ticket.filter({ id: body.ticket_id });
+      if (!ticket) throw new Error('Ticket not found');
+      if (!ticket.client_id) throw new Error('Link this ticket to a client first.');
+      const client = await one('Client', ticket.client_id);
+      if (!client) throw new Error('Client not found');
+      const live = (await db.ClientService.filter({ client_id: client.id })).filter((x: any) => x.status !== 'ended');
+      for (const x of live) {
+        const pr = await one('Product', x.product_id);
+        if (pr && planOf(pr).netlock) {
+          if (!ticket.install_essentials) await db.Ticket.update(ticket.id, { install_essentials: true });
+          return Response.json({ service: x, plan: planOf(pr), existing: true });
+        }
+      }
+      const products = await db.Product.list('name', 5000);
+      const ess = products.find((p: any) => p.service_plan?.enabled && p.service_plan?.kind === 'essentials' && p.is_active !== false && !p.disabled);
+      if (!ess) throw new Error('No Netevo Essentials plan is set up. Tick "This is a service plan" on the Essentials product.');
+      const svc = await createService(client, ess, { source_type: 'ticket', source_id: ticket.id, notes: `Added from ticket ${ticket.ticket_number || ''}`.trim() });
+      await db.Ticket.update(ticket.id, { install_essentials: true });
+      return Response.json({ service: await runSteps(svc), plan: planOf(ess), existing: false });
     }
 
     if (body.action === 'run_step') {

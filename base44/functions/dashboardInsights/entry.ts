@@ -55,9 +55,10 @@ async function collect(b: any) {
     b.asServiceRole.entities.NetLockAlertFired.filter({ acknowledged: false }).catch(() => []),
     b.asServiceRole.entities.AppSetting.filter({ category: 'rmm' }).catch(() => []),
   ]);
+  const services = await b.asServiceRole.entities.ClientService.filter({ status: { $in: ['setting_up', 'awaiting_install'] } }, '-created_date', 200).catch(() => []);
   const [nl, backup, queued] = await Promise.all([netlockSnapshot(), readBackupStatus(),
     b.asServiceRole.entities.ScheduledMessage.filter({ status: { $in: ['pending', 'failed'] } }).catch(() => [])]);
-  return { tickets, clients, invoices, contracts, crm, parts, mb, acronis, alertFired, settings, nl, backup, queued };
+  return { tickets, clients, invoices, contracts, crm, parts, mb, acronis, alertFired, settings, nl, backup, queued, services };
 }
 
 function analyse(d: Awaited<ReturnType<typeof collect>>) {
@@ -145,6 +146,17 @@ function analyse(d: Awaited<ReturnType<typeof collect>>) {
   }
   const drafts = live.filter((i: any) => i.status === 'Draft' && ageDays(i.created_date) > 3);
   if (drafts.length) add({ id: 'inv-drafts', kind: 'draft_invoices', severity: 'medium', title: `${drafts.length} draft invoice(s) not sent`, detail: `${gbp(drafts.reduce((s: number, i: any) => s + (i.total || 0), 0))} waiting to be billed`, link: '/invoices', count: drafts.length, group: 'Money' });
+
+  // ── Managed services waiting on us (paid plans to onboard, steps that need a hand) ──
+  for (const s of d.services || []) {
+    const need = (s.steps || []).filter((st: any) => ['action', 'failed'].includes(st.status) || (st.key === 'install' && st.status === 'waiting' && !(s.deployment_ids || []).length));
+    if (!need.length) continue;
+    const base = { client: s.client_name || cname(s.client_id), client_id: s.client_id, managed: true, link: `/clients/${s.client_id}`, group: 'Managed services' };
+    const fromPayment = ['invoice', 'sale'].includes(s.source_type);
+    add({ ...base, id: `svc-${s.id}`, kind: 'service_setup', severity: need.some((st: any) => st.status === 'failed') ? 'high' : 'medium',
+      title: `${fromPayment ? 'Ready to onboard' : 'Finish setting up'}: ${s.plan_name}`,
+      detail: need.map((st: any) => (st.key === 'install' && st.status === 'waiting' ? 'send the install link or save to USB' : `${st.label}: ${st.detail || st.status}`)).slice(0, 3).join(' · ') });
+  }
 
   // ── Contracts ──
   for (const c of d.contracts) {
