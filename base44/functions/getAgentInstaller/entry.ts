@@ -1,8 +1,9 @@
+import { Zip, ZipPassThrough } from 'npm:fflate@0.8.2';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { companyFor } from '../../shared/company.ts';
 import { getSite, isConfigured as tdConfigured } from '../../shared/threatdownApi.ts';
 import {
-  approvePending, cmdLauncher, installerBase, linkProblem, linkUrls, netlockInstaller, netlockInstallerArgs, windowsInstallScript,
+  approvePending, cmdLauncher, THREATDOWN_MSI, usbLauncher, installerBase, linkProblem, linkUrls, netlockInstaller, netlockInstallerArgs, windowsInstallScript,
 } from '../../shared/agentDeploy.ts';
 
 // PUBLIC (no sign-in): the customer-facing end of "Deploy agents". Everything hangs off the
@@ -84,20 +85,83 @@ Deno.serve(async (req) => {
       return text(cmdLauncher(urls.ps1, companyName), 'application/octet-stream', { 'content-disposition': `attachment; filename="${fname}"` });
     }
 
-    if (f === 'ps1') {
+    const buildPs1 = async () => {
       let tdToken: string | null = null;
       if (dep.include_threatdown && dep.threatdown_site_id && tdConfigured()) {
         const site = await getSite(dep.threatdown_site_id);
         tdToken = site?.raw?.nebula_account_token || null;
         if (!tdToken) throw new Error('ThreatDown did not return an install token for this client\'s site.');
       }
-      return text(windowsInstallScript({
+      return windowsInstallScript({
         clientName: dep.client_name || '', companyName,
         links: { ps1: urls.ps1, netlockX64: u('netlock&arch=win-x64'), netlockArm64: u('netlock&arch=win-arm64'), report: u('report') },
         netlock: !!dep.include_netlock && !!dep.netlock_tenant_id,
         threatdownToken: tdToken,
         netlockArgs: netlockInstallerArgs(),
-      }), 'text/plain; charset=utf-8');
+      });
+    };
+
+    if (f === 'ps1') return text(await buildPs1(), 'text/plain; charset=utf-8');
+
+    // USB package (staff only: made from the client page, never emailed): one zip with the installers
+    // and a double-click launcher, streamed as it is built because the installers are large.
+    if (f === 'usb') {
+      if (dep.kind !== 'usb') return new Response('Not found', { status: 404 });
+      const withArm = q.get('arm') === '1';
+      const archs = withArm ? ['x64', 'arm64'] : ['x64'];
+      const ps1 = (await buildPs1()).replace(/\r?\n/g, '\r\n');
+      const folder = `${companyName} install - ${String(dep.client_name || 'client').replace(/[^A-Za-z0-9 &'-]+/g, '').trim().slice(0, 50)}`;
+      const files: { name: string; url?: string; text?: string }[] = [
+        { name: `Install ${companyName}.cmd`, text: usbLauncher(companyName) },
+        { name: 'install.ps1', text: ps1 },
+        { name: 'README.txt', text: [
+          `${companyName} agent installer for ${dep.client_name}`, `Made ${now.slice(0, 16).replace('T', ' ')} by ${dep.created_by_email || 'staff'}.`, '',
+          'To install: double-click "Install ' + companyName + '.cmd", click Yes, and wait for "All done".',
+          'The computer needs an internet connection so the agents can register.', '',
+          `New computers are approved automatically until ${String(dep.expires_at || '').slice(0, 10)}; after that they wait for approval.`,
+          'Keep this stick safe: it can enrol computers for this client only. Delete the files when finished.', '',
+        ].join('\r\n') },
+      ];
+      for (const a of archs) {
+        if (dep.include_netlock && dep.netlock_tenant_id) {
+          const inst = await netlockInstaller(Number(dep.netlock_tenant_id), Number(dep.netlock_location_id) || undefined, a === 'arm64' ? 'win-arm64' : 'win-x64');
+          files.push({ name: `netlock-${a}.zip`, url: inst.url });
+        }
+        if (dep.include_threatdown) files.push({ name: `threatdown-${a}.msi`, url: THREATDOWN_MSI[a] });
+      }
+      await db.AgentDeployment.update(dep.id, { download_count: (dep.download_count || 0) + 1, last_used_at: now }).catch(() => {});
+
+      const ts = new TransformStream<Uint8Array, Uint8Array>();
+      const writer = ts.writable.getWriter();
+      const zip = new Zip((err: any, chunk: Uint8Array, final: boolean) => {
+        if (err) { writer.abort(err).catch(() => {}); return; }
+        writer.write(chunk).catch(() => {});
+        if (final) writer.close().catch(() => {});
+      });
+      (async () => {
+        try {
+          for (const file of files) {
+            const entry = new ZipPassThrough(`${folder}/${file.name}`);
+            zip.add(entry);
+            if (file.text != null) { entry.push(new TextEncoder().encode(file.text), true); continue; }
+            const r = await fetch(file.url!);
+            if (!r.ok || !r.body) throw new Error(`Download of ${file.name} failed (${r.status})`);
+            const rd = r.body.getReader();
+            for (;;) {
+              await writer.ready;
+              const { done, value } = await rd.read();
+              if (done) { entry.push(new Uint8Array(0), true); break; }
+              entry.push(value);
+            }
+          }
+          zip.end();
+        } catch (e) {
+          console.error('[getAgentInstaller] usb', (e as Error).message);
+          writer.abort(e).catch(() => {});
+        }
+      })();
+      const fname = `${folder.replace(/[^A-Za-z0-9-]+/g, '_')}.zip`;
+      return new Response(ts.readable, { headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${fname}"`, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
     }
 
     if (f === 'netlock') {

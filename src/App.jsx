@@ -28,6 +28,7 @@ import Security from "@/pages/Security";
 import SecurityPosture from "@/pages/SecurityPosture";
 import ServiceStatus from "@/pages/ServiceStatus";
 import Briefing from "@/pages/Briefing";
+import ManagedServices from "@/pages/ManagedServices";
 import SecurityReportReview from "@/pages/SecurityReportReview";
 import Settings from "@/pages/Settings";
 import ClientDetail from "@/pages/ClientDetail";
@@ -130,6 +131,7 @@ function AuthenticatedApp() {
         <Route path="/security-posture" element={<SecurityPosture />} />
         <Route path="/service-status" element={<ServiceStatus />} />
         <Route path="/briefing" element={<Briefing />} />
+        <Route path="/managed-services" element={<ManagedServices />} />
         <Route path="/security-reports/:id" element={<SecurityReportReview />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/users" element={<UserManagement />} />

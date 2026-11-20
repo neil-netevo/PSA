@@ -8,6 +8,7 @@
     "client_id": { "type": "string", "title": "Client" },
     "client_name": { "type": "string", "title": "Client Name" },
     "label": { "type": "string", "title": "Label" },
+    "kind": { "type": "string", "title": "Kind", "enum": ["link", "usb"], "default": "link" },
     "token": { "type": "string", "title": "Link token" },
     "include_netlock": { "type": "boolean", "title": "Install NetLock RMM", "default": true },
     "include_threatdown": { "type": "boolean", "title": "Install ThreatDown", "default": true },

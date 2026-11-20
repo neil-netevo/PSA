@@ -19,7 +19,7 @@ import InternalChat from "@/components/chat/InternalChat";
 import DockedChatSlot from "@/components/chat/DockedChatSlot";
 import { useTillMode } from "@/hooks/useTillMode";
 import { useModules } from "@/lib/modules";
-import { Activity, Bell, Newspaper, PanelRight, Type } from "lucide-react";
+import { Activity, Bell, Layers, Newspaper, PanelRight, Type } from "lucide-react";
 import { COMPACT_QUERY } from "@/hooks/useCompactScreen";
 import { FONT_SIZES, setDeviceFontSize } from "@/components/settings/UserProfileSettings";
 import RightInfoPanel from "@/components/layout/RightInfoPanel";
@@ -37,6 +37,7 @@ const defaultNavItems = [
   { path: "/epos", icon: ShoppingCart, label: "EPOS", moduleKey: "epos" },
   { path: "/quotes", icon: ClipboardList, label: "Quotes", moduleKey: "quotes" },
   { path: "/invoices", icon: PoundSterling, label: "Invoices", moduleKey: "invoices" },
+  { path: "/managed-services", icon: Layers, label: "Managed Services", moduleKey: "contracts" },
   { path: "/contracts", icon: FileText, label: "Contracts", moduleKey: "contracts" },
   { path: "/parts-orders", icon: Package, label: "Parts Orders", moduleKey: "parts_orders" },
   { path: "/crm", icon: PhoneCall, label: "CRM", moduleKey: "crm" },

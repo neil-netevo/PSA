@@ -1,0 +1,420 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Plus, Loader2, CheckCircle2, Circle, AlertTriangle, XCircle, Clock, Mail, Usb, RefreshCw, X, MinusCircle,
+} from "lucide-react";
+
+export const KIND_LABEL = { managed: "Managed service", essentials: "Netevo Essentials", payg: "Pay-as-you-go remote" };
+export const STATUS = {
+  pending: ["Pending", "bg-muted text-muted-foreground border-border"],
+  setting_up: ["Setting up", "bg-amber-500/10 text-amber-700 border-amber-500/30"],
+  awaiting_install: ["Awaiting install", "bg-blue-500/10 text-blue-700 border-blue-500/30"],
+  active: ["Active", "bg-emerald-500/10 text-emerald-700 border-emerald-500/30"],
+  renewal_due: ["Renewal due", "bg-orange-500/10 text-orange-700 border-orange-500/30"],
+  ended: ["Ended", "bg-muted text-muted-foreground border-border"],
+};
+const STEP_ICON = {
+  done: <CheckCircle2 className="h-4 w-4 text-emerald-600" />,
+  waiting: <Clock className="h-4 w-4 text-blue-600" />,
+  action: <AlertTriangle className="h-4 w-4 text-amber-600" />,
+  failed: <XCircle className="h-4 w-4 text-red-600" />,
+  skipped: <MinusCircle className="h-4 w-4 text-muted-foreground" />,
+  pending: <Circle className="h-4 w-4 text-muted-foreground" />,
+};
+const fmtDate = (d) => d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+const money = (n) => `£${Number(n || 0).toFixed(2)}`;
+export const StatusBadge = ({ status }) => {
+  const [l, c] = STATUS[status] || STATUS.pending;
+  return <span className={`px-1.5 py-0.5 rounded border text-[11px] whitespace-nowrap ${c}`}>{l}</span>;
+};
+
+const call = async (payload) => {
+  const r = await base44.functions.invoke("managedServices", payload);
+  if (r.data?.error) throw new Error(r.data.error);
+  return r.data;
+};
+const deploy = async (payload) => {
+  const r = await base44.functions.invoke("agentDeploy", payload);
+  if (r.data?.error || r.data?.success === false) throw new Error(r.data?.error || "Could not make the install link");
+  return r.data;
+};
+const errMsg = (e) => e?.response?.data?.error || e?.message || String(e);
+
+function Modal({ title, onClose, children }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-card border border-border rounded-xl w-full max-w-lg max-h-[90vh] overflow-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-border">
+          <h3 className="font-semibold text-foreground">{title}</h3>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="p-5 space-y-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Put the client on a plan. Shared by the client page and the Managed Services page. */
+export function AddServiceModal({ client, plans, onClose, onAdded }) {
+  const [productId, setProductId] = useState(plans[0]?.id || "");
+  const p = plans.find(x => x.id === productId);
+  const [qty, setQty] = useState(1);
+  const [price, setPrice] = useState("");
+  const [start, setStart] = useState(new Date().toLocaleDateString("sv-SE"));
+  const [mode, setMode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { setPrice(p ? String(p.price) : ""); setMode(p?.plan?.payg_default_mode || ""); }, [productId]);
+
+  const add = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await call({ action: "add", client_id: client.id, product_id: productId, quantity: qty, unit_price: price, start_date: start, payg_mode: mode || undefined });
+      onAdded(r.service);
+    } catch (e) { setErr(errMsg(e)); }
+    setBusy(false);
+  };
+
+  if (!plans.length) {
+    return (
+      <Modal title="Add a service" onClose={onClose}>
+        <p className="text-sm text-muted-foreground">No service plans yet. Open a service product, tick <b>This is a service plan</b> in its Service plan section, and save it.</p>
+        <Link to="/products" className="text-sm text-primary hover:underline">Go to Products</Link>
+      </Modal>
+    );
+  }
+  const plan = p?.plan || {};
+  return (
+    <Modal title={`Add a service for ${client.company_name || client.first_name || "this client"}`} onClose={onClose}>
+      <div>
+        <label className="text-xs font-medium text-muted-foreground mb-1 block">Plan</label>
+        <select value={productId} onChange={e => setProductId(e.target.value)} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
+          {plans.map(x => <option key={x.id} value={x.id}>{x.name} ({KIND_LABEL[x.plan.kind]})</option>)}
+        </select>
+        {p && (
+          <p className="text-[11px] text-muted-foreground mt-1">
+            Includes: {[plan.netlock && "NetLock RMM", plan.threatdown && "ThreatDown", plan.status_email && plan.kind === "managed" && "status email", plan.monthly_report && plan.kind === "managed" && "monthly report", plan.contract_template_id && "contract"].filter(Boolean).join(", ") || "nothing extra"}
+            {plan.netlock_policy ? ` · NetLock policy ${plan.netlock_policy}` : ""}
+          </p>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {plan.per !== "client" && plan.kind !== "payg" && (
+          <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Devices / users</label><Input type="number" min={1} value={qty} onChange={e => setQty(e.target.value)} /></div>
+        )}
+        {plan.kind === "managed" && (
+          <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Price each (ex VAT)</label><Input type="number" step="0.01" value={price} onChange={e => setPrice(e.target.value)} /></div>
+        )}
+        <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Start</label><Input type="date" value={start} onChange={e => setStart(e.target.value)} /></div>
+      </div>
+      {plan.kind === "payg" && (
+        <div className="flex gap-2">
+          {[["prepaid", "Prepaid credit"], ["pay_after", "Pay after each job"]].map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setMode(k)} className={`flex-1 rounded-lg border p-2 text-sm ${mode === k ? "border-primary bg-primary/5" : "border-border"}`}>{l}</button>
+          ))}
+        </div>
+      )}
+      <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
+        <p className="font-medium text-foreground">What happens now</p>
+        <p>{plan.kind === "managed" ? "The client becomes a Managed Services client, " : ""}{plan.netlock ? "their NetLock tenant is created or found, " : ""}{plan.threatdown ? "their ThreatDown site is linked, " : ""}{plan.contract_template_id ? "a draft contract is made, " : ""}{plan.kind === "managed" && Number(price) > 0 && plan.frequency !== "None" ? "and a billing schedule is made but left switched off for you to check." : "and the setup checklist is shown."}</p>
+        <p>Nothing is sent to the client until you choose to email the install link.</p>
+      </div>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <Button onClick={add} disabled={busy || !productId}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Setting up…</> : "Add and set up"}</Button>
+      </div>
+    </Modal>
+  );
+}
+
+function EmailInstallModal({ client, service, plan, onClose, onDone }) {
+  const [to, setTo] = useState(client.email || "");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const send = async () => {
+    setBusy(true); setErr("");
+    try {
+      const made = await deploy({ action: "create", client_id: client.id, netlock: plan.netlock, threatdown: plan.threatdown, label: service.plan_name });
+      await deploy({ action: "email", deployment_id: made.link.id, to, message });
+      const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
+      onDone(r.service, made.warning);
+    } catch (e) { setErr(errMsg(e)); }
+    setBusy(false);
+  };
+  return (
+    <Modal title="Email the install link" onClose={onClose}>
+      <p className="text-sm text-muted-foreground">The client gets a link to a page with one Download button. It installs {[plan.netlock && "NetLock RMM", plan.threatdown && "ThreatDown"].filter(Boolean).join(" and ")} and works for 14 days.</p>
+      <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Send to (separate several with commas)</label><Input value={to} onChange={e => setTo(e.target.value)} /></div>
+      <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Message (optional)</label>
+        <textarea value={message} onChange={e => setMessage(e.target.value)} rows={3} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" /></div>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <Button onClick={send} disabled={busy || !to.trim()}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Sending…</> : "Send"}</Button>
+      </div>
+    </Modal>
+  );
+}
+
+function UsbModal({ client, service, plan, onClose, onDone }) {
+  const [arm, setArm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const make = async () => {
+    setBusy(true); setErr("");
+    try {
+      const made = await deploy({ action: "create", kind: "usb", client_id: client.id, netlock: plan.netlock, threatdown: plan.threatdown, label: `USB: ${service.plan_name}` });
+      const r = await call({ action: "attach_deployment", service_id: service.id, deployment_id: made.link.id });
+      window.location.href = `${made.link.page}&f=usb${arm ? "&arm=1" : ""}`;
+      onDone(r.service, made.warning);
+    } catch (e) { setErr(errMsg(e)); }
+    setBusy(false);
+  };
+  return (
+    <Modal title="Save to USB" onClose={onClose}>
+      <p className="text-sm text-muted-foreground">Downloads one zip with the installers and an <b>Install</b> file to double-click. Unzip it onto a USB stick and run it on each PC. The PC still needs internet for the agents to register.</p>
+      <ul className="text-xs text-muted-foreground list-disc pl-5 space-y-1">
+        <li>Size: about {(plan.threatdown ? 90 : 0) + (plan.netlock ? 40 : 0)} MB{arm ? ", double with ARM" : ""}. It's built as it downloads, so give it a minute.</li>
+        <li>New PCs from it are approved automatically for 7 days. After that they wait for approval in NetLock, so a lost stick can't quietly add devices.</li>
+        <li>For staff only. Don't give the files to the client.</li>
+      </ul>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={arm} onChange={e => setArm(e.target.checked)} /> Also include ARM PCs (Surface Pro X and similar)</label>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <Button onClick={make} disabled={busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Preparing…</> : <><Usb className="h-4 w-4 mr-1.5" /> Download package</>}</Button>
+      </div>
+    </Modal>
+  );
+}
+
+function RemoveServiceModal({ service, isAdmin, onClose, onDone }) {
+  const [info, setInfo] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState("");
+  const [reason, setReason] = useState("");
+  const [o, setO] = useState({ billing: true, contract: true, status_email: true, client_type: true, uninstall_netlock: false });
+  const [confirmText, setConfirmText] = useState("");
+  const [result, setResult] = useState(null);
+  useEffect(() => { call({ action: "remove_preview", service_id: service.id }).then(setInfo).catch(e => setErr(errMsg(e))); }, [service.id]);
+  const tick = (k) => (v) => setO(x => ({ ...x, [k]: v }));
+  const remove = async () => {
+    setBusy("remove"); setErr("");
+    try { const r = await call({ action: "remove", service_id: service.id, reason, options: o }); setResult(r); onDone(r.service); }
+    catch (e) { setErr(errMsg(e)); }
+    setBusy("");
+  };
+  const del = async () => {
+    if (!confirm(`Delete ${service.plan_name} for this client as added by mistake? Its draft contract and unused billing schedule go too.`)) return;
+    setBusy("delete"); setErr("");
+    try { await call({ action: "delete", service_id: service.id }); onDone(null, service.id); onClose(); }
+    catch (e) { setErr(errMsg(e)); }
+    setBusy("");
+  };
+  const Row = ({ k, label, hint, disabled }) => (
+    <label className={`flex items-start gap-2 text-sm ${disabled ? "opacity-50" : "cursor-pointer"}`}>
+      <input type="checkbox" className="mt-0.5 h-4 w-4" disabled={disabled} checked={!!o[k]} onChange={e => tick(k)(e.target.checked)} />
+      <span>{label}{hint && <span className="block text-[11px] text-muted-foreground">{hint}</span>}</span>
+    </label>
+  );
+  const nl = info?.netlock_devices || [];
+  const needConfirm = o.uninstall_netlock && nl.length > 0;
+
+  if (result) {
+    return (
+      <Modal title={`${service.plan_name} removed`} onClose={onClose}>
+        {result.done?.length > 0 && <ul className="text-sm space-y-1">{result.done.map((d, i) => <li key={i} className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />{d}</li>)}</ul>}
+        {result.todo?.length > 0 && (
+          <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-3 text-sm">
+            <p className="font-medium text-amber-800 mb-1">Still to do by hand</p>
+            <ul className="space-y-1">{result.todo.map((t, i) => <li key={i} className="flex gap-2"><AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />{t}</li>)}</ul>
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground">This is also saved in the service's notes.</p>
+        <div className="flex justify-end"><Button onClick={onClose}>Close</Button></div>
+      </Modal>
+    );
+  }
+  return (
+    <Modal title={`Remove ${service.plan_name}`} onClose={onClose}>
+      {!info && !err && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Checking what's set up…</div>}
+      {info && (
+        <>
+          {info.other_services.length > 0 && <p className="text-xs text-muted-foreground">This client also has: {info.other_services.join(", ")}. Anything they share is left alone.</p>}
+          <div className="space-y-2.5">
+            {info.billing && <Row k="billing" label={info.billing.active ? `Stop billing (${info.billing.name})` : "Billing is already off"} disabled={!info.billing.active} />}
+            {info.contract && <Row k="contract" label={`Cancel contract ${info.contract.number} (${info.contract.status})`} disabled={["Cancelled", "Expired"].includes(info.contract.status)} />}
+            {info.links > 0 && <p className="text-sm flex gap-2"><CheckCircle2 className="h-4 w-4 text-muted-foreground mt-0.5" /> Switch off {info.links} install link{info.links > 1 ? "s" : ""}</p>}
+            {info.status_email && <Row k="status_email" label="Pause the daily service status email" />}
+            {info.client_type && <Row k="client_type" label="Change the client to Break/Fix" hint="Stops the monthly managed report and clears their SLA." />}
+            {nl.length > 0 && (
+              <Row k="uninstall_netlock" disabled={!isAdmin}
+                label={`Uninstall the NetLock agent from ${nl.length} device${nl.length > 1 ? "s" : ""}`}
+                hint={`${nl.slice(0, 6).map(d => d.name).join(", ")}${nl.length > 6 ? "…" : ""}. Offline devices uninstall when they next connect. ${isAdmin ? "" : "Admins only."}`} />
+            )}
+            {info.netlock_shared && <p className="text-xs text-muted-foreground">NetLock stays: another of this client's services uses it.</p>}
+            {info.threatdown && <p className="text-xs text-amber-700 flex gap-1.5"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" /> ThreatDown can't be removed from here. You'll get a reminder to uninstall it in OneView and release the licences.</p>}
+          </div>
+          <div><label className="text-xs font-medium text-muted-foreground mb-1 block">Reason (saved in the notes)</label><Input value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Client cancelled, moving supplier" /></div>
+          {needConfirm && (
+            <div><label className="text-xs font-medium text-red-700 mb-1 block">Type UNINSTALL to confirm removing the agent</label><Input value={confirmText} onChange={e => setConfirmText(e.target.value)} /></div>
+          )}
+        </>
+      )}
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <div className="flex items-center gap-2 pt-1">
+        {info?.can_delete && <button className="text-xs text-muted-foreground hover:text-red-600 mr-auto" disabled={!!busy} onClick={del}>{busy === "delete" ? "Deleting…" : "Added by mistake? Delete it instead"}</button>}
+        <div className="ml-auto flex gap-2">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="destructive" disabled={!info || !!busy || (needConfirm && confirmText.trim().toUpperCase() !== "UNINSTALL")} onClick={remove}>
+            {busy === "remove" ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" /> Removing…</> : "Remove service"}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ServiceCard({ client, service, plan, canManage, isAdmin, onChange, onDeleted }) {
+  const [busy, setBusy] = useState("");
+  const [modal, setModal] = useState(null);
+  const [msg, setMsg] = useState("");
+  const act = async (label, payload) => {
+    setBusy(label); setMsg("");
+    try { const r = await call(payload); onChange(r.service); } catch (e) { setMsg(errMsg(e)); }
+    setBusy("");
+  };
+  const ended = service.status === "ended";
+
+  return (
+    <div className="border border-border rounded-xl p-4 bg-background">
+      <div className="flex items-start gap-2 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-foreground">{service.plan_name}</p>
+          <p className="text-xs text-muted-foreground">
+            {KIND_LABEL[service.kind]}
+            {service.kind === "managed" && ` · ${service.quantity || 1} × ${money(service.unit_price)}${service.billing_frequency && service.billing_frequency !== "None" ? ` ${service.billing_frequency.toLowerCase()}` : ""}`}
+            {service.start_date && ` · from ${fmtDate(service.start_date)}`}
+            {service.renewal_date && ` · renews ${fmtDate(service.renewal_date)}`}
+          </p>
+        </div>
+        <StatusBadge status={service.status} />
+      </div>
+
+      {service.kind === "payg" && !ended && (
+        <div className="mt-2 flex items-center gap-2 flex-wrap text-xs">
+          <span className="text-muted-foreground">Credit:</span>
+          <span className={`font-medium ${Number(service.credit_balance) > 0 ? "text-emerald-700" : "text-amber-700"}`}>{money(service.credit_balance)}</span>
+          <span className="text-muted-foreground ml-2">Pays by:</span>
+          {[["prepaid", "Prepaid credit"], ["pay_after", "Pay after each job"]].map(([k, l]) => (
+            <button key={k} disabled={!!busy} onClick={() => act("mode", { action: "set_payg_mode", service_id: service.id, payg_mode: k })}
+              className={`px-2 py-0.5 rounded border ${service.payg_mode === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}>{l}</button>
+          ))}
+        </div>
+      )}
+
+      {!ended && (
+        <ul className="mt-3 space-y-1.5">
+          {(service.steps || []).map(st => (
+            <li key={st.key} className="flex items-start gap-2 text-sm">
+              <span className="mt-0.5">{busy === st.key ? <Loader2 className="h-4 w-4 animate-spin" /> : STEP_ICON[st.status] || STEP_ICON.pending}</span>
+              <div className="flex-1 min-w-0">
+                <span className="text-foreground">{st.label}</span>
+                {st.detail && <span className="text-xs text-muted-foreground"> · {st.detail}</span>}
+                <div className="flex flex-wrap gap-1.5 mt-1 empty:hidden">
+                  {st.key === "install" && st.status !== "done" && (plan?.netlock || plan?.threatdown) && <>
+                    <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setModal("email")}><Mail className="h-3.5 w-3.5" /> Email install link</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setModal("usb")}><Usb className="h-3.5 w-3.5" /> Save to USB</Button>
+                  </>}
+                  {st.key === "install" && st.status === "done" && (plan?.netlock || plan?.threatdown) && (
+                    <button className="text-xs text-primary hover:underline" onClick={() => setModal("email")}>Install on more devices</button>
+                  )}
+                  {st.key === "billing" && st.status === "action" && canManage && (
+                    <Button size="sm" className="h-7 text-xs" disabled={!!busy} onClick={() => act("billing", { action: "activate_billing", service_id: service.id })}>Switch on billing</Button>
+                  )}
+                  {st.key === "billing" && service.recurring_schedule_id && <Link to="/recurring" className="text-xs text-primary hover:underline">Open billing</Link>}
+                  {st.key === "contract" && service.contract_id && <Link to="/contracts" className="text-xs text-primary hover:underline">Open contracts</Link>}
+                  {st.key === "threatdown" && st.status === "action" && <Link to="/settings" className="text-xs text-primary hover:underline">Settings → Integrations</Link>}
+                  {["failed", "action"].includes(st.status) && st.key !== "billing" && (
+                    <button className="text-xs text-primary hover:underline" disabled={!!busy} onClick={() => act(st.key, { action: "run_step", service_id: service.id, step: st.key })}>Retry</button>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {ended && service.notes && <p className="text-xs text-muted-foreground whitespace-pre-line mt-2">{service.notes}</p>}
+      {msg && <p className="text-sm text-red-600 mt-2">{msg}</p>}
+      {!ended && (
+        <div className="flex gap-3 mt-3 pt-3 border-t border-border">
+          <button className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1" disabled={!!busy} onClick={() => act("refresh", { action: "refresh", service_id: service.id })}>
+            <RefreshCw className={`h-3 w-3 ${busy === "refresh" ? "animate-spin" : ""}`} /> Check again
+          </button>
+          {canManage && <button className="text-xs text-muted-foreground hover:text-red-600 ml-auto" disabled={!!busy} onClick={() => setModal("remove")}>Remove service</button>}
+        </div>
+      )}
+
+      {modal === "email" && <EmailInstallModal client={client} service={service} plan={plan || {}} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
+      {modal === "remove" && <RemoveServiceModal service={service} isAdmin={isAdmin} onClose={() => setModal(null)} onDone={(s, deletedId) => { if (deletedId) onDeleted?.(deletedId); else if (s) onChange(s); }} />}
+      {modal === "usb" && <UsbModal client={client} service={service} plan={plan || {}} onClose={() => setModal(null)} onDone={(s, w) => { onChange(s); setModal(null); if (w) setMsg(w); }} />}
+    </div>
+  );
+}
+
+/** Client page → Managed services: every plan this client has, its setup checklist and installs. */
+export default function ManagedServicesPanel({ client, onServicesChange }) {
+  const { user } = useAuth();
+  const [services, setServices] = useState(null);
+  const [plans, setPlans] = useState([]);
+  const [adding, setAdding] = useState(false);
+  const [showEnded, setShowEnded] = useState(false);
+  const canManage = ["admin", "manager"].includes(user?.role);
+
+  const load = async () => {
+    try {
+      const [s, p] = await Promise.all([
+        call({ action: "list", client_id: client.id, refresh: true, include_ended: true }),
+        call({ action: "plans" }),
+      ]);
+      setServices(s.services || []); setPlans(p.plans || []);
+    } catch { setServices([]); }
+  };
+  useEffect(() => { load(); }, [client.id]);
+  useEffect(() => { if (services) onServicesChange?.(services.filter(s => s.status !== "ended")); }, [services]);
+
+  const replace = (svc) => setServices(list => {
+    const i = list.findIndex(x => x.id === svc.id);
+    return i < 0 ? [svc, ...list] : list.map(x => (x.id === svc.id ? { ...x, ...svc } : x));
+  });
+  const planFor = (svc) => plans.find(p => p.id === svc.product_id)?.plan;
+
+  if (services === null) return <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
+  const live = services.filter(s => s.status !== "ended");
+  const ended = services.filter(s => s.status === "ended");
+
+  return (
+    <div className="space-y-3">
+      {live.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No services yet. Add a managed plan, Netevo Essentials (free, for new devices) or pay-as-you-go remote support.
+          {client.client_type === "Managed Services" && " This client is marked Managed Services but has no plan recorded; add it here, or link existing clients in bulk on the Managed Services page."}
+        </p>
+      )}
+      {live.map(s => <ServiceCard key={s.id} client={client} service={s} plan={planFor(s)} canManage={canManage} isAdmin={user?.role === "admin"} onChange={replace} onDeleted={(id) => setServices(l => l.filter(x => x.id !== id))} />)}
+      <div className="flex items-center gap-3">
+        <Button size="sm" className="gap-1.5" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add service</Button>
+        {ended.length > 0 && <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowEnded(v => !v)}>{showEnded ? "Hide" : "Show"} {ended.length} ended</button>}
+      </div>
+      {showEnded && ended.map(s => <ServiceCard key={s.id} client={client} service={s} plan={planFor(s)} canManage={false} onChange={replace} />)}
+      {adding && <AddServiceModal client={client} plans={plans} onClose={() => setAdding(false)} onAdded={(svc) => { replace(svc); setAdding(false); }} />}
+    </div>
+  );
+}

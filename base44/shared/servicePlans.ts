@@ -1,0 +1,102 @@
+// Service plans: a product with `service_plan` switched on says what a client gets when they
+// take it (agents, monitoring, SLA, contract, billing). A ClientService is one plan for one client,
+// with a checklist of setup steps. Used by the managedServices function and the PSA screens.
+
+export type PlanKind = 'managed' | 'essentials' | 'payg';
+
+export const KIND_LABEL: Record<PlanKind, string> = {
+  managed: 'Managed service',
+  essentials: 'Netevo Essentials',
+  payg: 'Pay-as-you-go remote support',
+};
+
+export interface Plan {
+  enabled: boolean;
+  kind: PlanKind;
+  netlock: boolean;
+  threatdown: boolean;
+  netlock_policy: string;
+  sla_policy_id: string;
+  status_email: boolean;
+  monthly_report: boolean;
+  per: 'device' | 'client';
+  frequency: 'Monthly' | 'Annually' | 'None';
+  term_months: number;
+  renewal_notice_days: number;
+  contract_template_id: string;
+  payg_rate: number;          // £ per hour, before VAT
+  payg_block_minutes: number; // charged in blocks of this many minutes
+  payg_min_minutes: number;   // minimum charge per session
+  payg_default_mode: 'prepaid' | 'pay_after';
+}
+
+/** The product's plan with defaults filled in for its kind. */
+export function planOf(product: any): Plan {
+  const p = product?.service_plan || {};
+  const kind: PlanKind = ['managed', 'essentials', 'payg'].includes(p.kind) ? p.kind : 'managed';
+  const freqFromProduct = product?.billing_period === 'Annually' ? 'Annually' : product?.billing_period === 'Monthly' ? 'Monthly' : null;
+  const paid = kind === 'managed';
+  return {
+    enabled: !!p.enabled,
+    kind,
+    netlock: p.netlock ?? true,
+    threatdown: p.threatdown ?? paid,
+    netlock_policy: String(p.netlock_policy || (kind === 'managed' ? '' : 'Netevo Essentials')),
+    sla_policy_id: String(p.sla_policy_id || ''),
+    status_email: p.status_email ?? paid,
+    monthly_report: p.monthly_report ?? paid,
+    per: p.per === 'client' ? 'client' : 'device',
+    frequency: p.frequency || (paid ? (freqFromProduct || 'Monthly') : 'None'),
+    term_months: Math.max(0, Number(p.term_months ?? (paid ? 12 : 0)) || 0),
+    renewal_notice_days: Math.max(0, Number(p.renewal_notice_days ?? 30) || 0),
+    contract_template_id: String(p.contract_template_id || ''),
+    payg_rate: Number(p.payg_rate ?? 0) || 0,
+    payg_block_minutes: Math.max(1, Number(p.payg_block_minutes ?? 15) || 15),
+    payg_min_minutes: Math.max(0, Number(p.payg_min_minutes ?? 15) || 0),
+    payg_default_mode: p.payg_default_mode === 'pay_after' ? 'pay_after' : 'prepaid',
+  };
+}
+
+export const STEP_LABEL: Record<string, string> = {
+  client: 'Client record and SLA',
+  netlock: 'NetLock tenant and policy',
+  threatdown: 'ThreatDown site',
+  install: 'Install agents',
+  contract: 'Contract',
+  billing: 'Recurring billing',
+  status_email: 'Daily service status email',
+  monthly_report: 'Monthly managed report',
+  payg: 'Pay-as-you-go account',
+};
+
+/** The setup checklist for a plan, in the order it runs. */
+export function stepsFor(plan: Plan, price: number): { key: string; label: string; status: string; detail: string }[] {
+  const keys = ['client'];
+  if (plan.netlock) keys.push('netlock');
+  if (plan.threatdown) keys.push('threatdown');
+  if (plan.netlock || plan.threatdown) keys.push('install');
+  if (plan.contract_template_id) keys.push('contract');
+  if (plan.frequency !== 'None' && price > 0) keys.push('billing');
+  if (plan.kind === 'managed' && plan.status_email) keys.push('status_email');
+  if (plan.kind === 'managed' && plan.monthly_report) keys.push('monthly_report');
+  if (plan.kind === 'payg') keys.push('payg');
+  return keys.map((key) => ({ key, label: STEP_LABEL[key], status: 'pending', detail: '' }));
+}
+
+const addMonths = (d: string, m: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); };
+
+/** When the service renews or ends: the term, or a year for annual billing; monthly rolling has none. */
+export function renewalDate(plan: Plan, start: string): string | null {
+  if (plan.term_months) return addMonths(start, plan.term_months);
+  if (plan.frequency === 'Annually') return addMonths(start, 12);
+  return null;
+}
+
+/** Overall status from the steps: waiting only on installs → awaiting_install; all done → active. */
+export function overallStatus(steps: any[], current?: string): string {
+  if (current === 'ended') return 'ended';
+  const open = steps.filter((s) => s.status !== 'done' && s.status !== 'skipped');
+  if (!open.length) return current === 'renewal_due' ? 'renewal_due' : 'active';
+  if (open.every((s) => s.key === 'install')) return 'awaiting_install';
+  return 'setting_up';
+}

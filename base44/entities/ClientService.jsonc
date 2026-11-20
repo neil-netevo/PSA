@@ -1,0 +1,220 @@
+{
+  "name": "ClientService",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Client"
+    },
+    "client_name": {
+      "type": "string",
+      "title": "Client Name"
+    },
+    "product_id": {
+      "type": "string",
+      "title": "Plan Product"
+    },
+    "plan_name": {
+      "type": "string",
+      "title": "Plan"
+    },
+    "kind": {
+      "type": "string",
+      "title": "Kind",
+      "enum": [
+        "managed",
+        "essentials",
+        "payg"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "pending",
+        "setting_up",
+        "awaiting_install",
+        "active",
+        "renewal_due",
+        "ended"
+      ],
+      "default": "pending"
+    },
+    "quantity": {
+      "type": "number",
+      "title": "Devices / Users",
+      "default": 1
+    },
+    "unit_price": {
+      "type": "number",
+      "title": "Unit Price"
+    },
+    "billing_frequency": {
+      "type": "string",
+      "title": "Billing",
+      "enum": [
+        "Monthly",
+        "Annually",
+        "None"
+      ]
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start"
+    },
+    "renewal_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Renews / Ends"
+    },
+    "renewal_notice_days": {
+      "type": "number",
+      "title": "Renewal Notice (days)",
+      "default": 30
+    },
+    "contract_id": {
+      "type": "string",
+      "title": "Contract"
+    },
+    "recurring_schedule_id": {
+      "type": "string",
+      "title": "Recurring Billing"
+    },
+    "deployment_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Install Links"
+    },
+    "payg_mode": {
+      "type": "string",
+      "title": "PAYG",
+      "enum": [
+        "prepaid",
+        "pay_after"
+      ]
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "title": "Setup Steps"
+    },
+    "source_type": {
+      "type": "string",
+      "title": "Started From"
+    },
+    "source_id": {
+      "type": "string",
+      "title": "Source Record"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "created_by_email": {
+      "type": "string",
+      "title": "Created By"
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ended"
+    }
+  },
+  "required": [
+    "client_id",
+    "product_id"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "sales"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "sales"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "technician"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "sales"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        }
+      ]
+    }
+  }
+}

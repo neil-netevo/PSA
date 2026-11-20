@@ -320,6 +320,11 @@
       "title": "Consignment Fee Value",
       "description": "Percentage of sell price, fixed fee per unit, or flat retained amount per sale line",
       "default": 0
+    },
+    "service_plan": {
+      "type": "object",
+      "title": "Service Plan",
+      "description": "When enabled, selling this product sets the client up with these services (see Managed Services)."
     }
   },
   "required": [

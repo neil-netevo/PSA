@@ -19,6 +19,7 @@ import { printProductSheet } from "@/utils/productSheetPdf";
 import ProductSuppliers from "@/components/products/ProductSuppliers";
 import ProductWarrantyRMA from "@/components/products/ProductWarrantyRMA";
 import ServiceProvisioningSection from "@/components/products/ServiceProvisioningSection";
+import ServicePlanSection from "@/components/products/ServicePlanSection";
 import ClientSearchPicker from "@/components/clients/ClientSearchPicker";
 
 /* ── Collapsible Section ── */
@@ -869,8 +870,13 @@ export default function ProductDetail() {
             <ProductWarrantyRMA product={product} setProduct={setProduct} />
           </CollapsibleSection>
 
-          {/* Service Provisioning — only for Subscription and Trial types */}
-          {(product.product_type === "Subscription" || product.product_type === "Trial" || product.billing_period) && (
+          {/* Service plan: what a client is set up with when they take this product */}
+          {!["Physical", "Part", "Consumable"].includes(product.product_type) || product.service_plan?.enabled ? (
+            <ServicePlanSection product={product} setProduct={setProduct} />
+          ) : null}
+
+          {/* Legacy provisioning tasks: only shown where some are still assigned */}
+          {product.provisioning_tasks?.length > 0 && (
             <ServiceProvisioningSection product={product} setProduct={setProduct} />
           )}
 

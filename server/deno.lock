@@ -9,6 +9,7 @@
     "npm:@base44/sdk@0.8.57": "0.8.57",
     "npm:bcryptjs@2.4.3": "2.4.3",
     "npm:croner@9.0.0": "9.0.0",
+    "npm:fflate@0.8.2": "0.8.2",
     "npm:jose@5.9.6": "5.9.6",
     "npm:jspdf@2.5.1": "2.5.1",
     "npm:mysql2@3.11.0": "3.11.0",
@@ -385,6 +386,9 @@
     "fflate@0.4.9": {
       "integrity": "sha512-zdxgIEddhfsyCaWpJ2SdXEP8ZMrKJ6+5jl4OupODcywU0IhRk6gdXuVGcPICyfx2H97hVK7xmJtRLPjkxAX8Vw=="
     },
+    "fflate@0.8.2": {
+      "integrity": "sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A=="
+    },
     "follow-redirects@1.16.2": {
       "integrity": "sha512-/kVP2U8z596Ia0gwFrwyIeo74ta5aVmSeU1FfAUMAmcEP5EP7zydmag3SLiN64NaRKef3lxsq7i/g7ltJQDGow=="
     },
@@ -566,7 +570,7 @@
         "@babel/runtime",
         "atob",
         "btoa",
-        "fflate"
+        "fflate@0.4.9"
       ],
       "optionalDependencies": [
         "canvg",

@@ -19,7 +19,7 @@ const HAS_TD = /malwarebytes|threatdown/i;
 const publicLink = (d: any, base: string) => ({
   id: d.id, label: d.label || '', created_date: d.created_date, created_by_email: d.created_by_email || '',
   include_netlock: !!d.include_netlock, include_threatdown: !!d.include_threatdown,
-  netlock_location_name: d.netlock_location_name || '', expires_at: d.expires_at, max_uses: d.max_uses || 0,
+  netlock_location_name: d.netlock_location_name || '', kind: d.kind || 'link', expires_at: d.expires_at, max_uses: d.max_uses || 0,
   use_count: d.use_count || 0, download_count: d.download_count || 0, revoked: !!d.revoked, sent_to: d.sent_to || '',
   last_used_at: d.last_used_at || null, devices: d.devices || [], problem: linkProblem(d), ...linkUrls(base, d.token),
 });
@@ -98,9 +98,12 @@ Deno.serve(async (req) => {
       if (wantTd) {
         if (!tdConfigured() || !client.threatdown_site_id) throw new Error('This client is not mapped to a ThreatDown site yet (Settings → Integrations → ThreatDown).');
       }
-      const days = Math.min(Math.max(Number(body.expires_days) || 14, 1), 365);
+      // A USB package works offline, so it can't be switched off later: new devices from it are only
+      // approved automatically for 7 days, after which they wait for approval in NetLock.
+      const usb = body.kind === 'usb';
+      const days = usb ? 7 : Math.min(Math.max(Number(body.expires_days) || 14, 1), 365);
       const dep = await db.AgentDeployment.create({
-        client_id: client.id, client_name: client.company_name || '', label: String(body.label || '').slice(0, 80),
+        client_id: client.id, client_name: client.company_name || '', label: String(body.label || (usb ? 'USB package' : '')).slice(0, 80), kind: usb ? 'usb' : 'link',
         token: newToken(), include_netlock: wantNl, include_threatdown: wantTd,
         netlock_tenant_id: wantNl ? String(tenantId) : '', netlock_location_id: location ? String(location.id) : '',
         netlock_location_name: location?.name || '', threatdown_site_id: wantTd ? client.threatdown_site_id : '',

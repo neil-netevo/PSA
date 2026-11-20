@@ -144,6 +144,13 @@ function Get-File($url, $path) {
   }
 }
 
+# Installers saved next to this script (a USB package) are used instead of downloading.
+$Here = $PSScriptRoot
+function Get-Agent($name, $url, $path) {
+  $local = if ($Here) { Join-Path $Here $name } else { '' }
+  if ($local -and (Test-Path $local)) { Copy-Item -Path $local -Destination $path -Force } else { Get-File $url $path }
+}
+
 $work = Join-Path $env:TEMP ('agent-setup-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 Say ''
@@ -160,9 +167,9 @@ if ($DoNetLock) {
     } elseif ($arch -eq 'x86') {
       $result.netlock = 'unsupported_32bit'; Say '[NetLock]    32-bit Windows is not supported.' Yellow
     } else {
-      Say '[NetLock]    Downloading...'
+      Say '[NetLock]    Preparing...'
       $zip = Join-Path $work 'netlock.zip'
-      Get-File $NlUrl[$arch] $zip
+      Get-Agent "netlock-$arch.zip" $NlUrl[$arch] $zip
       Expand-Archive -Path $zip -DestinationPath (Join-Path $work 'netlock') -Force
       $exe = Get-ChildItem -Path (Join-Path $work 'netlock') -Filter '*.exe' -Recurse | Select-Object -First 1
       if (-not $exe) { throw 'The NetLock download did not contain an installer.' }
@@ -182,9 +189,9 @@ if ($TdToken) {
     if (Get-Service -Name 'MBEndpointAgent' -ErrorAction SilentlyContinue) {
       $result.threatdown = 'already_installed'; Say '[ThreatDown] Already installed.' Green
     } else {
-      Say '[ThreatDown] Downloading...'
+      Say '[ThreatDown] Preparing...'
       $msi = Join-Path $work 'threatdown.msi'
-      Get-File $TdMsi[$arch] $msi
+      Get-Agent "threatdown-$arch.msi" $TdMsi[$arch] $msi
       $sig = Get-AuthenticodeSignature $msi
       if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Malwarebytes|ThreatDown') { throw "The ThreatDown download is not signed by Malwarebytes ($($sig.Status))." }
       Say '[ThreatDown] Installing...'
@@ -216,6 +223,23 @@ export function cmdLauncher(ps1Url: string, companyName: string): string {
     '  exit /b',
     ')',
     `powershell -NoProfile -ExecutionPolicy Bypass -Command "${ps}"`,
+    'echo.',
+    'pause',
+    '',
+  ].join('\r\n');
+}
+
+/** "Install <Company>.cmd" for a USB package: asks for admin rights, then runs install.ps1 beside it. */
+export function usbLauncher(companyName: string): string {
+  return [
+    '@echo off',
+    `title ${companyName.replace(/[&|<>^%"]/g, '')} - security setup`,
+    'net session >nul 2>&1',
+    'if %errorlevel% neq 0 (',
+    '  powershell -NoProfile -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs"',
+    '  exit /b',
+    ')',
+    'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"',
     'echo.',
     'pause',
     '',

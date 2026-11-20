@@ -25,6 +25,7 @@ import ClientContactFormModal from "@/components/clients/ClientContactFormModal"
 import ClientReminders from "@/components/clients/ClientReminders";
 import ClientSectionNav from "@/components/clients/ClientSectionNav";
 import { CLIENT_SECTION_CONFIG_MAP } from "@/lib/clientSections";
+import ManagedServicesPanel from "@/components/clients/ManagedServicesPanel";
 import ClientSecurityPanel from "@/components/security/ClientSecurityPanel";
 import ClientStatusEmailCard from "@/components/clients/ClientStatusEmailCard";
 import DetailCardGrid, { DetailCard } from "@/components/clients/DetailCardGrid";
@@ -122,8 +123,9 @@ export default function ClientDetail() {
     os: a.os || "",
     created_date: a.created_date || "",
   }[col]));
+  const [clientServices, setClientServices] = useState(null);
   const [sectionOrder, setSectionOrder] = useState(() => {
-    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_details"];
+    const all = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_details"];
     if (sectionPrefs?.order) {
       const missing = all.filter(s => !sectionPrefs.order.includes(s));
       const merged = [...sectionPrefs.order, ...missing].filter(s => s !== "client_details");
@@ -141,7 +143,7 @@ export default function ClientDetail() {
     return () => clearTimeout(t);
   }, []);
 
-  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_details"];
+  const ALL_SECTIONS = ["client_reminders", "client_contacts", "client_comms", "client_appointments", "client_tickets", "client_invoices", "client_quotes", "client_services", "client_security", "client_assets", "client_recurring", "client_contracts", "client_marketing", "client_details"];
 
   useEffect(() => {
     if (sectionPrefs?.order) {
@@ -498,6 +500,7 @@ export default function ClientDetail() {
               const lastYearSpend = paidInvoices.filter(i => i.invoice_date?.startsWith(lastYear)).reduce((s, i) => s + (i.total || 0), 0);
               return `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""} · Total £${totalSpend.toFixed(2)} · ${thisYear} £${thisYearSpend.toFixed(2)} · ${lastYear} £${lastYearSpend.toFixed(2)}`;
             })() :
+            sectionId === "client_services" ? (!clientServices ? "" : clientServices.length ? clientServices.map(s => s.plan_name).slice(0, 2).join(", ") + (clientServices.length > 2 ? ` +${clientServices.length - 2}` : "") : "None") :
             sectionId === "client_assets" ? `${assets.length} asset${assets.length !== 1 ? "s" : ""}` :
             sectionId === "client_recurring" ? `${recurringSchedules.length} schedule${recurringSchedules.length !== 1 ? "s" : ""}` :
             sectionId === "client_quotes" ? `${quotes.length} quote${quotes.length !== 1 ? "s" : ""}` :
@@ -516,6 +519,7 @@ export default function ClientDetail() {
             (sectionId === "client_contacts" && contacts.length > 0) ||
             (sectionId === "client_tickets" && tickets.filter(t => !["Resolved", "Closed"].includes(t.status)).length > 0) ||
             (sectionId === "client_invoices" && invoices.filter(i => i.status === "Overdue" || (i.status !== "Paid" && i.status !== "Cancelled")).length > 0) ||
+            (sectionId === "client_services" && clientServices?.length > 0 && clientServices.every(s => s.status === "active")) ||
             (sectionId === "client_assets" && assets.length > 0) ||
             (sectionId === "client_quotes" && quotes.some(q => q.status === "draft" || q.status === "sent" || q.status === "viewed")) ||
             (sectionId === "client_contracts" && contracts.some(c => c.status === "Active")) ||
@@ -539,6 +543,9 @@ export default function ClientDetail() {
               badge={badge}
               badgeGreen={badgeGreen}
             >
+              {sectionId === "client_services" && (
+                <ManagedServicesPanel client={client} onServicesChange={setClientServices} />
+              )}
               {sectionId === "client_security" && (
                 <ClientSecurityPanel client={client} snaps={securitySnaps} isAdmin={user?.role === "admin"} onRefreshed={loadSecurity} />
               )}
